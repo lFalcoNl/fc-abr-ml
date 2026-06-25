@@ -1,0 +1,177 @@
+services:
+
+  adaptive-ml-runner:
+
+    container_name: adaptive-ml-runner
+
+    build:
+      context: .
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm}
+
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+
+    working_dir: /app/backend
+
+    init: true
+
+    restart: "no"
+
+    shm_size: "2gb"
+
+    ports:
+      - "4000:4000"
+
+    environment:
+
+      - BASE_URL=http://127.0.0.1:4000
+
+      - DISPLAY=:99
+
+      - NODE_ENV=production
+
+      - ALGORITHMS=${ALGORITHMS:-ewma_throughput,hybrid_buffer_throughput,advanced_full}
+
+      - NETWORK_PROFILES=${NETWORK_PROFILES:-stable_wifi_easy,office_wifi_easy,home_evening_mild_congestion,fake_recovery_mobile,lte_5g_handover,train_tunnel_fades,stadium_congestion_collapse,docsis_bufferbloat_upload,competing_video_call,starlink_jitter_dropouts}
+
+      - TRACE_SEEDS=${TRACE_SEEDS:-42}
+
+      - TRACES_ROOT=${TRACES_ROOT:-/app/backend/experiments/traces/generated}
+
+      - MAX_ROUNDS=${MAX_ROUNDS:-3}
+
+      - EXPERIMENT_DURATION_SEC=${EXPERIMENT_DURATION_SEC:-120}
+
+      - RUN_DURATION_SEC=${RUN_DURATION_SEC:-0}
+
+      - WARMUP_SECONDS=${WARMUP_SECONDS:-5}
+
+      - STARTUP_BUFFER_SECONDS=${STARTUP_BUFFER_SECONDS:-1.5}
+
+      - STRESS_CPU_LOAD=${STRESS_CPU_LOAD:-35}
+
+      - STRESS_RAM_LOAD=${STRESS_RAM_LOAD:-18}
+
+      - LIVE_TABLE=${LIVE_TABLE:-1}
+
+      - GENERATE_TEACHERS=${GENERATE_TEACHERS:-1}
+
+      - SKIP_TRACE_GEN=${SKIP_TRACE_GEN:-0}
+
+      - TEACHER_TRACE_SEEDS=${TEACHER_TRACE_SEEDS:-42,7,123,999}
+
+      - EXPECTED_SAMPLES=${EXPECTED_SAMPLES:-30}
+
+      # Eval-only control: TRAIN_AFTER=0 skips in-container retrain so the
+      # benchmark evaluates the host-deployed ONNX. EVAL_* select the eval
+      # phase's algorithms/profiles/seeds explicitly (entrypoint defaults
+      # would otherwise drop bola).
+      - TRAIN_AFTER=${TRAIN_AFTER:-1}
+
+      - EVAL_ALGORITHMS=${EVAL_ALGORITHMS:-ewma_throughput,hybrid_buffer_throughput,advanced_full}
+
+      - EVAL_NETWORK_PROFILES=${EVAL_NETWORK_PROFILES:-}
+
+      - EVAL_TRACE_SEEDS=${EVAL_TRACE_SEEDS:-}
+
+      - EVAL_MAX_ROUNDS=${EVAL_MAX_ROUNDS:-}
+
+    volumes:
+
+      - ./scripts:/app/scripts:ro
+
+      - ./backend/server.js:/app/backend/server.js:ro
+
+      - ./backend/services:/app/backend/services:ro
+
+      - ./backend/experiments/config.js:/app/backend/experiments/config.js:ro
+
+      - ./backend/experiments/researchRunner.js:/app/backend/experiments/researchRunner.js:ro
+
+      - ./backend/experiments/runner.js:/app/backend/experiments/runner.js:ro
+
+      - ./backend/final_results:/app/backend/final_results
+
+      - ./backend/teacher_results:/app/backend/teacher_results
+
+      - ./backend/experiments/results:/app/backend/experiments/results
+
+      - ./backend/experiments/artifacts:/app/backend/experiments/artifacts
+
+      - ./backend/experiments/traces:/app/backend/experiments/traces
+
+      - ./backend/experiments/qoe.js:/app/backend/experiments/qoe.js:ro
+
+      - ./backend/hls:/app/backend/hls:ro
+
+      - ./ml/shared:/app/ml/shared:ro
+
+      - ./frontend/public:/app/frontend/public
+
+      - ./scripts:/app/scripts
+
+    tmpfs:
+      - /tmp
+
+    cap_add:
+      - SYS_ADMIN
+
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.5G
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  ml-tools:
+
+    container_name: adaptive-ml-tools
+
+    build:
+      context: .
+      dockerfile: Dockerfile.ml
+
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+
+    working_dir: /app/ml
+
+    init: true
+
+    restart: "no"
+
+    environment:
+
+      - RESULTS_DIR=${RESULTS_DIR:-../backend/final_results}
+
+      - RESULTS_DIRS=${RESULTS_DIRS:-../backend/final_results}
+
+      - EPOCHS=${EPOCHS:-20}
+
+    volumes:
+
+      - ./backend/final_results:/app/backend/final_results
+
+      - ./backend/teacher_results:/app/backend/teacher_results
+
+      - ./backend/experiments/results:/app/backend/experiments/results
+
+      - ./backend/experiments/traces:/app/backend/experiments/traces
+
+      - ./backend/experiments/qoe.js:/app/backend/experiments/qoe.js:ro
+
+      - ./scopus_json:/app/scopus_json
+
+      - ./ml:/app/ml
+
+      - ./scripts:/app/scripts
+
+      - ./frontend/public:/app/frontend/public
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"

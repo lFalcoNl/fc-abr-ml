@@ -1,0 +1,57 @@
+{
+  "schema_version": "ablation_v1",
+  "purpose": "Publication ablation study for telemetry-rich QoE-aware risk-predictive ABR.",
+  "input_contract": {
+    "model": "abr_lstm_v7",
+    "window": 10,
+    "features": 44,
+    "note": "All variants preserve the same browser ONNX input shape. Feature ablations are implemented by masking unavailable features to zero in the training dataset."
+  },
+  "variants": {
+    "advanced_basic": {
+      "description": "Classic ML ABR control using only throughput, buffer, current bitrate, switch/stall timing, and directly derived sustainability features.",
+      "feature_mode": "basic",
+      "uses_teacher_trajectories": false,
+      "uses_full_telemetry": false,
+      "action_value_coef": 0.0,
+      "runtime_mode": "actor_only",
+      "claim_tested": "How much can a simple throughput/buffer-only ML state learn without rich telemetry or teacher trajectories?"
+    },
+    "advanced_telemetry": {
+      "description": "Full 44-feature telemetry state without training-only teacher trajectories.",
+      "feature_mode": "full",
+      "uses_teacher_trajectories": false,
+      "uses_full_telemetry": true,
+      "action_value_coef": 0.0,
+      "runtime_mode": "actor_only",
+      "claim_tested": "Incremental value of RTT, jitter, queue, loss, HLS, QoE, and resource telemetry over basic throughput/buffer state."
+    },
+    "advanced_teacher": {
+      "description": "Full telemetry plus teacher/oracle trajectories and moderate action-value supervision.",
+      "feature_mode": "full",
+      "uses_teacher_trajectories": true,
+      "uses_full_telemetry": true,
+      "action_value_coef": 0.8,
+      "runtime_mode": "action_value",
+      "claim_tested": "Incremental value of teacher-guided trajectory learning over measured-results-only training."
+    },
+    "advanced_action_value": {
+      "description": "Throughput/buffer-oriented feature subset with counterfactual action-value supervision and browser action scoring.",
+      "feature_mode": "basic",
+      "uses_teacher_trajectories": false,
+      "uses_full_telemetry": false,
+      "action_value_coef": 1.4,
+      "runtime_mode": "action_value",
+      "claim_tested": "Incremental value of scoring candidate bitrate actions instead of using a direct actor-only decision."
+    },
+    "advanced_full": {
+      "description": "Full proposed method: telemetry-rich state, teacher trajectories, counterfactual action-value targets, and risk-aware browser policy.",
+      "feature_mode": "full",
+      "uses_teacher_trajectories": true,
+      "uses_full_telemetry": true,
+      "action_value_coef": 1.8,
+      "runtime_mode": "full_risk",
+      "claim_tested": "Combined contribution of telemetry, teacher trajectories, action-value learning, and safety-aware QoE action scoring."
+    }
+  }
+}

@@ -1,0 +1,16 @@
+services:
+  ml-tools:
+    build:
+      context: .
+      dockerfile: Dockerfile.ml.cuda
+    environment:
+      - TRAIN_DEVICE=cuda
+      - USE_MIXED_PRECISION=1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities:
+                - gpu

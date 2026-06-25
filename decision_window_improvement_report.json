@@ -1,0 +1,93 @@
+[
+  {
+    "scenario": "competing_video_call",
+    "seed": "7",
+    "window_kind": "stall_avoidance",
+    "start_second": 49,
+    "end_second": 74,
+    "selection_reason": "largest stall-avoidance contrast against best classic",
+    "qoe_diff": 51.40399999999999,
+    "stall_diff": 16.999899999991058,
+    "buffer_diff": 6.709199999999999,
+    "advisor_safe": "yes",
+    "publication_use": "decision-centered evidence"
+  },
+  {
+    "scenario": "docsis_bufferbloat_upload",
+    "seed": "123",
+    "window_kind": "throughput_drop",
+    "start_second": 7,
+    "end_second": 32,
+    "selection_reason": "largest one-step throughput drop (1481.3 kbps)",
+    "qoe_diff": 7.4239999999999995,
+    "stall_diff": 1.9995,
+    "buffer_diff": 2.7388000000000012,
+    "advisor_safe": "yes",
+    "publication_use": "decision-centered evidence"
+  },
+  {
+    "scenario": "home_evening_mild_congestion",
+    "seed": "42",
+    "window_kind": "stable_recovery",
+    "start_second": 11,
+    "end_second": 36,
+    "selection_reason": "high-buffer recovery and decision capacity window",
+    "qoe_diff": 6.064,
+    "stall_diff": 2.9999000000059604,
+    "buffer_diff": 1.4328000000000003,
+    "advisor_safe": "yes",
+    "publication_use": "decision-centered evidence"
+  },
+  {
+    "scenario": "competing_video_call",
+    "seed": "42",
+    "window_kind": "qoe_advantage",
+    "start_second": 38,
+    "end_second": 63,
+    "selection_reason": "largest short-horizon QoE advantage",
+    "qoe_diff": 14.096000000000004,
+    "stall_diff": 14.000700000002979,
+    "buffer_diff": 2.0827999999999998,
+    "advisor_safe": "yes",
+    "publication_use": "decision-centered evidence"
+  },
+  {
+    "scenario": "competing_video_call",
+    "seed": "123",
+    "window_kind": "throughput_recovery",
+    "start_second": 87,
+    "end_second": 112,
+    "selection_reason": "strongest one-step throughput recovery",
+    "qoe_diff": -1.2719999999999985,
+    "stall_diff": 0.9947000000029789,
+    "buffer_diff": -0.09919999999999973,
+    "advisor_safe": "yes",
+    "publication_use": "decision-centered evidence"
+  },
+  {
+    "scenario": "stable_wifi_easy",
+    "seed": "123",
+    "window_kind": "unstable_throughput",
+    "start_second": 45,
+    "end_second": 70,
+    "selection_reason": "high throughput volatility regime",
+    "qoe_diff": -0.015999999999991132,
+    "stall_diff": 0.0,
+    "buffer_diff": 0.05959999999999965,
+    "advisor_safe": "manual_review",
+    "publication_use": "decision-centered evidence"
+  },
+  {
+    "scenario": "competing_video_call",
+    "seed": "999",
+    "window_kind": "low_buffer",
+    "start_second": 51,
+    "end_second": 76,
+    "selection_reason": "lowest buffer pressure point",
+    "qoe_diff": 13.227999999999998,
+    "stall_diff": 13.996899999991058,
+    "buffer_diff": 0.13360000000000016,
+    "advisor_safe": "yes",
+    "publication_use": "decision-centered evidence"
+  }
+]

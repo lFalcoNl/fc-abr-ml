@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""Minimal, dependency-light Markdown -> .docx converter for the publication drafts.
+Handles: # / ## / ### / #### headings, paragraphs, **bold** + *italic* inline,
+markdown pipe-tables, '-'/'*'/'1.' lists, '>' blockquotes. Sets an academic base font.
+Usage: python scripts/md_to_docx.py <in.md> <out.docx> [base_font] [base_pt]
+"""
+import sys, re
+from docx import Document
+from docx.shared import Pt
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+
+IN, OUT = sys.argv[1], sys.argv[2]
+FONT = sys.argv[3] if len(sys.argv) > 3 else "Times New Roman"
+PT   = float(sys.argv[4]) if len(sys.argv) > 4 else 11.0
+
+doc = Document()
+st = doc.styles["Normal"]; st.font.name = FONT; st.font.size = Pt(PT)
+
+def add_runs(par, text):
+    """Render inline **bold** and *italic* into runs."""
+    for tok in re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)", text):
+        if not tok: continue
+        if tok.startswith("**") and tok.endswith("**"):
+            r = par.add_run(tok[2:-2]); r.bold = True
+        elif tok.startswith("*") and tok.endswith("*"):
+            r = par.add_run(tok[1:-1]); r.italic = True
+        elif tok.startswith("`") and tok.endswith("`"):
+            r = par.add_run(tok[1:-1]); r.font.name = "Consolas"
+        else:
+            par.add_run(tok)
+
+lines = open(IN, encoding="utf-8").read().split("\n")
+i = 0
+while i < len(lines):
+    ln = lines[i].rstrip()
+    # markdown table block
+    if ln.strip().startswith("|") and i+1 < len(lines) and re.match(r"^\s*\|[-: |]+\|\s*$", lines[i+1]):
+        rows = []
+        while i < len(lines) and lines[i].strip().startswith("|"):
+            if not re.match(r"^\s*\|[-: |]+\|\s*$", lines[i]):
+                rows.append([c.strip() for c in lines[i].strip().strip("|").split("|")])
+            i += 1
+        if rows:
+            ncol = max(len(r) for r in rows)
+            tbl = doc.add_table(rows=0, cols=ncol); tbl.style = "Light Grid Accent 1"
+            for ri, r in enumerate(rows):
+                cells = tbl.add_row().cells
+                for ci in range(ncol):
+                    cells[ci].text = r[ci] if ci < len(r) else ""
+                    for p in cells[ci].paragraphs:
+                        for run in p.runs:
+                            run.font.size = Pt(PT-1)
+                            if ri == 0: run.bold = True
+        continue
+    if not ln.strip():
+        i += 1; continue
+    m = re.match(r"^(#{1,4})\s+(.*)$", ln)
+    if m:
+        lvl = len(m.group(1))
+        h = doc.add_heading(level=min(lvl, 4)); add_runs(h, m.group(2))
+        i += 1; continue
+    if ln.strip().startswith(">"):
+        par = doc.add_paragraph(); par.paragraph_format.left_indent = Pt(18)
+        add_runs(par, ln.strip()[1:].strip());
+        for r in par.runs: r.italic = True
+        i += 1; continue
+    lm = re.match(r"^\s*([-*]|\d+\.)\s+(.*)$", ln)
+    if lm:
+        style = "List Number" if re.match(r"\d+\.", lm.group(1)) else "List Bullet"
+        par = doc.add_paragraph(style=style); add_runs(par, lm.group(2))
+        i += 1; continue
+    par = doc.add_paragraph(); add_runs(par, ln)
+    i += 1
+
+doc.save(OUT)
+print(f"wrote {OUT}")
