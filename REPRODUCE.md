@@ -66,8 +66,16 @@ of scenarios won, and the suite rebuffering / stall-event reductions.
 ## Determinism and what "reproducible" means here
 
 - **Inputs are bit-reproducible.** Regenerating a trace from the committed generator at
-  a given seed yields a byte-identical bandwidth series (verified). The model is a fixed
-  committed artifact, and the policy and baselines are committed source.
+  a given seed yields a byte-identical bandwidth series (verified).
+- **Which model/policy (IMPORTANT — 2026-07-02 provenance audit).** The paper numbers
+  were produced by model **968f1aa80453458e** and the run-era `advancedPolicy.js`
+  (2398 lines), both preserved with sha256s in **`paper_artifacts/`** (see its README)
+  and in the saved image tarball `_work/isolated_runner_image_20260623.tar`. The
+  CURRENT working tree carries a NEWER research model and an extended policy, so
+  reproducing the paper requires first restoring the `paper_artifacts/` snapshot
+  (or `docker load`-ing the tarball) — running the procedure on the raw tree HEAD
+  evaluates the newer research configuration instead. Full run provenance:
+  `backend/heldout_isolated/PROVENANCE.md`.
 - **The eval is closed-loop and wall-clock-locked.** Because a real player, transport
   stack and browser are in the loop, the per-second buffer trajectory carries small
   timing variance, most visible as occasional stalls on the deceptive/volatile traces.
@@ -79,6 +87,8 @@ of scenarios won, and the suite rebuffering / stall-event reductions.
 ## Optional: reproduce model training
 
 Training is containerized via `Dockerfile.ml` (`docker compose run --rm ml-tools ...`).
-The shipped model `frontend/public/models/v1/advanced_lstm.onnx` is the committed
-artifact the evaluation above uses; retraining is **not** required to reproduce the
-results, and the evaluation never retrains.
+The paper's evaluation model is the pinned artifact in
+`paper_artifacts/isolated_image_snapshot/models_v1/advanced_lstm.onnx`
+(model_version 968f1aa80453458e, sha256 in `paper_artifacts/MANIFEST.sha256`);
+retraining is **not** required to reproduce the results, and the evaluation never
+retrains. (`frontend/public/models/v1/` may hold a newer research model.)
