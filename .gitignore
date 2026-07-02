@@ -150,3 +150,15 @@ scopus/final_versions/formula_imgs/
 charts/
 backend/charts_v6/
 docs/**/*.png
+
+# --- Publication evidence exceptions (2026-07-02 provenance audit): the paper's
+# primary evidence + exact run artifacts MUST be tracked despite the rules above.
+!paper_artifacts/
+!paper_artifacts/**
+!backend/heldout_isolated/
+!backend/heldout_isolated/**
+!scopus/final_versions/Makohon_ABR_Scopus-style_FINAL_20260617.docx
+!scopus/final_versions/Makohon_ABR_IEEE-style_FINAL_20260617.docx
+!backend/heldout_results_SAFE/
+backend/heldout_results_SAFE/*
+!backend/heldout_results_SAFE/README.md
