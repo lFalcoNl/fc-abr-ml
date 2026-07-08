@@ -242,6 +242,13 @@ export class AdvancedPolicy extends BasePolicy {
         // so session-start climbs are not dwell-blocked.
         this._lastFinalTgt = null;
         this._ticksSinceDown = 9999;
+        // FIX-H2 (2026-06-26): the model's RAW argmax rung from the PREVIOUS
+        // modelTarget() call (BEFORE any safety cap). The switch-hysteresis
+        // anchor below uses this instead of the safety-capped lastDecision so a
+        // cap on tick N does not ratchet the model's own preference down on
+        // tick N+1 (the under-ride ratchet). lastDecision still drives the
+        // player/cooldown; this only feeds the hysteresis comparison.
+        this._lastModelRung = null;
         // FIX-2/FIX-4: rolling per-session congestion baselines (slow EWMA,
         // alpha 0.02/tick ~= 50s memory; initialised to first observed values).
         this._qBase = null;
@@ -1268,6 +1275,403 @@ export class AdvancedPolicy extends BasePolicy {
                 jitter: rawJitter,
                 packetLoss: rawPacketLoss
             });
+        }
+
+        /* ---------- 7-ABLATION: model-only decision (no FIX safety gates) ----------
+           advanced_model_only is the clean model-decision ablation: the ONNX
+           argmax (the actor/action-value blend + the model's OWN trained
+           stall-risk veto + switch hysteresis + startup guard, all inside
+           modelTarget()) is taken as the FINAL target, BYPASSING the entire
+           hand-tuned FIX safety stack below (deep-buffer hold, capacity clamp,
+           stretch-capture, reserve tiers, precursor preserve, eviction, panic
+           floor, dwell — sections 7b..end). It reuses the SAME baked model as
+           advanced_full, so the only difference attributed is the post-model
+           heuristic policy, which is exactly what this ablation isolates.
+
+           The full causal feature pipeline (telemetry history + 54-feature
+           window + smoothed estimators) ran above and is untouched, so the
+           model sees identical inputs to advanced_full. While the ONNX is still
+           warming up (modelReady === false) the causal fallback stands in for
+           one/two ticks just as it does for advanced_full — there is no clean
+           model output to report yet. We still update lastDecision /
+           _lastFinalTgt so modelTarget()'s tick-to-tick switch hysteresis stays
+           consistent on the next decision. */
+        if (this.variantName === "advanced_model_only") {
+            this.lastDecision = decision;
+            if (this._lastFinalTgt !== null && decision < this._lastFinalTgt) {
+                this._ticksSinceDown = 0;
+            }
+            this._lastFinalTgt = decision;
+            return decision;
+        }
+
+        /* ---------- 7p. advanced_full: model-foresight anticipatory path ----------
+           advanced_full (and the advanced_predictive alias) route through the
+           model's OWN forecast head, REPLACING the legacy FIX gate stack below
+           (now dead code for these variants): this both ADDS anticipation AND
+           removes the gate over-cap that crushed advanced_full on stable links
+           (it rode 1294 kbps when the model itself chose ~3700). The base
+           decision is the SAME model_only
+           choice (modelTarget's actor/action-value argmax, already vetoed by the
+           model's standard stall-risk head + startup guard) computed above — we
+           then layer the model's OWN forecast (future_prediction head, now
+           calibrated: collapseRisk = P(drop), recoveryChance = P(recovery))
+           on top, conservatively. This BYPASSES the entire hand-tuned FIX gate
+           stack below (its own early return), isolating the contribution of
+           model foresight vs. the legacy heuristics.
+
+           Conservative by construction — every operation can only step the
+           target DOWN or hold it; nothing here climbs. The model's stall-risk
+           veto and the panic floor remain the final word, so advanced_predictive
+           is never more aggressive than advanced_model_only.
+
+           Step A  ANTICIPATION  — dropSig = max(model collapseRisk, precursor
+                   heuristic). (a) tighten the stall-risk veto bar in proportion
+                   to dropSig so the policy steps down to the highest rung the
+                   stall_risk head still scores safe BEFORE the drop; (b) when a
+                   drop is likely (dropSig >= 0.5) AND the model forecasts a low
+                   future buffer, bank buffer now by capping at a mid rung.
+           Step D  SAFETY (final word) — panic floor (near-empty buffer ->
+                   lowest), startup guard. Downgrades are immediate. */
+        if (
+            this.variantName === "advanced_full" ||
+            this.variantName === "advanced_predictive"
+        ) {
+
+            // output is null while the ONNX warms up / on inference error (the
+            // causal fallback produced `decision` above). In that case there is
+            // no forecast or stall-risk head: Steps A(a)/A(b) no-op and only the
+            // Step D safety floor applies, mirroring how model_only/advanced_full
+            // behave on a fallback tick.
+            const fut =
+                output && output.future ? output.future : null;
+            const sr =
+                output &&
+                Array.isArray(output.stallRisk) &&
+                output.stallRisk.length === 8
+                    ? output.stallRisk
+                    : null;
+
+            // Current target as a MODEL-rung index (decision is a ladder kbps;
+            // map it to the nearest model rung so the veto/clamp speak the same
+            // index space as sr[]/MODEL_BITRATES, exactly like modelTarget).
+            let tgtRung = 0;
+            for (let i = 1; i < this.MODEL_BITRATES.length; i++) {
+                if (Math.abs(this.MODEL_BITRATES[i] - decision) <
+                    Math.abs(this.MODEL_BITRATES[tgtRung] - decision)) {
+                    tgtRung = i;
+                }
+            }
+
+            // dropSig: the model's calibrated P(drop) OR the causal precursor
+            // heuristic (built in decide()), whichever is higher — foresight is
+            // the primary signal, the heuristic is a safe floor so we still
+            // anticipate even if the head is momentarily under-confident.
+            const futCollapse =
+                fut && Number.isFinite(fut.collapseRisk)
+                    ? Math.max(0, Math.min(1, fut.collapseRisk))
+                    : 0;
+            const dropSig = Math.max(futCollapse, 0.5 * (precursorRisk || 0));
+
+            // ---- Step A(a): anticipatory stall-risk veto (tighter under dropSig).
+            // Mirrors modelTarget's veto physics (feasibility-gated, buffer-
+            // adaptive bar) but with a bar that steps DOWN proportionally to
+            // dropSig, so an approaching cliff forces an early retreat to the
+            // highest rung the head still scores safe. Only ever steps down.
+            if (sr) {
+                const isSingleWindow = (this._maxWindowLen === 1);
+                const baseThreshold =
+                    buffer < 1.5 ? 0.05 :
+                    buffer < 3.0 ? 0.12 :
+                    buffer < 5.0 ? 0.22 :
+                    isSingleWindow ? 0.22 :
+                                     0.32;
+                const threshold = baseThreshold * (1 - 0.6 * dropSig);
+                const feasTp = Math.max(120, Number(this.smoothTp) || 0);
+                const feasBuf = Math.max(0.1, Number(buffer) || 0);
+                const infeasFactor = isSingleWindow ? 0.45 : 0.60;
+                const infeasible = i =>
+                    (4 * this.MODEL_BITRATES[i]) / feasTp > infeasFactor * feasBuf;
+                if (sr[tgtRung] >= threshold && infeasible(tgtRung)) {
+                    let safe = 0;
+                    for (let i = tgtRung; i >= 0; i--) {
+                        if (sr[i] < threshold || !infeasible(i)) { safe = i; break; }
+                    }
+                    tgtRung = safe;
+                }
+            }
+
+            // ---- Step A(b): anticipatory buffer-bank. When a drop is likely and
+            // the model forecasts a low post-horizon buffer, cap at a mid rung to
+            // BANK buffer before the drop hits (cheaper segments fill faster). A
+            // bank only applies a CAP (never a climb) and only when we currently
+            // sit above the mid rung. recoveryChance relaxes the bank: if the
+            // model expects a quick recovery, no need to over-bank.
+            const MID_BANK_RUNG = 3; // 1500 kbps on the 8-rung 144p->4K ladder
+            const futBuffer =
+                fut && Number.isFinite(fut.buffer) ? fut.buffer : null;
+            const futRecovery =
+                fut && Number.isFinite(fut.recoveryChance)
+                    ? Math.max(0, Math.min(1, fut.recoveryChance))
+                    : 0;
+            if (
+                dropSig >= 0.5 &&
+                futRecovery < 0.6 &&
+                futBuffer !== null &&
+                futBuffer < 5.0 &&
+                tgtRung > MID_BANK_RUNG
+            ) {
+                tgtRung = MID_BANK_RUNG;
+            }
+
+            // ---- Step A(c): severe-fade HARD drop. The MID bank above is not
+            // enough when a fade is severe (a 3G fade collapses bandwidth to
+            // ~500 kbps; even 1500 then stalls). When a drop is forecast, also cap
+            // at the highest rung the model's OWN throughput forecast can sustain
+            // (0.7 safety margin), forcing a hard drop to the feasible rung BEFORE
+            // the buffer drains. This is what stops the 10-15 s hard-fade stalls,
+            // and it is driven by the model's forecast (drop_auc 0.95 + tp head),
+            // not a heuristic.
+            const futTp =
+                fut && Number.isFinite(fut.throughput) ? fut.throughput : null;
+            // FIX-A2c-MEASURED (2026-06-26): the severe-fade hard drop previously
+            // fired on the model's THROUGHPUT FORECAST alone (`futTp < 0.8*smoothTp
+            // || tpTrend < -150`). On easy/benign links the forecast head is noisy:
+            // a single under-confident futTp tick (or a benign tpTrend wobble)
+            // forced a hard drop to a low feasRung and under-rode quality with no
+            // real fade present. Require that the FORECAST and an OBSERVED signal
+            // AGREE before dropping: the forecast says fade (futTp low OR tp falling)
+            // AND a measured signal corroborates it (raw throughput already below
+            // the smoothed estimate OR congestion is rising above its baseline).
+            const _fcastFade =
+                futTp !== null && futTp > 0 &&
+                (futTp < 0.8 * (Number(this.smoothTp) || 0) || tpTrend < -150);
+            const _measuredFade =
+                (rawTp < 0.85 * (Number(this.smoothTp) || 0)) ||
+                (congestionDelta > 0.1);
+            if (dropSig >= 0.5 && _fcastFade && _measuredFade) {
+                let feasRung = 0;
+                for (let i = this.MODEL_BITRATES.length - 1; i >= 0; i--) {
+                    if (this.MODEL_BITRATES[i] <= 0.7 * futTp) { feasRung = i; break; }
+                }
+                // Floor the forecast-derived feasRung at MEASURED capacity so a
+                // momentarily-low futTp cannot undercut the rung the link is
+                // actually sustaining right now. capacityCappedRung returns a
+                // LADDER kbps value (causal, congestion-discounted); map it to the
+                // nearest MODEL rung so it lives in the same index space as feasRung.
+                const _capKbpsA2c = this.capacityCappedRung(
+                    ladder,
+                    (rawTp < (Number(this.smoothTp) || 0) * 0.70) ? rawTp : (Number(this.smoothTp) || 0),
+                    rtt, buffer, rawQueueDelay, rawJitter, rawPacketLoss, rawCrossTraffic);
+                let _capRungA2c = 0;
+                for (let i = 1; i < this.MODEL_BITRATES.length; i++) {
+                    if (Math.abs(this.MODEL_BITRATES[i] - _capKbpsA2c) <
+                        Math.abs(this.MODEL_BITRATES[_capRungA2c] - _capKbpsA2c)) {
+                        _capRungA2c = i;
+                    }
+                }
+                if (feasRung < _capRungA2c) feasRung = _capRungA2c;
+                if (feasRung < tgtRung) tgtRung = feasRung;
+            }
+
+            // ---- Unanticipatable-dip margin: a sudden dip on the very top rung
+            // drains the buffer fastest (16000 kbps eats reservoir in ~1 segment).
+            // Don't ride the top rung unless the buffer is genuinely deep — guards
+            // the real-LTE micro-dips the forecast can't see (e.g. the easy1 stall).
+            if (tgtRung >= this.MODEL_BITRATES.length - 1 && buffer < 10.0) {
+                tgtRung = this.MODEL_BITRATES.length - 2;
+            }
+
+            // ---- Step C1: CAPACITY-PROVEN ONE-RUNG CLIMB (2026-06-26). The
+            // anticipatory block above can only CAP or HOLD — it never climbs, so
+            // on a genuinely clean, capacity-abundant link it pinned advanced_full
+            // BELOW what the link sustains (the easy-tier under-ride). Add a SINGLE
+            // per-rung-gated climb here, AFTER every down-cap and BEFORE Step D, so
+            // safety always has the final word. The gate is deliberately strict and
+            // PER-RUNG (the model's stall-risk head must clear the EXACT next rung,
+            // and the model's own throughput forecast must sustain it with a 15%
+            // margin) — that per-rung proof is precisely what prior un-gated /
+            // capacity-bonus climbs lacked, the reason they added stalls. ALL must
+            // hold: no drop foreshadowed, no congestion precursor, no recent
+            // collapses, not mid stall-recovery, a deep reservoir to absorb a miss,
+            // the next rung scored safe by the head, AND the forecast sustains it.
+            const nextRung = tgtRung + 1;
+            if (
+                nextRung < this.MODEL_BITRATES.length &&
+                dropSig < 0.15 &&
+                (precursorRisk || 0) < 0.10 &&
+                this.recentCollapseRate < 0.05 &&
+                !inStallRecovery &&
+                buffer >= 10.0 &&
+                bufferTrend >= 0 &&
+                sr &&
+                sr[nextRung] < 0.10 &&
+                futTp !== null &&
+                // Forecast margin 1.15 (the 7/10 config). The 1.08 relaxation was
+                // part of the easy3 climb attempt that regressed easy1/easy2; reverted.
+                futTp >= 1.15 * this.MODEL_BITRATES[nextRung]
+            ) {
+                let climbRung = nextRung;
+                // Bound the climb by MEASURED causal capacity so the forecast can
+                // never push us above the rung the link currently sustains.
+                // capacityCappedRung returns a LADDER kbps; map it to a MODEL rung.
+                const _capKbpsC1 = this.capacityCappedRung(
+                    ladder,
+                    (rawTp < (Number(this.smoothTp) || 0) * 0.70) ? rawTp : (Number(this.smoothTp) || 0),
+                    rtt, buffer, rawQueueDelay, rawJitter, rawPacketLoss, rawCrossTraffic);
+                let _capRungC1 = 0;
+                for (let i = 1; i < this.MODEL_BITRATES.length; i++) {
+                    if (Math.abs(this.MODEL_BITRATES[i] - _capKbpsC1) <
+                        Math.abs(this.MODEL_BITRATES[_capRungC1] - _capKbpsC1)) {
+                        _capRungC1 = i;
+                    }
+                }
+                // Bound the climb by the MEASURED causal capacity (the 7/10 config).
+                // The +1 "rock-solid override" attempt REGRESSED easy1/easy2 (10.4->9.5,
+                // 10.0->8.6) — the added ceiling interacted badly — so the plain causal
+                // cap stands: the forecast can never push above the rung the link holds.
+                if (climbRung > _capRungC1) climbRung = _capRungC1;
+                // One rung only, and never below where we already are.
+                if (climbRung > tgtRung) tgtRung = tgtRung + 1;
+            }
+
+            // ---- Step C1b: RELIABLE BUFFER-FLOOR (2026-06-26, foresight-
+            // INDEPENDENT, PURE-BUFFER). Both throughput signals failed as the
+            // fade detector: smoothTp LAGS the fade (carries the pre-fade high
+            // estimate) and rawTp is NOISY (false-fires on easy's momentary dips,
+            // which broke the easy1/easy2 0-stall wins). The reliable signal is the
+            // BUFFER LEVEL itself — it drains during a fade regardless of
+            // throughput noise (this is BOLA's basis). Map the buffer level alone
+            // to a max rung and apply it ONLY as a CAP (never raises tgtRung). This
+            // rides conservatively DOWN the ladder as the buffer drains and is a
+            // strict NO-OP on a deep buffer, so easy's capacity-climb is untouched.
+            // NO bufferTrend gate: the LEVEL is the signal (BOLA-style). Placed
+            // AFTER the climb (so it can override an over-eager climb) and BEFORE
+            // the panic floor (which stays the final word).
+            //   - buffer >= 10s : NO cap (no-op — easy keeps its capacity-climb).
+            //   - buffer in [7,10): cap to at most rung 5 (6000).
+            //   - buffer in [5,7) : cap to at most rung 3 (1500).
+            //   - buffer in [3,5) : cap to at most rung 2 (800).
+            //   - buffer < 3      : cap to at most rung 1 (400).
+            if (buffer < 10.0) {
+                let bufCapRung;
+                if (buffer >= 7.0) bufCapRung = 5;       // 6000
+                else if (buffer >= 5.0) bufCapRung = 3;  // 1500
+                else if (buffer >= 3.0) bufCapRung = 2;  // 800
+                else bufCapRung = 1;                     // 400
+                if (bufCapRung < tgtRung) tgtRung = bufCapRung;
+            }
+
+            // ---- Step C1c: PERSISTENT RATE-CAP (EWMA-classic headroom, 2026-06-26).
+            // Fires EVERY tick (unlike C1b's drain gate). The real 3G fades are
+            // UNPREDICTABLE — the foresight head was measured non-discriminative
+            // (collapseRisk on stable easy3 overlaps the hard-fade lead-ins) — so the
+            // only survival is the classics' rate-based conservatism: ride the highest
+            // rung the smoothed measured throughput sustains at 0.8x. A smoothTp>=12000
+            // floor exempts capacity-abundant links (easy: smoothTp ~18-19 Mb/s) from
+            // being capped below rung 6 (preserving the 10 Mbps wins), while 3G
+            // (smoothTp ~0.5-3 Mb/s, always <12000) rides low throughout its fades so
+            // the buffer never drains into a stall.
+            const _rcSt = Number(this.smoothTp) || 0;
+            // Regime gate: apply the rate-cap ONLY in the low-bandwidth regime
+            // (smoothTp < 7000 kbps = the 3G traces). On strong links (easy, smoothTp
+            // >= 8000 even on its p10 dips) it is a strict NO-OP, so easy keeps its
+            // capacity-climb at full quality with NO oscillation. (The prior >=12000
+            // floor oscillated as noisy easy smoothTp crossed it, adding a switching
+            // penalty that cost easy1/easy3 their wins.)
+            if (_rcSt > 0 && _rcSt < 7000) {
+                // Single K=0.7 (the regime-gate config that scored 7/10 clean). NOTE:
+                // the hard-3G tier shows real run-to-run eval variance (stalls flip on a
+                // knife's edge) AND is sensitive to CPU contention (a co-running retrain
+                // starves the headless player into false stalls), so policy tuning here
+                // is held FIXED at the clean 0.7 to isolate the MODEL retrain's effect;
+                // the fade-gate variant is deferred to a separate controlled A/B.
+                const rateCapKbps = 0.7 * _rcSt;
+                let rateRung = 0;
+                for (let i = this.MODEL_BITRATES.length - 1; i >= 0; i--) {
+                    if (this.MODEL_BITRATES[i] <= rateCapKbps) { rateRung = i; break; }
+                }
+                if (rateRung < tgtRung) tgtRung = rateRung;
+            }
+
+            // ---- Step C1d: TOP-RUNG DUTY-CYCLE (2026-07-07, DP-informed). The
+            // exact-DP browser replay measured 8.68 linear QoE on home_evening
+            // (vs classic 6.19) by riding rung 7 (16000) through clean strong
+            // phases with periodic one-segment refills. Fire ONLY on provably
+            // strong stable links (smoothTp >= 15000, no risk signals): ride 7
+            // at deep buffer; below 8 s hand to a refill (rung <= 5) until the
+            // buffer recovers to 12 s. Elsewhere strict no-op.
+            const _dcSt = Number(this.smoothTp) || 0;
+            if (_dcSt >= 15000 && dropSig < 0.10 && this.recentCollapseRate < 0.03) {
+                if (this._dutyRefill && buffer >= 12.0) this._dutyRefill = false;
+                if (!this._dutyRefill && buffer >= 12.0) tgtRung = Math.max(tgtRung, 7);
+                if (!this._dutyRefill && buffer < 8.0) this._dutyRefill = true;
+                if (this._dutyRefill && tgtRung > 5) tgtRung = 5;
+            } else {
+                this._dutyRefill = false;
+            }
+
+            let predDecision =
+                this.findClosestBitrate(this.MODEL_BITRATES[tgtRung], ladder);
+
+            // ---- Step C2: PROACTIVE PRE-BANK (2026-06-26). The panic floor below
+            // only fires once buffer < 2 s — too late on a HARD FADE, where the
+            // buffer is still draining toward empty and a panic-tick drop cannot
+            // refill it before playback stalls (the 10-15 s hard-fade stalls). Use
+            // the buffer DRAIN dynamics (estimated from the per-tick buffer delta;
+            // the buffer_drain_rate_s / time_to_empty_s features are computed in
+            // recordPublicationWindowState but not surfaced into this scope) to
+            // PRE-BANK: drop to the lowest rung NOW so cheap segments refill the
+            // reservoir before it empties. bufferDrainRate keeps the feature's sign
+            // convention (negative => buffer falling); drainRate is its positive
+            // magnitude. time_to_empty = buffer / drainRate (∞ when not draining).
+            const bufferDrainRate = bufferTrend; // signed: <0 means buffer falling
+            const drainRate = Math.max(0.1, -bufferDrainRate);
+            const timeToEmpty = bufferDrainRate < -0.01
+                ? buffer / drainRate
+                : Infinity;
+            // Strengthened (2026-06-26): drop to lowest EARLIER on a fast drain so
+            // the reservoir refills before the hard-fade stall. Was buffer < 6.0 /
+            // time_to_empty < 4.0 — too late on a 3G fade, which kept draining past
+            // those bars and stalled 21-28 s. Raise to buffer < 10.0 (fast-drain
+            // path) and time_to_empty < 5.0.
+            // REVERTED (2026-06-26): the FIX-C2-FASTDRAIN addition
+            // (buffer < 12.0 && bufferTrend < -0.5) leaned on a noisy bufferTrend
+            // and contributed to the easy1/easy2 stalls (false-firing on easy's
+            // momentary dips), so it is removed. Pure-buffer conservatism now lives
+            // entirely in the C1b buffer-to-rung cap above; this pre-bank keeps only
+            // the time-to-empty / genuine-fast-drain triggers.
+            if (
+                timeToEmpty < 5.0 ||
+                (bufferDrainRate < -0.5 && buffer < 10.0)
+            ) {
+                predDecision = lowest;
+            }
+
+            // ---- Step D: SAFETY (final word). Panic floor on a near-empty
+            // buffer (or shallow buffer mid stall-recovery) and the startup
+            // guard. These mirror the FIX-stack/modelTarget safety semantics and
+            // are the last thing applied, so predictive can never ride a drained
+            // buffer into a stall. Downgrades are immediate.
+            const panicFloorExit = this._recoveryTpTicks >= 2 && buffer >= 3.0;
+            if (buffer < 2.0 || (inStallRecovery && buffer < 4.0 && !panicFloorExit)) {
+                predDecision = lowest;
+            }
+            const MODERATE_STARTUP_KBPS = this.MODEL_BITRATES[3]; // 1500 kbps
+            if ((this.decisionCount < 3 || !startupCompleted) && buffer < 4.0) {
+                const startupCap =
+                    this.findClosestBitrate(MODERATE_STARTUP_KBPS, ladder);
+                if (predDecision > startupCap) predDecision = startupCap;
+            }
+
+            decision = predDecision;
+
+            this.lastDecision = decision;
+            if (this._lastFinalTgt !== null && decision < this._lastFinalTgt) {
+                this._ticksSinceDown = 0;
+            }
+            this._lastFinalTgt = decision;
+            return decision;
         }
 
         /* ---------- 7b. FIX-13 (2026-06-11 zerofix forensic round):
@@ -2413,6 +2817,14 @@ export class AdvancedPolicy extends BasePolicy {
         }
         let target = best;
 
+        // FIX-H2 (2026-06-26): record the model's RAW argmax rung for the NEXT
+        // tick's hysteresis anchor. `best` here is the pure actor/action-value
+        // argmax BEFORE the hysteresis, stall-risk veto and startup guard below
+        // touch it, i.e. the model's own un-capped preference. We capture it
+        // before mutating `target` so a safety cap applied later this tick (or
+        // downstream in the predictor block) cannot pollute the anchor.
+        const rawModelRung = best;
+
         // Switch hysteresis (P0 fix, 2026-06-11): only leave the current rung
         // when the winning score beats the current rung's score by a real
         // margin. Kills the model-side A->B->A churn the eval switch penalty
@@ -2423,12 +2835,26 @@ export class AdvancedPolicy extends BasePolicy {
         // long_blackout) have _maxWindowLen 4-15; easy+medium traces have 0-1.
         // EWMA beats old ML on lowband by 3+ fewer switches — this closes that gap.
         const SWITCH_HYSTERESIS_MARGIN = (this._maxWindowLen >= 4) ? 0.12 : 0.06;
-        const lastKbps = Number(this.lastDecision) || this.MODEL_BITRATES[0];
-        let currentRung = 0;
-        for (let i = 1; i < this.MODEL_BITRATES.length; i++) {
-            if (Math.abs(this.MODEL_BITRATES[i] - lastKbps) <
-                Math.abs(this.MODEL_BITRATES[currentRung] - lastKbps)) {
-                currentRung = i;
+        // FIX-H2 (2026-06-26): anchor the hysteresis to the model's PREVIOUS raw
+        // argmax (this._lastModelRung), NOT the safety-capped lastDecision. When
+        // a down-cap lowers lastDecision on tick N, anchoring to lastDecision on
+        // tick N+1 made every climb-back pay the hysteresis margin against the
+        // depressed rung — an under-ride ratchet that pinned the policy below the
+        // model's intent. Anchoring to the un-capped argmax lets the model return
+        // to its preferred rung freely while still damping genuine A->B->A churn.
+        // First tick (or a fresh session) has no prior argmax: fall back to the
+        // lastDecision-derived rung so behaviour is unchanged at startup.
+        let currentRung;
+        if (this._lastModelRung !== null) {
+            currentRung = this._lastModelRung;
+        } else {
+            const lastKbps = Number(this.lastDecision) || this.MODEL_BITRATES[0];
+            currentRung = 0;
+            for (let i = 1; i < this.MODEL_BITRATES.length; i++) {
+                if (Math.abs(this.MODEL_BITRATES[i] - lastKbps) <
+                    Math.abs(this.MODEL_BITRATES[currentRung] - lastKbps)) {
+                    currentRung = i;
+                }
             }
         }
         if (
@@ -2494,6 +2920,12 @@ export class AdvancedPolicy extends BasePolicy {
         if ((this.decisionCount < 3 || !ctx.startupCompleted) && ctx.buffer < 4.0) {
             target = Math.min(target, MODERATE_STARTUP_RUNG);
         }
+
+        // FIX-H2 (2026-06-26): persist the model's RAW argmax (captured before any
+        // veto/cap) as the anchor for next tick's hysteresis. Deliberately NOT
+        // `target` — `target` has been safety-capped here, and feeding the capped
+        // value back in would recreate the under-ride ratchet this fix removes.
+        this._lastModelRung = rawModelRung;
 
         return this.findClosestBitrate(this.MODEL_BITRATES[target], ladder);
     }

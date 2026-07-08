@@ -473,7 +473,12 @@ async function readTelemetry(page) {
                 window.__PLAYER_STATE__?.advancedStartupBootstrap || null,
 
             mlDecision:
-                window.__PLAYER_STATE__?.mlDecisionDebug || null
+                window.__PLAYER_STATE__?.mlDecisionDebug || null,
+            // Model's own forecast head (future_prediction): collapseRisk =
+            // P(drop) and recoveryChance = P(recovery), now calibrated. Set by
+            // mlRuntime.run() every inference; observational only.
+            mlFuture:
+                window.lastMLFuture || null
         };
     });
 }
@@ -659,7 +664,9 @@ async function executeTrace(
                 telemetry.advancedStartupBootstrap,
 
             mlDecision:
-                telemetry.mlDecision
+                telemetry.mlDecision,
+            mlFuture:
+                telemetry.mlFuture
         };
 
         /* =================================
