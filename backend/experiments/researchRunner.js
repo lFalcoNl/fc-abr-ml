@@ -730,6 +730,12 @@ async function readTelemetry(page) {
             mlDecision:
                 playerState.mlDecisionDebug ||
                 window.lastMLDecision ||
+                null,
+            // Model's own forecast head (future_prediction): collapseRisk =
+            // P(drop) and recoveryChance = P(recovery), now calibrated. Set by
+            // mlRuntime.run() every inference; observational only.
+            mlFuture:
+                window.lastMLFuture ||
                 null
         };
     });
@@ -962,7 +968,9 @@ async function executeTrace(
             lastFragmentDebug:
                 telemetry.lastFragmentDebug,
             mlDecision:
-                telemetry.mlDecision
+                telemetry.mlDecision,
+            mlFuture:
+                telemetry.mlFuture
         };
 
         if (

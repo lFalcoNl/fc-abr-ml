@@ -50,20 +50,23 @@ const STARTUP_LADDER_KBPS = [
     16000
 ];
 
-function getAdvancedStartupLevel() {
+function getCausalStartupLevel() {
 
-    const algorithm =
-        document.getElementById(
-            'algorithmSelect'
-        )?.value || '';
+    /*
+       FAIRNESS FIX (2026-06-25): this first-fragment bootstrap was previously
+       gated to advanced/advanced_full only, giving the ML policy a privileged
+       head start (it could open at 4K on a clean link) while EVERY baseline was
+       forced to begin at level 0 (200 kbps) and climb one rung per ABR tick.
+       That asymmetry inflated the ML quality margin on easy traces.
 
-    if (
-        algorithm !== 'advanced' &&
-        algorithm !== 'advanced_full'
-    ) {
-        return 0;
-    }
-
+       The rule is now SYMMETRIC: the identical causal, throughput-gated bootstrap
+       is applied to every algorithm. It still uses ONLY the current observed
+       network sample (never a trace name or future lookahead), and the full ABR
+       policy re-evaluates immediately after the manifest is parsed, so no
+       algorithm gets a start level its own policy would not have justified from
+       the same first sample. To start every algorithm at level 0 instead, simply
+       `return 0;` here — the point is that the startup is no longer per-algorithm.
+    */
     const sample =
         window.traceReplay?.current?.() || {};
 
@@ -101,12 +104,12 @@ function getAdvancedStartupLevel() {
     let level = 0;
 
     let reason =
-        'advanced_startup_floor';
+        'causal_startup_floor';
 
     /*
-       This is an Advanced-only bootstrap before hls.js requests the first
-       media fragment. It uses only the current causal network sample, never a
-       trace name or future lookahead. The full ABR policy still re-evaluates
+       Applied to EVERY algorithm before hls.js requests the first media
+       fragment. It uses only the current causal network sample, never a trace
+       name or future lookahead. The full ABR policy still re-evaluates
        immediately after the manifest is parsed.
     */
     // 8-rung 144p->4K ladder (HLS levels 0..7). Startup tiers map to the TOP
@@ -125,7 +128,7 @@ function getAdvancedStartupLevel() {
 
         level = 7;
         reason =
-            'advanced_startup_clean_top';
+            'causal_startup_clean_top';
 
     } else if (
         bandwidth > STARTUP_LADDER_KBPS[5] * 1.50 &&
@@ -139,7 +142,7 @@ function getAdvancedStartupLevel() {
 
         level = 5;
         reason =
-            'advanced_startup_clean_high';
+            'causal_startup_clean_high';
 
     } else if (
         bandwidth > STARTUP_LADDER_KBPS[3] * 2.35 &&
@@ -153,7 +156,7 @@ function getAdvancedStartupLevel() {
 
         level = 3;
         reason =
-            'advanced_startup_clean_moderate';
+            'causal_startup_clean_moderate';
     }
 
     state.advancedStartupBootstrap = {
@@ -612,7 +615,7 @@ export function startPlayback() {
     ===================================== */
 
     const initialStartLevel =
-        getAdvancedStartupLevel();
+        getCausalStartupLevel();
 
     runtime.hlsInstance =
         new Hls({
