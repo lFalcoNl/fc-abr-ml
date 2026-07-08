@@ -1,3 +1,5 @@
+> **SUPERSEDED (2026-07-08):** this audits the retired v9-survival drafts of 2026-06-10. The canonical papers are the FINAL_20260617 twins; the current audit is `_work/publication_audit_2026-07-02.md`.
+
 # Scopus Submission Audit & Remediation Report
 
 **Project:** Stability-Optimal Adaptive Bitrate Streaming (Five-Head LSTM ABR vs EWMA / RobustMPC / BOLA+tel)
