@@ -19,7 +19,7 @@ from retrospective_labeler import label_episode as retro_label_episode
 # greedy retrospective labeler (same per-tick dict schema). Gated by
 # USE_OPTIMAL_TEACHER below; when on, its labels become the PRIMARY label
 # source in place of retro_label_episode for each episode.
-from optimal_teacher import optimal_labels
+from optimal_teacher import optimal_labels, MAX_BUF as TEACHER_MAX_BUF
 # RobustMPC-oracle DP teacher: a faithful copy of the offline-optimal teacher
 # whose per-tick usable bandwidth is the lookahead-min (worst-case over the next
 # ROBUST_K ticks). Same per-tick dict schema, so it is a drop-in for the optimal
@@ -372,14 +372,28 @@ LABEL_MIN_DWELL_TICKS = int(os.environ.get("LABEL_MIN_DWELL_TICKS", "4"))
 LABEL_DWELL_MARGIN = float(os.environ.get("LABEL_DWELL_MARGIN", "2.0"))
 
 
-def apply_label_dwell(action, scores, episode_actions, dwell_ticks):
-    """Return (action, dwell_ticks) after enforcing segment-physics dwell."""
+def apply_label_dwell(
+    action, scores, episode_actions, dwell_ticks, clean_high_cap=False
+):
+    """Return (action, dwell_ticks) after enforcing segment-physics dwell.
+
+    On a clean_high_cap tick the +1-rung-per-decision up-climb clamp and the
+    dwell/margin hold are bypassed for UP-switches: when the link is stable and
+    abundant, banking buffer is not at risk, so the label is allowed to step
+    straight to the teacher-argmax high rung instead of crawling up one rung per
+    second (which is what re-concentrated stored labels at rung-3). DOWN-switch
+    safety and all behaviour on non-clean ticks are unchanged.
+    """
     if not episode_actions:
         return action, 0
     prev_label = int(episode_actions[-1])
     if action == prev_label:
         return action, dwell_ticks + 1
     if action < prev_label:  # down-switch: always allowed (safety realism)
+        return action, 0
+    if clean_high_cap:
+        # clean + high-capacity up-switch: no cooldown, no +1 clamp — let the
+        # label climb straight to the max-safe high rung.
         return action, 0
     if dwell_ticks < LABEL_MIN_DWELL_TICKS or (
         float(scores[action]) - float(scores[prev_label]) < LABEL_DWELL_MARGIN
@@ -412,6 +426,94 @@ USE_RETROSPECTIVE_LABELS = (
 RETROSPECTIVE_BLEND = float(
     os.environ.get("RETROSPECTIVE_BLEND", "0.80")
 )
+
+# ── clean-high-capacity label rescue (2026-06-26) ───────────────────────────
+# Root-cause fix for the easy-tier UNDER-RIDE: the robust2 teacher's own
+# action_scores favour the max-safe high rung (only ~12.7% rung-3), but the
+# DOWNSTREAM shaping (lowest-tied tie-break + +1/decision dwell clamp + the
+# 80/20 heuristic blend) re-concentrates the STORED labels back at rung-3
+# (~30%) even on a stable, abundant link where the player can safely hold the
+# top rung. That mis-teaches the model to sit mid-low when bandwidth is plenty.
+#
+# On a tick that is unambiguously CLEAN + HIGH-CAPACITY — stable link, measured
+# throughput well above the teacher-argmax rung, deep buffer, no precursor /
+# congestion, no imminent fade — we let the TEACHER'S argmax (the max-safe high
+# rung) become the label directly: bypass the lowest-tied tie-break (take the
+# highest safe tied rung / the teacher argmax), let dwell climb more than +1
+# toward it, and skip blending the heuristic score DOWN (use the full teacher
+# score for that tick). On every volatile / fading / low-buffer / precursor
+# tick the predicate is FALSE and all conservative shaping is untouched, so
+# stall protection (bank/drop) is unchanged. Default ON; CLEAN_HIGH_CAP=0 to
+# restore byte-identical pre-fix behaviour.
+CLEAN_HIGH_CAP = os.environ.get("CLEAN_HIGH_CAP", "1") != "0"
+
+# measured throughput must exceed teacher-argmax rung bitrate by this factor
+CLEAN_HIGH_CAP_TP_MULT = float(
+    os.environ.get("CLEAN_HIGH_CAP_TP_MULT", "1.3")
+)
+# minimum buffer (seconds) — a genuinely deep reservoir, not a startup fill
+CLEAN_HIGH_CAP_MIN_BUFFER_S = float(
+    os.environ.get("CLEAN_HIGH_CAP_MIN_BUFFER_S", "10.0")
+)
+# congestion / precursor ceilings: above any of these the tick is NOT clean
+CLEAN_HIGH_CAP_MAX_QUEUE_PRESSURE = float(
+    os.environ.get("CLEAN_HIGH_CAP_MAX_QUEUE_PRESSURE", "0.20")
+)
+CLEAN_HIGH_CAP_MAX_FAKE_RECOVERY = float(
+    os.environ.get("CLEAN_HIGH_CAP_MAX_FAKE_RECOVERY", "0.20")
+)
+CLEAN_HIGH_CAP_MAX_LOSS_AT_HIGH_TP = float(
+    os.environ.get("CLEAN_HIGH_CAP_MAX_LOSS_AT_HIGH_TP", "0.20")
+)
+# long-horizon throughput CV ceiling: a stable link has low long CV; a swinging
+# link (starlink / stadium) does not, so it never qualifies for the rescue.
+CLEAN_HIGH_CAP_MAX_TP_CV_LONG = float(
+    os.environ.get("CLEAN_HIGH_CAP_MAX_TP_CV_LONG", "0.35")
+)
+
+
+def clean_high_cap_tick(next_state, future_drop, teacher_argmax):
+    """True iff `next_state` is an unambiguously clean, high-capacity tick on
+    which the teacher-argmax high rung can safely become the label.
+
+    Gated on LIVE per-tick signals (no future leakage beyond the same
+    future_drop signal the heuristic labeler already consumes):
+      * measured throughput >= TP_MULT * teacher-argmax rung bitrate, with the
+        recent-min throughput also clearing the argmax rung (no momentary
+        spike masquerading as sustained capacity),
+      * buffer >= MIN_BUFFER_S (deep reservoir),
+      * queue-pressure / fake-recovery / loss-at-high-tp all below their
+        precursor ceilings (no congestion building),
+      * future_drop == 0 (no imminent fade in the lookahead),
+      * long-horizon throughput CV below ceiling (stable, not a swinging link).
+    """
+    if not CLEAN_HIGH_CAP:
+        return False
+    if teacher_argmax is None:
+        return False
+
+    argmax_bitrate = float(BITRATES[int(teacher_argmax)])
+    measured_tp = float(next_state[IDX_THROUGHPUT])
+    recent_min_tp = float(next_state[IDX_RECENT_MIN_THROUGHPUT])
+    buffer_s = float(next_state[IDX_BUFFER])
+    queue_pressure = float(next_state[IDX_QUEUE_PRESSURE])
+    fake_recovery = float(next_state[IDX_FAKE_RECOVERY_RISK])
+    loss_at_high_tp = float(next_state[IDX_LOSS_AT_HIGH_TP])
+    tp_cv_long = float(next_state[IDX_THROUGHPUT_CV_LONG])
+
+    return (
+        measured_tp >= CLEAN_HIGH_CAP_TP_MULT * argmax_bitrate and
+        # recent-min must at least sustain the argmax rung itself (sustained,
+        # not a 1-tick burst) — recent_min may be 0/unfilled early, so only
+        # enforce when it carries a positive reading.
+        (recent_min_tp <= 0.0 or recent_min_tp >= argmax_bitrate) and
+        buffer_s >= CLEAN_HIGH_CAP_MIN_BUFFER_S and
+        queue_pressure <= CLEAN_HIGH_CAP_MAX_QUEUE_PRESSURE and
+        fake_recovery <= CLEAN_HIGH_CAP_MAX_FAKE_RECOVERY and
+        loss_at_high_tp <= CLEAN_HIGH_CAP_MAX_LOSS_AT_HIGH_TP and
+        float(future_drop) <= 0.0 and
+        tp_cv_long <= CLEAN_HIGH_CAP_MAX_TP_CV_LONG
+    )
 
 # Offline-optimal DP teacher gate. When set, optimal_teacher.optimal_labels
 # (a provably-optimal backward-DP oracle over the realized bandwidth trace)
@@ -465,6 +567,19 @@ USE_ROBUST2_TEACHER = os.environ.get("USE_ROBUST2_TEACHER", "0") == "1"
 # USE_ROBUST_TEACHER and USE_OPTIMAL_TEACHER when set. Default OFF (= behaviour
 # unchanged). Reuses the same ROBUST_K look-ahead horizon (default 3).
 USE_ROBUST3_TEACHER = os.environ.get("USE_ROBUST3_TEACHER", "0") == "1"
+
+# Rebuffer-penalty weight (Mb/s per stall-second) handed to whichever DP teacher
+# (optimal / robust / robust2 / robust3) is active. The DP picks, per tick, the
+# rung maximising q - mu*stall - lam*|Δq|, so mu is the single knob that trades
+# quality for stall-safety: LOW mu -> ride the max safe rung on strong/stable
+# links (shift the rung distribution UP, away from the rung-3 pile-up); HIGH mu
+# -> hug low rungs everywhere (under-ride). The teacher modules historically
+# defaulted mu=200, which is ~12x the optimal_teacher reference (mu=16) and drove
+# the optimum to low rungs regardless of available bandwidth — the root cause of
+# the easy-tier under-ride. Default 16 (the optimal_teacher reference); kept env-
+# tunable for A/B without code edits. Applied uniformly to all four DP calls so
+# the active teacher is mu-consistent.
+TEACHER_MU = float(os.environ.get("TEACHER_MU", "16.0"))
 
 FAILURE_AWARE_SAMPLE_WEIGHTS = (
     os.environ.get(
@@ -2263,7 +2378,7 @@ def apply_switch_label_cost(scores, previous_bitrate):
     return scores
 
 
-def choose_action_label(scores, current_rung=None):
+def choose_action_label(scores, current_rung=None, prefer_highest=False):
 
     scores = np.asarray(
         scores,
@@ -2285,6 +2400,14 @@ def choose_action_label(scores, current_rung=None):
         )[0]
 
         if len(tied) > 0:
+
+            # clean_high_cap rescue (2026-06-26): on a stable, abundant link
+            # the conservative tie-break is exactly what buries the label at a
+            # mid rung. Take the HIGHEST safe tied rung (== the teacher argmax,
+            # since the teacher score dominates the blend on these ticks) so
+            # the model is taught to hold high when it safely can.
+            if prefer_highest:
+                return int(tied[-1])
 
             # P0 fix (2026-06-11): the old rule promoted ties to the
             # HIGHEST rung within ACTION_TIE_MARGIN, which promoted 12.2%
@@ -3467,7 +3590,7 @@ def build_from_episodes(episodes):
                 # and reads the identical retro_results fields, so the downstream
                 # blend / switch-cost / dwell / normalization pipeline is untouched.
                 retro_labs = optimal_labels_robust3(
-                    retro_results, mu=200.0, lam=2.5, robust_k=ROBUST_K
+                    retro_results, mu=TEACHER_MU, lam=2.5, robust_k=ROBUST_K
                 )
             elif USE_ROBUST2_TEACHER:
                 # PRIMARY label source: the PRECURSOR-AWARE RobustMPC-oracle DP
@@ -3484,7 +3607,7 @@ def build_from_episodes(episodes):
                 # retro_results fields, so the downstream blend / switch-cost /
                 # dwell / normalization pipeline is untouched.
                 retro_labs = optimal_labels_robust2(
-                    retro_results, mu=200.0, lam=2.5, robust_k=ROBUST_K
+                    retro_results, mu=TEACHER_MU, lam=2.5, robust_k=ROBUST_K
                 )
             elif USE_ROBUST_TEACHER:
                 # PRIMARY label source: the RobustMPC-oracle DP teacher — a
@@ -3498,7 +3621,7 @@ def build_from_episodes(episodes):
                 # earlier and banks extra buffer so an imperfectly-timed student
                 # still survives obstructions with 0 stalls.
                 retro_labs = optimal_labels_robust(
-                    retro_results, mu=200.0, lam=2.5, robust_k=ROBUST_K
+                    retro_results, mu=TEACHER_MU, lam=2.5, robust_k=ROBUST_K
                 )
             elif USE_OPTIMAL_TEACHER:
                 # PRIMARY label source: the offline-optimal DP oracle. It emits
@@ -3509,7 +3632,7 @@ def build_from_episodes(episodes):
                 # oracle reads the identical retro_results fields (traceBw,
                 # buffer, rtt_latency, bitrate, throughput, congestion).
                 retro_labs = optimal_labels(
-                    retro_results, mu=200.0, lam=2.5
+                    retro_results, mu=TEACHER_MU, lam=2.5
                 )
             else:
                 retro_labs = retro_label_episode(
@@ -3788,6 +3911,7 @@ def build_from_episodes(episodes):
             # ── blend retrospective labels into action scores ───────────────
             # retro_labs aligns 1:1 with ep[]; the decision point is t+WINDOW.
             retro_stall_risk = np.zeros(len(BITRATES), dtype=np.float32)
+            teacher_argmax = None
             if retro_labs is not None:
                 decision_idx = t + WINDOW
                 if decision_idx < len(retro_labs):
@@ -3798,14 +3922,32 @@ def build_from_episodes(episodes):
                     retro_stall_risk = np.array(
                         rlab['stall_risk'], dtype=np.float32
                     )
-                    # Blend: 80% retrospective + 20% heuristic oracle
-                    # Retrospective labels are grounded in actual outcomes;
-                    # heuristic oracle contributes fade-risk / fake-recovery
-                    # signals that the physics model can't see.
-                    scores = (
-                        RETROSPECTIVE_BLEND * retro_scores +
-                        (1.0 - RETROSPECTIVE_BLEND) * scores
+                    # the teacher's own preferred (max-safe high) rung
+                    teacher_argmax = int(np.argmax(retro_scores))
+                    # clean_high_cap rescue (2026-06-26): on an unambiguously
+                    # clean, high-capacity tick keep the FULL teacher score
+                    # (no heuristic down-blend) so the teacher-argmax high rung
+                    # survives the tie-break below. Every other tick uses the
+                    # unchanged 80/20 blend, so fade-risk / fake-recovery
+                    # conservatism is fully retained where it matters.
+                    is_clean_high_cap = clean_high_cap_tick(
+                        next_state, future_drop, teacher_argmax
                     )
+                    if not is_clean_high_cap:
+                        # Blend: 80% retrospective + 20% heuristic oracle
+                        # Retrospective labels are grounded in actual outcomes;
+                        # heuristic oracle contributes fade-risk / fake-recovery
+                        # signals that the physics model can't see.
+                        scores = (
+                            RETROSPECTIVE_BLEND * retro_scores +
+                            (1.0 - RETROSPECTIVE_BLEND) * scores
+                        )
+                    else:
+                        scores = retro_scores.astype(np.float32)
+                else:
+                    is_clean_high_cap = False
+            else:
+                is_clean_high_cap = False
 
             # P0 fix (2026-06-11): charge the eval-calibrated switch cost on
             # the FINAL blended scores so the retrospective component (80%
@@ -3815,10 +3957,16 @@ def build_from_episodes(episodes):
                 float(prev_state[IDX_BITRATE])
             )
 
-            scores = apply_switch_label_cost(
-                scores,
-                float(prev_state[IDX_BITRATE])
-            ).astype(np.float32)
+            # On a clean_high_cap tick the link is stable and abundant, so the
+            # single justified climb to the max-safe high rung should NOT be
+            # taxed by the switch cost (which would knock the top rung back
+            # below the tie floor and re-bury the label). Skip it for that tick
+            # only; every other tick pays the eval-calibrated cost as before.
+            if not is_clean_high_cap:
+                scores = apply_switch_label_cost(
+                    scores,
+                    float(prev_state[IDX_BITRATE])
+                ).astype(np.float32)
 
             scores = apply_clean_state_capacity_bonus(
                 scores,
@@ -3828,11 +3976,13 @@ def build_from_episodes(episodes):
 
             action = choose_action_label(
                 scores,
-                current_rung=current_rung
+                current_rung=current_rung,
+                prefer_highest=is_clean_high_cap
             )
 
             action, label_dwell_ticks = apply_label_dwell(
-                action, scores, episode_actions, label_dwell_ticks
+                action, scores, episode_actions, label_dwell_ticks,
+                clean_high_cap=is_clean_high_cap
             )
 
             sample_weight = failure_aware_sample_weight(
@@ -4485,6 +4635,42 @@ if __name__ == "__main__":
         },
         "label_definition":
             "Decision-quality labels, not imitation labels: every ladder action is counterfactually scored with a short-horizon QoE rollout over the recorded future network window. The offline teacher simulates buffer/download consequences, stall risk, switching cost, safe high-bitrate opportunity cost, queue/fade risk, and pre-fade buffer protection. The stored action is argmax(action_scores), not the historical bitrate chosen by the algorithm that generated the JSON. Browser inference receives only causal state history.",
+        # Records the LABEL-GENERATING teacher actually dispatched for this build
+        # (NOT teacher_policies above, which lists the source-JSON algorithm names
+        # that produced the recorded trajectories). The dispatch precedence in
+        # build_from_episodes is robust3 > robust2 > robust > optimal > retro,
+        # mirrored here so this block is the single source of truth for which DP
+        # teacher + mu + robust_k + buffer ceiling produced the stored labels.
+        "active_teacher": {
+            "name": (
+                "robust3_precursor_sticky" if USE_ROBUST3_TEACHER
+                else "robust2_precursor" if USE_ROBUST2_TEACHER
+                else "robust_lookahead_min" if USE_ROBUST_TEACHER
+                else "optimal_dp" if USE_OPTIMAL_TEACHER
+                else "retrospective_heuristic"
+            ),
+            "is_dp_teacher": bool(
+                USE_ROBUST3_TEACHER or USE_ROBUST2_TEACHER
+                or USE_ROBUST_TEACHER or USE_OPTIMAL_TEACHER
+            ),
+            "mu": (
+                TEACHER_MU if (
+                    USE_ROBUST3_TEACHER or USE_ROBUST2_TEACHER
+                    or USE_ROBUST_TEACHER or USE_OPTIMAL_TEACHER
+                ) else None
+            ),
+            "lam": 2.5 if (
+                USE_ROBUST3_TEACHER or USE_ROBUST2_TEACHER
+                or USE_ROBUST_TEACHER or USE_OPTIMAL_TEACHER
+            ) else None,
+            "robust_k": ROBUST_K if (
+                USE_ROBUST3_TEACHER or USE_ROBUST2_TEACHER
+                or USE_ROBUST_TEACHER
+            ) else None,
+            "teacher_max_buf_s": float(TEACHER_MAX_BUF),
+            "retrospective_blend": float(RETROSPECTIVE_BLEND),
+            "use_retrospective_labels": bool(USE_RETROSPECTIVE_LABELS),
+        },
         "rollout_chunks": ROLLOUT_CHUNKS,
         "rollout_horizon_steps": ROLLOUT_HORIZON_STEPS,
         "adaptive_action_value_rollout":

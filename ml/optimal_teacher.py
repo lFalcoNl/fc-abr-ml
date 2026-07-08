@@ -81,7 +81,15 @@ from retrospective_labeler import _usable_capacity, BITRATES as _RL_BITRATES
 # ── constants (exact, per the design spec) ──────────────────────────────────────
 BITRATES   = [200, 400, 800, 1500, 3000, 6000, 10000, 16000]  # kbps, 8 rungs
 SEG_DUR    = 4.0          # seconds of media per downloaded segment
-MAX_BUF    = 24.0         # seconds, max buffer occupancy
+# Buffer ceiling. MUST match the DEPLOYED player's buffer cap (15 s) so the DP
+# never banks buffer the runtime can't hold. With MAX_BUF=24 the oracle credited
+# up to 9 s of buffer that the 15 s-capped player would have discarded, making
+# its labels OPTIMISTIC on fades (it "knew" it had reserve the student never gets)
+# and biasing the optimum toward higher rungs only because an unreachable cushion
+# absorbed the stall. Tightening to 15 makes the labels honest about fade risk.
+# Imported (not redefined) by optimal_teacher_robust{,2,3}, so this single edit
+# propagates to every DP teacher variant.
+MAX_BUF    = float(os.environ.get("TEACHER_MAX_BUF", "15.0"))  # seconds, = deployed player cap
 # Buffer discretization. FINE (0.1 s) + FLOOR rounding (see _transition) so the
 # DP's stall accounting is FAITHFUL: the old 0.5 s bucket with round()-to-nearest
 # rounded the buffer UP, letting the per-transition stall = max(0, dl - buffer)
