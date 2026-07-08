@@ -18,4 +18,4 @@ backend/heldout_isolated/PROVENANCE.md. FROZEN evidence — never re-run into th
 Older roots: backend/results_final_4algo = the OLD 4-rung synthetic-suite study (qoe v9 pre-calibration) — basis of the
 fallback paper in snapshots/20260610_pre4k_rebuild; do not mix with the 4K/real-suite study.
 Legacy analysis scripts (scripts/loop_compare.py, stats_report.py, playback_experience_score.py, generate_scopus_draft_package.py)
-belong to the OLD study; current single source of truth = scripts/paper_metrics.py on a SINGLE dir from this ledger.
+belong to the OLD study; current single source of truth = scripts/score_linear_qoe.py + _work/scripts/isolated_paper_stats.py on backend/heldout_isolated (see PAPER SOURCE row).

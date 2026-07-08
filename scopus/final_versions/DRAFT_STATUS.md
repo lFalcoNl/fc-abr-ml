@@ -1,10 +1,23 @@
-# STATUS (updated 2026-06-12): ALL current files in this folder are STALE drafts
+# STATUS (updated 2026-07-08)
 
-The two *_DRAFT_tuning-seeds.docx + AUDIT_REPORT.md + ML_IMPROVEMENT_PLAN.md + charts/ were built on 2026-06-10 from the
-OLD 4-rung synthetic-suite study (tuning seeds, pre-calibration metric). Since then the project moved to the
-144p-4K ladder + real-trace held-out suite v4 (120s certified windows, bounded blackouts, 24s buffer, calibrated QoE
-bands easy~90 / medium 30-60 / hard 10-30, no-zero floor).
+## CANONICAL (submission-ready, supervisor-review pending)
 
-The FINAL paper will be regenerated from the goal-verdict run recorded in backend/heldout_results_SAFE (see its README
-ledger) via: scripts/paper_metrics.py <dir> -> scripts/paper_charts.py <dir> -> scripts/build_final_paper.py.
-Keep these drafts only as structure/prose reference.
+- `Makohon_ABR_Scopus-style_FINAL_20260617.docx`
+- `Makohon_ABR_IEEE-style_FINAL_20260617.docx`
+
+Built 2026-06-17 from the isolated reproducible run (`backend/heldout_isolated`,
+model `968f1aa80453458e`), supervisor comments fixed 2026-06-24, corrected and
+statistically fortified by the 2026-07-02/03 publication audit (formal Wilcoxon/
+BH-FDR statistics, mu=4.3 sensitivity disclosure, AUC 0.9989 correction,
+denominator-inflation disclosure). Figures: `charts_v2/` (byte-verified against
+the evidence). Remaining blockers: `[Institution]`, `[ORCID]`, DOI.
+
+## Historical files in this folder
+
+- `AUDIT_REPORT.md`, `ML_IMPROVEMENT_PLAN.md` — the 2026-06-10 audit of the
+  SUPERSEDED v9-survival drafts; kept for provenance. Its verdicts do not apply
+  to the canonical twins above (see `_work/publication_audit_2026-07-02.md` for
+  the current audit).
+- `charts/`, `figs_scoped/`, `formula_imgs/`, `_formula_imgs/` — figure sets of
+  earlier generations; the canonical set is `charts_v2/`.
+- Superseded draft docx were moved to `../_superseded/docx_superseded/`.
