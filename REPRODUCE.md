@@ -1,8 +1,8 @@
 # Reproducing the evaluation
 
 This document gives the exact, isolated procedure to reproduce the results in the
-paper *"Machine Learning-Based Adaptive Bitrate Control for QoE-Aware Delivery of
-Streaming Services in Cloud Environments."* The evaluation runs entirely inside a
+paper *"Machine Learning-Based Adaptive Bitrate Control for QoE-Aware 4K Ultra-High-Definition Streaming in Cloud
+Environments."* The evaluation runs entirely inside a
 Docker image built from this repository; nothing on the host can change a result.
 
 ## What is being measured
