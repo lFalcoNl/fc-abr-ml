@@ -95,7 +95,17 @@ STATE_DIM = len(FEATURE_SCHEMA["features"])
 
 WINDOW = int(FEATURE_SCHEMA["window"])
 
-HIDDEN = 128
+# Recurrent hidden width of the 5-head ABR LSTM.  Bumped from 128 -> 256
+# (2026-06-26): the 128-unit model is capacity-saturated — validation fit
+# DROPS as training data grows (reproduced across 3 experiments).  HIDDEN drives
+# the LSTM hidden_size, the attention in/out, the shared-trunk input, and each
+# head's INPUT Linear (every dim that was 128 *because* it consumed the LSTM /
+# trunk output).  INPUT (STATE_DIM=54) and all OUTPUT dims are unaffected.
+# Env override so a sweep can A/B widths without code edits.
+HIDDEN = int(os.environ.get("HIDDEN", "256"))
+
+# LSTM depth.  Kept at 2 for CPU train cost; env-overridable for experiments.
+LAYERS = int(os.environ.get("LAYERS", "2"))
 
 # P0 fix (2026-06-11): LR was hardcoded with no env override, so the failed
 # 2026-06-10 run scaled batch 8x (MINIBATCH=1024) without scaling LR.
@@ -211,6 +221,18 @@ STALL_RISK_COEF = float(
 # direction: a missed stall is far worse than an over-cautious flag).
 STALL_RISK_POS_WEIGHT = float(
     os.environ.get("STALL_RISK_POS_WEIGHT", "3.0")
+)
+
+# Predictor flag channels (future_drop, future_recovery — dims 4,5): a minority
+# anticipatory signal (drop base-rate ~26%). Class-weighted BCE with this
+# pos_weight + its own loss coef replaces the prior diluted smooth-L1 that
+# collapsed the head to base-rate (AUC<0.5, inert + unused). This is what turns
+# the model's OWN foresight into a usable anticipation driver for the policy.
+PREDICTOR_POS_WEIGHT = float(
+    os.environ.get("PREDICTOR_POS_WEIGHT", "2.85")
+)
+PREDICTOR_FLAG_COEF = float(
+    os.environ.get("PREDICTOR_FLAG_COEF", "2.00")
 )
 
 
@@ -581,11 +603,13 @@ class ABRPolicy(nn.Module):
 
             hidden_size=HIDDEN,
 
-            num_layers=2,
+            num_layers=LAYERS,
 
             batch_first=True,
 
-            dropout=0.18
+            # Env-overridable (2026-07-03 anti-memorization work): raising dropout
+            # combats the observed train-seed memorization of precursor scenarios.
+            dropout=float(os.environ.get("LSTM_DROPOUT", "0.18"))
         )
 
         self.attention = nn.Sequential(
@@ -597,24 +621,31 @@ class ABRPolicy(nn.Module):
             nn.Linear(HIDDEN, 1)
         )
 
+        # Shared trunk: consumes the attention-pooled LSTM output (HIDDEN) and
+        # emits a HIDDEN-wide representation feeding every head.  The trunk's
+        # intermediate width scales with HIDDEN (1.5x) so the wider model isn't
+        # bottlenecked by a fixed inner layer.  Trunk OUTPUT == HIDDEN, so every
+        # head's input Linear is Linear(HIDDEN, ...).
+        TRUNK_MID = (HIDDEN * 3) // 2
+
         self.shared = nn.Sequential(
 
-            nn.Linear(HIDDEN, 192),
+            nn.Linear(HIDDEN, TRUNK_MID),
 
-            nn.LayerNorm(192),
+            nn.LayerNorm(TRUNK_MID),
 
             nn.ReLU(),
 
             nn.Dropout(0.12),
 
-            nn.Linear(192, 128),
+            nn.Linear(TRUNK_MID, HIDDEN),
 
             nn.ReLU()
         )
 
         self.actor = nn.Sequential(
 
-            nn.Linear(128, 96),
+            nn.Linear(HIDDEN, 96),
 
             nn.ReLU(),
 
@@ -626,7 +657,7 @@ class ABRPolicy(nn.Module):
 
         self.action_value = nn.Sequential(
 
-            nn.Linear(128, 96),
+            nn.Linear(HIDDEN, 96),
 
             nn.ReLU(),
 
@@ -638,7 +669,7 @@ class ABRPolicy(nn.Module):
 
         self.critic = nn.Sequential(
 
-            nn.Linear(128, 96),
+            nn.Linear(HIDDEN, 96),
 
             nn.ReLU(),
 
@@ -647,7 +678,7 @@ class ABRPolicy(nn.Module):
 
         self.predictor = nn.Sequential(
 
-            nn.Linear(128, 96),
+            nn.Linear(HIDDEN, 96),
 
             nn.ReLU(),
 
@@ -666,7 +697,7 @@ class ABRPolicy(nn.Module):
         # — directly implementing "highest safe bitrate" without heuristic gates.
         self.stall_risk = nn.Sequential(
 
-            nn.Linear(128, 64),
+            nn.Linear(HIDDEN, 64),
 
             nn.ReLU(),
 
@@ -696,6 +727,17 @@ class ABRPolicy(nn.Module):
         value = self.critic(h).squeeze(-1)
 
         future_prediction = self.predictor(h)
+
+        # Flag channels (drop, recovery — dims 4,5) are probabilities: squash to
+        # [0,1] so class-weighted BCE trains them and inference (ONNX) reads a
+        # calibrated P(drop)/P(recovery). Regression channels (0-3) stay linear.
+        future_prediction = torch.cat(
+            [
+                future_prediction[..., :4],
+                torch.sigmoid(future_prediction[..., 4:6]),
+            ],
+            dim=-1
+        )
 
         action_values = torch.sigmoid(
             self.action_value(h)
@@ -853,9 +895,10 @@ def evaluate(
     )
     critic_loss = critic_loss.mean()
 
+    # Regression channels (throughput, buffer, rtt, pressure — dims 0-3): smooth L1.
     predictor_loss_raw = F.smooth_l1_loss(
-        future,
-        future_targets,
+        future[..., :4],
+        future_targets[..., :4],
         reduction="none"
     ).mean(dim=-1)
 
@@ -864,6 +907,18 @@ def evaluate(
         normalized_weights
     )
     predictor_loss = predictor_loss.mean()
+
+    # Flag channels (drop, recovery — dims 4,5): class-weighted BCE (flags sigmoid'd
+    # in forward()). Separate term so the regression weight stays untouched.
+    predictor_flag_loss_raw = weighted_bce(
+        future[..., 4:6],
+        future_targets[..., 4:6],
+        PREDICTOR_POS_WEIGHT
+    ).mean(dim=-1)
+    predictor_flag_loss = (
+        predictor_flag_loss_raw *
+        normalized_weights
+    ).mean()
 
     action_value_loss = torch.tensor(
         0.0,
@@ -957,6 +1012,9 @@ def evaluate(
         PREDICTOR_COEF *
         predictor_loss +
 
+        PREDICTOR_FLAG_COEF *
+        predictor_flag_loss +
+
         ACTION_VALUE_COEF *
         action_value_loss +
 
@@ -991,6 +1049,26 @@ def evaluate(
         )
 
     ).float().mean().item()
+
+    # Drop-flag AUC (Mann-Whitney): does the predictor RANK coming drops above
+    # non-drops? The prior head sat at AUC<0.5 (inert); this must climb (~0.9
+    # target, like the stall head) before the policy can trust the foresight.
+    drop_auc = 0.5
+    df_pred = future[:, 4].detach().float().flatten().cpu()
+    df_tgt = (future_targets[:, 4] > 0.5).float().flatten().cpu()
+    df_pos = int((df_tgt > 0.5).sum().item())
+    df_neg = int(df_tgt.numel() - df_pos)
+    if df_pos > 0 and df_neg > 0:
+        df_order = df_pred.argsort()
+        df_ranks = torch.empty_like(df_pred)
+        df_ranks[df_order] = torch.arange(
+            1, df_pred.numel() + 1, dtype=df_pred.dtype
+        )
+        df_pos_rank_sum = float(df_ranks[df_tgt > 0.5].sum().item())
+        drop_auc = (
+            (df_pos_rank_sum - df_pos * (df_pos + 1) / 2.0) /
+            (float(df_pos) * float(df_neg))
+        )
 
     return {
 
@@ -1029,6 +1107,12 @@ def evaluate(
 
         "stall_risk_auc":
             float(stall_risk_auc),
+
+        "drop_auc":
+            float(drop_auc),
+
+        "predictor_flag_loss":
+            predictor_flag_loss.item(),
     }
 
 # =========================================
@@ -1277,6 +1361,12 @@ def train():
 
     model = ABRPolicy().to(device)
 
+    _n_params = sum(p.numel() for p in model.parameters())
+    print(
+        f"Model: ABRPolicy(HIDDEN={HIDDEN}, LAYERS={LAYERS}) — "
+        f"{_n_params:,} trainable parameters"
+    )
+
     # torch.compile: fuses LSTM + attention + 5 heads on CPU.
     # Use aot_eager: traces the graph ahead-of-time without spawning inductor
     # worker subprocesses (which would contend for the same 6 CPU cores).
@@ -1357,6 +1447,15 @@ def train():
             indent=2
         )
     )
+
+    # Input-noise augmentation (2026-07-03 anti-memorization): jitter the already-
+    # normalized training minibatch features so the policy must learn the noise-
+    # robust precursor rule instead of memorizing exact per-seed trajectories.
+    # Applied ONLY to gradient-step minibatches (not validation, not the PPO
+    # old-policy snapshot), and only when INPUT_NOISE_STD > 0.
+    INPUT_NOISE_STD = float(os.environ.get("INPUT_NOISE_STD", "0"))
+    if INPUT_NOISE_STD > 0:
+        print(f"🎲 Input-noise augmentation: std={INPUT_NOISE_STD} (training minibatches only)")
 
     for epoch in range(EPOCHS):
 
@@ -1632,8 +1731,8 @@ def train():
                     ).mean()
 
                     predictor_loss_raw = F.smooth_l1_loss(
-                        pred_future,
-                        future,
+                        pred_future[..., :4],
+                        future[..., :4],
                         reduction="none"
                     ).mean(dim=-1)
 
@@ -1642,6 +1741,19 @@ def train():
                         batch_sample_weights
                     )
                     predictor_loss = predictor_loss.mean()
+
+                    # Flag channels (drop, recovery — dims 4,5): class-weighted BCE
+                    # so the minority anticipatory class is actually learned (the
+                    # prior shared smooth-L1 collapsed it to base-rate, AUC<0.5).
+                    predictor_flag_loss_raw = weighted_bce(
+                        pred_future[..., 4:6],
+                        future[..., 4:6],
+                        PREDICTOR_POS_WEIGHT
+                    ).mean(dim=-1)
+                    predictor_flag_loss = (
+                        predictor_flag_loss_raw *
+                        batch_sample_weights
+                    ).mean()
 
                     action_value_loss = torch.tensor(
                         0.0,
@@ -1694,6 +1806,9 @@ def train():
 
                         PREDICTOR_COEF *
                         predictor_loss +
+
+                        PREDICTOR_FLAG_COEF *
+                        predictor_flag_loss +
 
                         ACTION_VALUE_COEF *
                         action_value_loss +
@@ -1822,6 +1937,9 @@ def train():
             "stall_risk_auc":
                 metrics["stall_risk_auc"],
 
+            "drop_auc":
+                metrics["drop_auc"],
+
             "epoch_time_sec":
                 time.time() - epoch_started_at
         }
@@ -1865,6 +1983,8 @@ def train():
             f"CollapseAcc {metrics['collapse_acc']:.4f} | "
 
             f"StallAUC {metrics['stall_risk_auc']:.4f} | "
+
+            f"DropAUC {metrics['drop_auc']:.4f} | "
 
             f"EpochTime {epoch_metrics['epoch_time_sec']:.1f}s | "
 
@@ -2230,6 +2350,7 @@ def train():
             "state_dim": STATE_DIM,
             "window": WINDOW,
             "hidden": HIDDEN,
+            "layers": LAYERS,
             "lr": LR,
             "epochs": EPOCHS,
             "minibatch": MINIBATCH,

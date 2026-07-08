@@ -60,7 +60,18 @@ print(f"held-out candidates (recording-disjoint): {len(belgium)} belgium + {len(
 easy_pool = sorted([x for x in belgium if x['med'] >= 20000 and x['below2'] < 3], key=lambda x: x['cov'])
 if len(easy_pool) < 2:
     easy_pool = sorted(belgium, key=lambda x: -x['med'])
-easy = easy_pool[:2]
+# Take the 3 most-stable EASY traces, but one per DISTINCT source recording: the LTE
+# pool holds several windows of the same recording at different offsets, and reusing a
+# recording across two easy slots would break the recording-disjoint guarantee. Keep the
+# lowest-cov window per recording, then pick the top 3 (3 easy + 2 medium + 5 hard = 10).
+easy = []
+easy_seen = set()
+for x in easy_pool:
+    if x['src'] in easy_seen:
+        continue
+    easy_seen.add(x['src'])
+    easy.append(x)
+easy = easy[:3]
 
 # MEDIUM: prefer recording-disjoint; fall back to window-disjoint (flagged) since the
 # real 3G dataset has no medium-capacity recording outside the tuned set.
