@@ -46,7 +46,7 @@ box(17.1, "LSTM + attention  →  heads π, V, Q, predictor, stall-risk        (
     fc="#e3edf6", bold=True)
 box(15.7, "Congestion precursor  P  from queue/RTT/loss/cross-traffic        (Eq. 6)",
     fc="#fbeeec", ec=RED)
-box(14.3, "Blend learned target:  â = argmax_a [0.35 π(a) + 0.65 Q(a)]        (Eq. 9)")
+box(14.3, "Blend learned target:  â = argmax_a [0.80 π(a) + 0.20 Q(a)]        (Eq. 9)")
 box(12.9, "Stall-risk veto:  a* = max{ r ≤ â : P_stall(r) < τ(b, P) }        (Eq. 10)",
     fc="#eaf4ee", ec=GREEN)
 
