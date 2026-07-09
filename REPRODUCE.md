@@ -92,3 +92,13 @@ The paper's evaluation model is the pinned artifact in
 (model_version 968f1aa80453458e, sha256 in `paper_artifacts/MANIFEST.sha256`);
 retraining is **not** required to reproduce the results, and the evaluation never
 retrains. (`frontend/public/models/v1/` may hold a newer research model.)
+
+## Evidence extension (2026-07-09, pre-registered)
+
+A post-hoc robustness run evaluated the four reserved frozen-test seeds {13,37,71,91}
+(rule-based, never trained on; protocol pre-registered in commit 46c8ad2) through the
+identical frozen image. Results: `backend/heldout_isolated_ext/` (+ PROVENANCE.md).
+Score with `python3 scripts/score_linear_qoe.py backend/heldout_isolated_ext` or merge
+with the frozen 4-seed evidence for the 8-seed view (9/10 wins at mu=R_max; the
+evening-congestion near-parity win reverses to -4%; fake-recovery widens to +4%;
+rebuffering -95.3%). The paper's primary claims remain the pre-declared 4-seed protocol.
