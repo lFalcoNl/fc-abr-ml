@@ -548,7 +548,7 @@ def build(style):
         "a buffer-adaptive bar τ(b) that the congestion precursor tightens, stepping down otherwise "
         "(Eq. 10). This is the early-downgrade mechanism—the policy reduces the rung before the cliff, "
         "not after the buffer has already drained.")
-    eq(doc, "â = argmax_a [ 0.35 · π(a) + 0.65 · Q(a) ]", "9")
+    eq(doc, "â = argmax_a [ 0.80 · π(a) + 0.20 · Q(a) ]", "9")
     eq(doc, "a* = max { r ≤ â : P_stall(r) < τ(b, P_t) },   τ decreasing in P_t", "10")
     SH(doc, "4.5 Causal safety-and-capture layer")
     body(doc,
@@ -570,7 +570,7 @@ def build(style):
         "1  x_norm   <- clip(W / scale, -c, +c)                  # Eq.4 normalise",
         "2  h, heads <- LSTM_attention(x_norm)                   # Eq.5; pi,V,Q,pred,stallRisk[*]",
         "3  P        <- precursor(qDelay,jitter,loss,rttTrend,X) # Eq.6 cross-layer anticipation",
-        "4  a_hat    <- argmax_a ( 0.35*pi[a] + 0.65*Q[a] )      # Eq.9 learned-MPC target",
+        "4  a_hat    <- argmax_a ( 0.80*pi[a] + 0.20*Q[a] )      # Eq.9 learned-MPC target",
         "5  tau      <- bufferAdaptiveBar(b) tightened by P      # EARLY-DOWNGRADE bar",
         "6  a*       <- max { r <= a_hat : stallRisk[r] < tau }  # Eq.10 per-rung veto",
         "7  capCap   <- capacityCappedRung(throughput,q,j,loss,X)# discounted capacity",

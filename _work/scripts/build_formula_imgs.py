@@ -32,7 +32,7 @@ FORMULAS = {
           r"\;-\; \sum_{n=1}^{N-1} \left| q(R_{n+1}) - q(R_n) \right|$",
     "8":  r"$q(R_n) = R_n \;\;(\mathrm{Mb/s}), \qquad \mu = R_{\max}, \qquad"
           r"T_n = \mathrm{rebuffering\ time\ for\ segment}\ n$",
-    "9":  r"$\hat{a} = \mathrm{arg\,max}_{\,a}\,\left[\,0.35\,\pi(a) + 0.65\,Q(a)\,\right]$",
+    "9":  r"$\hat{a} = \mathrm{arg\,max}_{\,a}\,\left[\,0.80\,\pi(a) + 0.20\,Q(a)\,\right]$",
     "10": r"$a^{*} = \max\{\,r \leq \hat{a} \;:\; P_{\mathrm{stall}}(r) < \tau(b,\,P_t)\,\}$",
     "11": r"$\mathrm{if}\;\; \mathrm{cRate}>0.2 \,\wedge\, b<10 \,\wedge\,"
           r"P_{\mathrm{stall}}(a^{*})>0.15 \,\wedge\, a^{*}>r_{\mathrm{mid}}"

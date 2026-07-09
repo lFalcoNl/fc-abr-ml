@@ -36,7 +36,7 @@
 | LOW | 92.7% stall-event reduction (pre-rounded division); exact 92.35% | Fixed to 92.3% x3 (matches committed scorer) |
 | LOW | 11.3x/57.0x ratios (exact 11.23/56.85) | Fixed to 11.2x/56.9x |
 | LOW | §7.5 "(4.5 Mbps)" | Fixed to "(4.40 and 4.32 Mbps)" |
-| LOW (open) | Fig 14 label "+77%" (exact 76.2%) — cosmetic, chart regeneration not worth the re-verification risk | Documented here; all 14 figures otherwise byte-verified against the data |
+| LOW (CLOSED 2026-07-09) | Fig 14 label "+77%" (exact 76.2%) | fig_gap regenerated with exact un-pre-rounded event counts (1.25/5.25 -> "+76%"; all other bars byte-faithful inputs, values re-verified +39/+91/+64/+60); swapped into charts_v2 + both twins (validated) |
 | LOW (open) | Table 3 prints ML stall events "1.2" (banker's rounding of 1.25; conventional = 1.3) | Left consistent with the committed scorer's display |
 
 ## What verified clean (no action needed)
