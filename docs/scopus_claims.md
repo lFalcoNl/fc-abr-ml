@@ -1,3 +1,12 @@
+> **⚠️ STALE — DO NOT CITE (banner added 2026-07-15, audit finding C-M4).**
+> This is an early claim-language scratch from a superseded roster/metric era
+> (references `backend/final_results`, seeds 42/7/123/999). It does **not** describe
+> the canonical papers. For current, verified claim language use the canonical
+> manuscripts and their READMEs: `scopus/final_versions/Makohon_ABR_HeraldKhNU_v2_20260715.docx`
+> (8-seed, 9/10) and the FINAL_20260617 twins (4-seed, 10/10), plus
+> `scopus/README.md`, `REPRODUCE.md`, and `_work/audit_full_20260715/`. Kept for
+> provenance only.
+
 # Scopus Claim Draft
 
 This document defines cautious publication-safe claim language. It must be

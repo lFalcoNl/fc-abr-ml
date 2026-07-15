@@ -5,17 +5,34 @@ congestion-precursor input and a calibrated per-rung stall-risk head, deployed a
 causal in-browser ONNX inference in a real HLS.js player, evaluated closed-loop
 against strong classical baselines (EWMA, BOLA, RobustMPC).
 
-## The paper (canonical)
+## The papers (two tracks, both canonical for their venue)
 
+Metric throughout: cited linear QoE (Yin et al., SIGCOMM 2015; Mao et al., SIGCOMM 2017),
+primary rebuffering weight mu = R_max, sensitivity mu = 4.3. Same frozen evidence base.
+
+**Track 1 — Herald of Khmelnytskyi National University (Category-B journal), 8-seed primary:**
+- **`scopus/final_versions/Makohon_ABR_HeraldKhNU_v2_20260715.docx`** (v2, the journal submission)
+- Held-out evidence = 8 seeds x 10 scenarios x 4 algorithms (n = 80 paired sessions):
+  the four pre-declared seeds 8/29/47/61 **plus** the pre-registered reserve 13/37/71/91.
+- Headline: **9/10 scenario wins** at mu = R_max (mean QoE 4.16 vs 2.35/3.01/3.05),
+  **-95.3% rebuffering**, **-89.9% stall events**, AUC 0.9989, paired Wilcoxon BH-FDR
+  p <= 4.3x10^-11 vs every baseline (80/80 vs EWMA, 70/80 vs RobustMPC/BOLA+tel);
+  mu = 4.3 sensitivity 7/10, parity-or-better vs the strongest classics. The evening-
+  congestion scenario reverses to -4% (near-parity, scenario-level p = 0.38) and is
+  reported as a seed-sensitivity finding, not hidden.
+
+**Track 2 — Scopus-style / IEEE-style twins, 4-seed pre-declared protocol:**
 - **`scopus/final_versions/Makohon_ABR_Scopus-style_FINAL_20260617.docx`** (+ IEEE-style twin)
-- Metric: cited linear QoE (Yin et al., SIGCOMM 2015; Mao et al., SIGCOMM 2017),
-  primary rebuffering weight mu = R_max, sensitivity mu = 4.3.
-- Headline results (frozen evidence, seeds 8/29/47/61, 10 scenarios x 4 algorithms):
-  **10/10 scenario wins** at the primary weight (mean QoE 4.24 vs 2.26/2.99/3.05),
+- Held-out evidence = the four pre-declared seeds 8/29/47/61 (n = 40).
+- Headline: **10/10 scenario wins** at mu = R_max (mean QoE 4.24 vs 2.26/2.99/3.05),
   **-97.6% rebuffering** (2.0 s vs 81.8 s classical mean), **-92.3% stall events**,
-  stall-risk head AUC 0.9989, paired Wilcoxon BH-FDR p <= 3.3x10^-7 vs every baseline;
-  at the mu = 4.3 sensitivity weight: 6/10 scenario wins, aggregate advantage still
-  significant (p <= 0.021) — disclosed in-paper.
+  AUC 0.9989, paired Wilcoxon BH-FDR p <= 3.3x10^-7 vs every baseline; mu = 4.3: 6/10,
+  aggregate still significant (p <= 0.021). Section 9 carries the pre-registered 8-seed
+  robustness extension (confirms 9/10; evening-congestion reversal disclosed). The four
+  headline seeds were visible during development; the four extension seeds never were.
+
+> Both papers are numerically sound and mutually consistent (every delta is protocol-scoped
+> and cross-declared); see `_work/audit_full_20260715/` for the four-part 2026-07-15 audit.
 
 ## Evidence chain (frozen — do not re-run into these paths)
 

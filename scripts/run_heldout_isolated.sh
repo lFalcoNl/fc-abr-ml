@@ -11,6 +11,14 @@
 #
 #   bash scripts/run_heldout_isolated.sh           # full 4-seed suite
 #   ISO_SEED_LIST="8" bash scripts/run_heldout_isolated.sh   # one seed
+#   OUT_DIR=backend/heldout_rerun bash scripts/run_heldout_isolated.sh  # fresh output dir
+#
+# NOTE (audit 2026-07-15, finding B-M1): backend/heldout_isolated{,_ext}
+# hold the FROZEN paper evidence and must not be re-run into (see their
+# PROVENANCE.md). This script now refuses to write into any directory that
+# contains a PROVENANCE.md unless FORCE_OVERWRITE_FROZEN=1 is set. Use the
+# OUT_DIR override for new runs; resumability is preserved per (profile,seed)
+# in whatever OUT_DIR you choose.
 # =====================================================================
 set -u
 # Derive the repo root from this script's location (scripts/ -> repo root), so the
@@ -18,7 +26,19 @@ set -u
 ROOT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 cd "$ROOT_DIR"
 COMPOSE="docker compose -f docker-compose.isolated.yml"
-OUT=backend/heldout_isolated; mkdir -p "$OUT"
+OUT="${OUT_DIR:-backend/heldout_isolated}"
+# Guard (audit 2026-07-15, finding B-M1): the default OUT holds the FROZEN paper
+# evidence, marked by a PROVENANCE.md. A verbatim rerun on today's tree would
+# overwrite it with the drifted current-tree roster. Refuse unless the user
+# either points OUT_DIR at a fresh path or explicitly forces the overwrite.
+if [ -f "$OUT/PROVENANCE.md" ] && [ "${FORCE_OVERWRITE_FROZEN:-0}" != "1" ]; then
+  echo "[iso] REFUSING to write into '$OUT': it contains PROVENANCE.md (frozen paper evidence)." >&2
+  echo "[iso] Use OUT_DIR=<fresh path> for a new run, e.g." >&2
+  echo "[iso]   OUT_DIR=backend/heldout_rerun bash scripts/run_heldout_isolated.sh" >&2
+  echo "[iso] or set FORCE_OVERWRITE_FROZEN=1 to override (destroys the frozen run — NOT recommended)." >&2
+  exit 1
+fi
+mkdir -p "$OUT"
 PROFILES="stable_wifi_easy office_wifi_easy fake_recovery_mobile home_evening_mild_congestion lte_5g_handover wifi_roam_congested_ap dsl_crosstalk_retrain stadium_congestion_collapse starlink_obstruction_cluster train_tunnel_fades"
 SEEDS="${ISO_SEED_LIST:-8 29 47 61}"
 # Fair headline roster:
