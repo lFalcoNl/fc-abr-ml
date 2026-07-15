@@ -33,14 +33,20 @@ The audit's verdict on these drafts: **"NOT Scopus-ready — desk-reject risk
 
 ## What to use instead
 
-The corrected, audit-remediated manuscript lives in
-`scopus/final_versions/` (the Jun-2026 `.docx` files, e.g.
-`Makohon_ABR_Scopus-style_FINAL_20260617.docx` /
-`Makohon_ABR_IEEE-style_FINAL_20260617.docx`). Those versions recompute every
-number from a single named computation (`scripts/paper_metrics.py`) over the
-stored `qoe_0_100_v9_survival` metric, with honest significance and an explicit
-bitrate tradeoff. See `scopus/final_versions/AUDIT_REPORT.md` for the full
-issue list and the corrected headline results.
+The corrected, canonical manuscripts live in `scopus/final_versions/`
+(`Makohon_ABR_Scopus-style_FINAL_20260617.docx` / `…IEEE-style…` twins, and the
+`Makohon_ABR_HeraldKhNU_v2_20260715.docx` journal submission).
+
+**Correction (2026-07-15 audit, finding C-M2):** an earlier version of this note
+said the final versions score with `scripts/paper_metrics.py` over the
+`qoe_0_100_v9_survival` metric. That is NOT how the canonical documents are built.
+The supervisor rejected the custom survival metric; the final twins and the Herald
+v2 recompute every number under the **cited linear QoE** (Yin/Mao, mu = R_max) via
+the committed `scripts/score_linear_qoe.py` over the frozen `backend/heldout_isolated`
+evidence. `AUDIT_REPORT.md` in `final_versions/` documents the SUPERSEDED v9-survival
+drafts and does not apply to the current linear-QoE twins; see
+`_work/publication_audit_2026-07-02.md` and `_work/audit_full_20260715/` for the
+current audits.
 
 ---
 *Quarantined 2026-06-25 as part of a reproducibility-hygiene pass. No code,

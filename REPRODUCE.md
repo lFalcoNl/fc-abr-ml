@@ -42,22 +42,40 @@ authoritative.
 
 ## 2. Run the held-out evaluation
 
+> **IMPORTANT (2026-07-15).** `backend/heldout_isolated/` and `backend/heldout_isolated_ext/`
+> hold the **frozen paper evidence** (each carries a `PROVENANCE.md`). To reproduce the
+> paper numbers you must first restore the pinned configuration — `paper_artifacts/`
+> snapshot over the tree, or `docker load` the saved image `_work/isolated_runner_image_20260623.tar`
+> — because tree HEAD carries a newer research model/policy that will produce *different*
+> results. The runner now **refuses** to write into a directory containing a `PROVENANCE.md`;
+> point it at a fresh output dir for any new run:
+
 ```bash
-bash scripts/run_heldout_isolated.sh
+OUT_DIR=backend/heldout_rerun bash scripts/run_heldout_isolated.sh
 ```
 
-This evaluates all four controllers on the 10-scenario suite across the four
-**held-out** trace seeds `8, 29, 47, 61` (disjoint from the `42, 7, 123, 999` seeds
-used to generate the training data), one container run per `(scenario, seed)`, writing
-result JSON to `backend/heldout_isolated/`. Each run regenerates its trace in-container
-from the seeded generator (`SKIP_TRACE_GEN=0`) and uses the baked model with no
-retraining (`TRAIN_AFTER=0`). The script is resumable: rerunning skips completed pairs.
+This evaluates the roster on the 10-scenario suite across the four **held-out** trace
+seeds `8, 29, 47, 61` (disjoint from the `42, 7, 123, 999` seeds used to generate the
+training data), one container run per `(scenario, seed)`, writing result JSON to
+`$OUT_DIR`. Each run regenerates its trace in-container from the seeded generator
+(`SKIP_TRACE_GEN=0`) and uses the baked model with no retraining (`TRAIN_AFTER=0`).
+The script is resumable: rerunning skips completed pairs. (To reproduce the frozen run
+into the original path you would set `FORCE_OVERWRITE_FROZEN=1`, which destroys the
+frozen evidence — not recommended.)
 
 ## 3. Score under linear QoE
 
 ```bash
 python3 scripts/score_linear_qoe.py backend/heldout_isolated --json scopus/heldout_scores.json
 ```
+
+> **Note (2026-07-15).** The scorer was extended after the score snapshot was committed,
+> so its JSON now carries extra keys (`classics`/`ml`) and different key ordering; a byte
+> diff against the committed `scopus/heldout_scores.json` is therefore expected. Every
+> **value** is identical (verified). The v2 (Herald) 8-seed numbers come from scoring the
+> merged evidence: `python3 scripts/score_linear_qoe.py _work/eval_ext5_merged`. The v2
+> `.docx` is rebuilt with `_work/v2/build_v2_journal.py` followed by
+> `_work/v2/fix_pass/apply_fixes.py` (the builder alone does not include the audit fixes).
 
 The scorer is deterministic: the same result directory always yields the same numbers.
 It prints the per-scenario linear-QoE table (at `mu = R_max` and `mu = 4.3`), the count

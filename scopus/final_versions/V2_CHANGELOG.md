@@ -135,3 +135,26 @@ pooled −4.0% is reported in full as a seed-sensitivity finding).
 - `validate.py` (OOXML XSD + integrity): **All validations PASSED**.
 - Word (macOS) PDF export: 15 pages, equations render as native math, all figures and
   tables intact.
+
+---
+
+## Closure addendum (2026-07-15)
+
+The changelog above certified the initial 10:03 build. The delivered
+`Makohon_ABR_HeraldKhNU_v2_20260715.docx` received two further verified passes after it:
+
+1. **Sentence-split pass** (commit `4be1d5c`) — split 5 long prose sentences flagged by
+   the supervisor's "split complex sentences" comment (kept 3 formal enumerations).
+2. **Audit-fix pass** (commit `37772b0`) — the 2 MAJOR + 16 minor findings of the
+   document-quality audit: Fig. 8 caption metric labels corrected, Table 3 keep-together +
+   4.35 rounding, table footnotes, repeated table headers, 3.75 s / Mb/s unification,
+   28 true subscripts, and the 10-point Ukrainian polish (анотація grew to 2,403 chars).
+3. **Full-audit consolidation pass** (2026-07-15) — from the four-part audit
+   `_work/audit_full_20260715/`: "p ≤ 4.2×10⁻¹¹" → "4.3×10⁻¹¹" (the exact bound is
+   4.2488×10⁻¹¹, so "≤4.2" was false), a clustering caveat sentence (scenario-level
+   cluster-robust Wilcoxon still rejects, p ≤ 0.0039), the Fig. 8 comparator qualifier,
+   and an "extended set" wording fix.
+
+The **currently deployed** `.docx` is authoritative and reflects all three passes; every
+audited number was re-verified intact after each. Independent re-verification of all
+fixes: `_work/audit_full_20260715/D_manuscripts.md` (verdict: SUBMIT-READY, 0 blockers).
