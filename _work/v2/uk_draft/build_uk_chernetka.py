@@ -52,6 +52,10 @@ BODY_PT = 11
 TABLE_PT = 8
 CODE_PT = 8
 FIG_WIDTH_CM = 12.5
+# Fig. 1 is the wider/shorter diagram (aspect 0.62 vs 0.87). Sized so that it
+# still FITS the gap left at the end of §2.1 instead of being pushed to the next
+# page, which cost ~30 % of a page. Verified against the real Word render.
+FIG1_WIDTH_CM = 9.0
 
 # ---------------------------------------------------------------- native OMML math
 # Supervisor comment #9: every formula typed in the equation editor, every symbol
@@ -328,57 +332,43 @@ def plain(doc, text, size=BODY_PT, bold=False, ital=False,
 
 
 def build_titleblock(doc):
-    doc.add_paragraph().paragraph_format.space_after = Pt(30)
+    """Minimal head block: title, topic, author, date. Nothing else.
 
-    plain(doc, "ОПИС ПРОЄКТУ (робоча чернетка)", size=20, bold=True,
-          align=WD_ALIGN_PARAGRAPH.CENTER, indent=0, space_after=14)
+    The user asked for «чисто опис ... без зайвих сторінок та текстів», so the
+    «Призначення документа» note (meta-text ABOUT the document rather than the
+    project) and the e-mail line are gone, and there is no cover page: §1 starts
+    immediately below.
+    """
+    plain(doc, "ОПИС ПРОЄКТУ (робоча чернетка)", size=18, bold=True,
+          align=WD_ALIGN_PARAGRAPH.CENTER, indent=0, space_after=8)
 
     plain(doc,
           "Адаптивне керування бітрейтом на основі машинного навчання "
           "для QoE-орієнтованого потокового передавання відео надвисокої "
           "чіткості 4K у хмарних середовищах",
-          size=13, ital=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=0, space_after=26)
+          size=12, ital=True, align=WD_ALIGN_PARAGRAPH.CENTER, indent=0,
+          space_after=8)
 
-    plain(doc, "Макогон Павло", size=12, bold=True,
-          align=WD_ALIGN_PARAGRAPH.CENTER, indent=0, space_after=2)
-    plain(doc, "paulmakohon@icloud.com", size=11,
-          align=WD_ALIGN_PARAGRAPH.CENTER, indent=0, space_after=14)
-
-    p = doc.add_paragraph()
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.first_line_indent = Cm(0)
-    p.paragraph_format.space_after = Pt(4)
-    add_runs(p, "**Дисертаційна тема:** «Моделі та методи розгортання "
-                "інформаційних сервісів у хмарних середовищах»", size=11)
-
-    plain(doc, "16.07.2026", size=11, align=WD_ALIGN_PARAGRAPH.CENTER,
-          indent=0, space_after=26)
-
-    note = doc.add_paragraph()
-    note.paragraph_format.first_line_indent = Cm(0)
-    note.paragraph_format.left_indent = Cm(1.0)
-    note.paragraph_format.right_indent = Cm(1.0)
-    note.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-    add_runs(note,
-             "Це **робоча чернетка для наукового керівника** — стислий опис того, "
-             "що і як зроблено: механізми, числа, рішення, межі методу й негативні "
-             "результати. Це не стаття й не реферат; стаття подається окремо.")
-    left_border(note, cm=1.0)
-    note.paragraph_format.right_indent = Cm(1.0)
+    plain(doc, "Макогон Павло, 16.07.2026", size=11, bold=True,
+          align=WD_ALIGN_PARAGRAPH.CENTER, indent=0, space_after=10)
 
 
-def add_figure(doc, path, caption):
+def add_figure(doc, path, caption, width_cm=None):
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
     p.paragraph_format.first_line_indent = Cm(0)
     p.paragraph_format.space_before = Pt(8)
     p.paragraph_format.space_after = Pt(4)
+    # single spacing: the image sits on a text line, and Normal's 1.25 multiple
+    # would otherwise add 25 % of the picture's height as leading
+    p.paragraph_format.line_spacing = 1.0
     keep_with_next(p)
-    p.add_run().add_picture(str(path), width=Cm(FIG_WIDTH_CM))
+    p.add_run().add_picture(str(path), width=Cm(width_cm or FIG_WIDTH_CM))
 
     c = doc.add_paragraph()
     c.alignment = WD_ALIGN_PARAGRAPH.CENTER
     c.paragraph_format.first_line_indent = Cm(0)
+    c.paragraph_format.line_spacing = 1.0
     c.paragraph_format.space_after = Pt(10)
     add_runs(c, caption, size=10)
     for r in c.runs:
@@ -451,12 +441,14 @@ def add_equation(doc, omath_xml, number):
     pf.first_line_indent = Cm(0)
     pf.space_before = Pt(4)
     pf.space_after = Pt(0)
+    pf.line_spacing = 1.0          # math is tall; 1.25 leading is wasted here
     p._p.append(parse_xml(omath_xml))
     keep_with_next(p)
 
     lbl = doc.add_paragraph()
     lbl.alignment = WD_ALIGN_PARAGRAPH.RIGHT
     lbl.paragraph_format.first_line_indent = Cm(0)
+    lbl.paragraph_format.line_spacing = 1.0
     lbl.paragraph_format.space_before = Pt(0)
     lbl.paragraph_format.space_after = Pt(4)
     r = lbl.add_run(f"({number})")
@@ -600,23 +592,27 @@ FIG1 = ("Рисунок 1. Замкнений контур керування: �
         "до каузального шару безпеки, запиту сегмента з хмари/CDN і зворотного "
         "зв'язку, що замикає систему.")
 FIG2 = ("Рисунок 2. Блок-схема ухвалення рішення: порядок виконання воріт "
-        "каузального шару безпеки — від навченої цілі (0,80·π + 0,20·Q) через "
+        "каузального шару безпеки, від навченої цілі (0,80·π + 0,20·Q) через "
         "вето за ризиком зупинки й підйом за виміряною пропускною здатністю "
         "до обмеження надлишкових зобов'язань як останнього слова.")
 
 
 def make_figure_hook():
-    """§2.1 describes the loop and the gate order -> emit both figures at the END
-    of §2.1, i.e. just before the §2.2 heading."""
-    done = {"v": False}
+    """One figure per anchor, each next to the text it illustrates:
+        fig. 1 (closed loop)      -> end of §2.1, before the '2.2.' heading
+        fig. 2 (gate flowchart)   -> end of §2.4, before the '2.5.' heading
+    Splitting them also packs better: emitted back-to-back they are ~20 cm tall
+    together and get pushed as a block, wasting a quarter of the preceding page.
+    """
+    done = {"f1": False, "f2": False}
 
     def hook(doc, title):
-        if done["v"]:
-            return
-        if title.startswith("2.2."):
-            add_figure(doc, FIGS / "fig_architecture_v2.png", FIG1)
+        if title.startswith("2.2.") and not done["f1"]:
+            add_figure(doc, FIGS / "fig_architecture_v2.png", FIG1, FIG1_WIDTH_CM)
+            done["f1"] = True
+        elif title.startswith("2.5.") and not done["f2"]:
             add_figure(doc, FIGS / "fig_flowchart_v2.png", FIG2)
-            done["v"] = True
+            done["f2"] = True
 
     return hook, done
 
@@ -638,8 +634,8 @@ def main():
     render(doc, src, level_shift=0, figure_hook=hook,
            equations=equations, eqstate=eqstate)
 
-    if not done["v"]:
-        raise SystemExit("FATAL: figure anchor (heading '2.2.') not found")
+    if not (done["f1"] and done["f2"]):
+        raise SystemExit(f"FATAL: figure anchors not both resolved: {done}")
     if eqstate["k"] == 0:
         raise SystemExit("FATAL: no @@EQn@@ placeholders resolved")
 
