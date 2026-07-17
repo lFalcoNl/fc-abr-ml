@@ -260,7 +260,12 @@ def build_styles(doc):
     pf = normal.paragraph_format
     pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
     pf.line_spacing_rule = WD_LINE_SPACING.MULTIPLE
-    pf.line_spacing = 1.25
+    # 1.15, not 1.25: the article-coverage additions (ML-as-solution-class argument,
+    # quality/stability frontier, multi-criterion rows, mechanism attribution) pushed
+    # the REAL render to 21 pp against a hard max of 20, and there was no filler left
+    # to cut without losing a number, a mechanism or one of the eleven negative
+    # results. 1.15 is what the headings already use. Gated on the real Word render.
+    pf.line_spacing = 1.15
     pf.first_line_indent = Cm(1.25)
     # 2 pt, not 6: the 1.25 cm first-line indent already separates paragraphs, and
     # at ~200 body paragraphs the extra 4 pt each costs ~1.5 pages of the budget.
