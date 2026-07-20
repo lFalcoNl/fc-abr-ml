@@ -1,0 +1,164 @@
+{
+  "classics": [
+    "bola_enhanced",
+    "ewma_throughput",
+    "robust_mpc"
+  ],
+  "profiles": [
+    "dsl_crosstalk_retrain",
+    "fake_recovery_mobile",
+    "home_evening_mild_congestion",
+    "lte_5g_handover",
+    "office_wifi_easy",
+    "stable_wifi_easy",
+    "stadium_congestion_collapse",
+    "starlink_obstruction_cluster",
+    "train_tunnel_fades",
+    "wifi_roam_congested_ap"
+  ],
+  "seeds": [
+    8,
+    13,
+    29,
+    37,
+    47,
+    61,
+    71,
+    91
+  ],
+  "drift": {
+    "n_cells": 80,
+    "mean_delta_qoe_primary": 0.0239,
+    "mean_delta_qoe_sens": 0.0312,
+    "mean_delta_stall_s": 0.0747,
+    "max_abs_delta_qoe_primary": 1.8091
+  },
+  "context": [
+    {
+      "profile": "dsl_crosstalk_retrain",
+      "best_classic": "ewma_throughput",
+      "best_classic_qoe": 0.737,
+      "frozen_full_qoe": 1.887,
+      "fresh_full_qoe": 1.89,
+      "fresh_model_only_qoe": -3.006,
+      "margin_full_over_best_classic": 1.153,
+      "margin_model_only_over_best_classic": -3.743,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": false
+    },
+    {
+      "profile": "fake_recovery_mobile",
+      "best_classic": "bola_enhanced",
+      "best_classic_qoe": 2.07,
+      "frozen_full_qoe": 2.162,
+      "fresh_full_qoe": 2.045,
+      "fresh_model_only_qoe": -0.988,
+      "margin_full_over_best_classic": -0.026,
+      "margin_model_only_over_best_classic": -3.059,
+      "full_beats_best_classic": false,
+      "model_only_beats_best_classic": false
+    },
+    {
+      "profile": "home_evening_mild_congestion",
+      "best_classic": "robust_mpc",
+      "best_classic_qoe": 6.28,
+      "frozen_full_qoe": 6.031,
+      "fresh_full_qoe": 6.46,
+      "fresh_model_only_qoe": 7.331,
+      "margin_full_over_best_classic": 0.181,
+      "margin_model_only_over_best_classic": 1.051,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": true
+    },
+    {
+      "profile": "lte_5g_handover",
+      "best_classic": "bola_enhanced",
+      "best_classic_qoe": 0.822,
+      "frozen_full_qoe": 1.967,
+      "fresh_full_qoe": 2.024,
+      "fresh_model_only_qoe": -0.214,
+      "margin_full_over_best_classic": 1.202,
+      "margin_model_only_over_best_classic": -1.036,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": false
+    },
+    {
+      "profile": "office_wifi_easy",
+      "best_classic": "robust_mpc",
+      "best_classic_qoe": 9.428,
+      "frozen_full_qoe": 9.847,
+      "fresh_full_qoe": 9.699,
+      "fresh_model_only_qoe": 15.983,
+      "margin_full_over_best_classic": 0.271,
+      "margin_model_only_over_best_classic": 6.555,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": true
+    },
+    {
+      "profile": "stable_wifi_easy",
+      "best_classic": "robust_mpc",
+      "best_classic_qoe": 9.43,
+      "frozen_full_qoe": 9.804,
+      "fresh_full_qoe": 9.925,
+      "fresh_model_only_qoe": 15.882,
+      "margin_full_over_best_classic": 0.495,
+      "margin_model_only_over_best_classic": 6.452,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": true
+    },
+    {
+      "profile": "stadium_congestion_collapse",
+      "best_classic": "robust_mpc",
+      "best_classic_qoe": 2.164,
+      "frozen_full_qoe": 3.536,
+      "fresh_full_qoe": 3.796,
+      "fresh_model_only_qoe": 5.668,
+      "margin_full_over_best_classic": 1.631,
+      "margin_model_only_over_best_classic": 3.503,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": true
+    },
+    {
+      "profile": "starlink_obstruction_cluster",
+      "best_classic": "ewma_throughput",
+      "best_classic_qoe": 0.704,
+      "frozen_full_qoe": 1.715,
+      "fresh_full_qoe": 1.333,
+      "fresh_model_only_qoe": -2.308,
+      "margin_full_over_best_classic": 0.63,
+      "margin_model_only_over_best_classic": -3.011,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": false
+    },
+    {
+      "profile": "train_tunnel_fades",
+      "best_classic": "robust_mpc",
+      "best_classic_qoe": 1.497,
+      "frozen_full_qoe": 2.739,
+      "fresh_full_qoe": 2.811,
+      "fresh_model_only_qoe": 1.532,
+      "margin_full_over_best_classic": 1.314,
+      "margin_model_only_over_best_classic": 0.035,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": true
+    },
+    {
+      "profile": "wifi_roam_congested_ap",
+      "best_classic": "ewma_throughput",
+      "best_classic_qoe": 0.665,
+      "frozen_full_qoe": 1.869,
+      "fresh_full_qoe": 1.812,
+      "fresh_model_only_qoe": -3.0,
+      "margin_full_over_best_classic": 1.147,
+      "margin_model_only_over_best_classic": -3.666,
+      "full_beats_best_classic": true,
+      "model_only_beats_best_classic": false
+    }
+  ],
+  "note": "cross-run; indicative only",
+  "summary": {
+    "n_scenarios": 10,
+    "full_beats_best_classic": 9,
+    "model_only_beats_best_classic": 5
+  }
+}

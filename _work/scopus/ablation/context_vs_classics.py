@@ -91,7 +91,11 @@ def main():
 
     # ---- (2) classics context, per scenario ----
     print(f"\nCLASSICS CONTEXT (frozen classics vs fresh arms) — INDICATIVE, cross-run")
-    hdr = f"{'scenario':<32}{'bestClassic':>12}{'frozenFull':>12}{'freshFull':>11}{'freshOnly':>11}{'retained%':>11}"
+    print("  'beats best classic?' is the meaningful summary. A percentage of margin")
+    print("  'retained' is NOT reported: the margins are small and change sign, so the")
+    print("  ratio explodes (e.g. +1473%, -282%) and would be an artefact, not a result.")
+    hdr = (f"{'scenario':<32}{'bestClassic':>12}{'frozenFull':>12}{'freshFull':>11}"
+           f"{'freshOnly':>11}{'full>cl':>9}{'only>cl':>9}")
     print(hdr); print("-" * len(hdr))
     for p in profiles:
         cl_means = {}
@@ -112,17 +116,25 @@ def main():
         zfm = statistics.mean(zf) if zf else float("nan")
         marg_full = ffm - bcv
         marg_only = fom - bcv
-        retained = (marg_only / marg_full * 100) if abs(marg_full) > 1e-9 else float("nan")
         rep["context"].append({
             "profile": p, "best_classic": bc, "best_classic_qoe": round(bcv, 3),
             "frozen_full_qoe": round(zfm, 3), "fresh_full_qoe": round(ffm, 3),
             "fresh_model_only_qoe": round(fom, 3),
             "margin_full_over_best_classic": round(marg_full, 3),
             "margin_model_only_over_best_classic": round(marg_only, 3),
-            "pct_margin_retained_by_model_only": round(retained, 1) if retained == retained else None,
+            "full_beats_best_classic": bool(marg_full > 0),
+            "model_only_beats_best_classic": bool(marg_only > 0),
         })
-        rt = f"{retained:.0f}%" if retained == retained else "n/a"
-        print(f"{p:<32}{bcv:>12.2f}{zfm:>12.2f}{ffm:>11.2f}{fom:>11.2f}{rt:>11}")
+        print(f"{p:<32}{bcv:>12.2f}{zfm:>12.2f}{ffm:>11.2f}{fom:>11.2f}"
+              f"{('yes' if marg_full > 0 else 'NO'):>9}{('yes' if marg_only > 0 else 'NO'):>9}")
+
+    nf = sum(1 for c in rep["context"] if c["full_beats_best_classic"])
+    no = sum(1 for c in rep["context"] if c["model_only_beats_best_classic"])
+    nt = len(rep["context"])
+    rep["summary"] = {"n_scenarios": nt, "full_beats_best_classic": nf,
+                      "model_only_beats_best_classic": no}
+    print(f"\nbeats best classical baseline (mu=R_max): "
+          f"advanced_full {nf}/{nt}   advanced_model_only {no}/{nt}")
 
     if a.json:
         json.dump(rep, open(a.json, "w"), indent=2)
