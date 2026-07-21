@@ -471,21 +471,60 @@ CLEAN_HIGH_CAP_MAX_TP_CV_LONG = float(
     os.environ.get("CLEAN_HIGH_CAP_MAX_TP_CV_LONG", "0.35")
 )
 
+# ── steady-link TOP-RUNG label rescue (2026-07-20) ──────────────────────────
+# Label-side twin of the runtime `abundantSteadyTop` release. Stops the +1/
+# decision dwell clamp + lowest-tied tie-break from re-burying the DP teacher's
+# TOP-RUNG label on an abundant-STEADY link whose capacity ~= the top rung
+# (office_wifi median 15.96 Mb/s vs the 16000 rung), where the 1.3x general
+# rescue cannot fire (needs tp >= 1.3*16000 = 20800). It certifies the teacher-
+# argmax rung with a RELAXED 1.0x throughput multiplier ONLY when the DP teacher
+# ITSELF certifies ~0 stall for that rung AND the link is provably steady, so it
+# cannot fire on marginal / spiky / congested / fading ticks or on medium/hard
+# traces. Default ON; CLEAN_HIGH_CAP_TOP=0 restores byte-identical behaviour.
+CLEAN_HIGH_CAP_TOP = os.environ.get("CLEAN_HIGH_CAP_TOP", "1") != "0"
 
-def clean_high_cap_tick(next_state, future_drop, teacher_argmax):
+# throughput must clear the argmax rung by this factor (1.0 = just sustain it)
+CLEAN_HIGH_CAP_TOP_TP_MULT = float(
+    os.environ.get("CLEAN_HIGH_CAP_TOP_TP_MULT", "1.0")
+)
+# DP teacher stall-risk for the argmax rung must be <= this (0.0 = strictly
+# certified 0-stall over the robust horizon). THIS is the physics gate that
+# replaces the 1.3x headroom margin: relax the margin only where the DP has
+# already proven the rung adds no stall.
+CLEAN_HIGH_CAP_TOP_STALL_EPS = float(
+    os.environ.get("CLEAN_HIGH_CAP_TOP_STALL_EPS", "0.0")
+)
+# long-horizon throughput CV ceiling for the TOP-RUNG branch — TIGHT (0.08 vs
+# the 0.35 general ceiling): the volatility discriminator. A steady office /
+# stable-wifi link has near-zero long CV; an fcc-style spiky peak or a swinging
+# starlink / stadium link does not, so it never qualifies for the relaxed margin.
+CLEAN_HIGH_CAP_TOP_MAX_TP_CV_LONG = float(
+    os.environ.get("CLEAN_HIGH_CAP_TOP_MAX_TP_CV_LONG", "0.08")
+)
+
+
+def clean_high_cap_tick(next_state, future_drop, teacher_argmax,
+                        teacher_stall_risk=None):
     """True iff `next_state` is an unambiguously clean, high-capacity tick on
     which the teacher-argmax high rung can safely become the label.
 
+    Two independent ways to qualify (both share the clean-link preconditions):
+      (A) GENERAL rescue (unchanged): measured tp >= 1.3x argmax rung, deep
+          buffer, low congestion / precursor, future_drop == 0, long-CV <= 0.35.
+      (B) TOP-RUNG STEADY rescue (NEW, gated on CLEAN_HIGH_CAP_TOP): for a link
+          whose capacity ~= the argmax rung (so tp never reaches 1.3x it),
+          certify the rung with a RELAXED 1.0x multiplier ONLY when the DP
+          teacher itself certifies ~0 stall for that rung
+          (teacher_stall_risk[argmax] <= EPS) AND the link is provably steady
+          (long-CV <= 0.08). This un-buries the marginal-capacity top rung the
+          +1/decision dwell clamp + lowest-tied tie-break would otherwise slide
+          back to ~10000, WITHOUT loosening anything on marginal / spiky links
+          (they fail the tight CV and/or the DP stall-risk certificate).
+
     Gated on LIVE per-tick signals (no future leakage beyond the same
-    future_drop signal the heuristic labeler already consumes):
-      * measured throughput >= TP_MULT * teacher-argmax rung bitrate, with the
-        recent-min throughput also clearing the argmax rung (no momentary
-        spike masquerading as sustained capacity),
-      * buffer >= MIN_BUFFER_S (deep reservoir),
-      * queue-pressure / fake-recovery / loss-at-high-tp all below their
-        precursor ceilings (no congestion building),
-      * future_drop == 0 (no imminent fade in the lookahead),
-      * long-horizon throughput CV below ceiling (stable, not a swinging link).
+    future_drop signal the heuristic labeler already consumes). With
+    CLEAN_HIGH_CAP_TOP=0 (or teacher_stall_risk=None) only branch (A) is
+    reachable, so the result is byte-identical to the pre-2026-07-20 predicate.
     """
     if not CLEAN_HIGH_CAP:
         return False
@@ -501,19 +540,41 @@ def clean_high_cap_tick(next_state, future_drop, teacher_argmax):
     loss_at_high_tp = float(next_state[IDX_LOSS_AT_HIGH_TP])
     tp_cv_long = float(next_state[IDX_THROUGHPUT_CV_LONG])
 
-    return (
-        measured_tp >= CLEAN_HIGH_CAP_TP_MULT * argmax_bitrate and
-        # recent-min must at least sustain the argmax rung itself (sustained,
-        # not a 1-tick burst) — recent_min may be 0/unfilled early, so only
-        # enforce when it carries a positive reading.
-        (recent_min_tp <= 0.0 or recent_min_tp >= argmax_bitrate) and
+    # shared clean-link preconditions (both branches require these). recent-min
+    # must at least sustain the argmax rung itself (sustained, not a 1-tick
+    # burst) — recent_min may be 0/unfilled early, so only enforce when it
+    # carries a positive reading.
+    clean_link = (
         buffer_s >= CLEAN_HIGH_CAP_MIN_BUFFER_S and
         queue_pressure <= CLEAN_HIGH_CAP_MAX_QUEUE_PRESSURE and
         fake_recovery <= CLEAN_HIGH_CAP_MAX_FAKE_RECOVERY and
         loss_at_high_tp <= CLEAN_HIGH_CAP_MAX_LOSS_AT_HIGH_TP and
         float(future_drop) <= 0.0 and
+        (recent_min_tp <= 0.0 or recent_min_tp >= argmax_bitrate)
+    )
+    if not clean_link:
+        return False
+
+    # (A) GENERAL rescue — unchanged 1.3x headroom + 0.35 long-CV ceiling.
+    general = (
+        measured_tp >= CLEAN_HIGH_CAP_TP_MULT * argmax_bitrate and
         tp_cv_long <= CLEAN_HIGH_CAP_MAX_TP_CV_LONG
     )
+    if general:
+        return True
+
+    # (B) TOP-RUNG STEADY rescue — relaxed 1.0x margin, DP-certified 0-stall,
+    # TIGHT long-CV. Requires the teacher's own per-rung stall-risk vector; with
+    # it absent or the gate off, branch (A) alone decides (pre-fix behaviour).
+    if not CLEAN_HIGH_CAP_TOP or teacher_stall_risk is None:
+        return False
+    tsr = float(teacher_stall_risk[int(teacher_argmax)])
+    top_rung_steady = (
+        measured_tp >= CLEAN_HIGH_CAP_TOP_TP_MULT * argmax_bitrate and
+        tsr <= CLEAN_HIGH_CAP_TOP_STALL_EPS and
+        tp_cv_long <= CLEAN_HIGH_CAP_TOP_MAX_TP_CV_LONG
+    )
+    return bool(top_rung_steady)
 
 # Offline-optimal DP teacher gate. When set, optimal_teacher.optimal_labels
 # (a provably-optimal backward-DP oracle over the realized bandwidth trace)
@@ -3931,7 +3992,8 @@ def build_from_episodes(episodes):
                     # unchanged 80/20 blend, so fade-risk / fake-recovery
                     # conservatism is fully retained where it matters.
                     is_clean_high_cap = clean_high_cap_tick(
-                        next_state, future_drop, teacher_argmax
+                        next_state, future_drop, teacher_argmax,
+                        teacher_stall_risk=retro_stall_risk
                     )
                     if not is_clean_high_cap:
                         # Blend: 80% retrospective + 20% heuristic oracle
