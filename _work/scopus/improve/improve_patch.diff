@@ -1,0 +1,216 @@
+--- /private/tmp/claude-501/-Users-makohon-Desktop-PHD-AdaptiveMLStreaming/8cf4f0a4-26ff-45ab-bf24-999445d72253/scratchpad/frozen_advancedPolicy.js	2026-06-23 15:45:49
++++ _work/scopus/improve/stack/frontend/public/abr/advancedPolicy.js	2026-07-21 16:00:58
+@@ -1587,6 +1587,87 @@
+             decision = midRung;        // strong precursor: preserve hard (build deep reserve)
+         } else if (genuineCongestion && precursorRisk >= 0.38 && decision > upMidRung) {
+             decision = upMidRung;      // moderate precursor: stop spending the reservoir at top
++        }
++
++        /* ---------- 8-IMPROVED: abundantSteadyTop (Scopus Ф8 policy improvement) ----------
++           ADDED 2026-07-21 for the Scopus Ф8 controller improvement. VARIANT-GATED
++           (this.variantName === "advanced_improved"): on advanced_full and every other
++           variant this predicate is `false` by construction (the variantName test
++           short-circuits first), so their behaviour is BYTE-IDENTICAL to the frozen
++           publication policy (sha256 e35300af...). This is the only functional change.
++
++           MOTIVATION (see _work/scopus/improve/diagnosis.md + improvement_findings.md):
++           the easy tier (office_wifi, stable_wifi) has capacity ~= or just above the top
++           rung (16000 kbps) yet advanced_full sits FLAT at highRung (10000) for the whole
++           session — ~6 QoE below the trained Pensieve at the SAME 0 s stall. The ungated
++           model (Ф4 ablation, advanced_model_only) reaches ~15.8 Mb/s there, so the model
++           already WANTS the top rung; the hand-tuned capacity gates suppress it because
++           the link delivers ~15960 kbps, a hair UNDER the rung, and every capacity proof
++           in the stack demands measured throughput to EXCEED the rung with margin
++           (smoothTp >= 1.10x at line ~1636; two-tick effNow >= rung at line ~1836). This
++           release lets the controller ride the top rung when — and ONLY when — the link
++           is proven abundant AND steady, the buffer is deep, and the learned stall-risk
++           head agrees. Pensieve holds 16000 at 0 stall on these traces, and the ungated
++           model holds it at 0.1-0.9 s, so the top rung is demonstrably holdable here.
++
++           FIVE conjunctive conditions (all must hold), per the diagnosis §6:
++             (1) capacityCap >= top          — the policy's OWN capacity model (incl. the
++                 FIX-11 deep-buffer 1.5x-effective branch) already certifies the top rung
++                 deliverable; a transient peak does not qualify (smoothed clampTp + the
++                 real-time sustainability test).
++             (2) buffer >= reqTop + 2.0       — a deep reservoir, 2 s above the top-rung
++                 reserve requirement (reqTop = 5 + 4*precursorRisk), i.e. >= 7-11 s.
++             (3) genuineCongestion === false  — raw queue/jitter/loss/cross all benign
++                 (the existing magnitude gate). Structurally excludes stadium,
++                 fake_recovery, starlink and every real cliff.
++             (4) short-horizon throughput CoV < 0.10 — the DISCRIMINATOR vs fcc-style
++                 transient peaks and the volatile disruption traces (their throughput CV
++                 is 0.21-0.26, well above 0.10; office/stable wifi are rock-steady). This
++                 directly answers the anti-variance rationale of the gates it lifts, and
++                 is exactly the separation the prior reverted capture-climbs lacked.
++             (5) learned stall_risk (top rung) < 0.05 — the model's own per-rung stall-
++                 risk head (AUC 0.9995) as the final backstop. If inference failed or the
++                 head is malformed the risk DEFAULTS to 1.0 so the release is SUPPRESSED
++                 (never ride the top rung without the safety head).
++
++           When abundantSteadyTop holds it releases EXACTLY three gates that would else
++           re-clamp the top rung to highRung: the top-rung sustained-capacity gate
++           (line ~1636), the two-tick sustained-capacity proof in the up-move discipline
++           block (line ~1836), and the cleanDecisiveClimb cooldown-bypass (line ~1948).
++           The genuineCongestion re-clamp (above), the buffer-reserve cap (line ~1544),
++           the anti-overcommit buffer>=7 gate (line ~2068) and the learned stall-risk
++           eviction (line ~2133) all stay ACTIVE, so the release retracts the instant real
++           congestion telemetry, a thinning buffer, or a rising stall-risk score appears —
++           strictly safer than the ablated model_only arm (which bypasses ALL of them). */
++        let abundantSteadyTop = false;
++        if (this.variantName === "advanced_improved") {
++            // (4) short-horizon throughput coefficient of variation (last 5 clampTp
++            //     samples). Defaults to 1.0 (fails the < 0.10 test) until 5 samples
++            //     exist, so the release never fires during the startup ramp.
++            let tpCoV = 1.0;
++            const _tpWin = this._tpSamples.slice(-5);
++            if (_tpWin.length >= 5) {
++                const _m = _tpWin.reduce((a, b) => a + b, 0) / _tpWin.length;
++                if (_m > 0) {
++                    const _v =
++                        _tpWin.reduce((a, b) => a + (b - _m) * (b - _m), 0) / _tpWin.length;
++                    tpCoV = Math.sqrt(_v) / _m;
++                }
++            }
++            // (5) learned per-rung stall-risk head for the TOP rung; default 1.0
++            //     (suppress the release) if inference failed or the head is malformed.
++            const _topIdx = ladder.length - 1;
++            const _topStallRisk =
++                (output && Array.isArray(output.stallRisk) &&
++                    output.stallRisk.length === ladder.length)
++                    ? output.stallRisk[_topIdx]
++                    : 1.0;
++            abundantSteadyTop =
++                capacityCap >= top &&                 // (1) own capacity model certifies top
++                buffer >= reqTop + 2.0 &&             // (2) deep reservoir above top reserve
++                genuineCongestion === false &&        // (3) no real congestion magnitude
++                tpCoV < 0.10 &&                       // (4) steady link (vs fcc/disruption)
++                _topStallRisk < 0.05;                 // (5) learned stall-risk head agrees
+         }
+ 
+         // Delivered-rung-aware early eviction (root-cause fix). The safety stack
+@@ -1633,7 +1714,13 @@
+         // where smoothTp is high) untouched. Uses only measured throughput, no trace
+         // field, no future. Also damps transient 7435 switch-churn (helps lte_5g).
+         const top2 = ladder.length >= 2 ? ladder[ladder.length - 2] : lowest;
+-        if (decision === top && this.smoothTp !== null && this.smoothTp < top * 1.10) {
++        // Ф8 (advanced_improved): abundantSteadyTop releases this gate. On the easy
++        // tier the link delivers ~15960 kbps (< top*1.10 = 17600), so this gate maps
++        // top -> top2 (highRung) EVERY tick — the proximate cap that pins the easy
++        // tier at 10000 in advanced_full. The release fires ONLY when the five
++        // abundantSteadyTop conditions (incl. capacityCap>=top and CoV<0.10) hold.
++        if (decision === top && this.smoothTp !== null && this.smoothTp < top * 1.10 &&
++            !abundantSteadyTop) {
+             decision = top2;
+         }
+ 
+@@ -1833,7 +1920,17 @@
+                 effNow,
+                 this._prevEffNow !== null ? this._prevEffNow : effNow
+             );
+-            if (buffer < upMinBuf || decision > sustainedCap) {
++            // Ф8 (advanced_improved): abundantSteadyTop releases ONLY the two-tick
++            // sustained-capacity proof (decision > sustainedCap). Once gate ~1636 is
++            // released, decision=top reaches this up-move block and on office_wifi
++            // effNow ~= 15960 < top (16000) at the 1.0x proof, which would re-clamp
++            // the top rung back to prevFinalTgt (highRung). The buffer < upMinBuf
++            // floor stays ACTIVE under the release (a thin-buffer up-switch is never
++            // exempted), so this only lifts the sub-1% capacity-margin shortfall that
++            // the deep-buffer capacityCap (condition 1) + CoV (condition 4) already
++            // vet. abundantSteadyTop already requires buffer >= reqTop+2, so the floor
++            // clause is not the binding one when the release fires.
++            if (buffer < upMinBuf || (decision > sustainedCap && !abundantSteadyTop)) {
+                 decision = prevFinalTgt;
+             }
+         }
+@@ -1951,7 +2048,12 @@
+                     (buffer >= 6.0 && capacityCap >= decision)) &&
+                 (recentCliff || decision < top)) ||
+             (this.decisionCount < 5 && buffer >= 4.0 && precursorRisk < 0.05) ||
+-            rebounded;
++            rebounded ||
++            // Ф8 (advanced_improved): make the released top-rung climb DECISIVE, so
++            // the 10000->16000 up-move (and any re-climb after a buffer-dip retract)
++            // bypasses the 1.2 s cooldown instead of paying it. Only ever true under
++            // the five abundantSteadyTop conditions; false on advanced_full.
++            abundantSteadyTop;
+         decision = this.applyCooldown(decision, currentBitrate, cleanDecisiveClimb);
+         decision = this.findClosestBitrate(decision, ladder);
+         // F4 seed restore (post-cooldown): the pinned startup seed is the
+--- /private/tmp/claude-501/-Users-makohon-Desktop-PHD-AdaptiveMLStreaming/8cf4f0a4-26ff-45ab-bf24-999445d72253/scratchpad/frozen_ml.js	2026-06-09 21:58:26
++++ _work/scopus/improve/stack/frontend/public/abr/ml.js	2026-07-21 15:59:42
+@@ -149,6 +149,25 @@
+ 
+                     break;
+ 
++                // POLICY IMPROVEMENT (Scopus Ф8, added 2026-07-21): the SAME
++                // baked model as advanced_full (identical ONNX path), running the
++                // SAME hand-tuned causal safety-and-capture layer, plus ONE
++                // variant-gated addition — the abundantSteadyTop top-rung release
++                // for genuinely-abundant, steady links (see advancedPolicy.js).
++                // Every gate of advanced_full stays active; the release only lifts
++                // the three capacity gates that suppress the top rung when its five
++                // conjunctive safety conditions all hold. advanced_full is
++                // byte-identical in behaviour (the new code is gated on this name).
++                case "advanced_improved":
++
++                    this.policy =
++                        new AdvancedPolicy(
++                            "/models/v1/advanced_lstm.onnx",
++                            "advanced_improved"
++                        );
++
++                    break;
++
+                 case "advanced_basic":
+                 case "advanced_telemetry":
+                 case "advanced_teacher":
+@@ -214,6 +233,7 @@
+                 const advancedRuntime =
+                     type === "advanced" ||
+                     type === "advanced_full" ||
++                    type === "advanced_improved" ||
+                     type === "advanced_basic" ||
+                     type === "advanced_telemetry" ||
+                     type === "advanced_teacher" ||
+@@ -425,6 +445,7 @@
+             const advancedRuntime =
+                 this.type === "advanced" ||
+                 this.type === "advanced_full" ||
++                this.type === "advanced_improved" ||
+                 this.type === "advanced_basic" ||
+                 this.type === "advanced_telemetry" ||
+                 this.type === "advanced_teacher" ||
+--- /private/tmp/claude-501/-Users-makohon-Desktop-PHD-AdaptiveMLStreaming/8cf4f0a4-26ff-45ab-bf24-999445d72253/scratchpad/frozen_index.html	2026-06-07 12:36:46
++++ _work/scopus/improve/stack/frontend/public/index.html	2026-07-21 15:59:19
+@@ -76,6 +76,7 @@
+               <option value="advanced_teacher">Advanced-teacher</option>
+               <option value="advanced_action_value">Advanced-action-value</option>
+               <option value="advanced_full" selected>Advanced-full</option>
++              <option value="advanced_improved">Advanced-improved (abundantSteadyTop top-rung release)</option>
+             </select>
+           </div>
+           <div>
+--- /private/tmp/claude-501/-Users-makohon-Desktop-PHD-AdaptiveMLStreaming/8cf4f0a4-26ff-45ab-bf24-999445d72253/scratchpad/frozen_player.js	2026-06-11 14:37:49
++++ _work/scopus/improve/stack/frontend/public/js/player/player.js	2026-07-21 15:59:15
+@@ -57,9 +57,20 @@
+             'algorithmSelect'
+         )?.value || '';
+ 
++    /*
++       'advanced_improved' (Scopus Ф8 policy improvement, added 2026-07-21)
++       is included DELIBERATELY, mirroring the Ф4 ablation's handling of
++       'advanced_model_only'. This player-level startup bootstrap is chosen
++       before the first media fragment and is NOT part of the in-policy
++       decision logic under study. Holding it CONSTANT with advanced_full
++       keeps the comparison a clean one-factor test of the abundantSteadyTop
++       release; leaving it out would confound "top-rung release" with
++       "different startup level".
++    */
+     if (
+         algorithm !== 'advanced' &&
+-        algorithm !== 'advanced_full'
++        algorithm !== 'advanced_full' &&
++        algorithm !== 'advanced_improved'
+     ) {
+         return 0;
+     }

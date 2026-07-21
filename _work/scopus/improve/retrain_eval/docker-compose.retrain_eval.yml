@@ -1,0 +1,77 @@
+# =====================================================================
+# Scopus Ф8 — RETRAINED-MODEL evaluation compose.
+#
+# Byte-for-byte the campaign/ablation/improve compose (same resource envelope,
+# same eval knobs) with only the image name and container_name changed. Runs the
+# PINNED retrain-eval image (adaptivemlstreaming-retrain-eval-runner, built FROM
+# frozen 01fa487ab9ba + the v8 ML-controller overlay). No host source is mounted;
+# the only host bind is the results OUTPUT directory. SKIP_TRACE_GEN=0 so the
+# frozen in-container generator reproduces the SAME deterministic trace per
+# (profile,seed) the campaign used -> cell-identical comparison.
+# =====================================================================
+services:
+
+  retrain-eval-runner:
+
+    container_name: adaptive-ml-retrain-eval
+
+    image: adaptivemlstreaming-retrain-eval-runner:latest
+
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+
+    working_dir: /app/backend
+
+    init: true
+    restart: "no"
+    shm_size: "2gb"
+
+    environment:
+      - BASE_URL=http://127.0.0.1:4000
+      - DISPLAY=:99
+      - NODE_ENV=production
+      # use the BAKED model; never retrain inside the eval image
+      - TRAIN_AFTER=0
+      - GENERATE_TEACHERS=0
+      # regenerate the traces in-container from the committed seeded generator
+      # (deterministic per profile+seed -> identical trace to the campaign)
+      - SKIP_TRACE_GEN=0
+      - TRACES_ROOT=/app/backend/experiments/traces/generated
+      # evaluation matrix (override per run)
+      - ALGORITHMS=${RE_ALGORITHMS:-advanced_full}
+      - NETWORK_PROFILES=${RE_PROFILES:-office_wifi_easy,stable_wifi_easy,lte_5g_handover,starlink_obstruction_cluster}
+      - TRACE_SEEDS=${RE_SEEDS:-8}
+      - MAX_ROUNDS=${RE_ROUNDS:-1}
+      - EXPERIMENT_DURATION_SEC=120
+      - WARMUP_SECONDS=5
+      - STARTUP_BUFFER_SECONDS=1.5
+      - STRESS_CPU_LOAD=35
+      - STRESS_RAM_LOAD=18
+      - LIVE_TABLE=1
+      # eval-phase mirrors of the matrix (entrypoint reads EVAL_* for the eval pass)
+      - EVAL_ALGORITHMS=${RE_ALGORITHMS:-advanced_full}
+      - EVAL_NETWORK_PROFILES=${RE_PROFILES:-office_wifi_easy,stable_wifi_easy,lte_5g_handover,starlink_obstruction_cluster}
+      - EVAL_TRACE_SEEDS=${RE_SEEDS:-8}
+      - EVAL_MAX_ROUNDS=${RE_ROUNDS:-1}
+
+    # OUTPUT ONLY — no host source is mounted, so the baked image is authoritative.
+    volumes:
+      - ${RE_OUT:-./_run}:/app/backend/final_results
+
+    tmpfs:
+      - /tmp
+
+    cap_add:
+      - SYS_ADMIN
+
+    # identical resource envelope to the publication/campaign run — CPU contention
+    # changes closed-loop timing, so this must not drift, and runs must stay SERIAL.
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.5G
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
