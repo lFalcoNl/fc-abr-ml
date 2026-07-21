@@ -1,0 +1,147 @@
+# ============================================================================
+# STUB — NOT EXECUTED, NOT APPLIED. Ф8 step-3 retrain, dataset_builder.py edit.
+# ----------------------------------------------------------------------------
+# Purpose: stop the +1-rung-per-decision dwell clamp (apply_label_dwell, ~L375)
+# and the lowest-tied tie-break (choose_action_label, ~L2381) from re-burying
+# the DP teacher's *top-rung* label on an abundant-STEADY link whose capacity
+# ~= the top rung (office_wifi median 15.96 Mb/s vs the 16000 rung), where the
+# existing 1.3x rescue cannot fire (needs tp >= 1.3*16000 = 20800).
+#
+# This is the label-side twin of diagnosis.md section-6 runtime `abundantSteadyTop`
+# release, and it uses the SAME volatility discriminator (throughput_cv_long).
+# It relaxes the multiplier to 1.0x for the teacher-argmax rung ONLY when the DP
+# ITSELF certifies 0 stall for that rung AND the link is provably steady, so it
+# cannot fire on marginal/spiky/congested/fading ticks or on medium/hard traces.
+#
+# Apply to ml/dataset_builder.py in THREE places (marked below). Additive only;
+# CLEAN_HIGH_CAP=0 still restores byte-identical pre-fix behaviour, and the new
+# top-rung branch is itself gated by CLEAN_HIGH_CAP_TOP=1 (default on).
+# ============================================================================
+
+
+# ── (1) NEW ENV KNOBS — add next to the existing CLEAN_HIGH_CAP_* block (~L448) ──
+
+# Steady-link TOP-RUNG rescue: certify the teacher-argmax rung with a RELAXED
+# 1.0x throughput multiplier (vs the 1.3x general rescue) when the DP teacher's
+# own stall-risk for that rung is ~0 AND the link is provably steady. Lets the
+# marginal-capacity top rung (capacity ~= top) survive the dwell/tie-break
+# shaping without loosening anything on marginal/spiky links. Default ON.
+CLEAN_HIGH_CAP_TOP = os.environ.get("CLEAN_HIGH_CAP_TOP", "1") != "0"
+
+# throughput must clear the argmax rung by this factor (1.0 = just sustain it)
+CLEAN_HIGH_CAP_TOP_TP_MULT = float(
+    os.environ.get("CLEAN_HIGH_CAP_TOP_TP_MULT", "1.0")
+)
+# DP teacher stall-risk for the argmax rung must be <= this (0.0 = strictly
+# certified 0-stall over the robust horizon). THIS is the physics gate that
+# replaces the 1.3x headroom margin: we relax the margin only where the DP has
+# already proven the rung adds no stall.
+CLEAN_HIGH_CAP_TOP_STALL_EPS = float(
+    os.environ.get("CLEAN_HIGH_CAP_TOP_STALL_EPS", "0.0")
+)
+# long-horizon throughput CV ceiling for the TOP-RUNG branch — TIGHT (0.08 vs
+# the 0.35 general ceiling): the volatility discriminator. A steady office/
+# stable-wifi link has near-zero long CV; an fcc-style spiky peak or a swinging
+# starlink/stadium link does not, so it never qualifies for the relaxed margin.
+CLEAN_HIGH_CAP_TOP_MAX_TP_CV_LONG = float(
+    os.environ.get("CLEAN_HIGH_CAP_TOP_MAX_TP_CV_LONG", "0.08")
+)
+
+
+# ── (2) REPLACE clean_high_cap_tick (~L475) with this signature+body ─────────
+#     (only change: new optional `teacher_stall_risk` arg + the top-rung branch)
+
+def clean_high_cap_tick(next_state, future_drop, teacher_argmax,
+                        teacher_stall_risk=None):
+    """True iff `next_state` is an unambiguously clean, high-capacity tick on
+    which the teacher-argmax high rung can safely become the label.
+
+    Two independent ways to qualify:
+      (A) GENERAL rescue (unchanged): measured tp >= 1.3x argmax rung, deep
+          buffer, low congestion/precursor, future_drop==0, long-CV <= 0.35.
+      (B) TOP-RUNG STEADY rescue (NEW): for a link whose capacity ~= the argmax
+          rung (so tp never reaches 1.3x it), certify the rung with a RELAXED
+          1.0x multiplier ONLY when the DP teacher itself certifies ~0 stall for
+          that rung (teacher_stall_risk[argmax] <= EPS) AND the link is provably
+          steady (long-CV <= 0.08) AND recent-min sustains the rung AND buffer is
+          deep AND no imminent fade. This un-buries the marginal-capacity top
+          rung the +1/decision dwell clamp + lowest-tied tie-break would otherwise
+          slide back to ~10000, WITHOUT loosening anything on marginal/spiky
+          links (they fail the tight CV and/or the DP stall-risk cert).
+    """
+    if not CLEAN_HIGH_CAP:
+        return False
+    if teacher_argmax is None:
+        return False
+
+    argmax_bitrate = float(BITRATES[int(teacher_argmax)])
+    measured_tp = float(next_state[IDX_THROUGHPUT])
+    recent_min_tp = float(next_state[IDX_RECENT_MIN_THROUGHPUT])
+    buffer_s = float(next_state[IDX_BUFFER])
+    queue_pressure = float(next_state[IDX_QUEUE_PRESSURE])
+    fake_recovery = float(next_state[IDX_FAKE_RECOVERY_RISK])
+    loss_at_high_tp = float(next_state[IDX_LOSS_AT_HIGH_TP])
+    tp_cv_long = float(next_state[IDX_THROUGHPUT_CV_LONG])
+
+    # shared clean-link preconditions (both branches require these)
+    clean_link = (
+        buffer_s >= CLEAN_HIGH_CAP_MIN_BUFFER_S and
+        queue_pressure <= CLEAN_HIGH_CAP_MAX_QUEUE_PRESSURE and
+        fake_recovery <= CLEAN_HIGH_CAP_MAX_FAKE_RECOVERY and
+        loss_at_high_tp <= CLEAN_HIGH_CAP_MAX_LOSS_AT_HIGH_TP and
+        float(future_drop) <= 0.0 and
+        (recent_min_tp <= 0.0 or recent_min_tp >= argmax_bitrate)
+    )
+    if not clean_link:
+        return False
+
+    # (A) GENERAL rescue — unchanged 1.3x headroom + 0.35 long-CV ceiling
+    general = (
+        measured_tp >= CLEAN_HIGH_CAP_TP_MULT * argmax_bitrate and
+        tp_cv_long <= CLEAN_HIGH_CAP_MAX_TP_CV_LONG
+    )
+    if general:
+        return True
+
+    # (B) TOP-RUNG STEADY rescue — relaxed 1.0x margin, DP-certified 0-stall,
+    # TIGHT long-CV. Requires the teacher's own per-rung stall-risk vector.
+    if not CLEAN_HIGH_CAP_TOP or teacher_stall_risk is None:
+        return False
+    tsr = float(teacher_stall_risk[int(teacher_argmax)])
+    top_rung_steady = (
+        measured_tp >= CLEAN_HIGH_CAP_TOP_TP_MULT * argmax_bitrate and
+        tsr <= CLEAN_HIGH_CAP_TOP_STALL_EPS and
+        tp_cv_long <= CLEAN_HIGH_CAP_TOP_MAX_TP_CV_LONG
+    )
+    return bool(top_rung_steady)
+
+
+# ── (3) UPDATE the call site (~L3933) to pass the DP stall-risk vector ───────
+#
+#     retro_stall_risk is already in scope one block above (built at ~L3922 from
+#     rlab['stall_risk']). Change the call from:
+#
+#         is_clean_high_cap = clean_high_cap_tick(
+#             next_state, future_drop, teacher_argmax
+#         )
+#
+#     to:
+#
+#         is_clean_high_cap = clean_high_cap_tick(
+#             next_state, future_drop, teacher_argmax,
+#             teacher_stall_risk=retro_stall_risk
+#         )
+#
+#     (The partial-window-augment startup path at ~L3764/3769 does NOT compute
+#     is_clean_high_cap and is left unchanged — it only affects the first WINDOW
+#     ticks before a real reservoir exists, where the top-rung release should not
+#     fire anyway.)
+#
+# ── VERIFICATION after applying (Gate A already covers most) ─────────────────
+#   * GateA.4 rung7 stall-risk at (tp>=12M,buf>=6s) < 0.05  — unchanged (labels
+#     never call the top rung risky where it isn't).
+#   * GateA.5 high-cap per-rung means rung7 >= rung3           — should STRENGTHEN.
+#   * NEW spot-check (dryrun_inspect_labels.py): on office_wifi_easy the STORED
+#     action label should now sit at rung 7 (16000) for the steady body of the
+#     session, not rung 6 (10000).
+# ============================================================================
