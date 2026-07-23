@@ -76,7 +76,7 @@ def main():
         "robust_mpc": run(env, RobustMpcSim(vs, horizon=5), UNSEEN_OFFSETS),
     }
 
-    mus = [4.3, 6.0, 8.0, 10.0, 12.0, 15.0, 20.0]
+    mus = [4.3, 6.0, 8.0, 10.0, 12.0, 15.0, 16.0, 20.0]
     print("QoE vs rebuffer penalty mu  (held-out seed 999, unseen offsets)")
     print(f"{'mu':>6} " + "".join(f"{k:>13}" for k in eps))
     cross_h1 = cross_h5 = None
