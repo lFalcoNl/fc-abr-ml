@@ -1,0 +1,86 @@
+# =====================================================================
+# FC-ABR BROWSER-CALIBRATION compose.
+#
+# REUSES the pinned fcabr-eval image (adaptivemlstreaming-fcabr-eval-runner) -- the
+# same frozen testbed the dev-4 campaign scored. It changes NOTHING about the base
+# image; it only BIND-MOUNTS two host files over their in-image copies:
+#
+#   calib/stack/abr/fcabrPolicy.js  -> /app/frontend/public/abr/fcabrPolicy.js
+#       the calibrated policy: adds FCABR_KAPPA (LCB deflation) + FCABR_BFLOOR
+#       (certified buffer floor) knobs and a per-chunk decision log. At kappa=1,
+#       bFloor=0 it is byte-for-byte the frozen sim certificate.
+#   calib/stack/researchRunner.js   -> /app/backend/experiments/researchRunner.js
+#       the frozen runner + (a) env->window injection of the FCABR_* knobs before
+#       page scripts run, and (b) a decision-log sidecar dump. Nothing else changed.
+#
+# Everything else (trace generator, qoe.js, player, classics, node_modules, headless
+# browser, resource envelope, eval knobs) is inherited UNCHANGED from the image, so
+# fcabr runs under the EXACT same closed-loop timing the dev-4 stalls were measured in.
+# Not committed. Does not touch Herald / paper_artifacts / heldout_isolated.
+# =====================================================================
+services:
+
+  fcabr-eval-runner:
+
+    container_name: adaptive-ml-fcabr-calib
+
+    image: ${FC_IMAGE:-adaptivemlstreaming-fcabr-eval-runner}:latest
+
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+
+    working_dir: /app/backend
+
+    init: true
+    restart: "no"
+    shm_size: "2gb"
+
+    environment:
+      - BASE_URL=http://127.0.0.1:4000
+      - DISPLAY=:99
+      - NODE_ENV=production
+      - TRAIN_AFTER=0
+      - GENERATE_TEACHERS=0
+      - SKIP_TRACE_GEN=0
+      - TRACES_ROOT=/app/backend/experiments/traces/generated
+      - ALGORITHMS=${FC_ALGORITHMS:-ewma_throughput,fcabr}
+      - NETWORK_PROFILES=${FC_PROFILES:-lte_5g_handover}
+      - TRACE_SEEDS=${FC_SEEDS:-7}
+      - MAX_ROUNDS=${FC_ROUNDS:-1}
+      - EXPERIMENT_DURATION_SEC=120
+      - WARMUP_SECONDS=5
+      - STARTUP_BUFFER_SECONDS=1.5
+      - STRESS_CPU_LOAD=35
+      - STRESS_RAM_LOAD=18
+      - LIVE_TABLE=1
+      - EVAL_ALGORITHMS=${FC_ALGORITHMS:-ewma_throughput,fcabr}
+      - EVAL_NETWORK_PROFILES=${FC_PROFILES:-lte_5g_handover}
+      - EVAL_TRACE_SEEDS=${FC_SEEDS:-7}
+      - EVAL_MAX_ROUNDS=${FC_ROUNDS:-1}
+      # ---- FC-ABR browser-calibration knobs (blank => sim defaults) ----
+      - FCABR_KAPPA=${FCABR_KAPPA:-}
+      - FCABR_BFLOOR=${FCABR_BFLOOR:-}
+      - FCABR_DELTA=${FCABR_DELTA:-}
+      - FCABR_H=${FCABR_H:-}
+      - FCABR_MAXUP=${FCABR_MAXUP:-}
+
+    volumes:
+      - ${FC_OUT:-./calib/_run}:/app/backend/final_results
+      - ./calib/stack/abr/fcabrPolicy.js:/app/frontend/public/abr/fcabrPolicy.js:ro
+      - ./calib/stack/researchRunner.js:/app/backend/experiments/researchRunner.js:ro
+
+    tmpfs:
+      - /tmp
+
+    cap_add:
+      - SYS_ADMIN
+
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.5G
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
