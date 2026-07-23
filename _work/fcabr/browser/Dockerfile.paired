@@ -1,0 +1,50 @@
+# =====================================================================
+# FC-ABR vs Pensieve PAIRED image (decisive campaign).
+#
+# ONE image so every headline controller (fcabr, pensieve_trained, advanced_full)
+# runs in the byte-identical testbed -> NO cross-image variance. Built FROM the
+# frozen publication image (adaptivemlstreaming-isolated-runner, id 01fa487ab9ba)
+# -- the SAME base as the Ф2/Ф3 campaign (pensieve-runner), the Ф4 ablation, the
+# Ф8 retrain_eval and the FC-ABR smoke (fcabr-eval-runner). The closed-loop
+# testbed (deterministic trace generator, backend/experiments/qoe.js scorer,
+# js/player/{player,abrController}.js control loop, the four classical baselines,
+# advancedPolicy.js / mlRuntime.js, node_modules, headless browser) is inherited
+# UNCHANGED -> advanced_full and the classics reproduce the paper stack exactly.
+#
+# This single overlay is the UNION of two previously-validated additive overlays:
+#
+#   FC-ABR overlay (== the validated fcabr-eval-runner image):
+#     abr/fcabrPolicy.js   feasibility certificate + precursor-aware conformal LCB
+#     abr/fcabrWeights.js  frozen LCB MLP + scaler + delta CQR offsets + HLS sizes
+#
+#   Pensieve overlay (== the validated pensieve-runner campaign image):
+#     abr/pensieveTrainedPolicy.js      genuine A2C actor (argmax, no safety gates)
+#     models/pensieve/pensieve_actor.onnx        (sha256 9459886b..., Ф1 actor)
+#     models/pensieve/pensieve_chunk_sizes.json  (Ф1 real per-rung sizes)
+#
+#   Merged glue (union of BOTH patches, byte-verified vs the frozen originals):
+#     abr/ml.js     frozen ml.js + `case "fcabr"` + `case "pensieve_trained"` +
+#                   fcabr deadlineRuntime(420ms) + pensieve non-blocking init +
+#                   pensieve 2000ms budget. node --check passes; diff vs frozen ==
+#                   fcabr-patch UNION pensieve-patch, nothing else.
+#     index.html    frozen options + fcabr + robust_mpc/bola_enhanced/pensieve_trained
+#                   (page.select needs a matching <option> per controller name).
+#
+# player.js is DELIBERATELY NOT overlaid (inherited): its advanced-only startup
+# bootstrap returns the floor rung for fcabr == the certificate's cold-start.
+# ENTRYPOINT/CMD/WORKDIR inherited from the base image unchanged.
+# =====================================================================
+FROM adaptivemlstreaming-isolated-runner:latest
+
+# --- FC-ABR controller (byte-identical to the validated fcabr-eval image) ---
+COPY stack_paired/frontend/public/abr/fcabrPolicy.js   /app/frontend/public/abr/fcabrPolicy.js
+COPY stack_paired/frontend/public/abr/fcabrWeights.js  /app/frontend/public/abr/fcabrWeights.js
+
+# --- Trained Pensieve baseline (byte-identical to the validated campaign image) ---
+COPY stack_paired/frontend/public/abr/pensieveTrainedPolicy.js         /app/frontend/public/abr/pensieveTrainedPolicy.js
+COPY stack_paired/frontend/public/models/pensieve/pensieve_actor.onnx        /app/frontend/public/models/pensieve/pensieve_actor.onnx
+COPY stack_paired/frontend/public/models/pensieve/pensieve_chunk_sizes.json  /app/frontend/public/models/pensieve/pensieve_chunk_sizes.json
+
+# --- Merged glue: dispatch + deadlines (fcabr UNION pensieve), roster options ---
+COPY stack_paired/frontend/public/abr/ml.js            /app/frontend/public/abr/ml.js
+COPY stack_paired/frontend/public/index.html           /app/frontend/public/index.html

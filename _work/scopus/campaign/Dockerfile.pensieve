@@ -1,0 +1,45 @@
+# =====================================================================
+# Scopus Ф2 — 5-CONTROLLER CAMPAIGN image.
+#
+# Built FROM the frozen publication image (adaptivemlstreaming-isolated-runner,
+# id 01fa487ab9ba, built 2026-06-23 20:57:44 UTC), NOT from the drifted working
+# tree, for the same reason as the Ф4 ablation: this guarantees advanced_full,
+# the trace generator, the QoE module, the classical baselines, node_modules and
+# the headless browser are all byte-identical to the paper testbed. The 4
+# existing controllers therefore reproduce the paper stack; only the trained
+# Pensieve baseline is ADDED.
+#
+# The patch is purely ADDITIVE and touches NO advanced_full / classic code path:
+#   * ml.js         — import + `case "pensieve_trained"` + adequate inference
+#                     deadline for that name (fairness fix, see below). The
+#                     advancedRuntime disjunct only governs init/deadline in
+#                     ml.js; it does NOT grant abrController's advanced_* single-
+#                     owner privilege (that keys off the name prefix).
+#   * index.html    — selectable <option>s for the exact 5-controller roster
+#                     (ewma_throughput, robust_mpc, bola_enhanced, pensieve_trained,
+#                     advanced_full). app.js inits the policy from the select
+#                     value, so the option must exist or the wrong policy runs.
+#   * pensieveTrainedPolicy.js (NEW) — the genuine learned A2C actor (argmax, no
+#                     safety gates), plus per-tick latency/rung logging for the
+#                     fairness verification.
+#   * models/pensieve/pensieve_actor.onnx      (NEW, sha256 9459886b...)
+#   * models/pensieve/pensieve_chunk_sizes.json (NEW)
+#
+# advancedPolicy.js, player.js, bolaPolicy*, mpcPolicy, throughput/buffer
+# policies and researchRunner.js are all INHERITED UNCHANGED from the frozen
+# image. ENTRYPOINT/CMD/WORKDIR inherited too.
+# =====================================================================
+FROM adaptivemlstreaming-isolated-runner:latest
+
+# The genuine trained Pensieve policy (raw learned actor; NO hand safety gates).
+COPY stack/frontend/public/abr/pensieveTrainedPolicy.js  /app/frontend/public/abr/pensieveTrainedPolicy.js
+
+# Dispatch + adequate inference deadline for pensieve_trained (fairness fix #1).
+COPY stack/frontend/public/abr/ml.js                     /app/frontend/public/abr/ml.js
+
+# Selectable roster options (page.select -> algorithmSelect.value -> mlPolicy.init).
+COPY stack/frontend/public/index.html                    /app/frontend/public/index.html
+
+# The trained actor + real per-rung encoded segment sizes, served at /models/pensieve/.
+COPY stack/frontend/public/models/pensieve/pensieve_actor.onnx        /app/frontend/public/models/pensieve/pensieve_actor.onnx
+COPY stack/frontend/public/models/pensieve/pensieve_chunk_sizes.json  /app/frontend/public/models/pensieve/pensieve_chunk_sizes.json
