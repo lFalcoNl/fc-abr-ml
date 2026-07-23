@@ -63,7 +63,7 @@ S_INFO = 6
 S_LEN = 8
 
 # Pensieve's linear QoE (paper eq. 5), the metric this project scores with.
-MU_REBUF = 4.3
+MU_REBUF = float(__import__('os').environ.get('MU_REBUF', '4.3'))
 SMOOTH_PENALTY = 1.0
 
 BUFFER_NORM_FACTOR = 10.0
