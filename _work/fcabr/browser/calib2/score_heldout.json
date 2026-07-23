@@ -1,0 +1,605 @@
+{
+  "metric": "linear_qoe",
+  "mu_primary": 16.0,
+  "mu_sens": 4.3,
+  "source": "/Users/makohon/Desktop/PHD/AdaptiveMLStreaming/_work/fcabr/browser/calib2/score_heldout",
+  "classics": [
+    "bola_enhanced",
+    "ewma_throughput",
+    "fcabr",
+    "pensieve_trained",
+    "robust_mpc"
+  ],
+  "ml": "advanced_full",
+  "traces": [
+    {
+      "trace": "dsl_crosstalk_retrain",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 1.084,
+          "qoe_sens": 1.328,
+          "stall_s": 2.501,
+          "stall_events": 0.75,
+          "bitrate_mbps": 1.73,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 0.64,
+          "qoe_sens": 0.64,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 0.74,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 0.551,
+          "qoe_sens": 0.624,
+          "stall_s": 0.753,
+          "stall_events": 0.25,
+          "bitrate_mbps": 0.78,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": -0.022,
+          "qoe_sens": 1.801,
+          "stall_s": 18.703,
+          "stall_events": 3.5,
+          "bitrate_mbps": 3.18,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 0.547,
+          "qoe_sens": 1.377,
+          "stall_s": 8.52,
+          "stall_events": 1.75,
+          "bitrate_mbps": 1.84,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 1.884,
+          "qoe_sens": 1.884,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 1.72,
+          "n": 4
+        }
+      },
+      "best_classic": "bola_enhanced",
+      "delta_primary_pct": 73.8,
+      "delta_sens_pct": 4.6,
+      "win_primary": true,
+      "win_sens": true
+    },
+    {
+      "trace": "fake_recovery_mobile",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 1.351,
+          "qoe_sens": 1.545,
+          "stall_s": 1.983,
+          "stall_events": 0.75,
+          "bitrate_mbps": 1.36,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 0.464,
+          "qoe_sens": 1.122,
+          "stall_s": 6.747,
+          "stall_events": 1.25,
+          "bitrate_mbps": 1.59,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 0.829,
+          "qoe_sens": 0.86,
+          "stall_s": 0.318,
+          "stall_events": 0.25,
+          "bitrate_mbps": 0.95,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 2.809,
+          "qoe_sens": 3.098,
+          "stall_s": 2.973,
+          "stall_events": 1.25,
+          "bitrate_mbps": 2.7,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 1.415,
+          "qoe_sens": 1.951,
+          "stall_s": 5.503,
+          "stall_events": 1.75,
+          "bitrate_mbps": 1.75,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 2.29,
+          "qoe_sens": 2.29,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 1.51,
+          "n": 4
+        }
+      },
+      "best_classic": "pensieve_trained",
+      "delta_primary_pct": -18.5,
+      "delta_sens_pct": -26.1,
+      "win_primary": false,
+      "win_sens": false
+    },
+    {
+      "trace": "home_evening_mild_congestion",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 6.711,
+          "qoe_sens": 6.711,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 5.65,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 2.729,
+          "qoe_sens": 2.877,
+          "stall_s": 1.515,
+          "stall_events": 0.25,
+          "bitrate_mbps": 2.2,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 5.353,
+          "qoe_sens": 5.378,
+          "stall_s": 0.264,
+          "stall_events": 0.25,
+          "bitrate_mbps": 3.83,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 7.997,
+          "qoe_sens": 8.837,
+          "stall_s": 8.608,
+          "stall_events": 3.75,
+          "bitrate_mbps": 8.17,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 7.02,
+          "qoe_sens": 7.193,
+          "stall_s": 1.772,
+          "stall_events": 0.75,
+          "bitrate_mbps": 5.8,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 6.503,
+          "qoe_sens": 6.503,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 6.06,
+          "n": 4
+        }
+      },
+      "best_classic": "pensieve_trained",
+      "delta_primary_pct": -18.7,
+      "delta_sens_pct": -26.4,
+      "win_primary": false,
+      "win_sens": false
+    },
+    {
+      "trace": "lte_5g_handover",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 1.389,
+          "qoe_sens": 1.585,
+          "stall_s": 2.016,
+          "stall_events": 1,
+          "bitrate_mbps": 1.0,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 0.1,
+          "qoe_sens": 0.392,
+          "stall_s": 2.998,
+          "stall_events": 0.5,
+          "bitrate_mbps": 0.6,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 0.685,
+          "qoe_sens": 0.685,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 0.79,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 0.096,
+          "qoe_sens": 2.094,
+          "stall_s": 20.49,
+          "stall_events": 5,
+          "bitrate_mbps": 2.38,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 1.284,
+          "qoe_sens": 1.771,
+          "stall_s": 4.998,
+          "stall_events": 1.25,
+          "bitrate_mbps": 1.18,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 2.007,
+          "qoe_sens": 2.007,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 1.77,
+          "n": 4
+        }
+      },
+      "best_classic": "bola_enhanced",
+      "delta_primary_pct": 44.5,
+      "delta_sens_pct": -4.2,
+      "win_primary": true,
+      "win_sens": false
+    },
+    {
+      "trace": "office_wifi_easy",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 10.0,
+          "qoe_sens": 10.0,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 9.16,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 7.861,
+          "qoe_sens": 7.861,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 6.67,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 12.92,
+          "qoe_sens": 12.92,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 10.11,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 15.709,
+          "qoe_sens": 15.782,
+          "stall_s": 0.749,
+          "stall_events": 0.5,
+          "bitrate_mbps": 14.8,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 9.152,
+          "qoe_sens": 9.25,
+          "stall_s": 1.005,
+          "stall_events": 0.75,
+          "bitrate_mbps": 7.48,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 10.0,
+          "qoe_sens": 10.0,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 9.26,
+          "n": 4
+        }
+      },
+      "best_classic": "pensieve_trained",
+      "delta_primary_pct": -36.3,
+      "delta_sens_pct": -36.6,
+      "win_primary": false,
+      "win_sens": false
+    },
+    {
+      "trace": "stable_wifi_easy",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 14.181,
+          "qoe_sens": 14.181,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 12.83,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 7.634,
+          "qoe_sens": 7.634,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 6.45,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 15.273,
+          "qoe_sens": 15.273,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 13.51,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 15.601,
+          "qoe_sens": 15.893,
+          "stall_s": 2.995,
+          "stall_events": 0.75,
+          "bitrate_mbps": 15.08,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 10.088,
+          "qoe_sens": 10.088,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 8.6,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 9.959,
+          "qoe_sens": 9.959,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 9.11,
+          "n": 4
+        }
+      },
+      "best_classic": "pensieve_trained",
+      "delta_primary_pct": -36.2,
+      "delta_sens_pct": -37.3,
+      "win_primary": false,
+      "win_sens": false
+    },
+    {
+      "trace": "stadium_congestion_collapse",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 2.637,
+          "qoe_sens": 2.883,
+          "stall_s": 2.519,
+          "stall_events": 1,
+          "bitrate_mbps": 3.37,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 1.708,
+          "qoe_sens": 1.927,
+          "stall_s": 2.25,
+          "stall_events": 1.5,
+          "bitrate_mbps": 2.18,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 0.862,
+          "qoe_sens": 1.257,
+          "stall_s": 4.049,
+          "stall_events": 0.25,
+          "bitrate_mbps": 1.51,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 5.822,
+          "qoe_sens": 7.008,
+          "stall_s": 12.169,
+          "stall_events": 1.75,
+          "bitrate_mbps": 8.72,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 3.193,
+          "qoe_sens": 3.61,
+          "stall_s": 4.272,
+          "stall_events": 2,
+          "bitrate_mbps": 3.9,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 3.101,
+          "qoe_sens": 3.542,
+          "stall_s": 4.522,
+          "stall_events": 0.5,
+          "bitrate_mbps": 4.46,
+          "n": 4
+        }
+      },
+      "best_classic": "pensieve_trained",
+      "delta_primary_pct": -46.7,
+      "delta_sens_pct": -49.5,
+      "win_primary": false,
+      "win_sens": false
+    },
+    {
+      "trace": "starlink_obstruction_cluster",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 1.238,
+          "qoe_sens": 1.262,
+          "stall_s": 0.25,
+          "stall_events": 0.25,
+          "bitrate_mbps": 1.37,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 0.04,
+          "qoe_sens": 0.525,
+          "stall_s": 4.981,
+          "stall_events": 0.75,
+          "bitrate_mbps": 0.87,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 0.54,
+          "qoe_sens": 0.613,
+          "stall_s": 0.75,
+          "stall_events": 0.25,
+          "bitrate_mbps": 0.77,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 0.755,
+          "qoe_sens": 2.398,
+          "stall_s": 16.85,
+          "stall_events": 3.75,
+          "bitrate_mbps": 3.3,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 0.813,
+          "qoe_sens": 1.371,
+          "stall_s": 5.733,
+          "stall_events": 2,
+          "bitrate_mbps": 1.66,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 1.55,
+          "qoe_sens": 1.718,
+          "stall_s": 1.718,
+          "stall_events": 0.5,
+          "bitrate_mbps": 1.32,
+          "n": 4
+        }
+      },
+      "best_classic": "bola_enhanced",
+      "delta_primary_pct": 25.2,
+      "delta_sens_pct": -28.4,
+      "win_primary": true,
+      "win_sens": false
+    },
+    {
+      "trace": "train_tunnel_fades",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 2.477,
+          "qoe_sens": 2.477,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 1.78,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 0.592,
+          "qoe_sens": 1.053,
+          "stall_s": 4.73,
+          "stall_events": 1,
+          "bitrate_mbps": 1.11,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 0.975,
+          "qoe_sens": 0.999,
+          "stall_s": 0.251,
+          "stall_events": 0.25,
+          "bitrate_mbps": 0.79,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 1.981,
+          "qoe_sens": 3.268,
+          "stall_s": 13.204,
+          "stall_events": 5,
+          "bitrate_mbps": 2.82,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 1.565,
+          "qoe_sens": 2.342,
+          "stall_s": 7.971,
+          "stall_events": 3.75,
+          "bitrate_mbps": 1.79,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 2.54,
+          "qoe_sens": 2.564,
+          "stall_s": 0.247,
+          "stall_events": 0.25,
+          "bitrate_mbps": 1.78,
+          "n": 4
+        }
+      },
+      "best_classic": "bola_enhanced",
+      "delta_primary_pct": 2.5,
+      "delta_sens_pct": -21.5,
+      "win_primary": true,
+      "win_sens": false
+    },
+    {
+      "trace": "wifi_roam_congested_ap",
+      "algos": {
+        "bola_enhanced": {
+          "qoe_primary": 1.081,
+          "qoe_sens": 1.3,
+          "stall_s": 2.249,
+          "stall_events": 1,
+          "bitrate_mbps": 1.14,
+          "n": 4
+        },
+        "ewma_throughput": {
+          "qoe_primary": 0.663,
+          "qoe_sens": 0.663,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 0.84,
+          "n": 4
+        },
+        "fcabr": {
+          "qoe_primary": 0.789,
+          "qoe_sens": 0.789,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 0.74,
+          "n": 4
+        },
+        "pensieve_trained": {
+          "qoe_primary": 0.455,
+          "qoe_sens": 2.256,
+          "stall_s": 18.468,
+          "stall_events": 3.75,
+          "bitrate_mbps": 3.16,
+          "n": 4
+        },
+        "robust_mpc": {
+          "qoe_primary": 0.405,
+          "qoe_sens": 1.387,
+          "stall_s": 10.07,
+          "stall_events": 1.75,
+          "bitrate_mbps": 1.51,
+          "n": 4
+        },
+        "advanced_full": {
+          "qoe_primary": 1.854,
+          "qoe_sens": 1.854,
+          "stall_s": 0,
+          "stall_events": 0,
+          "bitrate_mbps": 1.59,
+          "n": 4
+        }
+      },
+      "best_classic": "bola_enhanced",
+      "delta_primary_pct": 71.5,
+      "delta_sens_pct": -17.8,
+      "win_primary": true,
+      "win_sens": false
+    }
+  ],
+  "aggregate": {
+    "n_traces": 10,
+    "wins_primary": 5,
+    "wins_sens": 1,
+    "ml_total_stall_s": 6.49,
+    "classic_mean_total_stall_s": 41.24,
+    "rebuffering_reduction_pct": 84.3,
+    "stall_event_reduction_pct": 88.9
+  }
+}

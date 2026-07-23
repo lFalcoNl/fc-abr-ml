@@ -1,0 +1,93 @@
+# =====================================================================
+# FC-ABR (buffer-aware calib2) DECISIVE held-out campaign compose.
+#
+# Reuses the validated PAIRED image (adaptivemlstreaming-fcabr-paired-runner,
+# id eeeaad8f8730 = frozen 01fa487ab9ba + UNION of the fcabr and pensieve
+# overlays), so fcabr, pensieve_trained AND advanced_full all run in the SAME
+# byte-identical frozen testbed -> NO cross-image variance. The paired image
+# BAKES the dev-4 (uncalibrated) fcabrPolicy.js; here we BIND-MOUNT the calib2
+# BUFFER-AWARE policy + the fcabr-instrumented researchRunner ON TOP, exactly as
+# the calib2 smoke did on the fcabr-eval image. Everything else (pensieve actor,
+# advancedPolicy, classics, qoe.js, player/abrController, trace generator, headless
+# browser, node_modules) is inherited UNCHANGED from the frozen paper stack.
+#
+#   fcabrPolicy.js   <- calib2/stack/abr/fcabrPolicy.js  (buffer-aware: per-tick
+#                       f=max(fLink,fBuf) gates kappa & bFloor between sim-faithful
+#                       and global-cal; baked knobs kappaMin=0.85 bFloorMax=5.0
+#                       rLo=4 rHi=6 bLo=1 bHi=3 bufAware=1).
+#   researchRunner.js<- calib2/stack/researchRunner.js  (frozen runner + FCABR
+#                       env->window injection + per-tick decision sidecar; the diff
+#                       vs the paired-baked runner is PURELY fcabr-gated -> pensieve
+#                       and advanced_full run identically to frozen).
+#   fcabrWeights.js     inherited baked (sha d48760da... == fcabr-eval image).
+#
+# Not committed. Does not touch Herald / paper_artifacts / heldout_isolated /
+# _work/scopus/campaign/results.
+# =====================================================================
+services:
+
+  campaign-runner:
+
+    container_name: adaptive-ml-fcabr-calib2-camp
+
+    image: ${FC_IMAGE:-adaptivemlstreaming-fcabr-paired-runner}:latest
+
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+
+    working_dir: /app/backend
+
+    init: true
+    restart: "no"
+    shm_size: "2gb"
+
+    environment:
+      - BASE_URL=http://127.0.0.1:4000
+      - DISPLAY=:99
+      - NODE_ENV=production
+      - TRAIN_AFTER=0
+      - GENERATE_TEACHERS=0
+      - SKIP_TRACE_GEN=0
+      - TRACES_ROOT=/app/backend/experiments/traces/generated
+      - ALGORITHMS=${CC_ALGORITHMS:-ewma_throughput,fcabr,pensieve_trained,advanced_full}
+      - NETWORK_PROFILES=${CC_PROFILES:-office_wifi_easy}
+      - TRACE_SEEDS=${CC_SEEDS:-8}
+      - MAX_ROUNDS=${CC_ROUNDS:-1}
+      - EXPERIMENT_DURATION_SEC=120
+      - WARMUP_SECONDS=5
+      - STARTUP_BUFFER_SECONDS=1.5
+      - STRESS_CPU_LOAD=35
+      - STRESS_RAM_LOAD=18
+      - LIVE_TABLE=1
+      - EVAL_ALGORITHMS=${CC_ALGORITHMS:-ewma_throughput,fcabr,pensieve_trained,advanced_full}
+      - EVAL_NETWORK_PROFILES=${CC_PROFILES:-office_wifi_easy}
+      - EVAL_TRACE_SEEDS=${CC_SEEDS:-8}
+      - EVAL_MAX_ROUNDS=${CC_ROUNDS:-1}
+      # FC-ABR knobs: baked calib2 defaults used when unset. Optional overrides.
+      - FCABR_KAPPA=${FCABR_KAPPA:-}
+      - FCABR_BFLOOR=${FCABR_BFLOOR:-}
+      - FCABR_BUFAWARE=${FCABR_BUFAWARE:-}
+      - FCABR_DELTA=${FCABR_DELTA:-}
+      - FCABR_H=${FCABR_H:-}
+      - FCABR_MAXUP=${FCABR_MAXUP:-}
+
+    volumes:
+      - ${CC_OUT:-./calib2/_run_camp}:/app/backend/final_results
+      - ./calib2/stack/abr/fcabrPolicy.js:/app/frontend/public/abr/fcabrPolicy.js:ro
+      - ./calib2/stack/researchRunner.js:/app/backend/experiments/researchRunner.js:ro
+
+    tmpfs:
+      - /tmp
+
+    cap_add:
+      - SYS_ADMIN
+
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.5G
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
