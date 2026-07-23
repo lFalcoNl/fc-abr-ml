@@ -1,0 +1,69 @@
+# =====================================================================
+# FC-ABR vs Pensieve PAIRED evaluation compose (decisive campaign).
+#
+# Byte-for-byte the campaign/fcabr compose (same resource envelope, same eval
+# knobs) with only the image name and container_name changed to the PAIRED image
+# (adaptivemlstreaming-fcabr-paired-runner, built FROM frozen 01fa487ab9ba + the
+# UNION of the fcabr and pensieve overlays). No host source is mounted; the only
+# host bind is the results OUTPUT directory. SKIP_TRACE_GEN=0 so the frozen
+# in-container generator reproduces the SAME deterministic trace per (profile,seed)
+# the campaign used -> cell-identical comparison to the campaign's classics.
+# =====================================================================
+services:
+
+  paired-runner:
+
+    container_name: adaptive-ml-fcabr-paired
+
+    image: adaptivemlstreaming-fcabr-paired-runner:latest
+
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+
+    working_dir: /app/backend
+
+    init: true
+    restart: "no"
+    shm_size: "2gb"
+
+    environment:
+      - BASE_URL=http://127.0.0.1:4000
+      - DISPLAY=:99
+      - NODE_ENV=production
+      - TRAIN_AFTER=0
+      - GENERATE_TEACHERS=0
+      - SKIP_TRACE_GEN=0
+      - TRACES_ROOT=/app/backend/experiments/traces/generated
+      - ALGORITHMS=${PR_ALGORITHMS:-ewma_throughput,fcabr,pensieve_trained,advanced_full}
+      - NETWORK_PROFILES=${PR_PROFILES:-office_wifi_easy}
+      - TRACE_SEEDS=${PR_SEEDS:-8}
+      - MAX_ROUNDS=${PR_ROUNDS:-1}
+      - EXPERIMENT_DURATION_SEC=120
+      - WARMUP_SECONDS=5
+      - STARTUP_BUFFER_SECONDS=1.5
+      - STRESS_CPU_LOAD=35
+      - STRESS_RAM_LOAD=18
+      - LIVE_TABLE=1
+      - EVAL_ALGORITHMS=${PR_ALGORITHMS:-ewma_throughput,fcabr,pensieve_trained,advanced_full}
+      - EVAL_NETWORK_PROFILES=${PR_PROFILES:-office_wifi_easy}
+      - EVAL_TRACE_SEEDS=${PR_SEEDS:-8}
+      - EVAL_MAX_ROUNDS=${PR_ROUNDS:-1}
+
+    volumes:
+      - ${PR_OUT:-./_run_paired}:/app/backend/final_results
+
+    tmpfs:
+      - /tmp
+
+    cap_add:
+      - SYS_ADMIN
+
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.5G
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
