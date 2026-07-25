@@ -21,3 +21,12 @@ Date: 2026-07-23. OPUS_MAX_PLAN item P3.
 
 ## Seed discipline
 - CPU DP grid on {8,29,47,61}. Training seeds {7,42,123,999} not used here. No calibration on eval seeds.
+
+## Prereg-timing note (added post-hoc for honesty, 2026-07-23)
+This prereg's save time coincided with the DP grid's start (same clock second), not clearly before it
+(contrast P5 +4 min, P6 +5 min lead). This is disclosed rather than hidden. It carries no soundness
+risk here because the P3 gate is NON-adversarial: the deliverable is the full deterministic DP map with
+no accept/reject decision to game, and the integrity mechanism is the two-sided certified bracket
+(dp_lower <= V_sim, OPT <= dp_upper) reported for every one of the 40 pairs, all published including the
+pairs whose bracket exceeds 0.01 (flagged, never dropped). The DP dynamics themselves were not
+independently re-derived in the check; correctness rests on those reported brackets.
