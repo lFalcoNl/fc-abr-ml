@@ -16,22 +16,35 @@ never fit or calibrated on.
 
 ## 1. Reconciled ambiguities (the drifts the audit flagged)
 
-### 1.1 Sim FC-ABR QoE: 4.54 vs 4.57 vs 4.571  ->  ONE number: 4.541
-- **4.541** = precursor H1 QoE at the scorer's primary weight mu = R_max = 16, seed 999, n = 40.
-  Source: `_work/fcabr/analysis/results/mu16_decomp.json` (`qoe_table.precursor.mu_16.0` = 4.540675),
-  cross-checked against `_work/fcabr/metric_sensitivity_mu16.txt`. Anchor checks: `all_anchors_match: true`.
-- 4.567 = the mu = 15 neighbouring sweep row (NOT mu = R_max). `metric_sensitivity_mu16.txt` mu=15.0.
-- 4.571 = `select_results.json` training-seed grid (n = 120) at mu = 4.3, config H = 2: a different
-  config, seed set, and weight. Not a headline number.
-- RESOLUTION: the single sim headline QoE at the primary weight is **4.541**. Manuscript uses 4.541
-  (abstract, Section 5.1, Table 4, Threats). The rounded "4.54" is acceptable shorthand for 4.541.
+### 1.1 Sim FC-ABR headline QoE at mu = R_max = 16  ->  ONE number: 4.567 (robust delta = 0.2 anchor)
+- **4.567** = precursor H1 QoE at the primary weight mu = R_max = 16, seed 999, n = 40, at the
+  ROBUST anchor delta = 0.2, H1, max_up = 7. Source: `_work/fcabr/analysis/mu16_anchor_delta02.json`
+  (`mu16.precursor` = 4.5669). Rebuffer 0.74 s. Rounded "4.57" is acceptable shorthand.
+- WHY delta = 0.2 and not the old delta = 0.3 headline (4.541): a pre-submission artifact review found
+  delta = 0.3 H1 is calibration-fragile. Under the frozen-path CQR it wins (4.545, rebuf 0.79), but
+  under P5's independent per-delta recalibration (`p5_slo_frontier.json` frontier_precursor) the same
+  nominal delta = 0.3 H1 cell degrades to rebuf 2.15 s and QoE 3.974, a loss to Pensieve. delta = 0.2
+  wins under BOTH calibrations (frozen 4.567, P5 recomputed 4.511, both > Pensieve 4.301), so the paper
+  anchors the headline at delta = 0.2 and reports delta = 0.3 only as the aggressive frontier edge.
+- The delta = 0.3 companion numbers (4.541 precursor, 3.902 thr, +0.639 gain) remain in
+  `mu16_decomp.json` and are cited as the companion, not the headline.
+- 4.571 = `select_results.json` training-seed grid (n = 120) at mu = 4.3, config H = 2: different
+  config/seeds/weight, not a headline number.
+- RESOLUTION: single sim headline QoE = **4.567** at the delta = 0.2 anchor. Manuscript uses 4.567 in
+  the abstract, Section 5.1, Table 2, Table 2b, Table 6, Section 5.2 decomposition, and Threats.
 
 ### 1.2 Material-stall threshold: ONE definition project-wide
 - **Material stall = a scenario whose mean rebuffering is at least 1 second.** (The threshold already
   used in Table 3's "scenarios with stall >= 1 s" column.)
-- Under it, browser FC-ABR has a material stall in **1 of 10** scenarios (stadium, about 4.0 s);
-  dsl (about 0.8 s) and starlink (about 0.8 s) are sub-material.
-- The "three residual" items in Section 6.3 are residual mid-play STALLS, not certificate violations.
+- Under it, browser FC-ABR has a material stall in **1 of 10** scenarios (stadium, about 4.0 s).
+- Residual (sub-material) mid-play stalls sit on the other hard-tier cliffs: dsl about 0.75 s,
+  starlink about 0.75 s, train_tunnel about 0.25 s (score_heldout.json traces[]; gate_premise.json
+  sessions_with_steady_stall = 1 on each of starlink/dsl/train_tunnel). With stadium that is **FOUR**
+  hard-tier residual mid-play stalls, the count used consistently in Sections 3.5, 6.3, and 9. (Two
+  easier-tier scenarios, fake_recovery about 0.32 s and home_evening about 0.26 s, carry even smaller
+  residuals and are subsumed in the aggregate, not counted among the hard-tier four.) An earlier draft
+  said "three" and omitted train_tunnel; corrected 2026-07-23.
+- These FOUR residual mid-play STALLS are not certificate violations.
   The strict certificate-violation rate is 0.000 (Section 1.6 below). Manuscript Section 6.3 and the
   Threats section were rewritten to this single definition and to remove the "residual certificate
   violation" mislabel.
@@ -47,10 +60,11 @@ never fit or calibrated on.
 
 | quantity | value | source |
 |---|---|---|
-| FC-ABR (precursor) QoE @ mu=16 | 4.541 | mu16_decomp.json (4.540675) |
-| Pensieve QoE @ mu=16 | 4.301 | mu16_decomp.json (4.300711) |
-| certificate alone (throughput-only LCB) QoE @ mu=16 | 3.902 | mu16_decomp.json (3.901625) |
-| telemetry gain (thr-only -> precursor) @ mu=16 | +0.639 | mu16_decomp.json |
+| FC-ABR (precursor) QoE @ mu=16 (delta=0.2 anchor) | 4.567 | mu16_anchor_delta02.json (4.5669) |
+| FC-ABR (precursor) QoE @ mu=16 (delta=0.3 companion) | 4.541 | mu16_decomp.json (4.540675) |
+| Pensieve QoE @ mu=16 | 4.301 | mu16_anchor_delta02.json / mu16_decomp.json (4.300711) |
+| certificate alone (throughput-only LCB) QoE @ mu=16 (delta=0.2) | 3.899 | mu16_anchor_delta02.json (3.8987) |
+| telemetry gain (thr-only -> precursor) @ mu=16 (delta=0.2) | +0.668 | mu16_anchor_delta02.json |
 | FC-ABR QoE @ mu=4.3 (aggressive delta=0.2) | 4.849 | poc2_results.json (headline.precursor) |
 | precursor vs thr-only @ mu=4.3 (aggressive) | +0.620 (4.849 vs 4.229) | poc2_results.json |
 | precursor vs thr-only @ hard-guarantee H5 | +0.541 (4.110 vs 3.569) | poc2_results.json |
@@ -61,6 +75,31 @@ never fit or calibrated on.
 | FC-ABR bitrate as % of Pensieve (sim) | 94% | derived 6.125/6.5365 |
 | mu*_sim (crossover) | 11.1 (exact interp); grid >= 12 | mu_star.json (mu_star_sim_exact 11.102) |
 | max sim cliff certificate-violation rate | 0.0172 | poc2_results.json / p1_theorem.md sec.5 |
+
+### 2.1 P7 training-weight control (does a Pensieve trained AT mu=16 close the win?)
+
+Source: `_work/fcabr/analysis/p7_control_mu16.json` + `p7_control_findings.md`. Held-out seed 999,
+unseen offsets, committed linear-QoE recomputation. mu=16 Pensieve trained with the EXACT actor.pt
+recipe (5000 updates, lr 3e-4/1e-3, beta 0.5->0.02, norm-adv, clip 10, best-of-3 seeds {0,1,2}),
+differing ONLY in MU_REBUF=16. All 3 seeds PASS the mu=16 convergence gate (agent 4.50 to 4.61 vs
+RobustMPC 2.882); best-of-3 = seed 1.
+
+| controller @ mu=16 (delta=0.2 anchor) | QoE | rebuffer s/ep |
+|---|---|---|
+| FC-ABR H1 | 4.567 | 0.74 |
+| FC-ABR H5 (hard guarantee) | 3.866 | 0.62 |
+| Pensieve trained @ mu=4.3 | 4.301 | 2.26 |
+| Pensieve trained @ mu=16 | 4.074 (delta-independent, no LCB) | 1.92 |
+| BOLA | 1.721 | 5.81 |
+| RobustMPC | 1.893 | 4.47 |
+
+- KEY: retraining Pensieve directly at mu=16 does NOT rescue it (4.074 < 4.301 < 4.567). It scores
+  slightly LOWER in linear QoE than the mu=4.3 variant (buys -0.34 s rebuffer at a larger quality cost).
+  FC-ABR(H1) Pareto-dominates BOTH Pensieve variants in sim. Closes the "wrong training weight" objection.
+- CAVEAT (disclose): only the softer H1 config wins mean QoE; FC-ABR H5 (hard guarantee) 3.866 sits
+  BELOW both Pensieve variants. Sim only; browser sim-to-real gap (Section 3) unchanged.
+- Under-parity first attempt (3000 upd, lr 1e-4, single seed) quarantined as INVALID_underparity_*; it
+  collapsed to QoE 1.62 and would have unfairly punished the classic. Parity fix pre-registered before re-run.
 
 ## 3. Browser numbers (reserved seeds {13,37,71,91}, n = 4/scenario, 40 sessions/controller, mu=16)
 
