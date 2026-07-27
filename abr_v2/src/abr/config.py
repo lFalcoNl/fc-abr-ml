@@ -1,0 +1,193 @@
+"""Typed configuration for the ABR v2 system.
+
+One dataclass per concern, composed into :class:`Config`. This is the single source of truth for every
+parameter (seeds, ladder, features, model, training, policy, eval, paths); there are no environment knobs
+or hardcoded constants elsewhere. Configs are frozen (immutable per run), validated on construction, and
+loadable from YAML so a run's exact configuration can be snapshotted as one artifact.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+# Ladder is a physical constant of the testbed, stated once.
+_LADDER_KBPS: tuple[int, ...] = (200, 400, 800, 1500, 3000, 6000, 10000, 16000)
+
+
+@dataclass(frozen=True)
+class Seeds:
+    """Disjoint seed pools. Disjointness is enforced, not assumed.
+
+    train: used for teacher generation, dataset, training, and conformal calibration.
+    val: used only for model selection (still disjoint from eval).
+    eval: the held-out evaluation pool; never touched during training or selection.
+    """
+
+    train: tuple[int, ...] = (7, 42, 123, 999)
+    val: tuple[int, ...] = (5, 19, 31, 53)
+    eval: tuple[int, ...] = (8, 29, 47, 61, 13, 37, 71, 91)
+
+    def __post_init__(self) -> None:
+        pools = {"train": set(self.train), "val": set(self.val), "eval": set(self.eval)}
+        for a, b in (("train", "val"), ("train", "eval"), ("val", "eval")):
+            overlap = pools[a] & pools[b]
+            if overlap:
+                raise ValueError(f"seed pools {a} and {b} overlap on {sorted(overlap)}; must be disjoint")
+
+    @property
+    def all_forbidden_for_training(self) -> frozenset[int]:
+        """Every seed a training input must never contain (val + eval)."""
+        return frozenset(self.val) | frozenset(self.eval)
+
+
+@dataclass(frozen=True)
+class LadderConfig:
+    """Bitrate ladder and segment/buffer physics of the testbed."""
+
+    bitrates_kbps: tuple[int, ...] = _LADDER_KBPS
+    segment_duration_s: float = 4.004
+    buffer_cap_s: float = 15.0
+    startup_buffer_s: float = 6.0
+
+    @property
+    def n_rungs(self) -> int:
+        return len(self.bitrates_kbps)
+
+    @property
+    def r_max_mbps(self) -> float:
+        """Maximum ladder bitrate in Mb/s, the primary linear-QoE rebuffer weight (Yin)."""
+        return self.bitrates_kbps[-1] / 1000.0
+
+    def mbps(self, rung: int) -> float:
+        return self.bitrates_kbps[rung] / 1000.0
+
+
+@dataclass(frozen=True)
+class FeatureConfig:
+    """Causal feature window. The feature list itself is declared in features/schema.py."""
+
+    window: int = 10
+    clip_sigma: float = 3.0  # normalized features clipped to +/- this
+
+
+@dataclass(frozen=True)
+class ModelConfig:
+    """LSTM policy network sizing. Heads: actor, stall_risk, predictor (auxiliary)."""
+
+    hidden: int = 256
+    lstm_layers: int = 2
+    lstm_dropout: float = 0.18
+    trunk_mid: int = 384
+    trunk_dropout: float = 0.12
+    predictor_dims: int = 6  # 4 regression (tp/buf/rtt/pressure) + 2 sigmoid (drop/recovery)
+
+
+@dataclass(frozen=True)
+class PolicyConfig:
+    """Lean policy + certified safety layer. No per-trace thresholds."""
+
+    delta: float = 0.20            # LCB miscoverage / stall-risk budget
+    horizon: int = 5               # certificate lookahead in segments
+    max_up: int = 3                # smoothness up-cap per decision
+    tau_s: float = 0.0             # soft rebuffer budget (0 = hard stall-freedom)
+    stall_veto_threshold: float = 0.22  # per-rung stall-risk that forces a step-down
+
+
+@dataclass(frozen=True)
+class TrainConfig:
+    """Training loop hyperparameters (all named, none magic)."""
+
+    seed: int = 42
+    epochs: int = 60
+    batch_size: int = 1024
+    lr: float = 3e-4
+    weight_decay: float = 1e-4
+    grad_clip: float = 0.8
+    actor_coef: float = 1.0
+    stall_risk_coef: float = 0.6
+    predictor_coef: float = 0.26
+    label_smoothing: float = 0.04
+    val_fraction: float = 0.10
+    select_metric: str = "policy_rank_acc"  # plus a survival criterion, see training/select.py
+    min_rank_acc_gate: float = 0.85
+
+
+@dataclass(frozen=True)
+class EvalConfig:
+    """Evaluation protocol. Substrate of record is the browser."""
+
+    mu_primary: float = 16.0  # linear-QoE rebuffer weight = R_max
+    mu_sens: float = 4.3
+    bootstrap_resamples: int = 10000
+    fdr_alpha: float = 0.05
+
+
+@dataclass(frozen=True)
+class Paths:
+    """Filesystem layout, resolved relative to the repo root (no hardcoded absolutes)."""
+
+    root: Path = field(default_factory=lambda: Path(__file__).resolve().parents[3])
+
+    @property
+    def abr_v2(self) -> Path:
+        return self.root / "abr_v2"
+
+    @property
+    def artifacts(self) -> Path:
+        return self.abr_v2 / "artifacts"
+
+    @property
+    def traces(self) -> Path:
+        return self.root / "backend" / "experiments" / "traces" / "generated"
+
+    @property
+    def scorer(self) -> Path:
+        return self.root / "scripts" / "score_linear_qoe.py"
+
+
+@dataclass(frozen=True)
+class Config:
+    """The composed system configuration."""
+
+    seeds: Seeds = field(default_factory=Seeds)
+    ladder: LadderConfig = field(default_factory=LadderConfig)
+    features: FeatureConfig = field(default_factory=FeatureConfig)
+    model: ModelConfig = field(default_factory=ModelConfig)
+    policy: PolicyConfig = field(default_factory=PolicyConfig)
+    train: TrainConfig = field(default_factory=TrainConfig)
+    eval: EvalConfig = field(default_factory=EvalConfig)
+    paths: Paths = field(default_factory=Paths)
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize for provenance (paths become strings)."""
+
+        def _conv(v: Any) -> Any:
+            if isinstance(v, Path):
+                return str(v)
+            if dataclasses.is_dataclass(v) and not isinstance(v, type):
+                return {f.name: _conv(getattr(v, f.name)) for f in dataclasses.fields(v)}
+            if isinstance(v, tuple):
+                return list(v)
+            return v
+
+        return {f.name: _conv(getattr(self, f.name)) for f in dataclasses.fields(self)}
+
+    @classmethod
+    def from_yaml(cls, path: str | Path) -> "Config":
+        """Load a config from YAML, overlaying only the provided fields on the defaults."""
+        import yaml  # lazy: config is usable on stdlib alone; yaml only for this path
+
+        raw = yaml.safe_load(Path(path).read_text()) or {}
+        kwargs: dict[str, Any] = {}
+        section_types = {
+            "seeds": Seeds, "ladder": LadderConfig, "features": FeatureConfig,
+            "model": ModelConfig, "policy": PolicyConfig, "train": TrainConfig, "eval": EvalConfig,
+        }
+        for name, typ in section_types.items():
+            if name in raw and raw[name] is not None:
+                section = {k: (tuple(v) if isinstance(v, list) else v) for k, v in raw[name].items()}
+                kwargs[name] = typ(**section)
+        return cls(**kwargs)
