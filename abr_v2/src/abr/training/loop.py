@@ -103,11 +103,23 @@ def _weighted_stall_bce(prob: Tensor, target: Tensor, pos_weight: float) -> Tens
     return mean_loss
 
 
-def _predictor_loss(pred: Tensor, target: Tensor) -> Tensor:
-    """MSE on the regression dims (all but the last two) + BCE on the drop/recovery dims (last two)."""
-    reg = nn.functional.mse_loss(pred[:, :-2], target[:, :-2])
+def _pinball_loss(pred: Tensor, target: Tensor, tau: float) -> Tensor:
+    """Quantile (pinball) loss: trains ``pred`` toward the tau-quantile of ``target``."""
+    diff = target - pred
+    loss: Tensor = torch.maximum(tau * diff, (tau - 1.0) * diff).mean()
+    return loss
+
+
+def _predictor_loss(pred: Tensor, target: Tensor, pinball_tau: float) -> Tensor:
+    """Composite predictor loss.
+
+    MSE on dims 0..3 (tp / buf / rtt / pressure), pinball at tau = delta on dim 4 (the lower-quantile
+    throughput the certificate consumes at runtime), BCE on the drop/recovery dims (last two).
+    """
+    reg = nn.functional.mse_loss(pred[:, :4], target[:, :4])
+    quant = _pinball_loss(pred[:, 4], target[:, 4], pinball_tau)
     prob = nn.functional.binary_cross_entropy(pred[:, -2:].clamp(1e-6, 1 - 1e-6), target[:, -2:])
-    return reg + prob
+    return reg + quant + prob
 
 
 def _rank_accuracy(model: ABRNetwork, ds: Dataset, device: torch.device) -> float:
@@ -135,8 +147,14 @@ def train(
     sim_every: int = 3,
     mu: float = 16.0,
     veto_grid: tuple[float, ...] = DEFAULT_VETO_GRID,
+    train_ds: Dataset | None = None,
+    val_ds: Dataset | None = None,
 ) -> TrainResult:
-    """Train by imitation; jointly select the best (epoch, veto threshold) by simulated val QoE."""
+    """Train by imitation; jointly select the best (epoch, veto threshold) by simulated val QoE.
+
+    ``train_ds`` / ``val_ds`` may be prebuilt (e.g. the parallel build-data artifacts); when omitted they
+    are built here from the trace lists. ``val_traces`` are always needed for the simulated selection.
+    """
     train_cfg = train_cfg or TrainConfig()
     model_cfg = model_cfg or ModelConfig()
     ladder = ladder or LadderConfig()
@@ -144,9 +162,11 @@ def train(
     torch.manual_seed(train_cfg.seed)
     device = torch.device("cpu")
 
-    train_ds = build_dataset(train_traces, ladder, policy_cfg, predictor_dims=model_cfg.predictor_dims)
-    val_ds = build_dataset(val_traces, ladder, policy_cfg, predictor_dims=model_cfg.predictor_dims,
-                           behaviors=("teacher",))
+    if train_ds is None:
+        train_ds = build_dataset(train_traces, ladder, policy_cfg, predictor_dims=model_cfg.predictor_dims)
+    if val_ds is None:
+        val_ds = build_dataset(val_traces, ladder, policy_cfg, predictor_dims=model_cfg.predictor_dims,
+                               behaviors=("teacher",))
     model = ABRNetwork(model_cfg, train_ds.x.shape[2], ladder.n_rungs).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=train_cfg.lr, weight_decay=train_cfg.weight_decay)
     steps_per_epoch = max(1, (len(train_ds) + train_cfg.batch_size - 1) // train_cfg.batch_size)
@@ -177,7 +197,7 @@ def train(
                                                              train_cfg.label_smoothing, w)
                 + train_cfg.stall_risk_coef * _weighted_stall_bce(
                     out.stall_risk, bstall, train_cfg.stall_pos_weight)
-                + train_cfg.predictor_coef * _predictor_loss(out.predictor, bpred)
+                + train_cfg.predictor_coef * _predictor_loss(out.predictor, bpred, policy_cfg.delta)
             )
             opt.zero_grad()
             loss.backward()  # type: ignore[no-untyped-call]  # torch stubs mark Tensor.backward untyped

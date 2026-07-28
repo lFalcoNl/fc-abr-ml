@@ -122,6 +122,26 @@ src/abr/
   suite is the synthetic scenario set. Swapping in recorded traces is a drop-in but is not the current
   evidence base.
 
+## 6a. v2.1 performance upgrades (post-review addendum)
+
+Driven by the first held-out diagnosis (aggregate QoE tie vs RobustMPC; easy-link losses; fuzzy stall
+head), four upgrades landed, all train/val-side, eval untouched:
+
+1. **Phase-aware certificate** (`policy/safety.py`): during the startup fill no stall can accrue (the
+   player has not begun playback), so the bound models fill segments as drain-free. Tighter and more
+   accurate; removes an artificial easy-link handicap that even the clairvoyant oracle was paying.
+2. **Manifest-prior cold start + scorer-aligned teacher** (`policy/neural.py`, `training/teacher.py`):
+   the certificate's LCB starts from the same first-decision bandwidth estimate the classics consume, and
+   the teacher charges no switch penalty on the first segment (matching the committed scorer).
+3. **Learned lower-quantile LCB** (`model` predictor dim 4, pinball at tau = delta; `policy/neural.py`):
+   the certificate's input becomes a precursor-aware quantile prediction, conformalized ONLINE with the
+   same residual-quantile machinery as the classical bound. Same lemma, same coverage mechanism, smarter
+   point predictor. Falls back to the classical bound before calibration and for older checkpoints.
+4. **Data scale** (`data/scenarios.build_training_suite`, `cli --variants/--jobs`): train-only domain
+   randomization (jittered scenario realizations under derived seeds asserted disjoint from val + eval),
+   a third exploration behavior, and a parallel per-trace build. The decision hyperparameters (veto
+   threshold, smoothness up-cap) are swept on VAL and stored in the checkpoint meta.
+
 ## 7. How to run
 
 ```

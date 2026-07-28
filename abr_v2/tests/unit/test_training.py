@@ -59,10 +59,10 @@ def test_teacher_sometimes_declines_the_top_safe_rung() -> None:
 
 def test_dataset_shapes_and_provenance() -> None:
     traces = build_suite((7,), duration_s=120)[:2]
-    ds = build_dataset(traces, _LAD, _POL, predictor_dims=6)
+    ds = build_dataset(traces, _LAD, _POL, predictor_dims=7)
     assert ds.x.shape[1:] == (10, 32)
     assert ds.y_stall.shape[1] == _LAD.n_rungs
-    assert ds.y_pred.shape[1] == 6
+    assert ds.y_pred.shape[1] == 7
     assert len(ds) == ds.x.shape[0] == ds.y_rung.shape[0]
     assert set(np.unique(ds.seeds).tolist()) == {7.0}  # only the train seed appears
 
@@ -75,7 +75,8 @@ def test_dataset_teacher_rung_is_inside_its_safe_mask() -> None:
 
 def test_dataset_predictor_targets_in_range() -> None:
     ds = build_dataset(build_suite((7,), duration_s=120)[:2], _LAD, _POL)
-    assert np.all(ds.y_pred[:, 4:] >= 0.0) and np.all(ds.y_pred[:, 4:] <= 1.0)  # drop/recover are probs
+    assert np.all(ds.y_pred[:, -2:] >= 0.0) and np.all(ds.y_pred[:, -2:] <= 1.0)  # drop/recover are probs
+    assert np.allclose(ds.y_pred[:, 4], ds.y_pred[:, 0])  # quantile dim shares the next-tp label
     assert np.all(np.isfinite(ds.y_pred))
 
 

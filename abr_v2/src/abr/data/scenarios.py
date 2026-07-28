@@ -57,3 +57,43 @@ def build_trace(scenario: Scenario, seed: int, duration_s: int = 240) -> Trace:
 def build_suite(seeds: tuple[int, ...], duration_s: int = 240) -> list[Trace]:
     """The full scenario x seed suite as a flat, deterministic list of traces."""
     return [build_trace(sc, seed, duration_s) for sc in SCENARIOS for seed in seeds]
+
+
+def build_training_suite(
+    seeds: tuple[int, ...],
+    variants: int = 1,
+    duration_s: int = 240,
+    forbidden_seeds: frozenset[int] = frozenset(),
+) -> list[Trace]:
+    """TRAINING-ONLY augmented suite: ``variants`` jittered realizations per (scenario, seed).
+
+    Domain randomization on the training distribution alone: variant 0 is the canonical scenario; variants
+    1..K-1 deterministically jitter mean capacity (x0.8..1.2), volatility (x0.85..1.15) and fade
+    probability (x0.8..1.3), each realized under a derived trace seed ``seed * 1000 + k``. The EVAL suite
+    is untouched (always :func:`build_suite` on the canonical scenarios), and derived seeds are asserted
+    to never collide with the forbidden (val + eval) pools, so the train/eval boundary is preserved.
+    """
+    import random as _random
+
+    from abr.data.traces import _stable_name_hash, synth_trace
+
+    traces: list[Trace] = []
+    for sc in SCENARIOS:
+        for seed in seeds:
+            for k in range(max(1, variants)):
+                derived = seed if k == 0 else seed * 1000 + k
+                if derived in forbidden_seeds:
+                    raise ValueError(f"derived training seed {derived} collides with a forbidden pool")
+                if k == 0:
+                    traces.append(build_trace(sc, seed, duration_s))
+                    continue
+                rng = _random.Random(_stable_name_hash(f"{sc.name}|{seed}|{k}"))
+                traces.append(synth_trace(
+                    name=f"{sc.name}~v{k}",
+                    seed=derived,
+                    duration_s=duration_s,
+                    mean_kbps=sc.mean_kbps * rng.uniform(0.8, 1.2),
+                    volatility=sc.volatility * rng.uniform(0.85, 1.15),
+                    fade_prob=min(0.25, sc.fade_prob * rng.uniform(0.8, 1.3)),
+                ))
+    return traces
