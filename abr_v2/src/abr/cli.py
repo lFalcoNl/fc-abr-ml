@@ -1,0 +1,172 @@
+"""The ``abr`` command line: one reproducible pipeline from data to a gated, exported, evaluated model.
+
+Subcommands compose into ``abr pipeline``:
+  build-data  roll the teacher over the TRAIN seeds -> train.npz, VAL seeds -> val.npz (disjoint enforced).
+  train       imitation-train the network, select on simulated val QoE -> model.pt + history.json.
+  export      write the ONNX graph and the serve contract, gated by a numerical parity check.
+  eval        run the held-out roster (classics + FC-ABR safe/full) on the EVAL seeds -> report.txt/json.
+
+Every command writes a manifest with the exact config, so a run is a single self-describing artifact set.
+Seed pools are resolved from Seeds() at the boundary, so train/serve can never leak an eval seed.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import platform
+import sys
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+from abr.config import Config
+from abr.data.scenarios import build_suite
+from abr.eval.harness import evaluate, format_report
+from abr.eval.simulator import SimConfig
+from abr.policy.classics import BOLAPolicy, EWMAPolicy, RobustMPCPolicy
+from abr.policy.neural import NeuralPolicy
+
+
+def _manifest(cfg: Config, extra: dict[str, Any]) -> dict[str, Any]:
+    return {"config": cfg.to_dict(), "python": sys.version.split()[0], "platform": platform.platform(), **extra}
+
+
+def _write_json(path: Path, obj: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(obj, indent=2))
+
+
+def cmd_build_data(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
+    """Build the train and val imitation datasets from disjoint seed pools."""
+    from abr.training.dataset import build_dataset
+
+    art = Path(args.artifacts)
+    art.mkdir(parents=True, exist_ok=True)
+    train_traces = build_suite(cfg.seeds.train, duration_s=args.trace_duration)
+    val_traces = build_suite(cfg.seeds.val, duration_s=args.trace_duration)
+    train_ds = build_dataset(train_traces, cfg.ladder, cfg.policy, cfg.features,
+                             predictor_dims=cfg.model.predictor_dims)
+    val_ds = build_dataset(val_traces, cfg.ladder, cfg.policy, cfg.features,
+                           predictor_dims=cfg.model.predictor_dims, behaviors=("teacher",))
+    train_ds.save(art / "train.npz")
+    val_ds.save(art / "val.npz")
+    info = {"train_samples": len(train_ds), "val_samples": len(val_ds),
+            "train_seeds": list(cfg.seeds.train), "val_seeds": list(cfg.seeds.val)}
+    _write_json(art / "manifest_build_data.json", _manifest(cfg, info))
+    print(f"[build-data] train={len(train_ds)} val={len(val_ds)} -> {art}")
+    return info
+
+
+def cmd_train(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
+    """Imitation-train the network and select the best epoch by simulated val QoE."""
+    from abr.model.persistence import save_checkpoint
+    from abr.training.loop import train
+
+    art = Path(args.artifacts)
+    train_traces = build_suite(cfg.seeds.train, duration_s=args.trace_duration)
+    val_traces = build_suite(cfg.seeds.val, duration_s=args.trace_duration)
+    tcfg = replace(cfg.train, epochs=args.epochs) if args.epochs else cfg.train
+    result = train(train_traces, val_traces, tcfg, cfg.model, cfg.ladder, cfg.policy,
+                   mu=cfg.eval.mu_primary)
+    meta = {"best_epoch": result.best_epoch, "best_val_qoe": result.best_val_qoe,
+            "best_val_rank_acc": result.best_val_rank_acc, "train_seeds": list(cfg.seeds.train)}
+    save_checkpoint(art / "model.pt", result.state_dict, result.model_cfg, result.n_features,
+                    result.n_rungs, meta=meta)
+    _write_json(art / "history.json", [vars(r) for r in result.history])
+    _write_json(art / "manifest_train.json", _manifest(cfg, meta))
+    print(f"[train] best_epoch={result.best_epoch} val_qoe={result.best_val_qoe:.3f} "
+          f"rank_acc={result.best_val_rank_acc:.3f} -> {art / 'model.pt'}")
+    return meta
+
+
+def cmd_export(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
+    """Export ONNX + serve contract, gated by the eager-vs-ONNX parity check."""
+    from abr.export.contract import write_feature_contract
+    from abr.export.onnx_export import assert_parity, export_onnx
+    from abr.model.persistence import load_network
+
+    art = Path(args.artifacts)
+    net = load_network(art / "model.pt")
+    onnx_path = export_onnx(net, art / "abr.onnx", cfg.features.window)
+    diffs = assert_parity(net, onnx_path, cfg.features.window, tol=args.parity_tol)
+    write_feature_contract(art / "contract.json", feature=cfg.features, ladder=cfg.ladder,
+                           model=cfg.model, policy=cfg.policy)
+    info = {"onnx": str(onnx_path), "parity_max_diff": diffs, "parity_tol": args.parity_tol}
+    _write_json(art / "manifest_export.json", _manifest(cfg, info))
+    print(f"[export] onnx + contract written, parity OK {diffs} -> {art}")
+    return info
+
+
+def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
+    lad, pol = cfg.ladder, cfg.policy
+    roster: dict[str, Any] = {
+        "ewma": EWMAPolicy(lad),
+        "bola": BOLAPolicy(lad),
+        "robustmpc": RobustMPCPolicy(lad),
+        "fcabr_safe": NeuralPolicy(None, lad, pol, name="fcabr_safe"),
+    }
+    if model_path and model_path.exists():
+        from abr.model.persistence import load_network
+        roster["fcabr_full"] = NeuralPolicy(load_network(model_path), lad, pol, name="fcabr_full")
+    return roster
+
+
+def cmd_eval(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
+    """Run the held-out roster on the EVAL seeds and write the paired-stats report."""
+    art = Path(args.artifacts)
+    suite = build_suite(cfg.seeds.eval, duration_s=args.trace_duration)
+    roster = _roster(cfg, art / "model.pt")
+    method = "fcabr_full" if "fcabr_full" in roster else "fcabr_safe"
+    report = evaluate(roster, method, suite, cfg.ladder, SimConfig(policy=cfg.policy),
+                      cfg.eval.mu_primary, cfg.eval.mu_sens)
+    text = format_report(report)
+    (art / "report.txt").write_text(text)
+    payload = {
+        "method": report.method, "eval_seeds": list(cfg.seeds.eval), "n_sessions": len(suite),
+        "summaries": [vars(s) for s in report.summaries],
+        "comparisons_mu16": [vars(c) for c in report.comparisons_mu16],
+        "comparisons_mu4_3": [vars(c) for c in report.comparisons_mu4_3],
+    }
+    _write_json(art / "report.json", payload)
+    _write_json(art / "manifest_eval.json", _manifest(cfg, {"method": method, "n_sessions": len(suite)}))
+    print(text)
+    print(f"\n[eval] method={method} -> {art / 'report.txt'}")
+    return payload
+
+
+def cmd_pipeline(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
+    """build-data -> train -> export -> eval, end to end."""
+    cmd_build_data(cfg, args)
+    cmd_train(cfg, args)
+    cmd_export(cfg, args)
+    return cmd_eval(cfg, args)
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="abr", description="FC-ABR v2 pipeline")
+    p.add_argument("--config", type=str, default=None, help="optional YAML config overlay")
+    p.add_argument("--artifacts", type=str, default=str(Config().paths.artifacts), help="artifacts dir")
+    p.add_argument("--trace-duration", type=int, default=240, help="seconds per synthetic trace")
+    p.add_argument("--epochs", type=int, default=0, help="override training epochs (0 = config default)")
+    p.add_argument("--parity-tol", type=float, default=1e-4, help="ONNX parity tolerance")
+    sub = p.add_subparsers(dest="command", required=True)
+    for name in ("build-data", "train", "export", "eval", "pipeline"):
+        sub.add_parser(name)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point."""
+    args = _build_parser().parse_args(argv)
+    cfg = Config.from_yaml(args.config) if args.config else Config()
+    dispatch = {
+        "build-data": cmd_build_data, "train": cmd_train, "export": cmd_export,
+        "eval": cmd_eval, "pipeline": cmd_pipeline,
+    }
+    dispatch[args.command](cfg, args)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
