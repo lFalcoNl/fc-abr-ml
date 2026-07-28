@@ -1,0 +1,113 @@
+{
+  "schema_version": 2,
+  "features": {
+    "names": [
+      "throughput_kbps",
+      "throughput_harmonic_kbps",
+      "throughput_median_kbps",
+      "throughput_min_kbps",
+      "throughput_delta_kbps",
+      "throughput_accel_kbps",
+      "throughput_cv",
+      "throughput_slope_kbps",
+      "buffer_s",
+      "buffer_delta_s",
+      "buffer_slope_s",
+      "rtt_ms",
+      "rtt_delta_ms",
+      "rtt_slope_ms",
+      "rtt_cv",
+      "queue_delay_ms",
+      "queue_delay_slope_ms",
+      "jitter_ms",
+      "packet_loss",
+      "loss_slope",
+      "cross_traffic",
+      "bitrate_kbps",
+      "download_time_s",
+      "buffer_to_download_ratio",
+      "stall_events_total",
+      "stall_duration_total_s",
+      "switch_count_total",
+      "time_since_switch_s",
+      "time_since_stall_s",
+      "buffer_drain_rate_s",
+      "time_to_empty_s",
+      "headroom_ratio"
+    ],
+    "scales": [
+      18000.0,
+      18000.0,
+      18000.0,
+      18000.0,
+      1800.0,
+      1200.0,
+      1.0,
+      1800.0,
+      15.0,
+      4.0,
+      4.0,
+      1200.0,
+      250.0,
+      250.0,
+      1.0,
+      700.0,
+      250.0,
+      300.0,
+      0.05,
+      0.05,
+      1.0,
+      16000.0,
+      8.0,
+      6.0,
+      8.0,
+      30.0,
+      30.0,
+      30.0,
+      60.0,
+      4.0,
+      30.0,
+      4.0
+    ],
+    "n_features": 32,
+    "window": 10,
+    "clip_sigma": 3.0,
+    "normalization": "clip(raw / scale, -clip_sigma, +clip_sigma)"
+  },
+  "ladder": {
+    "bitrates_kbps": [
+      200,
+      400,
+      800,
+      1500,
+      3000,
+      6000,
+      10000,
+      16000
+    ],
+    "segment_duration_s": 4.004,
+    "buffer_cap_s": 15.0,
+    "startup_buffer_s": 6.0
+  },
+  "model": {
+    "hidden": 256,
+    "lstm_layers": 2,
+    "predictor_dims": 6,
+    "inputs": [
+      "features"
+    ],
+    "outputs": [
+      "actor_logits",
+      "stall_risk",
+      "predictor"
+    ]
+  },
+  "safety": {
+    "delta": 0.2,
+    "horizon": 5,
+    "tau_s": 0.0,
+    "max_up": 3,
+    "stall_veto_threshold": 0.22
+  },
+  "decision_rule": "compute certified-safe set from (buffer, LCB, rtt); mask actor logits to that set; argmax; step down while stall_risk[rung] > stall_veto_threshold; cap upward jump to max_up; fall back to the top certified-safe rung on any error."
+}
