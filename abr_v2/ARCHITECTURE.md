@@ -42,38 +42,42 @@ abr_v2/
     config.py               typed dataclasses: Seeds, LadderConfig, FeatureConfig, ModelConfig,
                             TrainConfig, PolicyConfig, EvalConfig, Paths; load/validate from YAML
     data/
-      ladder.py             the bitrate ladder + segment model (single definition)
-      traces.py             typed trace loading; seeded deterministic generation is COMMITTED here
-      provenance.py         sha256 manifests, dataset lineage
+      traces.py             typed trace + seeded deterministic generator (COMMITTED) + real-trace loader
+      scenarios.py          the 10-scenario eval suite, realized deterministically per seed
+                            (the ladder itself lives once in config.LadderConfig)
     features/
-      schema.py             declarative causal feature schema (name -> extractor + normalization + unit)
+      schema.py             declarative causal feature schema (name -> extractor + scale + unit); 32 features
       pipeline.py           the ONE feature pipeline: raw telemetry stream -> normalized window tensor
-      codegen_js.py         emit the browser feature builder from schema.py (kills triplication)
+                            (a JS codegen from this schema is deferred; export/contract.py pins the
+                             normalization so a runtime cannot skew in the meantime)
     model/
-      network.py            the LSTM: context window + attention pool + trunk + heads
+      network.py            the LSTM: context window + attention pool + trunk + 3 heads
                             (actor, stall_risk, predictor). Definition only, no training/policy.
-      heads.py              typed head modules; calibrated targets
+      persistence.py        self-describing checkpoints (weights + arch + provenance meta)
     policy/
-      base.py               Policy protocol: decide(state) -> rung; reset()
+      base.py               State + Policy protocol: decide(state) -> rung; reset()
       classics.py           thin, canonical EWMA / BOLA / RobustMPC wrappers (for in-repo eval parity)
       safety.py             the small certified safety layer (buffer-reachability bound), each rule tested
-      neural.py             NeuralPolicy: model output constrained by safety; regime-aware fallback
+      lcb.py                split-conformal throughput lower-confidence bound (the certificate's input)
+      neural.py             NeuralPolicy: model output constrained by safety; stall-veto; top-safe fallback
     training/
-      dataset.py            build the training tensor set from teacher trajectories; seed-disjoint gate
-      teacher.py            ONE offline optimal teacher (DP), provenance-recorded
-      loop.py               training loop, losses, curriculum, calibration, checkpointing
-      select.py             model selection on a validation split AND a survival criterion
+      teacher.py            ONE offline true-future receding-horizon in-set optimal teacher
+      dataset.py            roll teacher + certificate-greedy; label states; seed-disjoint by construction
+      loop.py               training loop, masked/weighted losses, joint (epoch, veto) val selection
+      select.py             val-based veto-threshold sweep (a decision hyperparameter, chosen off eval)
     eval/
-      metrics.py            the committed linear QoE (mu=R_max, mu=4.3) + survival lens; absolute values
-      harness.py            run a roster over (scenario, seed) episodes on one substrate, identical episodes
+      simulator.py          cloneable PlayerState + player_step: ONE decision surface for every controller
+      metrics.py            the committed linear QoE (mu=R_max, mu=4.3) + rebuffer ratio; absolute values
+      harness.py            run a roster over (scenario, seed) episodes, identical episodes; text report
       stats.py              paired Wilcoxon + BH-FDR (full family) + bootstrap CI + rank-biserial
-      report.py             tables (absolute then relative), guarded percentages
     export/
-      onnx.py               ONNX export + ASSERTED torch-vs-onnxruntime numeric parity gate
+      onnx_export.py        ONNX export + ASSERTED torch-vs-onnxruntime numeric parity gate
+      contract.py           serve contract JSON emitted from the feature schema (pins normalization)
+  cli.py                    `abr build-data|train|export|eval|pipeline`; per-command manifests
   tests/
-    unit/                   features (causality, no-leakage, normalization), model (shapes, forward),
-                            policy (safety invariants, regime), metrics (QoE parity), config (validation)
-    integration/           tiny end-to-end (few traces, 1 epoch): data -> train -> export -> score
+    unit/                   config, features (causality/normalization), model (shapes), policy (safety
+                            invariants), metrics (QoE parity), stats, simulator, harness, training
+                            (teacher soundness + end-to-end train->select), export (parity), cli
 ```
 
 Dependency rule: `policy` and `eval` may import `model`, `features`, `config`; `training` imports all core;
@@ -114,19 +118,22 @@ replacement for the 30 hand gates.
 
 One browser-in-the-loop substrate. Train/calibrate on {7,42,123,999} only. Evaluate on the full held-out
 pool {8,29,47,61,13,37,71,91} = 8 seeds x 10 scenarios = 80 sessions/controller, all controllers on
-byte-identical episodes, telemetry tiers labeled, roster = EWMA, BOLA, RobustMPC (blind and +tel as
-distinct rows), trained Pensieve (best-of-3, past its convergence gate), the rebuilt neural policy, and
-FC-ABR. Metrics: linear QoE at mu=16 (primary) and 4.3 (sensitivity), absolute QoE / bitrate / rebuffer s
+byte-identical episodes, telemetry tiers labeled, roster = EWMA, BOLA, RobustMPC, the certificate-only
+policy (fcabr_safe), and the rebuilt neural policy (fcabr_full). A trained-Pensieve row is the disclosed
+pending baseline (DESIGN_REVIEW Section 6), not yet claimed. Metrics: linear QoE at mu=16 (primary) and 4.3
+(sensitivity), absolute QoE / bitrate / rebuffer s
 / stall count / smoothness; v9-survival as a separated secondary lens. Stats: paired Wilcoxon + full-family
 BH-FDR + bootstrap CI + rank-biserial effect size vs each controller; scenario clustering respected.
 Pre-registered; all cells reported regardless of outcome.
 
 ## 8. Reproducibility
 
-Pinned deps and one Python version (pyproject + lock). Seeds in one config. A Makefile stage per pipeline
-step (`traces -> teacher -> dataset -> train -> export -> eval -> score`) and `make all`; a `make repro`
-that reproduces the reported numbers from a clean checkout. The seeded trace generator is committed.
-Datasets and models are regenerable from code + seed or carry a sha256 provenance manifest.
+Pinned deps and one Python version (pyproject). Seeds in one config, disjointness enforced at construction.
+A Makefile target per pipeline step plus `make pipeline` (`build-data -> train -> export -> eval`) and
+`make check` (lint + type + test). The seeded trace generator is committed and unit-tested for determinism.
+Datasets and models are regenerable from code + seed; every command writes a `manifest_*.json` recording the
+exact config, Python, and platform. Trained-Pensieve in the roster and a browser feature-parity harness are
+the disclosed follow-on items (see DESIGN_REVIEW Section 6).
 
 ## 9. Risks and limitations (stated, not hidden)
 
