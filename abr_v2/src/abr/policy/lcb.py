@@ -33,6 +33,14 @@ class ConformalLCB:
         self._resid.clear()
         self._last_pred = None
 
+    def clone(self) -> ConformalLCB:
+        """Deep copy of the estimator state (for offline lookahead rollouts)."""
+        c = ConformalLCB(self._delta, self._tp.maxlen or 10, self._resid.maxlen or 50, self._min_calib)
+        c._tp.extend(self._tp)
+        c._resid.extend(self._resid)
+        c._last_pred = self._last_pred
+        return c
+
     def _point(self) -> float:
         """Discounted harmonic-mean throughput predictor over the recent window (RobustMPC style)."""
         vals = [x for x in self._tp if x > 0]
