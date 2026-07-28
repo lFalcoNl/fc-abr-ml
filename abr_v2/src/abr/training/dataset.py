@@ -13,6 +13,7 @@ arrays are model-ready and saved as a single compressed .npz.
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,7 +21,7 @@ import numpy as np
 import numpy.typing as npt
 
 from abr.config import FeatureConfig, LadderConfig, PolicyConfig
-from abr.data.traces import Trace, TraceSample
+from abr.data.traces import Trace, TraceSample, _stable_name_hash
 from abr.eval.simulator import PlayerState, n_segments_for, player_step
 from abr.features.pipeline import FeatureExtractor
 from abr.features.schema import N_FEATURES, RawTick
@@ -30,8 +31,10 @@ from abr.training.teacher import TeacherConfig, TeacherLabel, label_decision
 F32 = npt.NDArray[np.float32]
 I64 = npt.NDArray[np.int64]
 
-# predictor-target normalization scales: [tp_kbps, buffer_s, rtt_ms, pressure] (drop/recover are already 0/1)
-_PRED_SCALES = np.array([10000.0, 15.0, 200.0, 1.0], dtype=np.float32)
+# predictor-target normalization scales: [tp_kbps, buffer_s, rtt_ms, pressure, tp_quantile_kbps]
+# (drop/recover are already 0/1). Dim 4 shares the next-throughput label with dim 0; the LOSS
+# distinguishes them (MSE on dim 0, pinball at tau = delta on dim 4 makes it a lower quantile).
+_PRED_SCALES = np.array([10000.0, 15.0, 200.0, 1.0, 10000.0], dtype=np.float32)
 
 
 @dataclass(frozen=True)
@@ -61,10 +64,26 @@ class Dataset:
         d = np.load(path)
         return Dataset(d["x"], d["y_rung"], d["y_stall"], d["y_pred"], d["safe_mask"], d["seeds"])
 
+    @staticmethod
+    def concat(parts: list[Dataset]) -> Dataset:
+        """Concatenate datasets built independently (e.g. per-trace in parallel workers)."""
+        parts = [p for p in parts if len(p) > 0]
+        if not parts:
+            raise ValueError("no non-empty dataset parts to concatenate")
+        return Dataset(
+            x=np.concatenate([p.x for p in parts]),
+            y_rung=np.concatenate([p.y_rung for p in parts]),
+            y_stall=np.concatenate([p.y_stall for p in parts]),
+            y_pred=np.concatenate([p.y_pred for p in parts]),
+            safe_mask=np.concatenate([p.safe_mask for p in parts]),
+            seeds=np.concatenate([p.seeds for p in parts]),
+        )
+
 
 def _predictor_target(label: TeacherLabel, cap_s: float, predictor_dims: int) -> F32:
     pressure = max(0.0, 1.0 - label.next_buffer_s / cap_s)
-    reg = np.array([label.next_tp_kbps, label.next_buffer_s, label.next_rtt_ms, pressure], dtype=np.float32)
+    reg = np.array([label.next_tp_kbps, label.next_buffer_s, label.next_rtt_ms, pressure,
+                    label.next_tp_kbps], dtype=np.float32)
     reg = reg / _PRED_SCALES
     full = np.concatenate([reg, np.array([label.drop_soon, label.recover_soon], dtype=np.float32)])
     if predictor_dims >= full.shape[0]:
@@ -93,6 +112,7 @@ def _rollout_trace(
     """One behavior rollout; label every visited state with the teacher. ``behavior`` in {teacher, greedy}."""
     extractor = FeatureExtractor(feat)
     ps = PlayerState(lcb=ConformalLCB(policy.delta))
+    noise_rng = random.Random(_stable_name_hash(f"{trace.name}|{trace.seed}|noisy"))
     xs: list[F32] = []
     y_rung: list[int] = []
     y_stall: list[F32] = []
@@ -109,7 +129,13 @@ def _rollout_trace(
             for r in label.safe_set:
                 mask[r] = 1.0
             masks.append(mask)
-        act = label.teacher_rung if behavior == "teacher" else max(label.safe_set)
+        if behavior == "teacher":
+            act = label.teacher_rung
+        elif behavior == "noisy":
+            # exploration rollout for state coverage: mostly teacher, sometimes a random safe rung
+            act = label.teacher_rung if noise_rng.random() < 0.7 else noise_rng.choice(label.safe_set)
+        else:  # "greedy"
+            act = max(label.safe_set)
         step = player_step(ps, trace, ladder, act)
         extractor.update(_emit_rawtick(ps, step.sample, step.measured_tp_kbps, step.bitrate_kbps,
                                        step.download_time_s))
@@ -122,7 +148,7 @@ def build_dataset(
     policy: PolicyConfig | None = None,
     feat: FeatureConfig | None = None,
     tcfg: TeacherConfig | None = None,
-    predictor_dims: int = 6,
+    predictor_dims: int = 7,
     behaviors: tuple[str, ...] = ("teacher", "greedy"),
 ) -> Dataset:
     """Build the imitation dataset from training traces (both behavior distributions)."""

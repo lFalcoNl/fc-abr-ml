@@ -84,7 +84,10 @@ class ModelConfig:
     lstm_dropout: float = 0.18
     trunk_mid: int = 384
     trunk_dropout: float = 0.12
-    predictor_dims: int = 6  # 4 regression (tp/buf/rtt/pressure) + 2 sigmoid (drop/recovery)
+    # 5 regression (tp / buf / rtt / pressure / tp-lower-quantile) + 2 sigmoid (drop / recovery).
+    # Dim 4 is the pinball-trained (tau = delta) lower quantile of next-segment throughput; the policy
+    # conformalizes it online and feeds it to the certificate as a precursor-aware LCB.
+    predictor_dims: int = 7
 
 
 @dataclass(frozen=True)

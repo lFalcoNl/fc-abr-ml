@@ -19,7 +19,7 @@ from abr.model.persistence import load_meta, load_network, save_checkpoint
 
 def _args(artifacts, duration=120):
     return argparse.Namespace(artifacts=str(artifacts), trace_duration=duration, epochs=2,
-                              parity_tol=1e-4, config=None, command="")
+                              parity_tol=1e-4, config=None, command="", variants=1, jobs=1)
 
 
 def test_checkpoint_roundtrip_preserves_outputs(tmp_path) -> None:

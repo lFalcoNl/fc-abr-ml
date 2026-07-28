@@ -59,3 +59,27 @@ def best_veto(
     """The QoE-best veto threshold on the val suite (ties broken toward the more conservative value)."""
     table = sweep_veto(model, val_traces, ladder, policy_cfg, mu, grid)
     return max(table, key=lambda p: (p.val_qoe, -p.threshold))
+
+
+DEFAULT_MAX_UP_GRID: tuple[int, ...] = (3, 4, 5, 7)
+
+
+def best_max_up(
+    model: ABRNetwork, val_traces: list[Trace], ladder: LadderConfig, policy_cfg: PolicyConfig,
+    mu: float, grid: tuple[int, ...] = DEFAULT_MAX_UP_GRID,
+) -> tuple[int, float]:
+    """Val-select the smoothness up-cap (a decision hyperparameter, like the veto threshold).
+
+    The up-cap trades startup ramp speed against switch churn; its best value depends on the trained
+    model's behavior, so it is swept ONCE on the val suite after training (ties break toward the smaller,
+    smoother cap) and stored in the checkpoint meta. Eval is never touched.
+    """
+    best_cap, best_q = grid[0], float("-inf")
+    for cap in grid:
+        pol_cfg = replace(policy_cfg, max_up=cap)
+        pol = NeuralPolicy(model, ladder, pol_cfg, name="neural")
+        sessions = [simulate(pol, tr, ladder, SimConfig(policy=pol_cfg)) for tr in val_traces]
+        q = aggregate_qoe(sessions, mu)
+        if q > best_q + 1e-9:
+            best_q, best_cap = q, cap
+    return best_cap, best_q

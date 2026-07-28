@@ -16,12 +16,14 @@ import argparse
 import json
 import platform
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 from abr.config import Config
-from abr.data.scenarios import build_suite
+from abr.data.scenarios import build_suite, build_training_suite
 from abr.eval.harness import evaluate, format_report
 from abr.eval.simulator import SimConfig
 from abr.policy.classics import BOLAPolicy, EWMAPolicy, RobustMPCPolicy
@@ -37,48 +39,80 @@ def _write_json(path: Path, obj: Any) -> None:
     path.write_text(json.dumps(obj, indent=2))
 
 
-def cmd_build_data(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
-    """Build the train and val imitation datasets from disjoint seed pools."""
-    from abr.training.dataset import build_dataset
+def _build_parallel(traces: list[Any], cfg: Config, behaviors: tuple[str, ...], jobs: int) -> Any:
+    """Build a dataset over ``traces``, fanning out per-trace to worker processes when jobs > 1."""
+    from abr.training.dataset import Dataset, build_dataset
 
+    build = partial(build_dataset, ladder=cfg.ladder, policy=cfg.policy, feat=cfg.features,
+                    predictor_dims=cfg.model.predictor_dims, behaviors=behaviors)
+    if jobs <= 1 or len(traces) <= 1:
+        return build(traces)
+    with ProcessPoolExecutor(max_workers=jobs) as ex:
+        parts = list(ex.map(build, ([t] for t in traces), chunksize=1))
+    return Dataset.concat(parts)
+
+
+def cmd_build_data(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
+    """Build the train and val imitation datasets from disjoint seed pools.
+
+    Training traces are the augmented suite (``--variants`` jittered realizations per scenario x train
+    seed, derived seeds asserted disjoint from val + eval); the val suite stays canonical so selection
+    reflects the unmodified scenario distribution.
+    """
     art = Path(args.artifacts)
     art.mkdir(parents=True, exist_ok=True)
-    train_traces = build_suite(cfg.seeds.train, duration_s=args.trace_duration)
+    train_traces = build_training_suite(cfg.seeds.train, variants=args.variants,
+                                        duration_s=args.trace_duration,
+                                        forbidden_seeds=cfg.seeds.all_forbidden_for_training)
     val_traces = build_suite(cfg.seeds.val, duration_s=args.trace_duration)
-    train_ds = build_dataset(train_traces, cfg.ladder, cfg.policy, cfg.features,
-                             predictor_dims=cfg.model.predictor_dims)
-    val_ds = build_dataset(val_traces, cfg.ladder, cfg.policy, cfg.features,
-                           predictor_dims=cfg.model.predictor_dims, behaviors=("teacher",))
+    train_ds = _build_parallel(train_traces, cfg, ("teacher", "greedy", "noisy"), args.jobs)
+    val_ds = _build_parallel(val_traces, cfg, ("teacher",), args.jobs)
     train_ds.save(art / "train.npz")
     val_ds.save(art / "val.npz")
     info = {"train_samples": len(train_ds), "val_samples": len(val_ds),
-            "train_seeds": list(cfg.seeds.train), "val_seeds": list(cfg.seeds.val)}
+            "train_seeds": list(cfg.seeds.train), "val_seeds": list(cfg.seeds.val),
+            "variants": args.variants, "n_train_traces": len(train_traces)}
     _write_json(art / "manifest_build_data.json", _manifest(cfg, info))
-    print(f"[build-data] train={len(train_ds)} val={len(val_ds)} -> {art}")
+    print(f"[build-data] train={len(train_ds)} val={len(val_ds)} "
+          f"({len(train_traces)} train traces, variants={args.variants}) -> {art}")
     return info
 
 
 def cmd_train(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     """Imitation-train the network and select the best epoch by simulated val QoE."""
+    from abr.model.network import ABRNetwork
     from abr.model.persistence import save_checkpoint
+    from abr.training.dataset import Dataset
     from abr.training.loop import train
+    from abr.training.select import best_max_up
 
     art = Path(args.artifacts)
-    train_traces = build_suite(cfg.seeds.train, duration_s=args.trace_duration)
     val_traces = build_suite(cfg.seeds.val, duration_s=args.trace_duration)
+    # reuse the (possibly parallel-built, augmented) datasets from build-data when present
+    train_ds = Dataset.load(art / "train.npz") if (art / "train.npz").exists() else None
+    val_ds = Dataset.load(art / "val.npz") if (art / "val.npz").exists() else None
+    train_traces = [] if train_ds is not None else build_training_suite(
+        cfg.seeds.train, variants=args.variants, duration_s=args.trace_duration,
+        forbidden_seeds=cfg.seeds.all_forbidden_for_training)
     tcfg = replace(cfg.train, epochs=args.epochs) if args.epochs else cfg.train
     result = train(train_traces, val_traces, tcfg, cfg.model, cfg.ladder, cfg.policy,
-                   mu=cfg.eval.mu_primary)
+                   mu=cfg.eval.mu_primary, train_ds=train_ds, val_ds=val_ds)
+    # post-training val sweep of the smoothness up-cap (decision hyperparameter, never eval)
+    net = ABRNetwork(result.model_cfg, result.n_features, result.n_rungs)
+    net.load_state_dict(result.state_dict)
+    sweep_pol = replace(cfg.policy, stall_veto_threshold=result.stall_veto_threshold)
+    max_up, max_up_val_qoe = best_max_up(net, val_traces, cfg.ladder, sweep_pol, cfg.eval.mu_primary)
     meta = {"best_epoch": result.best_epoch, "best_val_qoe": result.best_val_qoe,
             "best_val_rank_acc": result.best_val_rank_acc, "train_seeds": list(cfg.seeds.train),
-            "stall_veto_threshold": result.stall_veto_threshold}
+            "stall_veto_threshold": result.stall_veto_threshold,
+            "max_up": max_up, "max_up_val_qoe": max_up_val_qoe}
     save_checkpoint(art / "model.pt", result.state_dict, result.model_cfg, result.n_features,
                     result.n_rungs, meta=meta)
     _write_json(art / "history.json", [vars(r) for r in result.history])
     _write_json(art / "manifest_train.json", _manifest(cfg, meta))
     print(f"[train] best_epoch={result.best_epoch} val_qoe={result.best_val_qoe:.3f} "
           f"rank_acc={result.best_val_rank_acc:.3f} veto={result.stall_veto_threshold:.2f} "
-          f"-> {art / 'model.pt'}")
+          f"max_up={max_up} -> {art / 'model.pt'}")
     return meta
 
 
@@ -110,8 +144,12 @@ def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
     }
     if model_path and model_path.exists():
         from abr.model.persistence import load_meta, load_network
-        thr = load_meta(model_path).get("stall_veto_threshold")
-        full_pol = replace(pol, stall_veto_threshold=float(thr)) if thr is not None else pol
+        meta = load_meta(model_path)
+        full_pol = pol
+        if meta.get("stall_veto_threshold") is not None:
+            full_pol = replace(full_pol, stall_veto_threshold=float(meta["stall_veto_threshold"]))
+        if meta.get("max_up") is not None:
+            full_pol = replace(full_pol, max_up=int(meta["max_up"]))
         roster["fcabr_full"] = NeuralPolicy(load_network(model_path), lad, full_pol, name="fcabr_full")
     return roster
 
@@ -154,6 +192,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--trace-duration", type=int, default=240, help="seconds per synthetic trace")
     p.add_argument("--epochs", type=int, default=0, help="override training epochs (0 = config default)")
     p.add_argument("--parity-tol", type=float, default=1e-4, help="ONNX parity tolerance")
+    p.add_argument("--variants", type=int, default=1,
+                   help="jittered TRAINING realizations per (scenario, train seed); eval untouched")
+    p.add_argument("--jobs", type=int, default=1, help="parallel worker processes for build-data")
     sub = p.add_subparsers(dest="command", required=True)
     for name in ("build-data", "train", "export", "eval", "pipeline"):
         sub.add_parser(name)
