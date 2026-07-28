@@ -1,0 +1,21 @@
+Controller summaries (n=80 sessions each):
+  controller             QoE@16  QoE@4.3    Mbps  rebuf_s  stalls  rebuf%
+  fcabr_full              4.359    4.845    5.78   196.00      43   1.00%
+  robustmpc               3.818    4.965    5.68   462.78      47   2.29%
+  fcabr_safe              3.284    4.917    6.27   658.89      55   3.21%
+  ewma                    1.999    4.692    6.04  1086.08      50   4.94%
+  bola                  -12.617   -1.825    7.62  4353.61      64  16.86%
+
+fcabr_full vs baselines, paired Wilcoxon + BH-FDR [mu=16 (primary)]:
+  baseline               mean_dq             95% CI     p_adj  effect   wins  sig
+  ewma                    +2.359    [+1.402,+3.521]    0.0000   +0.64  51/80  YES
+  bola                   +16.976  [+14.258,+19.761]    0.0000   +1.00  79/80  YES
+  robustmpc               +0.540    [+0.147,+0.955]    0.0508   +0.26  39/80   no
+  fcabr_safe              +1.075    [+0.590,+1.641]    0.0002   +0.52  47/80  YES
+
+fcabr_full vs baselines, paired Wilcoxon + BH-FDR [mu=4.3 (sensitivity)]:
+  baseline               mean_dq             95% CI     p_adj  effect   wins  sig
+  ewma                    +0.153    [-0.239,+0.572]    0.1228   -0.21  25/80   no
+  bola                    +6.670    [+5.829,+7.505]    0.0000   +1.00  79/80  YES
+  robustmpc               -0.121    [-0.380,+0.162]    0.0104   -0.38  22/80  YES
+  fcabr_safe              -0.073    [-0.218,+0.081]    0.0913   -0.25  29/80   no

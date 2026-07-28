@@ -1,0 +1,25 @@
+model meta: veto=0.95 max_up=3 rank_acc=0.867
+
+== aggregate paired QoE ==
+mu=16.0: full 4.359 vs mpc 3.818 | d=+0.540 p=0.0508 eff=+0.26 wins=39/80
+mu= 4.3: full 4.845 vs mpc 4.965 | d=-0.121 p=0.0052 eff=-0.38 wins=22/80
+
+== rebuffer axis (positive = full better) ==
+vs robustmpc: full 196s vs 463s | p=6.25e-04 wins=37/80
+vs ewma: full 196s vs 1086s | p=1.73e-08 wins=45/80
+vs bola: full 196s vs 4354s | p=2.77e-12 wins=63/80
+
+== per-scenario QoE@16 (full vs mpc vs oracle) ==
+fiber            full= 16.000 mpc= 16.000 d= +0.000 oracle= 16.000 stall   0.0s vs   0.0s  tie
+cable            full= 14.548 mpc= 11.547 d= +3.001 oracle= 14.367 stall   0.2s vs   0.0s  WIN
+lte_good         full=  4.830 mpc=  5.319 d= -0.489 oracle=  6.087 stall   3.9s vs   5.9s  loss
+lte_congested    full=  1.046 mpc=  0.695 d= +0.352 oracle=  1.876 stall   2.7s vs   6.3s  WIN
+wifi_home        full=  3.688 mpc=  4.262 d= -0.574 oracle=  4.500 stall   2.8s vs   2.5s  loss
+wifi_roaming     full=  0.698 mpc= -0.707 d= +1.405 oracle=  1.987 stall   2.9s vs  14.3s  WIN
+starlink         full=  0.412 mpc=  0.809 d= -0.398 oracle=  2.254 stall   4.8s vs   8.3s  loss
+cellular_tunnel  full= -0.328 mpc= -2.250 d= +1.922 oracle=  0.852 stall   3.6s vs  13.0s  WIN
+fourg_commute    full=  1.640 mpc=  1.184 d= +0.456 oracle=  2.435 stall   2.1s vs   7.5s  WIN
+throttled        full=  1.053 mpc=  1.326 d= -0.272 oracle=  1.428 stall   1.5s vs   0.0s  loss
+
+scenario wins vs RobustMPC: 5/10
+done
