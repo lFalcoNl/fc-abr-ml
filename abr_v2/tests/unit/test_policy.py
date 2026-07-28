@@ -78,6 +78,18 @@ def test_neural_respects_up_cap() -> None:
     assert pol.decide(st) <= 0 + 1
 
 
+def test_up_cap_exempt_during_startup_fill() -> None:
+    # during startup no stall is possible and the switch penalty telescopes, so the climb is uncapped
+    pol = NeuralPolicy(None, _LAD, PolicyConfig(max_up=1))
+    st = State(buffer_s=0.0, last_rung=0, throughput_kbps=40000.0, throughput_history_kbps=(),
+               rtt_ms=20.0, lcb_kbps=32000.0, features=None, playing=False)
+    assert pol.decide(st) == _LAD.n_rungs - 1  # jumps straight to the top certified rung
+    st_playing = State(buffer_s=15.0, last_rung=0, throughput_kbps=40000.0,
+                       throughput_history_kbps=(40000.0,), rtt_ms=20.0, lcb_kbps=32000.0,
+                       features=None, playing=True)
+    assert pol.decide(st_playing) <= 1  # once playing, the cap binds again
+
+
 def test_neural_fallback_on_bad_features_is_safe() -> None:
     net = ABRNetwork(ModelConfig(), N_FEATURES, _LAD.n_rungs)
     pol = NeuralPolicy(net, _LAD, _POL)

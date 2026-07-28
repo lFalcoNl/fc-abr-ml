@@ -107,12 +107,12 @@ class NeuralPolicy:
         self.last_safe = classical
         try:
             if self._model is None or state.features is None:
-                return self._smooth_cap(top_safe, state.last_rung, classical)
+                return self._smooth_cap(top_safe, state.last_rung, classical, state.playing)
             # Input validation at the boundary: a malformed feature width segfaults torch's LSTM at the
             # C level (uncatchable), so reject it in Python and fall back to the certified-safe rung.
             feats = state.features
             if feats.ndim != 2 or feats.shape[1] != self._model.n_features:
-                return self._smooth_cap(top_safe, state.last_rung, classical)
+                return self._smooth_cap(top_safe, state.last_rung, classical, state.playing)
             with torch.no_grad():
                 x = torch.from_numpy(np.ascontiguousarray(state.features)).unsqueeze(0).float()
                 out = self._model(x)
@@ -128,7 +128,7 @@ class NeuralPolicy:
             self.last_safe = safe
             chosen = self._argmax_in_set(logits, safe)
             chosen = self._stall_veto(chosen, stall_risk, safe)
-            return self._smooth_cap(chosen, state.last_rung, safe)
+            return self._smooth_cap(chosen, state.last_rung, safe, state.playing)
         except Exception:
             # never crash a live player: the safe greedy rung is always a legal, certified choice
             self.last_safe = classical
@@ -155,8 +155,17 @@ class NeuralPolicy:
             r = lower[-1]
         return r
 
-    def _smooth_cap(self, chosen: int, last_rung: int, safe: list[int]) -> int:
-        """Cap upward jumps to max_up (down moves are unrestricted for safety)."""
+    def _smooth_cap(self, chosen: int, last_rung: int, safe: list[int], playing: bool = True) -> int:
+        """Cap upward jumps to max_up (down moves are unrestricted for safety).
+
+        The cap is EXEMPT during the startup fill: for a monotone climb the scorer's total switch penalty
+        telescopes to ``q_final - q_start`` regardless of step size, quality is strictly higher the earlier
+        the top rung is reached, and the phase-aware certificate guarantees the fill is stall-free. So
+        capping the startup climb is provably pure loss under the committed metric; mid-session the cap
+        stays (it protects against oscillation, where the telescoping argument does not apply).
+        """
+        if not playing:
+            return chosen
         if chosen > last_rung + self._policy.max_up:
             capped = last_rung + self._policy.max_up
             allowed = [s for s in safe if s <= capped]
