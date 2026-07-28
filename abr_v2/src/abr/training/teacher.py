@@ -46,13 +46,15 @@ class TeacherLabel:
 
 def _lookahead_value(
     ps: PlayerState, trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
-    first_rung: int, cfg: TeacherConfig,
+    first_rung: int, cfg: TeacherConfig, first_segment: bool = False,
 ) -> tuple[float, float]:
     """Linear-QoE of the H-segment window if we take ``first_rung`` now then a myopic QoE tail.
 
     Returns ``(qoe, stall_s)``: the window's linear QoE and the accumulated rebuffer. Uses a cloned player
     so the caller's state is untouched; the continuation greedily maximizes single-step QoE within the safe
-    set (a strong, cheap tail that already accounts for the near-future channel).
+    set (a strong, cheap tail that already accounts for the near-future channel). When the decision is the
+    session's FIRST segment, no smoothness penalty applies to it (the committed scorer sums |dq| from the
+    second segment on, so the teacher objective must match or it would wrongly punish the startup jump).
     """
     branch = ps.clone()
     bitrates = ladder.bitrates_kbps
@@ -66,13 +68,15 @@ def _lookahead_value(
         step = player_step(branch, trace, ladder, rung)
         q = bitrates[rung] / 1000.0
         total_q += q
-        total_smooth += abs(q - prev_mbps)
+        if not (h == 0 and first_segment):
+            total_smooth += abs(q - prev_mbps)
         total_stall += step.rebuffer_s
         prev_mbps = q
         steps += 1
         # choose the continuation action for the next step: myopic QoE-best within the safe set
         if h + 1 < cfg.horizon:
-            safe = certified_safe_set(branch.buffer_s, branch.lcb.lcb(), step.sample.rtt_ms, ladder, policy)
+            safe = certified_safe_set(branch.buffer_s, branch.lcb.lcb(), step.sample.rtt_ms, ladder,
+                                      policy, branch.playing)
             rung = _myopic_best(branch, trace, ladder, safe, prev_mbps, cfg)
     if steps == 0:
         return (0.0, 0.0)
@@ -101,11 +105,18 @@ def label_decision(
     ps: PlayerState, trace: Trace, ladder: LadderConfig, policy: PolicyConfig, cfg: TeacherConfig,
 ) -> TeacherLabel:
     """Produce the teacher label at the current decision point (does not mutate ``ps``)."""
-    safe = certified_safe_set(ps.buffer_s, ps.lcb.lcb(), _rtt_now(ps, trace), ladder, policy)
+    first_segment = not ps.tp_history
+    lcb = ps.lcb.lcb()
+    if lcb <= 0.0 and first_segment:
+        # manifest prior: mirror the runtime policy's cold-start bound (parity with the classics'
+        # first-decision bandwidth estimate)
+        idx = min(len(trace.samples) - 1, int(ps.t_s / trace.tick_s))
+        lcb = trace.samples[idx].bandwidth_kbps * (1.0 - policy.delta)
+    safe = certified_safe_set(ps.buffer_s, lcb, _rtt_now(ps, trace), ladder, policy, ps.playing)
     values: list[float] = []
     stalls: list[float] = []
     for r in safe:
-        q, stall = _lookahead_value(ps, trace, ladder, policy, r, cfg)
+        q, stall = _lookahead_value(ps, trace, ladder, policy, r, cfg, first_segment)
         values.append(q)
         stalls.append(stall)
     best_idx = max(range(len(safe)), key=lambda i: values[i])
