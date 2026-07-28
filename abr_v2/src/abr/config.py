@@ -112,6 +112,10 @@ class TrainConfig:
     stall_risk_coef: float = 0.6
     predictor_coef: float = 0.26
     label_smoothing: float = 0.04
+    # Cost-sensitive imitation: the teacher's anticipatory step-downs (rung below top-of-safe) are the
+    # informative minority (~13% of labels) and the whole point of the learned layer. Upweight them so the
+    # actor does not collapse to certificate-greedy. Computed from train labels only; eval is untouched.
+    anticipation_weight: float = 4.0
     val_fraction: float = 0.10
     select_metric: str = "policy_rank_acc"  # plus a survival criterion, see training/select.py
     min_rank_acc_gate: float = 0.85

@@ -70,13 +70,15 @@ def cmd_train(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     result = train(train_traces, val_traces, tcfg, cfg.model, cfg.ladder, cfg.policy,
                    mu=cfg.eval.mu_primary)
     meta = {"best_epoch": result.best_epoch, "best_val_qoe": result.best_val_qoe,
-            "best_val_rank_acc": result.best_val_rank_acc, "train_seeds": list(cfg.seeds.train)}
+            "best_val_rank_acc": result.best_val_rank_acc, "train_seeds": list(cfg.seeds.train),
+            "stall_veto_threshold": result.stall_veto_threshold}
     save_checkpoint(art / "model.pt", result.state_dict, result.model_cfg, result.n_features,
                     result.n_rungs, meta=meta)
     _write_json(art / "history.json", [vars(r) for r in result.history])
     _write_json(art / "manifest_train.json", _manifest(cfg, meta))
     print(f"[train] best_epoch={result.best_epoch} val_qoe={result.best_val_qoe:.3f} "
-          f"rank_acc={result.best_val_rank_acc:.3f} -> {art / 'model.pt'}")
+          f"rank_acc={result.best_val_rank_acc:.3f} veto={result.stall_veto_threshold:.2f} "
+          f"-> {art / 'model.pt'}")
     return meta
 
 
@@ -107,8 +109,10 @@ def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
         "fcabr_safe": NeuralPolicy(None, lad, pol, name="fcabr_safe"),
     }
     if model_path and model_path.exists():
-        from abr.model.persistence import load_network
-        roster["fcabr_full"] = NeuralPolicy(load_network(model_path), lad, pol, name="fcabr_full")
+        from abr.model.persistence import load_meta, load_network
+        thr = load_meta(model_path).get("stall_veto_threshold")
+        full_pol = replace(pol, stall_veto_threshold=float(thr)) if thr is not None else pol
+        roster["fcabr_full"] = NeuralPolicy(load_network(model_path), lad, full_pol, name="fcabr_full")
     return roster
 
 
