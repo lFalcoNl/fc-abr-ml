@@ -50,6 +50,8 @@ abr_v2/
       pipeline.py           the ONE feature pipeline: raw telemetry stream -> normalized window tensor
                             (a JS codegen from this schema is deferred; export/contract.py pins the
                              normalization so a runtime cannot skew in the meantime)
+                            v2.1: the predictor head is 7-dim; dim 4 is a pinball-trained lower-quantile
+                            throughput that the policy conformalizes online as a precursor-aware LCB
     model/
       network.py            the LSTM: context window + attention pool + trunk + 3 heads
                             (actor, stall_risk, predictor). Definition only, no training/policy.
