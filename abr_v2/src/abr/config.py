@@ -103,19 +103,22 @@ class TrainConfig:
     """Training loop hyperparameters (all named, none magic)."""
 
     seed: int = 42
-    epochs: int = 60
-    batch_size: int = 1024
-    lr: float = 3e-4
+    epochs: int = 100
+    batch_size: int = 512
+    lr: float = 5e-4
+    lr_warmup_frac: float = 0.05   # linear warmup fraction, then cosine decay to ~0
     weight_decay: float = 1e-4
     grad_clip: float = 0.8
     actor_coef: float = 1.0
-    stall_risk_coef: float = 0.6
+    stall_risk_coef: float = 0.9
+    stall_pos_weight: float = 4.0  # upweight the rare fade-precursor positive class in the stall-head BCE
     predictor_coef: float = 0.26
     label_smoothing: float = 0.04
-    # Cost-sensitive imitation: the teacher's anticipatory step-downs (rung below top-of-safe) are the
-    # informative minority (~13% of labels) and the whole point of the learned layer. Upweight them so the
-    # actor does not collapse to certificate-greedy. Computed from train labels only; eval is untouched.
-    anticipation_weight: float = 4.0
+    # Cost-sensitive imitation weight on the teacher's anticipatory step-downs. Kept low (near 1.0): the
+    # class-weighted stall-risk veto carries the fade anticipation, so the actor should ride high on the
+    # calm majority (matching the certificate-greedy bitrate) rather than being conservative everywhere.
+    # Computed from train labels only; eval is untouched.
+    anticipation_weight: float = 1.0
     val_fraction: float = 0.10
     select_metric: str = "policy_rank_acc"  # plus a survival criterion, see training/select.py
     min_rank_acc_gate: float = 0.85

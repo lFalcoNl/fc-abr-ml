@@ -11,6 +11,7 @@ touches the eval seeds.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -67,11 +68,39 @@ def _masked_cross_entropy(logits: Tensor, mask: Tensor, target: Tensor, smoothin
     return per_sample.mean()
 
 
+def _cosine_warmup_scheduler(
+    opt: torch.optim.Optimizer, total_steps: int, warmup_frac: float
+) -> torch.optim.lr_scheduler.LambdaLR:
+    """Linear warmup for ``warmup_frac`` of steps, then cosine decay to ~0."""
+    warmup = max(1, int(total_steps * warmup_frac))
+
+    def lr_lambda(step: int) -> float:
+        if step < warmup:
+            return (step + 1) / warmup
+        progress = (step - warmup) / max(1, total_steps - warmup)
+        return float(0.5 * (1.0 + math.cos(math.pi * min(1.0, progress))))
+
+    return torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda)
+
+
 def _anticipation_weight(mask: Tensor, target: Tensor, weight: float) -> Tensor:
     """Per-sample weight: ``weight`` where the teacher stepped below top-of-safe, else 1.0."""
     top_safe = (mask * torch.arange(mask.shape[1], dtype=mask.dtype).unsqueeze(0)).argmax(dim=1)
     is_stepdown = (target < top_safe).to(mask.dtype)
     return 1.0 + (weight - 1.0) * is_stepdown
+
+
+def _weighted_stall_bce(prob: Tensor, target: Tensor, pos_weight: float) -> Tensor:
+    """Class-weighted BCE for the per-rung stall head.
+
+    Fade-precursor labels are a rare positive class, and a missed fade (false negative) costs far more QoE
+    at high mu than an over-eager veto (false positive), so the positive class is upweighted to make the
+    head sensitive to precursors.
+    """
+    p = prob.clamp(1e-6, 1.0 - 1e-6)
+    loss = -(pos_weight * target * p.log() + (1.0 - target) * (1.0 - p).log())
+    mean_loss: Tensor = loss.mean()
+    return mean_loss
 
 
 def _predictor_loss(pred: Tensor, target: Tensor) -> Tensor:
@@ -120,6 +149,8 @@ def train(
                            behaviors=("teacher",))
     model = ABRNetwork(model_cfg, train_ds.x.shape[2], ladder.n_rungs).to(device)
     opt = torch.optim.Adam(model.parameters(), lr=train_cfg.lr, weight_decay=train_cfg.weight_decay)
+    steps_per_epoch = max(1, (len(train_ds) + train_cfg.batch_size - 1) // train_cfg.batch_size)
+    sched = _cosine_warmup_scheduler(opt, train_cfg.epochs * steps_per_epoch, train_cfg.lr_warmup_frac)
 
     x = torch.from_numpy(train_ds.x)
     y_rung = torch.from_numpy(train_ds.y_rung)
@@ -144,14 +175,15 @@ def train(
             loss = (
                 train_cfg.actor_coef * _masked_cross_entropy(out.actor_logits, bmask, brung,
                                                              train_cfg.label_smoothing, w)
-                + train_cfg.stall_risk_coef * nn.functional.binary_cross_entropy(
-                    out.stall_risk.clamp(1e-6, 1 - 1e-6), bstall)
+                + train_cfg.stall_risk_coef * _weighted_stall_bce(
+                    out.stall_risk, bstall, train_cfg.stall_pos_weight)
                 + train_cfg.predictor_coef * _predictor_loss(out.predictor, bpred)
             )
             opt.zero_grad()
             loss.backward()  # type: ignore[no-untyped-call]  # torch stubs mark Tensor.backward untyped
             nn.utils.clip_grad_norm_(model.parameters(), train_cfg.grad_clip)
             opt.step()
+            sched.step()
             total += float(loss) * len(idx)
 
         rank_acc = _rank_accuracy(model, val_ds, device)
