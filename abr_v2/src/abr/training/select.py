@@ -1,0 +1,61 @@
+"""Val-based selection of the stall-risk veto threshold (a decision hyperparameter, not a weight).
+
+The certified-safe set already guarantees stall-freedom under the LCB; the stall-risk veto is a second,
+learned layer that steps down inside the safe set when the calibrated head anticipates trouble. How eagerly
+it should fire is a decision-rule hyperparameter, and like any hyperparameter it is chosen on the VAL seeds,
+never on eval. A miscalibrated head with an over-eager veto collapses the policy to the floor; sweeping the
+threshold on val and keeping the QoE-best value prevents that, and the chosen value is reported honestly (a
+high value simply means the certificate carries the safety and the model's job is rung choice within it).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, replace
+
+import numpy as np
+
+from abr.config import LadderConfig, PolicyConfig
+from abr.data.traces import Trace
+from abr.eval.metrics import aggregate_qoe, rebuffer_ratio
+from abr.eval.simulator import SimConfig, simulate
+from abr.model.network import ABRNetwork
+from abr.policy.neural import NeuralPolicy
+
+# thresholds from eager (0.15) to effectively-off (0.95); the head outputs P(stall within horizon) in [0,1]
+DEFAULT_VETO_GRID: tuple[float, ...] = (0.15, 0.22, 0.30, 0.40, 0.55, 0.75, 0.95)
+
+
+@dataclass(frozen=True)
+class VetoPoint:
+    """One threshold's val performance."""
+
+    threshold: float
+    val_qoe: float
+    val_rebuffer_ratio: float
+
+
+def sweep_veto(
+    model: ABRNetwork, val_traces: list[Trace], ladder: LadderConfig, policy_cfg: PolicyConfig,
+    mu: float, grid: tuple[float, ...] = DEFAULT_VETO_GRID,
+) -> list[VetoPoint]:
+    """Evaluate each veto threshold on the val suite; return the (threshold, QoE, rebuffer) table."""
+    table: list[VetoPoint] = []
+    for thr in grid:
+        pol_cfg = replace(policy_cfg, stall_veto_threshold=thr)
+        pol = NeuralPolicy(model, ladder, pol_cfg, name="neural")
+        sessions = [simulate(pol, tr, ladder, SimConfig(policy=pol_cfg)) for tr in val_traces]
+        table.append(VetoPoint(
+            threshold=thr,
+            val_qoe=aggregate_qoe(sessions, mu),
+            val_rebuffer_ratio=float(np.mean([rebuffer_ratio(s) for s in sessions])),
+        ))
+    return table
+
+
+def best_veto(
+    model: ABRNetwork, val_traces: list[Trace], ladder: LadderConfig, policy_cfg: PolicyConfig,
+    mu: float, grid: tuple[float, ...] = DEFAULT_VETO_GRID,
+) -> VetoPoint:
+    """The QoE-best veto threshold on the val suite (ties broken toward the more conservative value)."""
+    table = sweep_veto(model, val_traces, ladder, policy_cfg, mu, grid)
+    return max(table, key=lambda p: (p.val_qoe, -p.threshold))

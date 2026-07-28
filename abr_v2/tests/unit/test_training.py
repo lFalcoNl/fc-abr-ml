@@ -90,6 +90,27 @@ def test_dataset_save_load_roundtrip(tmp_path) -> None:
 
 # --------------------------- loop --------------------------- #
 
+def test_veto_sweep_is_selected_on_val_and_lies_in_the_grid() -> None:
+    from abr.training.select import DEFAULT_VETO_GRID, best_veto, sweep_veto
+    lad = _LAD
+    net = ABRNetwork(ModelConfig(hidden=48, lstm_layers=1, trunk_mid=64), 32, lad.n_rungs)
+    val_tr = [t for t in build_suite((5,), duration_s=120) if t.name in ("fiber", "cellular_tunnel")]
+    table = sweep_veto(net, val_tr, lad, _POL, mu=16.0)
+    assert [p.threshold for p in table] == list(DEFAULT_VETO_GRID)
+    bv = best_veto(net, val_tr, lad, _POL, mu=16.0)
+    assert bv.threshold in DEFAULT_VETO_GRID
+    assert bv.val_qoe == max(p.val_qoe for p in table)
+
+
+def test_training_returns_a_val_selected_veto_threshold() -> None:
+    from abr.training.select import DEFAULT_VETO_GRID
+    train_tr = [t for t in build_suite((7,), duration_s=120) if t.name in ("fiber", "cellular_tunnel")]
+    val_tr = [t for t in build_suite((5,), duration_s=120) if t.name in ("fiber", "cellular_tunnel")]
+    res = train(train_tr, val_tr, TrainConfig(epochs=4, batch_size=256, min_rank_acc_gate=0.0),
+                ModelConfig(hidden=48, lstm_layers=1, trunk_mid=64), _LAD, sim_every=2)
+    assert res.stall_veto_threshold in DEFAULT_VETO_GRID
+
+
 def test_training_reduces_loss_and_returns_loadable_weights() -> None:
     lad = _LAD
     train_tr = [t for t in build_suite((7, 42), duration_s=120)
