@@ -140,6 +140,7 @@ def build_state(ps: PlayerState, sample: TraceSample, window: int, features: F32
         rtt_ms=sample.rtt_ms,
         lcb_kbps=ps.lcb.lcb(),
         features=features,
+        playing=ps.playing,
     )
 
 

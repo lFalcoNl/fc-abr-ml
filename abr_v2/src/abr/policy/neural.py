@@ -8,9 +8,26 @@ This replaces the v1 3032-line, 1783-line-``decide()`` gate stack. The decision 
    high) and a smoothness up-cap;
 5. on ANY inference error, fall back to the highest safe rung.
 There is no per-trace tuning and no hand-gate stack.
+
+Certificate input (the LCB): by default the classical split-conformal bound carried in the State. When the
+model provides a learned lower-quantile throughput head (predictor dim 4, pinball-trained at tau = delta),
+the policy conformalizes it ONLINE with the same residual-quantile machinery as the classical bound
+(collect the head's over-prediction residuals within the session, subtract their (1 - delta) quantile) and
+feeds THAT to the certificate. The lemma is unchanged: if realized throughput stays at or above the LCB the
+certified trajectory dominates; only the point predictor got smarter (precursor-aware). Before the online
+residuals calibrate, the policy falls back to the classical bound; a model without the quantile head (older
+checkpoints) always uses the classical bound.
+
+Cold start: before any download completes the classical LCB is zero although the player already has the
+manifest-level bandwidth estimate that the classical controllers consume on their first decision. For
+parity the policy uses ``throughput_kbps * (1 - delta)`` as the provisional bound until the conformal
+estimator calibrates.
 """
 
 from __future__ import annotations
+
+import math
+from collections import deque
 
 import numpy as np
 import numpy.typing as npt
@@ -22,6 +39,11 @@ from abr.policy.base import State
 from abr.policy.safety import certified_safe_set
 
 FloatArray = npt.NDArray[np.float32]
+
+_QLCB_DIM = 4            # predictor head dim carrying the learned lower-quantile throughput
+_QLCB_SCALE = 10000.0    # kbps normalization of that dim (matches training/dataset.py)
+_MIN_CALIB = 3           # online residuals required before the learned bound is trusted
+_RESID_WINDOW = 50
 
 
 class NeuralPolicy:
@@ -39,6 +61,9 @@ class NeuralPolicy:
         self._ladder = ladder
         self._policy = policy
         self._name = name
+        self._q_resid: deque[float] = deque(maxlen=_RESID_WINDOW)
+        self._last_q: float | None = None
+        self.last_safe: list[int] = [0]  # the safe set of the most recent decision (for tests/debugging)
 
     @property
     def name(self) -> str:
@@ -46,33 +71,67 @@ class NeuralPolicy:
         return self._name
 
     def reset(self) -> None:
-        """No cross-segment state to reset (the feature window lives in the harness's extractor)."""
+        """Clear per-session state (the online conformal residuals of the learned bound)."""
+        self._q_resid.clear()
+        self._last_q = None
+        self.last_safe = [0]
 
-    def _safe_set(self, state: State) -> list[int]:
-        return certified_safe_set(state.buffer_s, state.lcb_kbps, state.rtt_ms, self._ladder, self._policy)
+    def _classical_lcb(self, state: State) -> float:
+        """The classical bound, with the manifest-prior fallback before conformal calibration."""
+        if state.lcb_kbps > 0.0:
+            return state.lcb_kbps
+        if state.throughput_kbps > 0.0:
+            return state.throughput_kbps * (1.0 - self._policy.delta)
+        return 0.0
+
+    def _learned_lcb(self, q_raw_kbps: float, measured_kbps: float) -> float | None:
+        """Online-conformalized learned bound; None until enough residuals accumulate."""
+        if self._last_q is not None and measured_kbps > 0.0:
+            self._q_resid.append(self._last_q - measured_kbps)
+        self._last_q = q_raw_kbps
+        if len(self._q_resid) < _MIN_CALIB:
+            return None
+        resid = sorted(self._q_resid)
+        k = min(len(resid) - 1, int(math.ceil((1.0 - self._policy.delta) * len(resid))) - 1)
+        margin = max(0.0, resid[k])
+        return max(0.0, q_raw_kbps - margin)
+
+    def _safe_set(self, state: State, lcb_kbps: float) -> list[int]:
+        return certified_safe_set(state.buffer_s, lcb_kbps, state.rtt_ms, self._ladder, self._policy,
+                                  state.playing)
 
     def decide(self, state: State) -> int:
         """Choose a rung: model argmax within the certified-safe set, with veto, cap, and fallback."""
-        safe = self._safe_set(state)
-        top_safe = safe[-1]
+        classical = self._safe_set(state, self._classical_lcb(state))
+        top_safe = classical[-1]
+        self.last_safe = classical
         try:
             if self._model is None or state.features is None:
-                return self._smooth_cap(top_safe, state.last_rung, safe)
+                return self._smooth_cap(top_safe, state.last_rung, classical)
             # Input validation at the boundary: a malformed feature width segfaults torch's LSTM at the
             # C level (uncatchable), so reject it in Python and fall back to the certified-safe rung.
             feats = state.features
             if feats.ndim != 2 or feats.shape[1] != self._model.n_features:
-                return self._smooth_cap(top_safe, state.last_rung, safe)
+                return self._smooth_cap(top_safe, state.last_rung, classical)
             with torch.no_grad():
                 x = torch.from_numpy(np.ascontiguousarray(state.features)).unsqueeze(0).float()
                 out = self._model(x)
                 logits = out.actor_logits.squeeze(0).numpy()
                 stall_risk = out.stall_risk.squeeze(0).numpy()
+                predictor = out.predictor.squeeze(0).numpy()
+            safe = classical
+            if self._model.predictor_dims > _QLCB_DIM + 2:  # head layout includes the quantile dim
+                q_raw = float(predictor[_QLCB_DIM]) * _QLCB_SCALE
+                learned = self._learned_lcb(q_raw, state.throughput_kbps)
+                if learned is not None:
+                    safe = self._safe_set(state, learned)
+            self.last_safe = safe
             chosen = self._argmax_in_set(logits, safe)
             chosen = self._stall_veto(chosen, stall_risk, safe)
             return self._smooth_cap(chosen, state.last_rung, safe)
         except Exception:
             # never crash a live player: the safe greedy rung is always a legal, certified choice
+            self.last_safe = classical
             return top_safe
 
     @staticmethod

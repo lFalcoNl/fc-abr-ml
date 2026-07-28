@@ -77,6 +77,11 @@ class ABRNetwork(nn.Module):
         )
         self._predictor_dims = int(cfg.predictor_dims)
 
+    @property
+    def predictor_dims(self) -> int:
+        """Width of the predictor head (7 includes the learned lower-quantile throughput dim)."""
+        return self._predictor_dims
+
     def forward(self, x: Tensor) -> ModelOutput:
         """Run the network on a (B, window, n_features) batch."""
         seq, _ = self.lstm(x)          # (B, T, H)

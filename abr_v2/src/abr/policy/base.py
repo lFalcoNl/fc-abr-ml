@@ -30,6 +30,7 @@ class State:
     rtt_ms: float                        # round-trip estimate
     lcb_kbps: float                      # a lower-confidence bound on near-future goodput (for the certificate)
     features: F32Array | None = None     # (window, n_features) normalized model input, None for classics
+    playing: bool = True                 # False during the startup fill (no drain, so no stall is possible)
 
 
 @runtime_checkable

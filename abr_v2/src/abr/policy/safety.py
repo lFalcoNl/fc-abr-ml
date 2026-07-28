@@ -30,11 +30,18 @@ def certified_stall_s(
     rtt_ms: float,
     ladder: LadderConfig,
     horizon: int,
+    playing: bool = True,
 ) -> float:
     """Certified worst-case accumulated stall (seconds) if we hold ``rung`` over the horizon.
 
     Assumes the worst admissible channel (throughput == lcb, rtt == bound) and holds the rung for the
     horizon. Returns the total underflow time. 0 means the rung is provably stall-free at the LCB.
+
+    Phase-aware: during the startup fill (``playing=False``) the player has not begun playback, so the
+    buffer only grows and NO stall can accrue regardless of download time (startup latency is time to
+    first frame, not rebuffering, matching the player and the committed scorer). The bound models the
+    fill segments as drain-free and switches to the normal drain dynamics once the modeled buffer reaches
+    the ladder's startup threshold. This is a TIGHTER, more accurate bound, not a weaker guarantee.
     """
     if lcb_kbps <= _EPS:
         # no certified capacity: only the lowest rung avoids modeling an infinite download
@@ -44,8 +51,15 @@ def certified_stall_s(
     size = segment_size_kbit(ladder.bitrates_kbps[rung], seg)
     dl = size / lcb_kbps + rtt_s
     b = float(buffer_s)
+    now_playing = bool(playing)
     stall = 0.0
     for _ in range(int(horizon)):
+        if not now_playing:
+            # startup fill: no playback drain, no stall; playback begins at the startup threshold
+            b = min(ladder.buffer_cap_s, b + seg)
+            if b >= ladder.startup_buffer_s:
+                now_playing = True
+            continue
         if dl > b:
             stall += dl - b
             b = 0.0
@@ -61,6 +75,7 @@ def certified_safe_set(
     rtt_ms: float,
     ladder: LadderConfig,
     policy: PolicyConfig,
+    playing: bool = True,
 ) -> list[int]:
     """Return the sorted list of rung indices whose certified worst-case stall is within ``policy.tau_s``.
 
@@ -69,7 +84,7 @@ def certified_safe_set(
     """
     safe = [0]
     for rung in range(1, ladder.n_rungs):
-        stall = certified_stall_s(state_buffer_s, rung, lcb_kbps, rtt_ms, ladder, policy.horizon)
+        stall = certified_stall_s(state_buffer_s, rung, lcb_kbps, rtt_ms, ladder, policy.horizon, playing)
         if stall <= policy.tau_s + _EPS:
             safe.append(rung)
     return safe
@@ -81,6 +96,7 @@ def certified_top(
     rtt_ms: float,
     ladder: LadderConfig,
     policy: PolicyConfig,
+    playing: bool = True,
 ) -> int:
     """The highest certified-safe rung (greedy-optimal within the certified set, per the U2 result)."""
-    return max(certified_safe_set(state_buffer_s, lcb_kbps, rtt_ms, ladder, policy))
+    return max(certified_safe_set(state_buffer_s, lcb_kbps, rtt_ms, ladder, policy, playing))
