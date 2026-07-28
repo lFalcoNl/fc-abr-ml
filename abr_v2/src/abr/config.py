@@ -54,6 +54,7 @@ class LadderConfig:
 
     @property
     def n_rungs(self) -> int:
+        """Number of ladder rungs."""
         return len(self.bitrates_kbps)
 
     @property
@@ -62,6 +63,7 @@ class LadderConfig:
         return self.bitrates_kbps[-1] / 1000.0
 
     def mbps(self, rung: int) -> float:
+        """Bitrate of a rung in Mb/s."""
         return self.bitrates_kbps[rung] / 1000.0
 
 
@@ -133,18 +135,22 @@ class Paths:
 
     @property
     def abr_v2(self) -> Path:
+        """The rebuild package root."""
         return self.root / "abr_v2"
 
     @property
     def artifacts(self) -> Path:
+        """Run artifacts (models, datasets, reports); git-ignored."""
         return self.abr_v2 / "artifacts"
 
     @property
     def traces(self) -> Path:
+        """Generated network traces directory."""
         return self.root / "backend" / "experiments" / "traces" / "generated"
 
     @property
     def scorer(self) -> Path:
+        """The committed linear-QoE scorer (single source of truth)."""
         return self.root / "scripts" / "score_linear_qoe.py"
 
 
@@ -176,7 +182,7 @@ class Config:
         return {f.name: _conv(getattr(self, f.name)) for f in dataclasses.fields(self)}
 
     @classmethod
-    def from_yaml(cls, path: str | Path) -> "Config":
+    def from_yaml(cls, path: str | Path) -> Config:
         """Load a config from YAML, overlaying only the provided fields on the defaults."""
         import yaml  # lazy: config is usable on stdlib alone; yaml only for this path
 
