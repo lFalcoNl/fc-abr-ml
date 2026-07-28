@@ -87,9 +87,10 @@ def simulate(
     cum_switches = 0.0
     time_since_switch = 0.0
     time_since_stall = 0.0
+    playing = False  # startup phase: fill the buffer to the ladder threshold before playback begins
 
     n_segments = max(1, int(trace.duration_s / seg_s))
-    for seg_idx in range(n_segments):
+    for _seg_idx in range(n_segments):
         sample = trace.samples[min(len(trace.samples) - 1, int(t_s / trace.tick_s))]
         lcb_kbps = lcb_est.lcb()
         state = State(
@@ -107,12 +108,18 @@ def simulate(
         size_kbit = ladder.bitrates_kbps[rung] * seg_s
         dl_s = _download_time_s(trace, t_s, size_kbit, sample.rtt_ms / 1000.0)
         measured_tp = size_kbit / dl_s if dl_s > 1e-9 else sample.bandwidth_kbps
-
-        # startup (first segment) is time-to-first-frame, not a rebuffer
-        rebuffer = 0.0 if seg_idx == 0 else max(0.0, dl_s - buffer_s)
-        buffer_s = max(0.0, buffer_s - dl_s) + seg_s
-        buffer_s = min(ladder.buffer_cap_s, buffer_s)
         t_s += dl_s
+
+        # Startup: download back-to-back with no playback drain and no rebuffer until the buffer reaches
+        # the ladder's startup threshold; only then does playback begin and downloads compete with drain.
+        if not playing:
+            rebuffer = 0.0
+            buffer_s = min(ladder.buffer_cap_s, buffer_s + seg_s)
+            if buffer_s >= ladder.startup_buffer_s:
+                playing = True
+        else:
+            rebuffer = max(0.0, dl_s - buffer_s)
+            buffer_s = min(ladder.buffer_cap_s, max(0.0, buffer_s - dl_s) + seg_s)
 
         switched = rung != last_rung
         cum_switches += 1.0 if switched else 0.0
