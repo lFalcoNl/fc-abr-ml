@@ -53,6 +53,15 @@ def test_synth_trace_is_deterministic_in_seed() -> None:
     assert [s.bandwidth_kbps for s in a.samples] != [s.bandwidth_kbps for s in c.samples]
 
 
+def test_synth_trace_is_stable_across_processes() -> None:
+    # regression: the RNG must NOT be seeded from the salted builtin hash(). Pin the first samples to
+    # fixed values (a subprocess with a different PYTHONHASHSEED must produce the same numbers).
+    from abr.data.traces import _stable_name_hash
+    assert _stable_name_hash("wifi") == 506767498  # process-stable blake2b, not hash()
+    first = round(synth_trace("wifi", 8, duration_s=20).samples[0].bandwidth_kbps, 4)
+    assert first == 6984.6981  # golden value; changes here mean the generator drifted
+
+
 def test_synth_trace_bandwidth_stays_positive() -> None:
     t = synth_trace("lte", 47, duration_s=200)
     assert all(s.bandwidth_kbps >= 150.0 for s in t.samples)

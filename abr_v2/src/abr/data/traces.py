@@ -7,6 +7,7 @@ committed generated traces for the real evaluation.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import random
@@ -46,14 +47,20 @@ class Trace:
         return self.samples[idx].bandwidth_kbps
 
 
+def _stable_name_hash(name: str) -> int:
+    """Process-stable 32-bit hash of a scenario name (``hash()`` is salted by PYTHONHASHSEED)."""
+    return int.from_bytes(hashlib.blake2b(name.encode("utf-8"), digest_size=4).digest(), "big")
+
+
 def synth_trace(name: str, seed: int, duration_s: int = 120, mean_kbps: float = 6000.0,
                 volatility: float = 0.25, fade_prob: float = 0.03) -> Trace:
     """Deterministic synthetic trace: an AR(1) bandwidth process with occasional fades.
 
-    Reproducible from ``(name, seed)`` only (a private RNG, no global state), so multi-seed runs are
-    bitwise stable. Fades model anticipatable deep drops (queue delay ramps just before the drop).
+    Reproducible from ``(name, seed)`` ALONE and stable across processes: the per-scenario RNG is seeded
+    from a process-stable hash of the name (never the salted builtin ``hash()``), so a clean re-run
+    produces byte-identical traces. Fades model anticipatable deep drops (queue delay ramps before them).
     """
-    rng = random.Random((seed * 1000003) ^ (hash(name) & 0xFFFFFFFF))
+    rng = random.Random((seed * 1000003) ^ _stable_name_hash(name))
     samples: list[TraceSample] = []
     bw = mean_kbps
     fade_ttl = 0
