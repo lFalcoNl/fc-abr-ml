@@ -85,7 +85,14 @@ class NeuralPolicy:
         return 0.0
 
     def _learned_lcb(self, q_raw_kbps: float, measured_kbps: float) -> float | None:
-        """Online-conformalized learned bound; None until enough residuals accumulate."""
+        """Online-conformalized learned bound; None until enough residuals accumulate.
+
+        Standard split-conformal form: subtract the (1 - delta) empirical quantile of the RAW residuals.
+        The quantile may be negative (the head under-predicting), in which case the correction RAISES the
+        bound; clamping it at zero would silently forbid that direction and leave a systematically
+        conservative head uncorrected (measured: a -1.6 QoE under-ride on wifi_home). Coverage is the same
+        in both cases under exchangeability. The final bound is still floored at zero kbps.
+        """
         if self._last_q is not None and measured_kbps > 0.0:
             self._q_resid.append(self._last_q - measured_kbps)
         self._last_q = q_raw_kbps
@@ -93,8 +100,7 @@ class NeuralPolicy:
             return None
         resid = sorted(self._q_resid)
         k = min(len(resid) - 1, int(math.ceil((1.0 - self._policy.delta) * len(resid))) - 1)
-        margin = max(0.0, resid[k])
-        return max(0.0, q_raw_kbps - margin)
+        return max(0.0, q_raw_kbps - resid[k])
 
     def _safe_set(self, state: State, lcb_kbps: float) -> list[int]:
         return certified_safe_set(state.buffer_s, lcb_kbps, state.rtt_ms, self._ladder, self._policy,

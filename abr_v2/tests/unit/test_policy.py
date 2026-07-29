@@ -78,6 +78,19 @@ def test_neural_respects_up_cap() -> None:
     assert pol.decide(st) <= 0 + 1
 
 
+def test_learned_conformal_corrects_in_both_directions() -> None:
+    # split-conformal with RAW residual quantile: an over-predicting head is pulled down, an
+    # under-predicting head is pushed UP (the clamp that forbade this cost -1.6 QoE on wifi_home)
+    pol = NeuralPolicy(None, _LAD, PolicyConfig())
+    for _ in range(10):  # head predicts 5000, channel delivers 4000: over-prediction
+        over = pol._learned_lcb(5000.0, 4000.0)
+    assert over is not None and over < 5000.0
+    pol.reset()
+    for _ in range(10):  # head predicts 5000, channel delivers 7000: under-prediction
+        under = pol._learned_lcb(5000.0, 7000.0)
+    assert under is not None and under > 5000.0  # correction raises the bound above the raw quantile
+
+
 def test_up_cap_exempt_during_startup_fill() -> None:
     # during startup no stall is possible and the switch penalty telescopes, so the climb is uncapped
     pol = NeuralPolicy(None, _LAD, PolicyConfig(max_up=1))
