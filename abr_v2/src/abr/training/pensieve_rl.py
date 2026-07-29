@@ -32,8 +32,10 @@ class PensieveTrainConfig:
     lr: float = 3e-4
     gamma: float = 0.99
     value_coef: float = 0.5
-    entropy_start: float = 0.02
-    entropy_end: float = 0.001
+    # canonical Pensieve exploration weight is 0.5 (Mao et al. reference code), annealed late; a low
+    # start collapses the policy within ~1000 updates (measured: val 0.655 with dead entropy)
+    entropy_start: float = 0.5
+    entropy_end: float = 0.05
     mu: float = 16.0
     eval_every: int = 250
     grad_clip: float = 5.0
