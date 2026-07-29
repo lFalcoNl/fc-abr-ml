@@ -151,6 +151,13 @@ def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
         if meta.get("max_up") is not None:
             full_pol = replace(full_pol, max_up=int(meta["max_up"]))
         roster["fcabr_full"] = NeuralPolicy(load_network(model_path), lad, full_pol, name="fcabr_full")
+    if model_path is not None:
+        pensieve_path = model_path.parent / "pensieve.pt"
+        if pensieve_path.exists():
+            from abr.policy.pensieve import PensievePolicy
+            from abr.training.pensieve_rl import load_pensieve
+            pnet, _pmeta = load_pensieve(str(pensieve_path))
+            roster["pensieve"] = PensievePolicy(pnet, lad)
     return roster
 
 
