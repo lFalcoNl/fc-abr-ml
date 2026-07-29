@@ -489,7 +489,17 @@ from 659 s to 143 s). The learned layer, given a sound certificate to live insid
 training signal, earns its place, and it does so while the safety guarantee remains structural: nothing
 the selector outputs can leave the certified set.
 
-<!-- EVIDENCE: mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json}; delta sensitivity - abr_v2/evidence/phase3_v21/robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 oracle ceiling run (eval/oracle.py), abr_v2/PHASE3_RESULTS.md; ablation inversion +1.182 p=0.0001 - report_final_seed123.txt; seven-axis battery - abr_v2/ROBUSTNESS.md -->
+**Training-seed replication.** As a post-hoc robustness annex (the headline remains the pre-registered
+val-selected model), the two sibling training seeds were also held-out-evaluated under the identical final
+runtime on identical episodes. The direction replicates at all three seeds on every comparison (QoE at
+mu = 16 of 4.466, 4.306, 4.262, each above every baseline's mean), and the ablation inversion is
+significant at all three (adjusted p at most 0.0007), so the paper's central mechanism claim is not a
+training-seed artifact. Roster-wide statistical significance against the learned and MPC baselines holds
+at the val-selected seed (sibling seeds show the same sign at p between 0.10 and 0.17), and the
+lowest-rebuffering property belongs to the selected seed (siblings sit between Pensieve and RobustMPC on
+that axis); we state both rather than pooling.
+
+<!-- EVIDENCE: mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json}; delta sensitivity - abr_v2/evidence/phase3_v21/robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 oracle ceiling run (eval/oracle.py), abr_v2/PHASE3_RESULTS.md; ablation inversion +1.182 p=0.0001 - report_final_seed123.txt; multi-seed replication (4.466/4.306/4.262; ablation sig at all three) - abr_v2/evidence/phase3_v21/multiseed_heldout.json; seven-axis battery - abr_v2/ROBUSTNESS.md -->
 
 ---
 
@@ -692,7 +702,7 @@ Two findings from this ablation shape the present paper. First, **the safety mac
 
 **Novelty scope.** There is no new learning algorithm. The mechanism is a new composition of a buffer-reachability certificate, a conformal cross-layer LCB, and safe-set-constrained quality selection, each with a named predecessor (Section 2). We do not claim to beat state of the art on mean QoE in the browser, and the browser result is the reason we do not; the complete-roster significance claim (Section 5.5) is scoped to the v2 simulator substrate.
 
-**Scope and disclosures of the v2 evaluation (Sections 5.4 to 5.6).** The v2 substrate is the deterministic chunk-level simulator, not the browser; the sim-to-real finding of Section 7 is neither reproduced nor contradicted by it and should be presumed to apply. Its synthetic deep fades carry a cross-layer precursor by construction, so the measured anticipation magnitudes are an upper bound relative to networks with abrupt, precursor-free fades (the head-to-head remains fair: all controllers see identical traces). Development iterated on training and validation seeds only, with two disclosed exceptions measured on the held-out suite: the final model was held-out-evaluated twice (before and after a one-line correction of the conformal margin to its standard two-sided form, a change validated on validation seeds before the second and final run), and one earlier model (training seed 42) had been held-out-evaluated before the training-seed selection protocol was declared; both evaluations are reported and neither was used for selection. The trained in-substrate Pensieve is a faithful re-implementation trained fairly to convergence under the canonical recipe (an entropy-collapsed run was discarded as inadmissible), but it remains our training of the policy class, not Mao et al.'s released system.
+**Scope and disclosures of the v2 evaluation (Sections 5.4 to 5.6).** The v2 substrate is the deterministic chunk-level simulator, not the browser; the sim-to-real finding of Section 7 is neither reproduced nor contradicted by it and should be presumed to apply. Its synthetic deep fades carry a cross-layer precursor by construction, so the measured anticipation magnitudes are an upper bound relative to networks with abrupt, precursor-free fades (the head-to-head remains fair: all controllers see identical traces). Development iterated on training and validation seeds only, with three disclosed exceptions measured on the held-out suite: the final model was held-out-evaluated twice (before and after a one-line correction of the conformal margin to its standard two-sided form, a change validated on validation seeds before the second and final run); one earlier model (training seed 42) had been held-out-evaluated before the training-seed selection protocol was declared; and after the headline was frozen, the two sibling training seeds were held-out-evaluated once each as the replication annex of Section 5.6. All evaluations are reported and none was used for selection. The trained in-substrate Pensieve is a faithful re-implementation trained fairly to convergence under the canonical recipe (an entropy-collapsed run was discarded as inadmissible), but it remains our training of the policy class, not Mao et al.'s released system.
 
 ---
 

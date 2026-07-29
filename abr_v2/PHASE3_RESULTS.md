@@ -115,6 +115,10 @@ vs EWMA -87% (p 7e-10); vs BOLA -97% (p 3e-12). Stall sessions 30/80 vs 47-64/80
   remains the disclosed follow-on (DESIGN_REVIEW Section 6). The trained-Pensieve gap is now closed.
 - **Full battery**: the seven-axis verification (code, held-out, situations, mu-sweep, delta sensitivity,
   seed robustness + fair-baseline discipline, reproducibility) is consolidated in `ROBUSTNESS.md`.
+- **Multi-seed replication annex** (post-hoc, disclosed; headline remains the val-selected model): all
+  three training seeds beat every baseline's mean at mu = 16 (4.466 / 4.306 / 4.262) and the ablation
+  inversion is significant at all three (p <= 0.0007); roster-wide significance and the
+  lowest-rebuffering property hold at the val-selected seed. `evidence/phase3_v21/multiseed_heldout.json`.
 
 ## Relative to v1
 
