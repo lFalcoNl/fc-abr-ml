@@ -39,7 +39,7 @@ We were disciplined about not overselling this. The mechanism is genuinely new a
 
 **Contributions.** We make five, and we state each at its true, bounded strength.
 
-1. **The FC-ABR mechanism (Section 3).** An online, per-segment buffer-reachability stall-freedom certificate over a throughput LCB, with a lemma that reduces the stall-freedom guarantee to LCB coverage; a precursor-aware conformalized quantile-regression LCB over causal cross-layer telemetry that anticipates cliffs a throughput-only bound cannot; and greedy highest-quality selection within the certified set. We are precise about what is learned: the single learned, calibrated object is the conformal LCB (it defines the safe set); selection inside the set is a plain greedy highest-rung rule, not a learned selector (Section 3.4). This is a new composition, not a new learning algorithm, and Section 2 names every predecessor.
+1. **The FC-ABR mechanism (Section 3).** An online, per-segment buffer-reachability stall-freedom certificate over a throughput LCB, with a lemma that reduces the stall-freedom guarantee to LCB coverage; a precursor-aware conformalized quantile-regression LCB over causal cross-layer telemetry that anticipates cliffs a throughput-only bound cannot; and greedy highest-quality selection within the certified set. We are precise about what is learned: in the first-generation configuration (the one deployed to the browser), the single learned, calibrated object is the conformal LCB (it defines the safe set), and selection inside the set is a plain greedy highest-rung rule, not a learned selector (Section 3.4); the rebuilt v2 system of contribution 6 then adds a trained selector confined to the same certificate. This is a new composition, not a new learning algorithm, and Section 2 names every predecessor.
 
 2. **A simulator QoE-and-rebuffering result over a trained Pensieve (Section 5).** At the primary weight mu = R_max, FC-ABR achieves both higher mean QoE than a from-scratch trained Pensieve and roughly one third of the rebuffering, in byte-identical episodes, on held-out seeds (a joint improvement on the (mean QoE, rebuffering) plane, not an all-axes domination: raw bitrate is slightly lower, 6.12 vs 6.54 Mb/s). The cross-layer precursor is the material ingredient: it lifts QoE by +0.5 to +0.6 at identical certificate safety over a throughput-only LCB.
 
@@ -155,7 +155,7 @@ Within the certified set the objective is simply the highest-quality rung, subje
 
 The operating point used as the browser default was frozen on simulator training seeds before any browser evaluation: horizon H = 1, delta in {0.2, 0.3}, max_up = 7 (the aggressive frontier end), which the simulator selected as the best quality-safety trade (Section 5). A hard-guarantee end (H = 5, delta = 0.2, max_up = 3) drives mid-play violations to zero at lower bitrate and is reported alongside.
 
-**Greedy selection is provably optimal within the certified set, not merely simpler.** We tested whether a learned selector could beat the greedy rule inside the safe set, training a small constrained selector (hard-masked to the certified rungs, so safety is untouched) to imitate the clairvoyant dynamic-programming optimum projected onto the certified set. On held-out seeds it did not beat greedy-top. Decisively, the clairvoyant in-set optimum itself, given full future knowledge, does not beat greedy-top either (QoE at mu = 16 of 3.775 versus greedy 3.937 on the held-out seed, at identical rebuffering). The reason is structural: once the certificate guarantees the rebuffer budget, every rung in the safe set already satisfies the safety constraint, so the top certified rung dominates on quality at zero safety cost, and banking buffer inside the set only sheds bitrate. Greedy-top is therefore the in-set QoE optimum. This sharpens the non-overfittability property of the following section: keeping selection non-learned costs nothing, because there is provably nothing a learned in-set selector could add.
+**Greedy selection is optimal within this certificate's set, not merely simpler.** We tested whether a learned selector could beat the greedy rule inside the safe set, training a small constrained selector (hard-masked to the certified rungs, so safety is untouched) to imitate the clairvoyant dynamic-programming optimum projected onto the certified set. On held-out seeds it did not beat greedy-top. Decisively, the clairvoyant in-set optimum itself, given full future knowledge, does not beat greedy-top either (QoE at mu = 16 of 3.775 versus greedy 3.937 on the held-out seed, at identical rebuffering). The reason is structural: when the deployed LCB is conservative enough that certified rungs almost never stall in realization, every rung in the safe set already satisfies the safety constraint, so the top certified rung dominates on quality at zero safety cost, and banking buffer inside the set only sheds bitrate. Greedy-top is therefore the in-set QoE optimum for this configuration, and keeping selection non-learned costs nothing here. The scope of this argument matters, and Section 5.4 supplies its complement: the tighter the bound, the more selection inside the set is worth. A sharper LCB (the v2 trained quantile bound) certifies larger sets whose top rungs carry real residual risk at the working confidence level, and there an in-set selector, distilled from a lookahead teacher, earns a significant improvement. The two findings are consistent: in-set selection is worthless exactly when the certificate is loose, and valuable exactly when it is tight.
 
 <!-- EVIDENCE: frozen operating point + hard-guarantee end - _work/fcabr/poc2_results.json (headline_cfg, guarantee_cfg); _work/fcabr/browser/PROVENANCE.md sec.1. Greedy-optimality: constrained-selector KILL + clairvoyant-in-set diagnostic (greedy 3.937 vs clairvoyant 3.775 QoE@16, identical rebuffer, held-out 999) - _work/fcabr/analysis/u2_findings.md, u2_gate.json, u2_target_policy_diag.json; preregistration _work/preregistration/p11_constrained_selector.md -->
 
@@ -381,11 +381,33 @@ stall-risk veto threshold and the up-cap) are selected on the validation seeds a
 checkpoint. Two structural facts fell out of validation rather than being designed in. The veto selected
 itself off at every epoch: with the learned quantile bound inside the certificate, anticipation needs no
 second gate, and the deployed rule is exactly certificate plus actor with zero hand gates. And the trained
-selector now beats certificate-greedy selection significantly (Section 5.6), which supersedes, for the v2
-system, the first-generation observation of Section 3.4 that greedy was in-set optimal: with a better
-certificate and far more training signal, the learned selector earns its place.
+selector together with the learned bound significantly beats the certificate-greedy configuration over the
+classical bound (Section 5.6; the two learned components are evaluated jointly, as deployed, not in
+isolation). This does not contradict the first-generation optimality argument of Section 3.4; it
+delimits it. Greedy-top is in-set optimal when the bound is conservative enough that certified rungs
+almost never stall in realization; the v2 quantile bound is deliberately tighter, its larger certified
+sets carry real residual risk at the working confidence level, and there selection inside the set,
+distilled from a lookahead teacher, has genuine value.
 
-<!-- EVIDENCE: audit + rebuild - _work/audit_rebuild/AUDIT.md, abr_v2/DESIGN_REVIEW.md; phase-aware bound + telescoping cap exemption - abr_v2/src/abr/policy/safety.py, abr_v2/src/abr/policy/neural.py; conformal-clamp finding - abr_v2 commit a5e19b5, abr_v2/PHASE3_RESULTS.md (iteration disclosure); teacher + dataset scale - abr_v2/src/abr/training/, abr_v2/evidence/phase3_v21/manifest_build_data.json (55,680 samples, 320 traces); veto off + val selection - abr_v2/evidence/phase3_v21/manifest_train_seed123.json -->
+**Training methodology, stated fully.** The network is a two-layer LSTM (hidden size 256, inter-layer
+dropout 0.18) over a causal window of 10 decision steps of 32 cross-layer features, pooled by additive
+attention, followed by a shared trunk and three heads: actor logits over the 8 ladder rungs, a per-rung
+stall-risk head, and a 7-dimensional predictor head whose fifth output is the lower-quantile throughput
+(1.16 million parameters). The training objective is a weighted sum of a safe-set-masked cross-entropy to
+the teacher's rung (label smoothing 0.04, coefficient 1.0), a per-rung stall binary cross-entropy with the
+rare positive class up-weighted by 4 (coefficient 0.9), and the predictor loss (mean-squared error on the
+regression outputs, pinball loss at tau = delta = 0.2 on the quantile output, binary cross-entropy on the
+drop and recovery flags; joint coefficient 0.26). Optimization is Adam (learning rate 5e-4, weight decay
+1e-4, gradient-norm clip 0.8) with a cosine schedule and a 5% linear warmup, batch size 512, 40 epochs
+over the 55,680-decision corpus. Model selection is on the end task, not the imitation proxy: every third
+epoch the candidate is rolled through the simulator on the validation seeds and the (epoch, veto
+threshold) pair with the best validation QoE is kept, followed by a one-time validation sweep of the
+smoothness up-cap; the training seed itself is chosen the same way (best of {42, 123, 7} by validation
+QoE). Seed pools are disjoint by construction and enforced at configuration time: training {7, 42, 123,
+999} plus derived jitter seeds, validation {5, 19, 31, 53}, evaluation {8, 29, 47, 61, 13, 37, 71, 91};
+no evaluation seed enters data generation, training, or any selection step.
+
+<!-- EVIDENCE: audit + rebuild - _work/audit_rebuild/AUDIT.md, abr_v2/DESIGN_REVIEW.md; phase-aware bound + telescoping cap exemption - abr_v2/src/abr/policy/safety.py, abr_v2/src/abr/policy/neural.py; conformal-clamp finding - abr_v2 commit a5e19b5, abr_v2/PHASE3_RESULTS.md (iteration disclosure); teacher + dataset scale - abr_v2/src/abr/training/, abr_v2/evidence/phase3_v21/manifest_build_data.json (55,680 samples, 320 traces); veto off + val selection + hyperparameters - abr_v2/evidence/phase3_v21/manifest_train_seed123.json (full config snapshot), abr_v2/src/abr/config.py -->
 
 ### 5.5 Complete-roster held-out evaluation: significant over every baseline, including a fairly trained Pensieve
 
@@ -447,7 +469,7 @@ both learned and classical baselines significant from delta = 0.2 upward; the pu
 delta = 0.2 therefore sits at the guarantee-stronger end of the winning region, the opposite of a tuned
 setting.
 
-**Table 3c. Metric robustness on the v2 substrate: paired mean difference (FC-ABR v2 minus baseline) at mu = 16-family weights, identical sessions.**
+**Table 3c. Metric robustness on the v2 substrate: paired mean difference (FC-ABR v2 minus baseline) across the rebuffering-weight grid, re-scored from identical sessions. Per-cell p-values are unadjusted (the sweep is a sensitivity analysis; the corrected headline tests are Table 3b).**
 
 | mu | vs Pensieve (trained) | vs RobustMPC |
 |---:|---:|---:|
@@ -686,7 +708,7 @@ The contribution is therefore the formal guarantee, the simulator QoE-and-rebuff
 
 ## Data Availability
 
-The evaluation artifacts (the frozen no-host-mount browser image and its FROM-image overlays for FC-ABR, the trained-Pensieve baseline and its model card, the FC-ABR controller stack and inlined frozen LCB weights, the simulator proof-of-concept code with self-tests, the exact-DP feasibility reports, the safety-layer ablation image and results, the committed deterministic scorer, and per-file sha256 manifests) are pinned on disk with hashes and are prepared for deposit. No public repository or DOI exists yet; the complete artifact bundle will be deposited in a public archive on acceptance, and is available from the author on request in the interim. [[PENDING: public artifact URL / DOI to be assigned on deposit]] [[PENDING: author affiliation and ORCID]]
+The evaluation artifacts (the frozen no-host-mount browser image and its FROM-image overlays for FC-ABR, the trained-Pensieve baseline and its model card, the FC-ABR controller stack and inlined frozen LCB weights, the simulator proof-of-concept code with self-tests, the exact-DP feasibility reports, the safety-layer ablation image and results, the committed deterministic scorer, and per-file sha256 manifests) are pinned on disk with hashes and are prepared for deposit. The v2 system of Sections 5.4 to 5.6 is additionally a self-contained typed Python package (87 unit tests, continuous integration, a one-command pipeline reproducing the complete-roster evaluation from scratch, per-run configuration manifests, and the frozen evidence set including raw per-session data, the robustness sweeps, and the fair-Pensieve training log). No public repository or DOI exists yet; the complete artifact bundle will be deposited in a public archive on acceptance, and is available from the author on request in the interim. [[PENDING: public artifact URL / DOI to be assigned on deposit]] [[PENDING: author affiliation and ORCID]]
 
 ---
 
