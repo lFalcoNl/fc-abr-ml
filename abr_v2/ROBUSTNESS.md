@@ -35,11 +35,26 @@ opposite of a cherry-picked setting.
 Artifact: `artifacts/win_v4_s123/robustness_delta.json` (copied to evidence).
 
 ## 6. Training-seed robustness + fair-baseline discipline
-FC-ABR: three training seeds {42, 123, 7} all beat the certificate-only ablation; winner selected on VAL
-only (123: 4.438 > 7: 4.408 > 42: 4.326), single frozen eval. Pensieve: canonical entropy weight 0.5
-(a collapsed first run at 0.02 was caught and discarded: val 0.655 vs the fair 3.827), best-of-3 seeds on
-val, same augmented train traces, P7 parity budget. The trained Pensieve lands SECOND in the roster
-(4.041, above RobustMPC), confirming a genuinely strong opponent.
+FC-ABR: winner selected on VAL only (123: 4.438 > 7: 4.408 > 42: 4.326); the headline is the selected
+model's frozen eval. As a disclosed post-hoc robustness annex, ALL THREE seeds were then held-out-evaluated
+under the identical final runtime, paired on identical episodes:
+
+| training seed | QoE@16 | rebuffer s | vs Pensieve | vs RobustMPC | vs certificate-only |
+|---|---:|---:|---:|---:|---:|
+| 123 (val-selected) | 4.466 | 142.7 | +0.425 (p 0.003) | +0.648 (p 0.016) | +1.182 (p 0.0001) |
+| 42 | 4.306 | 213.0 | +0.265 (p 0.17) | +0.488 (p 0.10) | +1.022 (p 0.0004) |
+| 7 | 4.262 | 252.8 | +0.221 (p 0.13) | +0.444 (p 0.11) | +0.978 (p 0.0007) |
+
+Read honestly: the DIRECTION replicates 3/3 on every comparison (every seed's mean QoE@16 exceeds every
+baseline's); the ablation win (the learned layer beats the certificate alone: the paper's central
+scientific claim) is SIGNIFICANT at all three seeds; roster-wide significance vs the learned and MPC
+baselines holds at the val-selected seed, which is what validation selection exists to deliver. The
+lowest-rebuffering-in-the-field property belongs to the selected seed; sibling seeds sit between Pensieve
+and RobustMPC on that axis. Artifact: `evidence/phase3_v21/multiseed_heldout.json`.
+
+Pensieve: canonical entropy weight 0.5 (a collapsed first run at 0.02 was caught and discarded: val 0.655
+vs the fair 3.827), best-of-3 seeds on val, same augmented train traces, P7 parity budget. The trained
+Pensieve lands SECOND in the roster (4.041, above RobustMPC), confirming a genuinely strong opponent.
 Artifact: `artifacts/pensieve_train2.log`, checkpoint metas.
 
 ## 7. Reproducibility
