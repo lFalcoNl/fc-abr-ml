@@ -178,6 +178,12 @@ def cmd_eval(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
         "comparisons_mu4_3": [vars(c) for c in report.comparisons_mu4_3],
     }
     _write_json(art / "report.json", payload)
+    # raw per-session data: every later analysis (mu sweeps etc.) becomes a pure re-scoring
+    _write_json(art / "sessions.json", {
+        name: [{"scenario": s.scenario, "seed": s.seed, "rungs": list(s.rungs),
+                "rebuffer_s": list(s.rebuffer_s)} for s in sess]
+        for name, sess in report.sessions.items()
+    })
     _write_json(art / "manifest_eval.json", _manifest(cfg, {"method": method, "n_sessions": len(suite)}))
     print(text)
     print(f"\n[eval] method={method} -> {art / 'report.txt'}")
@@ -192,6 +198,43 @@ def cmd_pipeline(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     return cmd_eval(cfg, args)
 
 
+_MU_GRID: tuple[float, ...] = (4.3, 8.0, 11.0, 16.0, 20.0, 30.0)
+
+
+def cmd_robustness(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
+    """Metric-robustness sweep: re-score the saved eval sessions across the mu grid (no re-simulation)."""
+    from abr.eval.metrics import Session, linear_qoe
+    from abr.eval.stats import compare
+
+    art = Path(args.artifacts)
+    raw = json.loads((art / "sessions.json").read_text())
+    sessions = {
+        name: [Session(tuple(r["rungs"]), tuple(r["rebuffer_s"]), cfg.ladder, r["scenario"], r["seed"])
+               for r in rows]
+        for name, rows in raw.items()
+    }
+    method = "fcabr_full" if "fcabr_full" in sessions else "fcabr_safe"
+    baselines = [n for n in sessions if n != method]
+    table: dict[str, Any] = {"method": method, "mu_grid": list(_MU_GRID), "cells": []}
+    lines = [f"mu-sweep ({method} vs baselines), re-scored from saved sessions:"]
+    lines.append(f"  {'mu':>5} | " + " | ".join(f"{b:>18}" for b in baselines))
+    for mu in _MU_GRID:
+        mq = [linear_qoe(s, mu).qoe for s in sessions[method]]
+        row = []
+        for b in baselines:
+            c = compare(mq, [linear_qoe(s, mu).qoe for s in sessions[b]], b)
+            table["cells"].append({"mu": mu, "baseline": b, "mean_diff": c.mean_diff,
+                                   "wilcoxon_p": c.wilcoxon_p, "wins": c.wins, "n": c.n})
+            row.append(f"{c.mean_diff:+7.3f} p={c.wilcoxon_p:.3f}")
+        lines.append(f"  {mu:>5} | " + " | ".join(f"{r:>18}" for r in row))
+    text = "\n".join(lines)
+    (art / "robustness_mu.txt").write_text(text)
+    _write_json(art / "robustness_mu.json", table)
+    print(text)
+    print(f"[robustness] -> {art / 'robustness_mu.json'}")
+    return table
+
+
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="abr", description="FC-ABR v2 pipeline")
     p.add_argument("--config", type=str, default=None, help="optional YAML config overlay")
@@ -203,7 +246,7 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="jittered TRAINING realizations per (scenario, train seed); eval untouched")
     p.add_argument("--jobs", type=int, default=1, help="parallel worker processes for build-data")
     sub = p.add_subparsers(dest="command", required=True)
-    for name in ("build-data", "train", "export", "eval", "pipeline"):
+    for name in ("build-data", "train", "export", "eval", "pipeline", "robustness"):
         sub.add_parser(name)
     return p
 
@@ -214,7 +257,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = Config.from_yaml(args.config) if args.config else Config()
     dispatch = {
         "build-data": cmd_build_data, "train": cmd_train, "export": cmd_export,
-        "eval": cmd_eval, "pipeline": cmd_pipeline,
+        "eval": cmd_eval, "pipeline": cmd_pipeline, "robustness": cmd_robustness,
     }
     dispatch[args.command](cfg, args)
     return 0
