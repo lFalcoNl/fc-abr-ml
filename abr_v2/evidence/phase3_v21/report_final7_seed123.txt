@@ -1,0 +1,27 @@
+Controller summaries (n=80 sessions each):
+  controller             QoE@16  QoE@4.3    Mbps  rebuf_s  stalls  rebuf%
+  fcabr_full              4.466    4.819    5.38   142.66      30   0.73%
+  pensieve                4.041    4.475    4.97   175.13      27   0.89%
+  robustmpc               3.818    4.965    5.68   462.78      47   2.29%
+  fcabr_safe              3.284    4.917    6.27   658.89      55   3.21%
+  ewma                    1.999    4.692    6.04  1086.08      50   4.94%
+  comyco                 -2.075    4.482    7.95  2645.34      68  11.33%
+  bola                  -12.617   -1.825    7.62  4353.61      64  16.86%
+
+fcabr_full vs baselines, paired Wilcoxon + BH-FDR [mu=16 (primary)]:
+  baseline               mean_dq             95% CI     p_adj  effect   wins  sig
+  ewma                    +2.466    [+1.489,+3.648]    0.0000   +0.66  51/80  YES
+  bola                   +17.083  [+14.300,+19.915]    0.0000   +1.00  78/80  YES
+  robustmpc               +0.648    [+0.260,+1.063]    0.0155   +0.33  44/80  YES
+  fcabr_safe              +1.182    [+0.671,+1.757]    0.0001   +0.55  48/80  YES
+  pensieve                +0.425    [+0.139,+0.720]    0.0034   +0.38  51/80  YES
+  comyco                  +6.541    [+4.848,+8.341]    0.0000   +0.90  59/80  YES
+
+fcabr_full vs baselines, paired Wilcoxon + BH-FDR [mu=4.3 (sensitivity)]:
+  baseline               mean_dq             95% CI     p_adj  effect   wins  sig
+  ewma                    +0.128    [-0.265,+0.552]    0.3238   -0.17  28/80   no
+  bola                    +6.645    [+5.779,+7.512]    0.0000   +1.00  78/80  YES
+  robustmpc               -0.146    [-0.412,+0.140]    0.0202   -0.35  23/80  YES
+  fcabr_safe              -0.098    [-0.285,+0.090]    0.4135   -0.13  30/80   no
+  pensieve                +0.344    [+0.187,+0.508]    0.0005   +0.48  51/80  YES
+  comyco                  +0.338    [-0.211,+0.924]    0.6334   +0.06  37/80   no
