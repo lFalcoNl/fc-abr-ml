@@ -84,7 +84,7 @@ def cmd_train(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     from abr.model.persistence import save_checkpoint
     from abr.training.dataset import Dataset
     from abr.training.loop import train
-    from abr.training.select import best_max_up
+    from abr.training.select import best_delta, best_max_up
 
     art = Path(args.artifacts)
     val_traces = build_suite(cfg.seeds.val, duration_s=args.trace_duration)
@@ -102,17 +102,20 @@ def cmd_train(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     net.load_state_dict(result.state_dict)
     sweep_pol = replace(cfg.policy, stall_veto_threshold=result.stall_veto_threshold)
     max_up, max_up_val_qoe = best_max_up(net, val_traces, cfg.ladder, sweep_pol, cfg.eval.mu_primary)
+    delta, delta_val_qoe = best_delta(net, val_traces, cfg.ladder,
+                                      replace(sweep_pol, max_up=max_up), cfg.eval.mu_primary)
     meta = {"best_epoch": result.best_epoch, "best_val_qoe": result.best_val_qoe,
             "best_val_rank_acc": result.best_val_rank_acc, "train_seeds": list(cfg.seeds.train),
             "stall_veto_threshold": result.stall_veto_threshold,
-            "max_up": max_up, "max_up_val_qoe": max_up_val_qoe}
+            "max_up": max_up, "max_up_val_qoe": max_up_val_qoe,
+            "delta": delta, "delta_val_qoe": delta_val_qoe}
     save_checkpoint(art / "model.pt", result.state_dict, result.model_cfg, result.n_features,
                     result.n_rungs, meta=meta)
     _write_json(art / "history.json", [vars(r) for r in result.history])
     _write_json(art / "manifest_train.json", _manifest(cfg, meta))
     print(f"[train] best_epoch={result.best_epoch} val_qoe={result.best_val_qoe:.3f} "
           f"rank_acc={result.best_val_rank_acc:.3f} veto={result.stall_veto_threshold:.2f} "
-          f"max_up={max_up} -> {art / 'model.pt'}")
+          f"max_up={max_up} delta={delta:.2f} -> {art / 'model.pt'}")
     return meta
 
 
@@ -150,6 +153,8 @@ def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
             full_pol = replace(full_pol, stall_veto_threshold=float(meta["stall_veto_threshold"]))
         if meta.get("max_up") is not None:
             full_pol = replace(full_pol, max_up=int(meta["max_up"]))
+        if meta.get("delta") is not None:
+            full_pol = replace(full_pol, delta=float(meta["delta"]))
         roster["fcabr_full"] = NeuralPolicy(load_network(model_path), lad, full_pol, name="fcabr_full")
     if model_path is not None:
         from abr.policy.pensieve import PensievePolicy

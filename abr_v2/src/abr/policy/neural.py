@@ -40,10 +40,21 @@ from abr.policy.safety import certified_safe_set
 
 FloatArray = npt.NDArray[np.float32]
 
-_QLCB_DIM = 4            # predictor head dim carrying the learned lower-quantile throughput
-_QLCB_SCALE = 10000.0    # kbps normalization of that dim (matches training/dataset.py)
+_QLCB_SCALE = 10000.0    # kbps normalization of the quantile dims (matches training/dataset.py)
 _MIN_CALIB = 3           # online residuals required before the learned bound is trusted
 _RESID_WINDOW = 50
+# multi-quantile head layout (9-dim predictor): dims 4/5/6 are the tau = 0.1/0.2/0.3 lower quantiles;
+# a legacy 7-dim head carries a single tau = 0.2 quantile at dim 4
+_TAU_DIMS_9: tuple[tuple[float, int], ...] = ((0.10, 4), (0.20, 5), (0.30, 6))
+
+
+def _quantile_dim(predictor_dims: int, delta: float) -> int | None:
+    """The predictor dim whose training tau is nearest the deployed delta (None if no quantile head)."""
+    if predictor_dims >= 9:
+        return min(_TAU_DIMS_9, key=lambda td: abs(td[0] - delta))[1]
+    if predictor_dims == 7:
+        return 4
+    return None
 
 
 class NeuralPolicy:
@@ -126,8 +137,9 @@ class NeuralPolicy:
                 stall_risk = out.stall_risk.squeeze(0).numpy()
                 predictor = out.predictor.squeeze(0).numpy()
             safe = classical
-            if self._model.predictor_dims > _QLCB_DIM + 2:  # head layout includes the quantile dim
-                q_raw = float(predictor[_QLCB_DIM]) * _QLCB_SCALE
+            qdim = _quantile_dim(self._model.predictor_dims, self._policy.delta)
+            if qdim is not None:
+                q_raw = float(predictor[qdim]) * _QLCB_SCALE
                 learned = self._learned_lcb(q_raw, state.throughput_kbps)
                 if learned is not None:
                     safe = self._safe_set(state, learned)

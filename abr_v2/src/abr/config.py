@@ -84,10 +84,12 @@ class ModelConfig:
     lstm_dropout: float = 0.18
     trunk_mid: int = 384
     trunk_dropout: float = 0.12
-    # 5 regression (tp / buf / rtt / pressure / tp-lower-quantile) + 2 sigmoid (drop / recovery).
-    # Dim 4 is the pinball-trained (tau = delta) lower quantile of next-segment throughput; the policy
-    # conformalizes it online and feeds it to the certificate as a precursor-aware LCB.
-    predictor_dims: int = 7
+    # 7 regression (tp / buf / rtt / pressure / q10 / q20 / q30) + 2 sigmoid (drop / recovery).
+    # Dims 4..6 are jointly pinball-trained lower quantiles of next-segment throughput at
+    # tau = 0.1 / 0.2 / 0.3 (multi-task quantile regression calibrates better than a single-tau head);
+    # the policy consumes the quantile matching the deployed delta, conformalized online, as the
+    # certificate's precursor-aware LCB.
+    predictor_dims: int = 9
 
 
 @dataclass(frozen=True)
