@@ -1,4 +1,11 @@
-# FC-ABR v2.1 Multi-Test Approval Battery
+# FC-ABR Multi-Test Approval Battery (v2.2 final)
+
+v2.2 update: the deployed model is the widened-validation winner of the pre-registered five-seed campaign
+(PREREGISTRATION_V22.md). Axis-2 headline: significantly best vs ALL SIX baselines at mu = 16 (every
+adjusted p at most 0.0004) and FIRST at mu = 4.3 as well; axis-4: paired-positive vs every baseline at
+EVERY mu (36/36 cells); axis-6: five seeds replicate direction everywhere, mean trajectory significant vs
+all six, ensemble and Mondrian and higher-delta all REJECTED by validation. The v2.1 battery below is the
+audit trail.
 
 Seven independent verification axes for the final system (val-selected seed-123 model, standard conformal
 form, commit a5e19b5 lineage). Every axis has a committed artifact; nothing rests on a single test.

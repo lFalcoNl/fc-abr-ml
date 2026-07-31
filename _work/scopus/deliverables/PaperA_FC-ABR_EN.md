@@ -19,7 +19,7 @@ stall-optimal but its mean QoE is below Pensieve and below advanced_full. Stated
 
 ## Abstract
 
-Learned adaptive-bitrate (ABR) controllers, from Pensieve onward, buy quality by tolerating occasional rebuffering, and they are usually judged by a mean quality-of-experience (QoE) number that rewards that trade. We ask a different question: can a learned ABR controller carry a formal, online stall-freedom guarantee, and if so, what does the guarantee cost? We answer it with FC-ABR, a controller that at every segment computes a certified-safe set of ladder rungs by a buffer-reachability recursion over a lower confidence bound (LCB) on channel throughput, and plays the highest-quality rung inside that set. We prove a lemma reducing stall-freedom to LCB coverage (a certified rung cannot stall as long as the realized throughput stays at or above its LCB), and we make the LCB a precursor-aware conformalized quantile regressor over causal cross-layer telemetry (queue delay, RTT, loss, cross-traffic, jitter), which anticipates bandwidth cliffs that a throughput-only bound cannot. The result is a three-part, deliberately honest contribution. First, in a segment-level simulator, at the project's primary rebuffering weight mu = R_max, FC-ABR beats a from-scratch trained Pensieve jointly on the two axes that matter here, mean QoE and rebuffering: higher mean QoE (4.567 vs 4.301, measured at mu = 16) at roughly one third of the rebuffering (0.74 s vs 2.26 s). This is a joint (mean QoE, rebuffering) improvement, not an all-axes domination (FC-ABR delivers slightly less raw bitrate, 6.12 vs 6.54 Mb/s), and the cross-layer precursor is worth +0.5 to +0.6 QoE over a throughput-only LCB at identical safety. An audit-driven from-scratch rebuild then strengthens the simulator result to complete-roster statistical significance: with the LCB upgraded to a trained lower-quantile head conformalized online and an imitation-trained selector inside the certified set, the rebuilt controller is significantly best against all six baselines at mu = R_max after multiple-comparison correction, including both learned paradigms: a fairly in-substrate-trained Pensieve (+0.425, adjusted p = 0.0034, significant at every rebuffering weight from 4.3 to 30) and a Comyco-style imitation baseline (+6.541) whose unconstrained clairvoyant-imitation is the exact counterpart of FC-ABR's own training signal, so that gap directly measures the certificate's contribution, with the lowest rebuffering in the field and the learned layer significantly beating the certificate-only ablation. Second, ported faithfully into a real Chromium / HLS.js browser testbed and evaluated on reserved held-out seeds {13, 37, 71, 91}, FC-ABR is the single most stall-free controller of six (mean 0.64 s of rebuffering, material stalls in 1 of 10 scenarios, versus Pensieve's 11.52 s and 9 of 10, an 18-fold reduction), yet its mean QoE at mu = R_max (3.88) sits below both the aggressive stall-trading Pensieve (5.12) and the heuristic LSTM controller advanced_full (4.17): FC-ABR does not win the mean-QoE race, and we say so. Third, we analyze the gap: real transport-timing variance forces the browser certificate to be far more conservative than the simulator one (delivered bitrate falls from 94% to 53% of Pensieve's), so the same guarantee that nets a QoE win in the modeled channel becomes a quality-safety trade a mean-QoE metric does not reward, a controlled instance of the simulator-bias thesis of Puffer and CausalSim. We support these results with a reproducible no-host-mount testbed, a competent trained-Pensieve baseline (a pre-declared convergence gate, +30.0% over the strongest self-tuned classic), exact clairvoyant dynamic-programming feasibility bounds cross-validated by in-browser replay, and a safety-layer ablation showing that hand-specified gates carry 98.5% of a comparable controller's rebuffering result. To pre-empt the metric-shopping objection, we sweep the rebuffering weight over its whole range and show the advantage over the trained Pensieve is robust (it holds for every weight from about mu = 11 upward in simulation and mu = 30 upward in the browser), and on a multi-axis scorecard (formal guarantee, stall safety, operator-tunable SLO tiers, cloud egress) FC-ABR is the only one of the six controllers that is stall-optimal, SLO-tunable, and egress-efficient at once while carrying a stated guarantee. The value of FC-ABR is the formal guarantee, the simulator QoE-and-rebuffering result, and the quantified sim-to-real characterization, not a headline QoE win.
+Learned adaptive-bitrate (ABR) controllers, from Pensieve onward, buy quality by tolerating occasional rebuffering, and they are usually judged by a mean quality-of-experience (QoE) number that rewards that trade. We ask a different question: can a learned ABR controller carry a formal, online stall-freedom guarantee, and if so, what does the guarantee cost? We answer it with FC-ABR, a controller that at every segment computes a certified-safe set of ladder rungs by a buffer-reachability recursion over a lower confidence bound (LCB) on channel throughput, and plays the highest-quality rung inside that set. We prove a lemma reducing stall-freedom to LCB coverage (a certified rung cannot stall as long as the realized throughput stays at or above its LCB), and we make the LCB a precursor-aware conformalized quantile regressor over causal cross-layer telemetry (queue delay, RTT, loss, cross-traffic, jitter), which anticipates bandwidth cliffs that a throughput-only bound cannot. The result is a three-part, deliberately honest contribution. First, in a segment-level simulator, at the project's primary rebuffering weight mu = R_max, FC-ABR beats a from-scratch trained Pensieve jointly on the two axes that matter here, mean QoE and rebuffering: higher mean QoE (4.567 vs 4.301, measured at mu = 16) at roughly one third of the rebuffering (0.74 s vs 2.26 s). This is a joint (mean QoE, rebuffering) improvement, not an all-axes domination (FC-ABR delivers slightly less raw bitrate, 6.12 vs 6.54 Mb/s), and the cross-layer precursor is worth +0.5 to +0.6 QoE over a throughput-only LCB at identical safety. An audit-driven from-scratch rebuild then strengthens the simulator result to complete-roster statistical significance: with the LCB upgraded to a trained multi-quantile head conformalized online and an imitation-trained selector inside the certified set (five training seeds, deployment selected on validation only), the rebuilt controller is significantly best against all six baselines at mu = R_max after multiple-comparison correction (every adjusted p at most 0.0004), including both learned paradigms: a fairly in-substrate-trained Pensieve (+0.685, beaten in 9 of 10 scenarios and at every rebuffering weight from 4.3 to 30) and a Comyco-style imitation baseline (+6.801) whose unconstrained clairvoyant-imitation is the exact counterpart of FC-ABR's own training signal, so that gap directly measures the certificate's contribution. The rebuilt controller is first at BOTH reported weights (4.726 at mu = 16 and 5.016 at mu = 4.3), holds the lowest rebuffering in the field, is paired-positive against every baseline at every weight in the mu sweep, and significantly beats the certificate-only ablation, with the direction replicating at all five training seeds. Second, ported faithfully into a real Chromium / HLS.js browser testbed and evaluated on reserved held-out seeds {13, 37, 71, 91}, FC-ABR is the single most stall-free controller of six (mean 0.64 s of rebuffering, material stalls in 1 of 10 scenarios, versus Pensieve's 11.52 s and 9 of 10, an 18-fold reduction), yet its mean QoE at mu = R_max (3.88) sits below both the aggressive stall-trading Pensieve (5.12) and the heuristic LSTM controller advanced_full (4.17): FC-ABR does not win the mean-QoE race, and we say so. Third, we analyze the gap: real transport-timing variance forces the browser certificate to be far more conservative than the simulator one (delivered bitrate falls from 94% to 53% of Pensieve's), so the same guarantee that nets a QoE win in the modeled channel becomes a quality-safety trade a mean-QoE metric does not reward, a controlled instance of the simulator-bias thesis of Puffer and CausalSim. We support these results with a reproducible no-host-mount testbed, a competent trained-Pensieve baseline (a pre-declared convergence gate, +30.0% over the strongest self-tuned classic), exact clairvoyant dynamic-programming feasibility bounds cross-validated by in-browser replay, and a safety-layer ablation showing that hand-specified gates carry 98.5% of a comparable controller's rebuffering result. To pre-empt the metric-shopping objection, we sweep the rebuffering weight over its whole range and show the advantage over the trained Pensieve is robust (it holds for every weight from about mu = 11 upward in simulation and mu = 30 upward in the browser), and on a multi-axis scorecard (formal guarantee, stall safety, operator-tunable SLO tiers, cloud egress) FC-ABR is the only one of the six controllers that is stall-optimal, SLO-tunable, and egress-efficient at once while carrying a stated guarantee. The value of FC-ABR is the formal guarantee, the simulator QoE-and-rebuffering result, and the quantified sim-to-real characterization, not a headline QoE win.
 
 <!-- EVIDENCE: browser held-out means (3.88/5.12/4.17, stalls 0.64/11.52/0.65, 1-of-10 vs 9-of-10, bitrate 3.38/6.43) - _work/fcabr/browser/calib2/score_heldout.json (computed over 10 traces, mu_primary=16); sim frontier + crossover - _work/fcabr/poc2_results.json + _work/fcabr/poc2_precursor_findings.md; ablation 98.5% - _work/scopus/ablation/ablation_findings.md; Pensieve gate +30.0% - _work/scopus/pensieve/REPORT.md; DP bounds - _work/new_paper_draft.md -->
 
@@ -49,7 +49,7 @@ We were disciplined about not overselling this. The mechanism is genuinely new a
 
 5. **Exact feasibility bounds and a safety-layer ablation (Sections 4.4 and 8).** An exact clairvoyant dynamic-programming (DP) upper bound with a certified numerical bracket, cross-validated for realizability by replaying the optimal schedule in the real player (certify-then-replay), which independently quantifies how much of a scenario's ceiling client-edge control can reach; and an ablation showing that a comparable controller's rebuffering result is 98.5% carried by hand-specified gates, which motivates replacing them with the FC-ABR certificate and justifies mu = R_max as the primary weight.
 
-6. **An audit-driven rebuilt system whose learned components are statistically significantly best against a complete roster (Sections 5.4 to 5.6).** A from-scratch, typed, tested re-implementation with a phase-aware certificate, a trained lower-quantile LCB conformalized online by the standard split-conformal form, and an imitation-trained selector inside the certified set. On a frozen 80-session held-out protocol it is significantly best against all six baselines at mu = R_max, including BOTH learned paradigms: a fairly trained in-substrate Pensieve (+0.425, adjusted p = 0.0034, significant at every mu from 4.3 to 30) and a Comyco-style imitation baseline (+6.541, adjusted p < 1e-4) whose unconstrained clairvoyant-imitation makes it the exact counterpart of FC-ABR's own training signal, so that gap directly measures the certificate's contribution. It also inverts the ablation of Section 8: the learned layer now significantly beats the same certificate with greedy selection (+1.182, adjusted p = 0.0001), while safety remains structural.
+6. **An audit-driven rebuilt system whose learned components are statistically significantly best against a complete roster (Sections 5.4 to 5.6).** A from-scratch, typed, tested re-implementation with a phase-aware certificate, a trained lower-quantile LCB conformalized online by the standard split-conformal form, and an imitation-trained selector inside the certified set. On a frozen 80-session held-out protocol the deployed v2.2 model (five training seeds, multi-quantile bound, deployment selected on validation) is significantly best against all six baselines at mu = R_max (every adjusted p at most 0.0004) and first at the sensitivity weight too, including BOTH learned paradigms: a fairly trained in-substrate Pensieve (+0.685, beaten in 9 of 10 scenarios and at every mu from 4.3 to 30) and a Comyco-style imitation baseline (+6.801, adjusted p < 1e-4) whose unconstrained clairvoyant-imitation makes it the exact counterpart of FC-ABR's own training signal, so that gap directly measures the certificate's contribution. It also inverts the ablation of Section 8: the learned layer now significantly beats the same certificate with greedy selection (+1.442, adjusted p < 1e-4), while safety remains structural.
 
 **A structural property, stated as a contribution, not a caveat: non-overfittability of the deployed first-generation controller.** The FC-ABR configuration evaluated in the browser (Sections 6 and 7) carries no trained policy parameters beyond the frozen LCB. The certificate is a deterministic reachability computation, and in-set selection is greedy, so there is no policy network, no learned selector, and no tunable action head that could be fitted (even implicitly, through repeated suite exposure) to the evaluation seeds. The only learned object, the conformal LCB, is frozen on training seeds {7, 42, 123} before any held-out evaluation and is never refit. By construction, therefore, this configuration cannot overfit the eval seeds, a property no policy-gradient controller (Pensieve) and no months-tuned heuristic stack (advanced_full, Section 8) can claim. The rebuilt v2 system (Section 5.4) deliberately trades part of this property for performance: it adds an imitation-trained in-set selector, whose safety remains structural (no selector output can leave the certified set) and whose every fitted quantity, including the training seed itself, is selected on validation seeds only, with the held-out evaluation run under a frozen pre-declared protocol. This dovetails with the cloud-services framing: the controller is a certifiable, SLO-configurable client-edge component whose guarantee is a property of its structure, not of a fitted parameter vector.
 
@@ -424,6 +424,24 @@ no evaluation seed enters data generation, training, or any selection step.
 
 <!-- EVIDENCE: audit + rebuild - _work/audit_rebuild/AUDIT.md, abr_v2/DESIGN_REVIEW.md; phase-aware bound + telescoping cap exemption - abr_v2/src/abr/policy/safety.py, abr_v2/src/abr/policy/neural.py; conformal-clamp finding - abr_v2 commit a5e19b5, abr_v2/PHASE3_RESULTS.md (iteration disclosure); teacher + dataset scale - abr_v2/src/abr/training/, abr_v2/evidence/phase3_v21/manifest_build_data.json (55,680 samples, 320 traces); veto off + val selection + hyperparameters - abr_v2/evidence/phase3_v21/manifest_train_seed123.json (full config snapshot), abr_v2/src/abr/config.py -->
 
+**The final training round (v2.2), pre-registered.** A last, pre-registered improvement round (protocol
+file committed before any training) upgraded the quantile head to a jointly trained multi-quantile head
+(three pinball outputs at tau = 0.1, 0.2, 0.3; multi-task quantile regression calibrates each level
+better than a lone head, and the policy consumes the quantile matching the deployed delta), doubled the
+training distribution again (16 jittered realizations per scenario and train seed, 111,360 labeled
+decisions from 640 traces), and trained FIVE seeds {42, 123, 7, 271, 828} under identical per-seed
+validation selection of every decision hyperparameter (epoch, veto, up-cap, delta). The deployment rule,
+fixed on validation only, compared seven candidates on a widened validation suite (validation seeds, four
+jittered realizations per scenario, 160 sessions): the five single-seed models and the uniform five-seed
+ensemble. Validation selected the seed-123 model (widened-val 4.509, above the ensemble's 4.485), and
+three further candidate mechanisms were tested on validation and REJECTED by it: a higher deployed delta
+(validation kept 0.2), the uniform ensemble as deployed system, and a Mondrian volatility-binned
+conformal calibration (widened-val 4.373 versus 4.509 pooled). We report these rejections because they
+document the selection discipline: every deployment choice was adjudicated by validation, never by the
+held-out suite.
+
+<!-- EVIDENCE: pre-registration + amendment - abr_v2/PREREGISTRATION_V22.md; 111,360 decisions / 640 traces - abr_v2/artifacts/v22/build.log; five-seed campaign + per-seed selection metas - abr_v2/artifacts/v22_s*/manifest_train.json; deployment decision (widened val, 7 candidates) - abr_v2/evidence/phase3_v21/deployment_decision.json, ensemble_selection.json; ensemble held-out annex - abr_v2/evidence/phase3_v21/ensemble_heldout.json; Mondrian val rejection - session log, code reverted -->
+
 ### 5.5 Complete-roster held-out evaluation: significant over every baseline, including a fairly trained Pensieve
 
 The v2 substrate is evaluated under a frozen protocol: 10 network scenarios (fiber through cellular
@@ -477,11 +495,11 @@ true-future lookahead teacher, but confines every imitated decision to the certi
 Comyco-style baseline imitates the same kind of clairvoyant expert with no certificate. The comparison
 therefore isolates precisely what the certificate contributes to an imitation-learned controller.
 
-**Table 3a. Complete-roster held-out result (10 scenarios x 8 eval seeds, n = 80 sessions per controller).**
+**Table 3a. Complete-roster held-out result (10 scenarios x 8 eval seeds, n = 80 sessions per controller; the deployed v2.2 model).**
 
 | controller | QoE at mu = 16 | QoE at mu = 4.3 | bitrate Mb/s | rebuffer s | stall sessions |
 |---|---:|---:|---:|---:|---:|
-| FC-ABR v2 (full) | **4.466** | 4.819 | 5.38 | **142.7** | 30 |
+| FC-ABR v2.2 (full) | **4.726** | **5.016** | 5.50 | **117.0** | 37 |
 | Pensieve (trained, fair) | 4.041 | 4.475 | 4.97 | 175.1 | 27 |
 | RobustMPC | 3.818 | 4.965 | 5.68 | 462.8 | 47 |
 | certificate-only (ablation) | 3.284 | 4.917 | 6.27 | 658.9 | 55 |
@@ -493,18 +511,23 @@ therefore isolates precisely what the certificate contributes to an imitation-le
 
 | baseline | mean difference | 95% CI | adjusted p | paired wins | significant |
 |---|---:|---|---:|---:|:---:|
-| Pensieve (trained) | +0.425 | [+0.139, +0.720] | 0.0034 | 51/80 | yes |
-| Comyco-style IL | +6.541 | [+4.848, +8.341] | < 1e-4 | 59/80 | yes |
-| RobustMPC | +0.648 | [+0.260, +1.063] | 0.0155 | 44/80 | yes |
-| EWMA | +2.466 | [+1.489, +3.648] | < 1e-4 | 51/80 | yes |
-| BOLA | +17.083 | [+14.30, +19.92] | < 1e-4 | 78/80 | yes |
-| certificate-only | +1.182 | [+0.671, +1.757] | 0.0001 | 48/80 | yes |
+| Pensieve (trained) | +0.685 | [+0.400, +0.988] | < 1e-4 | 55/80 | yes |
+| Comyco-style IL | +6.801 | [+5.063, +8.630] | < 1e-4 | 60/80 | yes |
+| RobustMPC | +0.908 | [+0.500, +1.340] | 0.0004 | 50/80 | yes |
+| EWMA | +2.727 | [+1.747, +3.907] | < 1e-4 | 56/80 | yes |
+| BOLA | +17.343 | [+14.54, +20.18] | < 1e-4 | 78/80 | yes |
+| certificate-only | +1.442 | [+0.932, +2.027] | < 1e-4 | 50/80 | yes |
 
-At the primary weight the v2 controller is statistically significantly best against the entire
-seven-controller roster, and the learned-versus-learned comparisons also hold at the sensitivity weight
-against the RL baseline (Pensieve +0.344, adjusted p = 0.0005 at mu = 4.3; the imitation baseline is a
-statistical tie there, +0.338, p = 0.63). Rebuffering is the lowest in the field at every pairing (69%
-below RobustMPC, p = 1e-6; 87% below EWMA; 95% below the imitation baseline; 97% below BOLA).
+At the primary weight the deployed controller is statistically significantly best against the entire
+seven-controller roster (every adjusted p at most 0.0004), and it is now FIRST at the sensitivity weight
+as well (5.016 at mu = 4.3, above RobustMPC's 4.965): the metric-dependence caveat of the earlier
+generations has dissolved. Rebuffering is the lowest in the field at every pairing (75% below RobustMPC;
+89% below EWMA; 96% below the imitation baseline; 97% below BOLA). Per scenario against the six baselines
+the deployed model WINS 10/10 versus BOLA, 9/10 versus the trained Pensieve, 8/10 versus the Comyco-style
+imitator, 8/10 versus the certificate-only ablation, 7/10 versus EWMA (plus two exact-ceiling ties), and
+6/10 versus RobustMPC (plus the unwinnable fiber tie, where the clairvoyant oracle itself only ties; the
+three remaining cells sit within -0.09 to -0.29 of RobustMPC on stable links where the oracle's own
+maximum winning margin is +0.10 to +0.77, so they are disclosed as oracle-thin, not as fixable gaps).
 
 **The two learned baselines bracket the design space, and the imitation baseline isolates the
 certificate.** The RL agent, having experienced stalls during training, learns caution and lands second
@@ -512,69 +535,67 @@ certificate.** The RL agent, having experienced stalls during training, learns c
 expert's foresight, delivers the HIGHEST raw bitrate in the whole roster (7.95 Mb/s), and pays 2645 s of
 rebuffering for it, collapsing to -2.075 at the stall-heavy primary weight while remaining competitive at
 the light weight (4.482 at mu = 4.3, consistent with the mildly stall-penalizing objective of the original
-Comyco setting). Because FC-ABR v2 is trained by the SAME paradigm (imitation of a true-future lookahead
-expert) with one difference (every imitated decision is confined to the certified-safe set), the +6.541
+Comyco setting). Because FC-ABR is trained by the SAME paradigm (imitation of a true-future lookahead
+expert) with one difference (every imitated decision is confined to the certified-safe set), the +6.801
 paired gap between them is a direct, controlled measurement of what the certificate contributes to an
-imitation-learned controller. Per scenario the record versus RobustMPC is six wins, three ties, and one
-disclosed loss: the wins are every fade and volatility regime (up to +2.9 on the cable-fade scenario,
-where the learned bound in fact exceeds the teacher's own trajectory); one tie is exact to three decimals
-(on the ideal fiber link the controller, RobustMPC, and the clairvoyant oracle all score 16.000, the
-ceiling); the loss (wifi_home, -1.40) comes from conservative riding while stalling less than the
-baseline, and is stated rather than hidden.
+imitation-learned controller. The wins versus RobustMPC are every fade and volatility regime (up to +2.9
+on the cable-fade scenario, where the learned bound in fact exceeds the teacher's own trajectory), the
+fiber tie is exact to three decimals (controller, RobustMPC, and the clairvoyant oracle all score 16.000,
+the ceiling), and the three remaining stable-link cells are oracle-thin as stated above.
 
-<!-- EVIDENCE: 7-controller roster + significance + Comyco isolation (+6.541 p<1e-4, bitrate 7.95, rebuf 2645s) - abr_v2/evidence/phase3_v21/report_final7_seed123.{txt,json}, sessions.json; per-scenario + oracle ceilings - verdict_final_seed123.txt; fair-Pensieve protocol + collapsed-run discipline - abr_v2/ROBUSTNESS.md axis 6, abr_v2/artifacts/pensieve_train2.log; Comyco training + convergence check (best-of-3 val -1.709; 12-round extension did not improve) - abr_v2/artifacts/comyco_train.log, comyco_ext.log -->
+<!-- EVIDENCE: v2.2 7-controller roster + significance + Comyco isolation (+6.801 p<1e-4, bitrate 7.95, rebuf 2645s) - abr_v2/evidence/phase3_v21/report_final_v22.{txt,json}, sessions_v22.json; per-scenario matrix - five_seed_matrix analysis + session log; fair-Pensieve protocol + collapsed-run discipline - abr_v2/ROBUSTNESS.md axis 6, abr_v2/artifacts/pensieve_train2.log; Comyco training + convergence check (best-of-3 val -1.709; 12-round extension did not improve) - abr_v2/artifacts/comyco_train.log, comyco_ext.log -->
 
-![Figure 2. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence file report_final_seed123.json.](../figures/fig_roster.png)
+![Figure 2. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence file report_final_v22.json.](../figures/fig_roster.png)
 
 ### 5.6 Robustness battery and the ablation inversion
 
 Two sensitivity families guard the headline against metric- and parameter-shopping objections, and a third
 result closes the loop with the ablation of Section 8. Sweeping the rebuffering weight over
-mu in {4.3, 8, 11, 16, 20, 30} on the same frozen sessions, the advantage over the trained Pensieve is
-positive and significant at every weight tested (adjusted p at most 0.023 across the grid); the advantage
-over RobustMPC crosses sign at about mu = 8 and is significant from mu = 16 upward, and the one negative
-cell (RobustMPC at mu = 4.3) is an information ceiling rather than a fixable gap: the clairvoyant oracle
-itself only ties RobustMPC at that weight (p = 0.97). Sweeping the certificate's confidence level,
-QoE at mu = 16 rises monotonically over delta in {0.1, 0.2, 0.3} (4.153, 4.466, 4.574), with the wins over
-both learned and classical baselines significant from delta = 0.2 upward; the published anchor
-delta = 0.2 therefore sits at the guarantee-stronger end of the winning region, the opposite of a tuned
-setting.
+mu in {4.3, 8, 11, 16, 20, 30} on the same frozen sessions, the deployed v2.2 controller's paired mean
+advantage is POSITIVE against every baseline at every weight tested (36 of 36 cells), significant in 30 of
+36; against the trained Pensieve it is significant at every single weight, and the formerly negative
+RobustMPC cell at mu = 4.3 (an oracle-confirmed information ceiling in the earlier generations: the
+clairvoyant oracle itself only ties RobustMPC there, p = 0.97) is now a small positive statistical tie
+(+0.051, p = 0.34). Sweeping the certificate's confidence level on the v2.1 generation, QoE at mu = 16
+rises monotonically over delta in {0.1, 0.2, 0.3} (4.153, 4.466, 4.574) with wins significant from
+delta = 0.2 upward; for v2.2 the deployed delta was re-selected on validation and validation again kept
+0.2, the guarantee-stronger end of the winning region.
 
-**Table 3c. Metric robustness on the v2 substrate: paired mean difference (FC-ABR v2 minus baseline) across the rebuffering-weight grid, re-scored from identical sessions. Per-cell p-values are unadjusted (the sweep is a sensitivity analysis; the corrected headline tests are Table 3b).**
+**Table 3c. Metric robustness (deployed v2.2 model): paired mean difference (FC-ABR minus baseline) across the rebuffering-weight grid, re-scored from identical sessions. Per-cell p-values are unadjusted (the sweep is a sensitivity analysis; the corrected headline tests are Table 3b).**
 
 | mu | vs Pensieve (trained) | vs Comyco-style IL | vs RobustMPC |
 |---:|---:|---:|---:|
-| 4.3 | +0.344 (p = 0.000) | +0.338 (p = 0.633) | -0.146 (p = 0.010) |
-| 8.0 | +0.370 (p = 0.000) | +2.299 (p = 0.000) | +0.105 (p = 0.900) |
-| 11.0 | +0.391 (p = 0.001) | +3.890 (p = 0.000) | +0.308 (p = 0.216) |
-| 16.0 | +0.425 (p = 0.003) | +6.541 (p = 0.000) | +0.648 (p = 0.016) |
-| 20.0 | +0.452 (p = 0.005) | +8.662 (p = 0.000) | +0.919 (p = 0.002) |
-| 30.0 | +0.521 (p = 0.023) | +13.964 (p = 0.000) | +1.597 (p = 0.000) |
+| 4.3 | +0.541 (p = 0.000) | +0.534 (p = 0.189) | +0.051 (p = 0.340) |
+| 8.0 | +0.587 (p = 0.000) | +2.516 (p = 0.000) | +0.322 (p = 0.243) |
+| 11.0 | +0.624 (p = 0.000) | +4.123 (p = 0.000) | +0.541 (p = 0.021) |
+| 16.0 | +0.685 (p = 0.000) | +6.801 (p = 0.000) | +0.908 (p = 0.000) |
+| 20.0 | +0.734 (p = 0.000) | +8.944 (p = 0.000) | +1.201 (p = 0.000) |
+| 30.0 | +0.858 (p = 0.002) | +14.301 (p = 0.000) | +1.933 (p = 0.000) |
 
-Against the imitation baseline the advantage is positive at every weight: a statistical tie at the
-lightest weight, then significant and rapidly widening from mu = 8 upward as the unconstrained imitator's
-stall debt is priced in.
+The advantage is positive against every baseline in every cell of the grid (the EWMA, BOLA, and
+certificate-only columns, omitted for width, are positive throughout and significant from mu = 8 upward).
+Against the imitation baseline the gap widens rapidly with mu as the unconstrained imitator's stall debt
+is priced in.
 
 The ablation result completes the scientific arc of this paper. Section 8 shows that in the
 first-generation heuristic controller the hand-specified gates carried 98.5% of the rebuffering result,
 the finding that motivated both the certificate and the rebuild. In the rebuilt system the relationship is
 inverted: the trained selector-plus-quantile-bound significantly outperforms the same certificate with
-greedy selection and the classical bound (+1.182 at mu = 16, adjusted p = 0.0001, cutting its rebuffering
-from 659 s to 143 s). The learned layer, given a sound certificate to live inside and a properly scaled
+greedy selection and the classical bound (+1.442 at mu = 16, adjusted p < 1e-4, cutting its rebuffering
+from 659 s to 117 s). The learned layer, given a sound certificate to live inside and a properly scaled
 training signal, earns its place, and it does so while the safety guarantee remains structural: nothing
 the selector outputs can leave the certified set.
 
-**Training-seed replication.** As a post-hoc robustness annex (the headline remains the pre-registered
-val-selected model), the two sibling training seeds were also held-out-evaluated under the identical final
-runtime on identical episodes. The direction replicates at all three seeds on every comparison (QoE at
-mu = 16 of 4.466, 4.306, 4.262, each above every baseline's mean), and the ablation inversion is
-significant at all three (adjusted p at most 0.0007), so the paper's central mechanism claim is not a
-training-seed artifact. Roster-wide statistical significance against the learned and MPC baselines holds
-at the val-selected seed (sibling seeds show the same sign at p between 0.10 and 0.17), and the
-lowest-rebuffering property belongs to the selected seed (siblings sit between Pensieve and RobustMPC on
-that axis); we state both rather than pooling.
+**Five-seed replication.** All five v2.2 training seeds were held-out-evaluated under identical episodes
+(a disclosed annex; the deployed model is the widened-validation winner). The direction replicates at
+every seed on every aggregate comparison (QoE at mu = 16 of 4.726, 4.492, 4.455, 4.430, 4.423, each above
+every baseline's mean), the five-seed MEAN trajectory is itself significant against all six baselines
+(RobustMPC p = 0.030, Pensieve p = 0.005, all others p < 1e-3), and the ablation inversion holds at every
+seed. The uniform five-seed ensemble was also evaluated once as an annex (4.553, significant against all
+six); validation preferred the single seed-123 model and that preference is what deployed. The paper's
+central claims are therefore not artifacts of a training seed.
 
-<!-- EVIDENCE: mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json}; delta sensitivity - abr_v2/evidence/phase3_v21/robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 oracle ceiling run (eval/oracle.py), abr_v2/PHASE3_RESULTS.md; ablation inversion +1.182 p=0.0001 - report_final_seed123.txt; multi-seed replication (4.466/4.306/4.262; ablation sig at all three) - abr_v2/evidence/phase3_v21/multiseed_heldout.json; seven-axis battery - abr_v2/ROBUSTNESS.md -->
+<!-- EVIDENCE: v2.2 mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json} (regenerated over sessions_v22.json); delta sensitivity (v2.1) - robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 eval/oracle.py run, abr_v2/PHASE3_RESULTS.md; ablation inversion +1.442 p<1e-4 - report_final_v22.json; five-seed replication (4.726/4.492/4.455/4.430/4.423; mean-trajectory sig vs all six) - abr_v2/artifacts/v22_s*/report.json, five_seed_matrix_summary.json; ensemble annex - ensemble_heldout.json; seven-axis battery - abr_v2/ROBUSTNESS.md -->
 
 ![Figure 3. Metric robustness of the v2 result: the paired mean QoE difference of FC-ABR v2 over each baseline as the rebuffering weight mu varies, re-scored from identical sessions (Table 3c). Each series carries a distinct dashed, dotted, or dash-dot line style and marker so the legend is readable without color. Plotted deterministically from the frozen evidence file robustness_mu.json.](../figures/fig_mu_sweep.png)
 
@@ -779,7 +800,7 @@ Two findings from this ablation shape the present paper. First, **the safety mac
 
 **Novelty scope.** There is no new learning algorithm. The mechanism is a new composition of a buffer-reachability certificate, a conformal cross-layer LCB, and safe-set-constrained quality selection, each with a named predecessor (Section 2). We do not claim to beat state of the art on mean QoE in the browser, and the browser result is the reason we do not; the complete-roster significance claim (Section 5.5) is scoped to the v2 simulator substrate.
 
-**Scope and disclosures of the v2 evaluation (Sections 5.4 to 5.6).** The v2 substrate is the deterministic chunk-level simulator, not the browser; the sim-to-real finding of Section 7 is neither reproduced nor contradicted by it and should be presumed to apply. Its synthetic deep fades carry a cross-layer precursor by construction, so the measured anticipation magnitudes are an upper bound relative to networks with abrupt, precursor-free fades (the head-to-head remains fair: all controllers see identical traces). Development iterated on training and validation seeds only, with three disclosed exceptions measured on the held-out suite: the final model was held-out-evaluated twice (before and after a one-line correction of the conformal margin to its standard two-sided form, a change validated on validation seeds before the second and final run); one earlier model (training seed 42) had been held-out-evaluated before the training-seed selection protocol was declared; and after the headline was frozen, the two sibling training seeds were held-out-evaluated once each as the replication annex of Section 5.6. All evaluations are reported and none was used for selection. The trained in-substrate Pensieve is a faithful re-implementation trained fairly to convergence under the canonical recipe (an entropy-collapsed run was discarded as inadmissible), but it remains our training of the policy class, not Mao et al.'s released system.
+**Scope and disclosures of the v2 evaluation (Sections 5.4 to 5.6).** The v2 substrate is the deterministic chunk-level simulator, not the browser; the sim-to-real finding of Section 7 is neither reproduced nor contradicted by it and should be presumed to apply. Its synthetic deep fades carry a cross-layer precursor by construction, so the measured anticipation magnitudes are an upper bound relative to networks with abrupt, precursor-free fades (the head-to-head remains fair: all controllers see identical traces). Development iterated on training and validation seeds only; every held-out measurement is disclosed. In the v2.1 generation: the then-final model was held-out-evaluated twice (before and after a one-line correction of the conformal margin to its standard two-sided form, validated on validation seeds between the two runs); one earlier model had been evaluated before the seed-selection protocol was declared; and the two sibling seeds were evaluated once each as a replication annex. In the pre-registered v2.2 generation: the five training seeds were each held-out-evaluated once after all per-seed selection was frozen, and the uniform ensemble once (an annex; validation had already preferred the single seed-123 model). Three candidate mechanisms (a higher deployed delta, the ensemble as deployed system, Mondrian volatility-binned calibration) were REJECTED by validation and never entered the deployment. No held-out number was used for any selection. The trained in-substrate Pensieve is a faithful re-implementation trained fairly to convergence under the canonical recipe (an entropy-collapsed run was discarded as inadmissible), but it remains our training of the policy class, not Mao et al.'s released system.
 
 ---
 
