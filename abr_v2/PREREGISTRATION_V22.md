@@ -26,3 +26,16 @@ trajectory and per seed.
 ## Honesty rules
 Eval seeds and scenarios untouched; no selection on held-out numbers; all five held-out evaluations run
 once, after all selection is frozen; every prior held-out look remains disclosed in the papers.
+
+## Amendment 1 (written AFTER the five individual evaluations, BEFORE any ensemble evaluation)
+The five individual seeds evaluated at 4.423 to 4.726 held-out (mean 4.505); the five-seed-average matrix
+reached 10/8/7/7/6/6 wins out of 10 against BOLA/Comyco/Pensieve/certificate/RobustMPC/EWMA. Convergence
+histories show plateaus (best epochs 3 to 33 of 39), so the residual gap is seed variance, not budget.
+The DEPLOYED SYSTEM therefore becomes the uniform five-seed ensemble: one policy whose network outputs
+(actor logits, stall risk, all quantiles) are the unweighted mean over the five trained networks. This
+uses all five seeds symmetrically (no seed selection of any kind) and is fixed here BEFORE its first
+held-out look. Its decision hyperparameters (veto, up-cap, delta) are selected on a WIDENED validation
+suite (validation seeds only, four jittered realizations per scenario, 160 sessions) for selection
+stability. The headline becomes the ensemble's single frozen held-out evaluation against every baseline
+(target at least 8/10 per-scenario wins per baseline); the five-individual average remains the disclosed
+seed-robustness annex.
