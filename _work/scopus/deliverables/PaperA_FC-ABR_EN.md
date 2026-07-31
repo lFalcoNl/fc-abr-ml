@@ -193,7 +193,22 @@ The lemma of Section 3.2 is deterministic: if the goodput premise (G), realized 
 
 All browser evaluations run in a real player pipeline: a Chromium browser driving an HLS.js player against an 8-rung 4K ladder (200, 400, 800, 1500, 3000, 6000, 10000, 16000 kbps), 4-second segments, a 15 s buffer target, 120 s sessions with one telemetry tick per second, and network conditions replayed from trace files (bandwidth, RTT, queue delay, jitter, loss, cross-traffic per tick). Two properties matter. First, the environment is closed-loop: a rung choice changes download times, which change buffer state and the timing of every subsequent decision, so small policy changes produce diverging trajectories. Second, it is not frozen in time; the live testbed drifts over weeks, which is why every number in this paper is pinned to an archived image rather than a working tree.
 
-<!-- EVIDENCE: testbed constants - _work/scopus/manuscript/scopus_draft_v1.md sec.4.1; _work/new_paper_draft.md sec.3.1; drift - _work/new_paper_draft.md sec.8.1 -->
+**Exact software and hardware environment (for reproduction).** The browser testbed is a frozen Docker
+image (Docker Engine 29.2.1) built from the `javascript-node:1-20-bookworm` base (Debian GNU/Linux 12),
+pinning Chromium 148.0.7778.215 as the player browser (launched headless via Puppeteer 24.40.0 with the
+executable path fixed to the image's Chromium), Node.js 20.19.2 as the orchestration runtime, and HLS.js
+1.6.15 as the player library; the host Node.js is 22.11.0. Training and the v2 simulator run natively on
+the host: an Apple Mac mini (2018), Intel Core i5-8500B (6 physical cores, no simultaneous
+multithreading), 16 GB RAM, no discrete GPU (all training is CPU-only); macOS 15.7.7 (build 24G720);
+CPython 3.11.15; PyTorch 2.2.2 (CPU build); ONNX 1.16.2; ONNX Runtime 1.18.1; NumPy 1.26.4; SciPy 1.17.1.
+Static quality gates use pytest 9.1.1, ruff 0.16.0, and mypy 2.3.0 (strict mode). All randomness is
+seed-derived; synthetic traces are generated from a process-stable BLAKE2b hash (never the interpreter's
+salted built-in hash), so a clean re-run reproduces every trace byte-for-byte, and each pipeline command
+writes a manifest recording the full configuration, Python version, and platform string.
+
+<!-- EVIDENCE: testbed constants - _work/scopus/manuscript/scopus_draft_v1.md sec.4.1; _work/new_paper_draft.md sec.3.1; drift - _work/new_paper_draft.md sec.8.1; versions - sw_vers 15.7.7/24G720, Dockerfile base + in-image `chromium --version` 148.0.7778.215 / node v20.19.2, backend/node_modules/{hls.js,puppeteer}/package.json 1.6.15/24.40.0, .venv-ml package versions, docker --version 29.2.1 -->
+
+![Figure 1. The browser-in-the-loop testbed during a live session: the HLS.js player (Chromium) streaming the 8-rung 4K ladder at the top rung, with the experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry the controllers consume (bitrate, buffer, throughput, RTT, stalls, switches, inference latency). Screen capture of the running system, unmodified.](../figures/fig_player_screenshot.png)
 
 **Trace suites.** The held-out suite is 10 scenarios spanning two easy stable links (office_wifi, stable_wifi), four medium disruptions (home_evening mild congestion, fake_recovery mobile, lte_5g handover, wifi_roam congested AP), and four hard cliffs (dsl_crosstalk, stadium congestion collapse, starlink obstruction, train_tunnel fades). Scenarios where no controller can avoid stalling are excluded by a trace-quality gate rather than farmed for wins.
 
@@ -455,6 +470,8 @@ baseline, and is stated rather than hidden.
 
 <!-- EVIDENCE: complete roster + significance + per-scenario + oracle ceilings - abr_v2/evidence/phase3_v21/report_final_seed123.txt, report_final_seed123.json, verdict_final_seed123.txt, sessions.json; fair-Pensieve protocol + collapsed-run discipline - abr_v2/ROBUSTNESS.md axis 6, abr_v2/artifacts/pensieve_train2.log; mu=4.3 Pensieve comparison - report_final_seed123.txt -->
 
+![Figure 2. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence file report_final_seed123.json.](../figures/fig_roster.png)
+
 ### 5.6 Robustness battery and the ablation inversion
 
 Two sensitivity families guard the headline against metric- and parameter-shopping objections, and a third
@@ -500,6 +517,8 @@ lowest-rebuffering property belongs to the selected seed (siblings sit between P
 that axis); we state both rather than pooling.
 
 <!-- EVIDENCE: mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json}; delta sensitivity - abr_v2/evidence/phase3_v21/robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 oracle ceiling run (eval/oracle.py), abr_v2/PHASE3_RESULTS.md; ablation inversion +1.182 p=0.0001 - report_final_seed123.txt; multi-seed replication (4.466/4.306/4.262; ablation sig at all three) - abr_v2/evidence/phase3_v21/multiseed_heldout.json; seven-axis battery - abr_v2/ROBUSTNESS.md -->
+
+![Figure 3. Metric robustness of the v2 result: the paired mean QoE difference of FC-ABR v2 over each baseline as the rebuffering weight mu varies, re-scored from identical sessions (Table 3c). Each series carries a distinct dashed, dotted, or dash-dot line style and marker so the legend is readable without color. Plotted deterministically from the frozen evidence file robustness_mu.json.](../figures/fig_mu_sweep.png)
 
 ---
 

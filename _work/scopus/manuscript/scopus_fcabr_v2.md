@@ -208,6 +208,8 @@ writes a manifest recording the full configuration, Python version, and platform
 
 <!-- EVIDENCE: testbed constants - _work/scopus/manuscript/scopus_draft_v1.md sec.4.1; _work/new_paper_draft.md sec.3.1; drift - _work/new_paper_draft.md sec.8.1; versions - sw_vers 15.7.7/24G720, Dockerfile base + in-image `chromium --version` 148.0.7778.215 / node v20.19.2, backend/node_modules/{hls.js,puppeteer}/package.json 1.6.15/24.40.0, .venv-ml package versions, docker --version 29.2.1 -->
 
+![Figure 1. The browser-in-the-loop testbed during a live session: the HLS.js player (Chromium) streaming the 8-rung 4K ladder at the top rung, with the experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry the controllers consume (bitrate, buffer, throughput, RTT, stalls, switches, inference latency). Screen capture of the running system, unmodified.](../figures/fig_player_screenshot.png)
+
 **Trace suites.** The held-out suite is 10 scenarios spanning two easy stable links (office_wifi, stable_wifi), four medium disruptions (home_evening mild congestion, fake_recovery mobile, lte_5g handover, wifi_roam congested AP), and four hard cliffs (dsl_crosstalk, stadium congestion collapse, starlink obstruction, train_tunnel fades). Scenarios where no controller can avoid stalling are excluded by a trace-quality gate rather than farmed for wins.
 
 **Metrics.** We use the linear QoE of Yin / Pensieve [1], [2]: QoE = mean q(R_n) - mu * (rebuffer s) / N - mean |q(R_{n+1}) - q(R_n)|, with q(R) = R in Mb/s. The **primary weight is mu = R_max = 16** (Yin's principle [1]); the **sensitivity weight is mu = 4.3** (Pensieve [2]). Section 8 gives an independent, evidence-based reason to treat mu = R_max as primary: at mu = 4.3, on this 16 Mb/s ladder, the metric ranks a policy that rebuffers for a mean of 29 s per 120 s session first, so it under-penalizes catastrophic stalls. This internal reason aligns with external evidence that stalls dominate perceived quality: the standardized ITU-T P.1203 QoE model [33] treats stalling as a first-order determinant of integral session quality, and Krishnan and Sitaraman [34] established causally, on a large commercial deployment, that a rebuffer delay equal to 1% of the video duration cuts the fraction of the video viewed by about 5%. A weight that under-prices stalls therefore mis-ranks controllers relative to measured viewer behavior. Choosing mu = R_max is not picking the weight our controller wins at (it does not win the browser mean at any tested weight, Section 6): it aligns the metric with a stall-primacy the streaming-QoE literature independently establishes. The scorer is committed and deterministic (scripts/score_linear_qoe.py). Percentage claims are always reported with their denominators, because on the hard tier a best-classic denominator below 1 Mb/s inflates ratios.
@@ -468,6 +470,8 @@ baseline, and is stated rather than hidden.
 
 <!-- EVIDENCE: complete roster + significance + per-scenario + oracle ceilings - abr_v2/evidence/phase3_v21/report_final_seed123.txt, report_final_seed123.json, verdict_final_seed123.txt, sessions.json; fair-Pensieve protocol + collapsed-run discipline - abr_v2/ROBUSTNESS.md axis 6, abr_v2/artifacts/pensieve_train2.log; mu=4.3 Pensieve comparison - report_final_seed123.txt -->
 
+![Figure 2. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence file report_final_seed123.json.](../figures/fig_roster.png)
+
 ### 5.6 Robustness battery and the ablation inversion
 
 Two sensitivity families guard the headline against metric- and parameter-shopping objections, and a third
@@ -513,6 +517,8 @@ lowest-rebuffering property belongs to the selected seed (siblings sit between P
 that axis); we state both rather than pooling.
 
 <!-- EVIDENCE: mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json}; delta sensitivity - abr_v2/evidence/phase3_v21/robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 oracle ceiling run (eval/oracle.py), abr_v2/PHASE3_RESULTS.md; ablation inversion +1.182 p=0.0001 - report_final_seed123.txt; multi-seed replication (4.466/4.306/4.262; ablation sig at all three) - abr_v2/evidence/phase3_v21/multiseed_heldout.json; seven-axis battery - abr_v2/ROBUSTNESS.md -->
+
+![Figure 3. Metric robustness of the v2 result: the paired mean QoE difference of FC-ABR v2 over each baseline as the rebuffering weight mu varies, re-scored from identical sessions (Table 3c). Each series carries a distinct dashed, dotted, or dash-dot line style and marker so the legend is readable without color. Plotted deterministically from the frozen evidence file robustness_mu.json.](../figures/fig_mu_sweep.png)
 
 ---
 

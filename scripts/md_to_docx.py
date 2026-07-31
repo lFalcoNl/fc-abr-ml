@@ -4,9 +4,9 @@ Handles: # / ## / ### / #### headings, paragraphs, **bold** + *italic* inline,
 markdown pipe-tables, '-'/'*'/'1.' lists, '>' blockquotes. Sets an academic base font.
 Usage: python scripts/md_to_docx.py <in.md> <out.docx> [base_font] [base_pt]
 """
-import sys, re
+import sys, re, os
 from docx import Document
-from docx.shared import Pt
+from docx.shared import Pt, Inches
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 
 IN, OUT = sys.argv[1], sys.argv[2]
@@ -53,6 +53,19 @@ while i < len(lines):
                             if ri == 0: run.bold = True
         continue
     if not ln.strip():
+        i += 1; continue
+    im = re.match(r"^!\[([^\]]*)\]\(([^)]+)\)\s*$", ln.strip())
+    if im:
+        caption, path = im.group(1), im.group(2)
+        img_path = path if os.path.isabs(path) else os.path.join(os.path.dirname(os.path.abspath(IN)), path)
+        if os.path.exists(img_path):
+            par = doc.add_paragraph(); par.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            par.add_run().add_picture(img_path, width=Inches(6.2))
+            if caption:
+                cap = doc.add_paragraph(); cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+                r = cap.add_run(caption); r.italic = True; r.font.size = Pt(PT - 1)
+        else:
+            par = doc.add_paragraph(); add_runs(par, f"[MISSING IMAGE: {path}]")
         i += 1; continue
     m = re.match(r"^(#{1,4})\s+(.*)$", ln)
     if m:
