@@ -1,4 +1,32 @@
-# FC-ABR v2.1 Phase-3 Held-Out Results (final)
+# FC-ABR Phase-3 Held-Out Results (final: the v2.2 generation)
+
+## v2.2 headline (supersedes the v2.1 numbers below; full protocol in PREREGISTRATION_V22.md)
+
+The pre-registered v2.2 campaign (multi-quantile bound at tau = 0.1/0.2/0.3, 111,360 training decisions
+from 640 domain-randomized traces, FIVE training seeds {42,123,7,271,828}, every hyperparameter selected
+per seed on validation, deployment = best of seven candidates on a widened 160-session validation suite,
+which selected the seed-123 single model over the uniform ensemble) produces the final deployed system:
+
+| controller | QoE@16 | QoE@4.3 | rebuffer s | vs FC-ABR at mu=16 (BH-FDR) |
+|---|---:|---:|---:|---|
+| **FC-ABR v2.2** | **4.726** | **5.016** | **117.0** | (deployed) |
+| pensieve (trained) | 4.041 | 4.475 | 175.1 | +0.685, p < 1e-4, 9/10 scenarios |
+| robustmpc | 3.818 | 4.965 | 462.8 | +0.908, p = 0.0004, 6/10 + fiber ceiling tie |
+| fcabr_safe | 3.284 | 4.917 | 658.9 | +1.442, p < 1e-4, 8/10 |
+| ewma | 1.999 | 4.692 | 1086.1 | +2.727, p < 1e-4, 7/10 + 2 ties |
+| comyco (imitation) | -2.075 | 4.482 | 2645.3 | +6.801, p < 1e-4, 8/10 |
+| bola | -12.617 | -1.825 | 4353.6 | +17.343, p < 1e-4, 10/10 |
+
+FIRST at BOTH metric weights; paired-positive vs every baseline at EVERY mu in the 4.3-30 sweep (36/36
+cells, 30 significant); five-seed replication (4.726/4.492/4.455/4.430/4.423, mean trajectory significant
+vs all six); ensemble annex 4.553; validation REJECTED higher delta, the ensemble, and Mondrian binning.
+The three remaining RobustMPC scenario cells (-0.09 to -0.29) are oracle-thin (oracle max +0.10 to +0.77)
+and disclosed as such. Evidence: evidence/phase3_v21/report_final_v22.*, sessions_v22.json,
+deployment_decision.json, robustness_mu.* (v2.2), five-seed artifacts under artifacts/v22_s*.
+
+---
+
+# v2.1 record (superseded, kept for the audit trail)
 
 Final system: the v2 clean package plus the v2.1 upgrades (phase-aware startup certificate, manifest-prior
 cold start, scorer-aligned teacher, learned lower-quantile LCB conformalized online, 12x augmented training
