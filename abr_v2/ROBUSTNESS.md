@@ -11,9 +11,11 @@ Artifact: `tests/unit/`, `.github/workflows/abr_v2.yml`. Status: green.
 ## 2. Held-out generalization (the primary claim)
 8 never-touched eval seeds x 10 scenarios = 80 paired sessions per controller, single simulator, paired
 Wilcoxon + full-family BH-FDR + bootstrap CI. **At mu = 16, fcabr_full is significantly best against the
-ENTIRE roster**: trained Pensieve +0.425 (CI [+0.14, +0.72], p_adj 0.0036), RobustMPC +0.648 (CI
-[+0.26, +1.06], p_adj 0.0155), EWMA +2.47, BOLA +17.08, certificate-only ablation +1.18 (all YES).
-Artifact: `evidence/phase3_v21/report_final_seed123.txt`, `sessions.json`.
+ENTIRE seven-controller roster**: trained Pensieve +0.425 (CI [+0.14, +0.72], p_adj 0.0034), Comyco-style
+imitation +6.541 (p_adj < 1e-4, the certificate-isolation control: the same imitation paradigm without
+the certificate), RobustMPC +0.648 (CI [+0.26, +1.06], p_adj 0.0155), EWMA +2.47, BOLA +17.08,
+certificate-only ablation +1.18 (all YES).
+Artifact: `evidence/phase3_v21/report_final7_seed123.txt`, `sessions.json`.
 
 ## 3. Situational breadth (10 network regimes)
 Per-scenario table with the clairvoyant-oracle ceiling bounding each claim: 6 wins (every fade and
@@ -23,8 +25,10 @@ Artifact: `evidence/phase3_v21/verdict_final_seed123.txt`.
 
 ## 4. Metric robustness (mu-sweep, re-scored from identical sessions)
 Across mu in {4.3, 8, 11, 16, 20, 30}: **beats trained Pensieve at EVERY mu (all significant, p <= 0.023)**;
-beats RobustMPC significantly for mu >= 16 with the sign crossover at mu ~ 8; the mu = 4.3 RobustMPC cell
-is the oracle-confirmed information ceiling (the clairvoyant oracle only ties there, p = 0.97).
+positive vs the Comyco-style imitation baseline at every mu (tie at 4.3, then significant and widening to
++13.96 at mu = 30 as its stall debt is priced in); beats RobustMPC significantly for mu >= 16 with the
+sign crossover at mu ~ 8; the mu = 4.3 RobustMPC cell is the oracle-confirmed information ceiling (the
+clairvoyant oracle only ties there, p = 0.97).
 Artifact: `artifacts/win_v4_s123/robustness_mu.{txt,json}` (copied to evidence).
 
 ## 5. Certificate-parameter sensitivity (delta)
@@ -55,7 +59,11 @@ and RobustMPC on that axis. Artifact: `evidence/phase3_v21/multiseed_heldout.jso
 Pensieve: canonical entropy weight 0.5 (a collapsed first run at 0.02 was caught and discarded: val 0.655
 vs the fair 3.827), best-of-3 seeds on val, same augmented train traces, P7 parity budget. The trained
 Pensieve lands SECOND in the roster (4.041, above RobustMPC), confirming a genuinely strong opponent.
-Artifact: `artifacts/pensieve_train2.log`, checkpoint metas.
+Comyco-style imitation: best-of-3 seeds on val (all three within 1 QoE of the -1.709 plateau), and a
+doubled-budget 12-round extension did NOT improve on the selected checkpoint (-2.269), so the reported
+level is the paradigm's converged behavior in this substrate, not undertraining.
+Artifact: `artifacts/pensieve_train2.log`, `artifacts/comyco_train.log`, `artifacts/comyco_ext.log`,
+checkpoint metas.
 
 ## 7. Reproducibility
 One-command pipeline (`make pipeline`), per-command manifests (config + python + platform), process-stable

@@ -44,6 +44,7 @@ Reproduce: `make build-data ART=A VARIANTS=8 JOBS=5 && make train ART=A EPOCHS=4
 | robustmpc | 3.818 | 4.965 | 5.68 | 462.8 | 47 | 2.29% |
 | fcabr_safe | 3.284 | 4.917 | 6.27 | 658.9 | 55 | 3.21% |
 | ewma | 1.999 | 4.692 | 6.04 | 1086.1 | 50 | 4.94% |
+| comyco (imitation) | -2.075 | 4.482 | 7.95 | 2645.3 | 68 | 11.33% |
 | bola | -12.617 | -1.825 | 7.62 | 4353.6 | 64 | 16.86% |
 
 The Pensieve row is the canonical learned baseline (Mao et al. 2017), re-implemented faithfully and
@@ -51,15 +52,22 @@ trained IN this substrate under the fair protocol (same augmented train traces, 
 updates at lr 3e-4, canonical entropy weight 0.5, best-of-3 seeds selected on val). It lands SECOND in the
 roster, above RobustMPC: a genuinely strong opponent, which is what makes beating it meaningful.
 
-**Aggregate QoE@16, paired (BH-FDR): significant over the ENTIRE roster.**
+**Aggregate QoE@16, paired (BH-FDR): significant over the ENTIRE seven-controller roster.**
 
 | baseline | mean Δ | 95% CI | p_adj | effect | wins | sig |
 |----------|-------:|--------|------:|-------:|-----:|:---:|
-| **pensieve (trained)** | **+0.425** | [+0.139, +0.720] | **0.0036** | +0.38 | 51/80 | **YES** |
+| **pensieve (trained)** | **+0.425** | [+0.139, +0.720] | **0.0034** | +0.38 | 51/80 | **YES** |
+| **comyco (imitation)** | **+6.541** | [+4.848, +8.341] | **<1e-4** | +0.90 | 59/80 | **YES** |
 | robustmpc | **+0.648** | [+0.260, +1.063] | **0.0155** | +0.33 | 44/80 | **YES** |
 | ewma | +2.466 | [+1.489, +3.648] | <1e-4 | +0.66 | 51/80 | YES |
 | bola | +17.083 | [+14.30, +19.92] | <1e-4 | +1.00 | 78/80 | YES |
 | fcabr_safe | +1.182 | [+0.671, +1.757] | 0.0001 | +0.55 | 48/80 | YES |
+
+The comyco row (a Comyco-style DAgger imitator of an unconstrained clairvoyant instant-solver, same input
+encoding as Pensieve, fair best-of-3-on-val protocol, convergence confirmed by a doubled-budget run) is
+the certificate-isolation control: it is FC-ABR's own training paradigm WITHOUT the certificate, delivers
+the roster's highest bitrate (7.95 Mb/s), pays 2645 s of rebuffering, and the +6.541 paired gap directly
+measures the certificate's contribution to an imitation-learned controller.
 
 At mu = 4.3 the learned-vs-learned comparison ALSO holds: fcabr_full beats Pensieve +0.344 (p_adj 0.0004,
 51/80). The mu-sweep (ROBUSTNESS.md axis 4) shows the Pensieve win is significant at EVERY mu in

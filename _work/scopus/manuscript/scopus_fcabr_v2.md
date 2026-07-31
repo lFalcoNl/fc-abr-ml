@@ -542,14 +542,18 @@ setting.
 
 **Table 3c. Metric robustness on the v2 substrate: paired mean difference (FC-ABR v2 minus baseline) across the rebuffering-weight grid, re-scored from identical sessions. Per-cell p-values are unadjusted (the sweep is a sensitivity analysis; the corrected headline tests are Table 3b).**
 
-| mu | vs Pensieve (trained) | vs RobustMPC |
-|---:|---:|---:|
-| 4.3 | +0.344 (p = 0.000) | -0.146 (p = 0.010) |
-| 8.0 | +0.370 (p = 0.000) | +0.105 (p = 0.900) |
-| 11.0 | +0.391 (p = 0.001) | +0.308 (p = 0.216) |
-| 16.0 | +0.425 (p = 0.003) | +0.648 (p = 0.016) |
-| 20.0 | +0.452 (p = 0.005) | +0.919 (p = 0.002) |
-| 30.0 | +0.521 (p = 0.023) | +1.597 (p = 0.000) |
+| mu | vs Pensieve (trained) | vs Comyco-style IL | vs RobustMPC |
+|---:|---:|---:|---:|
+| 4.3 | +0.344 (p = 0.000) | +0.338 (p = 0.633) | -0.146 (p = 0.010) |
+| 8.0 | +0.370 (p = 0.000) | +2.299 (p = 0.000) | +0.105 (p = 0.900) |
+| 11.0 | +0.391 (p = 0.001) | +3.890 (p = 0.000) | +0.308 (p = 0.216) |
+| 16.0 | +0.425 (p = 0.003) | +6.541 (p = 0.000) | +0.648 (p = 0.016) |
+| 20.0 | +0.452 (p = 0.005) | +8.662 (p = 0.000) | +0.919 (p = 0.002) |
+| 30.0 | +0.521 (p = 0.023) | +13.964 (p = 0.000) | +1.597 (p = 0.000) |
+
+Against the imitation baseline the advantage is positive at every weight: a statistical tie at the
+lightest weight, then significant and rapidly widening from mu = 8 upward as the unconstrained imitator's
+stall debt is priced in.
 
 The ablation result completes the scientific arc of this paper. Section 8 shows that in the
 first-generation heuristic controller the hand-specified gates carried 98.5% of the rebuffering result,
