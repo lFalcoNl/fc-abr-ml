@@ -31,10 +31,10 @@ from abr.training.teacher import TeacherConfig, TeacherLabel, label_decision
 F32 = npt.NDArray[np.float32]
 I64 = npt.NDArray[np.int64]
 
-# predictor-target normalization scales: [tp_kbps, buffer_s, rtt_ms, pressure, tp_quantile_kbps]
-# (drop/recover are already 0/1). Dim 4 shares the next-throughput label with dim 0; the LOSS
-# distinguishes them (MSE on dim 0, pinball at tau = delta on dim 4 makes it a lower quantile).
-_PRED_SCALES = np.array([10000.0, 15.0, 200.0, 1.0, 10000.0], dtype=np.float32)
+# predictor-target normalization scales: [tp_kbps, buffer_s, rtt_ms, pressure, q10, q20, q30]
+# (drop/recover are already 0/1). Dims 4..6 share the next-throughput label with dim 0; the LOSS
+# distinguishes them (MSE on dim 0, pinball at tau = 0.1/0.2/0.3 on dims 4..6 makes them lower quantiles).
+_PRED_SCALES = np.array([10000.0, 15.0, 200.0, 1.0, 10000.0, 10000.0, 10000.0], dtype=np.float32)
 
 
 @dataclass(frozen=True)
@@ -83,7 +83,7 @@ class Dataset:
 def _predictor_target(label: TeacherLabel, cap_s: float, predictor_dims: int) -> F32:
     pressure = max(0.0, 1.0 - label.next_buffer_s / cap_s)
     reg = np.array([label.next_tp_kbps, label.next_buffer_s, label.next_rtt_ms, pressure,
-                    label.next_tp_kbps], dtype=np.float32)
+                    label.next_tp_kbps, label.next_tp_kbps, label.next_tp_kbps], dtype=np.float32)
     reg = reg / _PRED_SCALES
     full = np.concatenate([reg, np.array([label.drop_soon, label.recover_soon], dtype=np.float32)])
     if predictor_dims >= full.shape[0]:
@@ -148,7 +148,7 @@ def build_dataset(
     policy: PolicyConfig | None = None,
     feat: FeatureConfig | None = None,
     tcfg: TeacherConfig | None = None,
-    predictor_dims: int = 7,
+    predictor_dims: int = 9,
     behaviors: tuple[str, ...] = ("teacher", "greedy"),
 ) -> Dataset:
     """Build the imitation dataset from training traces (both behavior distributions)."""

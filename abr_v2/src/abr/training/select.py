@@ -62,6 +62,28 @@ def best_veto(
 
 
 DEFAULT_MAX_UP_GRID: tuple[int, ...] = (3, 4, 5, 7)
+DEFAULT_DELTA_GRID: tuple[float, ...] = (0.15, 0.20, 0.25, 0.30)
+
+
+def best_delta(
+    model: ABRNetwork, val_traces: list[Trace], ladder: LadderConfig, policy_cfg: PolicyConfig,
+    mu: float, grid: tuple[float, ...] = DEFAULT_DELTA_GRID,
+) -> tuple[float, float]:
+    """Val-select the certificate confidence level delta (the SLO dial is a decision hyperparameter too).
+
+    With a multi-quantile head the policy consumes the quantile matching the deployed delta, so delta
+    trades guarantee strength against ride height; like the veto and the up-cap it is chosen on the
+    validation suite only (ties break toward the stricter, lower delta) and frozen into the checkpoint.
+    """
+    best_d, best_q = grid[0], float("-inf")
+    for d in grid:
+        pol_cfg = replace(policy_cfg, delta=d)
+        pol = NeuralPolicy(model, ladder, pol_cfg, name="neural")
+        sessions = [simulate(pol, tr, ladder, SimConfig(policy=pol_cfg)) for tr in val_traces]
+        q = aggregate_qoe(sessions, mu)
+        if q > best_q + 1e-9:
+            best_q, best_d = q, d
+    return best_d, best_q
 
 
 def best_max_up(

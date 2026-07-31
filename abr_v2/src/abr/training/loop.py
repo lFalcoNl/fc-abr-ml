@@ -110,14 +110,20 @@ def _pinball_loss(pred: Tensor, target: Tensor, tau: float) -> Tensor:
     return loss
 
 
+_QUANTILE_TAUS: tuple[float, ...] = (0.1, 0.2, 0.3)
+
+
 def _predictor_loss(pred: Tensor, target: Tensor, pinball_tau: float) -> Tensor:
     """Composite predictor loss.
 
-    MSE on dims 0..3 (tp / buf / rtt / pressure), pinball at tau = delta on dim 4 (the lower-quantile
-    throughput the certificate consumes at runtime), BCE on the drop/recovery dims (last two).
+    MSE on dims 0..3 (tp / buf / rtt / pressure), joint pinball on dims 4..6 at tau = 0.1 / 0.2 / 0.3
+    (the multi-quantile throughput bounds the certificate consumes at runtime; multi-task quantile
+    regression calibrates each tau better than a lone head), BCE on the drop/recovery dims (last two).
+    ``pinball_tau`` is retained for signature stability; the tau grid is fixed by the head layout.
     """
     reg = nn.functional.mse_loss(pred[:, :4], target[:, :4])
-    quant = _pinball_loss(pred[:, 4], target[:, 4], pinball_tau)
+    quant = torch.stack([_pinball_loss(pred[:, 4 + i], target[:, 4 + i], tau)
+                         for i, tau in enumerate(_QUANTILE_TAUS)]).mean()
     prob = nn.functional.binary_cross_entropy(pred[:, -2:].clamp(1e-6, 1 - 1e-6), target[:, -2:])
     return reg + quant + prob
 
