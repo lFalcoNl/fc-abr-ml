@@ -33,6 +33,25 @@ lines = open(IN, encoding="utf-8").read().split("\n")
 i = 0
 while i < len(lines):
     ln = lines[i].rstrip()
+    # HTML comments (evidence anchors, OMML markers): never rendered
+    if ln.strip().startswith("<!--"):
+        while i < len(lines) and "-->" not in lines[i]:
+            i += 1
+        i += 1; continue
+    # horizontal rule
+    if re.match(r"^\s*---+\s*$", ln):
+        i += 1; continue
+    # fenced code block (e.g. Algorithm listings) -> monospace paragraphs
+    if ln.strip().startswith("```"):
+        i += 1
+        while i < len(lines) and not lines[i].strip().startswith("```"):
+            par = doc.add_paragraph()
+            par.paragraph_format.space_after = Pt(0)
+            par.paragraph_format.left_indent = Pt(12)
+            r = par.add_run(lines[i].rstrip() or " ")
+            r.font.name = "Consolas"; r.font.size = Pt(PT - 2)
+            i += 1
+        i += 1; continue
     # markdown table block
     if ln.strip().startswith("|") and i+1 < len(lines) and re.match(r"^\s*\|[-: |]+\|\s*$", lines[i+1]):
         rows = []
