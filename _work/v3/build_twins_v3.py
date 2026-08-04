@@ -429,11 +429,13 @@ def front_matter(doc, variant, long_title, abstract_lines):
     run.italic = True
     run.font.size = Pt(10)
     if variant == "ieee":
+        # journal-length abstract in both twins (the ~700-word extended
+        # abstract stays only in the working manuscript, never in a submission)
         p = doc.add_paragraph()
         lead = p.add_run("Abstract--")
         lead.bold = True
         lead.italic = True
-        add_runs(p, " " + " ".join(abstract_lines), size=PT - 1)
+        add_runs(p, IJC_ABSTRACT, size=PT - 1)
         for run in p.runs:
             run.bold = True
             run.font.size = Pt(PT - 1)
