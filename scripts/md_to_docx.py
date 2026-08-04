@@ -6,8 +6,9 @@ Usage: python scripts/md_to_docx.py <in.md> <out.docx> [base_font] [base_pt]
 """
 import sys, re, os
 from docx import Document
-from docx.shared import Pt, Inches
+from docx.shared import Pt, Inches, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml.ns import qn
 
 IN, OUT = sys.argv[1], sys.argv[2]
 FONT = sys.argv[3] if len(sys.argv) > 3 else "Times New Roman"
@@ -15,6 +16,35 @@ PT   = float(sys.argv[4]) if len(sys.argv) > 4 else 11.0
 
 doc = Document()
 st = doc.styles["Normal"]; st.font.name = FONT; st.font.size = Pt(PT)
+# Built-in Heading styles ship blue + theme fonts; force base font, black, bold
+for _hname, _hsize in (("Heading 1", 14), ("Heading 2", 12.5),
+                       ("Heading 3", 11.5), ("Heading 4", 11)):
+    _hs = doc.styles[_hname]
+    _hs.font.name = FONT; _hs.font.size = Pt(_hsize); _hs.font.bold = True
+    _hs.font.color.rgb = RGBColor(0, 0, 0)
+
+def enforce_base_font_black(document):
+    """Run-level override everywhere: base font (theme attrs stripped) + black."""
+    def paras(d):
+        for p in d.paragraphs: yield p
+        for t in d.tables:
+            for row in t.rows:
+                for c in row.cells:
+                    for p in c.paragraphs: yield p
+    for p in paras(document):
+        for run in p.runs:
+            rpr = run._element.get_or_add_rPr()
+            rf = rpr.get_or_add_rFonts()
+            for a in ("asciiTheme", "hAnsiTheme", "cstheme", "eastAsiaTheme"):
+                rf.attrib.pop(qn(f"w:{a}"), None)
+            for a in ("ascii", "hAnsi", "cs"):
+                rf.set(qn(f"w:{a}"), FONT)
+            col = rpr.find(qn("w:color"))
+            if col is not None:
+                col.attrib.pop(qn("w:themeColor"), None)
+                col.set(qn("w:val"), "000000")
+            else:
+                run.font.color.rgb = RGBColor(0, 0, 0)
 
 def add_runs(par, text):
     """Render inline **bold** and *italic* into runs."""
@@ -25,7 +55,7 @@ def add_runs(par, text):
         elif tok.startswith("*") and tok.endswith("*"):
             r = par.add_run(tok[1:-1]); r.italic = True
         elif tok.startswith("`") and tok.endswith("`"):
-            r = par.add_run(tok[1:-1]); r.font.name = "Consolas"
+            r = par.add_run(tok[1:-1]); r.font.name = FONT
         else:
             par.add_run(tok)
 
@@ -49,7 +79,7 @@ while i < len(lines):
             par.paragraph_format.space_after = Pt(0)
             par.paragraph_format.left_indent = Pt(12)
             r = par.add_run(lines[i].rstrip() or " ")
-            r.font.name = "Consolas"; r.font.size = Pt(PT - 2)
+            r.font.name = FONT; r.font.size = Pt(PT - 2)
             i += 1
         i += 1; continue
     # markdown table block
@@ -61,7 +91,7 @@ while i < len(lines):
             i += 1
         if rows:
             ncol = max(len(r) for r in rows)
-            tbl = doc.add_table(rows=0, cols=ncol); tbl.style = "Light Grid Accent 1"
+            tbl = doc.add_table(rows=0, cols=ncol); tbl.style = "Table Grid"
             for ri, r in enumerate(rows):
                 cells = tbl.add_row().cells
                 for ci in range(ncol):
@@ -101,8 +131,19 @@ while i < len(lines):
         style = "List Number" if re.match(r"\d+\.", lm.group(1)) else "List Bullet"
         par = doc.add_paragraph(style=style); add_runs(par, lm.group(2))
         i += 1; continue
-    par = doc.add_paragraph(); add_runs(par, ln)
+    # plain text: join hard-wrapped source lines into one logical paragraph
+    buf = [ln.strip()]
+    while i + 1 < len(lines):
+        nxt = lines[i + 1]; ns = nxt.strip()
+        if (not ns or ns.startswith(("|", "#", ">", "```", "![", "<!--"))
+                or re.match(r"^\s*---+\s*$", nxt)
+                or re.match(r"^\s*([-*]|\d+\.)\s+", nxt)
+                or nxt.startswith("    ")):
+            break
+        buf.append(ns); i += 1
+    par = doc.add_paragraph(); add_runs(par, " ".join(buf))
     i += 1
 
+enforce_base_font_black(doc)
 doc.save(OUT)
 print(f"wrote {OUT}")

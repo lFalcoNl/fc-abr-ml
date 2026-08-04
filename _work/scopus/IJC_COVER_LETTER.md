@@ -4,8 +4,9 @@ To the Editors of the International Journal of Computing (computingonline.net)
 
 Dear Editors,
 
-Please consider the enclosed manuscript, "Certified Learned Adaptive Bitrate Control with a Conformal
-Stall-Freedom Guarantee", for publication in the International Journal of Computing.
+Please consider the enclosed manuscript, "Machine Learning-Based Adaptive Bitrate Control for QoE-Aware
+Delivery of Streaming Services in Cloud Environments", for publication in the International Journal of
+Computing.
 
 The paper asks whether a learned adaptive-bitrate controller can carry a formal, online stall-freedom
 guarantee, and what that guarantee costs. Its contributions are: (i) FC-ABR, a controller that confines
@@ -30,5 +31,6 @@ The author declares no conflict of interest.
 
 Sincerely,
 
-[[PENDING: author full name, affiliation, ORCID, e-mail]]
+Makohon P. I.
+[[PENDING: affiliation, ORCID, e-mail]]
 [[PENDING: date of submission]]
