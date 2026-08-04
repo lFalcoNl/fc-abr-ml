@@ -1,8 +1,8 @@
 УДК 004.7:004.85:004.75
 
-**МАКОГОН П. [ім'я, по батькові]**
+**МАКОГОН П. І.**
 [Назва закладу вищої освіти]
-ORCID: 0000-0000-0000-0000
+ORCID: [вкажіть ORCID перед поданням]
 e-mail: paulmakohon@icloud.com
 
 # РОЗГОРТАННЯ СЕРТИФІКОВАНОГО КОНТРОЛЕРА АДАПТИВНОГО КЕРУВАННЯ БІТРЕЙТОМ У ХМАРНО-КРАЙОВИХ СЕРЕДОВИЩАХ ДОСТАВКИ ВІДЕО: SLO-КЕРОВАНИЙ КАТАЛОГ РІВНІВ ОБСЛУГОВУВАННЯ, РОЗМІЩЕННЯ ІНФЕРЕНСУ ТА ЕКОНОМІКА ВИХІДНОГО ТРАФІКУ
@@ -15,7 +15,7 @@ e-mail: paulmakohon@icloud.com
 
 ---
 
-**MAKOHON P.**
+**MAKOHON P. I.**
 [Higher education institution]
 
 # DEPLOYING A CERTIFIED ADAPTIVE BITRATE CONTROLLER IN CLOUD VIDEO DELIVERY: AN SLO-TUNABLE SERVICE-TIER CATALOG, INFERENCE PLACEMENT, AND EGRESS ECONOMICS
