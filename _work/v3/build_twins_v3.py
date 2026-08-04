@@ -22,6 +22,7 @@ import sys
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import parse_xml
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt, RGBColor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -29,8 +30,12 @@ MD = os.path.join(ROOT, "_work/scopus/manuscript/scopus_fcabr_v2.md")
 OUTDIR = os.path.join(ROOT, "scopus/final_versions")
 FONT, PT = "Times New Roman", 11.0
 
-# Keep in sync with _work/scopus/IJC_SUBMISSION_CHECKLIST.md
-IJC_TITLE = "Certified Learned Adaptive Bitrate Control with a Conformal Stall-Freedom Guarantee"
+# Official title (user directive 2026-08-04) and author naming. NOTE: this
+# title is 114 chars and contains the abbreviation QoE; the IJC submission-form
+# rule says <= 90 chars and no abbreviations, so the checklist keeps a
+# compliant 83-char fallback for the platform title field.
+TITLE = ("Machine Learning-Based Adaptive Bitrate Control for QoE-Aware "
+         "Delivery of Streaming Services in Cloud Environments")
 IJC_ABSTRACT = (
     "Learned adaptive-bitrate controllers trade rebuffering for quality and are judged by mean quality "
     "of experience. We ask whether a learned controller can instead carry a formal, online stall-freedom "
@@ -51,7 +56,7 @@ KEYWORDS = (
     "imitation learning; HTTP adaptive streaming; cloud video delivery; Pensieve; service-level "
     "objective; oracle regret"
 )
-AUTHOR = "P. Makohon"
+AUTHOR = "Makohon P. I."
 AFFIL = "[[PENDING: author affiliation, ORCID, and contact details]]"
 
 # ---------------------------------------------------------------- OMML
@@ -203,6 +208,38 @@ def style_doc(doc):
         s.font.color.rgb = RGBColor(0, 0, 0)
 
 
+def _iter_paragraphs(doc):
+    for p in doc.paragraphs:
+        yield p
+    for tbl in doc.tables:
+        for row in tbl.rows:
+            for cell in row.cells:
+                for p in cell.paragraphs:
+                    yield p
+
+
+def enforce_tnr_black(doc):
+    """Hard override on every run: Times New Roman (ascii/hAnsi/cs, theme
+    attributes stripped) and pure black (theme color stripped). Word's built-in
+    styles carry blue theme colors and theme fonts that style-level overrides
+    do not always defeat; run-level explicit formatting always wins."""
+    for p in _iter_paragraphs(doc):
+        for run in p.runs:
+            rpr = run._element.get_or_add_rPr()
+            rfonts = rpr.get_or_add_rFonts()
+            for theme_attr in ("asciiTheme", "hAnsiTheme", "cstheme",
+                               "eastAsiaTheme"):
+                rfonts.attrib.pop(qn(f"w:{theme_attr}"), None)
+            for font_attr in ("ascii", "hAnsi", "cs"):
+                rfonts.set(qn(f"w:{font_attr}"), FONT)
+            color = rpr.find(qn("w:color"))
+            if color is not None:
+                color.attrib.pop(qn("w:themeColor"), None)
+                color.set(qn("w:val"), "000000")
+            else:
+                run.font.color.rgb = RGBColor(0, 0, 0)
+
+
 def add_runs(par, text, size=None):
     for tok in re.split(r"(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`)", text):
         if not tok:
@@ -215,7 +252,7 @@ def add_runs(par, text, size=None):
             run.italic = True
         elif tok.startswith("`") and tok.endswith("`"):
             run = par.add_run(tok[1:-1])
-            run.font.name = "Consolas"
+            run.font.name = FONT
         else:
             run = par.add_run(tok)
         if size is not None:
@@ -266,7 +303,7 @@ def render_body(doc, body_lines, md_dir):
                 p.paragraph_format.space_after = Pt(0)
                 p.paragraph_format.left_indent = Pt(14)
                 run = p.add_run(body_lines[i].rstrip() or " ")
-                run.font.name = "Consolas"
+                run.font.name = FONT
                 run.font.size = Pt(PT - 2)
                 remember(p)
                 i += 1
@@ -352,13 +389,26 @@ def render_body(doc, body_lines, md_dir):
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.left_indent = Pt(14)
             run = p.add_run(s)
-            run.font.name = "Consolas"
+            run.font.name = FONT
             run.font.size = Pt(PT - 2)
             remember(p)
             i += 1
             continue
+        # plain text: join hard-wrapped source lines into ONE logical paragraph
+        # (markdown semantics), so bold/italic spans never break across lines
+        buf = [s]
+        while i + 1 < len(body_lines):
+            nxt = body_lines[i + 1]
+            ns = nxt.strip()
+            if (not ns or ns.startswith(("|", "#", ">", "```", "![", "<!--"))
+                    or re.match(r"^---+$", ns)
+                    or re.match(r"^\s*([-*]|\d+\.)\s+", nxt)
+                    or nxt.startswith("    ")):
+                break
+            buf.append(ns)
+            i += 1
         p = doc.add_paragraph()
-        add_runs(p, ln)
+        add_runs(p, " ".join(buf))
         remember(p)
         i += 1
 
@@ -366,9 +416,9 @@ def render_body(doc, body_lines, md_dir):
 def front_matter(doc, variant, long_title, abstract_lines):
     t = doc.add_paragraph()
     t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    run = t.add_run(IJC_TITLE if variant == "ijc" else long_title)
+    run = t.add_run(TITLE)
     run.bold = True
-    run.font.size = Pt(16 if variant == "ijc" else 15)
+    run.font.size = Pt(15)
     a = doc.add_paragraph()
     a.alignment = WD_ALIGN_PARAGRAPH.CENTER
     run = a.add_run(AUTHOR)
@@ -412,6 +462,7 @@ def build(variant, out_path, long_title, abstract_lines, body_lines):
     style_doc(doc)
     front_matter(doc, variant, long_title, abstract_lines)
     render_body(doc, body_lines, os.path.dirname(os.path.abspath(MD)))
+    enforce_tnr_black(doc)
     doc.save(out_path)
     return out_path
 
@@ -429,6 +480,23 @@ def verify(path):
     for bad in ("EVIDENCE:", "OMML:", "—", "–", "```", "<!--"):
         if bad in text:
             problems.append(f"forbidden string present: {bad!r}")
+    if "Consolas" in xml:
+        problems.append("non-TNR font present: Consolas")
+    colored = set(re.findall(r'w:color w:val="([0-9A-Fa-f]{6})"', xml))
+    colored -= {"000000"}
+    if colored:
+        problems.append(f"non-black run colors present: {sorted(colored)}")
+    if 'w:asciiTheme' in xml:
+        problems.append("theme font attribute still present on a run")
+    for artifact in ("**", "|---", "](", "####"):
+        if artifact in text:
+            problems.append(f"markdown artifact leaked into text: {artifact!r}")
+    if re.search(r"[Ѐ-ӿ]", text):
+        problems.append("Cyrillic characters present in the EN twin")
+    if TITLE not in text:
+        problems.append("official title missing")
+    if AUTHOR not in text:
+        problems.append("author line missing")
     if n_math != len(EQ):
         problems.append(f"oMath count {n_math} != {len(EQ)}")
     n_img = len(doc.inline_shapes)
@@ -450,7 +518,7 @@ def main():
         rep = verify(out)
         print(rep)
         ok = ok and not rep["problems"]
-    print("TITLE CHARS (IJC):", len(IJC_TITLE))
+    print("TITLE CHARS (official, in-paper):", len(TITLE))
     print("ABSTRACT WORDS (IJC):", len(IJC_ABSTRACT.split()))
     sys.exit(0 if ok else 1)
 

@@ -9,7 +9,7 @@ Honesty rule (whole project): FC-ABR does NOT win the browser mean-QoE race; it 
 stall-optimal but its mean QoE is below Pensieve and below advanced_full. Stated as such.
 ============================================================================ -->
 
-# Feasibility-Certified Learned Adaptive Bitrate Control: A Stall-Freedom Certificate That Beats a Trained Pensieve on Both Mean QoE and Rebuffering in Simulation, and the Sim-to-Real Quality-Safety Trade It Pays in a Real Browser
+# Machine Learning-Based Adaptive Bitrate Control for QoE-Aware Delivery of Streaming Services in Cloud Environments
 
 **Author:** Pavlo Makohon [Institution, ORCID to be filled]
 

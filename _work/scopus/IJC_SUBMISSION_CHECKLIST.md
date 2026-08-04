@@ -18,7 +18,17 @@ paper follows after.
 | Copies | MS Word + PDF supplementary | .docx rendered | export PDF at submission |
 | Fees | none mentioned | n/a | n/a |
 
-## Submission title (READY TO PASTE, 84 characters)
+## Title
+
+OFFICIAL in-paper title (user directive 2026-08-04, printed on both v3 twins and in the cover letter):
+Machine Learning-Based Adaptive Bitrate Control for QoE-Aware Delivery of Streaming Services in Cloud Environments
+
+CONFLICT TO RESOLVE AT UPLOAD: the official title is 114 characters and contains the abbreviation
+"QoE"; the journal's form rule says max 90 characters and no abbreviations. If the platform enforces
+the rule, use the compliant fallback below in the title FIELD (the manuscript itself keeps the
+official title) or clear the exception with the editor.
+
+Compliant fallback (83 characters, no abbreviations):
 Certified Learned Adaptive Bitrate Control with a Conformal Stall-Freedom Guarantee
 
 ## Submission abstract (READY TO PASTE, 175 words, no references; v3 achievability framing)
