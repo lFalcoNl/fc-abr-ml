@@ -39,17 +39,17 @@ TITLE = ("Machine Learning-Based Adaptive Bitrate Control for QoE-Aware "
 IJC_ABSTRACT = (
     "Learned adaptive-bitrate controllers trade rebuffering for quality and are judged by mean quality "
     "of experience. We ask whether a learned controller can instead carry a formal, online stall-freedom "
-    "guarantee, and what the guarantee costs. FC-ABR computes, at every segment, a certified-safe set of "
-    "bitrate-ladder rungs by a buffer-reachability recursion over a conformalized lower confidence bound "
-    "on throughput, and selects quality only inside that set; a proven lemma reduces stall-freedom to the "
-    "bound's coverage. In a reproducible simulator the rebuilt controller is statistically significantly "
-    "best against six baselines, including a fairly trained Pensieve and a Comyco-style imitation "
-    "learner, with the lowest rebuffering in the field; against a clairvoyant true-future planner it "
-    "captures 60 to 98 percent of every baseline's physically winnable gap, with 2.5 to 3.0 times less "
-    "regret than the strongest baselines, and its conformal bound holds its coverage target on held-out "
-    "data. Ported into a real Chromium and HLS.js player, the certificate holds and the controller is "
-    "the most stall-free of six, while transport conservatism prices the guarantee in bitrate. All "
-    "artifacts are reproducible."
+    "guarantee, and what it costs. FC-ABR (feasibility-certified adaptive bitrate control) computes, at "
+    "every segment, a certified-safe set of bitrate-ladder rungs by a buffer-reachability recursion over "
+    "a conformalized lower confidence bound on throughput, and selects quality only inside that set; a "
+    "proven lemma reduces stall-freedom to the bound's coverage. In a reproducible simulator the rebuilt "
+    "controller is significantly best against six baselines, including a fairly trained Pensieve and a "
+    "Comyco-style imitation learner, with the field's lowest rebuffering; against a clairvoyant "
+    "true-future planner it captures 60 to 98 percent of every baseline's physically winnable gap, with "
+    "2.5 to 3.0 times less regret than the strongest baselines, and its conformal bound holds its "
+    "coverage target on held-out data. Ported into a real Chromium and HLS.js player, the certificate "
+    "holds and the controller is the most stall-free of six, while transport conservatism prices the "
+    "guarantee in bitrate. All artifacts are reproducible."
 )
 KEYWORDS = (
     "adaptive bitrate streaming; quality of experience; conformal prediction; stall-freedom guarantee; "
@@ -499,6 +499,11 @@ def verify(path):
         problems.append("official title missing")
     if AUTHOR not in text:
         problems.append("author line missing")
+    if "feasibility-certified" not in text:
+        problems.append("FC-ABR acronym never expanded")
+    n_pending = text.count("[[PENDING")
+    if n_pending != 2:
+        problems.append(f"expected exactly 2 PENDING markers, found {n_pending}")
     if n_math != len(EQ):
         problems.append(f"oMath count {n_math} != {len(EQ)}")
     n_img = len(doc.inline_shapes)
