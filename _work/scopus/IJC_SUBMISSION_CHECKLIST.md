@@ -1,5 +1,13 @@
 # International Journal of Computing (computingonline.net) submission checklist for Paper A
 
+## WHICH MANUSCRIPT TO SUBMIT (updated 2026-08-08)
+SUBMIT THE v4 BUILD: scopus/final_versions/Makohon_ABR_Scopus-style_v4_20260808.docx (IEEE-style v4
+alongside). v4 is the clean journal-scale manuscript (12.2k words, single-generation, novelty-led:
+achievability ceiling + calibration audit + completed realizability map; 6 tables, 7 figures, 7 native
+equations, citation set cross-checked bidirectionally). The v3 twins (20260801) remain the extended
+full-history version, preserved and tagged v3-publishing-final-20260808; cite or attach as the
+technical-report companion if reviewers ask for the complete audit trail.
+
 Supervisor directive: target this Scopus journal FIRST (real reviews, longer process); the UA category-B
 paper follows after.
 
