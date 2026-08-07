@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""All five programmatic paper figures, regenerated from frozen evidence.
+
+Supervisor rules enforced here: no AI-generated figures (everything is drawn
+by this committed script from committed evidence), labels legible at 100%,
+line series distinguished by dash pattern AND marker (never color alone),
+bars distinguished by hatch. Output: PNG at 600 dpi (deep-zoom safe in Word)
+plus EPS vector masters for journal production.
+
+Run: .venv-ml/bin/python3 _work/scopus/figures/generators/gen_paper_figs.py
+"""
+import json
+import os
+
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch, Polygon, FancyArrowPatch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(OUT)))
+EV = os.path.join(ROOT, "abr_v2/evidence/phase3_v21")
+DPI = 600
+
+BOX = dict(boxstyle="round,pad=0.26", linewidth=1.2)
+F = 10.5
+
+
+def save(fig, name):
+    fig.savefig(os.path.join(OUT, f"{name}.png"), dpi=DPI, bbox_inches="tight")
+    fig.savefig(os.path.join(OUT, f"{name}.eps"), bbox_inches="tight")
+    plt.close(fig)
+    print("wrote", name)
+
+
+# ------------------------------------------------------------------ helpers
+def box(ax, x, y, w, h, text, fc="#eef2f7", ec="#2b3a55", fs=F, bold=False):
+    ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h,
+                                facecolor=fc, edgecolor=ec, **BOX))
+    ax.text(x, y, text, ha="center", va="center", fontsize=fs,
+            fontweight="bold" if bold else "normal")
+
+
+def diamond(ax, x, y, w, h, text, fs=F):
+    ax.add_patch(Polygon([(x, y + h / 2), (x + w / 2, y), (x, y - h / 2),
+                          (x - w / 2, y)], closed=True, facecolor="#fff7e0",
+                         edgecolor="#8a6d1a", linewidth=1.5))
+    ax.text(x, y, text, ha="center", va="center", fontsize=fs, fontweight="bold")
+
+
+def arrow(ax, p0, p1, label=None, fs=F - 1, style="-", dx=0.14, dy=0.0,
+          color="#2b3a55", ha=None):
+    ax.add_patch(FancyArrowPatch(p0, p1, arrowstyle="-|>", mutation_scale=14,
+                                 linewidth=1.3, color=color, linestyle=style,
+                                 shrinkA=1, shrinkB=1))
+    if label:
+        mx, my = (p0[0] + p1[0]) / 2 + dx, (p0[1] + p1[1]) / 2 + dy
+        ax.text(mx, my, label, fontsize=fs, fontweight="bold", color="#5a4500",
+                ha=ha or ("left" if dx >= 0 else "right"), va="center",
+                bbox=dict(facecolor="white", edgecolor="none", pad=1))
+
+
+def line(ax, pts, color="#2b3a55", style="-", lw=1.3):
+    for a, b in zip(pts[:-1], pts[1:]):
+        ax.plot([a[0], b[0]], [a[1], b[1]], color=color, linestyle=style,
+                linewidth=lw, solid_capstyle="round")
+
+
+# ---------------------------------------------------------------- flowchart
+def fig_flowchart():
+    fig, ax = plt.subplots(figsize=(8.1, 11.8))
+    ax.set_xlim(0, 12.6)
+    ax.set_ylim(0, 20.2)
+    ax.axis("off")
+    CX = 5.2
+    box(ax, CX, 19.15, 8.6, 1.00,
+        "Segment boundary\ntelemetry window x (10 x 32), buffer b0, phase flag playing",
+        fc="#dde8dd", bold=True)
+    box(ax, CX, 17.50, 9.2, 1.15,
+        "LSTM forward pass\nactor logits (8 rungs) | stall-risk head (computed,\nunused by any deployed rule) | quantile q_raw at tau = delta")
+    diamond(ax, CX, 15.55, 5.8, 1.70, "online residual window\nhas >= n_min samples?")
+    box(ax, 2.55, 13.70, 4.5, 1.40, "bw_lcb = q_raw - Q\nQ = (1 - delta) quantile\nof raw residuals\n(split-conformal)", fs=F - 0.5)
+    box(ax, 7.95, 13.70, 4.4, 1.40, "bw_lcb = classical\nharmonic-mean bound\n(manifest prior at t = 0)", fs=F - 0.5)
+    box(ax, CX, 11.95, 9.4, 1.05,
+        "for each rung r: roll the worst-case buffer over horizon H\ndl(r, n) = size_bits(r, n) / bw_lcb + rtt_ub")
+    diamond(ax, CX, 10.25, 4.6, 1.50, "playing phase?")
+    box(ax, 2.55, 8.45, 4.5, 1.40, "certify r iff\ndl(r, n) <= b_n for all n\n(drain dynamics, Sec. 3.1)", fs=F - 0.5)
+    box(ax, 7.95, 8.45, 4.4, 1.40, "startup fill: drain-free,\nno stall possible\n(buffer only rises)", fs=F - 0.5)
+    box(ax, CX, 6.85, 5.4, 0.80, "certified-safe set S", bold=True)
+    diamond(ax, CX, 5.45, 3.8, 1.35, "S empty?")
+    box(ax, 10.05, 5.45, 3.6, 1.25, "fetch rung 0\n(certificate\nwithdraws its promise)", fs=F - 0.5, fc="#f7e3e3", ec="#7a2b2b")
+    box(ax, CX, 4.05, 6.9, 0.85, "r* = argmax over S of actor logits\n(selection confined to the certified set)", fs=F - 0.5)
+    diamond(ax, CX, 2.65, 5.3, 1.45, "playing and\nr* > r_prev + max_up?")
+    box(ax, 10.05, 2.65, 3.6, 1.05, "r* = r_prev + max_up\n(smoothness cap)", fs=F - 0.5)
+    box(ax, CX, 0.85, 9.8, 1.05,
+        "fetch rung r*; after the download, append\n(q_raw - realized throughput) to the online residual window",
+        fc="#dde8dd", bold=True)
+
+    arrow(ax, (CX, 18.65), (CX, 18.08))
+    arrow(ax, (CX, 16.92), (CX, 16.40))
+    arrow(ax, (3.75, 15.10), (2.55, 14.40), "yes", dx=-0.30)
+    arrow(ax, (6.65, 15.10), (7.95, 14.40), "no", dx=0.30)
+    arrow(ax, (2.55, 13.00), (4.30, 12.48))
+    arrow(ax, (7.95, 13.00), (6.10, 12.48))
+    arrow(ax, (CX, 11.42), (CX, 11.00))
+    arrow(ax, (3.85, 9.85), (2.55, 9.15), "yes", dx=-0.30)
+    arrow(ax, (6.55, 9.85), (7.95, 9.15), "no (startup)", dx=0.30)
+    arrow(ax, (2.55, 7.75), (4.30, 7.25))
+    arrow(ax, (7.95, 7.75), (6.10, 7.25))
+    arrow(ax, (CX, 6.45), (CX, 6.13))
+    arrow(ax, (7.10, 5.45), (8.25, 5.45), "yes", dy=0.26, ha="center")
+    arrow(ax, (CX, 4.77), (CX, 4.48), "no", dx=0.14)
+    arrow(ax, (CX, 3.62), (CX, 3.38))
+    arrow(ax, (7.85, 2.65), (8.25, 2.65), "yes", dy=0.28, ha="center")
+    arrow(ax, (CX, 1.92), (CX, 1.38), "no", dx=0.14)
+    line(ax, [(10.05, 2.12), (10.05, 1.70)])
+    arrow(ax, (10.05, 1.70), (9.70, 1.38))
+    line(ax, [(11.85, 5.45), (12.30, 5.45), (12.30, 0.85)])
+    arrow(ax, (12.30, 0.85), (10.15, 0.85))
+    line(ax, [(0.45, 0.85), (0.45, 19.15)], color="#777777", style=(0, (4, 3)), lw=1.0)
+    line(ax, [(0.30, 0.85), (0.45, 0.85)], color="#777777", style=(0, (4, 3)), lw=1.0)
+    arrow(ax, (0.45, 19.15), (0.88, 19.15), style=(0, (4, 3)), color="#777777")
+    ax.text(0.22, 10.0, "loop to the next segment boundary", fontsize=F - 1.5,
+            rotation=90, va="center", color="#555555")
+    fig.tight_layout()
+    save(fig, "fig_flowchart_v22")
+
+
+# ------------------------------------------------------------- architecture
+def fig_architecture():
+    fig, ax = plt.subplots(figsize=(8.0, 11.0))
+    ax.set_xlim(0, 13.0)
+    ax.set_ylim(0, 19.0)
+    ax.axis("off")
+
+    def lane(y0, y1, title):
+        ax.add_patch(FancyBboxPatch((0.95, y0), 11.85, y1 - y0,
+                     boxstyle="round,pad=0.10", facecolor="#f8f8f8",
+                     edgecolor="#bbbbbb", linewidth=1.0))
+        ax.text(0.55, (y0 + y1) / 2, title, fontsize=F, fontweight="bold",
+                color="#333333", rotation=90, ha="center", va="center")
+
+    lane(13.4, 18.5, "TRAINING")
+    lane(7.9, 12.9, "SELECTION + FREEZE")
+    lane(0.3, 7.6, "RUNTIME (frozen)")
+    ax.text(1.35, 18.18, "train seeds {7, 42, 123, 999} + derived jitter seeds only",
+            fontsize=F - 1, color="#555555", ha="left")
+    ax.text(1.35, 12.58, "validation seeds {5, 19, 31, 53} only",
+            fontsize=F - 1, color="#555555", ha="left")
+    ax.text(1.35, 7.28, "one frozen evaluation, held-out seeds {8, 29, 47, 61}",
+            fontsize=F - 1, color="#555555", ha="left")
+
+    box(ax, 3.65, 16.90, 5.3, 1.55, "640 domain-randomized\ntraces (16 jittered\nrealizations per\nscenario and seed)", fs=F - 0.5)
+    box(ax, 9.65, 16.90, 5.3, 1.55, "true-future lookahead\nteacher (receding\nhorizon, scorer-\naligned labels)", fs=F - 0.5)
+    box(ax, 3.65, 14.55, 5.3, 1.10, "111,360 labeled\ndecisions", fs=F - 0.5)
+    box(ax, 9.65, 14.55, 5.3, 1.35, "2-layer LSTM, hidden 256,\nattention; heads: actor (8),\nstall-risk (8), predictor (9:\nq10 / q20 / q30); x 5 seeds", fs=F - 1)
+    arrow(ax, (6.35, 16.90), (6.95, 16.90))
+    arrow(ax, (8.40, 15.92), (4.90, 15.16))
+    arrow(ax, (6.35, 14.55), (6.95, 14.55))
+
+    box(ax, 6.5, 11.20, 10.6, 1.65, "per-seed validation selection of EVERY decision hyperparameter:\nepoch, veto (self-selected OFF), up-cap, delta;\ndeployed seed chosen on widened validation (123 over the ensemble)", fs=F - 0.5)
+    box(ax, 3.65, 8.95, 5.3, 1.10, "frozen checkpoint (every\ndecision in the manifest)", fs=F - 0.5)
+    box(ax, 9.65, 8.95, 5.3, 1.10, "ONNX export gated on\nnumerical parity (~1e-6)", fs=F - 0.5)
+    line(ax, [(9.65, 13.60), (9.65, 13.15), (6.5, 13.15)])
+    arrow(ax, (6.5, 13.15), (6.5, 12.32), "five trained seed checkpoints", dx=0.22, dy=0.30)
+    arrow(ax, (4.60, 10.12), (3.65, 9.78))
+    arrow(ax, (6.35, 8.95), (6.95, 8.95))
+
+    box(ax, 3.65, 5.95, 5.3, 1.25, "telemetry window\n(10 steps x 32\ncross-layer features)", fs=F - 0.5)
+    box(ax, 9.65, 5.95, 5.3, 1.25, "quantile head q_raw\nat tau = delta", fs=F - 0.5)
+    box(ax, 3.65, 3.85, 5.3, 1.25, "online split-conformal\ncorrection\nbw_lcb = q_raw - Q", fs=F - 0.5)
+    box(ax, 9.65, 3.85, 5.3, 1.25, "buffer-reachability\ncertificate\n(phase-aware)", fs=F - 0.5)
+    box(ax, 6.5, 1.45, 6.6, 1.05, "in-set selector: argmax over the certified\nset; smoothness up-cap; fetch rung", fs=F - 0.5)
+    arrow(ax, (6.35, 5.95), (6.95, 5.95))
+    arrow(ax, (7.90, 5.06), (4.70, 4.78))
+    arrow(ax, (6.35, 3.85), (6.95, 3.85))
+    arrow(ax, (9.00, 2.96), (7.60, 2.26))
+    line(ax, [(9.65, 8.14), (9.65, 7.75), (11.95, 7.75), (11.95, 7.00)])
+    arrow(ax, (11.95, 7.00), (11.30, 6.62), "served model", dx=-0.25, dy=0.45)
+    fig.tight_layout()
+    save(fig, "fig_architecture_v22")
+
+
+# ----------------------------------------------------------------- mu sweep
+def fig_mu_sweep():
+    r = json.load(open(os.path.join(ROOT, "abr_v2/artifacts/v22_s123/robustness_mu.json")))
+    series = {
+        "pensieve": ("vs Pensieve (trained)", "#1f77b4", (0, (6, 3)), "o"),
+        "robustmpc": ("vs RobustMPC", "#d62728", (0, (3, 2, 1, 2)), "s"),
+        "ewma": ("vs EWMA", "#2ca02c", (0, (1, 2)), "^"),
+        "fcabr_safe": ("vs certificate-only", "#9467bd", (0, (5, 2, 1, 2, 1, 2)), "D"),
+    }
+    fig, ax = plt.subplots(figsize=(11.8, 6.6))
+    for base, (lab, col, dash, mark) in series.items():
+        pts = sorted(((c["mu"], c["mean_diff"]) for c in r["cells"]
+                      if c["baseline"] == base))
+        ax.plot([p[0] for p in pts], [p[1] for p in pts], label=lab,
+                color=col, linestyle=dash, marker=mark, markersize=11,
+                linewidth=3.2)
+    ax.axhline(0, color="black", linewidth=1.2)
+    ax.set_xticks(r["mu_grid"])
+    ax.set_xlabel("rebuffering weight mu", fontsize=20)
+    ax.set_ylabel("QoE difference vs baseline", fontsize=20)
+    ax.tick_params(labelsize=18)
+    ax.grid(True, linestyle=":", alpha=0.5)
+    ax.legend(fontsize=18, framealpha=1.0)
+    fig.tight_layout()
+    save(fig, "fig_mu_sweep")
+
+
+# ------------------------------------------------------------------- roster
+def fig_roster():
+    rep = json.load(open(os.path.join(EV, "report_final_v22.json")))
+    ses = json.load(open(os.path.join(EV, "sessions_v22.json")))
+    qoe = {s["name"]: s["qoe_mu16"] for s in rep["summaries"]}
+    rebuf = {a: sum(sum(x["rebuffer_s"]) for x in ses[a]) for a in ses}
+    assert abs(rebuf["fcabr_full"] - 117.0) < 0.5, rebuf["fcabr_full"]
+    order = ["fcabr_full", "pensieve", "robustmpc", "fcabr_safe", "ewma",
+             "comyco", "bola"]
+    labels = ["FC-ABR v2.2\n(deployed)", "Pensieve\n(trained)", "RobustMPC",
+              "certificate-\nonly", "EWMA", "Comyco-\nstyle IL", "BOLA"]
+    hatches = ["//", "..", "xx", "\\\\", "++", "oo", "--"]
+    colors = ["#2b6cb0", "#a0a0a0", "#c0c0c0", "#b0c4d8", "#d8d8d8",
+              "#c8b8b8", "#e8e8e8"]
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(13.6, 6.6))
+    x = range(len(order))
+    a1.bar(x, [qoe[a] for a in order], color=colors, edgecolor="black",
+           hatch=hatches, linewidth=1.2)
+    a1.axhline(0, color="black", linewidth=1.2)
+    a1.set_xticks(list(x))
+    a1.set_xticklabels(labels, fontsize=12.5, rotation=28, ha="right")
+    a1.set_ylim(-15.2, 6.2)
+    a1.set_ylabel("QoE at mu = 16 (n = 80)", fontsize=17)
+    a1.tick_params(axis="y", labelsize=15)
+    for i, a in enumerate(order):
+        v = qoe[a]
+        a1.text(i, v + (0.35 if v >= 0 else -1.25), f"{v:.2f}",
+                ha="center", fontsize=13, fontweight="bold")
+    a2.bar(x, [rebuf[a] for a in order], color=colors, edgecolor="black",
+           hatch=hatches, linewidth=1.2)
+    a2.set_yscale("log")
+    a2.set_ylim(80, 9000)
+    a2.set_xticks(list(x))
+    a2.set_xticklabels(labels, fontsize=12.5, rotation=28, ha="right")
+    a2.set_ylabel("total rebuffering, s (log scale)", fontsize=17)
+    a2.tick_params(axis="y", labelsize=15)
+    for i, a in enumerate(order):
+        a2.text(i, rebuf[a] * 1.15, f"{rebuf[a]:.0f}", ha="center",
+                fontsize=13, fontweight="bold")
+    fig.tight_layout()
+    save(fig, "fig_roster")
+
+
+# -------------------------------------------------------------- calibration
+def fig_calibration():
+    c = json.load(open(os.path.join(EV, "calibration_v22.json")))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(12.6, 6.0))
+    a1.plot([0, 1], [0, 1], linestyle=(0, (1, 2)), color="black",
+            linewidth=2.2, label="perfect calibration")
+    bins = [b for b in c["reliability"] if b["n"] > 0]
+    a1.plot([b["mean_pred"] for b in bins], [b["obs_freq"] for b in bins],
+            linestyle=(0, (6, 3)), marker="o", markersize=11, linewidth=3.0,
+            color="#d62728", label="stall-risk head (auxiliary, unused)")
+    a1.set_xlabel("predicted stall probability", fontsize=19)
+    a1.set_ylabel("observed stall frequency", fontsize=19)
+    a1.set_xlim(0, 1)
+    a1.set_ylim(0, 1)
+    a1.tick_params(labelsize=16)
+    a1.grid(True, linestyle=":", alpha=0.5)
+    a1.legend(fontsize=15, framealpha=1.0)
+    tgt, msr = c["lcb_coverage_target"], c["lcb_raw_head_coverage"]
+    a2.bar([0, 1], [tgt, msr], color=["white", "#dce7f2"],
+           edgecolor="black", hatch=["", "//"], linewidth=1.4)
+    a2.set_xticks([0, 1], ["target\n(1 - delta)", "measured\nhead coverage"],
+                  fontsize=16)
+    a2.set_ylim(0, 1.0)
+    a2.set_ylabel("P(measured throughput >= learned bound)", fontsize=17)
+    a2.tick_params(axis="y", labelsize=16)
+    for i, v in enumerate([tgt, msr]):
+        a2.text(i, v + 0.02, f"{v:.3f}", ha="center", fontsize=16,
+                fontweight="bold")
+    fig.tight_layout()
+    save(fig, "fig_calibration")
+
+
+if __name__ == "__main__":
+    fig_flowchart()
+    fig_architecture()
+    fig_mu_sweep()
+    fig_roster()
+    fig_calibration()
+    print("all figures regenerated at", DPI, "dpi + EPS masters")
