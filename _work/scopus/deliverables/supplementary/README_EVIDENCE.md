@@ -16,6 +16,7 @@ frozen, and no file was edited after its campaign wrote it.
 | Section 5.6 | five-seed replication and mean-trajectory significance | five_seed_matrix_summary.json, multiseed_heldout.json |
 | Section 5.4 | deployment selected on widened validation (seed 123 over ensemble) | deployment_decision.json, ensemble_selection.json |
 | Section 5.4 | pre-registered v2.2 protocol, committed before training | PREREGISTRATION_V22.md |
+| Section 4.4 | completed 40-pair realizability map (38 measured Delta values, 2 startup-gate failures disclosed) | delta_map_full40.json |
 | raw sessions | per-decision rungs and rebuffering for every session (re-scorable) | sessions_v22.json |
 | Figures 2, 3 | drawn programmatically by committed matplotlib scripts (no AI generation) | figure EPS files in this package |
 | Figures 1, 7 | unmodified Puppeteer screen captures of the running testbed | fig_player_screenshot.eps, fig_dashboard_telemetry (PNG in paper) |
