@@ -6,6 +6,7 @@ import { AdvancedPolicy } from "./advancedPolicy.js";
 import { MpcPolicy } from "./mpcPolicy.js";
 import { BolaPolicy } from "./bolaPolicy.js";
 import { BolaPolicy as BolaEnhancedPolicy } from "./bolaPolicy.enhanced.js";
+import { DpReplayPolicy } from "./dpReplay.js";
 import { PolicyController } from "./policyController.js";
 
 /*
@@ -159,6 +160,15 @@ class PolicyManager {
                             `/models/ablation_deploy/${type}/advanced_lstm.onnx`,
                             type
                         );
+
+                    break;
+
+                // Clairvoyant exact-DP schedule replay (realizability map,
+                // paper Sec. 4.4). DIAGNOSTIC ONLY — never in a paper roster.
+                case "dp_replay":
+
+                    this.policy =
+                        new DpReplayPolicy();
 
                     break;
 
