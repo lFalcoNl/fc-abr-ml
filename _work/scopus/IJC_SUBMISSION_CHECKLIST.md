@@ -50,6 +50,11 @@ adaptive bitrate streaming; quality of experience; conformal prediction; stall-f
 imitation learning; HTTP adaptive streaming; cloud video delivery; Pensieve; service-level objective;
 oracle regret
 
+## Supplementary evidence package (NEW, ready to upload alongside the manuscript)
+_work/scopus/deliverables/supplementary_fcabr.zip: 18 files, every headline number mapped to its
+frozen evidence JSON (README_EVIDENCE.md inside), all EPS figures, raw per-session data, and the
+pre-registration protocol. Strengthens reviewer trust without waiting for the on-acceptance deposit.
+
 ## Prepared by the assistant (done)
 EPS figure exports (fig_mu_sweep.eps, fig_roster.eps, fig_player_screenshot.eps in _work/scopus/figures/),
 PDF supplementary copies of both papers (deliverables/), .docx primary copies with embedded figures.
