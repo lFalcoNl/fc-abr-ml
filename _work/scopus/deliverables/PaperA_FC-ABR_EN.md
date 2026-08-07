@@ -634,7 +634,7 @@ the ceiling), and the three remaining stable-link cells are oracle-thin as state
 
 <!-- EVIDENCE: v2.2 7-controller roster + significance + Comyco isolation (+6.801 p<1e-4, bitrate 7.95, rebuf 2645s) - abr_v2/evidence/phase3_v21/report_final_v22.{txt,json}, sessions_v22.json; per-scenario matrix - five_seed_matrix analysis + session log; fair-Pensieve protocol + collapsed-run discipline - abr_v2/ROBUSTNESS.md axis 6, abr_v2/artifacts/pensieve_train2.log; Comyco training + convergence check (best-of-3 val -1.709; 12-round extension did not improve) - abr_v2/artifacts/comyco_train.log, comyco_ext.log -->
 
-![Figure 4. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence file report_final_v22.json.](../figures/fig_roster.png)
+![Figure 4. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence files report_final_v22.json and sessions_v22.json.](../figures/fig_roster.png)
 
 ### 5.6 Robustness battery and the ablation inversion
 

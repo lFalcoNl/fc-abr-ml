@@ -57,6 +57,14 @@ Legibility: Figures 2 and 3 were regenerated with print-aware geometry (canvas w
 large explicit font sizes; screenshots are embedded at full resolution. Line-style distinguishability
 never relies on color alone.
 
+Update 2026-08-08 (scaling without quality loss): all five programmatic figures were regenerated at
+600 dpi (4700 to 8100 px wide; 765 to 1267 effective ppi at the 6.2 in embed width), so they stay
+sharp under deep zoom in Word, and every figure also ships an EPS VECTOR master (the format the
+journal requests for production, infinitely scalable). The generator is committed at
+_work/scopus/figures/generators/gen_paper_figs.py and self-checks its numbers against the frozen
+evidence. Screenshots remain at capture-native resolution (a screenshot's definition is fixed at
+capture; both are embedded unscaled at full pixel density).
+
 ## 5. Language split + Scopus priority at IJC: DONE
 
 - English Scopus line (priority): the v3 Scopus-style twin follows the International Journal of
