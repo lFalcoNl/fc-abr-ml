@@ -66,8 +66,28 @@ def feature_contract_dict(
     }
 
 
-def write_feature_contract(path: str | Path, **cfgs: Any) -> Path:
-    """Write the serve contract JSON; return the path."""
+def write_feature_contract(
+    path: str | Path,
+    checkpoint_meta: dict[str, Any] | None = None,
+    **cfgs: Any,
+) -> Path:
+    """Write the serve contract JSON; return the path.
+
+    ``checkpoint_meta`` (the trained model's meta block) OVERRIDES the config defaults for the
+    safety parameters that validation selects per checkpoint (delta, max_up, stall veto). Without
+    this the contract advertises config defaults while the deployed policy runs the val-selected
+    values, which is precisely the train/serve skew the contract exists to prevent: the deployed
+    v2.2 checkpoint carries veto 0.95 and max_up 4 where the config defaults are 0.22 and 3.
+    """
+    payload = feature_contract_dict(**cfgs)
+    if checkpoint_meta:
+        selected = {k: checkpoint_meta[k] for k in ("delta", "max_up", "stall_veto_threshold")
+                    if k in checkpoint_meta}
+        payload["safety"].update(selected)
+        payload["safety"]["source"] = (
+            "delta/max_up/stall_veto_threshold taken from the checkpoint meta (validation-selected); "
+            "remaining fields from the run config"
+        )
     out = Path(path)
-    out.write_text(json.dumps(feature_contract_dict(**cfgs), indent=2))
+    out.write_text(json.dumps(payload, indent=2))
     return out
