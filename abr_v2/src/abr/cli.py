@@ -121,6 +121,8 @@ def cmd_train(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
 
 def cmd_export(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     """Export ONNX + serve contract, gated by the eager-vs-ONNX parity check."""
+    import torch
+
     from abr.export.contract import write_feature_contract
     from abr.export.onnx_export import assert_parity, export_onnx
     from abr.model.persistence import load_network
@@ -129,8 +131,11 @@ def cmd_export(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     net = load_network(art / "model.pt")
     onnx_path = export_onnx(net, art / "abr.onnx", cfg.features.window)
     diffs = assert_parity(net, onnx_path, cfg.features.window, tol=args.parity_tol)
-    write_feature_contract(art / "contract.json", feature=cfg.features, ladder=cfg.ladder,
-                           model=cfg.model, policy=cfg.policy)
+    # ship the VALIDATION-SELECTED safety parameters, not the config defaults (see write_feature_contract)
+    ckpt = torch.load(art / "model.pt", map_location="cpu", weights_only=False)
+    ckpt_meta = ckpt.get("meta") if isinstance(ckpt, dict) else None
+    write_feature_contract(art / "contract.json", checkpoint_meta=ckpt_meta, feature=cfg.features,
+                           ladder=cfg.ladder, model=cfg.model, policy=cfg.policy)
     info = {"onnx": str(onnx_path), "parity_max_diff": diffs, "parity_tol": args.parity_tol}
     _write_json(art / "manifest_export.json", _manifest(cfg, info))
     print(f"[export] onnx + contract written, parity OK {diffs} -> {art}")
