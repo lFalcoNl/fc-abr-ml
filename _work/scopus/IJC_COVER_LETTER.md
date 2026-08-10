@@ -9,25 +9,30 @@ Delivery of Streaming Services in Cloud Environments", for publication in the In
 Computing.
 
 The paper asks whether a learned adaptive-bitrate controller can carry a formal, online stall-freedom
-guarantee, and what that guarantee costs. Its contributions are: (i) FC-ABR, a controller that confines
-every bitrate decision to a certified-safe set computed by a buffer-reachability recursion over a
-conformalized lower confidence bound on throughput, with a proven lemma reducing stall-freedom to the
-bound's coverage; (ii) a complete-roster evaluation in a reproducible simulator in which the rebuilt
+guarantee, and what that guarantee costs. It makes five contributions. First, the FC-ABR mechanism: a
+controller that confines every bitrate decision to a certified-safe set computed by a
+buffer-reachability recursion over a conformalized lower confidence bound on throughput, with a proven
+lemma reducing stall-freedom to the bound's coverage and a horizon-wide stall-probability budget exposed
+as an operator service-level dial. Second, a pre-registered complete-roster evaluation in which the
 controller is statistically significantly best against six baselines after multiple-comparison
-correction, including a fairly trained Pensieve and a Comyco-style imitation learner, with the lowest
-rebuffering in the field; (iii) an achievability-ceiling analysis that credits the controller only with
-the share of the physically winnable gap it captures (60 to 98 percent of every baseline's gap, with 2.5
-to 3.0 times less clairvoyant-oracle regret than the strongest learned and classical baselines),
-together with a calibration audit of the safety bound (measured coverage 0.836 at the 0.80 target) that
-also reports an auxiliary risk head's failed reliability curve as a negative finding; and (iv) an honest
-sim-to-real characterization in a real Chromium and HLS.js player, where the certificate holds, the
-controller is the most stall-free of six, and the bitrate cost of the guarantee is quantified rather
-than hidden.
+correction, including a fairly trained Pensieve and a Comyco-style imitation learner, with the field's
+lowest rebuffering and replication across five training seeds. Third, an achievability-ceiling analysis
+that credits the controller only with the share of the physically winnable gap it captures (60 to 98
+percent of every baseline's gap, with 2.5 to 3.0 times less clairvoyant-oracle regret than the strongest
+learned and classical baselines) and bounds the residual losses as oracle-thin. Fourth, a calibration
+audit of the safety bound (measured coverage 0.836 at the 0.80 target) that also reports an auxiliary
+risk head's failed reliability curve as a negative finding. Fifth, a realizability instrument for the
+simulator-to-reality gap: certified dynamic-programming optima replayed tick-by-tick in a real Chromium
+and HLS.js player across the full evaluation grid, showing that simulator optima are transport-reachable
+on stable links and collapse progressively as disruption deepens, which prices the guarantee's real cost
+instead of hiding it.
 
 The manuscript is original, has not been published previously, and is not under consideration by any
-other journal. All numerical claims trace to frozen evidence files; the evaluation pipeline reproduces
-from a single command; and the complete artifact bundle is prepared for public deposit on acceptance.
-The author declares no conflict of interest.
+other journal. All numerical claims trace to frozen evidence files; a supplementary package accompanying
+this submission maps every headline number to the evidence file it comes from and includes the raw
+per-session records so any claim can be re-scored independently. The evaluation pipeline reproduces from
+a single command, and the complete artifact bundle is prepared for public deposit on acceptance. The
+author declares no conflict of interest.
 
 Sincerely,
 
