@@ -156,15 +156,22 @@ def fig_architecture():
     box(ax, 3.65, 14.55, 5.3, 1.10, "111,360 labeled\ndecisions", fs=F - 0.5)
     box(ax, 9.65, 14.55, 5.3, 1.35, "2-layer LSTM, hidden 256,\nattention; heads: actor (8),\nstall-risk (8), predictor (9:\nq10 / q20 / q30); x 5 seeds", fs=F - 1)
     arrow(ax, (6.35, 16.90), (6.95, 16.90))
-    arrow(ax, (8.40, 15.92), (4.90, 15.16))
+    # orthogonal routing: long diagonals crossed the lane borders and other boxes
+    line(ax, [(9.65, 16.12), (9.65, 15.75), (3.65, 15.75)])
+    arrow(ax, (3.65, 15.75), (3.65, 15.13))
     arrow(ax, (6.35, 14.55), (6.95, 14.55))
 
     box(ax, 6.5, 11.20, 10.6, 1.65, "per-seed validation selection of EVERY decision hyperparameter:\nepoch, veto (self-selected OFF), up-cap, delta;\ndeployed seed chosen on widened validation (123 over the ensemble)", fs=F - 0.5)
     box(ax, 3.65, 8.95, 5.3, 1.10, "frozen checkpoint (every\ndecision in the manifest)", fs=F - 0.5)
     box(ax, 9.65, 8.95, 5.3, 1.10, "ONNX export gated on\nnumerical parity (~1e-6)", fs=F - 0.5)
-    line(ax, [(9.65, 13.60), (9.65, 13.15), (6.5, 13.15)])
-    arrow(ax, (6.5, 13.15), (6.5, 12.32), "five trained seed checkpoints", dx=0.22, dy=0.30)
-    arrow(ax, (4.60, 10.12), (3.65, 9.78))
+    line(ax, [(9.65, 13.88), (9.65, 13.15), (6.5, 13.15)])
+    arrow(ax, (6.5, 13.15), (6.5, 12.05))
+    # in the empty gap BETWEEN the lanes (13.4 = training floor, 12.9 = selection ceiling) and left of
+    # the connector run at x >= 6.5, so it collides with neither a lane border nor the arrow
+    ax.text(1.35, 13.02, "five trained seed checkpoints", fontsize=F - 1, fontweight="bold",
+            color="#5a4500", ha="left", va="bottom")
+    line(ax, [(6.5, 10.35), (6.5, 9.85), (3.65, 9.85)])
+    arrow(ax, (3.65, 9.85), (3.65, 9.52))
     arrow(ax, (6.35, 8.95), (6.95, 8.95))
 
     box(ax, 3.65, 5.95, 5.3, 1.25, "telemetry window\n(10 steps x 32\ncross-layer features)", fs=F - 0.5)
@@ -173,9 +180,11 @@ def fig_architecture():
     box(ax, 9.65, 3.85, 5.3, 1.25, "buffer-reachability\ncertificate\n(phase-aware)", fs=F - 0.5)
     box(ax, 6.5, 1.45, 6.6, 1.05, "in-set selector: argmax over the certified\nset; smoothness up-cap; fetch rung", fs=F - 0.5)
     arrow(ax, (6.35, 5.95), (6.95, 5.95))
-    arrow(ax, (7.90, 5.06), (4.70, 4.78))
+    line(ax, [(9.65, 5.32), (9.65, 5.00), (3.65, 5.00)])   # orthogonal, was a lane-crossing diagonal
+    arrow(ax, (3.65, 5.00), (3.65, 4.48))
     arrow(ax, (6.35, 3.85), (6.95, 3.85))
-    arrow(ax, (9.00, 2.96), (7.60, 2.26))
+    line(ax, [(9.65, 3.22), (9.65, 2.60), (6.5, 2.60)])
+    arrow(ax, (6.5, 2.60), (6.5, 1.98))
     line(ax, [(9.65, 8.14), (9.65, 7.75), (11.95, 7.75), (11.95, 7.00)])
     arrow(ax, (11.95, 7.00), (11.30, 6.62), "served model", dx=-0.25, dy=0.45)
     fig.tight_layout()
@@ -261,14 +270,16 @@ def fig_calibration():
     bins = [b for b in c["reliability"] if b["n"] > 0]
     a1.plot([b["mean_pred"] for b in bins], [b["obs_freq"] for b in bins],
             linestyle=(0, (6, 3)), marker="o", markersize=11, linewidth=3.0,
-            color="#d62728", label="stall-risk head (auxiliary, unused)")
+            color="#d62728", label="stall-risk head (unused)")
     a1.set_xlabel("predicted stall probability", fontsize=19)
     a1.set_ylabel("observed stall frequency", fontsize=19)
     a1.set_xlim(0, 1)
     a1.set_ylim(0, 1)
     a1.tick_params(labelsize=16)
     a1.grid(True, linestyle=":", alpha=0.5)
-    a1.legend(fontsize=15, framealpha=1.0)
+    # the diagonal runs through the upper-left corner and the head curve hugs the bottom, so the only
+    # empty region is the lower-right triangle between them: anchor the legend there, not on the diagonal
+    a1.legend(fontsize=13, framealpha=1.0, loc="lower right", bbox_to_anchor=(0.995, 0.10))
     tgt, msr = c["lcb_coverage_target"], c["lcb_raw_head_coverage"]
     a2.bar([0, 1], [tgt, msr], color=["white", "#dce7f2"],
            edgecolor="black", hatch=["", "//"], linewidth=1.4)
