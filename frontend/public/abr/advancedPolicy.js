@@ -53,7 +53,7 @@ export class AdvancedPolicy extends BasePolicy {
            MUST match ml/normalization.json exactly (init() overwrites these
            from the deployed schema). buffer_s scale is 15 (unified buffer ceiling).
         */
-                this.featureScales = [
+        this.featureScales = [
             18000,
             15,  // buffer_s — unified buffer ceiling (was a stale 8 from the 8s era)
             1200,
@@ -111,7 +111,7 @@ export class AdvancedPolicy extends BasePolicy {
             10.0      // throughput_burst_ratio
         ];
 
-                this.featureNames = [
+        this.featureNames = [
             "throughput_kbps",
             "buffer_s",
             "rtt_ms",
@@ -355,7 +355,7 @@ export class AdvancedPolicy extends BasePolicy {
        INIT  (verbatim — schema validation is contract-critical)
     ===================================================== */
 
-        async init() {
+    async init() {
 
         const ok =
             await this.runtime.init();
@@ -410,7 +410,7 @@ export class AdvancedPolicy extends BasePolicy {
        FEATURE PIPELINE  (verbatim from trained contract)
     ===================================================== */
 
-        normalize(state) {
+    normalize(state) {
 
         const normalized =
             state.map((value, index) =>
@@ -430,7 +430,7 @@ export class AdvancedPolicy extends BasePolicy {
         );
     }
 
-        buildModelInput(windowStates) {
+    buildModelInput(windowStates) {
 
         const source =
             windowStates
@@ -470,7 +470,7 @@ export class AdvancedPolicy extends BasePolicy {
             });
     }
 
-        recordPublicationWindowState(values) {
+    recordPublicationWindowState(values) {
 
         /* =================================================================
            CANONICAL FEATURE CONSTRUCTION — bit-compatible with training.
@@ -867,7 +867,7 @@ export class AdvancedPolicy extends BasePolicy {
         return Math.sqrt(variance) / mean;
     }
 
-        confidenceForWindow(length) {
+    confidenceForWindow(length) {
 
         if (length >= this.WINDOW_SIZE) {
             return 1;
@@ -900,7 +900,7 @@ export class AdvancedPolicy extends BasePolicy {
        BITRATE HELPERS  (verbatim)
     ===================================================== */
 
-        findClosestBitrate(
+    findClosestBitrate(
         value,
         bitrates
     ) {
@@ -928,7 +928,7 @@ export class AdvancedPolicy extends BasePolicy {
         return best;
     }
 
-        applyCooldown(
+    applyCooldown(
         decision,
         currentBitrate,
         allowFastUpgrade = false
@@ -939,7 +939,7 @@ export class AdvancedPolicy extends BasePolicy {
 
         const previousTarget =
             this.lastDecision !== null &&
-            this.lastDecision !== undefined
+                this.lastDecision !== undefined
                 ? this.lastDecision
                 : currentBitrate;
 
@@ -1347,8 +1347,8 @@ export class AdvancedPolicy extends BasePolicy {
                 output && output.future ? output.future : null;
             const sr =
                 output &&
-                Array.isArray(output.stallRisk) &&
-                output.stallRisk.length === 8
+                    Array.isArray(output.stallRisk) &&
+                    output.stallRisk.length === 8
                     ? output.stallRisk
                     : null;
 
@@ -1382,10 +1382,10 @@ export class AdvancedPolicy extends BasePolicy {
                 const isSingleWindow = (this._maxWindowLen === 1);
                 const baseThreshold =
                     buffer < 1.5 ? 0.05 :
-                    buffer < 3.0 ? 0.12 :
-                    buffer < 5.0 ? 0.22 :
-                    isSingleWindow ? 0.22 :
-                                     0.32;
+                        buffer < 3.0 ? 0.12 :
+                            buffer < 5.0 ? 0.22 :
+                                isSingleWindow ? 0.22 :
+                                    0.32;
                 const threshold = baseThreshold * (1 - 0.6 * dropSig);
                 const feasTp = Math.max(120, Number(this.smoothTp) || 0);
                 const feasBuf = Math.max(0.1, Number(buffer) || 0);
@@ -2102,18 +2102,18 @@ export class AdvancedPolicy extends BasePolicy {
         // the ladder) the least, else the floor. On the 8-rung 144p->4K ladder
         // these map to 16000 / 10000 / 1500 (was 7435 / 3937 / 1390 on 4 rungs).
         const highRung = ladder[Math.max(0, ladder.length - 2)];
-        const midRung  = ladder[Math.max(0, Math.floor((ladder.length - 1) * 0.45))];
-        const reqTop  = 5.0 + 4.0 * precursorRisk;   // clean 5.0s -> risk 9.0s
+        const midRung = ladder[Math.max(0, Math.floor((ladder.length - 1) * 0.45))];
+        const reqTop = 5.0 + 4.0 * precursorRisk;   // clean 5.0s -> risk 9.0s
         const reqHigh = 3.0 + 2.5 * precursorRisk;   // clean 3.0s -> risk 5.5s
         const reqUpMid = 2.5 + 1.5 * precursorRisk;  // clean 2.5s -> 720p-zone rung
-        const reqMid  = 2.0 + 1.5 * precursorRisk;   // clean 2.0s -> risk 3.5s
+        const reqMid = 2.0 + 1.5 * precursorRisk;   // clean 2.0s -> risk 3.5s
         const upMidRung = ladder[Math.min(ladder.length - 1, Math.floor((ladder.length - 1) * 0.6))];
         const bufferReserveCap =
-            buffer >= reqTop  ? top :
-            buffer >= reqHigh ? highRung :
-            buffer >= reqUpMid ? upMidRung :
-            buffer >= reqMid  ? midRung :
-                                lowest;
+            buffer >= reqTop ? top :
+                buffer >= reqHigh ? highRung :
+                    buffer >= reqUpMid ? upMidRung :
+                        buffer >= reqMid ? midRung :
+                            lowest;
         decision = Math.min(decision, bufferReserveCap);
 
         /* PRECURSOR BUFFER-PRESERVE (2026-06-15, predictive-suite anticipation
@@ -2398,10 +2398,10 @@ export class AdvancedPolicy extends BasePolicy {
                 (decision >= lowMidRung || strict400) ? 0.8 : 1.1;
             const upFactor =
                 buffer < deepHoldThr ? 0.9 :
-                unproven ? (ambushMarginal ? 0.80 : (superMid ? 1.0 : 1.3)) :
-                windowBridged ? (superMid ? 1.0 : 1.5) :
-                                (superMid ? Math.min(unbridgedFactor, 1.0)
-                                          : unbridgedFactor);
+                    unproven ? (ambushMarginal ? 0.80 : (superMid ? 1.0 : 1.3)) :
+                        windowBridged ? (superMid ? 1.0 : 1.5) :
+                            (superMid ? Math.min(unbridgedFactor, 1.0)
+                                : unbridgedFactor);
             const sustainedCap = upFactor * Math.min(
                 effNow,
                 this._prevEffNow !== null ? this._prevEffNow : effNow
@@ -2604,7 +2604,7 @@ export class AdvancedPolicy extends BasePolicy {
             if (cleanRecovered || cleanTelemetryClimb) {
                 decision = Math.min(capCanHold, highRung);
             } else if (precursorRisk < 0.10 && congestionNow < 0.30 &&
-                       buffer >= reqHigh && capCanHold > decision && decision >= midRung) {
+                buffer >= reqHigh && capCanHold > decision && decision >= midRung) {
                 // (3) gentle clean-window utilization bump (home_evening): one rung.
                 let _nextUp = decision;
                 for (const b of ladder) { if (b > decision) { _nextUp = b; break; } }
@@ -2889,10 +2889,10 @@ export class AdvancedPolicy extends BasePolicy {
             const isSingleWindow = (this._maxWindowLen === 1);
             const baseThreshold =
                 ctx.buffer < 1.5 ? 0.05 :
-                ctx.buffer < 3.0 ? 0.12 :
-                ctx.buffer < 5.0 ? 0.22 :
-                isSingleWindow    ? 0.22 :
-                                    0.32;
+                    ctx.buffer < 3.0 ? 0.12 :
+                        ctx.buffer < 5.0 ? 0.22 :
+                            isSingleWindow ? 0.22 :
+                                0.32;
             // Tighten the stall veto when a cliff is foreshadowed so the model
             // steps down EARLY (during the precursor) instead of riding into the
             // drop — the reactive baselines cannot anticipate this. Clean links
