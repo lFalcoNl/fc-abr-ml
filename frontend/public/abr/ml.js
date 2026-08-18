@@ -7,6 +7,7 @@ import { MpcPolicy } from "./mpcPolicy.js";
 import { BolaPolicy } from "./bolaPolicy.js";
 import { BolaPolicy as BolaEnhancedPolicy } from "./bolaPolicy.enhanced.js";
 import { DpReplayPolicy } from "./dpReplay.js";
+import { FcabrV22Policy } from "./fcabrV22Policy.js";
 import { PolicyController } from "./policyController.js";
 
 /*
@@ -160,6 +161,14 @@ class PolicyManager {
                             `/models/ablation_deploy/${type}/advanced_lstm.onnx`,
                             type
                         );
+
+                    break;
+
+                // FC-ABR v2.2: the deployed learned certificate (paper Algorithm 1).
+                case "fcabr_v22":
+
+                    this.policy =
+                        new FcabrV22Policy();
 
                     break;
 

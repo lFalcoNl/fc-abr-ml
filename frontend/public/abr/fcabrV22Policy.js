@@ -229,4 +229,60 @@ export class FcabrV22Policy extends BasePolicy {
             return topSafe;
         }
     }
+
+    /**
+     * Player-facing interface: PolicyManager calls decide(metrics, bitrates) and expects kbps.
+     * Maps the browser telemetry record onto the RawTick fields of the trained feature schema
+     * (abr_v2/src/abr/features/schema.py) and returns a rendition the player actually offers.
+     */
+    async decide(metrics, bitrates) {
+        if (!this.contract || !bitrates || !bitrates.length) {
+            return bitrates && bitrates.length ? bitrates[0] : 0;
+        }
+        const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+        const tp = num(metrics.throughput);
+        const buffer = num(metrics.buffer_s);
+        const rtt = num(metrics.rtt_ms);
+        const lastBitrate = num(metrics.target_bitrate, num(metrics.bitrate));
+        const seg = this.contract.ladder.segment_duration_s;
+        // the player exposes no download-time field; use the same derivation as the
+        // first-generation controller so the feature keeps its trained meaning
+        const downloadTime = (seg * lastBitrate) / Math.max(tp, 120.0) + rtt / 1000.0;
+
+        const tick = {
+            throughput_kbps: tp,
+            buffer_s: buffer,
+            rtt_ms: rtt,
+            queue_delay_ms: num(metrics.queue_delay_ms, num(metrics.queue_delay)),
+            jitter_ms: num(metrics.jitter_ms, num(metrics.jitter)),
+            packet_loss: num(metrics.packet_loss),
+            cross_traffic: num(metrics.cross_traffic),
+            bitrate_kbps: lastBitrate,
+            download_time_s: downloadTime,
+            stall_events: num(metrics.total_stall_events),
+            stall_duration_s: num(metrics.total_stall_duration_s),
+            switch_count: num(metrics.switch_count),
+            time_since_switch_s: num(metrics.time_since_last_switch_s),
+            time_since_stall_s: num(metrics.time_since_last_stall_s)
+        };
+        const state = {
+            buffer_s: buffer,
+            rtt_ms: rtt,
+            throughput_kbps: tp,
+            // the player carries no classical conformal bound; the policy falls back to the
+            // manifest-prior form (throughput * (1 - delta)) exactly as neural.py does
+            lcb_kbps: 0,
+            playing: Boolean(metrics.startup_completed)
+        };
+
+        const idx = await this.decideIndex(tick, state);
+        const ladder = this.contract.ladder.bitrates_kbps;
+        const want = ladder[Math.max(0, Math.min(ladder.length - 1, idx))];
+        // the player's advertised ladder is authoritative: snap to the nearest offered rendition
+        let best = bitrates[0];
+        for (const b of bitrates) {
+            if (Math.abs(b - want) < Math.abs(best - want)) best = b;
+        }
+        return best;
+    }
 }
