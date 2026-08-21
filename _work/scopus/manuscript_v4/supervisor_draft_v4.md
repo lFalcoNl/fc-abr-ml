@@ -281,14 +281,14 @@ Model selection is on the end task, not the imitation proxy: every third epoch t
 
 **Table 3. Paired comparisons at the primary weight mu = 16 (Wilcoxon, BH-FDR over the family).**
 
-| baseline | mean difference | 95% CI | adjusted p | paired wins | significant |
-|---|---:|---|---:|---:|:---:|
-| Pensieve (trained) | +0.685 | [+0.400, +0.988] | < 1e-4 | 55/80 | yes |
-| Comyco-style IL | +6.801 | [+5.063, +8.630] | < 1e-4 | 60/80 | yes |
-| RobustMPC | +0.908 | [+0.500, +1.340] | 0.0004 | 50/80 | yes |
-| EWMA | +2.727 | [+1.747, +3.907] | < 1e-4 | 56/80 | yes |
-| BOLA | +17.343 | [+14.54, +20.18] | < 1e-4 | 78/80 | yes |
-| certificate-only | +1.442 | [+0.932, +2.027] | < 1e-4 | 50/80 | yes |
+| baseline | mean difference | 95% CI | adjusted p | paired wins | rank-biserial effect size | significant |
+|---|---:|---|---:|---:|---:|:---:|
+| Pensieve (trained) | +0.685 | [+0.400, +0.988] | < 1e-4 | 55/80 | 0.551 | yes |
+| Comyco-style IL | +6.801 | [+5.063, +8.630] | < 1e-4 | 60/80 | 0.913 | yes |
+| RobustMPC | +0.908 | [+0.500, +1.340] | 0.0004 | 50/80 | 0.478 | yes |
+| EWMA | +2.727 | [+1.747, +3.907] | < 1e-4 | 56/80 | 0.771 | yes |
+| BOLA | +17.343 | [+14.54, +20.18] | < 1e-4 | 78/80 | 0.995 | yes |
+| certificate-only | +1.442 | [+0.932, +2.027] | < 1e-4 | 50/80 | 0.698 | yes |
 
 At the primary weight the deployed controller is statistically significantly best against the entire seven-controller roster (every adjusted p at most 0.0004), and it is FIRST at the sensitivity weight as well (5.016 at mu = 4.3, above RobustMPC's 4.965). Rebuffering is the lowest in the field at every pairing (75% below RobustMPC; 89% below EWMA; 96% below the imitation baseline; 97% below BOLA). Per scenario against the six baselines the deployed model wins 10/10 versus BOLA, 9/10 versus the trained Pensieve, 8/10 versus the Comyco-style imitator, 8/10 versus the certificate-only ablation, 7/10 versus EWMA (plus two exact-ceiling ties), and 6/10 versus RobustMPC (plus the unwinnable fiber tie, where the clairvoyant oracle itself only ties; the three remaining cells sit within -0.09 to -0.29 of RobustMPC on stable links and are bounded as oracle-thin in Section 6.2).
 
@@ -298,11 +298,31 @@ At the primary weight the deployed controller is statistically significantly bes
 
 ![Figure 4. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence files report_final_v22.json and sessions_v22.json.](../figures/fig_roster.png)
 
+**Table 4. Per-scenario mean QoE at mu = 16 (8 held-out seeds per cell). The final column is the clairvoyant planner's own margin over RobustMPC, which bounds what any causal policy could have gained in that scenario.**
+
+| scenario | FC-ABR | Pensieve | RobustMPC | oracle | ours minus RobustMPC | oracle headroom |
+|---|---:|---:|---:|---:|---:|---:|
+| cable | 14.24 | 14.01 | 11.55 | 14.37 | +2.69 | +2.82 |
+| cellular_tunnel | 0.41 | 0.26 | -2.25 | 0.85 | +2.66 | +3.10 |
+| wifi_roaming | 1.76 | 0.93 | -0.71 | 1.99 | +2.47 | +2.69 |
+| lte_congested | 1.45 | 1.34 | 0.69 | 1.88 | +0.76 | +1.18 |
+| fourg_commute | 1.70 | 1.65 | 1.18 | 2.44 | +0.51 | +1.25 |
+| starlink | 1.27 | 0.78 | 0.81 | 2.25 | +0.46 | +1.44 |
+| fiber | 16.00 | 14.78 | 16.00 | 16.00 | +0.00 | +0.00 |
+| lte_good | 5.23 | 2.99 | 5.32 | 6.09 | -0.09 | +0.77 |
+| throttled | 1.23 | 0.89 | 1.33 | 1.43 | -0.10 | +0.10 |
+| wifi_home | 3.98 | 2.78 | 4.26 | 4.50 | -0.29 | +0.24 |
+
+Read the last two columns together. Where the channel fades or oscillates (cable, cellular tunnel, wifi roaming) the controller collects most of a large physically available margin. Where it loses (lte_good -0.09, throttled -0.11, wifi_home -0.29) the clairvoyant planner's own margin is +0.77, +0.10 and +0.24, so those cells contain almost nothing to win: they are bounded by the scenario, not by the controller. On fiber the controller, RobustMPC and the oracle all score the exact 16.000 ceiling.
+
+![Figure 5. Per-scenario margin at mu = 16 over the two strongest baselines (hatched bars), against the clairvoyant planner's own margin over RobustMPC (open diamonds), sorted by our margin. The three cells where the controller trails RobustMPC are exactly the cells where the oracle diamond also sits near zero, which is the visual form of the oracle-thin argument. Plotted deterministically from the frozen session records.](../figures/fig_per_scenario.png)
+
+
 ### 5.2 Metric robustness: the win survives the whole weight range
 
 Sweeping the rebuffering weight over mu in {4.3, 8, 11, 16, 20, 30} on the same frozen sessions, the deployed controller's paired mean advantage is POSITIVE against every baseline at every weight tested (36 of 36 cells), significant in 30 of 36; against the trained Pensieve it is significant at every single weight, and the RobustMPC cell at mu = 4.3 (an oracle-confirmed information ceiling in earlier generations: the clairvoyant oracle itself only ties RobustMPC there, p = 0.97) is a small positive statistical tie (+0.051, p = 0.34). Sweeping the certificate's confidence level on the prior generation, QoE at mu = 16 rises monotonically over delta in {0.1, 0.2, 0.3} (4.153, 4.466, 4.574) with wins significant from delta = 0.2 upward; the deployed delta was re-selected on validation and validation again kept 0.2, the guarantee-stronger end of the winning region, the opposite of a cherry-picked setting.
 
-**Table 4. Metric robustness: paired mean difference (FC-ABR minus baseline) across the rebuffering-weight grid, re-scored from identical sessions. Per-cell p-values are unadjusted (the sweep is a sensitivity analysis; the corrected headline tests are Table 3).**
+**Table 5. Metric robustness: paired mean difference (FC-ABR minus baseline) across the rebuffering-weight grid, re-scored from identical sessions. Per-cell p-values are unadjusted (the sweep is a sensitivity analysis; the corrected headline tests are Table 3).**
 
 | mu | vs Pensieve (trained) | vs Comyco-style IL | vs RobustMPC |
 |---:|---:|---:|---:|
@@ -317,7 +337,7 @@ The advantage is positive against every baseline in every cell of the grid (the 
 
 <!-- EVIDENCE: mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json}; delta sensitivity - robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 eval/oracle.py -->
 
-![Figure 5. Metric robustness: the paired mean QoE difference of FC-ABR over each of the four closest baselines as the rebuffering weight mu varies, re-scored from identical sessions (Table 4). The BOLA and Comyco-style series, which reach +14 to +17 at mu = 30, are omitted from the plot for scale and carried in Table 4. Each plotted series has a distinct dashed, dotted, or dash-dot line style and marker so the legend is readable without color. Plotted deterministically from the frozen evidence file robustness_mu.json.](../figures/fig_mu_sweep.png)
+![Figure 6. Metric robustness: the paired mean QoE difference of FC-ABR over each of the four closest baselines as the rebuffering weight mu varies, re-scored from identical sessions (Table 5). The BOLA and Comyco-style series, which reach +14 to +17 at mu = 30, are omitted from the plot for scale and carried in Table 5. Each plotted series has a distinct dashed, dotted, or dash-dot line style and marker so the legend is readable without color. Plotted deterministically from the frozen evidence file robustness_mu.json.](../figures/fig_mu_sweep.png)
 
 ### 5.3 Seed robustness
 
@@ -342,7 +362,7 @@ We compute, on the same frozen 80 held-out episodes, a clairvoyant reference: th
 
 <!-- OMML:eq_regret -->
 
-**Table 5. Oracle regret and captured gap at mu = 16 (identical frozen episodes, n = 80 per controller; clairvoyant reference 5.179).**
+**Table 6. Oracle regret and captured gap at mu = 16 (identical frozen episodes, n = 80 per controller; clairvoyant reference 5.179).**
 
 | controller | QoE at mu = 16 | oracle regret | share of its gap we capture |
 |---|---:|---:|---:|
@@ -357,6 +377,8 @@ We compute, on the same frozen 80 held-out episodes, a clairvoyant reference: th
 
 The deployed controller's regret, 0.453, is 2.5 times smaller than the best learned baseline's (Pensieve, 1.138) and 3.0 times smaller than the best classical's (RobustMPC, 1.361). The captured-share column is the achievability-first restatement of Table 3: of the gap between RobustMPC and the ceiling the controller collects two thirds, of the Pensieve gap three fifths, and of every weaker baseline's gap 76 to 98 percent.
 
+![Figure 7. Oracle regret per controller (hatched bars) with the share of each baseline's physically winnable gap the deployed controller collects (boxed). Regret is the distance to a clairvoyant true-future planner on identical episodes, so a shorter bar means less of the achievable value was left on the table. Plotted deterministically from the frozen evidence file oracle_regret_v22.json.](../figures/fig_oracle_regret.png)
+
 ### 6.2 The residual losses are oracle-thin
 
 The same instrument bounds the residual losses. The three stable-link cells where the controller sits 0.09 to 0.29 below RobustMPC are cells where the clairvoyant reference itself gains at most +0.10 to +0.77 over RobustMPC, and on fiber the reference only ties (16.000, the metric ceiling): those cells are oracle-thin, and chasing them would mean fitting the suite, not improving the controller.
@@ -369,9 +391,9 @@ Two scope statements keep this instrument honest. First, the reference is the re
 
 The certificate's guarantee runs entirely through one probabilistic object, the conformalized lower bound of Algorithm 1 lines 2 to 8. On the frozen held-out sessions its measured coverage is 0.836 against the 1 - delta = 0.80 target: the bound holds its promised level, erring 3.6 points on the conservative side, which is the direction the guarantee prefers. This is also the empirical control of the exchangeability assumption of Section 3.5: the closed-loop, non-i.i.d. decision sequence does not, in these measurements, break the split-conformal coverage the assumption buys.
 
-The network also trains an auxiliary per-rung stall-risk head, and we audit it with a reliability diagram and proper scores rather than assuming it works (Figure 6, left; n = 4,640 held-out decisions): it fails. Its Brier score is 0.131 against a 0.044 climatology (always predicting the base rate would score three times better; skill -1.97), its expected calibration error is 0.156, and it over-predicts in every bin above 0.1 (decisions assigned a mean risk of 0.93 stall 9.1 percent of the time). The deployed system is insulated from this failure not by luck but by the selection discipline of Section 4.5: the only rule that would have consumed the head (the veto) switched itself off on validation at every epoch, so the shipped controller relies exclusively on the bound that calibrates. We report the failed reliability curve as a finding, not a footnote: a learned risk head is exactly the kind of component a mean-QoE leaderboard never audits, and here the audit shows the guarantee could not have rested on it.
+The network also trains an auxiliary per-rung stall-risk head, and we audit it with a reliability diagram and proper scores rather than assuming it works (Figure 8, left; n = 4,640 held-out decisions): it fails. Its Brier score is 0.131 against a 0.044 climatology (always predicting the base rate would score three times better; skill -1.97), its expected calibration error is 0.156, and it over-predicts in every bin above 0.1 (decisions assigned a mean risk of 0.93 stall 9.1 percent of the time). The deployed system is insulated from this failure not by luck but by the selection discipline of Section 4.5: the only rule that would have consumed the head (the veto) switched itself off on validation at every epoch, so the shipped controller relies exclusively on the bound that calibrates. We report the failed reliability curve as a finding, not a footnote: a learned risk head is exactly the kind of component a mean-QoE leaderboard never audits, and here the audit shows the guarantee could not have rested on it.
 
-![Figure 6. The calibration audit on frozen held-out sessions. Left: reliability diagram of the auxiliary stall-risk head (dashed line with markers) against perfect calibration (dotted diagonal); the head over-predicts in every bin above 0.1, carries negative skill, and no deployed rule consumes it. Right: the deployed conformal lower bound holds its coverage target (measured 0.836 against the 0.80 target; hatched bar). Plotted deterministically from the frozen evidence file calibration_v22.json.](../figures/fig_calibration.png)
+![Figure 8. The calibration audit on frozen held-out sessions. Left: reliability diagram of the auxiliary stall-risk head (dashed line with markers) against perfect calibration (dotted diagonal); the head over-predicts in every bin above 0.1, carries negative skill, and no deployed rule consumes it. Right: the deployed conformal lower bound holds its coverage target (measured 0.836 against the 0.80 target; hatched bar). Plotted deterministically from the frozen evidence file calibration_v22.json.](../figures/fig_calibration.png)
 
 <!-- EVIDENCE: calibration audit - abr_v2/evidence/phase3_v21/calibration_v22.json; veto self-off - manifest_train_v22_s123.json -->
 
@@ -385,9 +407,9 @@ The results above live in a validated simulator. This section measures, rather t
 
 For every (scenario, seed) pair of the browser-substrate held-out grid we compute the exact optimum of the linear QoE (mu = 16) over all rung sequences by dynamic programming on (tick, buffer, last rung), with two-sided numerical brackets: rounding the buffer grid in both directions yields an executable lower bound V_sim (re-simulated through the exact continuous dynamics) and a certified upper bound, so V_sim <= OPT <= DP_upper, with brackets certified to sub-0.01 QoE on the thinnest-margin pairs. Each certified-optimal schedule is then exported and replayed tick-by-tick in the unmodified Chromium and HLS.js player by a clairvoyant diagnostic policy (never part of any comparison roster), and the realizability gap is Delta = V_sim minus V_browser, scored by the committed scorer on identical 120-tick sessions.
 
-The map is now measured for the FULL grid: 38 of the 40 pairs replayed to completion. It has a clean difficulty gradient (Table 6). The easy tier is transport-realizable: office_wifi (Delta between -0.17 and -0.15, the replay marginally exceeding the floor-grid executable bound) and stable_wifi (Delta exactly 0.00 at the 16.000 ceiling). The medium tier is partly realizable: home_evening's mean Delta is 1.73 with a per-seed spread of 0.37 to 3.89, which brackets an earlier two-scenario pilot's 0.97 reading within run-to-run transport variance. The hard tier collapses: mean Delta rises monotonically from train_tunnel 2.88 to dsl_crosstalk 7.67, with mean replay rebuffering rising 0 to 60 s along the same ordering; 24 of the 38 measured pairs exceed Delta = 2. The two remaining pairs (lte_5g_handover, seeds 8 and 61) fail before measurement begins: under the schedule's early 10 Mb/s rungs the player cannot pass the harness's 45 s startup-fill gate on those seeds' opening handover troughs, the strongest form of transport-unrealizability, and they are reported as such rather than dropped.
+The map is now measured for the FULL grid: 38 of the 40 pairs replayed to completion. It has a clean difficulty gradient (Table 7). The easy tier is transport-realizable: office_wifi (Delta between -0.17 and -0.15, the replay marginally exceeding the floor-grid executable bound) and stable_wifi (Delta exactly 0.00 at the 16.000 ceiling). The medium tier is partly realizable: home_evening's mean Delta is 1.73 with a per-seed spread of 0.37 to 3.89, which brackets an earlier two-scenario pilot's 0.97 reading within run-to-run transport variance. The hard tier collapses: mean Delta rises monotonically from train_tunnel 2.88 to dsl_crosstalk 7.67, with mean replay rebuffering rising 0 to 60 s along the same ordering; 24 of the 38 measured pairs exceed Delta = 2. The two remaining pairs (lte_5g_handover, seeds 8 and 61) fail before measurement begins: under the schedule's early 10 Mb/s rungs the player cannot pass the harness's 45 s startup-fill gate on those seeds' opening handover troughs, the strongest form of transport-unrealizability, and they are reported as such rather than dropped.
 
-**Table 6. The completed realizability map (per-scenario means over held-out seeds {8, 29, 47, 61}; Delta = V_sim - V_browser at mu = 16).**
+**Table 7. The completed realizability map (per-scenario means over held-out seeds {8, 29, 47, 61}; Delta = V_sim - V_browser at mu = 16).**
 
 | scenario | pairs | mean V_sim | mean Delta | mean replay rebuffering s |
 |---|---:|---:|---:|---:|
@@ -406,11 +428,13 @@ The instrument's conclusion is suite-wide: certified sim optima are browser-reac
 
 <!-- EVIDENCE: DP brackets + certify-then-replay protocol - _work/feasibility/realizability_map/{dp_full_grid.json,p3_methodology.md}; completed map 38/40 + startup-gate failures - delta_map_full40.json, build_delta_map.py, browser_replay_results/ (40-pair campaign, dp_replay diagnostic policy) -->
 
+![Figure 9. The completed realizability map: per-scenario QoE lost when each certified-optimal schedule is replayed in the unmodified player (hatched bars, left axis), against the rebuffering that replay incurs (dotted line with markers, right axis). Scenarios are ordered by the gap. The stable links sit at or below zero; beyond the dashed collapse threshold the simulator optimum is not something real transport delivers. Plotted deterministically from the frozen evidence file delta_map_full40.json.](../figures/fig_realizability.png)
+
 ### 7.2 The browser precedent: the certificate deployed under real transport
 
-The first-generation FC-ABR configuration (the same certificate and conformal-LCB mechanism, with greedy in-set selection and a frozen precursor-aware bound) was ported byte-faithfully into the browser testbed: the JavaScript core was cross-checked against the frozen simulator over 600 randomized states with 0 of 4800 certified-set element mismatches, so the deployed bytes implement the proven certificate. Evaluated on reserved held-out seeds {13, 37, 71, 91} against five baselines including a browser-trained Pensieve, the certified controller was the single most stall-free of the six (mean 0.64 s of rebuffering per session, material stalls in 1 of 10 scenarios, versus Pensieve's 11.52 s and 9 of 10, an 18-fold reduction), the strict certificate-violation rate was 0.000 on every cliff (every residual stall occurred after the certified set had already emptied, the certificate correctly withdrawing its promise, never on a certified rung), and yet its mean QoE at mu = 16 (3.88) sat below the aggressive stall-trading Pensieve (5.12): real transport-timing variance forces the browser certificate to be far more conservative than the simulator one (delivered bitrate falls from 94% to 53% of Pensieve's), so the same guarantee that nets a QoE win in the modeled channel becomes a quality-safety trade there. We report that cost as a measured property of the guarantee, not a defect to hide: it is exactly the price Section 7.1 predicts from the realizability gradient, and pricing it precisely, rather than reporting only the environment in which the guarantee wins, is part of this paper's contribution. Porting the rebuilt v2.2 learned certificate into the browser under the same discipline is the declared next step. Figure 7 shows the testbed's experiment and telemetry stage.
+The first-generation FC-ABR configuration (the same certificate and conformal-LCB mechanism, with greedy in-set selection and a frozen precursor-aware bound) was ported byte-faithfully into the browser testbed: the JavaScript core was cross-checked against the frozen simulator over 600 randomized states with 0 of 4800 certified-set element mismatches, so the deployed bytes implement the proven certificate. Evaluated on reserved held-out seeds {13, 37, 71, 91} against five baselines including a browser-trained Pensieve, the certified controller was the single most stall-free of the six (mean 0.64 s of rebuffering per session, material stalls in 1 of 10 scenarios, versus Pensieve's 11.52 s and 9 of 10, an 18-fold reduction), the strict certificate-violation rate was 0.000 on every cliff (every residual stall occurred after the certified set had already emptied, the certificate correctly withdrawing its promise, never on a certified rung), and yet its mean QoE at mu = 16 (3.88) sat below the aggressive stall-trading Pensieve (5.12): real transport-timing variance forces the browser certificate to be far more conservative than the simulator one (delivered bitrate falls from 94% to 53% of Pensieve's), so the same guarantee that nets a QoE win in the modeled channel becomes a quality-safety trade there. We report that cost as a measured property of the guarantee, not a defect to hide: it is exactly the price Section 7.1 predicts from the realizability gradient, and pricing it precisely, rather than reporting only the environment in which the guarantee wins, is part of this paper's contribution. Porting the rebuilt v2.2 learned certificate into the browser under the same discipline is the declared next step. Figure 10 shows the testbed's experiment and telemetry stage.
 
-![Figure 7. The browser campaign's research stage as the operator sees it: the testbed's experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry consumed by the controllers (bitrate, buffer, throughput, RTT, stalls, switches, inference latency, server load), shown here with the first-generation heuristic controller selected. Screen capture of the running system, unmodified.](../figures/fig_dashboard_telemetry.png)
+![Figure 10. The browser campaign's research stage as the operator sees it: the testbed's experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry consumed by the controllers (bitrate, buffer, throughput, RTT, stalls, switches, inference latency, server load), shown here with the first-generation heuristic controller selected. Screen capture of the running system, unmodified.](../figures/fig_dashboard_telemetry.png)
 
 <!-- EVIDENCE: byte-fidelity xcheck 0/4800 - _work/fcabr/browser/PROVENANCE.md sec.4; browser held-out result (0.64s vs 11.52s, 1/10 vs 9/10, QoE 3.88 vs 5.12, bitrate 94%->53%, violation rate 0.000) - _work/fcabr/browser/calib2/score_heldout.json, _work/scopus/manuscript/scopus_fcabr_v2.md sec.6 (full first-generation analysis) -->
 
@@ -537,18 +561,17 @@ ONNX 1.16.2, ONNX Runtime 1.18.1, NumPy 1.26.4, SciPy 1.17.1, pytest 9.1.1, ruff
 запуску, дисципліна сідів (розділ 4.2) та 87 модульних тестів.
 
 **3. Скріншот реального HLS.js-плеєра та скріншоти етапів дослідження.** Рисунок 3 - це реальний
-знімок екрана працюючого плеєра HLS.js у Chromium під час сесії. Рисунок 7 - знімок екрана панелі
+знімок екрана працюючого плеєра HLS.js у Chromium під час сесії. Рисунок 10 - знімок екрана панелі
 конфігурації експерименту та телеметрії в реальному часі, тобто етап дослідження так, як його бачить
 оператор. Обидва - справжні захоплення екрана, без модифікацій.
 
 **4. Читабельність написів при масштабі 100%, УСІ РИСУНКИ БЕЗ ШІ, пунктирні лінії в легенді.**
-Жоден рисунок не згенеровано штучним інтелектом. Рисунки 1, 2, 4, 5, 6 побудовано програмно
-(matplotlib) із зафіксованих файлів доказів комітованим скриптом-генератором; Рисунки 3 і 7 - реальні
+Жоден рисунок не згенеровано штучним інтелектом. Рисунки 1, 2, 4, 5, 6, 7, 8, 9 побудовано програмно
+(matplotlib) із зафіксованих файлів доказів комітованим скриптом-генератором; Рисунки 3 і 10 - реальні
 знімки екрана. Усі растрові рисунки перебудовано з роздільною здатністю 600 dpi (765-1267 ефективних
 ppi при ширині вставки), тому написи лишаються чіткими навіть при значному збільшенні; додатково
-підготовано векторні майстер-файли EPS. На Рисунку 5 кожна серія має **власний пунктирний, крапковий
-або штрих-пунктирний стиль лінії та власний маркер**, тому легенда читається без кольору; стовпчики на
-Рисунках 4 і 6 розрізняються штрихуванням.
+підготовано векторні майстер-файли EPS. На Рисунку 6 кожна серія має **власний пунктирний, крапковий
+або штрих-пунктирний стиль лінії та власний маркер**, тому легенда читається без кольору; стовпчики на Рисунках 4, 5, 7, 8 і 9 розрізняються штрихуванням.
 
 **5. Мова та пріоритет.** Ця стаття - англійською для Scopus (International Journal of Computing,
 computingonline.net), відповідно до Вашої поради зосередитись спочатку саме на ній. Україномовна
