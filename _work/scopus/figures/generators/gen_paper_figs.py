@@ -302,3 +302,135 @@ if __name__ == "__main__":
     fig_roster()
     fig_calibration()
     print("all figures regenerated at", DPI, "dpi + EPS masters")
+
+
+# ------------------------------------------------- per-scenario + oracle headroom
+LADDER_KBPS = [200, 400, 800, 1500, 3000, 6000, 10000, 16000]
+
+
+def _session_qoe(rec, mu=16.0):
+    """Re-score one frozen session with the committed linear QoE (mu = 16)."""
+    q = [LADDER_KBPS[r] / 1000.0 for r in rec["rungs"]]
+    n = len(q)
+    reb = sum(rec["rebuffer_s"])
+    smooth = sum(abs(q[i] - q[i - 1]) for i in range(1, n)) / n
+    return sum(q) / n - mu * reb / n - smooth
+
+
+def _per_scenario():
+    import statistics
+    ses = json.load(open(os.path.join(EV, "sessions_v22.json")))
+    orc = json.load(open(os.path.join(EV, "oracle_sessions_v22.json")))
+    scen = sorted({r["scenario"] for r in ses["fcabr_full"]})
+    per = {a: {s: statistics.mean(_session_qoe(r) for r in ses[a] if r["scenario"] == s)
+               for s in scen} for a in ses}
+    per["oracle"] = {s: statistics.mean(_session_qoe(r) for r in orc if r["scenario"] == s)
+                     for s in scen}
+    # self-check against the frozen aggregate before anything is plotted
+    agg = statistics.mean(per["fcabr_full"][s] for s in scen)
+    assert abs(agg - 4.726) < 5e-4, f"per-scenario recomputation drifted: {agg}"
+    return scen, per
+
+
+def fig_per_scenario():
+    """Per-scenario margin over the two strongest baselines, against the oracle's own headroom."""
+    scen, per = _per_scenario()
+    order = sorted(scen, key=lambda s: per["fcabr_full"][s] - per["robustmpc"][s])
+    y = range(len(order))
+    d_mpc = [per["fcabr_full"][s] - per["robustmpc"][s] for s in order]
+    d_pen = [per["fcabr_full"][s] - per["pensieve"][s] for s in order]
+    o_mpc = [per["oracle"][s] - per["robustmpc"][s] for s in order]
+
+    fig, ax = plt.subplots(figsize=(12.4, 7.4))
+    h = 0.36
+    ax.barh([i + h / 2 for i in y], d_mpc, height=h, color="#2b6cb0", edgecolor="black",
+            hatch="//", linewidth=1.1, label="FC-ABR minus RobustMPC")
+    ax.barh([i - h / 2 for i in y], d_pen, height=h, color="#a0a0a0", edgecolor="black",
+            hatch="..", linewidth=1.1, label="FC-ABR minus Pensieve")
+    ax.plot(o_mpc, [i + h / 2 for i in y], linestyle="none", marker="D", markersize=10,
+            markerfacecolor="white", markeredgecolor="black", markeredgewidth=1.6,
+            label="oracle minus RobustMPC (headroom)")
+    ax.axvline(0, color="black", linewidth=1.3)
+    ax.set_yticks(list(y))
+    ax.set_yticklabels(order, fontsize=14)
+    ax.set_xlabel("QoE difference at mu = 16 (per scenario, 8 held-out seeds)", fontsize=17)
+    ax.tick_params(axis="x", labelsize=15)
+    ax.grid(True, axis="x", linestyle=":", alpha=0.5)
+    # bars span the full width on several rows, so the legend goes OUTSIDE the axes
+    ax.legend(fontsize=13, framealpha=1.0, loc="upper center",
+              bbox_to_anchor=(0.5, -0.11), ncol=3)
+    fig.tight_layout()
+    save(fig, "fig_per_scenario")
+
+
+def fig_oracle_regret():
+    """Oracle regret per controller, with the share of each gap the deployed policy captures."""
+    o = json.load(open(os.path.join(EV, "oracle_regret_v22.json")))
+    rows = [("FC-ABR v2.2\n(deployed)", o["per_algo"]["fcabr_full"]["regret"], None),
+            ("Pensieve\n(trained)", o["per_algo"]["pensieve"]["regret"],
+             o["per_algo"]["pensieve"]["captured_by_ours"]),
+            ("RobustMPC", o["per_algo"]["robustmpc"]["regret"],
+             o["per_algo"]["robustmpc"]["captured_by_ours"]),
+            ("certificate-\nonly", o["per_algo"]["fcabr_safe"]["regret"],
+             o["per_algo"]["fcabr_safe"]["captured_by_ours"]),
+            ("EWMA", o["per_algo"]["ewma"]["regret"], o["per_algo"]["ewma"]["captured_by_ours"])]
+    fig, ax = plt.subplots(figsize=(12.0, 6.4))
+    x = range(len(rows))
+    cols = ["#2b6cb0", "#a0a0a0", "#c0c0c0", "#b0c4d8", "#d8d8d8"]
+    hats = ["//", "..", "xx", "\\\\", "++"]
+    ax.bar(x, [r[1] for r in rows], color=cols, edgecolor="black", hatch=hats, linewidth=1.2)
+    for i, (_, reg, cap) in enumerate(rows):
+        ax.text(i, reg + 0.07, f"{reg:.3f}", ha="center", fontsize=14, fontweight="bold")
+        if cap is not None:
+            ax.text(i, reg / 2.0, f"we capture\n{cap * 100:.1f}%", ha="center", va="center",
+                    fontsize=13, fontweight="bold",
+                    bbox=dict(facecolor="white", edgecolor="black", boxstyle="round,pad=0.25"))
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([r[0] for r in rows], fontsize=13)
+    ax.set_ylabel("regret vs the clairvoyant planner\n(QoE at mu = 16)", fontsize=16)
+    ax.tick_params(axis="y", labelsize=14)
+    ax.set_ylim(0, max(r[1] for r in rows) * 1.22)
+    ax.grid(True, axis="y", linestyle=":", alpha=0.5)
+    fig.tight_layout()
+    save(fig, "fig_oracle_regret")
+
+
+def fig_realizability():
+    """The completed 40-pair map: simulator optimum vs what the real player delivers."""
+    import statistics
+    m = json.load(open(os.path.join(ROOT, "_work/feasibility/realizability_map/delta_map_full40.json")))
+    by = {}
+    for r in m["pairs"].values():
+        if "delta" in r:
+            by.setdefault(r["scenario"], []).append(r)
+    order = sorted(by, key=lambda s: statistics.mean(x["delta"] for x in by[s]))
+    d = [statistics.mean(x["delta"] for x in by[s]) for s in order]
+    stall = [statistics.mean(x["stall_s"] for x in by[s]) for s in order]
+    x = range(len(order))
+    fig, ax = plt.subplots(figsize=(12.6, 6.8))
+    ax.bar(x, d, color="#b0c4d8", edgecolor="black", hatch="//", linewidth=1.2,
+           label="realizability gap  Delta = V_sim - V_browser")
+    ax.axhline(0, color="black", linewidth=1.2)
+    ax.axhline(2.0, color="#7a2b2b", linestyle=(0, (6, 3)), linewidth=2.0,
+               label="Delta = 2 (collapse threshold)")
+    ax.set_xticks(list(x))
+    ax.set_xticklabels([s.replace("_", "\n") for s in order], fontsize=11.5)
+    ax.set_ylabel("QoE lost to real transport", fontsize=16)
+    ax.tick_params(axis="y", labelsize=14)
+    ax.grid(True, axis="y", linestyle=":", alpha=0.5)
+    ax2 = ax.twinx()
+    ax2.plot(list(x), stall, linestyle=(0, (1, 2)), marker="^", markersize=11, linewidth=2.6,
+             color="#2ca02c", label="mean replay rebuffering")
+    ax2.set_ylabel("mean replay rebuffering (s)", fontsize=16, color="#2ca02c")
+    ax2.tick_params(axis="y", labelsize=14, colors="#2ca02c")
+    h1, l1 = ax.get_legend_handles_labels()
+    h2, l2 = ax2.get_legend_handles_labels()
+    ax.legend(h1 + h2, l1 + l2, fontsize=13, framealpha=1.0, loc="upper left")
+    fig.tight_layout()
+    save(fig, "fig_realizability")
+
+
+if __name__ == "__main__":
+    fig_per_scenario()
+    fig_oracle_regret()
+    fig_realizability()
