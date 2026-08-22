@@ -168,6 +168,15 @@ EQ = {
         + rp(",   ") + r("C") + d(r("b")) + r("=")
         + frac(ssub(rp("QoE"), rp("ours")) + r("-") + ssub(rp("QoE"), r("b")),
                ssub(rp("QoE"), rp("oracle")) + r("-") + ssub(rp("QoE"), r("b"))),
+    "eq_proof":
+        ssub(rp("dl"), rp("real")) + d(r("r") + rp(", ") + r("n")) + r("=")
+        + frac(ssub(rp("size"), rp("bits")) + d(r("r") + rp(", ") + r("n")),
+               ssub(r("g"), r("n")))
+        + r("+") + ssub(rp("rtt"), rp("real")) + r("≤")
+        + frac(ssub(rp("size"), rp("bits")) + d(r("r") + rp(", ") + r("n")),
+               ssub(rp("bw"), rp("lcb")))
+        + r("+") + ssub(rp("rtt"), rp("ub")) + r("=")
+        + rp("dl") + d(r("r") + rp(", ") + r("n")),
     "eq_safeset":
         r("S") + r("=") + d(
             r("r") + r("∈") + rp("ladder") + rp(" : ")
