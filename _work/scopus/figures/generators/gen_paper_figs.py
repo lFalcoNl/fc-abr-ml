@@ -508,3 +508,41 @@ def fig_algorithm():
 
 if __name__ == "__main__":
     fig_algorithm()
+
+
+def fig_forest():
+    """Table 3 as a chart: paired mean difference with 95% CI per baseline."""
+    rep = json.load(open(os.path.join(EV, "report_final_v22.json")))
+    label = {"pensieve": "Pensieve (trained)", "robustmpc": "RobustMPC",
+             "fcabr_safe": "certificate-only", "ewma": "EWMA",
+             "comyco": "Comyco-style IL", "bola": "BOLA"}
+    rows = sorted((c for c in rep["comparisons_mu16"] if c["baseline"] in label),
+                  key=lambda c: c["mean_diff"])
+    y = list(range(len(rows)))
+    fig, ax = plt.subplots(figsize=(12.2, 6.2))
+    for i, c in enumerate(rows):
+        lo, hi, m = c["ci_low"], c["ci_high"], c["mean_diff"]
+        ax.plot([lo, hi], [i, i], color="black", linewidth=2.2, solid_capstyle="butt")
+        for xb in (lo, hi):                      # CI whisker caps
+            ax.plot([xb, xb], [i - 0.13, i + 0.13], color="black", linewidth=2.2)
+        ax.plot([m], [i], marker="D", markersize=13, markerfacecolor="#2b6cb0",
+                markeredgecolor="black", markeredgewidth=1.4, linestyle="none")
+        ax.text(hi * 1.06 if hi > 0 else 0.05, i + 0.30,
+                f"{m:+.3f}  [{lo:+.2f}, {hi:+.2f}]", fontsize=12, va="center")
+    ax.axvline(0, color="#7a2b2b", linestyle=(0, (6, 3)), linewidth=2.0)
+    ax.set_yticks(y)
+    ax.set_yticklabels([label[c["baseline"]] for c in rows], fontsize=14)
+    ax.set_xscale("symlog", linthresh=1.0)
+    ax.set_xlim(-0.2, 60)
+    ax.set_xticks([0, 0.5, 1, 2, 5, 10, 20])
+    ax.set_xticklabels(["0", "0.5", "1", "2", "5", "10", "20"], fontsize=13)
+    ax.set_xlabel("paired mean QoE difference, FC-ABR minus baseline (symlog axis)\n"
+                  "marker = mean, bar = 95% bootstrap confidence interval", fontsize=15)
+    ax.grid(True, axis="x", linestyle=":", alpha=0.5)
+    ax.set_ylim(-0.6, len(rows) - 0.15)
+    fig.tight_layout()
+    save(fig, "fig_forest")
+
+
+if __name__ == "__main__":
+    fig_forest()

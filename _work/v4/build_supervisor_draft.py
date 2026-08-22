@@ -81,6 +81,10 @@ def rp(text):
     return f'<m:r><m:rPr><m:sty m:val="p"/></m:rPr>{T(text)}</m:r>'
 
 
+
+def ssup(base, sup):
+    return f"<m:sSup><m:e>{base}</m:e><m:sup>{sup}</m:sup></m:sSup>"
+
 def ssub(base, sub):
     return f"<m:sSub><m:e>{base}</m:e><m:sub>{sub}</m:sub></m:sSub>"
 
@@ -164,6 +168,16 @@ EQ = {
         + rp(",   ") + r("C") + d(r("b")) + r("=")
         + frac(ssub(rp("QoE"), rp("ours")) + r("-") + ssub(rp("QoE"), r("b")),
                ssub(rp("QoE"), rp("oracle")) + r("-") + ssub(rp("QoE"), r("b"))),
+    "eq_safeset":
+        r("S") + r("=") + d(
+            r("r") + r("∈") + rp("ladder") + rp(" : ")
+            + rp("dl") + d(r("r") + rp(", ") + r("n")) + r("≤") + ssub(r("b"), r("n"))
+            + rp(" for all ") + r("n") + r("=") + r("0") + rp(", ") + r("…")
+            + rp(", ") + r("H-1"), beg="{", end="}"),
+    "eq_decision":
+        ssup(r("r"), r("∗")) + r("=") + rp("min")
+        + d(ssub(rp("arg max"), r("r∈S")) + ssub(r("z"), r("r")) + rp(",   ")
+            + ssub(r("r"), rp("prev")) + r("+") + ssub(rp("max"), rp("up"))),
 }
 
 # ---------------------------------------------------------------- md parsing
