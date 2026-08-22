@@ -502,8 +502,9 @@ def verify(path):
     if "feasibility-certified" not in text:
         problems.append("FC-ABR acronym never expanded")
     n_pending = text.count("[[PENDING")
-    if n_pending != 2:
-        problems.append(f"expected exactly 2 PENDING markers, found {n_pending}")
+    # 3 intentional placeholders: author block, acknowledgements, artifact DOI
+    if n_pending != 3:
+        problems.append(f"expected exactly 3 PENDING markers, found {n_pending}")
     if n_math != len(EQ):
         problems.append(f"oMath count {n_math} != {len(EQ)}")
     n_img = len(doc.inline_shapes)
