@@ -70,7 +70,7 @@ def line(ax, pts, color="#2b3a55", style="-", lw=1.3):
 # ---------------------------------------------------------------- flowchart
 def fig_flowchart():
     fig, ax = plt.subplots(figsize=(8.1, 11.8))
-    ax.set_xlim(0, 12.6)
+    ax.set_xlim(-1.5, 12.6)
     ax.set_ylim(0, 20.2)
     ax.axis("off")
     CX = 5.2
@@ -118,10 +118,10 @@ def fig_flowchart():
     arrow(ax, (10.05, 1.70), (9.70, 1.38))
     line(ax, [(11.85, 5.45), (12.30, 5.45), (12.30, 0.85)])
     arrow(ax, (12.30, 0.85), (10.15, 0.85))
-    line(ax, [(0.45, 0.85), (0.45, 19.15)], color="#777777", style=(0, (4, 3)), lw=1.0)
-    line(ax, [(0.30, 0.85), (0.45, 0.85)], color="#777777", style=(0, (4, 3)), lw=1.0)
-    arrow(ax, (0.45, 19.15), (0.88, 19.15), style=(0, (4, 3)), color="#777777")
-    ax.text(0.22, 10.0, "loop to the next segment boundary", fontsize=F - 1.5,
+    line(ax, [(-0.85, 0.85), (-0.85, 19.15)], color="#777777", style=(0, (4, 3)), lw=1.0)
+    line(ax, [(0.30, 0.85), (-0.85, 0.85)], color="#777777", style=(0, (4, 3)), lw=1.0)
+    arrow(ax, (-0.85, 19.15), (0.85, 19.15), style=(0, (4, 3)), color="#777777")
+    ax.text(-1.15, 10.0, "loop to the next segment boundary", fontsize=F - 1.5,
             rotation=90, va="center", color="#555555")
     fig.tight_layout()
     save(fig, "fig_flowchart_v22")
@@ -434,3 +434,77 @@ if __name__ == "__main__":
     fig_per_scenario()
     fig_oracle_regret()
     fig_realizability()
+
+
+# ------------------------------------------------- Algorithm 1 as a typeset float
+# A 29-line ASCII listing is not how a journal presents an algorithm. This renders the
+# same rule as an algorithm float: ruled header, aligned line numbers, indentation by
+# nesting depth, keywords in upper case (the CLRS convention), comments in italic grey.
+# Each line is ONE text object: no manual glyph-advance arithmetic, so nothing can collide.
+ALG = [
+    (0, "", "INPUT:  buffer b0, telemetry window x (10 x 32), per-rung sizes size(r, n),", ""),
+    (0, "", "             horizon H, confidence delta, up-cap max_up, phase flag playing,", ""),
+    (0, "", "             previous rung r_prev", ""),
+    (0, "", "OUTPUT: the ladder rung to fetch next", ""),
+    (0, "1", "(logits, risk, pred) <- LSTM(x)", "actor, stall-risk, predictor heads"),
+    (0, "2", "q_raw <- predictor quantile at tau = delta", ""),
+    (0, "3", "IF the residual window holds at least n_min samples THEN", ""),
+    (1, "4", "Q <- empirical (1 - delta) quantile of the raw residuals", ""),
+    (1, "5", "bw_lcb <- q_raw - Q", "learned bound, split-conformal"),
+    (0, "6", "ELSE", ""),
+    (1, "7", "bw_lcb <- classical harmonic-mean bound", "manifest prior at t = 0"),
+    (0, "8", "S <- { }", "the certified-safe set"),
+    (0, "9", "FOR EACH rung r in the ladder DO", ""),
+    (1, "10", "b <- b0;   ok <- true", ""),
+    (1, "11", "FOR n = 0 .. H - 1 DO", ""),
+    (2, "12", "dl <- size(r, n) / bw_lcb + rtt_ub", ""),
+    (2, "13", "IF playing THEN", ""),
+    (3, "14", "IF dl > b THEN ok <- false;  BREAK", "safety not provable"),
+    (3, "15", "b <- min(b_max, max(0, b - dl) + seg)", "drain dynamics"),
+    (2, "16", "ELSE", ""),
+    (3, "17", "b <- min(b_max, b + seg)", "startup fill: no drain, no stall"),
+    (1, "18", "IF ok THEN S <- S + { r }", ""),
+    (0, "19", "IF S = { } THEN RETURN rung 0", "certificate withdraws its promise"),
+    (0, "20", "r* <- ARGMAX over S of logits", "selection confined to the set"),
+    (0, "21", "IF playing AND r* > r_prev + max_up THEN", ""),
+    (1, "22", "r* <- r_prev + max_up", "smoothness cap, exempt at startup"),
+    (0, "23", "RETURN r*", ""),
+    (0, "24", "AFTER the download: append (q_raw - realized throughput)", ""),
+    (1, "25", "to the residual window", "feeds line 4 at the next decision"),
+]
+
+
+def fig_algorithm():
+    """Algorithm 1 drawn as a journal-style algorithm float."""
+    n = len(ALG)
+    fig, ax = plt.subplots(figsize=(9.6, 0.315 * n + 1.1))
+    ax.set_xlim(0, 10.0)
+    ax.set_ylim(0, n + 2.6)
+    ax.axis("off")
+    top = n + 2.0
+
+    ax.plot([0.10, 9.90], [top + 0.42, top + 0.42], color="black", linewidth=2.4)
+    ax.text(0.28, top - 0.10, "Algorithm 1", fontsize=13, fontweight="bold",
+            family="serif", va="center")
+    ax.text(2.15, top - 0.10, "FC-ABR v2.2 per-segment decision", fontsize=13,
+            family="serif", va="center")
+    ax.plot([0.10, 9.90], [top - 0.58, top - 0.58], color="black", linewidth=1.2)
+
+    y = top - 1.25
+    for indent, num, code, comment in ALG:
+        if num:
+            ax.text(0.60, y, num, fontsize=10, family="serif", ha="right",
+                    va="center", color="#555555")
+        ax.text(0.80 + 0.46 * indent, y, code, fontsize=10.5, family="serif",
+                va="center")
+        if comment:
+            ax.text(9.84, y, f"// {comment}", fontsize=9.2, family="serif",
+                    style="italic", color="#6a6a6a", ha="right", va="center")
+        y -= 1.0
+    ax.plot([0.10, 9.90], [y + 0.58, y + 0.58], color="black", linewidth=2.4)
+    fig.tight_layout()
+    save(fig, "fig_algorithm")
+
+
+if __name__ == "__main__":
+    fig_algorithm()
