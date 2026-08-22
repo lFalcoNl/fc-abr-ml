@@ -68,61 +68,105 @@ def line(ax, pts, color="#2b3a55", style="-", lw=1.3):
 
 
 # ---------------------------------------------------------------- flowchart
-def fig_flowchart():
-    fig, ax = plt.subplots(figsize=(8.1, 11.8))
-    ax.set_xlim(-1.5, 12.6)
-    ax.set_ylim(0, 20.2)
-    ax.axis("off")
-    CX = 5.2
-    box(ax, CX, 19.15, 8.6, 1.00,
-        "Segment boundary\ntelemetry window x (10 x 32), buffer b0, phase flag playing",
-        fc="#dde8dd", bold=True)
-    box(ax, CX, 17.50, 9.2, 1.15,
-        "LSTM forward pass\nactor logits (8 rungs) | stall-risk head (computed,\nunused by any deployed rule) | quantile q_raw at tau = delta")
-    diamond(ax, CX, 15.55, 5.8, 1.70, "online residual window\nhas >= n_min samples?")
-    box(ax, 2.55, 13.70, 4.5, 1.40, "bw_lcb = q_raw - Q\nQ = (1 - delta) quantile\nof raw residuals\n(split-conformal)", fs=F - 0.5)
-    box(ax, 7.95, 13.70, 4.4, 1.40, "bw_lcb = classical\nharmonic-mean bound\n(manifest prior at t = 0)", fs=F - 0.5)
-    box(ax, CX, 11.95, 9.4, 1.05,
-        "for each rung r: roll the worst-case buffer over horizon H\ndl(r, n) = size_bits(r, n) / bw_lcb + rtt_ub")
-    diamond(ax, CX, 10.25, 4.6, 1.50, "playing phase?")
-    box(ax, 2.55, 8.45, 4.5, 1.40, "certify r iff\ndl(r, n) <= b_n for all n\n(drain dynamics, Sec. 3.1)", fs=F - 0.5)
-    box(ax, 7.95, 8.45, 4.4, 1.40, "startup fill: drain-free,\nno stall possible\n(buffer only rises)", fs=F - 0.5)
-    box(ax, CX, 6.85, 5.4, 0.80, "certified-safe set S", bold=True)
-    diamond(ax, CX, 5.45, 3.8, 1.35, "S empty?")
-    box(ax, 10.05, 5.45, 3.6, 1.25, "fetch rung 0\n(certificate\nwithdraws its promise)", fs=F - 0.5, fc="#f7e3e3", ec="#7a2b2b")
-    box(ax, CX, 4.05, 6.9, 0.85, "r* = argmax over S of actor logits\n(selection confined to the certified set)", fs=F - 0.5)
-    diamond(ax, CX, 2.65, 5.3, 1.45, "playing and\nr* > r_prev + max_up?")
-    box(ax, 10.05, 2.65, 3.6, 1.05, "r* = r_prev + max_up\n(smoothness cap)", fs=F - 0.5)
-    box(ax, CX, 0.85, 9.8, 1.05,
-        "fetch rung r*; after the download, append\n(q_raw - realized throughput) to the online residual window",
-        fc="#dde8dd", bold=True)
+# Vertical placement is COMPUTED, not hand-tuned: FancyBboxPatch inflates every box by
+# BOXPAD beyond its nominal height, which hand-set coordinates kept ignoring and which
+# produced touching boxes. Each row declares its height; the engine stacks rows top-down
+# with a guaranteed clearance and asserts the result before drawing.
+BOXPAD = 0.26
+CLEAR = 0.55          # minimum white space between the drawn extents of adjacent rows
 
-    arrow(ax, (CX, 18.65), (CX, 18.08))
-    arrow(ax, (CX, 16.92), (CX, 16.40))
-    arrow(ax, (3.75, 15.10), (2.55, 14.40), "yes", dx=-0.30)
-    arrow(ax, (6.65, 15.10), (7.95, 14.40), "no", dx=0.30)
-    arrow(ax, (2.55, 13.00), (4.30, 12.48))
-    arrow(ax, (7.95, 13.00), (6.10, 12.48))
-    arrow(ax, (CX, 11.42), (CX, 11.00))
-    arrow(ax, (3.85, 9.85), (2.55, 9.15), "yes", dx=-0.30)
-    arrow(ax, (6.55, 9.85), (7.95, 9.15), "no (startup)", dx=0.30)
-    arrow(ax, (2.55, 7.75), (4.30, 7.25))
-    arrow(ax, (7.95, 7.75), (6.10, 7.25))
-    arrow(ax, (CX, 6.45), (CX, 6.13))
-    arrow(ax, (7.10, 5.45), (8.25, 5.45), "yes", dy=0.26, ha="center")
-    arrow(ax, (CX, 4.77), (CX, 4.48), "no", dx=0.14)
-    arrow(ax, (CX, 3.62), (CX, 3.38))
-    arrow(ax, (7.85, 2.65), (8.25, 2.65), "yes", dy=0.28, ha="center")
-    arrow(ax, (CX, 1.92), (CX, 1.38), "no", dx=0.14)
-    line(ax, [(10.05, 2.12), (10.05, 1.70)])
-    arrow(ax, (10.05, 1.70), (9.70, 1.38))
-    line(ax, [(11.85, 5.45), (12.30, 5.45), (12.30, 0.85)])
-    arrow(ax, (12.30, 0.85), (10.15, 0.85))
-    line(ax, [(-0.85, 0.85), (-0.85, 19.15)], color="#777777", style=(0, (4, 3)), lw=1.0)
-    line(ax, [(0.30, 0.85), (-0.85, 0.85)], color="#777777", style=(0, (4, 3)), lw=1.0)
-    arrow(ax, (-0.85, 19.15), (0.85, 19.15), style=(0, (4, 3)), color="#777777")
-    ax.text(-1.15, 10.0, "loop to the next segment boundary", fontsize=F - 1.5,
-            rotation=90, va="center", color="#555555")
+
+def _half(kind, h):
+    return h / 2 + BOXPAD if kind in ("box", "split") else h / 2
+
+
+def _layout(rows, top):
+    """rows: list of (kind, height, ...). Returns the centre y of each row."""
+    ys, cursor = [], top
+    for kind, h, *_ in rows:
+        c = cursor - _half(kind, h)
+        ys.append(c)
+        cursor = c - _half(kind, h) - CLEAR
+    for i in range(1, len(rows)):
+        lo_prev = ys[i - 1] - _half(rows[i - 1][0], rows[i - 1][1])
+        hi_cur = ys[i] + _half(rows[i][0], rows[i][1])
+        assert lo_prev - hi_cur >= CLEAR - 1e-9, f"row {i} clearance {lo_prev - hi_cur:.3f}"
+    return ys
+
+
+def fig_flowchart():
+    CX, LX, RX = 5.2, 2.55, 7.95          # centre, left branch, right branch
+    SIDE = 10.35                           # the two escape boxes on the right
+    G = "#dde8dd"
+    rows = [
+        ("box", 1.00, "Segment boundary\ntelemetry window x (10 x 32), buffer b0, phase flag playing", 8.6, G, True),
+        ("box", 1.15, "LSTM forward pass\nactor logits (8 rungs) | stall-risk head (computed,\nunused by any deployed rule) | quantile q_raw at tau = delta", 9.2, None, False),
+        ("dia", 1.70, "online residual window\nhas >= n_min samples?", 5.8, None, False),
+        ("split", 1.40, ("bw_lcb = q_raw - Q\nQ = (1 - delta) quantile\nof raw residuals\n(split-conformal)",
+                         "bw_lcb = classical\nharmonic-mean bound\n(manifest prior at t = 0)"), 4.5, None, False),
+        ("box", 1.05, "for each rung r: roll the worst-case buffer over horizon H\ndl(r, n) = size_bits(r, n) / bw_lcb + rtt_ub", 9.4, None, False),
+        ("dia", 1.50, "playing phase?", 4.6, None, False),
+        ("split", 1.40, ("certify r iff\ndl(r, n) <= b_n for all n\n(drain dynamics, Sec. 3.1)",
+                         "startup fill: drain-free,\nno stall possible\n(buffer only rises)"), 4.5, None, False),
+        ("box", 0.80, "certified-safe set S", 5.4, None, True),
+        ("dia", 1.35, "S empty?", 3.8, None, False),
+        ("box", 0.85, "r* = argmax over S of actor logits\n(selection confined to the certified set)", 6.9, None, False),
+        ("dia", 1.45, "playing and\nr* > r_prev + max_up?", 5.3, None, False),
+        ("box", 1.05, "fetch rung r*; after the download, append\n(q_raw - realized throughput) to the online residual window", 9.8, G, True),
+    ]
+    ys = _layout(rows, top=24.2)
+    height = 24.2 - (ys[-1] - _half(rows[-1][0], rows[-1][1])) + 1.0
+
+    fig, ax = plt.subplots(figsize=(8.6, 0.52 * height))
+    ax.set_xlim(-1.6, 13.4)
+    ax.set_ylim(ys[-1] - 1.4, 25.0)
+    ax.axis("off")
+
+    for (kind, h, text, w, fc, bold), y in zip(rows, ys):
+        if kind == "box":
+            box(ax, CX, y, w, h, text, fc=fc or "#eef2f7", bold=bold)
+        elif kind == "dia":
+            diamond(ax, CX, y, w, h, text)
+        else:
+            box(ax, LX, y, w, h, text[0], fs=F - 0.5)
+            box(ax, RX, y, w, h, text[1], fs=F - 0.5)
+
+    def bot(i):
+        return ys[i] - _half(rows[i][0], rows[i][1])
+
+    def top_(i):
+        return ys[i] + _half(rows[i][0], rows[i][1])
+
+    # straight-through arrows
+    for a, b in [(0, 1), (1, 2), (4, 5), (7, 8)]:
+        arrow(ax, (CX, bot(a)), (CX, top_(b)))
+    # diamond -> two branches, and branches -> merge row
+    for dia, spl, nxt, lab_l, lab_r in [(2, 3, 4, "yes", "no"), (5, 6, 7, "yes", "no (startup)")]:
+        arrow(ax, (CX - 1.45, ys[dia] - 0.42), (LX + 0.9, top_(spl)), lab_l, dx=-0.35)
+        arrow(ax, (CX + 1.45, ys[dia] - 0.42), (RX - 0.9, top_(spl)), lab_r, dx=0.35)
+        arrow(ax, (LX + 0.7, bot(spl)), (CX - 0.9, top_(nxt)))
+        arrow(ax, (RX - 0.7, bot(spl)), (CX + 0.9, top_(nxt)))
+    # S empty? -> escape box, and the no-branch onward
+    box(ax, SIDE, ys[8], 3.6, 1.25, "fetch rung 0\n(certificate\nwithdraws its promise)",
+        fs=F - 0.5, fc="#f7e3e3", ec="#7a2b2b")
+    arrow(ax, (CX + 1.95, ys[8]), (SIDE - 2.06, ys[8]), "yes", dy=0.30, ha="center")
+    arrow(ax, (CX, bot(8)), (CX, top_(9)), "no", dx=0.16)
+    # smoothness cap escape
+    box(ax, SIDE, ys[10], 3.6, 1.05, "r* = r_prev + max_up\n(smoothness cap)", fs=F - 0.5)
+    arrow(ax, (CX + 2.70, ys[10]), (SIDE - 2.06, ys[10]), "yes", dy=0.30, ha="center")
+    arrow(ax, (CX, bot(9)), (CX, top_(10)))
+    arrow(ax, (CX, bot(10)), (CX, top_(11)), "no", dx=0.16)
+    # both escapes rejoin the final row, routed clear of the column
+    line(ax, [(SIDE + 1.86, ys[8]), (12.9, ys[8]), (12.9, ys[11])])
+    arrow(ax, (12.9, ys[11]), (CX + 4.95, ys[11]))
+    line(ax, [(SIDE, ys[10] - 0.79), (SIDE, ys[11] + 0.9)])
+    arrow(ax, (SIDE, ys[11] + 0.9), (CX + 4.0, ys[11] + 0.52))
+    # return path in its own gutter
+    line(ax, [(-1.0, ys[11]), (-1.0, ys[0])], color="#777777", style=(0, (4, 3)), lw=1.0)
+    line(ax, [(CX - 4.9, ys[11]), (-1.0, ys[11])], color="#777777", style=(0, (4, 3)), lw=1.0)
+    arrow(ax, (-1.0, ys[0]), (CX - 4.3, ys[0]), style=(0, (4, 3)), color="#777777")
+    ax.text(-1.32, (ys[0] + ys[11]) / 2, "loop to the next segment boundary",
+            fontsize=F - 1.5, rotation=90, va="center", color="#555555")
     fig.tight_layout()
     save(fig, "fig_flowchart_v22")
 
@@ -527,13 +571,15 @@ def fig_forest():
             ax.plot([xb, xb], [i - 0.13, i + 0.13], color="black", linewidth=2.2)
         ax.plot([m], [i], marker="D", markersize=13, markerfacecolor="#2b6cb0",
                 markeredgecolor="black", markeredgewidth=1.4, linestyle="none")
-        ax.text(hi * 1.06 if hi > 0 else 0.05, i + 0.30,
-                f"{m:+.3f}  [{lo:+.2f}, {hi:+.2f}]", fontsize=12, va="center")
+        # forest-plot convention: the numeric column is right-aligned in its own gutter,
+        # anchored in axes fraction so a wide interval can never spill past the frame
+        ax.text(0.995, i, f"{m:+.3f}  [{lo:+.2f}, {hi:+.2f}]", fontsize=12,
+                va="center", ha="right", transform=ax.get_yaxis_transform())
     ax.axvline(0, color="#7a2b2b", linestyle=(0, (6, 3)), linewidth=2.0)
     ax.set_yticks(y)
     ax.set_yticklabels([label[c["baseline"]] for c in rows], fontsize=14)
     ax.set_xscale("symlog", linthresh=1.0)
-    ax.set_xlim(-0.2, 60)
+    ax.set_xlim(-0.2, 260)
     ax.set_xticks([0, 0.5, 1, 2, 5, 10, 20])
     ax.set_xticklabels(["0", "0.5", "1", "2", "5", "10", "20"], fontsize=13)
     ax.set_xlabel("paired mean QoE difference, FC-ABR minus baseline (symlog axis)\n"

@@ -110,7 +110,10 @@ The horizon H and the confidence level delta (through the LCB) are the two knobs
 
 **Lemma.** Fix a segment and a rung r certified-safe under (b0, bw_lcb, rtt_ub) over horizon H. Suppose that over the next H segments the realized channel goodput g_n satisfies g_n >= bw_lcb and the realized latency is at most rtt_ub. Then the realized buffer trajectory stays nonnegative for all n in {0, ..., H}, that is, the player does not stall on those segments.
 
-**Proof sketch.** The realized download time dl_real(r, n) = size_bits(r, n) / g_n + rtt_real <= size_bits(r, n) / bw_lcb + rtt_ub = dl(r, n), because g_n >= bw_lcb and rtt_real <= rtt_ub. The buffer recursion b_{n+1} = min(b_max, max(0, b_n - dl) + seg) is monotone nondecreasing in (minus dl); hence a smaller realized download time yields a realized buffer at least as large as the certified worst-case buffer at every step. The certificate guarantees the worst-case buffer never requires a download exceeding the available buffer (dl(r, n) <= b_n for all n), so the realized buffer never drains to a stall. QED.
+**Proof sketch.** Because the realized goodput is at least the bound and the realized latency at most the bound, the realized download time is dominated by the certified one,
+
+<!-- OMML:eq_proof -->
+ The buffer recursion b_{n+1} = min(b_max, max(0, b_n - dl) + seg) is monotone nondecreasing in (minus dl); hence a smaller realized download time yields a realized buffer at least as large as the certified worst-case buffer at every step. The certificate guarantees the worst-case buffer never requires a download exceeding the available buffer (dl(r, n) <= b_n for all n), so the realized buffer never drains to a stall. QED.
 
 The lemma is the point of the construction: it reduces the stall-freedom guarantee to a single condition, that the realized throughput does not fall below its LCB over the horizon (LCB coverage). Everything else (the reachability recursion, the real chunk sizes, the RTT upper bound) is exact bookkeeping. The guarantee is therefore only as good as the LCB is a genuine lower bound, which is why a naive trailing-quantile LCB is insufficient and a calibrated, fade-aware LCB is essential.
 
