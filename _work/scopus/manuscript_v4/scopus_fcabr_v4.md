@@ -156,60 +156,24 @@ The lemma of Section 3.2 is deterministic: if the goodput premise (G), realized 
 
 ### 3.6 The deployed decision procedure
 
-Algorithm 1 states the complete per-segment rule the deployed controller executes. Figure 1 shows the surrounding system (training pipeline, validation selection, frozen export, runtime stack), and Figure 2 draws Algorithm 1 as a flowchart with its four decision points. The listing is a faithful summary of the committed implementation; the safety-relevant behavior is exactly the certificate of Section 3.1. The stall-risk head appears at line 1 because the network computes it, but no deployed rule consumes it: the veto that would have consumed it selected itself off on validation, and Section 6.3 audits the head's calibration directly.
+The complete per-segment rule is stated as Algorithm 1 (Figure 1) and drawn as a flowchart with its four decision points in Figure 3; Figure 2 shows the surrounding system, from the training pipeline through validation selection and the frozen export to the runtime stack. The three views are deliberately redundant: the listing gives the exact order of operations, the flowchart shows the control flow a reader must follow to see where safety is enforced, and the system diagram places the rule inside the pipeline that produced it. The listing is a faithful summary of the committed implementation; the safety-relevant behavior is exactly the certificate of Section 3.1. The stall-risk head appears at line 1 because the network computes it, but no deployed rule consumes it: the veto that would have consumed it selected itself off on validation, and Section 6.3 audits the head's calibration directly.
 
-```
-Algorithm 1: FC-ABR v2.2 per-segment decision
-Input:  buffer level b0, telemetry window x (10 steps x 32 features),
-        per-rung segment sizes size_bits(r, n), horizon H, confidence delta,
-        up-cap max_up, phase flag playing, previous rung r_prev
-Output: rung to fetch next
+![Figure 1. Algorithm 1, the complete per-segment decision rule executed by the deployed controller. Lines 3 to 7 select the throughput lower bound (learned and split-conformal corrected once the residual window calibrates, classical otherwise); lines 9 to 18 build the certified-safe set by the phase-aware buffer-reachability recursion; lines 19 to 22 confine selection to that set and apply the smoothness cap. Typeset from the committed implementation.](../figures/fig_algorithm.png)
 
- 1: (logits, risk, pred) <- LSTM(x)         # actor, stall-risk, predictor heads
- 2: q_raw <- pred quantile output at tau = delta
- 3: if the online residual window has at least n_min samples then
- 4:     Q <- empirical (1 - delta) quantile of the raw residuals
- 5:     bw_lcb <- q_raw - Q                 # learned bound, split-conformal corrected
- 6: else
- 7:     bw_lcb <- classical harmonic-mean conformal bound
- 8:               (manifest-declared prior at the first decision)
- 9: S <- empty set                          # the certified-safe set
-10: for each rung r in the ladder do
-11:     b <- b0; ok <- true
-12:     for n = 0 .. H - 1 do
-13:         dl <- size_bits(r, n) / bw_lcb + rtt_ub
-14:         if playing then
-15:             if dl > b then ok <- false; break
-16:             b <- min(b_max, max(0, b - dl) + seg)
-17:         else
-18:             b <- min(b_max, b + seg)    # startup fill: drain-free, no stall
-19:                                         # possible; switches to the playing
-20:                                         # branch at the fill threshold
-21:     if ok then S <- S + {r}
-22: if S is empty then return rung 0        # certificate withdraws its promise
-23: r* <- argmax over S of the actor logits # selection confined to the set
-24: if playing and r* > r_prev + max_up then r* <- r_prev + max_up
-25:                                         # smoothness cap; exempt during the
-26:                                         # startup fill (telescoping argument)
-27: return r*
-28: after the download completes: append (q_raw - realized throughput) to the
-29:     online residual window              # feeds line 4 at the next decision
-```
+![Figure 2. The v2.2 system around Algorithm 1: domain-randomized traces feed a true-future lookahead teacher; the labeled decisions train a two-layer LSTM with actor, stall-risk, and multi-quantile predictor heads; every decision hyperparameter and the deployed seed are selected on validation only; the frozen model exports through a parity-gated ONNX step into the runtime stack of conformal correction, buffer-reachability certificate, and in-set selection. Drawn programmatically with matplotlib from the committed configuration; vector original in the repository.](../figures/fig_architecture_v22.png)
 
-![Figure 1. The v2.2 system around Algorithm 1: domain-randomized traces feed a true-future lookahead teacher; the labeled decisions train a two-layer LSTM with actor, stall-risk, and multi-quantile predictor heads; every decision hyperparameter and the deployed seed are selected on validation only; the frozen model exports through a parity-gated ONNX step into the runtime stack of conformal correction, buffer-reachability certificate, and in-set selection. Drawn programmatically with matplotlib from the committed configuration; vector original in the repository.](../figures/fig_architecture_v22.png)
-
-![Figure 2. Algorithm 1 as a flowchart. The four decision points are the calibration-window test (learned versus classical bound), the phase test inside the certificate (startup fill is drain-free), the empty-certified-set test (the certificate withdraws to rung 0), and the smoothness up-cap test (exempt during startup). Drawn programmatically with matplotlib; vector original in the repository.](../figures/fig_flowchart_v22.png)
+![Figure 3. Algorithm 1 as a flowchart. The four decision points are the calibration-window test (learned versus classical bound), the phase test inside the certificate (startup fill is drain-free), the empty-certified-set test (the certificate withdraws to rung 0), and the smoothness up-cap test (exempt during startup). Drawn programmatically with matplotlib; vector original in the repository.](../figures/fig_flowchart_v22.png)
 
 ---
 ## 4. Experimental Design
 
 ### 4.1 Substrate, testbed lineage, and exact environment
 
-All headline evaluations in Sections 5 and 6 run in a deterministic chunk-level simulator that is itself validated byte-for-byte against the project's frozen browser environment: a self-test asserts the per-chunk (delay, sleep, buffer, rebuffer) quantities are identical across the two environments over 144,000 field checks at maximum absolute difference 0.0, so the reachability recursion the lemma proves, the recursion the LCB was trained under, and the recursion the evaluation executes are the same dynamics. The browser testbed behind that lineage, used directly in Section 7, is a real player pipeline: a Chromium browser driving an HLS.js player against an 8-rung 4K ladder (200, 400, 800, 1500, 3000, 6000, 10000, 16000 kbps), 4-second segments, a 15 s buffer target, 120 s sessions with one telemetry tick per second, and network conditions replayed from trace files (bandwidth, RTT, queue delay, jitter, loss, cross-traffic per tick). Figure 3 shows the player during a live session. Table 1 pins every version; all randomness is seed-derived, synthetic traces are generated from a process-stable BLAKE2b hash so a clean re-run reproduces every trace byte-for-byte, and each pipeline command writes a manifest recording the full configuration, Python version, and platform string.
+All headline evaluations in Sections 5 and 6 run in a deterministic chunk-level simulator that is itself validated byte-for-byte against the project's frozen browser environment: a self-test asserts the per-chunk (delay, sleep, buffer, rebuffer) quantities are identical across the two environments over 144,000 field checks at maximum absolute difference 0.0, so the reachability recursion the lemma proves, the recursion the LCB was trained under, and the recursion the evaluation executes are the same dynamics. The browser testbed behind that lineage, used directly in Section 7, is a real player pipeline: a Chromium browser driving an HLS.js player against an 8-rung 4K ladder (200, 400, 800, 1500, 3000, 6000, 10000, 16000 kbps), 4-second segments, a 15 s buffer target, 120 s sessions with one telemetry tick per second, and network conditions replayed from trace files (bandwidth, RTT, queue delay, jitter, loss, cross-traffic per tick). Figure 4 shows the player during a live session. Table 1 pins every version; all randomness is seed-derived, synthetic traces are generated from a process-stable BLAKE2b hash so a clean re-run reproduces every trace byte-for-byte, and each pipeline command writes a manifest recording the full configuration, Python version, and platform string.
 
 <!-- EVIDENCE: simulator-browser parity 144,000 field checks max|delta|=0.0 - _work/fcabr/precursor_env.py::selftest, _work/fcabr/poc2_precursor_findings.md; testbed constants - _work/scopus/manuscript/scopus_fcabr_v2.md sec 4.1; determinism - abr_v2 blake2b golden test -->
 
-![Figure 3. The browser-in-the-loop testbed during a live session: the HLS.js player (Chromium) streaming the 8-rung 4K ladder at the top rung, with the experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry the controllers consume (bitrate, buffer, throughput, RTT, stalls, switches, inference latency). Screen capture of the running system, unmodified.](../figures/fig_player_screenshot.png)
+![Figure 4. The browser-in-the-loop testbed during a live session: the HLS.js player (Chromium) streaming the 8-rung 4K ladder at the top rung, with the experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry the controllers consume (bitrate, buffer, throughput, RTT, stalls, switches, inference latency). Screen capture of the running system, unmodified.](../figures/fig_player_screenshot.png)
 
 **Table 1. Exact software and hardware environment (all versions pinned for reproduction).**
 
@@ -296,7 +260,7 @@ At the primary weight the deployed controller is statistically significantly bes
 
 <!-- EVIDENCE: Tables 2-3 + per-scenario matrix + bracket analysis - abr_v2/evidence/phase3_v21/report_final_v22.{txt,json}, sessions_v22.json -->
 
-![Figure 4. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence files report_final_v22.json and sessions_v22.json.](../figures/fig_roster.png)
+![Figure 5. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence files report_final_v22.json and sessions_v22.json.](../figures/fig_roster.png)
 
 **Table 4. Per-scenario mean QoE at mu = 16 (8 held-out seeds per cell). The final column is the clairvoyant planner's own margin over RobustMPC, which bounds what any causal policy could have gained in that scenario.**
 
@@ -315,7 +279,7 @@ At the primary weight the deployed controller is statistically significantly bes
 
 Read the last two columns together. Where the channel fades or oscillates (cable, cellular tunnel, wifi roaming) the controller collects most of a large physically available margin. Where it loses (lte_good -0.09, throttled -0.11, wifi_home -0.29) the clairvoyant planner's own margin is +0.77, +0.10 and +0.24, so those cells contain almost nothing to win: they are bounded by the scenario, not by the controller. On fiber the controller, RobustMPC and the oracle all score the exact 16.000 ceiling.
 
-![Figure 5. Per-scenario margin at mu = 16 over the two strongest baselines (hatched bars), against the clairvoyant planner's own margin over RobustMPC (open diamonds), sorted by our margin. The three cells where the controller trails RobustMPC are exactly the cells where the oracle diamond also sits near zero, which is the visual form of the oracle-thin argument. Plotted deterministically from the frozen session records.](../figures/fig_per_scenario.png)
+![Figure 6. Per-scenario margin at mu = 16 over the two strongest baselines (hatched bars), against the clairvoyant planner's own margin over RobustMPC (open diamonds), sorted by our margin. The three cells where the controller trails RobustMPC are exactly the cells where the oracle diamond also sits near zero, which is the visual form of the oracle-thin argument. Plotted deterministically from the frozen session records.](../figures/fig_per_scenario.png)
 
 
 ### 5.2 Metric robustness: the win survives the whole weight range
@@ -337,7 +301,7 @@ The advantage is positive against every baseline in every cell of the grid (the 
 
 <!-- EVIDENCE: mu-sweep - abr_v2/evidence/phase3_v21/robustness_mu.{txt,json}; delta sensitivity - robustness_delta.json; oracle mu=4.3 tie p=0.97 - abr_v2 eval/oracle.py -->
 
-![Figure 6. Metric robustness: the paired mean QoE difference of FC-ABR over each of the four closest baselines as the rebuffering weight mu varies, re-scored from identical sessions (Table 5). The BOLA and Comyco-style series, which reach +14 to +17 at mu = 30, are omitted from the plot for scale and carried in Table 5. Each plotted series has a distinct dashed, dotted, or dash-dot line style and marker so the legend is readable without color. Plotted deterministically from the frozen evidence file robustness_mu.json.](../figures/fig_mu_sweep.png)
+![Figure 7. Metric robustness: the paired mean QoE difference of FC-ABR over each of the four closest baselines as the rebuffering weight mu varies, re-scored from identical sessions (Table 5). The BOLA and Comyco-style series, which reach +14 to +17 at mu = 30, are omitted from the plot for scale and carried in Table 5. Each plotted series has a distinct dashed, dotted, or dash-dot line style and marker so the legend is readable without color. Plotted deterministically from the frozen evidence file robustness_mu.json.](../figures/fig_mu_sweep.png)
 
 ### 5.3 Seed robustness
 
@@ -377,7 +341,7 @@ We compute, on the same frozen 80 held-out episodes, a clairvoyant reference: th
 
 The deployed controller's regret, 0.453, is 2.5 times smaller than the best learned baseline's (Pensieve, 1.138) and 3.0 times smaller than the best classical's (RobustMPC, 1.361). The captured-share column is the achievability-first restatement of Table 3: of the gap between RobustMPC and the ceiling the controller collects two thirds, of the Pensieve gap three fifths, and of every weaker baseline's gap 76 to 98 percent.
 
-![Figure 7. Oracle regret per controller (hatched bars) with the share of each baseline's physically winnable gap the deployed controller collects (boxed). Regret is the distance to a clairvoyant true-future planner on identical episodes, so a shorter bar means less of the achievable value was left on the table. Plotted deterministically from the frozen evidence file oracle_regret_v22.json.](../figures/fig_oracle_regret.png)
+![Figure 8. Oracle regret per controller (hatched bars) with the share of each baseline's physically winnable gap the deployed controller collects (boxed). Regret is the distance to a clairvoyant true-future planner on identical episodes, so a shorter bar means less of the achievable value was left on the table. Plotted deterministically from the frozen evidence file oracle_regret_v22.json.](../figures/fig_oracle_regret.png)
 
 ### 6.2 The residual losses are oracle-thin
 
@@ -391,9 +355,9 @@ Two scope statements keep this instrument honest. First, the reference is the re
 
 The certificate's guarantee runs entirely through one probabilistic object, the conformalized lower bound of Algorithm 1 lines 2 to 8. On the frozen held-out sessions its measured coverage is 0.836 against the 1 - delta = 0.80 target: the bound holds its promised level, erring 3.6 points on the conservative side, which is the direction the guarantee prefers. This is also the empirical control of the exchangeability assumption of Section 3.5: the closed-loop, non-i.i.d. decision sequence does not, in these measurements, break the split-conformal coverage the assumption buys.
 
-The network also trains an auxiliary per-rung stall-risk head, and we audit it with a reliability diagram and proper scores rather than assuming it works (Figure 8, left; n = 4,640 held-out decisions): it fails. Its Brier score is 0.131 against a 0.044 climatology (always predicting the base rate would score three times better; skill -1.97), its expected calibration error is 0.156, and it over-predicts in every bin above 0.1 (decisions assigned a mean risk of 0.93 stall 9.1 percent of the time). The deployed system is insulated from this failure not by luck but by the selection discipline of Section 4.5: the only rule that would have consumed the head (the veto) switched itself off on validation at every epoch, so the shipped controller relies exclusively on the bound that calibrates. We report the failed reliability curve as a finding, not a footnote: a learned risk head is exactly the kind of component a mean-QoE leaderboard never audits, and here the audit shows the guarantee could not have rested on it.
+The network also trains an auxiliary per-rung stall-risk head, and we audit it with a reliability diagram and proper scores rather than assuming it works (Figure 9, left; n = 4,640 held-out decisions): it fails. Its Brier score is 0.131 against a 0.044 climatology (always predicting the base rate would score three times better; skill -1.97), its expected calibration error is 0.156, and it over-predicts in every bin above 0.1 (decisions assigned a mean risk of 0.93 stall 9.1 percent of the time). The deployed system is insulated from this failure not by luck but by the selection discipline of Section 4.5: the only rule that would have consumed the head (the veto) switched itself off on validation at every epoch, so the shipped controller relies exclusively on the bound that calibrates. We report the failed reliability curve as a finding, not a footnote: a learned risk head is exactly the kind of component a mean-QoE leaderboard never audits, and here the audit shows the guarantee could not have rested on it.
 
-![Figure 8. The calibration audit on frozen held-out sessions. Left: reliability diagram of the auxiliary stall-risk head (dashed line with markers) against perfect calibration (dotted diagonal); the head over-predicts in every bin above 0.1, carries negative skill, and no deployed rule consumes it. Right: the deployed conformal lower bound holds its coverage target (measured 0.836 against the 0.80 target; hatched bar). Plotted deterministically from the frozen evidence file calibration_v22.json.](../figures/fig_calibration.png)
+![Figure 9. The calibration audit on frozen held-out sessions. Left: reliability diagram of the auxiliary stall-risk head (dashed line with markers) against perfect calibration (dotted diagonal); the head over-predicts in every bin above 0.1, carries negative skill, and no deployed rule consumes it. Right: the deployed conformal lower bound holds its coverage target (measured 0.836 against the 0.80 target; hatched bar). Plotted deterministically from the frozen evidence file calibration_v22.json.](../figures/fig_calibration.png)
 
 <!-- EVIDENCE: calibration audit - abr_v2/evidence/phase3_v21/calibration_v22.json; veto self-off - manifest_train_v22_s123.json -->
 
@@ -428,13 +392,13 @@ The instrument's conclusion is suite-wide: certified sim optima are browser-reac
 
 <!-- EVIDENCE: DP brackets + certify-then-replay protocol - _work/feasibility/realizability_map/{dp_full_grid.json,p3_methodology.md}; completed map 38/40 + startup-gate failures - delta_map_full40.json, build_delta_map.py, browser_replay_results/ (40-pair campaign, dp_replay diagnostic policy) -->
 
-![Figure 9. The completed realizability map: per-scenario QoE lost when each certified-optimal schedule is replayed in the unmodified player (hatched bars, left axis), against the rebuffering that replay incurs (dotted line with markers, right axis). Scenarios are ordered by the gap. The stable links sit at or below zero; beyond the dashed collapse threshold the simulator optimum is not something real transport delivers. Plotted deterministically from the frozen evidence file delta_map_full40.json.](../figures/fig_realizability.png)
+![Figure 10. The completed realizability map: per-scenario QoE lost when each certified-optimal schedule is replayed in the unmodified player (hatched bars, left axis), against the rebuffering that replay incurs (dotted line with markers, right axis). Scenarios are ordered by the gap. The stable links sit at or below zero; beyond the dashed collapse threshold the simulator optimum is not something real transport delivers. Plotted deterministically from the frozen evidence file delta_map_full40.json.](../figures/fig_realizability.png)
 
 ### 7.2 The browser precedent: the certificate deployed under real transport
 
-The first-generation FC-ABR configuration (the same certificate and conformal-LCB mechanism, with greedy in-set selection and a frozen precursor-aware bound) was ported byte-faithfully into the browser testbed: the JavaScript core was cross-checked against the frozen simulator over 600 randomized states with 0 of 4800 certified-set element mismatches, so the deployed bytes implement the proven certificate. Evaluated on reserved held-out seeds {13, 37, 71, 91} against five baselines including a browser-trained Pensieve, the certified controller was the single most stall-free of the six (mean 0.64 s of rebuffering per session, material stalls in 1 of 10 scenarios, versus Pensieve's 11.52 s and 9 of 10, an 18-fold reduction), the strict certificate-violation rate was 0.000 on every cliff (every residual stall occurred after the certified set had already emptied, the certificate correctly withdrawing its promise, never on a certified rung), and yet its mean QoE at mu = 16 (3.88) sat below the aggressive stall-trading Pensieve (5.12): real transport-timing variance forces the browser certificate to be far more conservative than the simulator one (delivered bitrate falls from 94% to 53% of Pensieve's), so the same guarantee that nets a QoE win in the modeled channel becomes a quality-safety trade there. We report that cost as a measured property of the guarantee, not a defect to hide: it is exactly the price Section 7.1 predicts from the realizability gradient, and pricing it precisely, rather than reporting only the environment in which the guarantee wins, is part of this paper's contribution. Porting the rebuilt v2.2 learned certificate into the browser under the same discipline is the declared next step. Figure 10 shows the testbed's experiment and telemetry stage.
+The first-generation FC-ABR configuration (the same certificate and conformal-LCB mechanism, with greedy in-set selection and a frozen precursor-aware bound) was ported byte-faithfully into the browser testbed: the JavaScript core was cross-checked against the frozen simulator over 600 randomized states with 0 of 4800 certified-set element mismatches, so the deployed bytes implement the proven certificate. Evaluated on reserved held-out seeds {13, 37, 71, 91} against five baselines including a browser-trained Pensieve, the certified controller was the single most stall-free of the six (mean 0.64 s of rebuffering per session, material stalls in 1 of 10 scenarios, versus Pensieve's 11.52 s and 9 of 10, an 18-fold reduction), the strict certificate-violation rate was 0.000 on every cliff (every residual stall occurred after the certified set had already emptied, the certificate correctly withdrawing its promise, never on a certified rung), and yet its mean QoE at mu = 16 (3.88) sat below the aggressive stall-trading Pensieve (5.12): real transport-timing variance forces the browser certificate to be far more conservative than the simulator one (delivered bitrate falls from 94% to 53% of Pensieve's), so the same guarantee that nets a QoE win in the modeled channel becomes a quality-safety trade there. We report that cost as a measured property of the guarantee, not a defect to hide: it is exactly the price Section 7.1 predicts from the realizability gradient, and pricing it precisely, rather than reporting only the environment in which the guarantee wins, is part of this paper's contribution. Porting the rebuilt v2.2 learned certificate into the browser under the same discipline is the declared next step. Figure 11 shows the testbed's experiment and telemetry stage.
 
-![Figure 10. The browser campaign's research stage as the operator sees it: the testbed's experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry consumed by the controllers (bitrate, buffer, throughput, RTT, stalls, switches, inference latency, server load), shown here with the first-generation heuristic controller selected. Screen capture of the running system, unmodified.](../figures/fig_dashboard_telemetry.png)
+![Figure 11. The browser campaign's research stage as the operator sees it: the testbed's experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry consumed by the controllers (bitrate, buffer, throughput, RTT, stalls, switches, inference latency, server load), shown here with the first-generation heuristic controller selected. Screen capture of the running system, unmodified.](../figures/fig_dashboard_telemetry.png)
 
 <!-- EVIDENCE: byte-fidelity xcheck 0/4800 - _work/fcabr/browser/PROVENANCE.md sec.4; browser held-out result (0.64s vs 11.52s, 1/10 vs 9/10, QoE 3.88 vs 5.12, bitrate 94%->53%, violation rate 0.000) - _work/fcabr/browser/calib2/score_heldout.json, _work/scopus/manuscript/scopus_fcabr_v2.md sec.6 (full first-generation analysis) -->
 
