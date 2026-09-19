@@ -19,7 +19,11 @@
 
 ## Abstract
 
-Learned adaptive-bitrate controllers trade rebuffering for quality and are judged by mean quality of experience. We ask whether a learned controller can instead carry a formal, online stall-freedom guarantee, and what it costs. FC-ABR (feasibility-certified adaptive bitrate control) computes, at every segment, a certified-safe set of bitrate-ladder rungs by a buffer-reachability recursion over a conformalized lower confidence bound on throughput, and selects quality only inside that set; a proven lemma reduces stall-freedom to the bound's coverage. In a reproducible simulator the rebuilt controller is significantly best against six baselines, including a fairly trained Pensieve and a Comyco-style imitation learner, with the field's lowest rebuffering; against a clairvoyant true-future planner it captures 60 to 98 percent of every baseline's physically winnable gap, with 2.5 to 3.0 times less regret than the strongest baselines, and its conformal bound holds its coverage target on held-out data. Ported into a real Chromium and HLS.js player, the certificate holds and the controller is the most stall-free of six, while transport conservatism prices the guarantee in bitrate. All artifacts are reproducible.
+**Relevance.** HTTP video delivery turns on one client-side decision: the next bitrate rung. Learned adaptive-bitrate (ABR) controllers raise mean quality of experience (QoE) but accept rebuffering, the strongest measured driver of viewer abandonment. No such controller can state, before fetching a segment, that it will not stall.
+
+**Novelty.** FC-ABR computes at every segment a certified-safe set of rungs by a buffer-reachability recursion over a conformalized lower confidence bound on throughput, and confines a learned selector to that set. A lemma reduces stall-freedom to that bound's coverage, so its miscoverage level becomes a horizon-wide stall-probability budget. Controllers are also scored by regret against a clairvoyant planner, separating what a scenario offers from what a controller collects.
+
+**Practical significance.** On a pre-registered held-out protocol the controller is significantly best against six baselines, including a trained Pensieve and a Comyco-style imitation learner, holds the lowest rebuffering, and captures 60 to 98 percent of each baseline's winnable gap. The confidence level is an operator-facing service-level dial, the controller runs in unmodified Chromium with HLS.js, and all artifacts are reproducible.
 
 ---
 
@@ -171,9 +175,9 @@ with the up-cap suspended during the startup fill by the telescoping argument of
 
 
 
-![Figure 1. The v2.2 system around Algorithm 1: domain-randomized traces feed a true-future lookahead teacher; the labeled decisions train a two-layer LSTM with actor, stall-risk, and multi-quantile predictor heads; every decision hyperparameter and the deployed seed are selected on validation only; the frozen model exports through a parity-gated ONNX step into the runtime stack of conformal correction, buffer-reachability certificate, and in-set selection. Drawn programmatically with matplotlib from the committed configuration; vector original in the repository.](../figures/fig_architecture_v22.png)
+![Figure 1. Training, selection and runtime stages of the controller. Training uses the training seeds only; every decision parameter and the deployed seed are chosen on the validation seeds only; the frozen model is exported through a numerical parity gate into the runtime stack, which is evaluated once on the held-out seeds.](../figures/fig1_architecture_bw.png)
 
-![Figure 2. Algorithm 1 as a flowchart. The four decision points are the calibration-window test (learned versus classical bound), the phase test inside the certificate (startup fill is drain-free), the empty-certified-set test (the certificate withdraws to rung 0), and the smoothness up-cap test (exempt during startup). Drawn programmatically with matplotlib; vector original in the repository.](../figures/fig_flowchart_v22.png)
+![Figure 2. Per-segment decision procedure. The four branch points are the calibration test (learned bound against classical bound), the phase test inside the certificate (the startup fill cannot stall), the empty-set test (the certificate withdraws to the lowest rung), and the smoothness cap.](../figures/fig2_flowchart_bw.png)
 
 ---
 ### 3.7 Substrate, testbed lineage, and exact environment

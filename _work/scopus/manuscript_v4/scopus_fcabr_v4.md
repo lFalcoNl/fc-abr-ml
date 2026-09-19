@@ -175,9 +175,9 @@ with the up-cap suspended during the startup fill by the telescoping argument of
 
 
 
-![Figure 1. The v2.2 system around Algorithm 1: domain-randomized traces feed a true-future lookahead teacher; the labeled decisions train a two-layer LSTM with actor, stall-risk, and multi-quantile predictor heads; every decision hyperparameter and the deployed seed are selected on validation only; the frozen model exports through a parity-gated ONNX step into the runtime stack of conformal correction, buffer-reachability certificate, and in-set selection. Drawn programmatically with matplotlib from the committed configuration; vector original in the repository.](../figures/fig_architecture_v22.png)
+![Figure 1. Training, selection and runtime stages of the controller. Training uses the training seeds only; every decision parameter and the deployed seed are chosen on the validation seeds only; the frozen model is exported through a numerical parity gate into the runtime stack, which is evaluated once on the held-out seeds.](../figures/fig1_architecture_bw.png)
 
-![Figure 2. Algorithm 1 as a flowchart. The four decision points are the calibration-window test (learned versus classical bound), the phase test inside the certificate (startup fill is drain-free), the empty-certified-set test (the certificate withdraws to rung 0), and the smoothness up-cap test (exempt during startup). Drawn programmatically with matplotlib; vector original in the repository.](../figures/fig_flowchart_v22.png)
+![Figure 2. Per-segment decision procedure. The four branch points are the calibration test (learned bound against classical bound), the phase test inside the certificate (the startup fill cannot stall), the empty-set test (the certificate withdraws to the lowest rung), and the smoothness cap.](../figures/fig2_flowchart_bw.png)
 
 ---
 ### 3.7 Substrate, testbed lineage, and exact environment
