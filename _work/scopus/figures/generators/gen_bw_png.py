@@ -25,6 +25,15 @@ plt.rcParams.update({"font.family": "serif", "font.serif": ["Times New Roman", "
                      "font.style": "normal"})
 
 
+def save(fig, name):
+    """Indirection so the collision auditor can intercept the figure before it closes."""
+    for ext in ("png", "eps"):
+        fig.savefig(os.path.join(OUT, f"{name}.{ext}"),
+                    dpi=300 if ext == "png" else None, facecolor="white")
+    plt.close(fig)
+    print("wrote", name)
+
+
 def render(d):
     fig, ax = plt.subplots(figsize=(D.CANVAS_W * CM, D.CANVAS_H * CM))
     ax.set_xlim(0, D.CANVAS_W)
@@ -73,11 +82,7 @@ def render(d):
                 bbox=dict(facecolor="white", edgecolor="none", pad=1.0))
 
     fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
-    for ext in ("png", "eps"):
-        fig.savefig(os.path.join(OUT, f"{d['name']}.{ext}"),
-                    dpi=300 if ext == "png" else None, facecolor="white")
-    plt.close(fig)
-    print("wrote", d["name"])
+    save(fig, d["name"])
 
 
 if __name__ == "__main__":

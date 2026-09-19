@@ -234,18 +234,18 @@
 ## Література
 
 1. Yin X., Jindal A., Sekar V., Sinopoli B. A Control-Theoretic Approach for Dynamic Adaptive Video Streaming over HTTP. Proc. ACM SIGCOMM. 2015. P. 325-338. DOI: 10.1145/2785956.2787486.
-2. Spiteri K., Urgaonkar R., Sitaraman R. K. BOLA: Near-Optimal Bitrate Adaptation for Online Videos. Proc. IEEE INFOCOM. 2016. DOI: 10.1109/INFOCOM.2016.7524428.
+2. Spiteri K., Urgaonkar R., Sitaraman R. K. BOLA: Near-Optimal Bitrate Adaptation for Online Videos. Proc. IEEE INFOCOM. 2016. P. 1-9. DOI: 10.1109/INFOCOM.2016.7524428.
 3. Huang T.-Y., Johari R., McKeown N., Trunnell M., Watson M. A Buffer-Based Approach to Rate Adaptation: Evidence from a Large Video Streaming Service. Proc. ACM SIGCOMM. 2014. P. 187-198. DOI: 10.1145/2619239.2626296.
 4. Bentaleb A., Taani B., Begen A. C., Timmerer C., Zimmermann R. A Survey on Bitrate Adaptation Schemes for Streaming Media over HTTP. IEEE Communications Surveys and Tutorials. 2019. Vol. 21, No. 1. P. 562-585. DOI: 10.1109/COMST.2018.2862938.
 5. Mao H., Netravali R., Alizadeh M. Neural Adaptive Video Streaming with Pensieve. Proc. ACM SIGCOMM. 2017. P. 197-210. DOI: 10.1145/3098822.3098843.
 6. Huang T., Zhou C., Zhang R.-X., Wu C., Yao X., Sun L. Comyco: Quality-Aware Adaptive Video Streaming via Imitation Learning. Proc. ACM Multimedia. 2019. P. 429-437. DOI: 10.1145/3343031.3351014.
-7. Yan F. Y., Ayers H., Zhu C., Fouladi S., Hong J., Zhang K., Levis P., Winstein K. Learning in situ: a randomized experiment in video streaming. Proc. USENIX NSDI. 2020. P. 495-511.
-8. Alomar A., Hamadanian P., Nasr-Esfahany A., Agarwal A., Alizadeh M., Shah D. CausalSim: A Causal Framework for Unbiased Trace-Driven Simulation. Proc. USENIX NSDI. 2023. P. 1115-1147.
-9. Kan N., Jiang Y., Li C., Dai W., Zou J., Xiong H. Improving Generalization for Neural Adaptive Video Streaming via Meta Reinforcement Learning. Proc. ACM Multimedia. 2022. P. 3006-3016. DOI: 10.1145/3503161.3548042.
+7. Yan F. Y., Ayers H., Zhu C., Fouladi S., Hong J., Zhang K., Levis P., Winstein K. Learning in situ: a randomized experiment in video streaming. Proc. USENIX NSDI. 2020.
+8. Alomar A., Hamadanian P., Nasr-Esfahany A., Agarwal A., Alizadeh M., Shah D. CausalSim: A Causal Framework for Unbiased Trace-Driven Simulation. Proc. USENIX NSDI. 2023.
+9. Kan N., Jiang Y., Li C., Dai W., Zou J., Xiong H. Improving Generalization for Neural Adaptive Video Streaming via Meta Reinforcement Learning. Proc. ACM Multimedia. 2022. P. 3006-3016. DOI: 10.1145/3503161.3548331.
 10. Xia Z., Zhou Y., Yan F. Y., Jiang J. Genet: Automatic Curriculum Generation for Learning Adaptation in Networking. Proc. ACM SIGCOMM. 2022. P. 397-413. DOI: 10.1145/3544216.3544243.
-11. Romano Y., Patterson E., Candès E. J. Conformalized Quantile Regression. Advances in Neural Information Processing Systems (NeurIPS). 2019. P. 3538-3548.
+11. Romano Y., Patterson E., Candès E. J. Conformalized Quantile Regression. Advances in Neural Information Processing Systems (NeurIPS). 2019.
 12. Vovk V., Gammerman A., Shafer G. Algorithmic Learning in a Random World. Springer, 2005. 324 p. DOI: 10.1007/b106715.
-13. Alshiekh M., Bloem R., Ehlers R., Könighofer B., Niekum S., Topcu U. Safe Reinforcement Learning via Shielding. Proc. AAAI Conference on Artificial Intelligence. 2018. P. 2669-2678. DOI: 10.1609/aaai.v32i1.11797.
+13. Alshiekh M., Bloem R., Ehlers R., Könighofer B., Niekum S., Topcu U. Safe Reinforcement Learning via Shielding. Proc. AAAI Conference on Artificial Intelligence. 2018. DOI: 10.1609/aaai.v32i1.11797.
 14. Xie H., Zhu J., Shao Z., Fan C., Zhang Z., Yang G., Luo P. SafeSABR: Risk-Calibrated Adaptive Bitrate Streaming over Starlink Networks. arXiv preprint arXiv:2605.23560. 2026.
 15. ITU-T Recommendation P.1203. Parametric Bitstream-Based Quality Assessment of Progressive Download and Adaptive Audiovisual Streaming Services over Reliable Transport. International Telecommunication Union, 2017.
 16. Krishnan S. S., Sitaraman R. K. Video Stream Quality Impacts Viewer Behavior: Inferring Causality Using Quasi-Experimental Designs. Proc. ACM Internet Measurement Conference (IMC). 2012. P. 211-224. DOI: 10.1145/2398776.2398799.
