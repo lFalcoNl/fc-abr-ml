@@ -28,6 +28,12 @@ FIGS = ["fig_flowchart", "fig_architecture", "fig_mu_sweep", "fig_roster",
         "fig_calibration", "fig_per_scenario", "fig_oracle_regret",
         "fig_realizability", "fig_forest"]
 
+# the simplified black-and-white block diagrams live in their own renderer
+bw_spec = importlib.util.spec_from_file_location("genbw", os.path.join(HERE, "gen_bw_png.py"))
+genbw = importlib.util.module_from_spec(bw_spec)
+sys.modules["genbw"] = genbw
+bw_spec.loader.exec_module(genbw)
+
 TOL = 1.0          # px of permitted touch before it counts as an overlap
 MIN_AREA = 12.0    # ignore hairline intersections of empty-ish labels
 
@@ -38,15 +44,19 @@ def overlap(a, b):
     return dx, dy, (dx * dy if dx > 0 and dy > 0 else 0.0)
 
 
-def audit(name):
-    saved, captured = gen.save, {}
+def audit(name, module=None, arg=None):
+    mod = module or gen
+    saved, captured = mod.save, {}
 
     def capture(fig, out):
         captured["fig"] = fig          # keep the figure instead of closing it
 
-    gen.save = capture
-    getattr(gen, name)()
-    gen.save = saved
+    mod.save = capture
+    if arg is None:
+        getattr(mod, name)()
+    else:
+        mod.render(arg)
+    mod.save = saved
     fig = captured["fig"]
     fig.canvas.draw()
     rend = fig.canvas.get_renderer()
@@ -77,8 +87,10 @@ def audit(name):
 
 def main():
     total = 0
-    for name in FIGS:
-        probs = audit(name)
+    targets = [(n, None, None) for n in FIGS]
+    targets += [(d["name"], genbw, d) for d in genbw.D.DIAGRAMS]
+    for name, module, arg in targets:
+        probs = audit(name, module, arg)
         total += len(probs)
         status = "OK" if not probs else f"{len(probs)} ISSUE(S)"
         print(f"{name:22s} {status}")
