@@ -36,20 +36,13 @@ FONT, PT = "Times New Roman", 11.0
 # compliant 83-char fallback for the platform title field.
 TITLE = ("Machine Learning-Based Adaptive Bitrate Control for QoE-Aware "
          "Delivery of Streaming Services in Cloud Environments")
-IJC_ABSTRACT = (
-    "Learned adaptive-bitrate controllers trade rebuffering for quality and are judged by mean quality "
-    "of experience. We ask whether a learned controller can instead carry a formal, online stall-freedom "
-    "guarantee, and what it costs. FC-ABR (feasibility-certified adaptive bitrate control) computes, at "
-    "every segment, a certified-safe set of bitrate-ladder rungs by a buffer-reachability recursion over "
-    "a conformalized lower confidence bound on throughput, and selects quality only inside that set; a "
-    "proven lemma reduces stall-freedom to the bound's coverage. In a reproducible simulator the rebuilt "
-    "controller is significantly best against six baselines, including a fairly trained Pensieve and a "
-    "Comyco-style imitation learner, with the field's lowest rebuffering; against a clairvoyant "
-    "true-future planner it captures 60 to 98 percent of every baseline's physically winnable gap, with "
-    "2.5 to 3.0 times less regret than the strongest baselines, and its conformal bound holds its "
-    "coverage target on held-out data. Ported into a real Chromium and HLS.js player, the certificate "
-    "holds and the controller is the most stall-free of six, while transport conservatism prices the "
-    "guarantee in bitrate. All artifacts are reproducible."
+IJC_ABSTRACT_BLOCKS = (
+    ("Relevance.",
+     "HTTP video delivery turns on one client-side decision: the next bitrate rung. Learned adaptive-bitrate (ABR) controllers raise mean quality of experience (QoE) but accept rebuffering, the strongest measured driver of viewer abandonment. No such controller can state, before fetching a segment, that it will not stall."),
+    ("Novelty.",
+     "FC-ABR computes at every segment a certified-safe set of rungs by a buffer-reachability recursion over a conformalized lower confidence bound on throughput, and confines a learned selector to that set. A lemma reduces stall-freedom to that bound's coverage, so its miscoverage level becomes a horizon-wide stall-probability budget. Controllers are also scored by regret against a clairvoyant planner, separating what a scenario offers from what a controller collects."),
+    ("Practical significance.",
+     "On a pre-registered held-out protocol the controller is significantly best against six baselines, including a trained Pensieve and a Comyco-style imitation learner, holds the lowest rebuffering, and captures 60 to 98 percent of each baseline's winnable gap. The confidence level is an operator-facing service-level dial, the controller runs in unmodified Chromium with HLS.js, and all artifacts are reproducible."),
 )
 KEYWORDS = (
     "adaptive bitrate streaming; quality of experience; conformal prediction; stall-freedom guarantee; "
@@ -454,14 +447,20 @@ def front_matter(doc, variant, long_title, abstract_lines):
     if variant == "ieee":
         # journal-length abstract in both twins (the ~700-word extended
         # abstract stays only in the working manuscript, never in a submission)
-        p = doc.add_paragraph()
-        lead = p.add_run("Abstract--")
-        lead.bold = True
-        lead.italic = True
-        add_runs(p, IJC_ABSTRACT, size=PT - 1)
-        for run in p.runs:
-            run.bold = True
-            run.font.size = Pt(PT - 1)
+        # three labelled blocks (relevance, novelty, practical significance), one
+        # paragraph each; IEEE sets the whole abstract bold
+        for bi, (head, body) in enumerate(IJC_ABSTRACT_BLOCKS):
+            p = doc.add_paragraph()
+            if bi == 0:
+                lead = p.add_run("Abstract--")
+                lead.bold = True
+                lead.italic = True
+            h = p.add_run(head + " ")
+            h.italic = True
+            add_runs(p, body, size=PT - 1)
+            for run in p.runs:
+                run.bold = True
+                run.font.size = Pt(PT - 1)
         k = doc.add_paragraph()
         lead = k.add_run("Index Terms--")
         lead.bold = True
@@ -470,10 +469,14 @@ def front_matter(doc, variant, long_title, abstract_lines):
         kw.italic = True
         kw.font.size = Pt(PT - 1)
     else:
-        p = doc.add_paragraph()
-        lead = p.add_run("Abstract. ")
-        lead.bold = True
-        add_runs(p, IJC_ABSTRACT, size=PT - 0.5)
+        for bi, (head, body) in enumerate(IJC_ABSTRACT_BLOCKS):
+            p = doc.add_paragraph()
+            if bi == 0:
+                lead = p.add_run("Abstract. ")
+                lead.bold = True
+            h = p.add_run(head + " ")
+            h.bold = True
+            add_runs(p, body, size=PT - 0.5)
         k = doc.add_paragraph()
         lead = k.add_run("Keywords: ")
         lead.bold = True
@@ -547,7 +550,9 @@ def main():
         print(rep)
         ok = ok and not rep["problems"]
     print("TITLE CHARS (official, in-paper):", len(TITLE))
-    print("ABSTRACT WORDS (IJC):", len(IJC_ABSTRACT.split()))
+    words = sum(len((h + " " + b).split()) for h, b in IJC_ABSTRACT_BLOCKS)
+    print("ABSTRACT WORDS (IJC):", words)
+    assert 150 <= words <= 175, f"abstract {words} words, journal rule is 150-175"
     sys.exit(0 if ok else 1)
 
 
