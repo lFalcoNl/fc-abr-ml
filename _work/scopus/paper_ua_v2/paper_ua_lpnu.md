@@ -16,6 +16,12 @@
 
 ## Abstract
 
+**Machine Learning-Based Adaptive Bitrate Control for Quality-Aware Cloud Streaming**
+
+**Makohon P. I.**
+
+[[PENDING: institution, city, country; ORCID; e-mail]]
+
 **Problem statement.** HTTP video delivery turns on one client-side decision, the next bitrate rung, and rebuffering is the strongest measured driver of viewer abandonment; learned adaptive-bitrate controllers raise mean quality of experience but cannot state, before fetching a segment, that it will not stall. **Purpose of the work.** To construct and evaluate a learned controller that carries an online stall-freedom guarantee. **Research methodology.** A buffer-reachability recursion over a conformalized lower confidence bound on throughput defines a certified-safe set of rungs; a learned selector is confined to that set; evaluation follows a pre-registered protocol of 80 paired sessions on never-touched seeds, with paired Wilcoxon tests and multiple-comparison correction. **Results.** The controller is significantly best against six baselines, including a trained Pensieve and a Comyco-style imitation learner, and holds the lowest rebuffering. **Novelty.** Stall-freedom is reduced by a lemma to the coverage of a calibrated bound, turning miscoverage into a tunable stall-probability budget. **Practical significance.** The confidence level becomes an operator-facing service-level dial, and the controller runs in unmodified Chromium with HLS.js. **Directions for further research.** Porting the rebuilt controller into the browser and evaluating on recorded operator traces.
 
 **Keywords:** adaptive bitrate streaming; quality of experience; conformal prediction; stall-freedom guarantee; imitation learning; cloud video delivery; service-level objective.

@@ -16,7 +16,7 @@ paper follows after.
 | requirement | journal rule | Paper A status | action |
 |---|---|---|---|
 | Length | minimum 6-8 pages, no maximum for substantial work | ~19.7k words (long paper) | OK, journal accepts long papers |
-| Title | max 90 characters, no abbreviations/formulae | current title ~200 chars | WRITE submission title variant (<= 90 chars) |
+| Title | max 90 characters, no abbreviations/formulae | 81 chars, no abbreviations | OK |
 | Abstract | 150-175 words, no references | current ~450 words | WRITE condensed submission abstract |
 | Keywords | max 10, American spelling | not yet listed in Paper A | ADD keyword list |
 | Sections | numbered 1, 1.1, 1.2 | already numbered | OK |
@@ -28,16 +28,24 @@ paper follows after.
 
 ## Title
 
-OFFICIAL in-paper title (user directive 2026-08-04, printed on both v3 twins and in the cover letter):
-Machine Learning-Based Adaptive Bitrate Control for QoE-Aware Delivery of Streaming Services in Cloud Environments
+TITLE (final, printed on the manuscript, both twins, the supervisor draft and the cover letter, and
+pasted verbatim into the platform title field):
+Machine Learning-Based Adaptive Bitrate Control for Quality-Aware Cloud Streaming
 
-CONFLICT TO RESOLVE AT UPLOAD: the official title is 114 characters and contains the abbreviation
-"QoE"; the journal's form rule says max 90 characters and no abbreviations. If the platform enforces
-the rule, use the compliant fallback below in the title FIELD (the manuscript itself keeps the
-official title) or clear the exception with the editor.
+81 characters, no abbreviations, no formulae: satisfies the journal's title rule with no exception
+needed and no divergence between the manuscript and the submission form.
 
-Compliant fallback (83 characters, no abbreviations):
-Certified Learned Adaptive Bitrate Control with a Conformal Stall-Freedom Guarantee
+Provenance: the supervisor-mandated wording was "Machine Learning-Based Adaptive Bitrate Control for
+QoE-Aware Delivery of Streaming Services in Cloud Environments" (114 characters, abbreviation "QoE").
+That form violates the journal rule on two counts, so the title was shortened with the least possible
+semantic loss: the abbreviation is spelled out ("QoE-Aware" -> "Quality-Aware"), "Delivery of Streaming
+Services in Cloud Environments" contracts to "Cloud Streaming", and the head of the mandated title is
+kept verbatim. All four concepts of the mandate survive: machine learning, adaptive bitrate control,
+quality-of-experience awareness, cloud streaming.
+
+Closest-wording alternative if the supervisor prefers to keep more of the original phrasing
+(76 characters, also compliant, but drops the quality-awareness concept):
+Machine Learning-Based Adaptive Bitrate Control for Cloud Streaming Services
 
 ## Submission abstract (READY TO PASTE, 175 words, no references; matches both v3 twins)
 Learned adaptive-bitrate controllers trade rebuffering for quality and are judged by mean quality of

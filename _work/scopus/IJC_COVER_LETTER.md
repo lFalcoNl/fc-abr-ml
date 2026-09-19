@@ -4,8 +4,7 @@ To the Editors of the International Journal of Computing (computingonline.net)
 
 Dear Editors,
 
-Please consider the enclosed manuscript, "Machine Learning-Based Adaptive Bitrate Control for QoE-Aware
-Delivery of Streaming Services in Cloud Environments", for publication in the International Journal of
+Please consider the enclosed manuscript, "Machine Learning-Based Adaptive Bitrate Control for Quality-Aware Cloud Streaming", for publication in the International Journal of
 Computing.
 
 The paper asks whether a learned adaptive-bitrate controller can carry a formal, online stall-freedom

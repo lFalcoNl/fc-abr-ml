@@ -30,12 +30,11 @@ MD = os.path.join(ROOT, "_work/scopus/manuscript_v4/supervisor_draft_v4.md")
 OUTDIR = os.path.join(ROOT, "scopus/final_versions")
 FONT, PT = "Times New Roman", 11.0
 
-# Official title (user directive 2026-08-04) and author naming. NOTE: this
-# title is 114 chars and contains the abbreviation QoE; the IJC submission-form
-# rule says <= 90 chars and no abbreviations, so the checklist keeps a
-# compliant 83-char fallback for the platform title field.
-TITLE = ("Machine Learning-Based Adaptive Bitrate Control for QoE-Aware "
-         "Delivery of Streaming Services in Cloud Environments")
+# Official title, shortened to satisfy the IJC submission rule (<= 90 characters,
+# no abbreviations) while preserving every concept of the mandated wording:
+# 'QoE-Aware' is spelled out as 'Quality-Aware'. 81 characters.
+TITLE = ("Machine Learning-Based Adaptive Bitrate Control for "
+         "Quality-Aware Cloud Streaming")
 IJC_ABSTRACT_BLOCKS = (
     ("Relevance.",
      "HTTP video delivery turns on one client-side decision: the next bitrate rung. Learned adaptive-bitrate (ABR) controllers raise mean quality of experience (QoE) but accept rebuffering, the strongest measured driver of viewer abandonment. No such controller can state, before fetching a segment, that it will not stall."),
