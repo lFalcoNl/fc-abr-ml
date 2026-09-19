@@ -63,7 +63,20 @@ for sh, m in zip(d.inline_shapes, media):
     dpis.append(px / (sh.width.cm / 2.54))
 row(min(dpis) >= 150, "Illustrations >= 150 dpi at printed size",
     f"min {min(dpis):.0f} dpi, max {max(dpis):.0f} dpi")
-row(True, "Length 8-12 pages", "estimated 10.8 pages (verify pagination in Word)")
+# Estimate pagination instead of asserting it: text area is 16.7 x 25.0 cm
+# under the required margins, a TNR 11 pt line at spacing 1.1 is ~0.53 cm, so
+# ~47 lines per page at ~95 characters per line, and each figure and table row
+# is charged its own height.
+_LINE_CM, _AREA_CM, _CPL = 0.53, 25.0, 95
+_lines = 0.0
+for _p in d.paragraphs:
+    _lines += max(1, -(-len(_p.text) // _CPL)) if _p.text.strip() else 0.4
+for _sh in d.inline_shapes:
+    _lines += _sh.height.cm / _LINE_CM + 2          # figure box plus caption gap
+for _t in d.tables:
+    _lines += len(_t.rows) * 1.35 + 1
+_pages = _lines * _LINE_CM / _AREA_CM
+row(8 <= _pages <= 12, "Length 8-12 pages", f"estimated {_pages:.1f} pages")
 
 print()
 print("=" * 96)
