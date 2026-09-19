@@ -1,7 +1,7 @@
 # Supplementary evidence package
 
-Manuscript: "Machine Learning-Based Adaptive Bitrate Control for QoE-Aware Delivery of Streaming
-Services in Cloud Environments" (Makohon P. I.). Every headline number in the paper traces to one of
+Manuscript: "Machine Learning-Based Adaptive Bitrate Control for Quality-Aware Cloud
+Streaming" (Makohon P. I.). Every headline number in the paper traces to one of
 the frozen evidence files below; nothing in this package was produced after the evaluations were
 frozen, and no file was edited after its campaign wrote it.
 

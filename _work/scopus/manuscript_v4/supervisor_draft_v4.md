@@ -7,7 +7,7 @@
   _work/scopus/manuscript/scopus_fcabr_v2.md (tagged v3-publishing-final).
 -->
 
-# Machine Learning-Based Adaptive Bitrate Control for QoE-Aware Delivery of Streaming Services in Cloud Environments
+# Machine Learning-Based Adaptive Bitrate Control for Quality-Aware Cloud Streaming
 
 **Makohon P. I.**
 

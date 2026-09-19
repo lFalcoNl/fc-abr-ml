@@ -21,8 +21,10 @@ row(n.font.name == "Times New Roman" and abs(n.font.size.pt - 11) < .01,
     "Font Times New Roman 11 pt", f"{n.font.name} {n.font.size.pt} pt")
 row(abs(n.paragraph_format.line_spacing - 1.1) < .001, "Line spacing 1.1",
     f"{n.paragraph_format.line_spacing}")
-row(n.paragraph_format.first_line_indent.cm == 1.0, "First-line indent 1 cm",
-    f"{n.paragraph_format.first_line_indent.cm} cm")
+# python-docx stores indents in EMU, so a 1 cm indent reads back as 1.000125 cm.
+# Compare with a tolerance below Word's own display precision instead of exactly.
+_ind = n.paragraph_format.first_line_indent.cm
+row(abs(_ind - 1.0) < 0.005, "First-line indent 1 cm", f"{_ind:.3f} cm")
 row(str(n.paragraph_format.alignment) == "JUSTIFY (3)", "Justified alignment",
     str(n.paragraph_format.alignment))
 mirror = "mirrorMargins" in d.settings.element.xml
@@ -32,7 +34,10 @@ row(mirror and abs(s.left_margin.cm-1.8)<.02 and abs(s.right_margin.cm-2.5)<.02
     f"{s.left_margin.cm:.1f}/{s.right_margin.cm:.1f}/{s.top_margin.cm:.1f}/{s.bottom_margin.cm:.1f}, mirrored={mirror}")
 row(abs(s.page_width.cm-21)<.02 and abs(s.page_height.cm-29.7)<.02, "A4 portrait",
     f"{s.page_width.cm:.1f} x {s.page_height.cm:.1f} cm")
+# The English block opens with the title, author and affiliation; the length rule
+# applies to the abstract itself, which starts at the first structured field.
 en_abs = ua.split("## Abstract")[1].split("**Keywords:**")[0]
+en_abs = en_abs[en_abs.index("**Problem statement."):]
 w = len(re.sub(r"\*\*", "", en_abs).split())
 parts = ["Problem statement","Purpose of the work","Research methodology","Results",
          "Novelty","Practical significance","Directions for further research"]
@@ -65,10 +70,14 @@ print("=" * 96)
 print("B. ENGLISH ARTICLE vs International Journal of Computing (Scopus)")
 print("=" * 96)
 de = Document(EN_DOCX); en = open(EN_MD, encoding="utf-8").read()
-title = en.split("\n")[0].lstrip("# ").strip()
-row(len(title) <= 90, "Title <= 90 characters", f"{len(title)} chars  <-- see note")
+# The manuscript opens with an HTML comment header, so the title is the first
+# level-1 ATX heading, not the first line of the file.
+_m = re.search(r"^# (.+)$", en, re.M)
+assert _m, "no level-1 heading found in the English manuscript"
+title = _m.group(1).strip()
+row(len(title) <= 90, "Title <= 90 characters", f"{len(title)} chars")
 row(not re.search(r"\b(QoE|ABR|ML)\b", title), "Title without abbreviations",
-    "contains 'QoE'" if "QoE" in title else "clean")
+    (f"contains an abbreviation: {title}" if re.search(r"\b(QoE|ABR|ML)\b", title) else "clean"))
 abs_blocks = re.search(r"## Abstract\n\n(.*?)\n---", en, re.S).group(1)
 aw = len(re.sub(r"\*\*", "", abs_blocks).split())
 row(150 <= aw <= 175, "Abstract 150-175 words", f"{aw} words, 3 labelled blocks")
