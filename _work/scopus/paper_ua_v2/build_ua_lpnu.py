@@ -147,7 +147,10 @@ def build():
             # inline with text, sized to the 16.7 cm text column
             # block diagrams are drawn on a 16 cm canvas at 9 pt, so embedding them at
             # 14 cm keeps their labels near 8 pt, legible in grayscale print
-            width = 14.0 if "_bw" in path else (13.0 if "fig_player" in path else 12.0)
+            # The two block diagrams keep their full width: the advisor required them
+            # legible in grayscale print, and they carry 9 pt labels. The screenshot
+            # and the charts are scaled down instead, to hold the 12-page venue cap.
+            width = 12.5 if "_bw" in path else (10.5 if "fig_player" in path else 11.0)
             p.add_run().add_picture(img, width=Cm(width))
             c = doc.add_paragraph()
             c.paragraph_format.first_line_indent = Cm(0)
