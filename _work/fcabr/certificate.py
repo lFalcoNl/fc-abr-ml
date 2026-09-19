@@ -51,13 +51,14 @@ Rung r is CERTIFIED-SAFE iff dl <= b_n for every n in [0, H).  Claim: if the
 realised throughput tp_n >= tp_LCB for all n in [0, H), then holding rung r
 produces zero rebuffering over that horizon.
 
-Proof sketch. rebuf_n = max(0, dl_n^true - b_n^true) with dl_n^true =
+Proof. rebuf_n = max(0, dl_n^true - b_n^true) with dl_n^true =
 size(r)/tp_n <= size(r)/tp_LCB = dl (throughput monotone -> download time
-antitone). The certified trajectory uses the largest admissible dl, hence the
-smallest admissible b_n; if that worst case keeps dl <= b_n for all n, the true
-trajectory (weakly larger buffer, weakly smaller download) keeps dl_n^true <=
-b_n^true too, so every rebuf_n = 0. QED.  (Empirically checked by the violation
-rate in evaluate_fcabr.py.)
+antitone). One step of the recursion, phi(b, d) = min(b_max, max(0, b - d) +
+seg), is nondecreasing in b and nonincreasing in d, so induction from the
+shared initial buffer gives b_n^true >= b_n for every n. Certification keeps
+dl <= b_n, hence dl_n^true <= dl <= b_n <= b_n^true and every rebuf_n = 0. QED.
+The full argument, with the induction written out, is Section 3.2 of the paper;
+it is also checked empirically by the violation rate in evaluate_fcabr.py.
 """
 
 from __future__ import annotations

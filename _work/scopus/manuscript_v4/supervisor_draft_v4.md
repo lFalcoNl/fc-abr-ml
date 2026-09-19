@@ -114,10 +114,17 @@ The horizon H and the confidence level delta (through the LCB) are the two knobs
 
 **Lemma.** Fix a segment and a rung r certified-safe under (b0, bw_lcb, rtt_ub) over horizon H. Suppose that over the next H segments the realized channel goodput g_n satisfies g_n >= bw_lcb and the realized latency is at most rtt_ub. Then the realized buffer trajectory stays nonnegative for all n in {0, ..., H}, that is, the player does not stall on those segments.
 
-**Proof sketch.** Because the realized goodput is at least the bound and the realized latency at most the bound, the realized download time is dominated by the certified one,
+**Proof.** Write phi(b, d) = min(b_max, max(0, b - d) + seg) for one step of the buffer recursion. The certified worst-case trajectory is dl_n = size(r, n) / bw_lcb + rtt_ub with B_0 = b0 and B_{n+1} = phi(B_n, dl_n); the realized trajectory is d_n = size(r, n) / g_n + rtt_n with b_0 = b0 and b_{n+1} = phi(b_n, d_n).
+
+**Step 1, download domination.** By premise g_n >= bw_lcb > 0, so size(r, n) / g_n <= size(r, n) / bw_lcb, and rtt_n <= rtt_ub. The two chunk sizes coincide because the rung is held, hence
 
 <!-- OMML:eq_proof -->
- The buffer recursion b_{n+1} = min(b_max, max(0, b_n - dl) + seg) is monotone nondecreasing in (minus dl); hence a smaller realized download time yields a realized buffer at least as large as the certified worst-case buffer at every step. The certificate guarantees the worst-case buffer never requires a download exceeding the available buffer (dl(r, n) <= b_n for all n), so the realized buffer never drains to a stall. QED.
+
+**Step 2, monotonicity of the recursion.** phi is nondecreasing in b and nonincreasing in d: it composes b - d, which has those two monotonicities, with the nondecreasing maps x -> max(0, x), x -> x + seg and x -> min(b_max, x). The buffer cap is therefore harmless to the argument, since min(b_max, .) preserves the ordering rather than destroying it.
+
+**Step 3, induction.** b_0 = B_0 by construction. Assume b_n >= B_n. Then b_{n+1} = phi(b_n, d_n) >= phi(B_n, d_n) >= phi(B_n, dl_n) = B_{n+1}, the first inequality by monotonicity in b and the second by monotonicity in d together with Step 1. Hence b_n >= B_n for every n in {0, ..., H}.
+
+**Step 4, conclusion.** Certification means dl_n <= B_n for every n < H. Chaining this with Steps 1 and 3 gives d_n <= dl_n <= B_n <= b_n, so the rebuffering term max(0, d_n - b_n) vanishes at every step and b_{n+1} = min(b_max, b_n - d_n + seg) >= 0. The realized buffer therefore stays nonnegative over the horizon and the player does not stall. QED.
 
 The lemma is the point of the construction: it reduces the stall-freedom guarantee to a single condition, that the realized throughput does not fall below its LCB over the horizon (LCB coverage). Everything else (the reachability recursion, the real chunk sizes, the RTT upper bound) is exact bookkeeping. The guarantee is therefore only as good as the LCB is a genuine lower bound, which is why a naive trailing-quantile LCB is insufficient and a calibrated, fade-aware LCB is essential.
 
