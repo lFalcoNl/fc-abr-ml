@@ -150,7 +150,7 @@ def build():
             # The two block diagrams keep their full width: the advisor required them
             # legible in grayscale print, and they carry 9 pt labels. The screenshot
             # and the charts are scaled down instead, to hold the 12-page venue cap.
-            width = 12.5 if "_bw" in path else (10.5 if "fig_player" in path else 11.0)
+            width = 12.5 if "_bw" in path else (9.5 if "fig_player" in path else 10.0)
             p.add_run().add_picture(img, width=Cm(width))
             c = doc.add_paragraph()
             c.paragraph_format.first_line_indent = Cm(0)
