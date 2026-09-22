@@ -50,7 +50,7 @@ adaptive bitrate streaming; quality of experience; conformal prediction; stall-f
 
 ## Artifacts on disk
 
-- Supplementary package `_work/scopus/deliverables/supplementary_fcabr.zip`: 22 files, every headline number mapped to its frozen evidence JSON (README_EVIDENCE.md inside), EPS figures, raw per-session data, and the pre-registration protocol.
+- Supplementary package `_work/scopus/deliverables/supplementary_fcabr.zip`: 23 files, every headline number mapped to its frozen evidence JSON (README_EVIDENCE.md inside), EPS figures, raw per-session data, and the pre-registration protocol.
 - EPS masters (13): fig1_architecture_bw.eps, fig2_flowchart_bw.eps, fig_algorithm.eps, fig_architecture_v22.eps, fig_calibration.eps, fig_flowchart_v22.eps, fig_forest.eps, fig_mu_sweep.eps, fig_oracle_regret.eps, fig_per_scenario.eps, fig_player_screenshot.eps, fig_realizability.eps, fig_roster.eps.
 - Primary .docx with embedded figures, and a PDF copy, in `_work/scopus/deliverables/`.
 

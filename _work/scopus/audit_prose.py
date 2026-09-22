@@ -22,6 +22,9 @@ SUP = f"{ROOT}/_work/scopus/manuscript_v4/supervisor_draft_v4.md"
 APPENDIX = "## Додаток"
 LETTER = f"{ROOT}/_work/scopus/IJC_COVER_LETTER.md"
 CHECKLIST = f"{ROOT}/_work/scopus/IJC_SUBMISSION_CHECKLIST.md"
+NOTES = f"{ROOT}/_work/scopus/UA_EN_VERSION_NOTES.md"
+SUPP = f"{ROOT}/_work/scopus/deliverables/supplementary"
+EVIDENCE = f"{SUPP}/README_EVIDENCE.md"
 FIGDIR = f"{ROOT}/_work/scopus/figures"
 
 FAILURES = []
@@ -475,6 +478,93 @@ def check_submission_docs():
     row("\u2014" not in after and "\u2013" not in after, "no em or en dashes",
         "clean" if "\u2014" not in after else "present")
 
+
+# ================================== version notes and the evidence package
+def check_support_docs():
+    """The advisor note and the evidence README both describe other files.
+
+    The note tells the advisor what each version contains, and the README tells
+    a reviewer where in the paper each number lives. Both had gone stale
+    silently: the note still said the Ukrainian version lacked the calibration
+    audit after it gained one, and the README pointed at section numbers from
+    an older manuscript, which is a failure of the one job the package has.
+    """
+    man = open(EN, encoding="utf-8").read()
+    ua = open(UA, encoding="utf-8").read()
+    notes = open(NOTES, encoding="utf-8").read()
+    ev = open(EVIDENCE, encoding="utf-8").read()
+
+    print("\n-- VERSION NOTES")
+    row(re.search(r"^# (.+)$", man, re.M).group(1).strip() in notes,
+        "quotes the final title", "matches")
+    n_fig_ua = len(re.findall(r"^!\[Рис\.", ua, re.M))
+    n_tab_ua = len(re.findall(r"^\*\*Таблиця", ua, re.M))
+    row(f"Рис. {n_fig_ua}" in notes and f"Табл. {n_tab_ua}" in notes,
+        "float counts match the Ukrainian article",
+        f"article has {n_fig_ua} figures, {n_tab_ua} tables")
+    # the note must not claim the Ukrainian version lacks a section it now has
+    for ua_head, claim in (("### Калібрування", "аудит калібрування"),
+                           ("### Жаль відносно", "жаль відносно")):
+        has = ua_head in ua
+        # cell [0] after the row label is the Ukrainian column, [1] the English one
+        ua_cell = (notes.split("| Результати |")[1].split("|")[0]
+                   if "| Результати |" in notes else "")
+        described = claim in ua_cell
+        row(not has or described, f"note credits the Ukrainian version with {claim}",
+            "credited" if described else "STALE: the article has it, the note says it does not")
+    slang = {b: sorted(set(f for f in re.findall(b + r"[а-яіїєґ']*", notes)
+                           if not f.startswith(("сіда", "сідл"))))
+             for b in TRANSLIT}
+    slang = {k: v for k, v in slang.items() if v}
+    row(not slang, "no transliteration in the note",
+        "clean" if not slang else "; ".join(map(str, slang.values())))
+    # the note and the cover letter must not give opposite ordering advice
+    letter = open(LETTER, encoding="utf-8").read()
+    letter_first = "will cite this manuscript" in letter
+    note_aware = "зафіксовано в чинному супровідному листі" in notes
+    row(not letter_first or note_aware, "note agrees with the cover letter on ordering",
+        "consistent" if note_aware else "CONTRADICTS the letter's disclosure")
+
+    print("\n-- EVIDENCE README")
+    row(re.search(r"^# (.+)$", man, re.M).group(1).strip() in re.sub(r"\s+", " ", ev),
+        "quotes the manuscript's title", "matches")
+    # every file the map names must be in the package
+    named = set(re.findall(r"\b([\w.]+\.(?:json|md))\b", ev.split("## Figures")[0]))
+    named -= {"README_EVIDENCE.md"}
+    present = set(os.listdir(SUPP))
+    absent = sorted(named - present)
+    row(not absent, "every evidence file named is in the package",
+        f"{len(named)} files" if not absent else f"named but missing: {absent}")
+    # every EPS the paper needs must be shipped, and no stale extras
+    need = {os.path.splitext(f)[0] for f in re.findall(r"\]\(\.\./figures/([^)]+)\)", man)}
+    need = {n for n in need if "dashboard" not in n}          # raster-only capture
+    have = {os.path.splitext(f)[0] for f in present if f.endswith(".eps")}
+    row(need == have, "EPS masters match the paper's figures",
+        f"{len(have)} masters" if need == have
+        else f"missing {sorted(need - have)}, stale {sorted(have - need)}")
+    # every section, table and figure the map cites must exist in the paper
+    secs = set(re.findall(r"Section ([\d.]+)", ev))
+    have_secs = set(re.findall(r"^#{2,3} ([\d.]+)", man, re.M))
+    bad = sorted(x for x in secs if x not in have_secs)
+    row(not bad, "every section the map cites exists",
+        f"{len(secs)} cited" if not bad else f"no such section: {bad}")
+    tabs = set(int(n) for g in re.findall(r"Tables? ([\d,\s and]+)", ev) for n in re.findall(r"\d+", g))
+    have_tabs = set(int(c) for c in re.findall(r"^\*\*Table (\d+)", man, re.M))
+    bad = sorted(tabs - have_tabs)
+    row(not bad, "every table the map cites exists",
+        f"{len(tabs)} cited" if not bad else f"no such table: {bad}")
+    figs = set(int(n) for g in re.findall(r"Figures? ([\d,\s and]+)", ev) for n in re.findall(r"\d+", g))
+    have_figs = set(int(c) for c in re.findall(r"^!\[Figure (\d+)", man, re.M))
+    bad = sorted(figs - have_figs)
+    row(not bad, "every figure the map cites exists",
+        f"{len(figs)} cited" if not bad else f"no such figure: {bad}")
+    m = re.search(r"(\d+) unit tests", ev)
+    real = re.search(r"unit suite of (\d+) tests", man)
+    row(m and real and m.group(1) == real.group(1), "test count matches the paper",
+        f"README {m.group(1) if m else '?'}, paper {real.group(1) if real else '?'}")
+    row("\u2014" not in ev and "\u2013" not in ev, "no em or en dashes",
+        "clean" if "\u2014" not in ev else "present")
+
 # ===================================================================== main
 if __name__ == "__main__":
     en = open(EN, encoding="utf-8").read()
@@ -503,7 +593,10 @@ if __name__ == "__main__":
     print("\n" + "=" * 96 + "\nD. SUBMISSION DOCUMENTS\n" + "=" * 96)
     check_submission_docs()
 
-    print("\n" + "=" * 96 + "\nE. CROSS-VERSION\n" + "=" * 96)
+    print("\n" + "=" * 96 + "\nE. SUPPORTING DOCUMENTS\n" + "=" * 96)
+    check_support_docs()
+
+    print("\n" + "=" * 96 + "\nF. CROSS-VERSION\n" + "=" * 96)
     check_numbers()
 
     print("\n" + "=" * 96)
