@@ -18,6 +18,10 @@ axis-aligned segments, so no arrow is ever diagonal.
 """
 
 CANVAS_W, CANVAS_H = 16.0, 24.0        # cm; <= the text width of both target journals
+# Each diagram gets a canvas trimmed to its own content plus a 0.6 cm margin.
+# A shared 24 cm canvas made both figures taller on the page than their
+# drawings need, and page height is the binding constraint at the UA venue.
+MARGIN = 0.6
 BLOCK_LW_PT = 0.75                      # thin even line
 FONT = "Times New Roman"
 FS_BLOCK = 9.0                          # pt, block labels
@@ -196,3 +200,30 @@ FLOWCHART = assert_layout({
 })
 
 DIAGRAMS = [ARCHITECTURE, FLOWCHART]
+
+
+def canvas_height(d):
+    """Height this diagram actually needs: its lowest block plus a margin."""
+    return round(max(b["cy"] + b["h"] / 2 for b in d["blocks"]) + MARGIN, 2)
+
+
+def shift_to_top(d):
+    """Move the drawing up so its top margin equals MARGIN, then trim below."""
+    top = min(b["cy"] - b["h"] / 2 for b in d["blocks"])
+    dy = top - MARGIN
+    if abs(dy) < 0.005:
+        return canvas_height(d)
+    for b in d["blocks"]:
+        b["cy"] -= dy
+    for e in d.get("edges", []):
+        for k in ("y0", "y1", "ly"):
+            if k in e and e[k] is not None:
+                e[k] -= dy
+    for l in d.get("labels", []):
+        if "y" in l:
+            l["y"] -= dy
+    return canvas_height(d)
+
+
+for _d in DIAGRAMS:
+    _d["canvas_h"] = shift_to_top(_d)

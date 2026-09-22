@@ -35,6 +35,7 @@ from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 MD = os.path.join(ROOT, "_work/scopus/manuscript_v4/scopus_fcabr_v4.md")
+UA = os.path.join(ROOT, "_work/scopus/paper_ua_v2/paper_ua_lpnu.md")
 FIGDIR = os.path.join(ROOT, "_work/scopus/figures")
 GENDIR = os.path.join(FIGDIR, "generators")
 FRONTEND = os.path.join(ROOT, "frontend/public")
@@ -177,16 +178,65 @@ def check_claim_matches():
         "declared" if "кадруванням" in app else "the crop is not disclosed")
 
 
+
+def check_ukrainian_article():
+    """The Ukrainian article reuses the paper's figures, so its provenance is
+    the same. What is NOT the same is its captions, and a caption that omits a
+    series leaves a reader unable to read half the figure: its Рис. 6 named two
+    bar series and said nothing about the oracle diamonds drawn beside them.
+    """
+    print("\n-- Ukrainian article: same figures, its own captions")
+    ua = open(UA, encoding="utf-8").read()
+    en = open(MD, encoding="utf-8").read()
+    u = re.findall(r"\]\(\.\./figures/([^)]+)\)", ua)
+    e = re.findall(r"\]\(\.\./figures/([^)]+)\)", en)
+    row(u == e[:len(u)], "figures are the paper's own files, in order",
+        f"Рис. 1-{len(u)} = Figure 1-{len(u)}" if u == e[:len(u)]
+        else "the two versions reference DIFFERENT files")
+
+    gen = open(os.path.join(GENDIR, "gen_paper_figs.py"), encoding="utf-8").read()
+    caps = re.findall(r"!\[(Рис\. \d+\..*?)\]\(\.\./figures/([^)]+)\)", ua)
+    # Series a Ukrainian caption must account for, keyed by the generator label.
+    EXPECT = {
+        "FC-ABR minus RobustMPC": ("RobustMPC",),
+        "FC-ABR minus Pensieve": ("Pensieve",),
+        "oracle minus RobustMPC (headroom)": ("ромб", "запас"),
+    }
+    gaps = []
+    for cap, f in caps:
+        stem = os.path.splitext(f)[0]
+        blk = re.search(rf"def {stem}\b.*?(?=\ndef |\Z)", gen, re.S)
+        if not blk:
+            continue
+        for label in re.findall(r'label="([^"]+)"', blk.group(0)):
+            want = EXPECT.get(label)
+            if want and not any(w.lower() in cap.lower() for w in want):
+                gaps.append(f"{cap.split('.')[0]}: no mention of '{label}'")
+    row(not gaps, "every drawn series is named in its caption",
+        f"{len(caps)} captions checked" if not gaps else "; ".join(gaps))
+
+    # the screen capture must be declared as unmodified here too
+    shot = [c for c, f in caps if "player_screenshot" in f]
+    row(shot and "немодифікований" in shot[0].lower(),
+        "screen capture declared unmodified", "declared" if shot and "немодифікований" in shot[0].lower()
+        else "the Ukrainian caption does not say it is an unmodified capture")
+
+    row("штучним інтелектом" not in ua,
+        "no unsupported AI claim in the article body",
+        "the no-AI statement lives in the supervisor appendix, where it is evidenced")
+
+
 if __name__ == "__main__":
     figs = figures()
     print("=" * 96)
-    print(f"FIGURE PROVENANCE AUDIT: {len(figs)} figures in the submission manuscript")
+    print(f"FIGURE PROVENANCE AUDIT: {len(figs)} figures in the manuscript, plus the Ukrainian article")
     print("=" * 96)
     check_metadata(figs)
     check_regeneration(figs)
     check_screenshots()
     check_not_duplicates()
     check_claim_matches()
+    check_ukrainian_article()
     print("\n" + "=" * 96)
     if FAILURES:
         print(f"RESULT: {len(FAILURES)} FAILING CHECK(S)")
