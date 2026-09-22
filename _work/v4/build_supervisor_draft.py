@@ -27,6 +27,27 @@ from docx.shared import Inches, Pt, RGBColor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MD = os.path.join(ROOT, "_work/scopus/manuscript_v4/supervisor_draft_v4.md")
+MANUSCRIPT = os.path.join(ROOT, "_work/scopus/manuscript_v4/scopus_fcabr_v4.md")
+APPENDIX = os.path.join(ROOT, "_work/scopus/manuscript_v4/supervisor_appendix_ua.md")
+
+
+def assemble():
+    """Rebuild the draft source as manuscript + Ukrainian appendix.
+
+    The draft used to be a hand-maintained copy of the manuscript, and it
+    drifted: fixes applied to the paper (the missing figure callouts) never
+    reached the document the supervisor actually reads. Assembling it makes
+    that class of drift impossible.
+    """
+    with open(MANUSCRIPT, encoding="utf-8") as fh:
+        man = fh.read()
+    with open(APPENDIX, encoding="utf-8") as fh:
+        app = fh.read()
+    head = ("<!-- GENERATED FILE: assembled by _work/v4/build_supervisor_draft.py from\n"
+            "     scopus_fcabr_v4.md plus supervisor_appendix_ua.md. Edit those, not this. -->\n")
+    with open(MD, "w", encoding="utf-8") as fh:
+        fh.write(head + man.rstrip() + "\n\n---\n\n" + app)
+
 OUTDIR = os.path.join(ROOT, "scopus/final_versions")
 FONT, PT = "Times New Roman", 11.0
 
@@ -537,6 +558,7 @@ def verify(path):
 
 
 def main():
+    assemble()
     long_title, abstract_lines, body_lines = load_md(MD)
     outs = [
         build("ieee", os.path.join(OUTDIR, "Makohon_ABR_DRAFT_for_supervisor_20260810.docx"),
