@@ -35,9 +35,10 @@ def save(fig, name):
 
 
 def render(d):
-    fig, ax = plt.subplots(figsize=(D.CANVAS_W * CM, D.CANVAS_H * CM))
+    h = d.get("canvas_h", D.CANVAS_H)
+    fig, ax = plt.subplots(figsize=(D.CANVAS_W * CM, h * CM))
     ax.set_xlim(0, D.CANVAS_W)
-    ax.set_ylim(D.CANVAS_H, 0)                     # y grows downwards, as declared
+    ax.set_ylim(h, 0)                     # y grows downwards, as declared
     ax.axis("off")
 
     for e in d["edges"]:

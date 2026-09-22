@@ -121,7 +121,7 @@ def _add_edge(slide, e):
 def main():
     prs = Presentation()
     prs.slide_width = Cm(D.CANVAS_W)
-    prs.slide_height = Cm(D.CANVAS_H)
+    prs.slide_height = Cm(max(x.get("canvas_h", D.CANVAS_H) for x in D.DIAGRAMS))
     blank = prs.slide_layouts[6]                    # completely blank
     for d in D.DIAGRAMS:
         slide = prs.slides.add_slide(blank)
@@ -136,7 +136,7 @@ def main():
     prs.save(OUT)
     print(f"wrote {OUT}")
     print(f"slides: {len(prs.slides.__iter__.__self__._sldIdLst)}  "
-          f"size: {D.CANVAS_W} x {D.CANVAS_H} cm")
+          f"size: {D.CANVAS_W} x {prs.slide_height.cm:.2f} cm")
 
 
 if __name__ == "__main__":
