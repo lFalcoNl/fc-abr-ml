@@ -22,12 +22,18 @@ learned and classical baselines) and bounds the residual losses as oracle-thin. 
 audit of the safety bound (measured coverage 0.836 at the 0.80 target) that also reports an auxiliary
 risk head's failed reliability curve as a negative finding. Fifth, a realizability instrument for the
 simulator-to-reality gap: certified dynamic-programming optima replayed tick-by-tick in a real Chromium
-and HLS.js player across the full evaluation grid, showing that simulator optima are transport-reachable
-on stable links and collapse progressively as disruption deepens, which prices the guarantee's real cost
-instead of hiding it.
+and HLS.js player across the whole evaluation grid, 38 of its 40 pairs completing and the remaining two
+reported as failing the player's startup gate rather than dropped. Simulator optima prove
+transport-reachable on stable links and collapse progressively as disruption deepens, which prices the
+guarantee's real cost instead of hiding it.
 
 The manuscript is original, has not been published previously, and is not under consideration by any
-other journal. All numerical claims trace to frozen evidence files; a supplementary package accompanying
+other journal. In the interest of full disclosure: a shorter Ukrainian-language article on the same
+research is in preparation for a national journal, as required by the author's doctoral programme. It
+presents the same results in condensed form and in another language, contains no material beyond what
+is reported here, and will cite this manuscript. I will follow whatever sequencing or disclosure the
+Editors prefer, and will not proceed with it if the Editors consider it incompatible with their
+policy. All numerical claims trace to frozen evidence files; a supplementary package accompanying
 this submission maps every headline number to the evidence file it comes from and includes the raw
 per-session records so any claim can be re-scored independently. The evaluation pipeline reproduces from
 a single command, and the complete artifact bundle is prepared for public deposit on acceptance. The

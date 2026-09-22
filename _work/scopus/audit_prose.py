@@ -20,6 +20,8 @@ EN = f"{ROOT}/_work/scopus/manuscript_v4/scopus_fcabr_v4.md"
 UA = f"{ROOT}/_work/scopus/paper_ua_v2/paper_ua_lpnu.md"
 SUP = f"{ROOT}/_work/scopus/manuscript_v4/supervisor_draft_v4.md"
 APPENDIX = "## Додаток"
+LETTER = f"{ROOT}/_work/scopus/IJC_COVER_LETTER.md"
+CHECKLIST = f"{ROOT}/_work/scopus/IJC_SUBMISSION_CHECKLIST.md"
 FIGDIR = f"{ROOT}/_work/scopus/figures"
 
 FAILURES = []
@@ -395,6 +397,84 @@ def check_supervisor_draft():
     row("\u2014" not in app and "\u2013" not in app, "no em or en dashes in the appendix",
         "clean" if "\u2014" not in app and "\u2013" not in app else "present")
 
+
+# ============================================ cover letter and checklist
+def check_submission_docs():
+    """The cover letter and the checklist both make claims about the paper.
+
+    The letter goes to the editors, so a number in it that the manuscript does
+    not support is a claim the author cannot defend. The checklist tells the
+    author what to paste into the submission form, so a stale paste block
+    submits something the paper does not say: that is exactly how the v3
+    abstract survived in it long after the manuscript had a different one.
+    """
+    man = open(EN, encoding="utf-8").read()
+    letter = open(LETTER, encoding="utf-8").read()
+    check = open(CHECKLIST, encoding="utf-8").read()
+    title = re.search(r"^# (.+)$", man, re.M).group(1).strip()
+
+    print("\n-- COVER LETTER")
+    row(title in re.sub(r"\s+", " ", letter), "quotes the manuscript's title",
+        "matches" if title in re.sub(r"\s+", " ", letter) else "DIVERGED from the paper")
+    row("International Journal of Computing" in letter, "names the target journal", "IJC")
+
+    n_claimed = {"five": 5, "six": 6, "four": 4, "three": 3}.get(
+        (re.search(r"It makes (\w+) contributions", letter) or [None, ""])[1], None)
+    n_real = len(re.findall(r"^\d+\. \*\*", man.split("## 2. Related work")[0], re.M))
+    row(n_claimed == n_real, "contribution count matches the paper",
+        f"letter says {n_claimed}, paper lists {n_real}")
+
+    # every decimal figure the letter quotes must occur in the manuscript
+    nums = set(re.findall(r"\b\d+\.\d+\b", strip_noise(letter)))
+    absent = sorted(n for n in nums if n not in man)
+    row(not absent, "every number in the letter is in the paper",
+        f"{len(nums)} checked" if not absent else f"not in the paper: {absent}")
+
+    # A Ukrainian article on the same research exists, and journals require
+    # overlapping submissions to be disclosed. Silence here would be a
+    # half-statement to the editors, so the disclosure is gated.
+    ua_exists = os.path.exists(UA)
+    disclosed = bool(re.search(r"Ukrainian-language article on the same\s+research", letter))
+    row(disclosed or not ua_exists, "related Ukrainian submission disclosed",
+        "disclosed to the editors" if disclosed else "UNDISCLOSED while a UA article exists")
+
+    pend = re.findall(r"\[\[PENDING[^\]]*\]\]", letter)
+    row(bool(pend), "unfilled fields are marked, not silently blank",
+        f"{len(pend)} marked: affiliation/ORCID/e-mail and date", hard=False)
+    row("\u2014" not in letter and "\u2013" not in letter, "no em or en dashes",
+        "clean" if "\u2014" not in letter else "present")
+
+    print("\n-- SUBMISSION CHECKLIST")
+    # the generated block must be what the generator would write right now
+    import subprocess, tempfile, shutil
+    before = check
+    backup = tempfile.mktemp()
+    shutil.copy(CHECKLIST, backup)
+    subprocess.run([sys.executable, f"{ROOT}/_work/scopus/refresh_checklist.py"],
+                   capture_output=True, check=True)
+    after = open(CHECKLIST, encoding="utf-8").read()
+    shutil.copy(backup, CHECKLIST)
+    row(before == after, "generated section is current",
+        "in sync with the manuscript" if before == after
+        else "STALE: run _work/scopus/refresh_checklist.py")
+
+    # the paste-ready blocks must be the manuscript's, character for character
+    m_abs = re.sub(r"\s+", " ", re.sub(r"\*\*", "",
+                   re.search(r"## Abstract\n\n(.*?)\n---", man, re.S).group(1))).strip()
+    c_abs = re.sub(r"\s+", " ", after.split("cannot disagree.)*\n\n")[1]
+                   .split("\n\n## ")[0]).strip()
+    row(m_abs == c_abs, "paste-ready abstract is the manuscript's",
+        "identical" if m_abs == c_abs else "DIFFERENT TEXT, the form would not match the paper")
+
+    m_kw = re.search(r"\*\*Keywords:\*\*(.*)", man).group(1).strip()
+    row(m_kw in after, "paste-ready keywords are the manuscript's",
+        "identical" if m_kw in after else "DIFFERENT")
+
+    row(title in after, "checklist records the final title",
+        "matches" if title in after else "DIVERGED")
+    row("\u2014" not in after and "\u2013" not in after, "no em or en dashes",
+        "clean" if "\u2014" not in after else "present")
+
 # ===================================================================== main
 if __name__ == "__main__":
     en = open(EN, encoding="utf-8").read()
@@ -420,7 +500,10 @@ if __name__ == "__main__":
     print("\n" + "=" * 96 + "\nC. SUPERVISOR DRAFT\n" + "=" * 96)
     check_supervisor_draft()
 
-    print("\n" + "=" * 96 + "\nD. CROSS-VERSION\n" + "=" * 96)
+    print("\n" + "=" * 96 + "\nD. SUBMISSION DOCUMENTS\n" + "=" * 96)
+    check_submission_docs()
+
+    print("\n" + "=" * 96 + "\nE. CROSS-VERSION\n" + "=" * 96)
     check_numbers()
 
     print("\n" + "=" * 96)

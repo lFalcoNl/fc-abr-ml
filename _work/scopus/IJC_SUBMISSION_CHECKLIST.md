@@ -1,30 +1,60 @@
 # International Journal of Computing (computingonline.net) submission checklist for Paper A
 
-## WHICH MANUSCRIPT TO SUBMIT (updated 2026-08-08)
-SUBMIT THE v4 BUILD: scopus/final_versions/Makohon_ABR_Scopus-style_v4_20260808.docx (IEEE-style v4
-alongside). v4 is the clean journal-scale manuscript (12.2k words, single-generation, novelty-led:
-achievability ceiling + calibration audit + completed realizability map; 6 tables, 7 figures, 7 native
-equations, citation set cross-checked bidirectionally). The v3 twins (20260801) remain the extended
-full-history version, preserved and tagged v3-publishing-final-20260808; cite or attach as the
-technical-report companion if reviewers ask for the complete audit trail.
+## WHICH MANUSCRIPT TO SUBMIT (updated 2026-09-22)
+SUBMIT THE v4 BUILD: scopus/final_versions/Makohon_ABR_Scopus-style_v4_20260808.docx, with the
+IEEE-style v4 alongside. v4 is the clean journal-scale manuscript, novelty-led: achievability
+ceiling, calibration audit and the completed realizability map. Its exact counts are in the
+generated table below rather than repeated here, because every hand-copied count in this file had
+drifted from the paper. The v3 twins (20260801) remain the extended full-history version, preserved
+and tagged v3-publishing-final-20260808; cite or attach as the technical-report companion if
+reviewers ask for the complete audit trail.
 
-Supervisor directive: target this Scopus journal FIRST (real reviews, longer process); the UA category-B
-paper follows after.
+Supervisor directive: target this Scopus journal FIRST (real reviews, longer process). Two Ukrainian
+papers follow: the Lviv Polytechnic article on this same research, and the earlier category-B paper
+on cloud-edge deployment, which is a separate contribution.
 
-## Journal requirements (fetched from the submission guidelines) vs Paper A status
+<!-- BEGIN GENERATED: refreshed by _work/scopus/refresh_checklist.py -->
 
-| requirement | journal rule | Paper A status | action |
+## Journal requirements vs the manuscript
+
+*(This section is generated from the manuscript; do not edit it by hand.)*
+
+| requirement | journal rule | manuscript status | action |
 |---|---|---|---|
-| Length | minimum 6-8 pages, no maximum for substantial work | ~19.7k words (long paper) | OK, journal accepts long papers |
-| Title | max 90 characters, no abbreviations/formulae | 81 chars, no abbreviations | OK |
-| Abstract | 150-175 words, no references | current ~450 words | WRITE condensed submission abstract |
-| Keywords | max 10, American spelling | not yet listed in Paper A | ADD keyword list |
-| Sections | numbered 1, 1.1, 1.2 | already numbered | OK |
-| References | minimum 25, [#] brackets, full metadata | 34 verified refs, bracketed | OK |
-| Figures | EPS preferred, sharp, no GIF/BMP | PNG 300 dpi generated | export EPS variants at submission |
+| Length | minimum 6-8 pages, no maximum | 12,713 words | OK |
+| Title | max 90 characters, no abbreviations | 81 chars, no abbreviations | OK |
+| Abstract | 150-175 words, no references | 175 words, three labelled blocks | OK |
+| Keywords | max 10, American spelling | 10 listed in the manuscript | OK |
+| Sections | numbered 1, 1.1, 1.2 | sections 1-6 with subsections | OK |
+| References | minimum 25, [#] brackets | 34 verified, bracketed | OK |
+| Figures | EPS preferred, sharp, no GIF/BMP | 11 figures, 13 EPS masters exported | OK |
+| Tables | no stated limit | 7 tables | OK |
+| Equations | native, not images | 10 native Word equations | OK |
 | Language | English only | English | OK |
-| Copies | MS Word + PDF supplementary | .docx rendered | export PDF at submission |
+| Copies | MS Word + PDF | .docx and .pdf both built | OK |
 | Fees | none mentioned | n/a | n/a |
+
+## Submission abstract (READY TO PASTE, 175 words, no references)
+
+*(Copied verbatim from the manuscript, so the form and the paper cannot disagree.)*
+
+Relevance. HTTP video delivery turns on one client-side decision: the next bitrate rung. Learned adaptive-bitrate (ABR) controllers raise mean quality of experience (QoE) but accept rebuffering, the strongest measured driver of viewer abandonment. No such controller can state, before fetching a segment, that it will not stall.
+
+Novelty. FC-ABR computes at every segment a certified-safe set of rungs by a buffer-reachability recursion over a conformalized lower confidence bound on throughput, and confines a learned selector to that set. A lemma reduces stall-freedom to that bound's coverage, so its miscoverage level becomes a horizon-wide stall-probability budget. Controllers are also scored by regret against a clairvoyant planner, separating what a scenario offers from what a controller collects.
+
+Practical significance. On a pre-registered held-out protocol the controller is significantly best against six baselines, including a trained Pensieve and a Comyco-style imitation learner, holds the lowest rebuffering, and captures 60 to 98 percent of each baseline's winnable gap. The confidence level is an operator-facing service-level dial, the controller runs in unmodified Chromium with HLS.js, and all artifacts are reproducible.
+
+## Submission keywords (READY TO PASTE, 10 of max 10, American spelling)
+
+adaptive bitrate streaming; quality of experience; conformal prediction; stall-freedom guarantee; imitation learning; HTTP adaptive streaming; cloud video delivery; Pensieve; service-level objective; oracle regret
+
+## Artifacts on disk
+
+- Supplementary package `_work/scopus/deliverables/supplementary_fcabr.zip`: 22 files, every headline number mapped to its frozen evidence JSON (README_EVIDENCE.md inside), EPS figures, raw per-session data, and the pre-registration protocol.
+- EPS masters (13): fig1_architecture_bw.eps, fig2_flowchart_bw.eps, fig_algorithm.eps, fig_architecture_v22.eps, fig_calibration.eps, fig_flowchart_v22.eps, fig_forest.eps, fig_mu_sweep.eps, fig_oracle_regret.eps, fig_per_scenario.eps, fig_player_screenshot.eps, fig_realizability.eps, fig_roster.eps.
+- Primary .docx with embedded figures, and a PDF copy, in `_work/scopus/deliverables/`.
+
+<!-- END GENERATED -->
 
 ## Title
 
@@ -47,33 +77,7 @@ Closest-wording alternative if the supervisor prefers to keep more of the origin
 (76 characters, also compliant, but drops the quality-awareness concept):
 Machine Learning-Based Adaptive Bitrate Control for Cloud Streaming Services
 
-## Submission abstract (READY TO PASTE, 175 words, no references; matches both v3 twins)
-Learned adaptive-bitrate controllers trade rebuffering for quality and are judged by mean quality of
-experience. We ask whether a learned controller can instead carry a formal, online stall-freedom
-guarantee, and what it costs. FC-ABR (feasibility-certified adaptive bitrate control) computes, at every
-segment, a certified-safe set of bitrate-ladder rungs by a buffer-reachability recursion over a
-conformalized lower confidence bound on throughput, and selects quality only inside that set; a proven
-lemma reduces stall-freedom to the bound's coverage. In a reproducible simulator the rebuilt controller
-is significantly best against six baselines, including a fairly trained Pensieve and a Comyco-style
-imitation learner, with the field's lowest rebuffering; against a clairvoyant true-future planner it
-captures 60 to 98 percent of every baseline's physically winnable gap, with 2.5 to 3.0 times less regret
-than the strongest baselines, and its conformal bound holds its coverage target on held-out data. Ported
-into a real Chromium and HLS.js player, the certificate holds and the controller is the most stall-free
-of six, while transport conservatism prices the guarantee in bitrate. All artifacts are reproducible.
-
-## Submission keywords (READY TO PASTE, 10 of max 10, American spelling)
-adaptive bitrate streaming; quality of experience; conformal prediction; stall-freedom guarantee;
-imitation learning; HTTP adaptive streaming; cloud video delivery; Pensieve; service-level objective;
-oracle regret
-
-## Supplementary evidence package (NEW, ready to upload alongside the manuscript)
-_work/scopus/deliverables/supplementary_fcabr.zip: 18 files, every headline number mapped to its
-frozen evidence JSON (README_EVIDENCE.md inside), all EPS figures, raw per-session data, and the
-pre-registration protocol. Strengthens reviewer trust without waiting for the on-acceptance deposit.
-
-## Prepared by the assistant (done)
-EPS figure exports (fig_mu_sweep.eps, fig_roster.eps, fig_player_screenshot.eps in _work/scopus/figures/),
-PDF supplementary copies of both papers (deliverables/), .docx primary copies with embedded figures.
-
 ## Remaining user-side items
-Author affiliation, ORCID, platform registration and upload, cover letter, final proofread.
+Author affiliation, ORCID and e-mail (the [[PENDING]] fields in the manuscript and in the
+drafted cover letter `_work/scopus/IJC_COVER_LETTER.md`), the artifact DOI, platform registration
+and upload, and a final proofread.
