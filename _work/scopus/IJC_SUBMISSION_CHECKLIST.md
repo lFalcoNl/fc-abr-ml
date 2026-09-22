@@ -21,7 +21,7 @@ on cloud-edge deployment, which is a separate contribution.
 
 | requirement | journal rule | manuscript status | action |
 |---|---|---|---|
-| Length | minimum 6-8 pages, no maximum | 12,713 words | OK |
+| Length | minimum 6-8 pages, no maximum | 12,735 words | OK |
 | Title | max 90 characters, no abbreviations | 81 chars, no abbreviations | OK |
 | Abstract | 150-175 words, no references | 175 words, three labelled blocks | OK |
 | Keywords | max 10, American spelling | 10 listed in the manuscript | OK |

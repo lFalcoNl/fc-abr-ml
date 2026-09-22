@@ -418,7 +418,7 @@ The instrument's conclusion is suite-wide: certified sim optima are browser-reac
 
 The first-generation FC-ABR configuration (the same certificate and conformal-LCB mechanism, with greedy in-set selection and a frozen precursor-aware bound) was ported byte-faithfully into the browser testbed: the JavaScript core was cross-checked against the frozen simulator over 600 randomized states with 0 of 4800 certified-set element mismatches, so the deployed bytes implement the proven certificate. It was evaluated on reserved held-out seeds {13, 37, 71, 91} against five baselines, including a browser-trained Pensieve. Three findings follow. First, the certified controller was the single most stall-free of the six: 0.64 s of rebuffering per session on average and material stalls in 1 of 10 scenarios, against Pensieve's 11.52 s and 9 of 10, an 18-fold reduction. Second, the strict certificate-violation rate was 0.000 on every cliff; every residual stall occurred after the certified set had already emptied, with the certificate correctly withdrawing its promise, and never on a certified rung. Third, its mean QoE at mu = 16 (3.88) nonetheless sat below the aggressive stall-trading Pensieve (5.12). The cause is transport-timing variance, which forces the browser certificate to be far more conservative than the simulator one, and delivered bitrate falls from 94% to 53% of Pensieve's. The same guarantee that nets a QoE win in the modeled channel therefore becomes a quality-safety trade in the browser. That cost is a measured property of the guarantee, and it matches the price predicted by the realizability gradient of Section 4.8. Porting the rebuilt v2.2 learned certificate into the browser under the same discipline is the declared next step. Figure 11 shows the testbed's experiment and telemetry stage.
 
-![Figure 11. The browser campaign's research stage as the operator sees it: the testbed's experiment-configuration panel (controller selection, ML-controlled quality) and the real-time telemetry consumed by the controllers (bitrate, buffer, throughput, RTT, stalls, switches, inference latency, server load), shown here with the first-generation heuristic controller selected. Screen capture of the running system, unmodified.](../figures/fig_dashboard_telemetry.png)
+![Figure 11. The browser campaign's research stage as the operator sees it: the testbed's experiment-configuration panel (controller selection set to advanced-full, quality left ML-controlled) above the real-time telemetry the controllers consume (bitrate, buffer, throughput, RTT, stalls, switches, inference latency, server load, running QoE). Cropped from a full-page screen capture of the running system taken later in the same session as Figure 3; the crop is computed by a committed script and nothing else was modified.](../figures/fig_dashboard_telemetry.png)
 
 <!-- EVIDENCE: byte-fidelity xcheck 0/4800 - _work/fcabr/browser/PROVENANCE.md sec.4; browser held-out result (0.64s vs 11.52s, 1/10 vs 9/10, QoE 3.88 vs 5.12, bitrate 94%->53%, violation rate 0.000) - _work/fcabr/browser/calib2/score_heldout.json, _work/scopus/manuscript/scopus_fcabr_v2.md sec.6 (full first-generation analysis) -->
 
@@ -552,9 +552,15 @@ ONNX 1.16.2, ONNX Runtime 1.18.1, NumPy 1.26.4, SciPy 1.17.1, pytest 9.1.1, ruff
 тестів у неперервній інтеграції.
 
 **3. Скріншот реального HLS.js-плеєра та скріншоти етапів дослідження.** Рисунок 3 це реальний
-знімок екрана працюючого плеєра HLS.js у Chromium під час сесії. Рисунок 11 це знімок екрана панелі
-конфігурації експерименту та телеметрії в реальному часі, тобто етап дослідження так, як його бачить
-оператор. Обидва є справжніми захопленнями екрана, без модифікацій.
+знімок екрана всієї сторінки стенда з працюючим плеєром HLS.js у Chromium під час сесії, без
+модифікацій. Рисунок 11 показує панель конфігурації експерименту та телеметрію в реальному часі,
+тобто етап дослідження так, як його бачить оператор; його отримано кадруванням повносторінкового
+знімка, зробленого пізніше в тій самій сесії. Кадрування виконує комітований скрипт
+`_work/scopus/figures/generators/crop_dashboard.py`, оригінальний повносторінковий знімок збережено
+поряд як `fig_dashboard_telemetry_full.png`, і жодних інших змін у зображення не вносилося. Це
+зазначено прямо, бо початкова редакція цього додатка стверджувала, що обидва рисунки є
+немодифікованими повними знімками, тоді як Рисунок 3 і Рисунок 11 були двома майже тотожними
+знімками тієї самої сторінки.
 
 **4. Читабельність написів при масштабі 100%, УСІ РИСУНКИ БЕЗ ШІ, пунктирні лінії в легенді.**
 Жоден рисунок не згенеровано штучним інтелектом. Рисунки 1, 2, 4, 5, 6, 7, 8, 9 і 10 побудовано
