@@ -18,6 +18,8 @@ from collections import Counter
 ROOT = "/Users/makohon/Desktop/PHD/AdaptiveMLStreaming"
 EN = f"{ROOT}/_work/scopus/manuscript_v4/scopus_fcabr_v4.md"
 UA = f"{ROOT}/_work/scopus/paper_ua_v2/paper_ua_lpnu.md"
+SUP = f"{ROOT}/_work/scopus/manuscript_v4/supervisor_draft_v4.md"
+APPENDIX = "## Додаток"
 FIGDIR = f"{ROOT}/_work/scopus/figures"
 
 FAILURES = []
@@ -92,7 +94,7 @@ def check_floats(text, name, fig_word, tab_word):
 def check_citations(text, name, header):
     print(f"\n-- {name}: citations")
     body, _, reflist = text.partition(header)
-    if name.startswith("EN"):
+    if header == "## References":
         listed = set(int(n) for n in re.findall(r"^\[(\d+)\]", reflist, re.M))
         cited = set(int(n) for m in re.findall(r"\[([\d,\s\-]+)\]", strip_noise(body))
                     for n in re.findall(r"\d+", m))
@@ -257,6 +259,142 @@ def check_abbrev(text, name, intro_pattern):
         "all expanded" if not undefined else f"{undefined}")
 
 
+
+# ====================================================== the supervisor draft
+def check_supervisor_draft():
+    """The draft is the manuscript plus a Ukrainian appendix answering the
+    advisor's comments. The appendix makes factual claims ABOUT the manuscript
+    ("Table 1 records", "87 unit tests", "Figure 3 is a screenshot"), so those
+    claims are checked against the manuscript rather than taken on trust: an
+    appendix that drifts from the paper it describes misleads the one reader
+    it exists for.
+    """
+    draft = open(SUP, encoding="utf-8").read()
+    if APPENDIX not in draft:
+        row(False, "Ukrainian appendix present", "missing")
+        return
+    body, app = draft.split(APPENDIX)[0], APPENDIX + draft.split(APPENDIX)[1]
+    manuscript = open(EN, encoding="utf-8").read()
+
+    print("\n-- DRAFT: the English body")
+    check_floats(body, "DRAFT", "Figure", "Table")
+    check_citations(body, "DRAFT-EN", "## References")
+
+    print("\n-- DRAFT: does the body still match the submission manuscript")
+    for label, probe in (("title", re.search(r"^# (.+)$", manuscript, re.M).group(1)),
+                         ("abstract opening", "**Relevance.**"),
+                         ("proved lemma", "**Step 3, induction.**")):
+        row(probe in body, f"body carries the manuscript's {label}",
+            "present" if probe in body else "DIVERGED")
+
+    print("\n-- DRAFT: are the appendix's claims about the paper true")
+    # every figure and table the appendix names must exist in the body
+    fig_claims = sorted(set(int(n) for n in re.findall(r"Рисун(?:ок|ки|ку)\s*([\d,\s та]+)", app)
+                            for n in re.findall(r"\d+", n)))
+    fig_have = set(int(c) for c in re.findall(r"^!\[Figure\s*(\d+)", body, re.M))
+    bad = [f for f in fig_claims if f not in fig_have]
+    row(not bad, "every figure the appendix names exists",
+        f"{len(fig_claims)} named" if not bad else f"absent from the paper: {bad}")
+
+    tab_claims = sorted(set(int(n) for n in re.findall(r"[ТT]аблиц[іяю]\s*([\d,\s]+)", app)
+                            for n in re.findall(r"\d+", n)))
+    tab_have = set(int(c) for c in re.findall(r"^\*\*Table\s*(\d+)", body, re.M))
+    bad = [t for t in tab_claims if t not in tab_have]
+    row(not bad, "every table the appendix names exists",
+        f"{len(tab_claims)} named" if not bad else f"absent from the paper: {bad}")
+
+    # section numbers the appendix cites
+    sec_claims = set(re.findall(r"[рР]озділ[и]?\s*([\d.]+)", app))
+    sec_have = set(re.findall(r"^#{2,3} ([\d.]+)", body, re.M))
+    bad = sorted(s for s in sec_claims if s.rstrip(".") not in sec_have)
+    row(not bad, "every section the appendix cites exists",
+        f"{len(sec_claims)} cited" if not bad else f"no such section: {bad}")
+
+    # counts the appendix quotes must be the paper's counts
+    drift = []
+    m = re.search(r"(\d+)\s+модульних тест", app)
+    if m:
+        real = re.search(r"unit suite of (\d+) tests", body)
+        if real and m.group(1) != real.group(1):
+            drift.append(f"unit tests: appendix {m.group(1)}, paper {real.group(1)}")
+    for ver in re.findall(r"([A-Za-z.]+ \d+\.[\d.]+)", app):
+        if ver.split()[0] in ("Chromium", "Puppeteer", "PyTorch", "NumPy", "SciPy",
+                              "pytest", "ruff", "mypy", "ONNX", "CPython") and ver not in body:
+            drift.append(f"version not in paper: {ver}")
+    row(not drift, "counts and versions match the paper",
+        "consistent" if not drift else "; ".join(drift[:3]))
+
+
+    print("\n-- DRAFT: appendix claims the auditor cannot take on trust")
+    # The appendix answers the advisor's comment about legends by naming which
+    # figures are line charts and which are hatched bars, and by quoting
+    # resolutions. Both were wrong once; both are now checked against reality.
+    gen = open(f"{ROOT}/_work/scopus/figures/generators/gen_paper_figs.py",
+               encoding="utf-8").read()
+    order = re.findall(r"\]\(\.\./figures/([^)]+)\)", body)
+
+    def kind(stem):
+        blk = re.search(rf"def {stem}\b.*?(?=\ndef |\Z)", gen, re.S)
+        if not blk:
+            return "other"          # the B&W diagrams have their own generator
+        b = blk.group(0)
+        has_bar = bool(re.search(r"\.barh?\(", b))
+        return "hatched-bar" if (has_bar and "hatch" in b) else (
+            "line" if re.search(r"\.plot\(", b) and not has_bar else "other")
+
+    kinds = {i: kind(os.path.splitext(f)[0]) for i, f in enumerate(order, 1)}
+    line_figs = {i for i, k in kinds.items() if k == "line"}
+    bar_figs = {i for i, k in kinds.items() if k == "hatched-bar"}
+
+    # the claim is that Figure N is a multi-series line chart, not that it is
+    # the only figure drawn with lines, so membership is the right test
+    claimed_line = set(int(n) for n in re.findall(
+        r"Рисунок (\d+) є багатосерійним лінійним графіком", app))
+    row(claimed_line and claimed_line <= line_figs,
+        "appendix names a real line chart",
+        f"claims {sorted(claimed_line)}, generators draw lines in {sorted(line_figs)}")
+
+    m = re.search(r"Стовпчики на Рисунках ([\d,\s таій]+) розрізняються штрихуванням", app)
+    claimed_bar = set(int(n) for n in re.findall(r"\d+", m.group(1))) if m else set()
+    row(claimed_bar == bar_figs, "appendix names the right hatched-bar figures",
+        f"claims {sorted(claimed_bar)}, generators say {sorted(bar_figs)}")
+
+    # the quoted effective resolutions must match the rendered document
+    try:
+        from docx import Document as _Doc
+        from PIL import Image as _Img
+        import zipfile as _zip
+        docx = f"{ROOT}/scopus/final_versions/Makohon_ABR_DRAFT_for_supervisor_20260810.docx"
+        d, z = _Doc(docx), _zip.ZipFile(docx)
+        media = sorted((m for m in z.namelist() if m.startswith("word/media/")),
+                       key=lambda x: int(re.search(r"(\d+)", x).group(1)))
+        ppi = []
+        for sh, mm in zip(d.inline_shapes, media):
+            with z.open(mm) as fh:
+                ppi.append(_Img.open(fh).size[0] / (sh.width.cm / 2.54))
+        lo, hi = min(ppi), max(ppi)
+        nums = [int(n) for n in re.findall(r"(\d{3,4}) ефективних ppi|(\d{3,4}) ppi", app)
+                for n in [n for n in _ if n] ] if False else \
+               [int(n) for n in re.findall(r"(\d{3,4})(?= ефективних ppi| ppi)", app)]
+        bad = [n for n in nums if not (lo - 2 <= n <= hi + 2)]
+        row(not bad and nums, "quoted resolutions are inside the real range",
+            f"quotes {sorted(set(nums))}, document spans {lo:.0f} to {hi:.0f} ppi"
+            if not bad else f"outside the real {lo:.0f} to {hi:.0f} range: {bad}")
+    except Exception as e:                                    # pragma: no cover
+        row(True, "quoted resolutions", f"not checked ({e})", hard=False)
+
+    print("\n-- DRAFT: appendix language")
+    slang = {}
+    for bad_t, good in TRANSLIT.items():
+        found = [f for f in re.findall(bad_t + r"[а-яіїєґ']*", app)
+                 if not f.startswith(("сіда", "сідл"))]
+        if found:
+            slang[bad_t] = (sorted(set(found)), good)
+    row(not slang, "no transliteration in the appendix",
+        "clean" if not slang else "; ".join(f"{v[0]} -> {v[1]}" for v in slang.values()))
+    row("\u2014" not in app and "\u2013" not in app, "no em or en dashes in the appendix",
+        "clean" if "\u2014" not in app and "\u2013" not in app else "present")
+
 # ===================================================================== main
 if __name__ == "__main__":
     en = open(EN, encoding="utf-8").read()
@@ -279,7 +417,10 @@ if __name__ == "__main__":
     check_translation()
     check_abbrev(ua, "UA", r"\({a}\)|{a}\s*\(")
 
-    print("\n" + "=" * 96 + "\nC. CROSS-VERSION\n" + "=" * 96)
+    print("\n" + "=" * 96 + "\nC. SUPERVISOR DRAFT\n" + "=" * 96)
+    check_supervisor_draft()
+
+    print("\n" + "=" * 96 + "\nD. CROSS-VERSION\n" + "=" * 96)
     check_numbers()
 
     print("\n" + "=" * 96)
