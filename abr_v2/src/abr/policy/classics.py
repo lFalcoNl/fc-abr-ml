@@ -80,12 +80,38 @@ class BOLAPolicy:
 
 
 class RobustMPCPolicy:
-    """Model-predictive control on a robust (harmonic-mean, discounted) goodput estimate (Yin et al.)."""
+    """RobustMPC (Yin et al., SIGCOMM 2015): receding-horizon QoE optimization.
 
-    def __init__(self, ladder: LadderConfig, discount: float = 0.9) -> None:
-        """Configure the robustness discount on the harmonic-mean bandwidth estimate."""
+    The real algorithm, not a rate rule. At each segment it
+
+    1. forms a throughput prediction from the harmonic mean of the recent window, then
+       divides it by ``1 + max_error`` where ``max_error`` is the largest relative
+       prediction error observed over that window. That division is what makes it
+       *Robust*: the forecast is discounted by its own recent worst case rather than
+       by a fixed constant.
+    2. enumerates bitrate sequences over the next ``horizon`` segments, simulating the
+       buffer through the same recursion the environment uses, and
+    3. scores each sequence with the paper's linear QoE, then plays the FIRST rung of
+       the best sequence and re-plans at the next segment.
+
+    Step 2 is solved by exact dynamic programming over (step, buffer, last rung) with the
+    buffer on a fine grid, which is equivalent to the enumeration in the original work but
+    polynomial rather than ``n_rungs ** horizon``.
+
+    This replaces a 12-line stub that took a harmonic mean, scaled it by a constant and
+    returned the highest rung underneath, never reading the buffer and never planning.
+    Comparisons against that stub were not comparisons against model-predictive control.
+    """
+
+    def __init__(self, ladder: LadderConfig, horizon: int = 5, mu: float = 16.0,
+                 buffer_grid_s: float = 0.25) -> None:
+        """Configure the planning horizon, the QoE rebuffer weight and the buffer grid."""
         self._ladder = ladder
-        self._discount = discount
+        self._horizon = int(horizon)
+        self._mu = float(mu)
+        self._grid = float(buffer_grid_s)
+        self._errors: list[float] = []
+        self._last_pred: float | None = None
 
     @property
     def name(self) -> str:
@@ -93,18 +119,68 @@ class RobustMPCPolicy:
         return "robust_mpc"
 
     def reset(self) -> None:
-        """No cross-segment state (the goodput history is supplied in the state)."""
+        """Clear the prediction-error history used by the robustness discount."""
+        self._errors.clear()
+        self._last_pred = None
+
+    def _robust_throughput(self, state: State) -> float:
+        """Harmonic-mean forecast divided by (1 + max recent relative error)."""
+        hist = [x for x in (state.throughput_history_kbps or ()) if x > 1e-9]
+        if not hist:
+            hist = [state.throughput_kbps] if state.throughput_kbps > 1e-9 else []
+        if not hist:
+            return 0.0
+        if self._last_pred is not None and state.throughput_kbps > 1e-9:
+            self._errors.append(abs(self._last_pred - state.throughput_kbps) / state.throughput_kbps)
+            if len(self._errors) > len(hist):
+                self._errors.pop(0)
+        harmonic = len(hist) / sum(1.0 / x for x in hist)
+        self._last_pred = harmonic
+        max_err = max(self._errors) if self._errors else 0.0
+        return harmonic / (1.0 + max_err)
 
     def decide(self, state: State) -> int:
-        """Pick the top rung sustainable under a discounted harmonic-mean goodput estimate."""
-        hist = state.throughput_history_kbps or (state.throughput_kbps,)
-        vals = [x for x in hist if x > 1e-9]
-        if not vals:
+        """Plan over the horizon on the robust forecast and play the first rung."""
+        tp = self._robust_throughput(state)
+        if tp <= 1e-9:
             return 0
-        harmonic = len(vals) / sum(1.0 / x for x in vals)
-        budget = self._discount * harmonic
-        chosen = 0
-        for r, br in enumerate(self._ladder.bitrates_kbps):
-            if br <= budget:
-                chosen = r
-        return chosen
+        seg = self._ladder.segment_duration_s
+        cap = self._ladder.buffer_cap_s
+        rates = self._ladder.bitrates_kbps
+        n_r = self._ladder.n_rungs
+        dl = [rates[r] * seg / tp for r in range(n_r)]       # download time at the forecast
+        quality = [rates[r] / 1000.0 for r in range(n_r)]    # Mb/s, the QoE quality term
+
+        memo: dict[tuple[int, int, int], float] = {}
+
+        def value(step: int, buf_q: int, last: int) -> float:
+            """Best achievable QoE over the remaining horizon from this state."""
+            if step == self._horizon:
+                return 0.0
+            key = (step, buf_q, last)
+            hit = memo.get(key)
+            if hit is not None:
+                return hit
+            buf = buf_q * self._grid
+            best = -1e18
+            for r in range(n_r):
+                rebuf = max(0.0, dl[r] - buf)
+                nxt = min(cap, max(0.0, buf - dl[r]) + seg)
+                reward = quality[r] - self._mu * rebuf - abs(quality[r] - quality[last])
+                total = reward + value(step + 1, int(round(nxt / self._grid)), r)
+                if total > best:
+                    best = total
+            memo[key] = best
+            return best
+
+        buf0 = int(round(state.buffer_s / self._grid))
+        best_r, best_v = 0, -1e18
+        for r in range(n_r):
+            rebuf = max(0.0, dl[r] - state.buffer_s)
+            nxt = min(cap, max(0.0, state.buffer_s - dl[r]) + seg)
+            reward = quality[r] - self._mu * rebuf - abs(quality[r] - quality[state.last_rung])
+            total = reward + value(1, int(round(nxt / self._grid)), r)
+            if total > best_v:
+                best_v, best_r = total, r
+        _ = buf0
+        return best_r
