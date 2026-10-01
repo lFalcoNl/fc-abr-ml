@@ -123,7 +123,7 @@ def test_classics_return_valid_rungs() -> None:
 
 
 def test_ewma_respects_budget() -> None:
-    pol = EWMAPolicy(_LAD, alpha=1.0, safety=0.85)
+    pol = EWMAPolicy(_LAD, window=1, safety=0.85)
     st = _state(lcb=3000.0)
     r = pol.decide(st)
     assert _LAD.bitrates_kbps[r] <= 0.85 * 3000.0 + 1e-6

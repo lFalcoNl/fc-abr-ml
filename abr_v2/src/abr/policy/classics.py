@@ -15,14 +15,27 @@ from abr.policy.base import State
 
 
 class EWMAPolicy:
-    """Rate-based control: pick the highest rung sustainable at a safety-discounted EWMA of goodput."""
+    """Rate-based control in the canonical dash.js ThroughputRule form.
 
-    def __init__(self, ladder: LadderConfig, alpha: float = 0.25, safety: float = 0.85) -> None:
-        """Configure the EWMA smoothing and the safety discount."""
+    The deployed rule estimates sustainable goodput as the HARMONIC mean of a
+    sliding window of recent segment throughputs, not an arithmetic EWMA. The
+    harmonic mean is the standard choice in this literature (Yin et al. use it
+    for the MPC forecast, dash.js for its throughput rule) because it is
+    dominated by the slow samples, which is the correct bias for a bound on what
+    the link will deliver. It is then scaled by dash.js's bandwidth safety
+    factor, default 0.9, and the highest rung underneath is selected.
+
+    The previous implementation used an arithmetic EWMA with alpha = 0.25 and a
+    0.85 discount. An arithmetic mean over-weights fast samples, which makes a
+    rate rule look more reckless than the deployed one actually is.
+    """
+
+    def __init__(self, ladder: LadderConfig, window: int = 5, safety: float = 0.9) -> None:
+        """Configure the sliding-window length and the bandwidth safety factor."""
         self._ladder = ladder
-        self._alpha = alpha
-        self._safety = safety
-        self._ewma: float | None = None
+        self._window = int(window)
+        self._safety = float(safety)
+        self._hist: list[float] = []
 
     @property
     def name(self) -> str:
@@ -30,14 +43,20 @@ class EWMAPolicy:
         return "ewma"
 
     def reset(self) -> None:
-        """Clear the EWMA estimate."""
-        self._ewma = None
+        """Clear the throughput window."""
+        self._hist.clear()
 
     def decide(self, state: State) -> int:
-        """Pick the top rung whose bitrate is at most the safety-discounted EWMA goodput."""
-        tp = state.throughput_kbps
-        self._ewma = tp if self._ewma is None else self._alpha * tp + (1 - self._alpha) * self._ewma
-        budget = self._safety * self._ewma
+        """Pick the top rung sustainable at the safety-scaled harmonic-mean goodput."""
+        if state.throughput_kbps > 1e-9:
+            self._hist.append(state.throughput_kbps)
+            if len(self._hist) > self._window:
+                self._hist.pop(0)
+        vals = self._hist or [x for x in (state.throughput_history_kbps or ()) if x > 1e-9]
+        if not vals:
+            return 0
+        harmonic = len(vals) / sum(1.0 / x for x in vals)
+        budget = self._safety * harmonic
         chosen = 0
         for r, br in enumerate(self._ladder.bitrates_kbps):
             if br <= budget:
@@ -46,18 +65,49 @@ class EWMAPolicy:
 
 
 class BOLAPolicy:
-    """Buffer-based control (BOLA-BASIC, Spiteri et al., INFOCOM 2016): a Lyapunov ratio rule."""
+    """BOLA (Spiteri, Urgaonkar and Sitaraman, INFOCOM 2016) as deployed in dash.js.
 
-    def __init__(self, ladder: LadderConfig, buffer_target_s: float = 12.0, gamma: float = 5.0) -> None:
-        """Configure the buffer target and the BOLA V/gamma tradeoff."""
+    The Lyapunov rule chooses the rung maximising
+
+        (Vp * (u_m + gp) - N) / S_m
+
+    with ``N`` the buffer in SEGMENTS, ``S_m`` the segment size and
+    ``u_m = ln(S_m / S_0) + 1`` the logarithmic utility, so the lowest rung has
+    utility 1. ``gp`` and ``Vp`` are derived from the buffer capacity by the two
+    constraints the paper states: the lowest rung is chosen at an empty buffer
+    and the highest at a full one.
+
+    Two corrections against the previous implementation, both of which made it a
+    strawman rather than a baseline:
+
+    * It worked in seconds while the derivation is in segments, and took the
+      buffer target from a hardcoded 12 s against a 15 s capacity, so V was
+      calibrated to demand the top rung at a buffer the player reaches
+      routinely. On a 5 Mb/s channel with a 12 s buffer it selected the 16 Mb/s
+      rung, 3.2 times the available bandwidth.
+    * It had no throughput safeguard. The deployed dash.js rule caps the BOLA
+      choice by what the measured throughput can sustain, which Spiteri et al.
+      describe in Section VI as required in practice; without it the rule stalls
+      whenever the buffer is healthy and the channel is not.
+
+    The safeguard is the published one: compute the rung the safety-discounted
+    throughput supports and never exceed it while the buffer is below the
+    target, which is exactly when a wrong choice cannot be absorbed.
+    """
+
+    def __init__(self, ladder: LadderConfig, safety: float = 0.9, tp_window: int = 5) -> None:
+        """Derive the Lyapunov parameters from the ladder's own buffer capacity."""
         self._ladder = ladder
-        self._buffer_target = buffer_target_s
-        # BOLA parameters derived from the ladder: utilities are ln(bitrate / bitrate_min).
-        self._util = [math.log(br / ladder.bitrates_kbps[0]) for br in ladder.bitrates_kbps]
-        self._gp = gamma
-        # V normalizes so the highest rung is chosen only near a full buffer.
+        self._safety = safety
+        self._tp_window = tp_window
+        seg = ladder.segment_duration_s
+        self._sizes = [br * seg for br in ladder.bitrates_kbps]          # kbit per segment
+        self._util = [math.log(sz / self._sizes[0]) + 1.0 for sz in self._sizes]
+        n_target = ladder.buffer_cap_s / seg                              # capacity in segments
         u_max = self._util[-1]
-        self._v = (buffer_target_s - 1.0) / (u_max + self._gp)
+        # the paper's two boundary conditions, in the dash.js algebraic form
+        self._gp = (u_max - 1.0) / max(1e-6, n_target - 1.0)
+        self._vp = 1.0 / self._gp
 
     @property
     def name(self) -> str:
@@ -65,18 +115,35 @@ class BOLAPolicy:
         return "bola"
 
     def reset(self) -> None:
-        """BOLA is memoryless across segments (buffer is supplied in the state)."""
+        """BOLA is memoryless across segments (the buffer is supplied in the state)."""
+
+    def _throughput_cap(self, state: State) -> int:
+        """Highest rung the safety-discounted recent throughput sustains."""
+        hist = [x for x in (state.throughput_history_kbps or ()) if x > 1e-9][-self._tp_window:]
+        if not hist:
+            hist = [state.throughput_kbps] if state.throughput_kbps > 1e-9 else []
+        if not hist:
+            return 0
+        harmonic = len(hist) / sum(1.0 / x for x in hist)
+        budget = self._safety * harmonic
+        cap = 0
+        for r, br in enumerate(self._ladder.bitrates_kbps):
+            if br <= budget:
+                cap = r
+        return cap
 
     def decide(self, state: State) -> int:
-        """Pick the rung maximizing the BOLA objective ``(V*(util+gp) - buffer) / size``."""
-        seg = self._ladder.segment_duration_s
+        """Lyapunov choice, limited by the deployed rule's throughput safeguard."""
+        n_buf = state.buffer_s / self._ladder.segment_duration_s
         best_r, best_score = 0, -math.inf
-        for r, br in enumerate(self._ladder.bitrates_kbps):
-            size = br * seg  # proportional segment size
-            score = (self._v * (self._util[r] + self._gp) - state.buffer_s) / size
+        for r in range(self._ladder.n_rungs):
+            score = (self._vp * (self._util[r] + self._gp) - n_buf) / self._sizes[r]
             if score > best_score:
                 best_score, best_r = score, r
-        return best_r
+        # dash.js safeguard, applied unconditionally as the deployed rule does. Exempting
+        # a full buffer is not faithful and is catastrophic at this testbed's 15 s capacity:
+        # at the top rung on a 1 Mb/s link one segment takes 64 s and stalls for 49 s.
+        return min(best_r, self._throughput_cap(state))
 
 
 class RobustMPCPolicy:

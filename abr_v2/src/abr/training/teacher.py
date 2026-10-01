@@ -38,6 +38,7 @@ class TeacherLabel:
     teacher_rung: int
     per_rung_stall: tuple[float, ...]   # 1.0 if choosing that rung stalls within the horizon, else 0.0
     next_tp_kbps: float                 # true throughput of the next segment (predictor target)
+    horizon_min_tp_kbps: float          # true MINIMUM goodput over the horizon the policy commits to
     next_buffer_s: float                # buffer after the teacher action (predictor target)
     next_rtt_ms: float                  # rtt at the next segment (predictor target)
     drop_soon: float                    # 1.0 if a deep throughput drop begins within the horizon
@@ -134,11 +135,18 @@ def label_decision(
     fut = _future_bandwidths(trace, ps.t_s, ladder, cfg.horizon)
     drop_soon = 1.0 if any(bw < 0.5 * max(1.0, cur_tp) for bw in fut) else 0.0
     recover_soon = 1.0 if any(bw > 1.2 * max(1.0, cur_tp) for bw in fut) else 0.0
+    # The certificate holds a rung for `horizon` segments, so its bound must lower-bound the
+    # MINIMUM goodput over that horizon, not the next segment's. Training the quantile head on
+    # the next segment made Theorem 1's premise (g_n >= lcb for ALL n < H) hold with far lower
+    # probability than the stated delta: under rough independence the horizon premise fails at
+    # about 1 - (1 - delta)^H, which at delta = 0.2 and H = 5 is ~0.67, not 0.2.
+    horizon_min = min([step.measured_tp_kbps, *fut]) if fut else step.measured_tp_kbps
     return TeacherLabel(
         safe_set=tuple(safe),
         teacher_rung=teacher_rung,
         per_rung_stall=tuple(per_rung_stall),
         next_tp_kbps=step.measured_tp_kbps,
+        horizon_min_tp_kbps=float(horizon_min),
         next_buffer_s=nxt.buffer_s,
         next_rtt_ms=step.sample.rtt_ms,
         drop_soon=drop_soon,

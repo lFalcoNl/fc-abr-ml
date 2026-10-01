@@ -88,7 +88,7 @@ def test_first_segment_is_startup_not_a_rebuffer() -> None:
 
 def test_abundant_bandwidth_yields_high_rungs_and_no_stalls() -> None:
     trace = synth_trace("fiber", 29, duration_s=120, mean_kbps=40000.0, volatility=0.05, fade_prob=0.0)
-    sess = simulate(EWMAPolicy(_LAD, alpha=0.3, safety=0.9), trace, _LAD)
+    sess = simulate(EWMAPolicy(_LAD, safety=0.9), trace, _LAD)
     assert sum(sess.rebuffer_s) < 1.0            # abundant capacity -> no meaningful stalls
     assert max(sess.rungs) >= _LAD.n_rungs - 2   # should climb near the top of the ladder
 
