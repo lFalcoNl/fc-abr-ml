@@ -147,7 +147,9 @@ def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
     roster: dict[str, Any] = {
         "ewma": EWMAPolicy(lad),
         "bola": BOLAPolicy(lad),
-        "robustmpc": RobustMPCPolicy(lad),
+        # Yin et al. set the rebuffer weight to R_max; the teacher and the model selection
+        # use the same mu_primary, so every controller is configured for the same objective.
+        "robustmpc": RobustMPCPolicy(lad, horizon=pol.horizon, mu=cfg.eval.mu_primary),
         "fcabr_safe": NeuralPolicy(None, lad, pol, name="fcabr_safe"),
     }
     if model_path and model_path.exists():
