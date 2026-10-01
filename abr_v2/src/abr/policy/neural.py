@@ -26,7 +26,6 @@ estimator calibrates.
 
 from __future__ import annotations
 
-import math
 from collections import deque
 
 import numpy as np
@@ -36,12 +35,15 @@ import torch
 from abr.config import LadderConfig, PolicyConfig
 from abr.model.network import ABRNetwork
 from abr.policy.base import State
+from abr.policy.conformal import conformal_margin, min_calibration
 from abr.policy.safety import certified_safe_set
 
 FloatArray = npt.NDArray[np.float32]
 
 _QLCB_SCALE = 10000.0    # kbps normalization of the quantile dims (matches training/dataset.py)
-_MIN_CALIB = 3           # online residuals required before the learned bound is trusted
+# Online residuals required before the learned bound is trusted. Derived from delta at
+# construction, not fixed: at delta = 0.2 a (1 - delta) conformal quantile does not exist
+# below 4 residuals, so a fixed 3 produced a bound with no finite-sample meaning.
 _RESID_WINDOW = 50
 # multi-quantile head layout (9-dim predictor): dims 4/5/6 are the tau = 0.1/0.2/0.3 lower quantiles;
 # a legacy 7-dim head carries a single tau = 0.2 quantile at dim 4
@@ -73,6 +75,7 @@ class NeuralPolicy:
         self._policy = policy
         self._name = name
         self._q_resid: deque[float] = deque(maxlen=_RESID_WINDOW)
+        self._min_calib = min_calibration(policy.delta)
         self._last_q: float | None = None
         self.last_safe: list[int] = [0]  # the safe set of the most recent decision (for tests/debugging)
 
@@ -107,11 +110,12 @@ class NeuralPolicy:
         if self._last_q is not None and measured_kbps > 0.0:
             self._q_resid.append(self._last_q - measured_kbps)
         self._last_q = q_raw_kbps
-        if len(self._q_resid) < _MIN_CALIB:
+        if len(self._q_resid) < self._min_calib:
             return None
-        resid = sorted(self._q_resid)
-        k = min(len(resid) - 1, int(math.ceil((1.0 - self._policy.delta) * len(resid))) - 1)
-        return max(0.0, q_raw_kbps - resid[k])
+        margin = conformal_margin(list(self._q_resid), self._policy.delta)
+        if margin is None:
+            return None
+        return max(0.0, q_raw_kbps - margin)
 
     def _safe_set(self, state: State, lcb_kbps: float) -> list[int]:
         return certified_safe_set(state.buffer_s, lcb_kbps, state.rtt_ms, self._ladder, self._policy,

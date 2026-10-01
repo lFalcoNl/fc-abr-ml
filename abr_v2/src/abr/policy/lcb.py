@@ -10,19 +10,30 @@ self-calibrating (no per-trace tuning), and conservative before enough residuals
 
 from __future__ import annotations
 
-import math
 from collections import deque
+
+from abr.policy.conformal import conformal_margin, min_calibration
 
 
 class ConformalLCB:
     """Causal one-sided lower-confidence bound on the next segment's throughput."""
 
-    def __init__(self, delta: float, tp_window: int = 10, calib_window: int = 50, min_calib: int = 3) -> None:
-        """Configure the miscoverage ``delta`` and the predictor/calibration window sizes."""
+    def __init__(self, delta: float, tp_window: int = 10, calib_window: int = 50,
+                 min_calib: int | None = None) -> None:
+        """Configure the miscoverage ``delta`` and the predictor/calibration window sizes.
+
+        ``min_calib`` defaults to the smallest residual count at which a ``1 - delta``
+        conformal quantile exists; passing a smaller value is refused, because below it
+        no finite-sample bound at that level is representable.
+        """
         if not 0.0 < delta < 1.0:
             raise ValueError("delta must be in (0, 1)")
+        required = min_calibration(delta)
+        if min_calib is not None and min_calib < required:
+            raise ValueError(f"min_calib={min_calib} cannot support 1-delta={1 - delta:.2f}; "
+                             f"need at least {required} residuals")
         self._delta = delta
-        self._min_calib = min_calib
+        self._min_calib = required if min_calib is None else min_calib
         self._tp: deque[float] = deque(maxlen=tp_window)
         self._resid: deque[float] = deque(maxlen=calib_window)
         self._last_pred: float | None = None
@@ -59,11 +70,13 @@ class ConformalLCB:
     def lcb(self) -> float:
         """Current lower-confidence bound (kbps) on the next segment's throughput."""
         point = self._point()
-        if len(self._resid) < self._min_calib:
-            # not yet calibrated: fall back to a plain delta-fraction discount of the point estimate
-            return max(0.0, point * (1.0 - self._delta))
-        resid = sorted(self._resid)
-        # (1 - delta) empirical quantile of the over-prediction residual (conservative index)
-        k = min(len(resid) - 1, int(math.ceil((1.0 - self._delta) * len(resid))) - 1)
-        margin = max(0.0, resid[k])
+        margin = (conformal_margin(list(self._resid), self._delta)
+                  if len(self._resid) >= self._min_calib else None)
+        if margin is None:
+            # No finite-sample (1 - delta) quantile exists yet. Fall back to the most
+            # conservative evidence available, the largest over-prediction seen so far,
+            # rather than a flat discount that merely looks calibrated.
+            seen = [r for r in self._resid]
+            fallback = max(seen) if seen else point * self._delta
+            return max(0.0, point - max(fallback, point * self._delta))
         return max(0.0, point - margin)
