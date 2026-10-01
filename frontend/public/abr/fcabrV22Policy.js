@@ -22,7 +22,11 @@ const MODEL_URL = "/models/fcabr_v22.onnx";
 const CONTRACT_URL = "/models/fcabr_v22_contract.json";
 
 const QLCB_SCALE = 10000.0;   // matches _QLCB_SCALE in neural.py
-const MIN_CALIB = 3;          // residuals required before the learned bound is trusted
+// Smallest residual count at which a (1 - delta) split-conformal quantile exists:
+// ceil((n+1)(1-delta)) <= n  <=>  n >= (1-delta)/delta. A fixed 3 was below this at
+// delta = 0.2 and produced a bound with no finite-sample meaning. Mirrors
+// abr_v2/src/abr/policy/conformal.py::min_calibration.
+function minCalibration(delta) { return Math.ceil((1.0 - delta) / delta); }
 const RESID_WINDOW = 50;
 // 9-dim predictor: dims 4/5/6 are the tau = 0.1/0.2/0.3 lower quantiles (legacy 7-dim -> dim 4)
 const TAU_DIMS_9 = [[0.10, 4], [0.20, 5], [0.30, 6]];
@@ -130,11 +134,13 @@ export class FcabrV22Policy extends BasePolicy {
             if (this.qResid.length > RESID_WINDOW) this.qResid.shift();
         }
         this.lastQ = qRawKbps;
-        if (this.qResid.length < MIN_CALIB) return null;
+        const n = this.qResid.length;
+        if (n < minCalibration(delta)) return null;
+        // 1-based order statistic ceil((n+1)(1-delta)); null when it does not exist.
+        const k1 = Math.ceil((n + 1) * (1.0 - delta));
+        if (k1 > n) return null;
         const resid = [...this.qResid].sort((a, b) => a - b);
-        const k = Math.min(resid.length - 1,
-                           Math.ceil((1.0 - delta) * resid.length) - 1);
-        return Math.max(0.0, qRawKbps - resid[k]);   // raw quantile: may raise the bound
+        return Math.max(0.0, qRawKbps - resid[k1 - 1]);   // raw quantile: may raise the bound
     }
 
     pushTick(t) {
