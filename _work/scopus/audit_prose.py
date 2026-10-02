@@ -11,6 +11,7 @@ Run: .venv-ml/bin/python3 _work/scopus/audit_prose.py
 Exit status is non-zero if any check fails, so it can gate a build.
 """
 import os
+import json
 import re
 import sys
 from collections import Counter
@@ -164,21 +165,20 @@ def check_numbers():
     print("\n-- EN vs UA: do the two versions state the same numbers")
     en, ua = open(EN, encoding="utf-8").read(), open(UA, encoding="utf-8").read()
     # Headline quantities that must not drift between versions.
-    claims = {
-        "deployed QoE at mu=16": ("4.726", "4,726"),
-        "Pensieve QoE": ("4.041", "4,041"),
-        "RobustMPC QoE": ("3.818", "3,818"),
-        "clairvoyant reference": ("5.179", "5,179"),
-        "our regret": ("0.453", "0,453"),
-        "Pensieve regret": ("1.138", "1,138"),
-        "RobustMPC regret": ("1.361", "1,361"),
-        "conformal coverage": ("0.836", "0,836"),
-        "Brier score": ("0.131", "0,131"),
-        "climatology Brier": ("0.044", "0,044"),
-        "ablation gap": ("1.442", "1,442"),
-        "IL gap": ("6.801", "6,801"),
-        "paired sessions": ("80", "80"),
-    }
+    # Derived from the committed evidence, never written here. These were hardcoded to the
+    # v2.1 run's values and went stale the moment the tables were rebuilt from v6, so the
+    # check reported a drift between versions that was really a drift in the check.
+    _ev = json.loads((ROOT / "abr_v2/evidence/v6/report_both.json").read_text(encoding="utf-8"))
+    _syn = {r["name"]: r["qoe_mu16"] for r in _ev["synthetic"]["summaries"]}
+    _real = {r["name"]: r["qoe_mu16"] for r in _ev["real"]["summaries"]}
+    claims = {}
+    for _k, _v in (("deployed", _syn["fcabr_full"]), ("Pensieve", _syn["pensieve"]),
+                   ("RobustMPC", _syn["robustmpc"]), ("BOLA", _syn["bola"]),
+                   ("EWMA", _syn["ewma"])):
+        claims[f"synthetic {_k} QoE"] = (f"{_v:.3f}", f"{_v:.3f}".replace(".", ","))
+    for _k, _v in (("deployed", _real["fcabr_full"]), ("Pensieve", _real["pensieve"])):
+        claims[f"real {_k} QoE"] = (f"{_v:.3f}", f"{_v:.3f}".replace(".", ","))
+
     bad = []
     for label, (e, u) in claims.items():
         if e not in en:
@@ -227,7 +227,8 @@ def check_translation():
                "REPLACES", "PREV", "PENDING", "DOI", "Makohon",
                "HTTP", "Live", "Streaming",
                # dataset and radio-technology proper names
-               "Norway", "Telenor", "Belgium", "HSDPA", "Ghent", "Oslo"}
+               "Norway", "Telenor", "Belgium", "HSDPA", "Ghent", "Oslo",
+               "Starlink"}
     latin = [w for w in re.findall(r"\b[A-Za-z][A-Za-z]{2,}\b", body)
              if w not in allowed]
     row(not latin, "no untranslated English words in the body",

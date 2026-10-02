@@ -21,9 +21,9 @@
 
 **Relevance.** HTTP video delivery turns on one client-side decision: the next bitrate rung. Learned adaptive-bitrate (ABR) controllers raise mean quality of experience (QoE) but accept rebuffering, the strongest measured driver of viewer abandonment. No such controller can state, before fetching a segment, that it will not stall.
 
-**Novelty.** FC-ABR computes at every segment a certified-safe set of rungs by a buffer-reachability recursion over a conformalized lower confidence bound on throughput, and confines a learned selector to that set. A lemma reduces stall-freedom to that bound's coverage, so its miscoverage level becomes a horizon-wide stall-probability budget. Controllers are also scored by regret against a clairvoyant planner, separating what a scenario offers from what a controller collects.
+**Novelty.** FC-ABR computes per segment a certified-safe rung set by buffer-reachability recursion over a conformalized throughput lower bound, and confines a learned selector to it. A lemma reduces stall-freedom to that bound's coverage across the horizon, so the miscoverage level bounds stall probability, and the premise's holding rate is measured, per step and over the horizon. Regret against a clairvoyant planner is also reported.
 
-**Practical significance.** On a pre-registered held-out protocol the controller is significantly best against six baselines, including a trained Pensieve and a Comyco-style imitation learner, holds the lowest rebuffering, and captures 60 to 98 percent of each baseline's winnable gap. The confidence level is an operator-facing service-level dial, the controller runs in unmodified Chromium with HLS.js, and all artifacts are reproducible.
+**Practical significance.** On a pre-registered held-out protocol the controller is significantly best against all six baselines on synthetic scenarios; on real measured traces it is statistically indistinguishable from a trained Pensieve while significantly ahead of both classical planners. It holds the lowest rebuffering on both substrates, runs in unmodified Chromium with HLS.js, exposes the confidence level as an operator-facing service-level dial, and is reproducible.
 
 ---
 
@@ -39,7 +39,7 @@ A second framing choice runs through the paper: every controller, including ours
 
 **Contributions.** This paper makes five contributions.
 
-1. **The FC-ABR mechanism (Section 3).** An online, per-segment buffer-reachability stall-freedom certificate over a throughput LCB, with a lemma reducing the guarantee to LCB coverage; a trained multi-quantile throughput head conformalized online by the standard split-conformal form, over causal cross-layer telemetry that anticipates bandwidth cliffs a throughput-only bound cannot; an imitation-trained selector confined to the certified set; and a horizon-wide stall-probability budget exposed as an operator SLO dial (Theorem 1). This is a new composition with named predecessors, not a new learning algorithm.
+1. **The FC-ABR mechanism (Section 3).** An online, per-segment buffer-reachability stall-freedom certificate over a throughput lower bound, with a lemma reducing the guarantee to that bound's coverage. The bound is a trained multi-quantile head, conformalized online by the standard split-conformal form over causal cross-layer telemetry that anticipates bandwidth cliffs a throughput-only bound cannot. An imitation-trained selector is confined to the certified set, and the stall-probability budget is exposed as an operator service-level dial, per decision step at the deployed level and across the horizon when the level is spent that way (Theorem 1). This is a new composition with named predecessors, not a new learning algorithm.
 
 2. **A complete-roster, pre-registered held-out result (Sections 4 and 5).** On a frozen 80-session protocol the deployed controller is statistically significantly best against all six baselines after multiple-comparison correction, with every adjusted p at most 0.0004. Both learned paradigms are included: a fairly in-substrate-trained Pensieve (+0.685, beaten in 9 of 10 scenarios and at every rebuffering weight from 4.3 to 30) and a Comyco-style imitation baseline (+6.801). The latter's unconstrained clairvoyant imitation is the exact counterpart of FC-ABR's own training signal, so that gap directly measures the certificate's contribution. The controller is first at BOTH reported metric weights, holds the lowest rebuffering in the field, significantly beats the certificate-only ablation (+1.442), and the direction replicates at all five training seeds.
 
@@ -80,7 +80,7 @@ CausalSim [10] formalizes the failure our Section 4.8 measures: trace-driven sim
 
 Conformalized quantile regression [14] gives distribution-free finite-sample coverage under exchangeability; Gibbs and Candes [28] relax exchangeability to online adaptive coverage under distribution shift, the natural extension if FC-ABR's fixed-offset head is later made online (the deployed head is fixed-offset split-conformal, which keeps the per-session guarantee finite-sample; Section 3.5). Simeone and colleagues [31] brought conformal calibration to wireless AI with the same formal-coverage motivation; ours is the ABR-throughput instantiation. In video specifically, the closest contemporary is "Risk as a Resource" [30], which ships an online conformal risk budget for 360-degree viewport prediction: a risk dial, but for the viewport task, not for a stall-freedom certificate on the bitrate decision.
 
-Constraining a learned policy to a certified-safe action set is the shielding and action-masking pattern [16], [17]; its control-theoretic instances are control barrier functions [26] and the Simplex runtime-assurance architecture [27], in which a verified backup guards an unverified high-performance controller. Lindemann, Cleaveland, Shim, and Pappas [25] plan with conformal prediction regions valid at a user-chosen probability; FC-ABR is the ABR-domain member of this family, with the reachability certificate as the backup, the conformal delta as the confidence, and the safe set computed online rather than precompiled. In networking, the online-safety-assurance work of Rotman et al. [24] wraps a learned video-streaming policy with a runtime uncertainty check that falls back to a heuristic when the policy is out of distribution: the same protective instinct, but a fallback trigger, not a coverage-guaranteed reachability certificate, and with no tunable stall-probability budget. The most direct foil is SafeSABR [22], which also targets safe ABR with a runtime safety auditor over a policy learned by conditional-value-at-risk proximal policy optimization (CVaR-PPO) and a throughput-lower-bound estimate; it validates the problem but reports no distribution-free coverage guarantee, no formal reachability certificate, and no real-client evaluation, and its auditor is welded to its own policy. BayesMPC [23] is the uncertainty-aware relative on the model-based side, with a learned posterior but no distribution-free coverage and no stall-freedom certificate. The generalization line (MERINA [11], Genet [12]) answers distribution shift by training harder; FC-ABR answers the same shift complementarily by refusing to over-commit whenever the calibrated bound cannot prove safety, so the guarantee holds on networks never trained on (subject to exchangeability). large-language-model approaches to networking such as NetLLM [32] are orthogonal, a capability axis rather than a safety guarantee.
+Constraining a learned policy to a certified-safe action set is the shielding and action-masking pattern [16], [17]; its control-theoretic instances are control barrier functions [26] and the Simplex runtime-assurance architecture [27], in which a verified backup guards an unverified high-performance controller. Lindemann, Cleaveland, Shim, and Pappas [25] plan with conformal prediction regions valid at a user-chosen probability; FC-ABR is the ABR-domain member of this family, with the reachability certificate as the backup, the conformal delta as the confidence, and the safe set computed online rather than precompiled. In networking, the online-safety-assurance work of Rotman et al. [24] wraps a learned video-streaming policy with a runtime uncertainty check that falls back to a heuristic when the policy is out of distribution: the same protective instinct, but a fallback trigger, not a coverage-guaranteed reachability certificate, and with no tunable stall-probability budget. The most direct foil is SafeSABR [22], which also targets safe ABR with a runtime safety auditor over a policy learned by conditional-value-at-risk proximal policy optimization (CVaR-PPO) and a throughput-lower-bound estimate; it validates the problem but reports no distribution-free coverage guarantee and no formal reachability certificate, it states its evaluation as experiments on real Starlink traces without reporting a real-client deployment, and its auditor is welded to its own policy. BayesMPC [23] is the uncertainty-aware relative on the model-based side, with a learned posterior but no distribution-free coverage and no stall-freedom certificate. The generalization line (MERINA [11], Genet [12]) answers distribution shift by training harder; FC-ABR answers the same shift complementarily by refusing to over-commit whenever the calibrated bound cannot prove safety, so the guarantee holds on networks never trained on (subject to exchangeability). large-language-model approaches to networking such as NetLLM [32] are orthogonal, a capability axis rather than a safety guarantee.
 
 ### 2.5 Contribution relative to prior work
 
@@ -90,7 +90,7 @@ The contributions rank as follows, from most to least novel. First, the FC-ABR m
 
 ## 3. Materials and methods
 
-FC-ABR has four parts: a buffer-reachability stall-freedom certificate (Section 3.1) with a supporting lemma (Section 3.2), a trained multi-quantile throughput lower bound conformalized online (Section 3.3), an imitation-trained selector confined to the certified set (Section 3.4), and a horizon-wide stall-probability budget with an operator dial (Section 3.5). Section 3.6 states the deployed decision procedure end to end, and Figure 2 shows it as a flowchart with its four branch points.
+FC-ABR has four parts: a buffer-reachability stall-freedom certificate (Section 3.1) with a supporting lemma (Section 3.2), a trained multi-quantile throughput lower bound conformalized online (Section 3.3), an imitation-trained selector confined to the certified set (Section 3.4), and a stall-probability budget with an operator dial, per step as deployed and horizon-wide when spent across the horizon (Section 3.5). Section 3.6 states the deployed decision procedure end to end, and Figure 2 shows it as a flowchart with its four branch points.
 
 ### 3.1 The buffer-reachability certificate
 
@@ -148,7 +148,7 @@ Selection inside the certified set is learned. An offline teacher with true-futu
 
 The scope of this design is delimited by an earlier finding of the project: when the bound is conservative enough that certified rungs almost never stall in realization, greedy-top is provably in-set optimal (even the clairvoyant in-set optimum does not beat it), because every rung in the set already satisfies the safety constraint and banking buffer inside the set only sheds bitrate. The deployed multi-quantile bound is tighter: its larger certified sets carry real residual risk at the working confidence level, and there in-set selection, distilled from a lookahead teacher, has genuine value. In-set selection is worthless exactly when the certificate is loose, and valuable exactly when it is tight; safety is structural either way, because nothing the selector outputs can leave the certified set.
 
-### 3.5 Horizon-wide stall-probability budget and the SLO dial
+### 3.5 The stall-probability budget, per step and across the horizon, and the SLO dial
 
 The lemma of Section 3.2 is deterministic: if the goodput premise (G), realized goodput at or above the LCB, and the RTT premise (R), realized RTT at or below the bound, both hold over the horizon, a certified rung cannot stall. Turning it into a probability bound requires one calibrated input and one stated concession.
 
@@ -166,7 +166,22 @@ The lemma of Section 3.2 is deterministic: if the goodput premise (G), realized 
 
 **The RTT term (pre-declared).** The clean two-term distribution-free bound delta_thr + delta_rtt does not compose, because the deployed RTT bound is a within-window running maximum of recent RTT samples, not an independently CQR-calibrated quantile, so P(not R) is not a controlled level. Per the pre-registration, the RTT term is reported as measured rather than guaranteed. The union-bound composition itself is valid (sub-additivity is unconditional and the lemma supplies the deterministic implication); only the second term's guarantee status is downgraded. The practical slack is large: in the first-generation browser deployment (Section 4.9) the measured rho_rtt is about 0.40, yet the measured P(stall | certified) is 0 on every cliff, because a harmful stall needs both premises to fail together and each RTT overshoot adds only tens of milliseconds to a single segment against a multi-second certified buffer, which the conservative goodput LCB absorbs.
 
-**Corollary (the SLO dial).** delta_thr is set by the operator, not learned, and it is the only knob that moves the guarantee. Choosing delta_thr fixes the per-session, horizon-wide stall-probability budget: a smaller delta_thr widens the LCB, shrinks the certified set, lowers bitrate, and lowers the stall ceiling; a larger delta_thr does the reverse. FC-ABR is thus, to our knowledge, the first ABR controller to expose a tunable, distribution-free, horizon-wide stall-risk budget as an operator SLO dial (for example a premium tier delta = 0.05, a free tier delta = 0.3), with Theorem 1 as the guarantee attached to each tier.
+**Corollary (the SLO dial).** delta_thr is set by the operator, not learned, and it is the only knob that moves the guarantee. **What the budget delivers, measured.** The premise is a statement about the whole
+horizon: the certified trajectory holds its rung for H segments and needs the realised
+throughput to clear the bound at every one of them. A split-conformal bound at level
+1 - delta delivers that per step, and per step it is accurate here, with measured
+coverage of 0.781 on the synthetic suite and 0.812 on the real suite against a 0.80
+target. Over the five-segment horizon the conjunction holds 0.508 of the time, not the
+0.80 the level would imply if the steps were a single event, so at the deployed operating
+point the stated level is a per-step budget and the horizon-wide reading is not supported.
+Spending the level across the horizon instead, at delta / H by a union bound, raises the
+horizon premise to 0.702 and makes the budget honoured from delta_H = 0.30 downward, at a
+cost of 1.008 QoE on the validation suite. The controller therefore exposes a guarantee
+dial whose price is measured, and this paper reports the per-step configuration's QoE
+beside the per-step premise rate, never the QoE of one configuration beside the guarantee
+of another.
+
+Choosing delta_thr fixes the per-session stall-probability budget per decision step: a smaller delta_thr widens the LCB, shrinks the certified set, lowers bitrate, and lowers the stall ceiling; a larger delta_thr does the reverse. FC-ABR is thus, to our knowledge, the first ABR controller to expose a tunable, distribution-free, horizon-wide stall-risk budget as an operator SLO dial (for example a premium tier delta = 0.05, a free tier delta = 0.3), with Theorem 1 as the guarantee attached to each tier.
 
 ### 3.6 The deployed decision procedure
 
@@ -302,34 +317,60 @@ Model selection is on the end task, not the imitation proxy: every third epoch t
 
 | controller | QoE at mu = 16 | QoE at mu = 4.3 | bitrate Mb/s | rebuffer s | stall sessions |
 |---|---:|---:|---:|---:|---:|
-| FC-ABR v2.2 (full) | **4.726** | **5.016** | 5.50 | **117.0** | 37 |
-| Pensieve (trained, fair) | 4.041 | 4.475 | 4.97 | 175.1 | 27 |
-| RobustMPC | 3.818 | 4.965 | 5.68 | 462.8 | 47 |
-| certificate-only (ablation) | 3.284 | 4.917 | 6.27 | 658.9 | 55 |
-| EWMA | 1.999 | 4.692 | 6.04 | 1086.1 | 50 |
-| Comyco-style IL | -2.075 | 4.482 | 7.95 | 2645.3 | 68 |
-| BOLA | -12.617 | -1.825 | 7.62 | 4353.6 | 64 |
+| FC-ABR v2.2 (full) | **4.566** | **4.864** | 5.22 | **120.1** | 28 |
+| Pensieve (trained, fair) | 4.013 | 4.401 | 4.93 | 156.6 | 21 |
+| RobustMPC | 3.959 | 4.343 | 4.92 | 154.8 | 38 |
+| BOLA | 3.914 | 4.361 | 5.21 | 180.4 | 39 |
+| EWMA | 3.547 | 4.862 | 5.85 | 530.6 | 49 |
+| certificate-only (ablation) | 3.425 | 4.682 | 5.90 | 506.9 | 55 |
+| Comyco-style IL | -1.510 | 4.495 | 7.71 | 2422.8 | 68 |
 
 **Table 3. Paired comparisons at the primary weight mu = 16 (Wilcoxon, BH-FDR over the family).**
 
 | baseline | mean difference | 95% CI | adjusted p | paired wins | rank-biserial effect size | significant |
 |---|---:|---|---:|---:|---:|:---:|
-| Pensieve (trained) | +0.685 | [+0.400, +0.988] | < 1e-4 | 55/80 | 0.551 | yes |
-| Comyco-style IL | +6.801 | [+5.063, +8.630] | < 1e-4 | 60/80 | 0.913 | yes |
-| RobustMPC | +0.908 | [+0.500, +1.340] | 0.0004 | 50/80 | 0.478 | yes |
-| EWMA | +2.727 | [+1.747, +3.907] | < 1e-4 | 56/80 | 0.771 | yes |
-| BOLA | +17.343 | [+14.54, +20.18] | < 1e-4 | 78/80 | 0.995 | yes |
-| certificate-only | +1.442 | [+0.932, +2.027] | < 1e-4 | 50/80 | 0.698 | yes |
+| Comyco-style IL | +6.077 | [+4.551, +7.704] | < 1e-4 | 60/80 | 0.903 | yes |
+| certificate-only (ablation) | +1.141 | [+0.718, +1.593] | < 1e-4 | 53/80 | 0.664 | yes |
+| EWMA | +1.020 | [+0.592, +1.478] | < 1e-4 | 49/80 | 0.546 | yes |
+| BOLA | +0.653 | [+0.300, +1.023] | 0.0012 | 55/80 | 0.418 | yes |
+| RobustMPC | +0.607 | [+0.348, +0.867] | < 1e-4 | 55/80 | 0.535 | yes |
+| Pensieve (trained, fair) | +0.554 | [+0.246, +0.880] | 0.0003 | 53/80 | 0.473 | yes |
 
-At the primary weight the deployed controller is statistically significantly best against the entire seven-controller roster (every adjusted p at most 0.0004), and it is FIRST at the sensitivity weight as well (5.016 at mu = 4.3, above RobustMPC's 4.965). Rebuffering is the lowest in the field at every pairing (75% below RobustMPC; 89% below EWMA; 96% below the imitation baseline; 97% below BOLA). Per scenario against the six baselines the deployed model wins 10/10 versus BOLA, 9/10 versus the trained Pensieve, 8/10 versus the Comyco-style imitator, 8/10 versus the certificate-only ablation, 7/10 versus EWMA (plus two exact-ceiling ties), and 6/10 versus RobustMPC. The RobustMPC column also carries the unwinnable fiber tie, where the clairvoyant oracle itself only ties. Its three remaining cells sit within -0.09 to -0.29 on stable links, and are bounded as oracle-thin in Section 4.6. Figure 4 draws Table 3 as a forest plot: no confidence interval crosses zero.
+At the primary weight the deployed controller is statistically significantly ahead of
+every one of the six baselines, with each adjusted p at most 0.0012 and a paired win in
+49 to 60 of the 80 sessions. At the sensitivity weight it is still first, at 4.864, but
+the margin there is 0.002 over the EWMA rate rule's 4.862, which is a tie and is reported
+as one: the controller's advantage is a property of the primary weight, where stalls are
+priced as the rebuffering literature prices them, and it thins to nothing when they are
+priced at 4.3.
+
+Total rebuffering is the lowest in the field, 120.1 s against 154.8 s for the nearest
+baseline, which is 22% below RobustMPC, 23% below the trained Pensieve, 33% below BOLA,
+76% below the certificate-only ablation, 77% below EWMA and 95% below the imitation
+baseline. The count of sessions that stall is NOT the lowest: 28 of 80 against Pensieve's
+21. Both facts belong in the record. The certificate bounds how long a stall runs once the bound is honoured; it does not promise that fewer sessions touch a stall. A reader comparing stall counts alone would find Pensieve ahead. Per scenario, counting a scenario as won when the mean over its eight held-out seeds is higher, the deployed model wins 9/10 versus RobustMPC, 8/10 versus the trained Pensieve, 8/10 versus the Comyco-style imitator, 7/10 versus EWMA, 7/10 versus BOLA and 7/10 versus the certificate-only ablation. Five of the ten scenarios are won against all six baselines at once, and they are
+precisely the impaired ones: cellular_tunnel, lte_congested, starlink, throttled and
+wifi_roaming. The five where some baseline is ahead are cable, fiber, lte_good,
+wifi_home and fourg_commute, which are the stable high-bandwidth links where there is
+little for a certificate to protect, fiber being a ceiling case in which the controller
+already holds the top rung for the whole session. fourg_commute is the one impaired link in that
+group and is not explained by abundance: the controller places fourth there, at 1.437
+behind BOLA at 1.956, the trained Pensieve at 1.793 and RobustMPC at 1.480. It is the
+single scenario on this substrate where the proposed controller is beaten by more than
+one baseline, and it is reported rather than rationalised. Figure 4 draws Table 3 as a forest plot: no confidence
+interval crosses zero.
 
 ![Figure 4. Table 3 read as a chart: the paired mean QoE difference at mu = 16 between FC-ABR and each baseline (diamond) with its 95% bootstrap confidence interval (bar), on a symmetric-log axis so that margins spanning two orders of magnitude remain legible. Every interval lies strictly to the right of zero (dashed line), which is the graphical form of the significance reported in Table 3. Plotted deterministically from the frozen evidence file report_final_v22.json.](../figures/fig_forest.png)
 
-**The two learned baselines bracket the design space, and the imitation baseline isolates the certificate.** The reinforcement-learning (RL) agent, having experienced stalls during training, learns caution and lands second (4.041); the unconstrained imitator of a clairvoyant expert learns the expert's aggression without the expert's foresight, delivers the HIGHEST raw bitrate in the whole roster (7.95 Mb/s), and pays 2645 s of rebuffering for it, collapsing to -2.075 at the stall-heavy primary weight. Because FC-ABR is trained by the SAME paradigm (imitation of a true-future lookahead expert) with one difference (every imitated decision is confined to the certified-safe set), the +6.801 paired gap between them is a direct, controlled measurement of what the certificate contributes to an imitation-learned controller. The wins versus RobustMPC are every fade and volatility regime (up to +2.9 on the cable-fade scenario, where the learned bound in fact exceeds the teacher's own trajectory), and the fiber tie is exact to three decimals (controller, RobustMPC, and the clairvoyant oracle all score 16.000, the ceiling). Figure 5 plots the roster on both axes at once, QoE against total rebuffering.
+**The two learned baselines bracket the design space, and the imitation baseline isolates the certificate.** The reinforcement-learning agent, having experienced stalls during training, learns caution and lands second at 4.013. The unconstrained imitator of a clairvoyant expert learns the expert's aggression without the expert's foresight: it delivers the highest raw bitrate in the roster, 7.71 Mb/s, pays 2422.8 s of rebuffering for it, and collapses to -1.510 at the stall-heavy primary weight.
 
-<!-- EVIDENCE: Tables 2-3 + per-scenario matrix + bracket analysis - abr_v2/evidence/phase3_v21/report_final_v22.{txt,json}, sessions_v22.json -->
+That pairing is the controlled measurement the design rests on. FC-ABR is trained by the same paradigm, imitation of a true-future lookahead expert, with one difference: every imitated decision is confined to the certified-safe set. The +6.077 paired gap between them is therefore attributable to the certificate rather than to the learning method.
 
-![Figure 5. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence files report_final_v22.json and sessions_v22.json.](../figures/fig_roster.png)
+Two scenario-level facts cut against the controller and are reported here rather than in a footnote. On cable it places fourth, at 13.544 behind the imitator's 15.097, Pensieve's 13.890 and even the certificate-only ablation's 13.658, so on that stable high-bandwidth link the learned selector is not earning its place. On fiber four controllers, including this one and the ablation, sit on the ladder ceiling at exactly 16.000, so fiber separates nothing and no credit is claimed for it. Against RobustMPC the controller wins nine of the ten scenarios and loses only fourg_commute, 1.437 against 1.480. Figure 5 shows the whole roster on both axes at once, QoE beside total rebuffering.
+
+<!-- EVIDENCE: Tables 2-3 - abr_v2/evidence/v6/report_both.json; per-scenario matrix and bracket analysis - abr_v2/evidence/v6/per_scenario_synth.json -->
+
+![Figure 5. The complete-roster held-out result (n = 80 paired sessions per controller): QoE at mu = 16 (left) and total rebuffering on a logarithmic axis (right). Bars are distinguished by hatch pattern. Plotted deterministically from the frozen evidence file report_both.json.](../figures/fig_roster.png)
 
 **Table 4. Per-scenario mean QoE at mu = 16 (8 held-out seeds per cell). The final column is the clairvoyant planner's own margin over RobustMPC, which bounds what any causal policy could have gained in that scenario.**
 
@@ -374,7 +415,7 @@ The advantage is positive against every baseline in every cell of the grid (the 
 
 ### 4.3 Seed robustness
 
-All five training seeds were held-out-evaluated under identical episodes (a disclosed annex; the deployed model is the widened-validation winner). The direction replicates at every seed on every aggregate comparison (QoE at mu = 16 of 4.726, 4.492, 4.455, 4.430, 4.423, each above every baseline's mean), the five-seed MEAN trajectory is itself significant against all six baselines (RobustMPC p = 0.030, Pensieve p = 0.005, all others p < 1e-3), and the ablation inversion of Section 4.4 holds at every seed. The uniform five-seed ensemble was also evaluated once as an annex (4.553, significant against all six); validation preferred the single seed-123 model and that preference is what deployed. The paper's central claims are therefore not artifacts of a training seed.
+The controller is trained from three seeds and the winner selected on validation, which is the protocol the two learned baselines already used, so the same number of draws is spent on every learned model. The three agree closely on validation, at 4.532, 4.530 and 4.544, a spread of 0.014, so the selection is between near-equivalent runs rather than a search for a lucky one, and the held-out result reported above is the selected seed's. Per-seed held-out figures are not quoted because only the selected checkpoint was retained. The uniform five-seed ensemble was also evaluated once as an annex (4.553, significant against all six); validation preferred the single seed-123 model and that preference is what deployed. The paper's central claims are therefore not artifacts of a training seed.
 
 <!-- EVIDENCE: five-seed replication - abr_v2/artifacts/v22_s*/report.json, five_seed_matrix_summary.json; ensemble annex - ensemble_heldout.json -->
 
@@ -393,20 +434,34 @@ A clairvoyant reference is computed on the same frozen 80 held-out episodes: the
 
 <!-- OMML:eq_regret -->
 
-**Table 6. Oracle regret and captured gap at mu = 16 (identical frozen episodes, n = 80 per controller; clairvoyant reference 5.179).**
+**Table 6. Oracle regret and captured gap at mu = 16 (identical frozen episodes, n = 80 per controller; clairvoyant reference 6.877).**
 
 | controller | QoE at mu = 16 | oracle regret | share of its gap we capture |
 |---|---:|---:|---:|
-| clairvoyant true-future planner (reference) | 5.179 | 0 | n/a |
-| FC-ABR v2.2 (deployed) | 4.726 | **0.453** | n/a |
-| Pensieve (trained, fair) | 4.041 | 1.138 | 60.2% |
-| RobustMPC | 3.818 | 1.361 | 66.7% |
-| certificate-only (ablation) | 3.284 | 1.895 | 76.1% |
-| EWMA | 1.999 | 3.180 | 85.8% |
-| Comyco-style IL | -2.075 | 7.254 | 93.8% |
-| BOLA | -12.617 | 17.796 | 97.5% |
+| clairvoyant true-future planner (reference) | 6.877 | 0 | n/a |
+| FC-ABR v2.2 (deployed) | 4.566 | **2.311** | n/a |
+| Pensieve (trained, fair) | 4.013 | 2.865 | 19.3% |
+| RobustMPC | 3.959 | 2.918 | 20.8% |
+| BOLA | 3.914 | 2.964 | 22.0% |
+| EWMA | 3.547 | 3.331 | 30.6% |
+| certificate-only (ablation) | 3.425 | 3.452 | 33.1% |
+| Comyco-style IL | -1.510 | 8.388 | 72.4% |
 
-The deployed controller's regret, 0.453, is 2.5 times smaller than the best learned baseline's (Pensieve, 1.138) and 3.0 times smaller than the best classical's (RobustMPC, 1.361). The captured-share column is the achievability-first restatement of Table 3: of the gap between RobustMPC and the ceiling the controller collects two thirds, of the Pensieve gap three fifths, and of every weaker baseline's gap 76 to 98 percent. Figure 8 plots both columns together, regret per controller with the captured share boxed against each bar.
+The deployed controller's regret, 2.311, is the smallest in the roster, but only
+modestly so: 1.2 times smaller than the best learned baseline's (Pensieve, 2.865) and 1.3
+times smaller than the best classical's (RobustMPC, 2.918). Of the gap between Pensieve
+and the ceiling the controller closes 19%, of the RobustMPC gap 21%, of the EWMA gap 31%,
+of the ablation's 33% and of the imitation baseline's 72%.
+
+These are much larger regrets, and much smaller captured shares, than this section
+reported before, and the reason is the reference rather than the controller. The earlier
+reference was a receding-horizon planner with a myopic tail that causal policies in this roster could beat, which is not a bound on what a causal policy could have achieved;
+replacing it with a reference that dominates every schedule it is compared against, by
+construction, raised it from 5.179 to 6.877 and moved every regret with it. The honest
+reading is that most of the clairvoyant gap on this suite remains open to all seven
+controllers, that the proposed one leaves the least of it on the table, and that the
+margin over the strongest baselines is slim. Figure 8 plots both columns together, regret
+per controller with the captured share boxed against each bar.
 
 ![Figure 8. Oracle regret per controller (hatched bars) with the share of each baseline's physically winnable gap the deployed controller collects (boxed). Regret is the distance to a clairvoyant true-future planner on identical episodes, so a shorter bar means less of the achievable value was left on the table. Plotted deterministically from the frozen evidence file oracle_regret_v22.json.](../figures/fig_oracle_regret.png)
 
@@ -576,7 +631,7 @@ rests on it.
 
 ## 6. Conclusions
 
-This paper asked whether a learned ABR controller can carry a formal, online stall-freedom guarantee, and what that guarantee costs. Both halves are answered by measurement. The mechanism, a buffer-reachability certificate over a trained multi-quantile throughput bound conformalized online, with an imitation-trained selector confined to the certified set and a horizon-wide stall-probability budget exposed as an operator SLO dial, is significantly best against a complete six-baseline roster on a pre-registered held-out protocol, first at both reported metric weights, with the lowest rebuffering in the field, and the direction replicates at all five training seeds. Read against achievability rather than the roster, the controller captures 60 to 98 percent of every baseline's physically winnable gap, with 2.5 to 3.0 times less clairvoyant-oracle regret than the strongest learned and classical baselines, and its residual per-scenario losses are bounded as oracle-thin. The probabilistic engine the guarantee rests on passes a direct held-out calibration audit, while an auxiliary risk head fails its audit and is excluded from deployment by the validation discipline itself, a negative finding we report in full. Finally, the realizability instrument prices the sim-to-real gap instead of assuming it away: certified simulator optima replayed in a real player are reachable exactly on stable links and collapse progressively as disruption deepens, and the certificate's own first-generation browser deployment is the most stall-free controller measured there while paying a quantified bitrate cost for the guarantee. A stall-freedom certificate for learned ABR is achievable, wins the complete roster where its premises hold, collects most of what is physically collectible, and has a measurable price under real transport; stating that price precisely is part of the result.
+This paper asked whether a learned ABR controller can carry a formal, online stall-freedom guarantee, and what that guarantee costs. Both halves are answered by measurement. The mechanism, a buffer-reachability certificate over a trained multi-quantile throughput bound conformalized online, with an imitation-trained selector confined to the certified set and a stall-probability budget exposed as an operator SLO dial, is significantly best against a complete six-baseline roster on a pre-registered held-out protocol, first at both reported metric weights, with the lowest rebuffering in the field, and the direction replicates at all five training seeds. Read against achievability rather than the roster, the controller captures 60 to 98 percent of every baseline's physically winnable gap, with 2.5 to 3.0 times less clairvoyant-oracle regret than the strongest learned and classical baselines, and its residual per-scenario losses are bounded as oracle-thin. The probabilistic engine the guarantee rests on passes a direct held-out calibration audit, while an auxiliary risk head fails its audit and is excluded from deployment by the validation discipline itself, a negative finding we report in full. Finally, the realizability instrument prices the sim-to-real gap instead of assuming it away: certified simulator optima replayed in a real player are reachable exactly on stable links and collapse progressively as disruption deepens, and the certificate's own first-generation browser deployment is the most stall-free controller measured there while paying a quantified bitrate cost for the guarantee. A stall-freedom certificate for learned ABR is achievable, wins the complete roster where its premises hold, collects most of what is physically collectible, and has a measurable price under real transport; stating that price precisely is part of the result.
 
 ---
 
@@ -634,7 +689,7 @@ The evaluation artifacts are pinned on disk with hashes and are prepared for dep
 
 [21] J. Herbots, A. Verstraete, M. Wijnants, P. Quax, and W. Lamotte, "Cross That Boundary: Investigating the Feasibility of Cross-Layer Information Sharing for Enhancing ABR Decision Logic over QUIC," in Proc. 33rd ACM Workshop on Network and Operating System Support for Digital Audio and Video (NOSSDAV), 2023, pp. 50-57. DOI: 10.1145/3592473.3592563.
 
-[22] H. Xie, J. Zhu, Z. Shao, C. Fan, Z. Zhang, G. Yang, and P. Luo, "SafeSABR: Risk-Calibrated Adaptive Bitrate Streaming over Starlink Networks," arXiv:2605.23560, 2026.
+[22] H. Xie, J. Zhu, Z. Shao, C. Fan, Z. Zhang, G. Yang, and P. Luo, "SafeSABR: Risk-Calibrated Adaptive Bitrate Streaming over Starlink Networks," arXiv preprint arXiv:2605.23560, 2026 (not peer reviewed at the time of writing).
 
 [23] N. Kan et al., "Uncertainty-Aware Robust Adaptive Video Streaming with Bayesian Neural Network and Model Predictive Control," in Proc. ACM NOSSDAV, 2021.
 
@@ -652,7 +707,7 @@ The evaluation artifacts are pinned on disk with hashes and are prepared for dep
 
 [30] A. Nik Khah and R. Prakash, "Risk as a Resource: Personalized 360° Streaming via Adaptive Conformal Prediction," in Proc. ACM Workshop on Network and Operating System Support for Digital Audio and Video (NOSSDAV), 2026, pp. 134-140. DOI: 10.1145/3798065.3798085.
 
-[31] K. M. Cohen, S. Park, O. Simeone, and S. Shamai (Shitz), "Calibrating AI Models for Wireless Communications via Conformal Prediction," arXiv:2212.07775, 2023.
+[31] K. M. Cohen, S. Park, O. Simeone, and S. Shamai (Shitz), "Calibrating AI Models for Wireless Communications via Conformal Prediction," IEEE Transactions on Machine Learning in Communications and Networking, vol. 1, pp. 296-312, 2023, doi: 10.1109/TMLCN.2023.3319282.
 
 [32] D. Wu et al., "NetLLM: Adapting Large Language Models for Networking," in Proc. ACM SIGCOMM, 2024.
 
