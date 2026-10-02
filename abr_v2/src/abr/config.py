@@ -285,3 +285,20 @@ class Config:
                 section = {k: (tuple(v) if isinstance(v, list) else v) for k, v in raw[name].items()}
                 kwargs[name] = typ(**section)
         return cls(**kwargs)
+
+
+# Every decision knob validation selects per checkpoint, and how to read it back. ONE list,
+# used by both the evaluation roster and the serve-contract export. They each used to carry
+# their own subset of three (veto, max_up, delta), so a validation-selected resid_window was
+# trained, recorded in the checkpoint and then silently ignored by both: harmless for v6,
+# which selected the default, and wrong for any checkpoint that does not.
+SELECTED_KNOBS: tuple[tuple[str, type], ...] = (
+    ("stall_veto_threshold", float), ("max_up", int), ("delta", float),
+    ("resid_window", int), ("bound_mode", str), ("horizon_budget", bool),
+)
+
+
+def policy_from_meta(base: PolicyConfig, meta: dict) -> PolicyConfig:
+    """The deployed policy: base config overridden by every knob the checkpoint selected."""
+    kw = {k: cast(meta[k]) for k, cast in SELECTED_KNOBS if meta.get(k) is not None}
+    return replace(base, **kw)
