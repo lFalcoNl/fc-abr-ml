@@ -210,6 +210,23 @@ def verify(path):
             for c in row.cells:
                 text += "\n" + c.text
     problems = []
+
+    # Every prose paragraph of the source must survive into the document. The
+    # REPLACES_PREV marker deletes the paragraph BEFORE it, to remove a plain-text
+    # equation stand-in; when the stand-in sat AFTER the marker instead, the builder
+    # silently deleted the prose. Three paragraphs vanished that way, including the
+    # one defining every symbol in the formulas and the words "Теорема 1. За
+    # припущення обмінюваності", which left the probability bound stated without its
+    # hypothesis. A reader of the shipped file could not have known.
+    import re as _re
+    _src = open(MD, encoding="utf-8").read()
+    _paras = [x.strip() for x in _src.split("\n\n")
+              if x.strip() and not x.startswith(("|", "!", "#", "<!--", "    "))]
+    _lost = [x for x in _paras
+             if _re.sub(r"\*\*|\*|`", "", x)[:60].strip() not in text]
+    for _x in _lost:
+        problems.append("paragraph lost in rendering: " + " ".join(_x.split())[:70])
+
     s = d.sections[0]
     for name, got, want in (("left/inner", s.left_margin.cm, 1.8), ("right/outer", s.right_margin.cm, 2.5),
                             ("top", s.top_margin.cm, 2.0), ("bottom", s.bottom_margin.cm, 2.7),
