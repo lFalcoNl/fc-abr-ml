@@ -144,13 +144,19 @@ def build():
             p.paragraph_format.first_line_indent = Cm(0)
             p.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.space_before = Pt(6)
-            # inline with text, sized to the 16.7 cm text column
-            # block diagrams are drawn on a 16 cm canvas at 9 pt, so embedding them at
-            # 14 cm keeps their labels near 8 pt, legible in grayscale print
-            # The two block diagrams keep their full width: the advisor required them
-            # legible in grayscale print, and they carry 9 pt labels. The screenshot
-            # and the charts are scaled down instead, to hold the 12-page venue cap.
-            width = 11.5 if "_bw" in path else (8.5 if "fig_player" in path else 9.0)
+            # inline with text, sized to the 16.7 cm text column.
+            #
+            # The two block diagrams were at 11.5 cm, which ENLARGES them: they are drawn
+            # 3.1 in wide, so 11.5 cm is a 1.44x blow-up and their 9 pt labels printed at
+            # 12.9 pt, larger than the 11 pt body text, while the pair cost 1.37 pages of a
+            # 12-page cap. At 9.5 cm the labels still print at 10.9 pt, body-text size and
+            # legible in grayscale, and the pair gives back about a fifth of a page.
+            #
+            # The screenshot and the charts are a different case and are NOT shrunk further:
+            # the charts are drawn 13.6 in wide and embedded at 9 cm, so their labels are
+            # already down at about 2.7 pt and the fix there is to redraw them at their
+            # printed size, not to scale them again.
+            width = 9.5 if "_bw" in path else (8.5 if "fig_player" in path else 9.0)
             p.add_run().add_picture(img, width=Cm(width))
             c = doc.add_paragraph()
             c.paragraph_format.first_line_indent = Cm(0)
