@@ -95,3 +95,28 @@ def test_generated_js_matches_python_features() -> None:
     worst = max(abs(a - b) for ra, rb in zip(got, expected, strict=True)
                 for a, b in zip(ra, rb, strict=True))
     assert worst < 1e-9, f"generated JS diverges from Python features: max |diff| = {worst}"
+
+
+def test_committed_js_module_is_not_stale() -> None:
+    """The file the PLAYER loads must equal what the generator produces now.
+
+    The test above generates a fresh module into a temp directory and checks it
+    against the Python features, which proves the generator is correct and proves
+    nothing about the file actually served. Those came apart: the schema went to 34
+    features in v4 and the committed module stayed at 32, this suite stayed green,
+    and the browser campaign failed at policy init with "contract/features
+    mismatch: 34 vs 32" after a full image build. Comparing the committed bytes
+    turns that into a unit-test failure.
+    """
+    from pathlib import Path
+
+    from abr.features.codegen_js import generate_js
+
+    served = (Path(__file__).resolve().parents[2].parent
+              / "frontend/public/abr/featuresGenerated.js")
+    assert served.exists(), f"the player's feature module is missing at {served}"
+    assert served.read_text(encoding="utf-8") == generate_js(), (
+        "frontend/public/abr/featuresGenerated.js is stale; regenerate it with\n"
+        "  PYTHONPATH=src ../.venv-ml/bin/python -m abr.features.codegen_js "
+        "../frontend/public/abr/featuresGenerated.js"
+    )

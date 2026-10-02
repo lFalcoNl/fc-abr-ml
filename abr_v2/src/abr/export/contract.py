@@ -43,6 +43,14 @@ def feature_contract_dict(
             "segment_duration_s": ladder.segment_duration_s,
             "buffer_cap_s": ladder.buffer_cap_s,
             "startup_buffer_s": ladder.startup_buffer_s,
+            # Real per-segment sizes in kbit, indexed by rung then segment. Two of the
+            # 34 model inputs are the next segment's size and how much heavier it is
+            # than nominal, and under VBR neither is derivable from the bitrate: the
+            # player has to be told the manifest the simulator trained against, or it
+            # feeds the model zeros for both and the trained meaning is lost. Empty
+            # when the manifest is absent, which is the nominal-CBR case where both
+            # inputs carry no information anyway.
+            "real_sizes_kbit": [list(row) for row in (ladder.real_sizes or ())],
         },
         "model": {
             "hidden": model.hidden,

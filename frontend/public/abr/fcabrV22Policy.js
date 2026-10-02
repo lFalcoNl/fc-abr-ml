@@ -104,6 +104,7 @@ export class FcabrV22Policy extends BasePolicy {
         this.lastRung = 0;
         this.qdim = null;
         this.lastSafe = [0];
+        this.segmentsFetched = 0;
     }
 
     reset() {
@@ -113,6 +114,7 @@ export class FcabrV22Policy extends BasePolicy {
         this.lastQ = null;
         this.lastRung = 0;
         this.lastSafe = [0];
+        this.segmentsFetched = 0;
     }
 
     async init() {
@@ -197,6 +199,28 @@ export class FcabrV22Policy extends BasePolicy {
         return chosen;
     }
 
+
+    /**
+     * Size in kbit of the segment the player will fetch NEXT at `rung`, and how much
+     * heavier it is than the nominal bitrate * duration.
+     *
+     * Mirrors next_segment_size in abr_v2/src/abr/eval/simulator.py, including the wrap
+     * over the finite manifest, so the two substrates agree on what a segment weighs.
+     * Under VBR this is not derivable from the bitrate, and these are two of the 34
+     * trained inputs: without the manifest the player fed the model zeros for both.
+     */
+    nextSegmentSize(rung) {
+        const ladder = this.contract.ladder;
+        const nominal = ladder.bitrates_kbps[rung] * ladder.segment_duration_s;
+        const sizes = ladder.real_sizes_kbit;
+        if (!Array.isArray(sizes) || !sizes[rung] || !sizes[rung].length) {
+            return [nominal, 1.0];
+        }
+        const row = sizes[rung];
+        const size = row[this.segmentsFetched % row.length];
+        return [size, nominal > 0 ? size / nominal : 1.0];
+    }
+
     /**
      * One decision. `tick` is the raw telemetry record (the RawTick fields of the Python schema);
      * `state` carries buffer_s, rtt_ms, throughput_kbps, lcb_kbps, playing.
@@ -272,7 +296,16 @@ export class FcabrV22Policy extends BasePolicy {
         // first-generation controller so the feature keeps its trained meaning
         const downloadTime = (seg * lastBitrate) / Math.max(tp, 120.0) + rtt / 1000.0;
 
+        // the rung just used indexes the manifest row; the counter is the index of the
+        // segment about to be fetched, matching the post-step segment_index Python uses
+        const lastIdx = this.contract.ladder.bitrates_kbps
+            .reduce((bi, b, i) => (Math.abs(b - lastBitrate) < Math.abs(
+                this.contract.ladder.bitrates_kbps[bi] - lastBitrate) ? i : bi), 0);
+        const [nextSizeKbit, nextSizeRatio] = this.nextSegmentSize(lastIdx);
+
         const tick = {
+            next_size_kbit: nextSizeKbit,
+            next_size_ratio: nextSizeRatio,
             throughput_kbps: tp,
             buffer_s: buffer,
             rtt_ms: rtt,
@@ -299,6 +332,7 @@ export class FcabrV22Policy extends BasePolicy {
         };
 
         const idx = await this.decideIndex(tick, state);
+        this.segmentsFetched += 1;
         const ladder = this.contract.ladder.bitrates_kbps;
         const want = ladder[Math.max(0, Math.min(ladder.length - 1, idx))];
         // the player's advertised ladder is authoritative: snap to the nearest offered rendition
