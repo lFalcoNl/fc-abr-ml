@@ -9,7 +9,7 @@ loadable from YAML so a run's exact configuration can be snapshotted as one arti
 from __future__ import annotations
 
 import dataclasses
-from dataclasses import dataclass, replace, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -58,7 +58,7 @@ class LadderConfig:
     real_sizes: tuple[tuple[float, ...], ...] = ()
 
     @staticmethod
-    def with_real_sizes(repo_root: str) -> "LadderConfig":
+    def with_real_sizes(repo_root: str) -> LadderConfig:
         """The ladder carrying the committed encode manifest."""
         from abr.data.chunk_sizes import load_sizes
         return replace(LadderConfig(), real_sizes=load_sizes(repo_root))
@@ -177,7 +177,7 @@ class Paths:
         return self.root / "scripts" / "score_linear_qoe.py"
 
 
-def _REPO_ROOT() -> str:
+def _repo_root() -> str:
     """Repository root, from this module's location, so the manifest resolves anywhere."""
     return str(Path(__file__).resolve().parents[3])
 
@@ -191,7 +191,7 @@ class Config:
     # bounds a segment by the heaviest real one and the simulator downloads the actual
     # one. The nominal bitrate * duration model is NOT an upper bound on these encodes:
     # real segments exceed it on every rung by 7.6 to 20.4 percent.
-    ladder: LadderConfig = field(default_factory=lambda: LadderConfig.with_real_sizes(_REPO_ROOT()))
+    ladder: LadderConfig = field(default_factory=lambda: LadderConfig.with_real_sizes(_repo_root()))
     features: FeatureConfig = field(default_factory=FeatureConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     policy: PolicyConfig = field(default_factory=PolicyConfig)

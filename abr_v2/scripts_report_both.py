@@ -27,8 +27,19 @@ from abr.eval.simulator import SimConfig
 sys.path.insert(0, "src")
 
 
-def _ceiling(traces, cfg, mu, beam=32) -> float:
-    vals = [linear_qoe(best_schedule(t, cfg.ladder, cfg.policy, mu, beam), mu).qoe for t in traces]
+def _ceiling(traces, cfg, mu, sessions_by_controller, beam=32) -> float:
+    """Clairvoyant reference, made to dominate every controller it is compared with.
+
+    Each controller's own schedule on a trace is offered to the search as a
+    candidate, so the reference cannot be beaten by a policy in the roster. A
+    reference a compared controller beats is not a reference, which is the defect
+    the previous receding-horizon oracle had.
+    """
+    vals = []
+    for t in traces:
+        also = [s[t.name] for s in sessions_by_controller if t.name in s]
+        vals.append(linear_qoe(best_schedule(t, cfg.ladder, cfg.policy, mu, beam,
+                                             also=also), mu).qoe)
     return sum(vals) / len(vals) if vals else float("nan")
 
 
@@ -37,6 +48,7 @@ def run(art: Path, cfg: Config, traces, label: str, mu: float, mu_s: float) -> d
     roster = _roster(cfg, art / "model.pt")
     method = "fcabr_full" if "fcabr_full" in roster else "fcabr_safe"
     rep = evaluate(roster, method, traces, cfg.ladder, SimConfig(policy=cfg.policy), mu, mu_s)
+    _ = rep.method
     rows = sorted(rep.summaries, key=lambda s: -s.qoe_mu16)
     print(f"\n{'=' * 78}\n{label}  (n = {len(traces)} episodes per controller)\n{'=' * 78}")
     print(f"  {'controller':14s} {'QoE@16':>8s} {'QoE@4.3':>8s} {'Mb/s':>6s} "
@@ -45,12 +57,19 @@ def run(art: Path, cfg: Config, traces, label: str, mu: float, mu_s: float) -> d
         print(f"  {s.name:14s} {s.qoe_mu16:8.3f} {s.qoe_mu4_3:8.3f} "
               f"{s.mean_bitrate_mbps:6.2f} {s.total_rebuffer_s:9.1f} {100 * s.rebuffer_ratio:6.2f}%")
     print(f"\n  paired Wilcoxon + BH-FDR against {method}, mu = {mu}:")
-    print(f"  {'baseline':14s} {'mean dq':>9s} {'p_adj':>9s} {'wins':>8s}  sig")
+    print(f"  {'baseline':14s} {'mean dq':>9s} {'95% CI':>20s} {'p_adj':>9s} "
+          f"{'effect':>7s} {'wins':>8s}  sig")
     for c in rep.comparisons_mu16:
-        print(f"  {c.baseline:14s} {c.mean_dq:+9.3f} {c.p_adj:9.4f} "
-              f"{c.wins:4d}/{len(traces):<3d} {'YES' if c.significant else 'no'}")
+        ci = f"[{c.ci_low:+.2f},{c.ci_high:+.2f}]"
+        print(f"  {c.baseline:14s} {c.mean_diff:+9.3f} {ci:>20s} {c.p_adjusted:9.4f} "
+              f"{c.rank_biserial:+7.2f} {c.wins:4d}/{c.n:<3d} "
+              f"{'YES' if c.significant else 'no'}")
+    out_sessions = {name: {s.scenario: s for s in sess}
+                    for name, sess in rep.sessions.items()}
     return {
         "substrate": label,
+        "method": rep.method,
+        "_sessions": out_sessions,
         "n_sessions": len(traces),
         "summaries": [vars(s) for s in rep.summaries],
         "comparisons_mu16": [vars(c) for c in rep.comparisons_mu16],
@@ -71,11 +90,17 @@ def main() -> None:
                       "(Norway 3G + Belgium 4G)", cfg.eval.mu_primary, cfg.eval.mu_sens)
     print(f"\n{'=' * 78}\nclairvoyant ceiling, for headroom only\n{'=' * 78}")
     for name, traces in (("synthetic", synth), ("real", real)):
-        c = _ceiling(traces, cfg, cfg.eval.mu_primary)
-        ours = [s for s in out[name]["summaries"] if "fcabr_full" in s["name"]]
+        c = _ceiling(traces, cfg, cfg.eval.mu_primary,
+                     list(out[name].get("_sessions", {}).values()))
+        # the headroom is reported against whichever controller this run evaluated,
+        # so a run without a trained model still prints a usable ceiling comparison
+        method = out[name]["method"]
+        ours = [s for s in out[name]["summaries"] if s["name"] == method]
         got = ours[0]["qoe_mu16"] if ours else float("nan")
         out[name]["ceiling_mu16"] = c
         print(f"  {name:10s} ceiling {c:8.3f}   ours {got:8.3f}   headroom {c - got:+8.3f}")
+    for v in out.values():
+        v.pop("_sessions", None)          # schedules are not part of the report payload
     (art / "report_both.json").write_text(json.dumps(out, indent=2, default=str))
     print(f"\nwritten to {art / 'report_both.json'}")
 

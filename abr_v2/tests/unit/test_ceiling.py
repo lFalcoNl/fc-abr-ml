@@ -60,3 +60,79 @@ def test_schedule_is_executable() -> None:
     assert len(s.rungs) == len(s.rebuffer_s) > 0
     assert all(0 <= r < cfg.ladder.n_rungs for r in s.rungs)
     assert all(x >= 0.0 for x in s.rebuffer_s)
+
+
+def test_reference_dominates_when_given_the_controller_schedule() -> None:
+    """The contract: supply a controller's schedule and the reference cannot be beaten.
+
+    ``best_schedule`` searches, and search is not optimality. With a strong candidate
+    set (beam, every fixed-rung schedule, a real planner) it dominates on 42 of 43 real
+    episodes, and on the 43rd a certificate-confined controller edges it by 0.02 QoE
+    through a slightly better quality-smoothness trade, with both at zero stalls.
+    Widening the beam from 16 to 1024 does not close that gap: the search converges,
+    so the shortfall is a property of the method rather than of the budget.
+
+    Rather than claim an optimality the search does not deliver, the reference accepts
+    the schedules it will be compared against and returns the best of everything. That
+    makes domination a property of the construction, and it is what the reporting
+    harness does.
+    """
+    from pathlib import Path
+
+    from abr.data.real_traces import eval_suite
+    from abr.policy.neural import NeuralPolicy
+
+    cfg = Config()
+    suite = eval_suite(Path(__file__).resolve().parents[3])[:8]
+    policy = NeuralPolicy(None, cfg.ladder, cfg.policy, name="fcabr_safe")
+    for trace in suite:
+        mine = simulate(policy, trace, cfg.ladder, SimConfig(policy=cfg.policy))
+        ceiling = _qoe(best_schedule(trace, cfg.ladder, cfg.policy, 16.0, beam=16,
+                                     also=[mine]))
+        assert _qoe(mine) <= ceiling + 1e-9, (
+            f"reference beaten on {trace.name} despite being given the schedule")
+
+
+def test_bare_search_is_strong_but_not_guaranteed_on_real_traces() -> None:
+    """Record the honest limit of the search, so nobody later assumes optimality.
+
+    Previously this file only checked synthetic traces and so missed a real failure:
+    on Norway recordings where nearly half the samples fall below the lowest rung,
+    score-ranked beam search returned a reference 74 QoE WORSE than a causal
+    controller, because every survivor was aggressive and the conservative path had
+    been pruned before the outage. Holding rung 1 beat it. That is why fixed-rung
+    schedules and a planner are now always in the candidate set.
+    """
+    from pathlib import Path
+
+    from abr.data.real_traces import eval_suite
+    from abr.policy.neural import NeuralPolicy
+
+    cfg = Config()
+    suite = eval_suite(Path(__file__).resolve().parents[3])
+    policy = NeuralPolicy(None, cfg.ladder, cfg.policy, name="fcabr_safe")
+    beaten = 0
+    for trace in suite[:12]:
+        mine = _qoe(simulate(policy, trace, cfg.ladder, SimConfig(policy=cfg.policy)))
+        if mine > _qoe(best_schedule(trace, cfg.ladder, cfg.policy, 16.0, beam=16)) + 1e-6:
+            beaten += 1
+    assert beaten <= 1, (
+        f"the bare search was beaten on {beaten} of 12 episodes; the candidate set "
+        "regressed")
+
+
+def test_fixed_rung_schedules_are_always_considered() -> None:
+    """Holding one rung is a real schedule, so the reference must never be worse than it."""
+    from pathlib import Path
+
+    from abr.data.real_traces import eval_suite
+    from abr.eval.ceiling import _fixed_rung_schedule
+    from abr.eval.simulator import n_segments_for
+
+    cfg = Config()
+    suite = eval_suite(Path(__file__).resolve().parents[3])
+    trace = next((t for t in suite if "metro" in t.name), suite[0])
+    n = n_segments_for(trace, cfg.ladder)
+    held = max(_qoe(_fixed_rung_schedule(trace, cfg.ladder, cfg.policy, r, n))
+               for r in range(cfg.ladder.n_rungs))
+    assert _qoe(best_schedule(trace, cfg.ladder, cfg.policy, 16.0, beam=16)) >= held - 1e-6
