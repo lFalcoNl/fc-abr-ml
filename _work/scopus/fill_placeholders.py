@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -101,9 +102,21 @@ def main() -> None:
         filled = 0
         for key, val in subs.items():
             marker = f"[[{key}]]"
-            if marker in text:
+            if marker not in text:
+                continue
+            if key.startswith(("R_ROW_", "R_CMP_")):
+                # A table row marker owns its whole LINE. The template writes it as
+                # `| [[R_ROW_1]] | | | | | | |`, with the marker in the first cell and
+                # the remaining cells empty, so substituting the marker alone left the
+                # trailing pipes behind and every filled row rendered with six empty
+                # columns glued to its end. Rewriting the line puts exactly the cells
+                # the data has in it, and a template whose empty-cell count drifts from
+                # the data can no longer corrupt the table.
+                text = re.sub(rf"^\|\s*{re.escape(marker)}\s*\|.*$",
+                              f"| {val} |", text, count=1, flags=re.M)
+            else:
                 text = text.replace(marker, val)
-                filled += 1
+            filled += 1
         left = [k for k in narrative if f"[[{k}]]" in text]
         print(f"{path.name}: filled {filled}, outstanding narrative markers {left}")
         if args.write:

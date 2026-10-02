@@ -190,9 +190,24 @@ def check_ukrainian_article():
     en = open(MD, encoding="utf-8").read()
     u = re.findall(r"\]\(\.\./figures/([^)]+)\)", ua)
     e = re.findall(r"\]\(\.\./figures/([^)]+)\)", en)
-    row(u == e[:len(u)], "figures are the paper's own files, in order",
-        f"Рис. 1-{len(u)} = Figure 1-{len(u)}" if u == e[:len(u)]
-        else "the two versions reference DIFFERENT files")
+
+    # Every Ukrainian figure must be one of the paper's own files, in the paper's own
+    # order. It used to be required to be a PREFIX of them, which is stricter than the
+    # provenance claim needs and is wrong for this venue: the Ukrainian article has a
+    # 12-page cap the English venue does not, so it drops figures to fit, and a dropped
+    # middle figure is not a provenance problem. A SUBSEQUENCE still establishes exactly
+    # what this check exists to establish, that no figure in the Ukrainian article comes
+    # from anywhere but the paper itself. A figure that is NOT the paper's own, or one
+    # reordered against the paper, still fails.
+    it = iter(e)
+    ordered_subset = all(f in it for f in u)
+    missing = [f for f in u if f not in e]
+    row(ordered_subset and not missing,
+        "figures are the paper's own files, in order",
+        (f"{len(u)} of the paper's {len(e)} figures, in order"
+         if ordered_subset and not missing
+         else (f"not the paper's own files: {missing}" if missing
+               else "the Ukrainian order contradicts the paper's")))
 
     gen = open(os.path.join(GENDIR, "gen_paper_figs.py"), encoding="utf-8").read()
     caps = re.findall(r"!\[(Рис\. \d+\..*?)\]\(\.\./figures/([^)]+)\)", ua)
