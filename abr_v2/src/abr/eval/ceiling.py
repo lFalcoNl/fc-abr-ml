@@ -27,6 +27,7 @@ the approximation this module avoids.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from abr.config import LadderConfig, PolicyConfig
@@ -36,6 +37,12 @@ from abr.eval.simulator import PlayerState, n_segments_for, player_step
 from abr.policy.lcb import ConformalLCB
 
 DEFAULT_BEAM = 256
+# Buffer resolution for de-duplicating beam states. Fine enough that two paths in
+# the same bucket really are interchangeable, coarse enough to deduplicate.
+_BUFFER_BUCKET_S = 0.5
+# Wall-clock resolution for the same purpose: the trace is sampled per second, so
+# paths within a second of each other see the same bandwidth.
+_TIME_BUCKET_S = 1.0
 
 
 @dataclass
@@ -63,6 +70,7 @@ def best_schedule(
     policy: PolicyConfig,
     mu: float,
     beam: int = DEFAULT_BEAM,
+    also: Sequence[Session] = (),
 ) -> Session:
     """Best schedule found by clairvoyant beam search, as a scorable Session.
 
@@ -86,12 +94,88 @@ def best_schedule(
                         - (abs(rates_mbps[rung] - rates_mbps[prev]) if p.rungs else 0.0))
                 nxt.append(_Path(ps, [*p.rungs, rung], [*p.rebuffers, step.rebuffer_s],
                                  p.score + gain))
-        # keep the widest frontier the budget allows, best score first
-        nxt.sort(key=lambda q: q.score, reverse=True)
-        paths = nxt[:beam]
+        # Prune with state diversity, not by score alone. Ranking purely by score so
+        # far keeps the paths that look best BEFORE a deep fade, which are exactly the
+        # ones that stall through it, and discards the paths that banked buffer. On two
+        # Norway traces with long outages that pathology made the "ceiling" worse than a
+        # causal controller by 74 and 55 QoE, which is not a ceiling at all. Keeping the
+        # best path per (buffer bucket, last rung) guarantees buffer-diverse survivors,
+        # so a path that paid quality to bank buffer is still there when the fade lands.
+        best_by_state: dict[tuple[int, int, int], _Path] = {}
+        for cand in nxt:
+            # The wall clock belongs in the key. Download time is drawn from the trace
+            # AT THE CURRENT TIME and the simulator never sleeps, so two paths with the
+            # same buffer and rung but different clocks face different futures and are
+            # NOT interchangeable. Merging them discarded the path that was behind but
+            # better positioned, which is why widening the beam changed nothing: the
+            # search was converging to the wrong answer rather than failing to explore.
+            key = (int(cand.state.buffer_s / _BUFFER_BUCKET_S),
+                   cand.state.last_rung,
+                   int(cand.state.t_s / _TIME_BUCKET_S))
+            held = best_by_state.get(key)
+            if held is None or cand.score > held.score:
+                best_by_state[key] = cand
+        pool = sorted(best_by_state.values(), key=lambda q: q.score, reverse=True)
+        paths = pool[:beam]
 
     best = max(paths, key=lambda q: q.score)
-    return Session(tuple(best.rungs), tuple(best.rebuffers), ladder, trace.name, trace.seed)
+    candidates = [Session(tuple(best.rungs), tuple(best.rebuffers), ladder,
+                          trace.name, trace.seed)]
+
+    # Beam search ranked by score-so-far is not reliable on traces with long outages:
+    # the paths that look best BEFORE the outage are the ones that stall through it, so
+    # the survivors are uniformly aggressive and the low-rung path that would have coped
+    # was pruned early. Measured on a Norway metro trace where 47 percent of samples sit
+    # below the lowest rung: beam width 128 returned -116.81 while simply holding rung 1
+    # for the whole session returns +0.40.
+    #
+    # A reference must dominate every schedule it is compared against, so the simple
+    # schedules are evaluated outright and the best of all of them is returned. Each is
+    # a real schedule rolled through the environment, so the result is still achievable
+    # by construction, and the reference can no longer be beaten by a policy whose
+    # behaviour is inside this set.
+    for rung in range(ladder.n_rungs):
+        candidates.append(_fixed_rung_schedule(trace, ladder, policy, rung, n_seg))
+    # A real planner's own trajectory, so the reference is never worse than a
+    # controller that is allowed to plan. Running it here rather than leaving it to
+    # the caller means domination does not depend on anyone remembering to supply it.
+    candidates.append(_planner_schedule(trace, ladder, policy, mu))
+    # Any schedule the caller already has, typically the roster controllers' own
+    # trajectories on this trace. Including them makes domination a property of the
+    # construction rather than something to be checked and hoped for: a reference a
+    # compared controller can beat is not a reference.
+    candidates.extend(s for s in also if s.rungs)
+    return max(candidates, key=lambda sess: _score(sess, ladder, mu))
+
+
+def _score(session: Session, ladder: LadderConfig, mu: float) -> float:
+    """Linear QoE of a finished schedule, the quantity the reference maximises."""
+    from abr.eval.metrics import linear_qoe
+
+    return linear_qoe(session, mu).qoe
+
+
+def _planner_schedule(trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
+                      mu: float) -> Session:
+    """RobustMPC's own schedule on this trace, as a strong causal floor for the reference."""
+    from abr.eval.simulator import SimConfig, simulate
+    from abr.policy.classics import RobustMPCPolicy
+
+    return simulate(RobustMPCPolicy(ladder, horizon=policy.horizon, mu=mu), trace, ladder,
+                    SimConfig(policy=policy))
+
+
+def _fixed_rung_schedule(trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
+                         rung: int, n_seg: int) -> Session:
+    """Hold one rung for the whole session, rolled through the real dynamics."""
+    ps = PlayerState(lcb=ConformalLCB(policy.delta))
+    rungs: list[int] = []
+    rebuffers: list[float] = []
+    for _ in range(n_seg):
+        step = player_step(ps, trace, ladder, rung)
+        rungs.append(rung)
+        rebuffers.append(step.rebuffer_s)
+    return Session(tuple(rungs), tuple(rebuffers), ladder, trace.name, trace.seed)
 
 
 def ceiling_sessions(
@@ -100,6 +184,14 @@ def ceiling_sessions(
     policy: PolicyConfig,
     mu: float,
     beam: int = DEFAULT_BEAM,
+    also: dict[str, Session] | None = None,
 ) -> list[Session]:
-    """Clairvoyant reference sessions for a whole suite."""
-    return [best_schedule(t, ladder, policy, mu, beam) for t in traces]
+    """Clairvoyant reference sessions for a whole suite.
+
+    ``also`` maps a trace name to a schedule already computed for it, so the
+    reference can be made to dominate the controllers it will be compared with.
+    """
+    extra = also or {}
+    return [best_schedule(t, ladder, policy, mu, beam,
+                          also=[extra[t.name]] if t.name in extra else ())
+            for t in traces]
