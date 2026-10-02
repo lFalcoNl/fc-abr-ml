@@ -611,6 +611,68 @@ rests on it.
 
 ---
 
+---
+
+### 4.11 The whole roster in the real player
+
+Section 4.9 reported the first-generation configuration in the browser, with greedy
+in-set selection over a frozen bound, and only against the classical controllers the
+player already implemented. This section reports the DEPLOYED controller, the same
+checkpoint as every other result above, against the whole roster in the same player.
+
+**What is real here and what is not.** The player is Chromium running HLS.js, fetching
+real encoded segments over real HTTP, scheduled by the player's own logic, with each
+controller's inference latency paid inside the decision loop. The network conditions are
+REPLAYED from the measured Norway 3G and Belgium 4G recordings through the testbed's
+trace layout. This is therefore a real player on replayed real conditions, not a run on a
+live network, and no claim here should be read as the latter.
+
+**Why both learned baselines could run.** The player previously carried only a
+weights-free re-implementation of Pensieve's published decision rule, which is a
+different controller from the trained network the tables above report, so naming it
+Pensieve would have put one controller in a table under another's name. Both learned
+baselines now run their exported networks instead. The export is gated on decisions
+rather than tolerances: over 64 random inputs the largest logit difference against the
+eager model is 4.8e-07 for Pensieve and 1.6e-06 for Comyco, and the argmax disagrees on
+0 of 64. The observation builder is checked against the Python one over a scripted
+download sequence and agrees exactly once both sides quantise to float32, which is what
+the graph consumes. The certificate-only ablation is the same browser class with the
+graph withheld, which is how it is built in the evaluation code, so it is the same safety
+layer rather than a re-implementation of it.
+
+**Episodes.** [[BROWSER_EPISODES]]
+
+**Table 10. The roster in the real player ([[BROWSER_N]] episodes per controller;
+conditions replayed from the measured recordings).**
+
+| controller | linear QoE at mu = 16 | mean Mb/s | total stall s | episodes with a stall | mean switches | mean inference ms | p95 inference ms |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| [[BROWSER_ROW_1]] |
+| [[BROWSER_ROW_2]] |
+| [[BROWSER_ROW_3]] |
+| [[BROWSER_ROW_4]] |
+| [[BROWSER_ROW_5]] |
+| [[BROWSER_ROW_6]] |
+| [[BROWSER_ROW_7]] |
+
+**On comparing this with Table 2 and Table 8.** The QoE column is the same linear QoE,
+recomputed from the player's own measured session quantities: mean delivered bitrate for
+quality, the measured stall seconds for the rebuffering term, and the summed magnitude of
+the controller's own rung changes for the smoothness term, each per segment. So a
+controller is charged for what it asked for rather than for what the network happened to
+deliver. The rankings are comparable with the simulator tables. The absolute values are
+NOT, because the substrate differs in encode sizes, in player scheduling and in startup
+behaviour, and the papers do not place the two sets of numbers in one sentence as though
+they were.
+
+**Result.** [[BROWSER_RESULT]]
+
+**Inference cost.** [[BROWSER_LATENCY]]
+
+<!-- EVIDENCE: real-player campaign - abr_v2/evidence/v6/browser_results.json, scored by
+     abr_v2/scripts_score_browser.py; deployed graph sha256 0e09dc99646922dc matching
+     abr_v2/evidence/v6/CHECKSUMS.txt; export parity - abr_v2/artifacts/v6/learned_baselines_contract.json -->
+
 ## 5. Discussion
 
 **Substrate scope.** The complete-roster significance claim (Section 4), the achievability reading (Section 4.5), and the calibration audit are scoped to the deterministic simulator substrate. Its per-chunk dynamics are byte-identical to the frozen browser environment's, but its transport timing is not the real network's, and Section 4.8 measures rather than assumes what that difference does. The browser deployment evidence in this paper is the first-generation configuration, not the rebuilt v2.2 system, whose browser port is future work.
