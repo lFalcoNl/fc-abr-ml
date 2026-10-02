@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Train the v3 controller on BOTH substrates: synthetic scenarios and real traces.
+"""Train the v4 controller on BOTH substrates: synthetic scenarios and real traces.
 
 Three changes against v2.2, each aimed at measured headroom rather than at the
 number:
@@ -40,7 +40,7 @@ from abr.training.select import best_delta, best_max_up
 
 
 def main() -> None:
-    art = Path(sys.argv[1] if len(sys.argv) > 1 else "artifacts/v3")
+    art = Path(sys.argv[1] if len(sys.argv) > 1 else "artifacts/v4")
     epochs = int(sys.argv[2]) if len(sys.argv) > 2 else 60
     art.mkdir(parents=True, exist_ok=True)
     repo = Path(__file__).resolve().parent.parent
@@ -51,14 +51,14 @@ def main() -> None:
                                  forbidden_seeds=cfg.seeds.all_forbidden_for_training)
     real = real_train_suite(repo)
     val_traces = build_suite(cfg.seeds.val, duration_s=240)
-    print(f"[v3] traces: {len(synth)} synthetic + {len(real)} real", flush=True)
+    print(f"[v4] traces: {len(synth)} synthetic + {len(real)} real", flush=True)
 
     t0 = time.time()
     train_ds = build_dataset(synth + real, cfg.ladder, cfg.policy, cfg.features,
                              predictor_dims=cfg.model.predictor_dims)
     val_ds = build_dataset(val_traces, cfg.ladder, cfg.policy, cfg.features,
                            predictor_dims=cfg.model.predictor_dims)
-    print(f"[v3] dataset {len(train_ds)} train / {len(val_ds)} val decisions "
+    print(f"[v4] dataset {len(train_ds)} train / {len(val_ds)} val decisions "
           f"({time.time() - t0:.0f}s)", flush=True)
 
     result = train([], val_traces, train_cfg, cfg.model, cfg.ladder, cfg.policy,
@@ -82,7 +82,7 @@ def main() -> None:
                     result.n_features, result.n_rungs, meta=meta)
     with open(art / "train_meta.json", "w", encoding="utf-8") as fh:
         json.dump(meta, fh, indent=2, default=str)
-    print(f"[v3] best_epoch={result.best_epoch} val_qoe={result.best_val_qoe:.3f} "
+    print(f"[v4] best_epoch={result.best_epoch} val_qoe={result.best_val_qoe:.3f} "
           f"veto={result.stall_veto_threshold:.2f} max_up={max_up} delta={delta:.2f} "
           f"total {time.time() - t0:.0f}s", flush=True)
 
