@@ -19,6 +19,7 @@ from abr.data.traces import Trace
 from abr.eval.metrics import aggregate_qoe, rebuffer_ratio
 from abr.eval.simulator import SimConfig, simulate
 from abr.model.network import ABRNetwork
+from abr.policy.conformal import min_calibration
 from abr.policy.neural import NeuralPolicy
 
 # thresholds from eager (0.15) to effectively-off (0.95); the head outputs P(stall within horizon) in [0,1]
@@ -62,7 +63,44 @@ def best_veto(
 
 
 DEFAULT_MAX_UP_GRID: tuple[int, ...] = (3, 4, 5, 7)
+
+
+def _feasible_windows(grid: tuple[int, ...], policy_cfg: PolicyConfig,
+                      delta: float | None = None) -> tuple[int, ...]:
+    """Windows large enough to represent the conformal quantile the bound needs.
+
+    A split-conformal quantile at level ``1 - d`` needs at least
+    ``min_calibration(d)`` residuals to exist at all. A residual window below that
+    makes the learned bound return None for the entire session, so the policy runs
+    on the classical fallback while the sweep records the result as if the chosen
+    window had been used. That is a silent substitution, not a selection, and under
+    a horizon budget it is easy to hit: at delta = 0.2 and H = 5 the per-step level
+    is 0.04 and needs 24 residuals, which rules out two thirds of the default grid.
+    Filtering here makes the sweep refuse an unrepresentable window instead of
+    quietly scoring a different policy.
+    """
+    d = policy_cfg.step_delta if delta is None else (
+        replace(policy_cfg, delta=delta).step_delta)
+    need = min_calibration(d)
+    ok = tuple(w for w in grid if w >= need)
+    if not ok:
+        raise ValueError(
+            f"no residual window in {grid} can represent a 1-{d:.3f} conformal "
+            f"quantile (needs >= {need} residuals); widen the grid")
+    return ok
 DEFAULT_DELTA_GRID: tuple[float, ...] = (0.15, 0.20, 0.25, 0.30)
+# Grid for a HORIZON budget. Under ``horizon_budget`` the deployed level is
+# ``delta / horizon``, so the per-step requirement at a given delta is five times
+# stricter and the grid has to reach higher to stay feasible: at delta = 0.15 the
+# per-step level is 0.03 and needs 33 residuals, which forces the longest window and
+# leaves the adaptivity sweep with nothing to choose.
+#
+# Reaching higher is not a weaker claim. A per-step 0.20 implies a horizon coverage of
+# only 0.8^5 = 0.33, so a horizon budget of 0.50 over five segments is a STRONGER
+# statement than the per-step 0.20 shipped through v6, and 0.20 as a horizon budget is
+# stronger still. The grid spans the range so validation can trade guarantee strength
+# against the window length the real-trace fades want, rather than one being imposed.
+DEFAULT_HORIZON_DELTA_GRID: tuple[float, ...] = (0.20, 0.30, 0.40, 0.50)
 
 
 def best_delta(
@@ -75,6 +113,14 @@ def best_delta(
     trades guarantee strength against ride height; like the veto and the up-cap it is chosen on the
     validation suite only (ties break toward the stricter, lower delta) and frozen into the checkpoint.
     """
+    admissible = tuple(d for d in grid
+                       if policy_cfg.resid_window >= min_calibration(
+                           replace(policy_cfg, delta=d).step_delta))
+    if not admissible:
+        raise ValueError(
+            f"resid_window={policy_cfg.resid_window} cannot represent any delta in "
+            f"{grid} at horizon_budget={policy_cfg.horizon_budget}")
+    grid = admissible
     best_d, best_q = grid[0], float("-inf")
     for d in grid:
         pol_cfg = replace(policy_cfg, delta=d)
@@ -100,6 +146,7 @@ def best_resid_window(
     a noisier quantile, so the trade is settled on validation like every other decision
     knob. Ties break toward the LONGER window, the better-estimated quantile.
     """
+    grid = _feasible_windows(grid, policy_cfg)
     best_w, best_q = grid[-1], float("-inf")
     for w in grid:
         pol_cfg = replace(policy_cfg, resid_window=w)

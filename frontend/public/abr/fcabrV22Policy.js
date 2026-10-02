@@ -27,6 +27,19 @@ const QLCB_SCALE = 10000.0;   // matches _QLCB_SCALE in neural.py
 // delta = 0.2 and produced a bound with no finite-sample meaning. Mirrors
 // abr_v2/src/abr/policy/conformal.py::min_calibration.
 function minCalibration(delta) { return Math.ceil((1.0 - delta) / delta); }
+
+// The level the conformal bounds are actually calibrated at. The safety lemma's
+// premise spans all `horizon` segments, so spending the whole budget on one step
+// leaves the H-step premise failing far more often than delta; when the checkpoint
+// was selected with a horizon budget the Python side calibrates at delta / horizon
+// and the player must do the same, or the two substrates run different certificates.
+// Read from the contract (authoritative), with the arithmetic repeated as the
+// fallback for a contract written before the field existed.
+function stepDelta(safety) {
+    if (typeof safety.step_delta === 'number' && safety.step_delta > 0) return safety.step_delta;
+    const h = safety.horizon || 1;
+    return safety.horizon_budget && h > 1 ? safety.delta / h : safety.delta;
+}
 // Fallback only. The deployed value comes from the serve contract, because it is
 // selected on validation per checkpoint; a hardcoded constant here would silently
 // override that selection.
@@ -108,7 +121,7 @@ export class FcabrV22Policy extends BasePolicy {
         if (this.contract.features.n_features !== N_FEATURES) {
             throw new Error(`contract/features mismatch: ${this.contract.features.n_features} vs ${N_FEATURES}`);
         }
-        this.qdim = quantileDim(this.contract.model.predictor_dims, this.contract.safety.delta);
+        this.qdim = quantileDim(this.contract.model.predictor_dims, stepDelta(this.contract.safety));
         // eslint-disable-next-line no-undef
         this.session = await ort.InferenceSession.create(MODEL_URL, {
             executionProviders: ["wasm"],
@@ -122,7 +135,7 @@ export class FcabrV22Policy extends BasePolicy {
 
     /** Classical bound with the manifest-prior fallback (parity with neural.py::_classical_lcb). */
     classicalLcb(telemetry) {
-        const delta = this.contract.safety.delta;
+        const delta = stepDelta(this.contract.safety);
         const lcb = Number(telemetry.lcb_kbps || 0);
         if (lcb > 0) return lcb;
         const tp = Number(telemetry.throughput_kbps || 0);
@@ -131,7 +144,7 @@ export class FcabrV22Policy extends BasePolicy {
 
     /** Online split-conformal correction of the learned quantile (parity with neural.py::_learned_lcb). */
     learnedLcb(qRawKbps, measuredKbps) {
-        const delta = this.contract.safety.delta;
+        const delta = stepDelta(this.contract.safety);
         if (this.lastQ !== null && measuredKbps > 0) {
             this.qResid.push(this.lastQ - measuredKbps);
             const cap = this.contract?.safety?.resid_window ?? RESID_WINDOW_FALLBACK;

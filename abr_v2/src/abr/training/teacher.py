@@ -130,7 +130,7 @@ def label_decision(
         # manifest prior: mirror the runtime policy's cold-start bound (parity with the classics'
         # first-decision bandwidth estimate)
         idx = min(len(trace.samples) - 1, int(ps.t_s / trace.tick_s))
-        lcb = trace.samples[idx].bandwidth_kbps * (1.0 - policy.delta)
+        lcb = trace.samples[idx].bandwidth_kbps * (1.0 - policy.step_delta)
     safe = certified_safe_set(ps.buffer_s, lcb, _rtt_now(ps, trace), ladder, policy, ps.playing)
     values: list[float] = []
     stalls: list[float] = []

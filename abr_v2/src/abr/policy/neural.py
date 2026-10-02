@@ -75,7 +75,7 @@ class NeuralPolicy:
         self._policy = policy
         self._name = name
         self._q_resid: deque[float] = deque(maxlen=int(getattr(policy, "resid_window", _RESID_WINDOW)))
-        self._min_calib = min_calibration(policy.delta)
+        self._min_calib = min_calibration(policy.step_delta)
         self._last_q: float | None = None
         self.last_safe: list[int] = [0]  # the safe set of the most recent decision (for tests/debugging)
 
@@ -95,7 +95,7 @@ class NeuralPolicy:
         if state.lcb_kbps > 0.0:
             return state.lcb_kbps
         if state.throughput_kbps > 0.0:
-            return state.throughput_kbps * (1.0 - self._policy.delta)
+            return state.throughput_kbps * (1.0 - self._policy.step_delta)
         return 0.0
 
     def _learned_lcb(self, q_raw_kbps: float, measured_kbps: float) -> float | None:
@@ -112,7 +112,7 @@ class NeuralPolicy:
         self._last_q = q_raw_kbps
         if len(self._q_resid) < self._min_calib:
             return None
-        margin = conformal_margin(list(self._q_resid), self._policy.delta)
+        margin = conformal_margin(list(self._q_resid), self._policy.step_delta)
         if margin is None:
             return None
         return max(0.0, q_raw_kbps - margin)
@@ -141,7 +141,7 @@ class NeuralPolicy:
                 stall_risk = out.stall_risk.squeeze(0).numpy()
                 predictor = out.predictor.squeeze(0).numpy()
             safe = classical
-            qdim = _quantile_dim(self._model.predictor_dims, self._policy.delta)
+            qdim = _quantile_dim(self._model.predictor_dims, self._policy.step_delta)
             if qdim is not None:
                 q_raw = float(predictor[qdim]) * _QLCB_SCALE
                 learned = self._learned_lcb(q_raw, state.throughput_kbps)
