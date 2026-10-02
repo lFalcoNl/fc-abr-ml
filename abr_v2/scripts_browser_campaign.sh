@@ -65,6 +65,11 @@ ALGOS=${ALGOS:-fcabr_v22,ewma_throughput,hybrid_buffer_throughput}
 
 say "launching the campaign (this is long; follow $LOG)"
 cd ..
+# Name the service. `docker compose up` with no service starts EVERY service,
+# which here means ml-tools as well: a one-shot container with restart "no" whose
+# exit, under --abort-on-container-exit, tears down the player mid-campaign. It
+# also made the build ship the whole repo twice as build context, over 5 GB, for
+# an image the campaign never uses.
 SKIP_BUILD=1 SKIP_TRACE_GEN=1 \
   ALGORITHMS="$ALGOS" \
   NETWORK_PROFILES="$PROFILES" \
@@ -72,6 +77,6 @@ SKIP_BUILD=1 SKIP_TRACE_GEN=1 \
   MAX_ROUNDS=${MAX_ROUNDS:-1} \
   EXPERIMENT_DURATION_SEC=${EXPERIMENT_DURATION_SEC:-240} \
   GENERATE_TEACHERS=0 \
-  docker compose up --abort-on-container-exit 2>&1 | tee -a "abr_v2/$LOG"
+  docker compose up --abort-on-container-exit adaptive-ml-runner 2>&1 | tee -a "abr_v2/$LOG"
 
 say "campaign finished; results under backend/final_results"

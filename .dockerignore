@@ -54,3 +54,13 @@ backend/heldout_*
 backend/experiments/traces/generated/
 frontend/public/models/smoke_tmp/
 frontend/node_modules
+
+# ---- build-context slimming (2026-10-02): the campaign build was shipping over
+# 5 GB of context and most of it was never an input to the image. _attic is a
+# 9.2 GB archive of superseded work, and abr_v2/artifacts holds checkpoints and
+# reports that the image does not read: the runner mounts frontend/public and the
+# trace dir at run time, and the deployed graph and contract are copied into
+# frontend/public/abr by the campaign script before the build.
+_attic/
+abr_v2/artifacts/
+abr_v2/.venv*/
