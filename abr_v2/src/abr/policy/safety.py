@@ -18,8 +18,18 @@ from abr.config import LadderConfig, PolicyConfig
 _EPS = 1e-9
 
 
-def segment_size_kbit(bitrate_kbps: float, segment_duration_s: float) -> float:
-    """Constant-bitrate segment size in kbit (a conservative upper bound for VBR ladders)."""
+def segment_size_kbit(bitrate_kbps: float, segment_duration_s: float,
+                      real_row: tuple[float, ...] = ()) -> float:
+    """Upper bound on a segment's size in kbit at this rung.
+
+    With the encode manifest available this is the HEAVIEST real segment at the rung,
+    which is a genuine upper bound and makes the lemma sound on real content. Without
+    it, the nominal ``bitrate * duration``, which is NOT an upper bound: the testbed's
+    own encodes exceed it on every rung by 7.6 to 20.4 percent, so a rung certified
+    under the nominal model can overrun.
+    """
+    if real_row:
+        return max(real_row)
     return bitrate_kbps * segment_duration_s
 
 
@@ -48,7 +58,8 @@ def certified_stall_s(
         return 0.0 if rung == 0 else float("inf")
     seg = ladder.segment_duration_s
     rtt_s = rtt_ms / 1000.0
-    size = segment_size_kbit(ladder.bitrates_kbps[rung], seg)
+    row = ladder.real_sizes[rung] if rung < len(ladder.real_sizes) else ()
+    size = segment_size_kbit(ladder.bitrates_kbps[rung], seg, row)
     dl = size / lcb_kbps + rtt_s
     b = float(buffer_s)
     now_playing = bool(playing)

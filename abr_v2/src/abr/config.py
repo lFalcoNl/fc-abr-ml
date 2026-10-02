@@ -51,6 +51,11 @@ class LadderConfig:
     segment_duration_s: float = 4.004
     buffer_cap_s: float = 15.0
     startup_buffer_s: float = 6.0
+    # Real per-segment sizes in kbit, rung-major, from the encode manifest. Empty keeps the
+    # nominal bitrate * duration model. The real encodes are 7.6 to 20.4 percent HEAVIER than
+    # nominal on every rung, so the nominal model under-estimates download time and the
+    # certificate built on it is optimistic, not conservative as its docstring claimed.
+    real_sizes: tuple[tuple[float, ...], ...] = ()
 
     @property
     def n_rungs(self) -> int:

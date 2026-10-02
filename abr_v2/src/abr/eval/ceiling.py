@@ -49,14 +49,12 @@ class _Path:
 
 
 def _clone(ps: PlayerState) -> PlayerState:
-    """Deep enough copy to roll a candidate forward without touching its parent."""
-    c = PlayerState(lcb=ps.lcb.clone())
-    c.t_s, c.buffer_s, c.playing = ps.t_s, ps.buffer_s, ps.playing
-    c.last_rung, c.cum_switches = ps.last_rung, ps.cum_switches
-    c.cum_stall_events, c.cum_stall_s = ps.cum_stall_events, ps.cum_stall_s
-    c.time_since_switch_s, c.time_since_stall_s = ps.time_since_switch_s, ps.time_since_stall_s
-    c.tp_history = list(ps.tp_history)
-    return c
+    """Deep enough copy to roll a candidate forward without touching its parent.
+
+    Delegates to PlayerState.clone so a field added there (such as the segment
+    index the real-size lookup needs) cannot be silently dropped here.
+    """
+    return ps.clone()
 
 
 def best_schedule(

@@ -41,6 +41,7 @@ class PlayerState:
     buffer_s: float = 0.0
     t_s: float = 0.0
     last_rung: int = 0
+    segment_index: int = 0      # which encoded segment comes next (real VBR sizes)
     playing: bool = False
     cum_stall_events: float = 0.0
     cum_stall_s: float = 0.0
@@ -104,7 +105,11 @@ def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) 
     """
     seg_s = ladder.segment_duration_s
     sample = _sample_at(trace, ps.t_s)
-    size_kbit = ladder.bitrates_kbps[rung] * seg_s
+    if ladder.real_sizes and rung < len(ladder.real_sizes) and ladder.real_sizes[rung]:
+        row = ladder.real_sizes[rung]
+        size_kbit = row[ps.segment_index % len(row)]
+    else:
+        size_kbit = ladder.bitrates_kbps[rung] * seg_s
     dl_s = _download_time_s(trace, ps.t_s, size_kbit, sample.rtt_ms / 1000.0)
     measured_tp = size_kbit / dl_s if dl_s > 1e-9 else sample.bandwidth_kbps
     ps.t_s += dl_s
@@ -127,6 +132,7 @@ def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) 
     ps.lcb.update(measured_tp)
     ps.tp_history.append(measured_tp)
     ps.last_rung = rung
+    ps.segment_index += 1
     return StepResult(rebuffer, measured_tp, sample, float(ladder.bitrates_kbps[rung]), dl_s)
 
 
