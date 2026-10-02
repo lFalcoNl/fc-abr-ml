@@ -27,7 +27,7 @@ from abr.data.scenarios import build_suite, build_training_suite
 from abr.training.comyco_il import ComycoTrainConfig, train_comyco
 from abr.training.pensieve_rl import PensieveTrainConfig, train_pensieve
 
-ART = "artifacts/v3_fair"
+ART = "artifacts/v4"
 SEEDS = (7, 42, 123)
 
 

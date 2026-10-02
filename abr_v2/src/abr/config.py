@@ -9,7 +9,7 @@ loadable from YAML so a run's exact configuration can be snapshotted as one arti
 from __future__ import annotations
 
 import dataclasses
-from dataclasses import dataclass, field
+from dataclasses import dataclass, replace, field
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +56,12 @@ class LadderConfig:
     # nominal on every rung, so the nominal model under-estimates download time and the
     # certificate built on it is optimistic, not conservative as its docstring claimed.
     real_sizes: tuple[tuple[float, ...], ...] = ()
+
+    @staticmethod
+    def with_real_sizes(repo_root: str) -> "LadderConfig":
+        """The ladder carrying the committed encode manifest."""
+        from abr.data.chunk_sizes import load_sizes
+        return replace(LadderConfig(), real_sizes=load_sizes(repo_root))
 
     @property
     def n_rungs(self) -> int:
@@ -171,12 +177,21 @@ class Paths:
         return self.root / "scripts" / "score_linear_qoe.py"
 
 
+def _REPO_ROOT() -> str:
+    """Repository root, from this module's location, so the manifest resolves anywhere."""
+    return str(Path(__file__).resolve().parents[3])
+
+
 @dataclass(frozen=True)
 class Config:
     """The composed system configuration."""
 
     seeds: Seeds = field(default_factory=Seeds)
-    ladder: LadderConfig = field(default_factory=LadderConfig)
+    # The ladder carries the committed encode manifest by default, so the certificate
+    # bounds a segment by the heaviest real one and the simulator downloads the actual
+    # one. The nominal bitrate * duration model is NOT an upper bound on these encodes:
+    # real segments exceed it on every rung by 7.6 to 20.4 percent.
+    ladder: LadderConfig = field(default_factory=lambda: LadderConfig.with_real_sizes(_REPO_ROOT()))
     features: FeatureConfig = field(default_factory=FeatureConfig)
     model: ModelConfig = field(default_factory=ModelConfig)
     policy: PolicyConfig = field(default_factory=PolicyConfig)
