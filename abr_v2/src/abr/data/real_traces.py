@@ -219,3 +219,39 @@ def train_suite(repo_root: Path, window_s: int = 240) -> list[Trace]:
     """Training windows, from recordings disjoint from the evaluation ones."""
     train, _held = split_by_recording(load_all(repo_root), n_eval=20)
     return windows(train, window_s)
+
+
+def train_val_suites(repo_root: Path, window_s: int = 240, n_val_recordings: int = 8,
+                     seed: int = 20261002) -> tuple[list[Trace], list[Trace]]:
+    """Split the TRAINING recordings again, into training and validation windows.
+
+    Decision hyperparameters (the veto, the smoothness cap, delta, the conformal
+    residual window) are selected on a validation suite. That suite was synthetic
+    only, and the synthetic generator never drops below the lowest rung, while the
+    Norway recordings spend 8.3 percent of their time there. A knob whose whole
+    purpose is to cope with that regime therefore could not be selected: the
+    residual-window sweep returned its default because validation could not see
+    the problem it was added to fix.
+
+    This carves a real validation set out of the TRAINING recordings, never the
+    evaluation ones, so the held-out split is untouched and validation finally
+    contains the regime the deployment contains.
+    """
+    import hashlib
+    import random
+
+    train_recordings, _held = split_by_recording(load_all(repo_root), n_eval=20)
+    by_ds: dict[str, list[Trace]] = {}
+    for t in train_recordings:
+        by_ds.setdefault(t.name.split("/")[0], []).append(t)
+
+    train: list[Trace] = []
+    val: list[Trace] = []
+    for key, group in sorted(by_ds.items()):
+        group = sorted(group, key=lambda t: t.name)
+        digest = int.from_bytes(hashlib.blake2b(key.encode("utf-8"), digest_size=4).digest(), "big")
+        random.Random(seed ^ digest).shuffle(group)
+        k = max(1, round(n_val_recordings * len(group) / max(1, len(train_recordings))))
+        val.extend(group[:k])
+        train.extend(group[k:])
+    return windows(train, window_s), windows(val, window_s)
