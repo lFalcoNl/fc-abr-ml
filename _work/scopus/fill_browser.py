@@ -83,8 +83,21 @@ def main() -> None:
                 f"{ours['linear_qoe_mu16']:.3f}, behind "
                 + ", ".join(f"{r['label']} at {r['linear_qoe_mu16']:.3f}" for r in beat) + ".")
     pairs = "; ".join(
-        f"{cmps[a]['label']} {cmps[a]['mean_diff']:+.3f} (won {cmps[a]['wins']}/{cmps[a]['n']})"
+        f"{cmps[a]['label']} {cmps[a]['mean_diff']:+.3f} (adjusted p {cmps[a]['p_adjusted']:.2f}, "
+        f"won {cmps[a]['wins']}/{cmps[a]['n']})"
         for a in rank if a != "fcabr_v22" and a in cmps)
+    n_sig = sum(1 for c in cmps.values() if c.get("significant"))
+    spread = rows[0]["linear_qoe_mu16"] - ours["linear_qoe_mu16"]
+    sig_txt = (
+        (f"None of these differences is significant under the protocol of the trace-level "
+         f"tables, Wilcoxon signed-rank with BH-FDR over the family: with {n} episodes the "
+         f"smallest attainable two-sided p is 2/2^{n} = {2 / 2 ** n:.4f}, so only a near-unanimous "
+         "sweep can clear it. Even the BOLA margin, whose bootstrap interval excludes zero, does "
+         "not. The first five controllers sit within "
+         f"{spread:.2f} of each other, and the honest reading is that on this sample the real "
+         "player does not separate them.")
+        if n_sig == 0 else
+        f"{n_sig} of these differences are significant under Wilcoxon with BH-FDR.")
     agree_txt = (
         "The ordering agrees with the trace-level real-substrate ordering at the top, which is "
         "the useful cross-check: the same controller leads on both."
@@ -123,7 +136,7 @@ def main() -> None:
             "the per-scenario synthetic sweep shows, where the scenarios the controller loses "
             "are the stable high-bandwidth ones, so the two substrates agree about the "
             "mechanism even where they disagree about the ranking.")
-    subs["BROWSER_RESULT"] = f"{head} Paired against each baseline over the same episodes: {pairs}. {regime} {agree_txt} {power}"
+    subs["BROWSER_RESULT"] = f"{head} Paired against each baseline over the same episodes: {pairs}. {sig_txt} {regime} {agree_txt} {power}"
 
     lat = sorted(rows, key=lambda r: r["mean_inference_ms"])
     subs["BROWSER_LATENCY"] = (
@@ -131,9 +144,9 @@ def main() -> None:
         f"{ours['mean_inference_ms']:.1f} ms per decision on average and "
         f"{ours['p95_inference_ms']:.1f} ms at the 95th percentile, against "
         f"{lat[0]['mean_inference_ms']:.1f} ms for {lat[0]['label']}. Against a "
-        "4.004 s segment that is a small fraction of the budget, and no run stalled because of "
-        "it, but it is a real deployment cost and an LSTM over a 10-step window is where it "
-        "comes from.")
+        "4.004 s segment that is a small fraction of the budget, but this campaign does not "
+        "establish that it never contributed to a stall, and it is a real deployment cost: an "
+        "LSTM over a 10-step window is where it comes from.")
 
     subs["BROWSER_RESULT_UA"] = (
         (f"У реальному плеєрі розгорнутий контролер посідає перше місце з {len(rows)} "
@@ -145,6 +158,18 @@ def main() -> None:
          + ", ".join(f"{UA_LAB[r['algo']]} ({_ua(r['linear_qoe_mu16'])})" for r in beat)
          + ". Порядок відрізняється від порядку на реальних трасах, і обидва наведено як є.")
     )
+    if n_sig == 0:
+        subs["BROWSER_RESULT_UA"] += (
+            " Жодна з парних різниць не є значущою за критерієм Вілкоксона з корекцією "
+            f"Бенджаміні та Хохберга: на {n} епізодах перші п'ять методів розташовані в межах "
+            f"{_ua(spread, 2)} один від одного, і реальний плеєр їх не розрізняє.")
+    _bel, _nor = (b.get("per_dataset") or {}).get("belgium"), (b.get("per_dataset") or {}).get("norway")
+    if _bel and _nor:
+        subs["BROWSER_RESULT_UA"] += (
+            f" За режимами: на рясних трасах Belgium контролер {_bel['ours_place']}-й, а порівняно "
+            f"з абляцією {_ua(_bel['vs_ablation'])}; на дефіцитних трасах Norway він "
+            f"{_nor['ours_place']}-й і випереджає абляцію на {_ua(_nor['vs_ablation'])}, тобто "
+            "навчений шар виправдовує себе саме там, де є провали.")
     subs["BROWSER_RESULT_UA"] += (
         f" Це спирається на {n} епізодів проти 43 на реальних трасах, тож є слабшим свідченням "
         "і не посилює жодного твердження, якого не підтверджує порівняння на 43 епізодах.")
