@@ -91,6 +91,13 @@ ALGOS=${ALGOS:-fcabr_v22,ewma_throughput,hybrid_buffer_throughput}
 
 say "launching the campaign (this is long; follow $LOG)"
 cd ..
+# Remove any container from an earlier attempt before starting. `docker compose up`
+# reuses an existing container when the compose CONFIG is unchanged, and the code
+# this campaign validates arrives through bind mounts, not the config: a run was
+# silently reattached to a container started before a player fix, so the log showed
+# "Attaching to" and replayed the OLD failure while reporting it as this run's. The
+# campaign must always evaluate the code on disk right now.
+docker compose down --remove-orphans -t 5 >/dev/null 2>&1 || true
 # Name the service. `docker compose up` with no service starts EVERY service,
 # which here means ml-tools as well: a one-shot container with restart "no" whose
 # exit, under --abort-on-container-exit, tears down the player mid-campaign. It
@@ -103,6 +110,6 @@ SKIP_BUILD=1 SKIP_TRACE_GEN=1 \
   MAX_ROUNDS=${MAX_ROUNDS:-1} \
   EXPERIMENT_DURATION_SEC=${EXPERIMENT_DURATION_SEC:-240} \
   GENERATE_TEACHERS=0 \
-  docker compose up --abort-on-container-exit adaptive-ml-runner 2>&1 | tee -a "abr_v2/$LOG"
+  docker compose up --force-recreate --abort-on-container-exit adaptive-ml-runner 2>&1 | tee -a "abr_v2/$LOG"
 
 say "campaign finished; results under backend/final_results"
