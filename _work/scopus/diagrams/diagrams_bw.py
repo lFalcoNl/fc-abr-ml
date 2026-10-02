@@ -130,7 +130,7 @@ _FLOW_ROWS = [
     ("F8", "b", ("Certify a rung if its worst-case\ndownload never exceeds the buffer",
                  "Startup fill: buffer only grows,\nno stall is possible"), _BR),
     ("F10", "c", "Certified-safe set of rungs", 7.00),
-    ("F11", "c", "Is the certified-safe set empty?", _DEC),
+    ("F11", "c", "Only the fallback rung certified?", _DEC),
     ("F13", "c", "Choose the highest-scoring rung inside the certified-safe set", 10.00),
     ("F14", "c", "Does the chosen rung exceed the previous rung by more than the cap?", _DEC),
     ("F16", "c", "Fetch the rung; after the download, append the residual", _WIDE),
