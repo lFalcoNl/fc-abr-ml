@@ -25,7 +25,7 @@ def oracle_session(
 ) -> Session:
     """Roll the teacher's (true-future) action each segment through the simulator -> a scorable Session."""
     teacher = teacher or TeacherConfig()
-    ps = PlayerState(lcb=ConformalLCB(policy.delta))
+    ps = PlayerState(lcb=ConformalLCB(policy.step_delta))
     rungs: list[int] = []
     rebuffers: list[float] = []
     for _ in range(n_segments_for(trace, ladder)):

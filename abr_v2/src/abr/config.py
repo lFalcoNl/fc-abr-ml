@@ -119,6 +119,26 @@ class PolicyConfig:
     resid_window: int = 50
     tau_s: float = 0.0             # soft rebuffer budget (0 = hard stall-freedom)
     stall_veto_threshold: float = 0.22  # per-rung stall-risk that forces a step-down
+    # Whether ``delta`` is a HORIZON stall budget or a per-step miscoverage level.
+    # The lemma's premise spans all ``horizon`` segments, so a bound calibrated at
+    # ``delta`` per step delivers a horizon guarantee far weaker than ``delta``
+    # (measured: per-step coverage 0.78/0.81 at a 0.80 target, which leaves the
+    # H-step premise failing most of the time). With this on, the bounds calibrate
+    # at ``delta / horizon`` so the horizon failure probability is at most
+    # ``delta``. Off reproduces every result up to and including v6 bit for bit.
+    horizon_budget: bool = False
+
+    @property
+    def step_delta(self) -> float:
+        """Miscoverage the conformal bounds are actually calibrated at.
+
+        The single place the horizon correction is applied, so the classical bound,
+        the learned bound, the offline teacher and the browser contract cannot drift
+        apart on what level the certificate is running at.
+        """
+        from abr.policy.conformal import horizon_step_delta
+
+        return horizon_step_delta(self.delta, self.horizon) if self.horizon_budget else self.delta
 
 
 @dataclass(frozen=True)

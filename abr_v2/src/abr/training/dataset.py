@@ -118,7 +118,7 @@ def _rollout_trace(
 ) -> tuple[list[F32], list[int], list[F32], list[F32], list[F32]]:
     """One behavior rollout; label every visited state with the teacher. ``behavior`` in {teacher, greedy}."""
     extractor = FeatureExtractor(feat)
-    ps = PlayerState(lcb=ConformalLCB(policy.delta))
+    ps = PlayerState(lcb=ConformalLCB(policy.step_delta))
     noise_rng = random.Random(_stable_name_hash(f"{trace.name}|{trace.seed}|noisy"))
     xs: list[F32] = []
     y_rung: list[int] = []

@@ -185,7 +185,7 @@ def simulate(
     """
     cfg = cfg or SimConfig()
     extractor = FeatureExtractor(cfg.feature)
-    ps = PlayerState(lcb=ConformalLCB(cfg.policy.delta))
+    ps = PlayerState(lcb=ConformalLCB(cfg.policy.step_delta))
     policy.reset()
     extractor.reset()
 

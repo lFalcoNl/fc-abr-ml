@@ -70,3 +70,44 @@ def conformal_margin(residuals: list[float], delta: float) -> float | None:
     if idx is None:
         return None
     return sorted(residuals)[idx]
+
+
+def horizon_step_delta(delta: float, horizon: int) -> float:
+    """Per-step miscoverage that spends ``delta`` as a budget over the WHOLE horizon.
+
+    Why this exists. The safety lemma's premise is not a statement about one
+    segment. It needs ``g_n >= lcb`` for every n < H, because the certified
+    trajectory holds its rung for H segments and a single under-shoot anywhere in
+    that window invalidates the drain calculation. A split-conformal bound built
+    at level ``1 - delta`` delivers that per step and only per step, so the
+    quantity the certificate actually promises is
+
+        P(premise holds over H steps),  not  P(premise holds at the next step),
+
+    and the two differ enormously. Measured on the deployed v5 bound: per-step
+    coverage 0.781 on the synthetic suite and 0.812 on the real suite against a
+    0.80 target, so the bound is correctly calibrated step by step, yet at that
+    per-step miss rate the horizon premise fails most of the time rather than one
+    time in five. This is audit finding B-01, as a measurement rather than an
+    argument.
+
+    The correction is Bonferroni over the H steps:
+
+        P(any step misses) <= sum_n P(step n misses) <= H * delta_step,
+
+    so setting ``delta_step = delta / H`` makes the horizon failure probability at
+    most ``delta``, which is what the certificate claims. An independence-based
+    split (``1 - (1 - delta)^(1/H)``) is slightly less conservative, 0.0436
+    against 0.04 at delta = 0.2 and H = 5, but throughput misses are strongly
+    positively correlated in exactly the fades that matter, so the independent
+    version would be an assumption the data contradicts for a gain of 9 percent
+    in one knob. The union bound needs no such assumption and is used instead.
+
+    What this does NOT buy. Conformal coverage is marginal and assumes the
+    residuals are exchangeable; a regime change breaks exchangeability, and no
+    choice of level repairs that. This makes the budget ARITHMETIC correct under
+    the assumption the per-step bound already needs, and nothing more.
+    """
+    if horizon <= 1:
+        return delta
+    return delta / float(horizon)

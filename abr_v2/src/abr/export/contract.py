@@ -60,6 +60,14 @@ def feature_contract_dict(
             # validation-selected per checkpoint, like delta and the veto; the browser
             # read a hardcoded 50 before this, so a selected value never reached it
             "resid_window": policy.resid_window,
+            # Whether delta is spent over the whole horizon, and the per-step level the
+            # bound is therefore calibrated at. The player MUST conformalize at
+            # step_delta, not at delta: calibrating the browser bound at the horizon
+            # budget while the simulator used the corrected level would make the two
+            # substrates run different certificates, which is the same class of defect
+            # as the resid_window gap above.
+            "horizon_budget": policy.horizon_budget,
+            "step_delta": policy.step_delta,
         },
         "decision_rule": (
             "compute certified-safe set from (buffer, LCB, rtt); mask actor logits to that set; argmax; "

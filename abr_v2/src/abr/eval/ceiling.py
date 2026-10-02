@@ -79,7 +79,7 @@ def best_schedule(
     """
     n_seg = n_segments_for(trace, ladder)
     rates_mbps = [b / 1000.0 for b in ladder.bitrates_kbps]
-    start = PlayerState(lcb=ConformalLCB(policy.delta))
+    start = PlayerState(lcb=ConformalLCB(policy.step_delta))
     paths = [_Path(start, [], [], 0.0)]
 
     for _ in range(n_seg):
@@ -168,7 +168,7 @@ def _planner_schedule(trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
 def _fixed_rung_schedule(trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
                          rung: int, n_seg: int) -> Session:
     """Hold one rung for the whole session, rolled through the real dynamics."""
-    ps = PlayerState(lcb=ConformalLCB(policy.delta))
+    ps = PlayerState(lcb=ConformalLCB(policy.step_delta))
     rungs: list[int] = []
     rebuffers: list[float] = []
     for _ in range(n_seg):
