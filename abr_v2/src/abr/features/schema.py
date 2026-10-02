@@ -42,6 +42,12 @@ class RawTick:
     switch_count: float         # cumulative quality switches so far
     time_since_switch_s: float  # seconds since the last quality switch
     time_since_stall_s: float   # seconds since the last rebuffer
+    # Size of the NEXT segment at the rung just fetched, and that size relative to the
+    # nominal bitrate * duration. Download time is size over throughput and the model
+    # previously saw only the throughput half; Pensieve's canonical input includes the
+    # size half. Both default to the nominal model so an older RawTick still constructs.
+    next_size_kbit: float = 0.0
+    next_size_ratio: float = 1.0
 
 
 # ----------------------------- pure statistical helpers ----------------------------- #
@@ -185,6 +191,10 @@ FEATURES: tuple[FeatureSpec, ...] = (
                 lambda w: max(0.0, -_slope(_series(w, "buffer_s")))),
     FeatureSpec("time_to_empty_s", 30.0, "s", "buffer / drain-rate, the projected runway to a stall",
                 lambda w: _last(w, "buffer_s") / max(1e-3, max(0.0, -_slope(_series(w, "buffer_s"))))),
+    FeatureSpec("next_size_kbit", 64000.0, "kbit", "size of the next segment at the last rung",
+                lambda w: _last(w, "next_size_kbit")),
+    FeatureSpec("next_size_ratio", 1.5, "ratio", "next segment size over its nominal bitrate*duration",
+                lambda w: _last(w, "next_size_ratio")),
     FeatureSpec("headroom_ratio", 4.0, "ratio", "harmonic goodput / last bitrate (sustainability margin)",
                 lambda w: _harmonic_mean(_series(w, "throughput_kbps")) / max(1e-3, _last(w, "bitrate_kbps"))),
 )

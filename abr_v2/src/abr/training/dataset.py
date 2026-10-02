@@ -22,7 +22,7 @@ import numpy.typing as npt
 
 from abr.config import FeatureConfig, LadderConfig, PolicyConfig
 from abr.data.traces import Trace, TraceSample, _stable_name_hash
-from abr.eval.simulator import PlayerState, n_segments_for, player_step
+from abr.eval.simulator import PlayerState, n_segments_for, next_segment_size, player_step
 from abr.features.pipeline import FeatureExtractor
 from abr.features.schema import N_FEATURES, RawTick
 from abr.policy.lcb import ConformalLCB
@@ -97,8 +97,12 @@ def _predictor_target(label: TeacherLabel, cap_s: float, predictor_dims: int) ->
 
 
 def _emit_rawtick(ps: PlayerState, sample: TraceSample, measured_tp: float, bitrate: float,
-                  dl_s: float) -> RawTick:
+                  dl_s: float, ladder: LadderConfig | None = None,
+                  rung: int = 0) -> RawTick:
+    nsize, nratio = (next_segment_size(ps, ladder, rung) if ladder is not None
+                     else (0.0, 1.0))
     return RawTick(
+        next_size_kbit=nsize, next_size_ratio=nratio,
         throughput_kbps=measured_tp, buffer_s=ps.buffer_s, rtt_ms=sample.rtt_ms,
         queue_delay_ms=sample.queue_delay_ms, jitter_ms=sample.jitter_ms,
         packet_loss=sample.packet_loss, cross_traffic=sample.cross_traffic,
@@ -141,7 +145,7 @@ def _rollout_trace(
             act = max(label.safe_set)
         step = player_step(ps, trace, ladder, act)
         extractor.update(_emit_rawtick(ps, step.sample, step.measured_tp_kbps, step.bitrate_kbps,
-                                       step.download_time_s))
+                                       step.download_time_s, ladder, act))
     return xs, y_rung, y_stall, y_pred, masks
 
 

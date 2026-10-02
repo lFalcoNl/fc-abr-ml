@@ -9,6 +9,7 @@ from abr.config import LadderConfig, ModelConfig, PolicyConfig, TrainConfig
 from abr.data.scenarios import build_suite
 from abr.data.traces import synth_trace
 from abr.eval.simulator import PlayerState
+from abr.features.schema import N_FEATURES
 from abr.model.network import ABRNetwork
 from abr.policy.lcb import ConformalLCB
 from abr.policy.safety import certified_safe_set
@@ -60,7 +61,7 @@ def test_teacher_sometimes_declines_the_top_safe_rung() -> None:
 def test_dataset_shapes_and_provenance() -> None:
     traces = build_suite((7,), duration_s=120)[:2]
     ds = build_dataset(traces, _LAD, _POL, predictor_dims=9)
-    assert ds.x.shape[1:] == (10, 32)
+    assert ds.x.shape[1:] == (10, N_FEATURES)  # schema is append-only; never hardcode the width
     assert ds.y_stall.shape[1] == _LAD.n_rungs
     assert ds.y_pred.shape[1] == 9
     assert len(ds) == ds.x.shape[0] == ds.y_rung.shape[0]
