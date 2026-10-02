@@ -165,13 +165,18 @@ def split_by_recording(traces: list[Trace], n_eval: int, seed: int = 20261002) -
     by ``seed``, and each dataset is split separately so both appear on both
     sides in proportion.
     """
+    import hashlib
     import random
 
     train: list[Trace] = []
     evalset: list[Trace] = []
     for ds in DATASETS:
-        group = [t for t in traces if t.name.startswith(f"{ds.key}/")]
-        rng = random.Random(seed ^ hash(ds.key) & 0xFFFFFFFF)
+        group = sorted((t for t in traces if t.name.startswith(f"{ds.key}/")), key=lambda t: t.name)
+        # builtin hash() is salted by PYTHONHASHSEED, so it would reshuffle the split between
+        # processes and silently change which recordings are held out. Use a stable digest, as
+        # data/traces.py does for the same reason.
+        key = int.from_bytes(hashlib.blake2b(ds.key.encode("utf-8"), digest_size=4).digest(), "big")
+        rng = random.Random(seed ^ key)
         rng.shuffle(group)
         k = max(1, round(n_eval * len(group) / max(1, len(traces))))
         evalset.extend(group[:k])
