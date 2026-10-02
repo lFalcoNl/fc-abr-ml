@@ -166,6 +166,8 @@ export class FcabrV22Policy extends BasePolicy {
         this.segmentsFetched = 0;
         this.own = null;
         this.nDecisions = 0;
+        this.lastSegDone = null;
+        this.lastWant = undefined;
     }
 
     reset() {
@@ -178,6 +180,8 @@ export class FcabrV22Policy extends BasePolicy {
         this.segmentsFetched = 0;
         if (this.own) this.own.reset();
         this.nDecisions = 0;
+        this.lastSegDone = null;
+        this.lastWant = undefined;
     }
 
     async init() {
@@ -369,7 +373,28 @@ export class FcabrV22Policy extends BasePolicy {
             return bitrates && bitrates.length ? bitrates[0] : 0;
         }
         const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-        const tp = num(metrics.throughput);
+        const snap = (want) => {
+            let best = bitrates[0];
+            for (const b of bitrates) if (Math.abs(b - want) < Math.abs(best - want)) best = b;
+            return best;
+        };
+        // ONE decision per downloaded segment. The ABR loop polls every second, about four
+        // times per segment, but this controller was trained on one observation per segment:
+        // its feature window is ten SEGMENTS, its bounds ingest one measured goodput per
+        // segment, and its size inputs index the manifest by segment. Re-running it on every
+        // poll fed it a ten-second window of repeated throughputs, made each bound ingest the
+        // same measurement four times and ran the size index four times too fast. Between
+        // segments it now repeats its last decision and updates nothing.
+        const segDone = Number(metrics.segments_buffered);
+        if (Number.isFinite(segDone) && this.lastSegDone !== undefined && this.lastSegDone !== null
+            && segDone === this.lastSegDone && this.lastWant !== undefined) {
+            return snap(this.lastWant);
+        }
+        this.lastSegDone = Number.isFinite(segDone) ? segDone : null;
+        if (Number.isFinite(segDone)) this.segmentsFetched = segDone;
+        // the goodput of the segment just downloaded, which is what the simulator measures
+        const tp = num(metrics.segment_throughput_kbps) > 0
+            ? num(metrics.segment_throughput_kbps) : num(metrics.throughput);
         const buffer = num(metrics.buffer_s);
         const rtt = num(metrics.rtt_ms);
         const lastBitrate = num(metrics.target_bitrate, num(metrics.bitrate));
@@ -414,14 +439,11 @@ export class FcabrV22Policy extends BasePolicy {
         };
 
         const idx = await this.decideIndex(tick, state);
-        this.segmentsFetched += 1;
+        if (!Number.isFinite(segDone)) this.segmentsFetched += 1;   // no counter: legacy cadence
         const ladder = this.contract.ladder.bitrates_kbps;
         const want = ladder[Math.max(0, Math.min(ladder.length - 1, idx))];
+        this.lastWant = want;
         // the player's advertised ladder is authoritative: snap to the nearest offered rendition
-        let best = bitrates[0];
-        for (const b of bitrates) {
-            if (Math.abs(b - want) < Math.abs(best - want)) best = b;
-        }
-        return best;
+        return snap(want);
     }
 }

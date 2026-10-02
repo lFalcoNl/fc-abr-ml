@@ -528,6 +528,9 @@ export async function runABRLogic(
 
         throughput:
             decisionThroughput,
+        // per-segment signals for controllers trained on one observation per segment
+        segments_buffered: state.fragmentsBuffered || 0,
+        segment_throughput_kbps: state.lastFragmentThroughputKbps || 0,
 
         trace_bandwidth_kbps:
             Number(
