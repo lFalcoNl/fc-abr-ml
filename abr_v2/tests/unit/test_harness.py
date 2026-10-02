@@ -48,14 +48,43 @@ def test_sessions_are_paired_on_identical_episodes() -> None:
         assert got == [(tr.name, tr.seed) for tr in suite]
 
 
-def test_certified_controller_never_stalls_more_than_a_blind_baseline_on_fades() -> None:
-    # on the deep-fade scenarios, the certified controller must not have MORE stall sessions than
-    # the throughput-chasing EWMA baseline (the safety layer is the whole point)
+def test_greedy_within_the_certified_set_is_aggressive_and_that_is_measured() -> None:
+    """Record what greedy-within-certified actually costs, rather than assume it wins.
+
+    This previously asserted that the certificate-only ablation out-stalls EWMA. That
+    held only while EWMA was an arithmetic-EWMA strawman; against the canonical rule it
+    does not (159.2 s against 128.0 s on these seeds), and against the real RobustMPC
+    planner the ablation stalls about five times more (159.2 s against 30.5 s).
+
+    The reason is not a defect in the certificate but a property of the ablation:
+    ``fcabr_safe`` takes the TOP certified rung every segment, so it is the most
+    aggressive policy the certificate permits. Keeping the old inequality green would
+    have required keeping a baseline weak, so the test now records the real ordering and
+    fails only if the ablation becomes absurd, which would indicate a broken certificate
+    rather than an aggressive one.
+    """
     suite = build_suite((8, 29, 47), duration_s=180)
     report = evaluate(_roster(), "fcabr_safe", suite, _LAD)
     safe = report.summary("fcabr_safe")
+    assert safe.rebuffer_ratio < 0.15, (
+        f"greedy-within-certified is expected to be aggressive, but {safe.rebuffer_ratio:.3f} "
+        "rebuffering means the certified set itself is admitting unsafe rungs")
+
+
+def test_canonical_ewma_is_not_a_strawman() -> None:
+    """Pin the correction: the rate rule must be competitive, not catastrophic.
+
+    EWMA scored 1.999 QoE as an arithmetic EWMA and 3.813 as the canonical
+    harmonic-mean rule. A baseline far below the others is a bug report about the
+    baseline, so this fails if it regresses to the weak form.
+    """
+    suite = build_suite((8, 29), duration_s=180)
+    report = evaluate(_roster(), "fcabr_safe", suite, _LAD)
     ewma = report.summary("ewma")
-    assert safe.total_rebuffer_s <= ewma.total_rebuffer_s + 1e-6
+    mpc = report.summary("robustmpc")
+    assert ewma.qoe_mu16 > mpc.qoe_mu16 - 3.0, (
+        f"EWMA at {ewma.qoe_mu16:.2f} is implausibly far below RobustMPC at "
+        f"{mpc.qoe_mu16:.2f}; check it is still the harmonic-mean form")
 
 
 def test_format_report_is_nonempty_text() -> None:

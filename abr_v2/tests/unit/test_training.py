@@ -76,8 +76,15 @@ def test_dataset_teacher_rung_is_inside_its_safe_mask() -> None:
 def test_dataset_predictor_targets_in_range() -> None:
     ds = build_dataset(build_suite((7,), duration_s=120)[:2], _LAD, _POL)
     assert np.all(ds.y_pred[:, -2:] >= 0.0) and np.all(ds.y_pred[:, -2:] <= 1.0)  # drop/recover are probs
-    # quantile dims 4..6 share the next-tp label (the loss's tau, not the target, differentiates them)
-    assert all(np.allclose(ds.y_pred[:, d], ds.y_pred[:, 0]) for d in (4, 5, 6))
+    # Quantile dims 4..6 share the HORIZON-MINIMUM label, which is the quantity the
+    # certificate's premise is about: it holds one rung for H segments and needs a lower
+    # bound on the worst of them. They must agree with each other (tau, not the target,
+    # differentiates them) and must never exceed dim 0, the next segment's throughput.
+    assert all(np.allclose(ds.y_pred[:, d], ds.y_pred[:, 4]) for d in (5, 6))
+    assert np.all(ds.y_pred[:, 4] <= ds.y_pred[:, 0] + 1e-6)
+    assert np.any(ds.y_pred[:, 4] < ds.y_pred[:, 0] - 1e-6), (
+        "the horizon minimum must actually differ from the next segment, "
+        "or the quantile head is still learning the wrong quantity")
     assert np.all(np.isfinite(ds.y_pred))
 
 
