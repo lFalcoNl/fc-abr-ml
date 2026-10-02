@@ -2,6 +2,7 @@ import { ThroughputBasicPolicy } from "./throughputBasicPolicy.js";
 import { BufferBasicPolicy } from "./bufferBasicPolicy.js";
 import { ThroughputPolicy as EnhancedThroughputPolicy } from "./enhanced/throughputPolicy.js";
 import { BufferPolicy as EnhancedBufferPolicy } from "./enhanced/bufferPolicy.js";
+import { LearnedBaselinePolicy } from "./learnedBaselinePolicy.js";
 import { AdvancedPolicy } from "./advancedPolicy.js";
 import { MpcPolicy } from "./mpcPolicy.js";
 import { BolaPolicy } from "./bolaPolicy.js";
@@ -169,6 +170,33 @@ class PolicyManager {
 
                     this.policy =
                         new FcabrV22Policy();
+
+                    break;
+
+                // The certificate WITHOUT the learned selector, i.e. the paper's ablation.
+                // Same class with the graph withheld, so it is the same safety layer.
+                case "fcabr_safe":
+
+                    this.policy =
+                        new FcabrV22Policy({ certificateOnly: true });
+
+                    break;
+
+                // The TRAINED learned baselines, running the exported networks the
+                // trace-level evaluation reports. Not pensievePolicy.js, which is a
+                // weights-free re-implementation of the published decision rule and
+                // therefore a different controller under the same name.
+                case "pensieve_trained":
+
+                    this.policy =
+                        new LearnedBaselinePolicy("pensieve");
+
+                    break;
+
+                case "comyco_trained":
+
+                    this.policy =
+                        new LearnedBaselinePolicy("comyco");
 
                     break;
 

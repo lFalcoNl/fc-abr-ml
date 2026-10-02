@@ -94,8 +94,15 @@ export function certifiedSafeSet(bufferS, lcbKbps, rttMs, ladder, safety, playin
 
 export class FcabrV22Policy extends BasePolicy {
 
-    constructor () {
+    /**
+     * @param {{certificateOnly?: boolean}} [opts] certificateOnly withholds the graph, which
+     * reproduces the paper's certificate-only ablation: abr/cli.py builds it as
+     * NeuralPolicy(None, ...), and with no session this class returns the smoothness-capped
+     * top certified-safe rung, which is what that ablation is.
+     */
+    constructor (opts = {}) {
         super();
+        this.certificateOnly = Boolean(opts.certificateOnly);
         this.session = null;
         this.contract = null;
         this.window = [];
@@ -124,6 +131,10 @@ export class FcabrV22Policy extends BasePolicy {
             throw new Error(`contract/features mismatch: ${this.contract.features.n_features} vs ${N_FEATURES}`);
         }
         this.qdim = quantileDim(this.contract.model.predictor_dims, stepDelta(this.contract.safety));
+        if (this.certificateOnly) {
+            console.log("✅ FC-ABR certificate-only (ablation) ready: no graph loaded");
+            return;
+        }
         // eslint-disable-next-line no-undef
         this.session = await ort.InferenceSession.create(MODEL_URL, {
             executionProviders: ["wasm"],
