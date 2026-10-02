@@ -78,6 +78,21 @@ def main() -> None:
         row(not (hit_en or hit_ua), f"{stale} ({why}) is gone",
             "absent" if not (hit_en or hit_ua) else f"STILL PRESENT EN={hit_en} UA={hit_ua}")
 
+    print("\n-- NO STALE DERIVED CLAIMS: ratios and shares recomputed from the evidence")
+    _c = rep["synthetic"]["ceiling_mu16"]
+    _q = {r["name"]: r["qoe_mu16"] for r in rep["synthetic"]["summaries"]}
+    _gap = _c - _q["fcabr_full"]
+    _shares = sorted(100.0 * (1.0 - _gap / (_c - v))
+                     for k, v in _q.items() if k != "fcabr_full")
+    _ratios = sorted((_c - v) / _gap for k, v in _q.items() if k != "fcabr_full")
+    # the stale pair this check exists for: "60 to 98 percent" and "2.5 to 3.0 times"
+    for _bad in ("60 to 98 percent", "2.5 to 3.0 times"):
+        row(_bad not in en, f"EN: superseded claim '{_bad}' is gone",
+            "absent" if _bad not in en else "STILL PRESENT")
+    _want = f"{_shares[0]:.0f} to {_shares[-1]:.0f} percent"
+    row(_want in en, f"EN states the current captured-share range ({_want})",
+        "present" if _want in en else "ABSENT")
+
     print("\n-- SUBSTRATE SCOPING: the real-trace section must name its substrate")
     for name, txt, words in (("EN", en, ("real measured", "Norway", "Belgium")),
                              ("UA", ua, ("реальн", "Norway", "Belgium"))):
