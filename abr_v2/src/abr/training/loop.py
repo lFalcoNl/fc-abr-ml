@@ -110,20 +110,20 @@ def _pinball_loss(pred: Tensor, target: Tensor, tau: float) -> Tensor:
     return loss
 
 
-_QUANTILE_TAUS: tuple[float, ...] = (0.1, 0.2, 0.3)
-
-
-def _predictor_loss(pred: Tensor, target: Tensor, pinball_tau: float) -> Tensor:
+def _predictor_loss(pred: Tensor, target: Tensor, taus: tuple[float, ...]) -> Tensor:
     """Composite predictor loss.
 
-    MSE on dims 0..3 (tp / buf / rtt / pressure), joint pinball on dims 4..6 at tau = 0.1 / 0.2 / 0.3
+    MSE on dims 0..3 (tp / buf / rtt / pressure), joint pinball on the quantile dims that follow
     (the multi-quantile throughput bounds the certificate consumes at runtime; multi-task quantile
     regression calibrates each tau better than a lone head), BCE on the drop/recovery dims (last two).
-    ``pinball_tau`` is retained for signature stability; the tau grid is fixed by the head layout.
+
+    ``taus`` comes from the model config and therefore from the checkpoint. It used to be a constant
+    here and a second constant in the policy, which meant the training grid and the grid the
+    certificate believed it was consuming could drift apart silently.
     """
     reg = nn.functional.mse_loss(pred[:, :4], target[:, :4])
     quant = torch.stack([_pinball_loss(pred[:, 4 + i], target[:, 4 + i], tau)
-                         for i, tau in enumerate(_QUANTILE_TAUS)]).mean()
+                         for i, tau in enumerate(taus)]).mean()
     prob = nn.functional.binary_cross_entropy(pred[:, -2:].clamp(1e-6, 1 - 1e-6), target[:, -2:])
     return reg + quant + prob
 
@@ -203,7 +203,7 @@ def train(
                                                              train_cfg.label_smoothing, w)
                 + train_cfg.stall_risk_coef * _weighted_stall_bce(
                     out.stall_risk, bstall, train_cfg.stall_pos_weight)
-                + train_cfg.predictor_coef * _predictor_loss(out.predictor, bpred, policy_cfg.delta)
+                + train_cfg.predictor_coef * _predictor_loss(out.predictor, bpred, model.quantile_taus)
             )
             opt.zero_grad()
             loss.backward()  # type: ignore[no-untyped-call]  # torch stubs mark Tensor.backward untyped

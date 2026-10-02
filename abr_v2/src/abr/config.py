@@ -101,6 +101,18 @@ class ModelConfig:
     # the policy consumes the quantile matching the deployed delta, conformalized online, as the
     # certificate's precursor-aware LCB.
     predictor_dims: int = 9
+    # The taus dims 4..6 are pinball-trained at. This lives in the config, and therefore
+    # in the checkpoint, because the policy picks the dim whose tau is nearest the level
+    # it deploys: a grid hardcoded in two modules can drift, and then the certificate
+    # consumes a quantile trained at a tau it does not think it is. The default is the
+    # grid v1..v6 were trained on, so an existing checkpoint reads back correctly.
+    #
+    # A horizon budget deploys delta / horizon, which is 0.04 at delta 0.20 and H 5, far
+    # below this grid's reach; the head then starts from tau = 0.10 and the conformal
+    # margin carries the rest as the 48th of 50 order statistics, conservative and noisy
+    # at once. A run that intends to deploy a horizon budget should train a grid that
+    # reaches it.
+    quantile_taus: tuple[float, ...] = (0.10, 0.20, 0.30)
 
 
 @dataclass(frozen=True)
