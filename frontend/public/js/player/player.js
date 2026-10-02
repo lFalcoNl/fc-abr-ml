@@ -888,6 +888,14 @@ export function startPlayback() {
                 state.estimatedBandwidth =
                     state.deliveryRate;
             }
+            // One count per buffered fragment, and that fragment's own goodput. The ABR loop
+            // runs every second, about four times per 4 s segment, while the learned
+            // controllers were trained on exactly one observation per downloaded segment;
+            // this is the signal that lets them tell a new segment from a repeated poll.
+            state.fragmentsBuffered = (state.fragmentsBuffered || 0) + 1;
+            if (bwKbps > 0) {
+                state.lastFragmentThroughputKbps = bwKbps;
+            }
         }
     );
 

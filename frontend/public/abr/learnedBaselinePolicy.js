@@ -37,6 +37,8 @@ export class LearnedBaselinePolicy extends BasePolicy {
         this.chunk = 0;
         this.pendingRung = null;
         this.lastRungIdx = 0;
+        this.lastSegDone = null;
+        this.lastWant = null;
     }
 
     reset() {
@@ -46,6 +48,8 @@ export class LearnedBaselinePolicy extends BasePolicy {
         this.chunk = 0;
         this.pendingRung = null;
         this.lastRungIdx = 0;
+        this.lastSegDone = null;
+        this.lastWant = null;
     }
 
     async init() {
@@ -106,7 +110,24 @@ export class LearnedBaselinePolicy extends BasePolicy {
             return bitrates && bitrates.length ? bitrates[0] : 0;
         }
         const num = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
-        const tpNow = num(metrics.throughput);
+        const snapTo = (want) => {
+            let best = bitrates[0];
+            for (const b of bitrates) if (Math.abs(b - want) < Math.abs(best - want)) best = b;
+            return best;
+        };
+        // ONE decision per downloaded segment, as the network was trained: its histories are
+        // the last k_hist SEGMENTS and its chunk counter counts segments. The ABR loop polls
+        // every second, so without this the history filled with the same throughput repeated
+        // and covered seconds instead of segments. This corrects the baseline in the same way
+        // and for the same reason as the proposed controller.
+        const segDone = Number(metrics.segments_buffered);
+        if (Number.isFinite(segDone) && this.lastSegDone !== null && segDone === this.lastSegDone
+            && this.lastWant !== null) {
+            return snapTo(this.lastWant);
+        }
+        this.lastSegDone = Number.isFinite(segDone) ? segDone : null;
+        const tpNow = num(metrics.segment_throughput_kbps) > 0
+            ? num(metrics.segment_throughput_kbps) : num(metrics.throughput);
         const buffer = Math.max(0, num(metrics.buffer_s));
 
         // fold in the outcome of the previous decision, exactly where Python does it
@@ -136,6 +157,7 @@ export class LearnedBaselinePolicy extends BasePolicy {
         this.lastRungIdx = rung;
         const lad = this.contract.ladder.bitrates_kbps;
         const want = lad[this.clampIndex(rung, lad)];
+        this.lastWant = want;
         // the player's advertised ladder is authoritative: snap to the nearest offered rendition
         let best = bitrates[0];
         for (const b of bitrates) {

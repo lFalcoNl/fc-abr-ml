@@ -179,6 +179,8 @@ export const state = {
     manifestParsed: false,
 
     firstFragmentBuffered: false,
+    fragmentsBuffered: 0,
+    lastFragmentThroughputKbps: 0,
 
     firstFragmentBufferedAt: 0,
 
@@ -312,6 +314,8 @@ export function resetState() {
     state.manifestParsed = false;
 
     state.firstFragmentBuffered = false;
+    state.fragmentsBuffered = 0;
+    state.lastFragmentThroughputKbps = 0;
 
     state.firstFragmentBufferedAt = 0;
 
