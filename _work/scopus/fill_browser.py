@@ -35,9 +35,11 @@ def _ua(x: float, d: int = 3) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--results", default=str(BR),
+                    help="scored campaign JSON; defaults to the committed evidence copy")
     args = ap.parse_args()
 
-    b = json.loads(BR.read_text(encoding="utf-8"))
+    b = json.loads(Path(args.results).read_text(encoding="utf-8"))
     rows = b["summaries"]
     n = rows[0]["n_episodes"]
     ours = next(r for r in rows if r["algo"] == "fcabr_v22")
@@ -90,7 +92,16 @@ def main() -> None:
         f"The ordering does NOT match the trace-level real-substrate ordering, where the "
         f"controller places {tl_rank.index('fcabr_v22') + 1}. The two substrates are reported as "
         "they came out; neither is adjusted to the other.")
-    subs["BROWSER_RESULT"] = f"{head} Paired against each baseline over the same episodes: {pairs}. {agree_txt}"
+    # However the comparison lands, the browser sample is far smaller than the trace-level
+    # one, so it cannot carry a claim the 43-episode result does not. Saying so is part of
+    # the result, not a disclaimer appended to it: a reader who sees a first place here and
+    # a tie there should be told which sample is the stronger evidence.
+    power = (f"This rests on {n} episodes against the 43 of the trace-level result, so it is the "
+             "weaker evidence of the two and is not used to upgrade any claim the 43-episode "
+             "comparison does not support. What it establishes is that the deployed controller "
+             "runs in a real player at all, under real transport timing and real inference cost, "
+             "and where it lands there.")
+    subs["BROWSER_RESULT"] = f"{head} Paired against each baseline over the same episodes: {pairs}. {agree_txt} {power}"
 
     lat = sorted(rows, key=lambda r: r["mean_inference_ms"])
     subs["BROWSER_LATENCY"] = (
@@ -112,6 +123,9 @@ def main() -> None:
          + ", ".join(f"{UA_LAB[r['algo']]} ({_ua(r['linear_qoe_mu16'])})" for r in beat)
          + ". Порядок відрізняється від порядку на реальних трасах, і обидва наведено як є.")
     )
+    subs["BROWSER_RESULT_UA"] += (
+        f" Це спирається на {n} епізодів проти 43 на реальних трасах, тож є слабшим свідченням "
+        "і не посилює жодного твердження, якого не підтверджує порівняння на 43 епізодах.")
     subs["BROWSER_LATENCY_UA"] = (
         f"Модель сертифіката є найдорожчою в переліку за часом висновування: "
         f"{_ua(ours['mean_inference_ms'], 1)} мс на рішення у середньому і "
