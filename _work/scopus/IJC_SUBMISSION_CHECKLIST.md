@@ -21,7 +21,7 @@ on cloud-edge deployment, which is a separate contribution.
 
 | requirement | journal rule | manuscript status | action |
 |---|---|---|---|
-| Length | minimum 6-8 pages, no maximum | 16,492 words | OK |
+| Length | minimum 6-8 pages, no maximum | 16,772 words | OK |
 | Title | max 90 characters, no abbreviations | 81 chars, no abbreviations | OK |
 | Abstract | 150-175 words, no references | 175 words, three labelled blocks | OK |
 | Keywords | max 10, American spelling | 10 listed in the manuscript | OK |
@@ -42,7 +42,7 @@ Relevance. HTTP video delivery turns on one client-side decision: the next bitra
 
 Novelty. FC-ABR computes per segment a certified-safe rung set by buffer-reachability recursion over a conformalized throughput lower bound, and confines a learned selector to it. A lemma reduces stall-freedom to that bound's coverage across the horizon, so the miscoverage level bounds stall probability, and the premise's holding rate is measured, per step and over the horizon. Regret against a clairvoyant planner is also reported.
 
-Practical significance. On a pre-registered held-out protocol the controller is significantly best against all six baselines on synthetic scenarios; on real measured traces it is statistically indistinguishable from a trained Pensieve while significantly ahead of both classical planners. It holds the lowest rebuffering on both substrates, runs in unmodified Chromium with HLS.js, exposes the confidence level as an operator-facing service-level dial, and is reproducible.
+Practical significance. Under a pre-registered protocol the controller is significantly best against all six baselines on synthetic scenarios, and on measured real traces statistically indistinguishable from a trained Pensieve while significantly ahead of both classical planners. In a real Chromium player on replayed traces it is not separable from them. It has the lowest simulated rebuffering and an operator confidence dial, and is reproducible.
 
 ## Submission keywords (READY TO PASTE, 10 of max 10, American spelling)
 
