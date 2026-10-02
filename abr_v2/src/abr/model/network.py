@@ -76,11 +76,17 @@ class ABRNetwork(nn.Module):
             nn.Linear(cfg.hidden, 96), nn.ReLU(), nn.Linear(96, 64), nn.ReLU(), nn.Linear(64, cfg.predictor_dims)
         )
         self._predictor_dims = int(cfg.predictor_dims)
+        self._quantile_taus = tuple(float(t) for t in cfg.quantile_taus)
 
     @property
     def predictor_dims(self) -> int:
         """Width of the predictor head (7 includes the learned lower-quantile throughput dim)."""
         return self._predictor_dims
+
+    @property
+    def quantile_taus(self) -> tuple[float, ...]:
+        """Taus the quantile dims were pinball-trained at, as recorded in the checkpoint."""
+        return self._quantile_taus
 
     def forward(self, x: Tensor) -> ModelOutput:
         """Run the network on a (B, window, n_features) batch."""
