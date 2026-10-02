@@ -43,6 +43,31 @@ def main() -> None:
     suite = eval_suite(repo)
     cites = {d.key: f"{d.citation} (DOI {d.doi})" for d in DATASETS}
 
+    # Which windows to stage when a limit is given. Taking the first N per dataset is
+    # deterministic but it is the easy PREFIX of the suite order, which would quietly
+    # make the browser sample easier than the trace-level analysis it accompanies. The
+    # sample is instead an even stride across each dataset's windows, plus, explicitly,
+    # the window the trace-level analysis names as the controller's worst episode. That
+    # is the opposite of cherry-picking: the known weakness is in the browser sample by
+    # construction, and the selection is reproducible from this code alone.
+    WORST = "norway_3g/metro/report.2010-09-13_1046CEST#1"
+    if args.limit:
+        by_key: dict[str, list] = {}
+        for t in suite:
+            by_key.setdefault(t.name.split("/")[0], []).append(t)
+        chosen: list = []
+        for key, traces in by_key.items():
+            n = min(args.limit, len(traces))
+            idx = [round(i * (len(traces) - 1) / max(1, n - 1)) for i in range(n)] if n > 1 else [0]
+            picked = [traces[i] for i in dict.fromkeys(idx)]
+            forced = [t for t in traces if t.name == WORST]
+            if forced and forced[0] not in picked:
+                picked[-1] = forced[0]          # spend the last slot on the worst episode
+            chosen.extend(picked)
+        order = {t.name: i for i, t in enumerate(suite)}
+        suite = sorted(chosen, key=lambda t: order[t.name])
+        args.limit = 0                           # the selection is already made
+
     counts: dict[str, int] = {}
     written = []
     for trace in suite:

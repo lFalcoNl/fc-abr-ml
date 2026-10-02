@@ -84,10 +84,17 @@ SEEDS=$(seq -s, 0 $((LIMIT-1)))
 say "profiles: $PROFILES"
 say "seeds:    $SEEDS"
 
-# The roster the browser can run: the deployed certificate plus the classical
-# controllers the player already implements. The learned baselines run in the
-# trace-level evaluation, not here, and the papers must not imply otherwise.
-ALGOS=${ALGOS:-fcabr_v22,ewma_throughput,hybrid_buffer_throughput}
+# The full paper roster, in the real player. Both learned baselines now run their
+# EXPORTED networks here (pensieve_trained, comyco_trained), not the weights-free
+# re-implementation in pensievePolicy.js, which is a different controller and must
+# never carry the same name; and fcabr_safe is the same certificate class with the
+# graph withheld, which is exactly how the ablation is built in abr/cli.py.
+#
+# hybrid_buffer_throughput is deliberately NOT here. It is not one of the paper's six
+# baselines, and in the previous campaign it held 400 kbps with the buffer at its 15 s
+# cap on a 40 Mbps link, which its own BBA thresholds contradict. Reporting a win over
+# it in that state would be a win over a broken controller.
+ALGOS=${ALGOS:-fcabr_v22,fcabr_safe,pensieve_trained,comyco_trained,ewma_throughput,bola,robust_mpc}
 
 say "launching the campaign (this is long; follow $LOG)"
 cd ..
