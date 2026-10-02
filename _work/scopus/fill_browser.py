@@ -144,3 +144,10 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+# NOTE: BROWSER_VS_FIRSTGEN is deliberately NOT generated. Section 4.9 concluded that the
+# certificate "becomes a quality-safety trade in the browser", measured on the
+# first-generation configuration, and whether the deployed one supersedes that is a
+# judgement about two different configurations rather than a relation the campaign settles
+# on its own. It is written by hand once the campaign's own result is known, and the
+# fill step reports it as outstanding until then.

@@ -667,6 +667,8 @@ they were.
 
 **Result.** [[BROWSER_RESULT]]
 
+**How this sits against Section 4.9.** [[BROWSER_VS_FIRSTGEN]]
+
 **Inference cost.** [[BROWSER_LATENCY]]
 
 <!-- EVIDENCE: real-player campaign - abr_v2/evidence/v6/browser_results.json, scored by
