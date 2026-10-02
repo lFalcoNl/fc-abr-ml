@@ -28,6 +28,7 @@ class TeacherConfig:
     horizon: int = 5           # segments of true-future lookahead
     mu: float = 16.0           # rebuffer weight the teacher optimizes (primary linear QoE)
     switch_penalty: bool = True  # include the |dq| smoothness term in the lookahead score
+    beam: int = 6              # continuation search width; 1 reproduces the old myopic tail
 
 
 @dataclass(frozen=True)
@@ -57,30 +58,47 @@ def _lookahead_value(
     session's FIRST segment, no smoothness penalty applies to it (the committed scorer sums |dq| from the
     second segment on, so the teacher objective must match or it would wrongly punish the startup jump).
     """
-    branch = ps.clone()
     bitrates = ladder.bitrates_kbps
-    prev_mbps = bitrates[ps.last_rung] / 1000.0
-    total_q = 0.0
-    total_smooth = 0.0
-    total_stall = 0.0
+
+    # One candidate continuation: the player state it reached and the sums scored so far.
+    # The tail was previously chosen myopically, one step at a time, which systematically
+    # undervalues first actions whose payoff needs two or three segments to appear, such as
+    # banking buffer before a fade. A beam over the remaining horizon removes that bias at a
+    # cost linear in the width; beam = 1 reproduces the old behaviour exactly.
+    frontier = [(ps.clone(), 0.0, 0.0, 0.0, bitrates[ps.last_rung] / 1000.0)]
+    rung_choices: list[int] | None = [first_rung]
     steps = 0
-    rung = first_rung
+
     for h in range(cfg.horizon):
-        step = player_step(branch, trace, ladder, rung)
-        q = bitrates[rung] / 1000.0
-        total_q += q
-        if not (h == 0 and first_segment):
-            total_smooth += abs(q - prev_mbps)
-        total_stall += step.rebuffer_s
-        prev_mbps = q
+        nxt: list[tuple[PlayerState, float, float, float, float]] = []
+        for branch, acc_q, acc_smooth, acc_stall, prev_mbps in frontier:
+            if rung_choices is None:
+                sample_rtt = _rtt_now(branch, trace)
+                options = certified_safe_set(branch.buffer_s, branch.lcb.lcb(), sample_rtt,
+                                             ladder, policy, branch.playing)
+            else:
+                options = rung_choices
+            for r in options:
+                b = branch.clone()
+                step = player_step(b, trace, ladder, r)
+                q = bitrates[r] / 1000.0
+                smooth = 0.0 if (h == 0 and first_segment) else abs(q - prev_mbps)
+                nxt.append((b, acc_q + q, acc_smooth + smooth,
+                            acc_stall + step.rebuffer_s, q))
+        if not nxt:
+            break
         steps += 1
-        # choose the continuation action for the next step: myopic QoE-best within the safe set
-        if h + 1 < cfg.horizon:
-            safe = certified_safe_set(branch.buffer_s, branch.lcb.lcb(), step.sample.rtt_ms, ladder,
-                                      policy, branch.playing)
-            rung = _myopic_best(branch, trace, ladder, safe, prev_mbps, cfg)
+        rung_choices = None
+        # rank partial continuations by the objective itself, keep the widest allowed frontier
+        nxt.sort(key=lambda c: c[1] - cfg.mu * c[3] - (c[2] if cfg.switch_penalty else 0.0),
+                 reverse=True)
+        frontier = nxt[: max(1, cfg.beam)]
+
     if steps == 0:
         return (0.0, 0.0)
+    best = max(frontier,
+               key=lambda c: c[1] - cfg.mu * c[3] - (c[2] if cfg.switch_penalty else 0.0))
+    _b, total_q, total_smooth, total_stall, _p = best
     smooth = total_smooth / steps if cfg.switch_penalty else 0.0
     qoe = total_q / steps - cfg.mu * total_stall / steps - smooth
     return (qoe, total_stall)
