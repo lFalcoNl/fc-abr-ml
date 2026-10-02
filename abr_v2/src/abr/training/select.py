@@ -86,6 +86,31 @@ def best_delta(
     return best_d, best_q
 
 
+def best_resid_window(
+    model: ABRNetwork, val_traces: list[Trace], ladder: LadderConfig, policy_cfg: PolicyConfig,
+    mu: float, grid: tuple[int, ...] = (6, 10, 20, 50),
+) -> tuple[int, float]:
+    """Val-select the online conformal residual window.
+
+    The bound adapts to a regime change only as fast as this window turns over, and a
+    session is about 59 segments, so the default 50 barely adapts within one. On a
+    Norway metro recording where 47 percent of samples fall below the lowest rung, both
+    the learned and the classical bound over-predicted for 28 consecutive segments and
+    the certificate inherited the error. A shorter window recovers faster at the cost of
+    a noisier quantile, so the trade is settled on validation like every other decision
+    knob. Ties break toward the LONGER window, the better-estimated quantile.
+    """
+    best_w, best_q = grid[-1], float("-inf")
+    for w in grid:
+        pol_cfg = replace(policy_cfg, resid_window=w)
+        pol = NeuralPolicy(model, ladder, pol_cfg, name="neural")
+        sessions = [simulate(pol, tr, ladder, SimConfig(policy=pol_cfg)) for tr in val_traces]
+        q = aggregate_qoe(sessions, mu)
+        if q > best_q + 1e-9:
+            best_q, best_w = q, w
+    return best_w, best_q
+
+
 def best_max_up(
     model: ABRNetwork, val_traces: list[Trace], ladder: LadderConfig, policy_cfg: PolicyConfig,
     mu: float, grid: tuple[int, ...] = DEFAULT_MAX_UP_GRID,

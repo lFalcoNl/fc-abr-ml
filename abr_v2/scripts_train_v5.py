@@ -44,7 +44,7 @@ from abr.model.network import ABRNetwork
 from abr.model.persistence import save_checkpoint
 from abr.training.dataset import build_dataset
 from abr.training.loop import train
-from abr.training.select import best_delta, best_max_up
+from abr.training.select import best_delta, best_max_up, best_resid_window
 
 SEEDS = (7, 42, 123)
 
@@ -93,12 +93,16 @@ def main() -> None:
                                      cfg.eval.mu_primary)
     delta, delta_val = best_delta(net, val_traces, cfg.ladder,
                                   replace(sweep_pol, max_up=max_up), cfg.eval.mu_primary)
+    resid_w, resid_val = best_resid_window(
+        net, val_traces, cfg.ladder,
+        replace(sweep_pol, max_up=max_up, delta=delta), cfg.eval.mu_primary)
     meta = {"selected_seed": seed, "seeds_tried": list(SEEDS),
             "best_epoch": result.best_epoch, "best_val_qoe": result.best_val_qoe,
             "best_val_rank_acc": result.best_val_rank_acc,
             "stall_veto_threshold": result.stall_veto_threshold,
             "max_up": max_up, "max_up_val_qoe": max_up_val,
             "delta": delta, "delta_val_qoe": delta_val,
+            "resid_window": resid_w, "resid_window_val_qoe": resid_val,
             "n_synthetic_traces": len(synth), "n_real_traces": len(real),
             "predictor_coef": 0.9, "quantile_target": "horizon_minimum"}
     save_checkpoint(art / "model.pt", result.state_dict, result.model_cfg,
@@ -107,6 +111,7 @@ def main() -> None:
         json.dump(meta, fh, indent=2, default=str)
     print(f"[v5] SELECTED seed={seed} val_qoe={result.best_val_qoe:.3f} "
           f"veto={result.stall_veto_threshold:.2f} max_up={max_up} delta={delta:.2f} "
+          f"resid_window={resid_w} "
           f"total {time.time() - t0:.0f}s", flush=True)
 
 
