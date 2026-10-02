@@ -136,6 +136,22 @@ def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) 
     return StepResult(rebuffer, measured_tp, sample, float(ladder.bitrates_kbps[rung]), dl_s)
 
 
+def next_segment_size(ps: PlayerState, ladder: LadderConfig, rung: int) -> tuple[float, float]:
+    """Size in kbit of the segment the player will fetch next at ``rung``, and its nominal ratio.
+
+    Under the nominal model both are the constant bitrate * duration and a ratio of 1,
+    which carries no information; with the encode manifest loaded they are the real size
+    and how much heavier it is than nominal. Download time is size over throughput, and
+    the model previously saw only the throughput half.
+    """
+    nominal = ladder.bitrates_kbps[rung] * ladder.segment_duration_s
+    if ladder.real_sizes and rung < len(ladder.real_sizes) and ladder.real_sizes[rung]:
+        row = ladder.real_sizes[rung]
+        size = row[ps.segment_index % len(row)]
+        return size, (size / nominal if nominal > 0 else 1.0)
+    return nominal, 1.0
+
+
 def build_state(ps: PlayerState, sample: TraceSample, window: int, features: F32Array | None) -> State:
     """Assemble the causal :class:`State` a policy decides on, from the current player state."""
     return State(
@@ -181,7 +197,10 @@ def simulate(
         rung = policy.decide(build_state(ps, sample, cfg.feature.window, feats))
         rung = max(0, min(ladder.n_rungs - 1, rung))
         step = player_step(ps, trace, ladder, rung)
+        nsize, nratio = next_segment_size(ps, ladder, rung)
         extractor.update(RawTick(
+            next_size_kbit=nsize,
+            next_size_ratio=nratio,
             throughput_kbps=step.measured_tp_kbps,
             buffer_s=ps.buffer_s,
             rtt_ms=step.sample.rtt_ms,

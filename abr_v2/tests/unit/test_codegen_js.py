@@ -26,8 +26,10 @@ _FIELDS = (
     "throughput_kbps", "buffer_s", "rtt_ms", "queue_delay_ms", "jitter_ms", "packet_loss",
     "cross_traffic", "bitrate_kbps", "download_time_s", "stall_events", "stall_duration_s",
     "switch_count", "time_since_switch_s", "time_since_stall_s",
+    "next_size_kbit", "next_size_ratio",
 )
 _RANGES = {
+    "next_size_kbit": (100.0, 70000.0), "next_size_ratio": (0.8, 1.25),
     "throughput_kbps": (0.0, 20000.0), "buffer_s": (0.0, 15.0), "rtt_ms": (5.0, 900.0),
     "queue_delay_ms": (0.0, 700.0), "jitter_ms": (0.0, 300.0), "packet_loss": (0.0, 0.2),
     "cross_traffic": (0.0, 1.0), "bitrate_kbps": (200.0, 16000.0), "download_time_s": (0.0, 8.0),

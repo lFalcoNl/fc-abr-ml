@@ -54,6 +54,8 @@ OPS: tuple[tuple[str, str, str | None], ...] = (
     ("last", "time_since_stall_s", None),
     ("drain", "buffer_s", None),
     ("time_to_empty", "buffer_s", None),
+    ("last", "next_size_kbit", None),
+    ("last", "next_size_ratio", None),
     ("headroom", "throughput_kbps", "bitrate_kbps"),
 )
 
