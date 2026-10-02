@@ -57,6 +57,9 @@ def feature_contract_dict(
             "tau_s": policy.tau_s,
             "max_up": policy.max_up,
             "stall_veto_threshold": policy.stall_veto_threshold,
+            # validation-selected per checkpoint, like delta and the veto; the browser
+            # read a hardcoded 50 before this, so a selected value never reached it
+            "resid_window": policy.resid_window,
         },
         "decision_rule": (
             "compute certified-safe set from (buffer, LCB, rtt); mask actor logits to that set; argmax; "

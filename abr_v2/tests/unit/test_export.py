@@ -67,3 +67,27 @@ def test_write_contract_is_valid_json(tmp_path) -> None:
     loaded = json.loads(p.read_text())
     assert loaded["schema_version"] == 2
     assert loaded["features"]["normalization"].startswith("clip(")
+
+
+def test_contract_carries_every_validation_selected_knob() -> None:
+    """A knob chosen on validation must reach the player, or selection is theatre.
+
+    delta, max_up and the stall veto were in the contract; the residual window was
+    not, and the browser used a hardcoded 50. That is the serve-contract skew this
+    contract exists to prevent: a value the validation sweep picks per checkpoint
+    that the deployed player never sees.
+    """
+    from dataclasses import replace
+
+    from abr.config import Config
+    from abr.export.contract import feature_contract_dict
+
+    cfg = Config()
+    pol = replace(cfg.policy, resid_window=11, max_up=2, delta=0.3,
+                  stall_veto_threshold=0.42)
+    c = feature_contract_dict(ladder=cfg.ladder, policy=pol, feature=cfg.features,
+                              model=cfg.model)
+    safety = c["safety"]
+    for key, want in (("resid_window", 11), ("max_up", 2), ("delta", 0.3),
+                      ("stall_veto_threshold", 0.42)):
+        assert safety[key] == want, f"{key} did not reach the contract"

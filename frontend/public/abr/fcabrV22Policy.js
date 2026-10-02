@@ -27,7 +27,10 @@ const QLCB_SCALE = 10000.0;   // matches _QLCB_SCALE in neural.py
 // delta = 0.2 and produced a bound with no finite-sample meaning. Mirrors
 // abr_v2/src/abr/policy/conformal.py::min_calibration.
 function minCalibration(delta) { return Math.ceil((1.0 - delta) / delta); }
-const RESID_WINDOW = 50;
+// Fallback only. The deployed value comes from the serve contract, because it is
+// selected on validation per checkpoint; a hardcoded constant here would silently
+// override that selection.
+const RESID_WINDOW_FALLBACK = 50;
 // 9-dim predictor: dims 4/5/6 are the tau = 0.1/0.2/0.3 lower quantiles (legacy 7-dim -> dim 4)
 const TAU_DIMS_9 = [[0.10, 4], [0.20, 5], [0.30, 6]];
 
@@ -131,7 +134,8 @@ export class FcabrV22Policy extends BasePolicy {
         const delta = this.contract.safety.delta;
         if (this.lastQ !== null && measuredKbps > 0) {
             this.qResid.push(this.lastQ - measuredKbps);
-            if (this.qResid.length > RESID_WINDOW) this.qResid.shift();
+            const cap = this.contract?.safety?.resid_window ?? RESID_WINDOW_FALLBACK;
+            while (this.qResid.length > cap) this.qResid.shift();
         }
         this.lastQ = qRawKbps;
         const n = this.qResid.length;
