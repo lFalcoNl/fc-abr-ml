@@ -40,6 +40,32 @@ sys.path.insert(0, "src")
 from abr.features.schema import N_FEATURES
 if want != N_FEATURES:
     raise SystemExit(f"BLOCKER: contract says {want} features, schema has {N_FEATURES}")
+
+# The player does not read schema.py. It imports featuresGenerated.js, which is
+# GENERATED from schema.py and has to be regenerated when the schema moves. It was
+# not: the schema went to 34 in v4, the served module stayed at 32, and the campaign
+# got as far as building the image and launching Chromium before failing at policy
+# init with "contract/features mismatch: 34 vs 32". Checking the served module here
+# turns that into a refusal before the build.
+from abr.features.codegen_js import generate_js
+served = Path("../frontend/public/abr/featuresGenerated.js")
+if not served.exists():
+    raise SystemExit(f"BLOCKER: the player's feature module is missing at {served}")
+if served.read_text(encoding="utf-8") != generate_js():
+    raise SystemExit(
+        "BLOCKER: ../frontend/public/abr/featuresGenerated.js is stale against "
+        "schema.py; regenerate it with\n"
+        "  PYTHONPATH=src ../.venv-ml/bin/python -m abr.features.codegen_js "
+        "../frontend/public/abr/featuresGenerated.js")
+
+# Two of the 34 inputs are the next segment's real size and its nominal ratio, which
+# the player can only know from the manifest the contract carries. An empty list here
+# means the browser would feed the model zeros for both while the simulator trained on
+# real VBR sizes, so the two substrates would run different inputs.
+if not contract["ladder"].get("real_sizes_kbit"):
+    raise SystemExit("BLOCKER: contract carries no real_sizes_kbit; re-export it so "
+                     "the player sees the same segment sizes the simulator trained on")
+
 shutil.copy(art / "abr.onnx", dst / "fcabr_v22.onnx")
 shutil.copy(art / "contract.json", dst / "fcabr_v22_contract.json")
 print(f"  deployed {want}-feature graph and contract from {art}")

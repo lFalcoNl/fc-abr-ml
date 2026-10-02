@@ -91,6 +91,8 @@ export const FEATURE_NAMES = [
   "time_since_stall_s",
   "buffer_drain_rate_s",
   "time_to_empty_s",
+  "next_size_kbit",
+  "next_size_ratio",
   "headroom_ratio",
 ];
 
@@ -126,10 +128,12 @@ export const FEATURE_SCALES = [
   60.0,
   4.0,
   30.0,
+  64000.0,
+  1.5,
   4.0,
 ];
 
-export const N_FEATURES = 32;
+export const N_FEATURES = 34;
 
 /** Raw (unnormalized) feature vector for one telemetry window. */
 export function rawFeatures(w) {
@@ -165,6 +169,8 @@ export function rawFeatures(w) {
     last(w, "time_since_stall_s"),  // time_since_stall_s
     Math.max(0.0, -slope(series(w, "buffer_s"))),  // buffer_drain_rate_s
     last(w, "buffer_s") / Math.max(1e-3, Math.max(0.0, -slope(series(w, "buffer_s")))),  // time_to_empty_s
+    last(w, "next_size_kbit"),  // next_size_kbit
+    last(w, "next_size_ratio"),  // next_size_ratio
     harmonicMean(series(w, "throughput_kbps")) / Math.max(1e-3, last(w, "bitrate_kbps")),  // headroom_ratio
   ];
 }
