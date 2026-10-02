@@ -21,14 +21,14 @@ on cloud-edge deployment, which is a separate contribution.
 
 | requirement | journal rule | manuscript status | action |
 |---|---|---|---|
-| Length | minimum 6-8 pages, no maximum | 12,864 words | OK |
+| Length | minimum 6-8 pages, no maximum | 13,673 words | OK |
 | Title | max 90 characters, no abbreviations | 81 chars, no abbreviations | OK |
 | Abstract | 150-175 words, no references | 175 words, three labelled blocks | OK |
 | Keywords | max 10, American spelling | 10 listed in the manuscript | OK |
 | Sections | numbered 1, 1.1, 1.2 | sections 1-6 with subsections | OK |
-| References | minimum 25, [#] brackets | 34 verified, bracketed | OK |
+| References | minimum 25, [#] brackets | 36 verified, bracketed | OK |
 | Figures | EPS preferred, sharp, no GIF/BMP | 11 figures, 13 EPS masters exported | OK |
-| Tables | no stated limit | 7 tables | OK |
+| Tables | no stated limit | 9 tables | OK |
 | Equations | native, not images | 10 native Word equations | OK |
 | Language | English only | English | OK |
 | Copies | MS Word + PDF | .docx and .pdf both built | OK |

@@ -221,9 +221,9 @@ cross-layer telemetry, so the system is also evaluated on measured traces that
 owe nothing to that generator.
 
 Two public datasets are used, both standard in this literature and both under
-their research terms. The **Norway/Telenor 3G-HSDPA** commute traces [[REF_NORWAY]]
+their research terms. The **Norway/Telenor 3G** commute traces, recorded over High-Speed Downlink Packet Access (HSDPA), [35]
 were recorded on scheduled bus, tram, metro, train, ferry and car routes around
-Oslo in 2010 and 2011. The **Belgium 4G/LTE** traces [[REF_BELGIUM]] were recorded
+Oslo in 2010 and 2011. The **Belgium 4G/LTE** traces [36] were recorded
 around Ghent on foot, bicycle, bus, tram, train and car in 2015 and 2016. Each
 recording is cut into non-overlapping 240 s windows, and the train/evaluation
 split is by RECORDING, not by window, so no second of a training recording can
@@ -615,3 +615,7 @@ The evaluation artifacts are pinned on disk with hashes and are prepared for dep
 [33] ITU-T Recommendation P.1203, "Parametric Bitstream-Based Quality Assessment of Progressive Download and Adaptive Audiovisual Streaming Services over Reliable Transport," International Telecommunication Union, 2017.
 
 [34] S. S. Krishnan and R. K. Sitaraman, "Video Stream Quality Impacts Viewer Behavior: Inferring Causality Using Quasi-Experimental Designs," in Proc. ACM Internet Measurement Conference (IMC), 2012.
+
+[35] H. Riiser, P. Vigmostad, C. Griwodz, and P. Halvorsen, "Commute Path Bandwidth Traces from 3G Networks: Analysis and Applications," in Proc. 4th ACM Multimedia Systems Conference (MMSys), 2013, pp. 114-118. doi: 10.1145/2483977.2483991
+
+[36] J. van der Hooft, S. Petrangeli, T. Wauters, R. Huysegems, P. Rondao Alface, T. Bostoen, and F. De Turck, "HTTP/2-Based Adaptive Streaming of HEVC Video Over 4G/LTE Networks," IEEE Communications Letters, vol. 20, no. 11, pp. 2177-2180, 2016. doi: 10.1109/LCOMM.2016.2601087

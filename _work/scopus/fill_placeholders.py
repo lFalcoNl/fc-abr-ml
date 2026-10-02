@@ -86,7 +86,8 @@ def main() -> None:
         "REAL_CEILING": _num(real["ceiling_mu16"]),
         "REAL_OURS": _num(ours["qoe_mu16"]),
         "RUN": Path(args.artifacts).name,
-        "REF_NORWAY": "[14]", "REF_BELGIUM": "[15]",
+        # numbers verified not to collide: EN had 34 refs, UA had 16
+        "REF_NORWAY": "[35]", "REF_BELGIUM": "[36]",
     }
     narrative = ("REAL_RESULT_NARRATIVE", "REAL_VS_SYNTH", "REAL_RESULT_NARRATIVE_UA",
                  "NORWAY_BELOW_FLOOR")
@@ -96,7 +97,7 @@ def main() -> None:
         subs = dict(common)
         subs.update(rows(real, is_ua))
         if is_ua:
-            subs["REF_NORWAY"], subs["REF_BELGIUM"] = "[14]", "[15]"
+            subs["REF_NORWAY"], subs["REF_BELGIUM"] = "[17]", "[18]"
         filled = 0
         for key, val in subs.items():
             marker = f"[[{key}]]"

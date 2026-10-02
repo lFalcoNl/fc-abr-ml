@@ -225,7 +225,9 @@ def check_translation():
                "throttled", "wifi", "home", "roaming", "lte", "good", "congested",
                "fourg", "commute", "cellular", "tunnel", "png", "figures", "OMML",
                "REPLACES", "PREV", "PENDING", "DOI", "Makohon",
-               "HTTP", "Live", "Streaming"}
+               "HTTP", "Live", "Streaming",
+               # dataset and radio-technology proper names
+               "Norway", "Telenor", "Belgium", "HSDPA", "Ghent", "Oslo"}
     latin = [w for w in re.findall(r"\b[A-Za-z][A-Za-z]{2,}\b", body)
              if w not in allowed]
     row(not latin, "no untranslated English words in the body",
