@@ -155,13 +155,8 @@ def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
     if model_path and model_path.exists():
         from abr.model.persistence import load_meta, load_network
         meta = load_meta(model_path)
-        full_pol = pol
-        if meta.get("stall_veto_threshold") is not None:
-            full_pol = replace(full_pol, stall_veto_threshold=float(meta["stall_veto_threshold"]))
-        if meta.get("max_up") is not None:
-            full_pol = replace(full_pol, max_up=int(meta["max_up"]))
-        if meta.get("delta") is not None:
-            full_pol = replace(full_pol, delta=float(meta["delta"]))
+        from abr.config import policy_from_meta
+        full_pol = policy_from_meta(pol, meta)
         roster["fcabr_full"] = NeuralPolicy(load_network(model_path), lad, full_pol, name="fcabr_full")
     if model_path is not None:
         from abr.policy.pensieve import PensievePolicy

@@ -47,6 +47,58 @@ const RESID_WINDOW_FALLBACK = 50;
 // 9-dim predictor: dims 4/5/6 are the tau = 0.1/0.2/0.3 lower quantiles (legacy 7-dim -> dim 4)
 const TAU_DIMS_9 = [[0.10, 4], [0.20, 5], [0.30, 6]];
 
+
+// The classical conformal bound, ported line for line from abr_v2/src/abr/policy/lcb.py.
+// The player has no such bound of its own, so before bound_mode "own" the browser ran the
+// certificate on a flat 0.8 x last-throughput discount for the whole session while the
+// simulator ran it on this, which made the two substrates different controllers.
+class ConformalLcb {
+    constructor(delta, tpWindow = 10, calibWindow = 50) {
+        this.delta = delta;
+        this.tpWindow = tpWindow;
+        this.calibWindow = calibWindow;
+        this.minCalib = minCalibration(delta);
+        this.reset();
+    }
+    reset() { this.tp = []; this.resid = []; this.lastPred = null; }
+    point() {
+        const v = this.tp.filter((x) => x > 0);
+        if (!v.length) return 0.0;
+        let s = 0.0;
+        for (const x of v) s += 1.0 / x;
+        return v.length / s;
+    }
+    update(measured) {
+        if (this.lastPred !== null) {
+            this.resid.push(this.lastPred - measured);
+            while (this.resid.length > this.calibWindow) this.resid.shift();
+        }
+        this.tp.push(Math.max(0.0, measured));
+        while (this.tp.length > this.tpWindow) this.tp.shift();
+        this.lastPred = this.point();
+    }
+    lcb() {
+        const point = this.point();
+        let margin = null;
+        const n = this.resid.length;
+        if (n >= this.minCalib) {
+            const k1 = Math.ceil((n + 1) * (1.0 - this.delta));
+            if (k1 <= n) margin = [...this.resid].sort((a, b) => a - b)[k1 - 1];
+        }
+        if (margin === null) {
+            const fallback = n ? Math.max(...this.resid) : point * this.delta;
+            return Math.max(0.0, point - Math.max(fallback, point * this.delta));
+        }
+        return Math.max(0.0, point - margin);
+    }
+}
+
+function boundMode(safety) { return safety.bound_mode || "sim"; }
+function boundDelta(safety) {
+    if (typeof safety.bound_delta === "number" && safety.bound_delta > 0) return safety.bound_delta;
+    return boundMode(safety) === "union" ? stepDelta(safety) / 2 : stepDelta(safety);
+}
+
 function quantileDim(predictorDims, delta) {
     if (predictorDims >= 9) {
         let best = TAU_DIMS_9[0];
@@ -112,6 +164,8 @@ export class FcabrV22Policy extends BasePolicy {
         this.qdim = null;
         this.lastSafe = [0];
         this.segmentsFetched = 0;
+        this.own = null;
+        this.nDecisions = 0;
     }
 
     reset() {
@@ -122,6 +176,8 @@ export class FcabrV22Policy extends BasePolicy {
         this.lastRung = 0;
         this.lastSafe = [0];
         this.segmentsFetched = 0;
+        if (this.own) this.own.reset();
+        this.nDecisions = 0;
     }
 
     async init() {
@@ -130,7 +186,10 @@ export class FcabrV22Policy extends BasePolicy {
         if (this.contract.features.n_features !== N_FEATURES) {
             throw new Error(`contract/features mismatch: ${this.contract.features.n_features} vs ${N_FEATURES}`);
         }
-        this.qdim = quantileDim(this.contract.model.predictor_dims, stepDelta(this.contract.safety));
+        this.qdim = quantileDim(this.contract.model.predictor_dims, boundDelta(this.contract.safety));
+        this.own = new ConformalLcb(boundDelta(this.contract.safety),
+            this.contract.safety.classical_lcb?.tp_window ?? 10,
+            this.contract.safety.classical_lcb?.calib_window ?? 50);
         if (this.certificateOnly) {
             console.log("✅ FC-ABR certificate-only (ablation) ready: no graph loaded");
             return;
@@ -148,7 +207,13 @@ export class FcabrV22Policy extends BasePolicy {
 
     /** Classical bound with the manifest-prior fallback (parity with neural.py::_classical_lcb). */
     classicalLcb(telemetry) {
-        const delta = stepDelta(this.contract.safety);
+        const delta = boundDelta(this.contract.safety);
+        if (boundMode(this.contract.safety) !== "sim") {
+            const v = this.own ? this.own.lcb() : 0.0;
+            if (v > 0) return v;
+            const tp0 = Number(telemetry.throughput_kbps || 0);
+            return tp0 > 0 ? tp0 * (1.0 - delta) : 0.0;
+        }
         const lcb = Number(telemetry.lcb_kbps || 0);
         if (lcb > 0) return lcb;
         const tp = Number(telemetry.throughput_kbps || 0);
@@ -157,7 +222,7 @@ export class FcabrV22Policy extends BasePolicy {
 
     /** Online split-conformal correction of the learned quantile (parity with neural.py::_learned_lcb). */
     learnedLcb(qRawKbps, measuredKbps) {
-        const delta = stepDelta(this.contract.safety);
+        const delta = boundDelta(this.contract.safety);
         if (this.lastQ !== null && measuredKbps > 0) {
             this.qResid.push(this.lastQ - measuredKbps);
             const cap = this.contract?.safety?.resid_window ?? RESID_WINDOW_FALLBACK;
@@ -240,6 +305,11 @@ export class FcabrV22Policy extends BasePolicy {
     async decideIndex(tick, state) {
         const ladder = this.contract.ladder;
         const safety = this.contract.safety;
+        // every decision after the first carries one new measured segment throughput
+        if (this.own && this.nDecisions > 0 && Number(state.throughput_kbps || 0) > 0) {
+            this.own.update(Number(state.throughput_kbps));
+        }
+        this.nDecisions += 1;
         const classicalSet = certifiedSafeSet(state.buffer_s, this.classicalLcb(state), state.rtt_ms,
                                               ladder, safety, state.playing);
         const topSafe = classicalSet[classicalSet.length - 1];
@@ -269,7 +339,8 @@ export class FcabrV22Policy extends BasePolicy {
                 const qRaw = predictor[this.qdim] * QLCB_SCALE;
                 const learned = this.learnedLcb(qRaw, Number(state.throughput_kbps || 0));
                 if (learned !== null) {
-                    safe = certifiedSafeSet(state.buffer_s, learned, state.rtt_ms, ladder, safety,
+                    const useLcb = boundMode(safety) === "union" ? Math.max(this.classicalLcb(state), learned) : learned;
+                    safe = certifiedSafeSet(state.buffer_s, useLcb, state.rtt_ms, ladder, safety,
                                             state.playing);
                 }
             }

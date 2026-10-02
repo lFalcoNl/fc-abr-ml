@@ -76,6 +76,15 @@ def feature_contract_dict(
             # as the resid_window gap above.
             "horizon_budget": policy.horizon_budget,
             "step_delta": policy.step_delta,
+            # Where the classical bound comes from. Under "own" the player must maintain the
+            # same conformal bound the simulator does, from its own measured throughputs,
+            # with these window sizes; under "sim" it has nothing to read and degrades to a
+            # flat discount of the last measurement.
+            "bound_mode": policy.bound_mode,
+            "bound_delta": policy.bound_delta,
+            "classical_lcb": {"tp_window": 10, "calib_window": 50,
+                              "predictor": "harmonic mean of the last tp_window throughputs",
+                              "margin": "split-conformal (1 - bound_delta) quantile of over-prediction residuals"},
         },
         "decision_rule": (
             "compute certified-safe set from (buffer, LCB, rtt); mask actor logits to that set; argmax; "
@@ -98,15 +107,19 @@ def write_feature_contract(
     values, which is precisely the train/serve skew the contract exists to prevent: the deployed
     v2.2 checkpoint carries veto 0.95 and max_up 4 where the config defaults are 0.22 and 3.
     """
+    if checkpoint_meta:
+        # Build the deployed policy FIRST and derive every field from it. Patching selected
+        # values into the finished payload left derived fields such as step_delta computed
+        # from the config default, so a checkpoint with a non-default delta would ship a
+        # contract that disagreed with itself.
+        from abr.config import SELECTED_KNOBS, policy_from_meta
+        cfgs = dict(cfgs)
+        cfgs["policy"] = policy_from_meta(cfgs.get("policy") or PolicyConfig(), checkpoint_meta)
     payload = feature_contract_dict(**cfgs)
     if checkpoint_meta:
-        selected = {k: checkpoint_meta[k] for k in ("delta", "max_up", "stall_veto_threshold")
-                    if k in checkpoint_meta}
-        payload["safety"].update(selected)
         payload["safety"]["source"] = (
-            "delta/max_up/stall_veto_threshold taken from the checkpoint meta (validation-selected); "
-            "remaining fields from the run config"
-        )
+            "every validation-selected knob (" + ", ".join(k for k, _ in SELECTED_KNOBS)
+            + ") taken from the checkpoint meta; remaining fields from the run config")
     out = Path(path)
     out.write_text(json.dumps(payload, indent=2))
     return out
