@@ -23,6 +23,28 @@ say() { echo "[browser $(date +%H:%M:%S)] $*" | tee -a "$LOG"; }
 command -v docker >/dev/null || { say "BLOCKER: docker not installed"; exit 1; }
 docker info >/dev/null 2>&1 || { say "BLOCKER: docker daemon not running (open -a Docker)"; exit 1; }
 
+# Deploy THIS run's graph and contract into the player, and refuse to run on a
+# mismatch. The checked-in browser contract was a 32-feature build from an
+# earlier generation while the current schema has 34, so without this the
+# campaign would have silently produced results for a different controller.
+say "deploying the run's ONNX and contract into the player"
+[ -f "$ART/abr.onnx" ] || { say "BLOCKER: $ART/abr.onnx missing; run the export first"; exit 1; }
+[ -f "$ART/contract.json" ] || { say "BLOCKER: $ART/contract.json missing"; exit 1; }
+$PY - "$ART" <<'PY' | tee -a "$LOG"
+import json, shutil, sys
+from pathlib import Path
+art = Path(sys.argv[1]); dst = Path("../frontend/public/models")
+contract = json.loads((art / "contract.json").read_text())
+want = contract["features"]["n_features"]
+sys.path.insert(0, "src")
+from abr.features.schema import N_FEATURES
+if want != N_FEATURES:
+    raise SystemExit(f"BLOCKER: contract says {want} features, schema has {N_FEATURES}")
+shutil.copy(art / "abr.onnx", dst / "fcabr_v22.onnx")
+shutil.copy(art / "contract.json", dst / "fcabr_v22_contract.json")
+print(f"  deployed {want}-feature graph and contract from {art}")
+PY
+
 say "staging real traces into the testbed layout"
 $PY scripts_stage_real_traces.py --limit "$LIMIT" | tee -a "$LOG"
 
