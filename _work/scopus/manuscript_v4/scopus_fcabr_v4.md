@@ -211,6 +211,47 @@ All headline evaluations in Sections 5 and 6 run in a deterministic chunk-level 
 | Numerics | NumPy 1.26.4; SciPy 1.17.1 |
 | Static quality gates | pytest 9.1.1; ruff 0.16.0; mypy 2.3.0 (strict mode) |
 
+### 3.8a The second substrate: real measured traces
+
+Every result in Sections 4.1 to 4.7 is produced by a synthetic generator whose
+ten scenarios are three parameters of one AR(1)-plus-fade process, and in which
+every fade is preceded by a deterministic queue-delay ramp with no false
+positives. That is a favourable world for a controller whose bound reads
+cross-layer telemetry, so the system is also evaluated on measured traces that
+owe nothing to that generator.
+
+Two public datasets are used, both standard in this literature and both under
+their research terms. The **Norway/Telenor 3G-HSDPA** commute traces [[REF_NORWAY]]
+were recorded on scheduled bus, tram, metro, train, ferry and car routes around
+Oslo in 2010 and 2011. The **Belgium 4G/LTE** traces [[REF_BELGIUM]] were recorded
+around Ghent on foot, bicycle, bus, tram, train and car in 2015 and 2016. Each
+recording is cut into non-overlapping 240 s windows, and the train/evaluation
+split is by RECORDING, not by window, so no second of a training recording can
+appear in an evaluation episode. The split is a fixed, process-stable shuffle:
+[[N_TRAIN_WINDOWS]] training and [[N_EVAL_WINDOWS]] evaluation windows, drawn
+from [[N_TRAIN_REC]] and [[N_EVAL_REC]] disjoint recordings.
+
+The two datasets are deliberately different regimes. Norway 3G has a median of
+about 1.0 Mb/s and spends a material fraction of its time below the lowest
+rung, so some rebuffering is physically unavoidable there: the clairvoyant
+reference itself stalls. Belgium 4G has a median above the top rung, so it is a
+ceiling regime in which no controller can differentiate itself.
+
+**What these traces do not contain, and what follows from it.** Both record
+bandwidth only. Neither measures round-trip time, queueing delay, jitter, loss
+or cross traffic. Those four channels are therefore set to a technology-typical
+constant RTT and neutral values, and are NOT derived from the bandwidth series:
+synthesising a queueing signal from the series the model is trying to predict
+would manufacture exactly the precursor the synthetic generator supplies by
+construction, and would destroy the independence that makes this substrate worth
+evaluating on. On real traces the controller therefore runs on throughput and
+buffer dynamics alone, and whatever its cross-layer features buy in the
+synthetic substrate is absent here by construction.
+
+All learned controllers in the roster, ours and both baselines, are trained on
+the same mixture of synthetic and real training traces, so no model is
+off-distribution on a substrate another model saw.
+
 ### 3.8 Scenarios, seeds, and pre-registration
 
 The held-out evaluation grid is 10 network scenarios (fiber, lte_good, wifi_home, throttled, cable, wifi_roaming, fourg_commute, lte_congested, starlink, cellular_tunnel; the first four are stable links, the remaining six carry fades, volatility, or congestion) crossed with 8 never-touched evaluation seeds, 80 paired sessions per controller, every controller on byte-identical episodes in one simulator. Seed pools are disjoint by construction and enforced at configuration time: training {7, 42, 123, 999} plus derived jitter seeds, validation {5, 19, 31, 53}, evaluation {8, 29, 47, 61, 13, 37, 71, 91}; no evaluation seed enters data generation, training, or any selection step. The final training round was pre-registered: the protocol file (multi-quantile head, five training seeds, per-seed validation selection of every decision hyperparameter, deployment by widened-validation comparison) was committed before any training ran.
@@ -419,6 +460,55 @@ The first-generation FC-ABR configuration (the same certificate and conformal-LC
 ![Figure 11. The browser campaign's research stage as the operator sees it: the testbed's experiment-configuration panel (controller selection set to advanced-full, quality left ML-controlled) above the real-time telemetry the controllers consume (bitrate, buffer, throughput, RTT, stalls, switches, inference latency, server load, running QoE). Cropped from a full-page screen capture of the running system taken later in the same session as Figure 3; the crop is computed by a committed script and nothing else was modified.](../figures/fig_dashboard_telemetry.png)
 
 <!-- EVIDENCE: byte-fidelity xcheck 0/4800 - _work/fcabr/browser/PROVENANCE.md sec.4; browser held-out result (0.64s vs 11.52s, 1/10 vs 9/10, QoE 3.88 vs 5.12, bitrate 94%->53%, violation rate 0.000) - _work/fcabr/browser/calib2/score_heldout.json, _work/scopus/manuscript/scopus_fcabr_v2.md sec.6 (full first-generation analysis) -->
+
+---
+
+### 4.10 The same roster on real measured traces
+
+Sections 4.1 to 4.7 are scoped to the synthetic substrate. This section repeats
+the identical protocol, the same roster, the same scorer and the same paired
+statistics, on the measured Norway and Belgium traces of Section 3.8a, with
+every learned model trained on the same mixture so none is off-distribution.
+
+**Table 8. The roster on [[N_REAL_EPISODES]] real measured episodes
+(mu = 16; identical episodes for every controller).**
+
+| controller | QoE at mu = 16 | QoE at mu = 4.3 | mean Mb/s | total rebuffering s | sessions with a stall | rebuffering |
+|---|---:|---:|---:|---:|---:|---:|
+| [[R_ROW_1]] | | | | | | |
+| [[R_ROW_2]] | | | | | | |
+| [[R_ROW_3]] | | | | | | |
+| [[R_ROW_4]] | | | | | | |
+| [[R_ROW_5]] | | | | | | |
+| [[R_ROW_6]] | | | | | | |
+| [[R_ROW_7]] | | | | | | |
+
+**Table 9. Paired comparisons on real traces (Wilcoxon, BH-FDR over the family).**
+
+| baseline | mean difference | 95% CI | adjusted p | effect size | episodes won |
+|---|---:|---|---:|---:|---:|
+| [[R_CMP_1]] | | | | | |
+| [[R_CMP_2]] | | | | | |
+| [[R_CMP_3]] | | | | | |
+| [[R_CMP_4]] | | | | | |
+| [[R_CMP_5]] | | | | | |
+| [[R_CMP_6]] | | | | | |
+
+[[REAL_RESULT_NARRATIVE]]
+
+**How this differs from the synthetic result, stated plainly.** [[REAL_VS_SYNTH]]
+
+**The physically unavoidable part.** The clairvoyant reference of Section 4.5,
+computed on these episodes, reaches [[REAL_CEILING]] against the deployed
+controller's [[REAL_OURS]]. On the Norway subset the reference itself rebuffers,
+because the channel spends [[NORWAY_BELOW_FLOOR]] of its time below the lowest
+rung; on the Belgium subset the reference sits at the ladder ceiling, so that
+subset cannot separate controllers at all. Any claim of superiority on this
+substrate must be read against both facts.
+
+<!-- EVIDENCE: real-trace standings - abr_v2/artifacts/[[RUN]]/report_both.json;
+     datasets and split - abr_v2/src/abr/data/real_traces.py; leakage check -
+     zero recording and zero window overlap, verified per run -->
 
 ---
 
