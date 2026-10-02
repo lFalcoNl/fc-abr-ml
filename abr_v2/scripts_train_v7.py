@@ -12,11 +12,19 @@ the training traces, labels every visited state with the teacher, aggregates, an
 fine-tunes from the previous round's weights. Round 0 is v6 itself and stays a candidate,
 so the selected model cannot be worse than v6 on validation. Held-out data is not read.
 
-Usage: PYTHONPATH=src ../.venv-ml/bin/python scripts_train_v7.py artifacts/v7 [rounds] [epochs]
+The teacher's horizon is an argument. Measured on validation, the 5-segment teacher the
+controller was trained on scores 4.549 on the real windows, BELOW Pensieve's 4.564, so a
+perfect imitation of it could at best tie; at 10 segments it reaches 4.705 and at 15,
+4.763. Five segments is 20 seconds, too short to see a Norway fade early enough to bank
+buffer, which is the stall failure seen against Pensieve. The horizon is chosen between
+runs on validation, never on held-out data.
+
+Usage: PYTHONPATH=src ../.venv-ml/bin/python scripts_train_v7.py artifacts/v7 [rounds] [epochs] [teacher_horizon]
 """
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import sys
 import time
@@ -33,7 +41,8 @@ from abr.eval.simulator import SimConfig, simulate
 from abr.model.network import ABRNetwork
 from abr.model.persistence import load_meta, load_network, save_checkpoint
 from abr.policy.neural import NeuralPolicy
-from abr.training.dagger import collect_on_policy
+from abr.training.dagger import build_dataset_parallel, collect_on_policy
+from abr.training.teacher import TeacherConfig
 from abr.training.dataset import Dataset, build_dataset
 from abr.training.loop import train
 from abr.training.select import best_delta, best_max_up, best_resid_window
@@ -49,6 +58,9 @@ def main() -> None:
     art = Path(sys.argv[1] if len(sys.argv) > 1 else "artifacts/v7")
     rounds = int(sys.argv[2]) if len(sys.argv) > 2 else 4
     epochs = int(sys.argv[3]) if len(sys.argv) > 3 else 10
+    horizon = int(sys.argv[4]) if len(sys.argv) > 4 else 5
+    workers = int(os.environ.get("DAGGER_WORKERS", "5"))
+    tcfg = TeacherConfig(horizon=horizon)
     art.mkdir(parents=True, exist_ok=True)
     repo = Path(__file__).resolve().parent.parent
     cfg = Config()
@@ -64,10 +76,12 @@ def main() -> None:
     real, real_val = train_val_suites(repo)
     val = build_suite(cfg.seeds.val, duration_s=240) + real_val
     t0 = time.time()
-    data = build_dataset(synth + real, cfg.ladder, cfg.policy, cfg.features,
-                         predictor_dims=cfg.model.predictor_dims)
-    val_ds = build_dataset(val, cfg.ladder, cfg.policy, cfg.features,
-                           predictor_dims=cfg.model.predictor_dims, behaviors=("teacher",))
+    data = build_dataset_parallel(synth + real, cfg.ladder, cfg.policy, cfg.features, tcfg,
+                                  predictor_dims=cfg.model.predictor_dims, workers=workers)
+    val_ds = build_dataset_parallel(val, cfg.ladder, cfg.policy, cfg.features, tcfg,
+                                    behaviors=("teacher",), predictor_dims=cfg.model.predictor_dims,
+                                    workers=workers)
+    print(f"[v7] teacher horizon {horizon}, {workers} workers", flush=True)
     print(f"[v7] base data {len(data)} train / {len(val_ds)} val ({time.time()-t0:.0f}s)", flush=True)
 
     best = {"round": 0, "val_qoe": val_qoe(net, val, cfg, pol),
@@ -81,7 +95,7 @@ def main() -> None:
         t1 = time.time()
         on = collect_on_policy(synth + real, cur_sd, cfg.model,
                                net.n_features, net.n_rungs, cfg.ladder, cur_pol, cfg.features,
-                               predictor_dims=cfg.model.predictor_dims)
+                               tcfg=tcfg, predictor_dims=cfg.model.predictor_dims, workers=workers)
         data = Dataset.concat([data, on])
         print(f"[v7] round {r}: +{len(on)} on-policy states -> {len(data)} "
               f"({time.time()-t1:.0f}s)", flush=True)
@@ -108,7 +122,7 @@ def main() -> None:
     delta, d_q = best_delta(fnet, val, cfg.ladder, replace(sp, max_up=max_up), cfg.eval.mu_primary)
     rw, rw_q = best_resid_window(fnet, val, cfg.ladder, replace(sp, max_up=max_up, delta=delta),
                                  cfg.eval.mu_primary)
-    meta = {"parent": "v6", "method": "DAgger fine-tune", "selected_round": best["round"],
+    meta = {"parent": "v6", "method": "DAgger fine-tune", "teacher_horizon": horizon, "selected_round": best["round"],
             "rounds": rounds, "epochs_per_round": epochs, "history": history,
             "best_val_qoe": best["val_qoe"], "stall_veto_threshold": best["veto"],
             "max_up": max_up, "max_up_val_qoe": mu_q, "delta": delta, "delta_val_qoe": d_q,

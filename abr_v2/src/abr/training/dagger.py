@@ -104,3 +104,38 @@ def collect_on_policy(traces: list[Trace], state_dict: dict, model_cfg, n_featur
         x=np.stack(xs).astype(np.float32), y_rung=np.asarray(yr, dtype=np.int64),
         y_stall=np.stack(ys).astype(np.float32), y_pred=np.stack(yp).astype(np.float32),
         safe_mask=np.stack(ms).astype(np.float32), seeds=np.asarray(seeds, dtype=np.float32))
+
+
+def _bc_job(args) -> tuple[list, list, list, list, list, float]:
+    """Behaviour-cloning rollouts of one trace under a given teacher (worker side)."""
+    trace, ladder, policy, feat, tcfg, behaviors, predictor_dims = args
+    from abr.training.dataset import _rollout_trace
+
+    xs, yr, ys, yp, ms = [], [], [], [], []
+    for b in behaviors:
+        bx, br, bs, bp, bm = _rollout_trace(trace, ladder, policy, feat, tcfg, b, predictor_dims)
+        xs += bx; yr += br; ys += bs; yp += bp; ms += bm
+    return xs, yr, ys, yp, ms, float(trace.seed)
+
+
+def build_dataset_parallel(traces: list[Trace], ladder: LadderConfig, policy: PolicyConfig,
+                           feat: FeatureConfig, tcfg: TeacherConfig,
+                           behaviors: tuple[str, ...] = ("teacher", "greedy"),
+                           predictor_dims: int = 9, workers: int | None = None) -> Dataset:
+    """build_dataset, across processes and under an explicit teacher.
+
+    Identical labels to the serial builder for the same teacher; it exists because a longer
+    teacher horizon multiplies the labelling cost and the serial build already took six
+    minutes at five segments.
+    """
+    workers = workers or max(1, (os.cpu_count() or 2) - 1)
+    jobs = [(t, ladder, policy, feat, tcfg, behaviors, predictor_dims) for t in traces]
+    xs, yr, ys, yp, ms, seeds = [], [], [], [], [], []
+    with ProcessPoolExecutor(max_workers=workers) as ex:
+        for bx, br, bs, bp, bm, seed in ex.map(_bc_job, jobs, chunksize=4):
+            xs += bx; yr += br; ys += bs; yp += bp; ms += bm
+            seeds += [seed] * len(bx)
+    return Dataset(
+        x=np.stack(xs).astype(np.float32), y_rung=np.asarray(yr, dtype=np.int64),
+        y_stall=np.stack(ys).astype(np.float32), y_pred=np.stack(yp).astype(np.float32),
+        safe_mask=np.stack(ms).astype(np.float32), seeds=np.asarray(seeds, dtype=np.float32))

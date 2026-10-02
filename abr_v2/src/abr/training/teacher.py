@@ -150,7 +150,13 @@ def label_decision(
     nxt = ps.clone()
     step = player_step(nxt, trace, ladder, teacher_rung)
     cur_tp = ps.tp_history[-1] if ps.tp_history else step.measured_tp_kbps
-    fut = _future_bandwidths(trace, ps.t_s, ladder, cfg.horizon)
+    # The prediction targets follow the CERTIFICATE's horizon, not the teacher's planning
+    # horizon. The quantile head is the bound the certificate consumes, and its premise is
+    # about the next policy.horizon segments; a teacher planning further ahead to bank
+    # buffer must not drag that target out to a longer minimum, which would make the bound
+    # far more conservative than the premise requires and shrink every safe set. With the
+    # two horizons equal (as in every run through v6) this is unchanged.
+    fut = _future_bandwidths(trace, ps.t_s, ladder, policy.horizon)
     drop_soon = 1.0 if any(bw < 0.5 * max(1.0, cur_tp) for bw in fut) else 0.0
     recover_soon = 1.0 if any(bw > 1.2 * max(1.0, cur_tp) for bw in fut) else 0.0
     # The certificate holds a rung for `horizon` segments, so its bound must lower-bound the
