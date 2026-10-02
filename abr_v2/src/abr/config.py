@@ -139,6 +139,18 @@ class PolicyConfig:
     # at ``delta / horizon`` so the horizon failure probability is at most
     # ``delta``. Off reproduces every result up to and including v6 bit for bit.
     horizon_budget: bool = False
+    # Where the classical bound comes from, and how it combines with the learned one.
+    #   "sim":   read the simulator's bound from the state; the learned bound REPLACES it once
+    #            calibrated. Reproduces every result up to and including v6.
+    #   "own":   the policy keeps its own classical conformal bound from its own throughput
+    #            history. Identical to "sim" in the simulator, and the only form the browser
+    #            can run: the player carries no classical bound, so under "sim" the browser
+    #            fell back to 0.8 x the last throughput for the whole session.
+    #   "union": "own", plus the two bounds combined as max(classical, learned) with each
+    #            conformalized at half the level. By the union bound the max still covers at
+    #            1 - level per step, and it takes the tighter of the two at every decision:
+    #            the classical harmonic mean on stable links, the learned head through fades.
+    bound_mode: str = "sim"
 
     @property
     def step_delta(self) -> float:
@@ -151,6 +163,11 @@ class PolicyConfig:
         from abr.policy.conformal import horizon_step_delta
 
         return horizon_step_delta(self.delta, self.horizon) if self.horizon_budget else self.delta
+
+    @property
+    def bound_delta(self) -> float:
+        """Level EACH bound is conformalized at: half the step level when two are unioned."""
+        return self.step_delta / 2.0 if self.bound_mode == "union" else self.step_delta
 
 
 @dataclass(frozen=True)

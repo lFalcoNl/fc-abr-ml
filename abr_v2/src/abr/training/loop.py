@@ -155,6 +155,7 @@ def train(
     veto_grid: tuple[float, ...] = DEFAULT_VETO_GRID,
     train_ds: Dataset | None = None,
     val_ds: Dataset | None = None,
+    init_state_dict: dict[str, Tensor] | None = None,
 ) -> TrainResult:
     """Train by imitation; jointly select the best (epoch, veto threshold) by simulated val QoE.
 
@@ -174,6 +175,9 @@ def train(
         val_ds = build_dataset(val_traces, ladder, policy_cfg, predictor_dims=model_cfg.predictor_dims,
                                behaviors=("teacher",))
     model = ABRNetwork(model_cfg, train_ds.x.shape[2], ladder.n_rungs).to(device)
+    if init_state_dict is not None:
+        # warm start, for DAgger rounds that continue from the previous round's weights
+        model.load_state_dict(init_state_dict)
     opt = torch.optim.Adam(model.parameters(), lr=train_cfg.lr, weight_decay=train_cfg.weight_decay)
     steps_per_epoch = max(1, (len(train_ds) + train_cfg.batch_size - 1) // train_cfg.batch_size)
     sched = _cosine_warmup_scheduler(opt, train_cfg.epochs * steps_per_epoch, train_cfg.lr_warmup_frac)
