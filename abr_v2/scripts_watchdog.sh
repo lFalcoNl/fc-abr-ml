@@ -22,9 +22,7 @@ while true; do
   {
     echo "watchdog $(date '+%F %H:%M:%S')"
     any_alive=0
-    for job in "scripts_train_v4:v4_train" \
-               "retrain_baselines.py pensieve:v4_pensieve" \
-               "retrain_baselines.py comyco:v4_comyco"; do
+    for job in ${WATCH_JOBS:-"scripts_train_v5:v5_train"}; do
       pat=${job%%:*}; log=artifacts/${job##*:}.log
       pid=$(pgrep -f "$pat" | head -1)
       age=$(age_of "$log")
@@ -43,6 +41,6 @@ while true; do
     [ "$any_alive" -eq 0 ] && echo "  all jobs stopped"
   } > "$STATE".tmp 2>&1
   mv "$STATE".tmp "$STATE"
-  pgrep -f "scripts_train_v4|retrain_baselines" >/dev/null || break
+  pgrep -f "${WATCH_PATTERN:-scripts_train_v5}" >/dev/null || break
   sleep 60
 done
