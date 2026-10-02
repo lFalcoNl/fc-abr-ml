@@ -220,8 +220,17 @@ def verify(path):
     # hypothesis. A reader of the shipped file could not have known.
     import re as _re
     _src = open(MD, encoding="utf-8").read()
-    _paras = [x.strip() for x in _src.split("\n\n")
-              if x.strip() and not x.startswith(("|", "!", "#", "<!--", "    "))]
+    # A block is prose unless it is a table row, an image, a heading, a comment, or
+    # an indented plain-text equation stand-in, which REPLACES_PREV deletes on purpose.
+    # Test the RAW block for the indent and the stripped one for the rest: stripping
+    # first hides the indent, and not stripping hides a heading after a blank line.
+    _paras = []
+    for _raw in _src.split("\n\n"):
+        if _raw.lstrip("\n").startswith("    "):
+            continue
+        _y = _raw.strip()
+        if _y and not _y.startswith(("|", "!", "#", "<!--")):
+            _paras.append(_y)
     _lost = [x for x in _paras
              if _re.sub(r"\*\*|\*|`", "", x)[:60].strip() not in text]
     for _x in _lost:
