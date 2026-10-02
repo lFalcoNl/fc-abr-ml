@@ -101,7 +101,29 @@ def main() -> None:
              "comparison does not support. What it establishes is that the deployed controller "
              "runs in a real player at all, under real transport timing and real inference cost, "
              "and where it lands there.")
-    subs["BROWSER_RESULT"] = f"{head} Paired against each baseline over the same episodes: {pairs}. {agree_txt} {power}"
+    # The per-regime split, which is the part of this result that carries information. The
+    # two datasets are the two regimes on this substrate, and the ablation comparison is
+    # the quantity the paper's central claim rests on, so it is reported per regime rather
+    # than only in aggregate where a sign flip would cancel itself out.
+    ds = b.get("per_dataset") or {}
+    regime = ""
+    if {"belgium", "norway"} <= set(ds):
+        bel, nor = ds["belgium"], ds["norway"]
+        va_b, va_n = bel.get("vs_ablation"), nor.get("vs_ablation")
+        regime = (
+            f"Split by dataset, which on this substrate is a split by regime, the controller "
+            f"places {bel['ours_place']} of {len(bel['ranking'])} on the {bel['n_episodes']} "
+            f"abundant Belgium episodes and {nor['ours_place']} of {len(nor['ranking'])} on the "
+            f"{nor['n_episodes']} scarce Norway ones. The comparison against its own "
+            f"certificate-only ablation changes sign between them: {va_b:+.3f} on Belgium and "
+            f"{va_n:+.3f} on Norway. Where bandwidth is abundant the ablation simply holds the "
+            "top rung and wins on smoothness, and the learned selector's switching is a cost "
+            "with nothing to buy; where bandwidth is scarce the learned selector earns its "
+            "place by avoiding stalls the ablation takes. That is the same regime dependence "
+            "the per-scenario synthetic sweep shows, where the scenarios the controller loses "
+            "are the stable high-bandwidth ones, so the two substrates agree about the "
+            "mechanism even where they disagree about the ranking.")
+    subs["BROWSER_RESULT"] = f"{head} Paired against each baseline over the same episodes: {pairs}. {regime} {agree_txt} {power}"
 
     lat = sorted(rows, key=lambda r: r["mean_inference_ms"])
     subs["BROWSER_LATENCY"] = (

@@ -174,8 +174,38 @@ def main() -> None:
                   f"median {rec['median_diff']:+8.3f}  won {wins}/{len(d)}")
     cmps.sort(key=lambda c: -c["mean_diff"])
 
+    # Per-dataset split. The aggregate on a sample that is half abundant Belgium and half
+    # scarce Norway hides the thing worth reporting: whether the learned layer earns its
+    # place depends on the regime, and the two datasets ARE the two regimes here.
+    by_ds: dict[str, dict[str, list[float]]] = {}
+    for e in eps:
+        if e["episode"] not in common:
+            continue
+        ds = "belgium" if "belgium" in e["profile"] else "norway"
+        by_ds.setdefault(ds, {}).setdefault(e["algo"], []).append(e["linear_qoe_mu16"])
+    split = {}
+    for ds, algos in by_ds.items():
+        rank = sorted(algos, key=lambda a: -statistics.fmean(algos[a]))
+        split[ds] = {
+            "n_episodes": len(next(iter(algos.values()))),
+            "means": {a: statistics.fmean(v) for a, v in algos.items()},
+            "ranking": rank,
+            "ours_place": rank.index("fcabr_v22") + 1 if "fcabr_v22" in rank else None,
+        }
+        if "fcabr_v22" in algos and "fcabr_safe" in algos:
+            split[ds]["vs_ablation"] = (statistics.fmean(algos["fcabr_v22"])
+                                        - statistics.fmean(algos["fcabr_safe"]))
+    print("\n  per-dataset, which is per-regime on this substrate")
+    for ds in sorted(split):
+        d = split[ds]
+        print(f"    {ds:>8} ({d['n_episodes']} episodes): we place {d['ours_place']}/{len(d['ranking'])}"
+              f", vs the ablation {d.get('vs_ablation', float('nan')):+.3f}")
+        for a in d["ranking"]:
+            print(f"        {_LABEL[a]:>28} {d['means'][a]:8.3f}")
+
     payload = {
         "substrate": "real_player_replayed_conditions",
+        "per_dataset": split,
         "claim_boundary": (
             "Chromium with HLS.js fetching real encoded segments over real HTTP, driven by "
             "the player's own scheduler, with controller inference latency paid in the "
