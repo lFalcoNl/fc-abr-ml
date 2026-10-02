@@ -12,7 +12,23 @@ LOG=artifacts/v4_chain.log
 say() { echo "[chain $(date +%H:%M:%S)] $*" | tee -a "$LOG"; }
 
 say "waiting for the three trainings"
-while pgrep -f "scripts_train_v4" >/dev/null || pgrep -f "retrain_baselines" >/dev/null; do
+# A job that dies without writing a result must not block this forever. Each loop
+# checks liveness AND whether a stopped job left a result; a stopped job with no
+# result aborts the chain with a message instead of waiting on a corpse.
+while true; do
+  alive=0
+  for job in "scripts_train_v4:v4_train:best_epoch=" \
+             "retrain_baselines.py pensieve:v4_pensieve:SELECTED" \
+             "retrain_baselines.py comyco:v4_comyco:SELECTED"; do
+    pat=${job%%:*}; rest=${job#*:}; name=${rest%%:*}; token=${rest##*:}
+    if pgrep -f "$pat" >/dev/null; then
+      alive=1
+    elif ! grep -q "$token" "artifacts/$name.log" 2>/dev/null; then
+      say "ABORT: $name stopped without a result; see artifacts/$name.log"
+      exit 1
+    fi
+  done
+  [ "$alive" -eq 0 ] && break
   sleep 60
 done
 say "trainings finished"

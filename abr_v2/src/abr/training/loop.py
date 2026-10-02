@@ -223,6 +223,15 @@ def train(
                 best = TrainResult({k: v.detach().clone() for k, v in model.state_dict().items()},
                                    model_cfg, train_ds.x.shape[2], ladder.n_rungs, epoch, vp.val_qoe,
                                    rank_acc, vp.threshold)
+        # Heartbeat. Without this the loop is completely silent for its whole run,
+        # which cannot be told apart from a hang by anything watching it.
+        _msg = (f"[train] epoch {epoch + 1}/{train_cfg.epochs} "
+                f"loss={rec.train_loss:.4f} rank_acc={rank_acc:.3f}")
+        if run_sim and rank_acc >= train_cfg.min_rank_acc_gate:
+            _msg += f" val_qoe={rec.val_qoe_mu16:.3f} veto={rec.val_veto_threshold:.2f}"
+        elif run_sim:
+            _msg += f" (val skipped, rank_acc below gate {train_cfg.min_rank_acc_gate})"
+        print(_msg, flush=True)
         history.append(rec)
 
     if best.best_epoch < 0:  # gate never cleared: fall back to the last epoch's weights + its best veto
