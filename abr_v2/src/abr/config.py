@@ -110,6 +110,13 @@ class PolicyConfig:
     delta: float = 0.20            # LCB miscoverage / stall-risk budget
     horizon: int = 5               # certificate lookahead in segments
     max_up: int = 3                # smoothness up-cap per decision
+    # Online conformal residual window. The bound adapts to a regime change only as
+    # fast as this window turns over, and a session is about 59 segments, so a
+    # 50-sample window barely adapts within one. On a Norway metro recording where
+    # 47 percent of samples fall below the lowest rung, both the learned and the
+    # classical bound over-predicted for 28 consecutive segments. Selected on the
+    # VALIDATION suite like every other decision knob, never on held-out data.
+    resid_window: int = 50
     tau_s: float = 0.0             # soft rebuffer budget (0 = hard stall-freedom)
     stall_veto_threshold: float = 0.22  # per-rung stall-risk that forces a step-down
 

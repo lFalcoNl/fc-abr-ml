@@ -74,7 +74,7 @@ class NeuralPolicy:
         self._ladder = ladder
         self._policy = policy
         self._name = name
-        self._q_resid: deque[float] = deque(maxlen=_RESID_WINDOW)
+        self._q_resid: deque[float] = deque(maxlen=int(getattr(policy, "resid_window", _RESID_WINDOW)))
         self._min_calib = min_calibration(policy.delta)
         self._last_q: float | None = None
         self.last_safe: list[int] = [0]  # the safe set of the most recent decision (for tests/debugging)
