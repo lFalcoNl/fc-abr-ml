@@ -227,9 +227,15 @@ Oslo in 2010 and 2011. The **Belgium 4G/LTE** traces [36] were recorded
 around Ghent on foot, bicycle, bus, tram, train and car in 2015 and 2016. Each
 recording is cut into non-overlapping 240 s windows, and the train/evaluation
 split is by RECORDING, not by window, so no second of a training recording can
-appear in an evaluation episode. The split is a fixed, process-stable shuffle:
-[[N_TRAIN_WINDOWS]] training and [[N_EVAL_WINDOWS]] evaluation windows, drawn
-from [[N_TRAIN_REC]] and [[N_EVAL_REC]] disjoint recordings.
+appear in an evaluation episode. The split is a fixed, process-stable shuffle, and it is
+three-way rather than two-way: 90 training, 16 validation and 43 evaluation
+windows, drawn from 25, 5 and 18 pairwise-disjoint recordings. The validation
+windows are carved from the TRAINING recordings, so the evaluation side is
+untouched by the knob selection of Section 4.2 while validation still contains the
+regime the evaluation contains. That mattered: a synthetic-only validation suite
+never drops below the lowest rung, where the Norway recordings spend 8.3 percent
+of their time, so a knob that exists to handle that regime could not be selected
+on a suite that could not see it.
 
 The two datasets are deliberately different regimes. Norway 3G has a median of
 about 1.0 Mb/s and spends a material fraction of its time below the lowest
@@ -470,43 +476,81 @@ the identical protocol, the same roster, the same scorer and the same paired
 statistics, on the measured Norway and Belgium traces of Section 3.8a, with
 every learned model trained on the same mixture so none is off-distribution.
 
-**Table 8. The roster on [[N_REAL_EPISODES]] real measured episodes
+**Table 8. The roster on 43 real measured episodes
 (mu = 16; identical episodes for every controller).**
 
 | controller | QoE at mu = 16 | QoE at mu = 4.3 | mean Mb/s | total rebuffering s | sessions with a stall | rebuffering |
 |---|---:|---:|---:|---:|---:|---:|
-| [[R_ROW_1]] | | | | | | |
-| [[R_ROW_2]] | | | | | | |
-| [[R_ROW_3]] | | | | | | |
-| [[R_ROW_4]] | | | | | | |
-| [[R_ROW_5]] | | | | | | |
-| [[R_ROW_6]] | | | | | | |
-| [[R_ROW_7]] | | | | | | |
+| Pensieve (trained) | 6.719 | 7.178 | 7.57 | 99.5 | 8 | 0.90% |
+| FC-ABR (proposed) | 6.608 | 7.038 | 7.54 | 93.2 | 8 | 0.80% |
+| EWMA rate | 5.998 | 7.020 | 7.62 | 221.8 | 9 | 1.55% |
+| certificate-only (ablation) | 5.753 | 6.875 | 7.59 | 243.4 | 9 | 1.53% |
+| BOLA | 5.741 | 6.554 | 7.24 | 176.3 | 6 | 1.29% |
+| RobustMPC | 5.680 | 6.532 | 7.09 | 184.9 | 8 | 1.33% |
+| Comyco-style imitation | 0.336 | 6.452 | 9.00 | 1326.0 | 26 | 4.80% |
 
 **Table 9. Paired comparisons on real traces (Wilcoxon, BH-FDR over the family).**
 
 | baseline | mean difference | 95% CI | adjusted p | effect size | episodes won |
 |---|---:|---|---:|---:|---:|
-| [[R_CMP_1]] | | | | | |
-| [[R_CMP_2]] | | | | | |
-| [[R_CMP_3]] | | | | | |
-| [[R_CMP_4]] | | | | | |
-| [[R_CMP_5]] | | | | | |
-| [[R_CMP_6]] | | | | | |
+| EWMA rate | +0.611 | [-0.26, +2.07] | 0.7777 | +0.05 | 19/43 |
+| BOLA | +0.868 | [+0.21, +1.93] | 0.0183 | +0.51 | 31/43 |
+| RobustMPC | +0.929 | [+0.26, +2.03] | 0.0183 | +0.47 | 25/43 |
+| certificate-only (ablation) | +0.855 | [-0.20, +2.74] | 0.7035 | -0.10 | 18/43 |
+| Pensieve (trained) | -0.111 | [-0.90, +0.54] | 0.3206 | +0.22 | 29/43 |
+| Comyco-style imitation | +6.272 | [-1.02, +18.26] | 0.3206 | -0.22 | 15/43 |
 
-[[REAL_RESULT_NARRATIVE]]
+**The honest reading.** On real traces FC-ABR is second on the mean, at 6.608
+against Pensieve's 6.719. That difference of -0.111 is not one the evidence
+supports: the 95 percent interval is [-0.90, +0.54], the adjusted p is 0.32, the
+median paired difference is +0.227, and the controller wins 29 of the 43 episodes
+with a rank-biserial effect of +0.22 in its favour. The defensible statement is a
+tie with the strongest learned baseline, neither a loss nor a win. Against the two
+canonical planners the result is positive and significant: +0.929 over RobustMPC
+and +0.868 over BOLA, both at an adjusted p of 0.018. Against the EWMA rate rule
+the mean difference is +0.611 and is not significant (adjusted p 0.78), and
+against the certificate-only ablation +0.855, also not significant (adjusted p
+0.70). The Comyco-style learner trails by +6.272, which its interval of [-1.02,
++18.26] shows to be an unstable aggregate rather than a clean separation.
 
-**How this differs from the synthetic result, stated plainly.** [[REAL_VS_SYNTH]]
+The mean on this substrate is carried by a single episode, so both statistics are
+given. Split by dataset, the controller leads Pensieve by +0.101 on the 22 Belgium
+episodes and trails it by -0.333 on the 21 Norway episodes, yet it wins 18 of
+those 21 Norway episodes. One Norway window, the second window of the 2010-09-13
+metro recording, scores -11.97 where Pensieve scores +0.27; that paired difference
+of -12.24 is on its own -0.285 of the 43-episode mean. Across the other 20 Norway
+episodes the controller leads by +0.263 and wins 18 of 20. The episode is included
+in every number reported here, and is identified rather than removed.
 
-**The physically unavoidable part.** The clairvoyant reference of Section 4.5,
-computed on these episodes, reaches [[REAL_CEILING]] against the deployed
-controller's [[REAL_OURS]]. On the Norway subset the reference itself rebuffers,
-because the channel spends [[NORWAY_BELOW_FLOOR]] of its time below the lowest
-rung; on the Belgium subset the reference sits at the ladder ceiling, so that
-subset cannot separate controllers at all. Any claim of superiority on this
-substrate must be read against both facts.
+**How this differs from the synthetic result, stated plainly.** On the synthetic substrate the controller is first
+and its margin over every one of the six baselines is significant, the nearest
+being Pensieve at +0.554 with an adjusted p of 0.0003. On the real substrate it is
+tied with Pensieve and significant only against RobustMPC and BOLA. The direction
+of every comparison is preserved across the two substrates; what changes is
+whether the separation survives 43 measured episodes rather than 80 synthetic
+ones, and against the strongest baseline it does not. The synthetic suite contains
+no fade as severe as the metro window, which is the concrete respect in which it
+is the easier substrate. The honest summary is that the synthetic result is the
+stronger claim and the real result is a tie at the top with a measured failure
+mode attached to it.
 
-<!-- EVIDENCE: real-trace standings - abr_v2/artifacts/[[RUN]]/report_both.json;
+**What is a ceiling here, and what is not.** The clairvoyant reference of
+Section 4.5, computed on these episodes, reaches 8.730 against the deployed
+controller's 6.608. The Norway channel spends 8.3 percent of its time below the
+lowest rung, and the single window that dominates the deficit above spends 46.7
+percent of its time there while the adjacent window of the same recording spends
+3.3 percent, so the difficulty is concentrated in a window rather than spread
+through the dataset. It is not a physical floor on rebuffering: the clairvoyant
+reference rebuffers for 0.1 s in total across all 21 Norway episodes and stalls in
+one of them, so a scheduler given the channel in advance avoids nearly all of the
+stalling the causal controllers incur. What the metro window exposes is therefore
+a limit of causal prediction through a sudden deep fade, not a limit of the ladder
+or of the channel, and this paper does not present it as one. On the Belgium
+subset the reference sits near the ladder ceiling at 15.485 against a roster
+spread of 13.2 to 13.6, so that subset cannot separate controllers and no claim
+rests on it.
+
+<!-- EVIDENCE: real-trace standings - abr_v2/artifacts/v6/report_both.json;
      datasets and split - abr_v2/src/abr/data/real_traces.py; leakage check -
      zero recording and zero window overlap, verified per run -->
 
