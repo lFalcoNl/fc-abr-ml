@@ -16,16 +16,18 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
 from dataclasses import replace
 
 import torch
 
 from abr.config import Config
+from abr.data.real_traces import train_suite as real_train_suite
 from abr.data.scenarios import build_suite, build_training_suite
 from abr.training.comyco_il import ComycoTrainConfig, train_comyco
 from abr.training.pensieve_rl import PensieveTrainConfig, train_pensieve
 
-ART = "artifacts/v3_baselines"
+ART = "artifacts/v3_fair"
 SEEDS = (7, 42, 123)
 
 
@@ -34,10 +36,18 @@ def main() -> None:
     cfg = Config()
     os.makedirs(ART, exist_ok=True)
     forbidden = frozenset(cfg.seeds.val) | frozenset(cfg.seeds.eval)
-    train_traces = build_training_suite(cfg.seeds.train, variants=4, duration_s=240,
-                                        forbidden_seeds=forbidden)
+    # The learned baselines must see the SAME training distribution the controller
+    # sees, or the real-trace comparison is rigged: a model trained only on the
+    # synthetic generator is off-distribution on real traces by construction, and
+    # that is a handicap we imposed, not a property of the algorithm.
+    repo = Path(__file__).resolve().parent.parent
+    synth = build_training_suite(cfg.seeds.train, variants=4, duration_s=240,
+                                 forbidden_seeds=forbidden)
+    real = real_train_suite(repo)
+    train_traces = synth + real
     val_traces = build_suite(cfg.seeds.val, duration_s=240)
-    print(f"[{which}] train={len(train_traces)} val={len(val_traces)}", flush=True)
+    print(f"[{which}] train={len(synth)} synthetic + {len(real)} real, "
+          f"val={len(val_traces)}", flush=True)
 
     t0 = time.time()
     best: tuple[dict, dict, int] | None = None
@@ -54,7 +64,8 @@ def main() -> None:
             best = (state, meta, seed)
 
     assert best is not None
-    torch.save({"state_dict": best[0], "meta": best[1]}, f"{ART}/{which}.pt")
+    torch.save({"state_dict": best[0], "n_rungs": cfg.ladder.n_rungs, "meta": best[1]},
+               f"{ART}/{which}.pt")
     with open(f"{ART}/{which}_meta.json", "w", encoding="utf-8") as fh:
         json.dump({"selected_seed": best[2], "seeds_tried": list(SEEDS), **best[1]},
                   fh, indent=2, default=str)
