@@ -35,6 +35,7 @@ import torch
 from abr.config import LadderConfig, PolicyConfig
 from abr.model.network import ABRNetwork
 from abr.policy.base import State
+from abr.policy.lcb import ConformalLCB
 from abr.policy.conformal import conformal_margin, min_calibration
 from abr.policy.safety import certified_safe_set
 
@@ -75,7 +76,10 @@ class NeuralPolicy:
         self._policy = policy
         self._name = name
         self._q_resid: deque[float] = deque(maxlen=int(getattr(policy, "resid_window", _RESID_WINDOW)))
-        self._min_calib = min_calibration(policy.step_delta)
+        self._min_calib = min_calibration(policy.bound_delta)
+        # the policy-owned classical bound (bound_mode "own" / "union")
+        self._own = ConformalLCB(policy.bound_delta)
+        self._own_seen = 0
         self._last_q: float | None = None
         self.last_safe: list[int] = [0]  # the safe set of the most recent decision (for tests/debugging)
 
@@ -89,6 +93,29 @@ class NeuralPolicy:
         self._q_resid.clear()
         self._last_q = None
         self.last_safe = [0]
+        self._own.reset()
+        self._own_seen = 0
+
+    def _own_lcb(self, state: State) -> float:
+        """The classical conformal bound, maintained by the policy from its own history.
+
+        decide() runs exactly once per downloaded segment, in the simulator and in the player,
+        and every call after the first carries one new measured throughput as the last entry
+        of its history. Ingesting exactly that entry feeds this bound what the simulator feeds
+        its own, so in the simulator the two agree; in the browser, which has no such bound,
+        this is the only way to run the same certificate. (The history is a sliding window,
+        so its length cannot be used to count new entries once it saturates.)
+        """
+        hist = state.throughput_history_kbps
+        if hist:
+            self._own.update(hist[-1])
+            self._own_seen += 1
+        v = self._own.lcb()
+        if v > 0.0:
+            return v
+        if state.throughput_kbps > 0.0:
+            return state.throughput_kbps * (1.0 - self._policy.bound_delta)
+        return 0.0
 
     def _classical_lcb(self, state: State) -> float:
         """The classical bound, with the manifest-prior fallback before conformal calibration."""
@@ -112,7 +139,7 @@ class NeuralPolicy:
         self._last_q = q_raw_kbps
         if len(self._q_resid) < self._min_calib:
             return None
-        margin = conformal_margin(list(self._q_resid), self._policy.step_delta)
+        margin = conformal_margin(list(self._q_resid), self._policy.bound_delta)
         if margin is None:
             return None
         return max(0.0, q_raw_kbps - margin)
@@ -123,7 +150,9 @@ class NeuralPolicy:
 
     def decide(self, state: State) -> int:
         """Choose a rung: model argmax within the certified-safe set, with veto, cap, and fallback."""
-        classical = self._safe_set(state, self._classical_lcb(state))
+        mode = getattr(self._policy, "bound_mode", "sim")
+        cls_lcb = self._classical_lcb(state) if mode == "sim" else self._own_lcb(state)
+        classical = self._safe_set(state, cls_lcb)
         top_safe = classical[-1]
         self.last_safe = classical
         try:
@@ -141,12 +170,12 @@ class NeuralPolicy:
                 stall_risk = out.stall_risk.squeeze(0).numpy()
                 predictor = out.predictor.squeeze(0).numpy()
             safe = classical
-            qdim = _quantile_dim(self._model.predictor_dims, self._policy.step_delta)
+            qdim = _quantile_dim(self._model.predictor_dims, self._policy.bound_delta)
             if qdim is not None:
                 q_raw = float(predictor[qdim]) * _QLCB_SCALE
                 learned = self._learned_lcb(q_raw, state.throughput_kbps)
                 if learned is not None:
-                    safe = self._safe_set(state, learned)
+                    safe = self._safe_set(state, max(cls_lcb, learned) if mode == "union" else learned)
             self.last_safe = safe
             chosen = self._argmax_in_set(logits, safe)
             chosen = self._stall_veto(chosen, stall_risk, safe)
