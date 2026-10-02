@@ -30,6 +30,9 @@ import statistics
 import sys
 from pathlib import Path
 
+sys.path.insert(0, "src")
+from abr.eval.stats import bh_fdr, compare  # noqa: E402
+
 _SEG_S = 4.004
 _MU = 16.0
 
@@ -155,6 +158,8 @@ def main() -> None:
     # paired differences against the proposed controller, per episode
     ours = {e["episode"]: e for e in by_algo.get("fcabr_v22", []) if e["episode"] in common}
     cmps = []
+    raw = []
+    medians: dict[str, float] = {}
     if ours:
         print(f"\n  FC-ABR vs each, paired over {len(ours)} episodes (linear QoE at mu = 16)")
         for algo, v in by_algo.items():
@@ -165,13 +170,26 @@ def main() -> None:
                  for k in sorted(ours) if k in other]
             if not d:
                 continue
-            wins = sum(1 for x in d if x > 0)
-            rec = {"baseline": algo, "label": _LABEL[algo], "n": len(d),
-                   "mean_diff": statistics.fmean(d),
-                   "median_diff": statistics.median(d), "wins": wins}
-            cmps.append(rec)
-            print(f"    {_LABEL[algo]:>28} mean {rec['mean_diff']:+8.3f}  "
-                  f"median {rec['median_diff']:+8.3f}  won {wins}/{len(d)}")
+            keys = [k for k in sorted(ours) if k in other]
+            # The SAME paired protocol as the trace-level tables: Wilcoxon signed-rank,
+            # bootstrap CI on the mean difference, rank-biserial effect size, and BH-FDR
+            # over the family below. With 8 episodes the smallest attainable two-sided
+            # Wilcoxon p is 2/256 = 0.0078, so only a near-unanimous sweep can clear it, and
+            # the papers must say that rather than read a 5-of-8 split as a result.
+            c = compare([ours[k]["linear_qoe_mu16"] for k in keys],
+                        [other[k]["linear_qoe_mu16"] for k in keys], algo)
+            raw.append(c)
+            medians[algo] = statistics.median(d)
+    for c in bh_fdr(raw):
+        rec = {"baseline": c.baseline, "label": _LABEL[c.baseline], "n": c.n,
+               "mean_diff": c.mean_diff, "median_diff": medians[c.baseline],
+               "ci_low": c.ci_low, "ci_high": c.ci_high, "wilcoxon_p": c.wilcoxon_p,
+               "p_adjusted": c.p_adjusted, "significant": c.significant,
+               "rank_biserial": c.rank_biserial, "wins": c.wins}
+        cmps.append(rec)
+        print(f"    {rec['label']:>28} mean {rec['mean_diff']:+8.3f}  median {rec['median_diff']:+8.3f}"
+              f"  CI [{rec['ci_low']:+.2f}, {rec['ci_high']:+.2f}]  p_adj {rec['p_adjusted']:.3f}"
+              f"  won {rec['wins']}/{rec['n']}{'  SIGNIFICANT' if rec['significant'] else ''}")
     cmps.sort(key=lambda c: -c["mean_diff"])
 
     # Per-dataset split. The aggregate on a sample that is half abundant Belgium and half
