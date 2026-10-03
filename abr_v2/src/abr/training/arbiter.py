@@ -272,7 +272,10 @@ class ArbiterPolicy:
         else:
             with torch.no_grad():
                 x = torch.from_numpy(arbiter_input(state, props, self._ladder)).unsqueeze(0)
-                k = int(self._net(x).argmax(dim=1).item())
+                nets = self._net if isinstance(self._net, (list, tuple)) else [self._net]
+                # an ensemble averages the members' choice probabilities
+                p = sum(torch.softmax(n(x), dim=1) for n in nets)
+                k = int(p.argmax(dim=1).item())
         self.last_choice = k
         rung = props[k]
         for e in self._experts:
