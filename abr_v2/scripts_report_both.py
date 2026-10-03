@@ -37,7 +37,8 @@ def _ceiling(traces, cfg, mu, sessions_by_controller, beam=32) -> float:
     """
     vals = []
     for t in traces:
-        also = [s[t.name] for s in sessions_by_controller if t.name in s]
+        key = f"{t.name}#{t.seed}"                 # the SAME trace and seed, never a namesake
+        also = [s[key] for s in sessions_by_controller if key in s]
         vals.append(linear_qoe(best_schedule(t, cfg.ladder, cfg.policy, mu, beam,
                                              also=also), mu).qoe)
     return sum(vals) / len(vals) if vals else float("nan")
@@ -64,8 +65,19 @@ def run(art: Path, cfg: Config, traces, label: str, mu: float, mu_s: float) -> d
         print(f"  {c.baseline:14s} {c.mean_diff:+9.3f} {ci:>20s} {c.p_adjusted:9.4f} "
               f"{c.rank_biserial:+7.2f} {c.wins:4d}/{c.n:<3d} "
               f"{'YES' if c.significant else 'no'}")
-    out_sessions = {name: {s.scenario: s for s in sess}
+    # Keyed by scenario AND seed. Keyed by scenario alone, the 8 synthetic seeds of a scenario
+    # collapsed to one arbitrary session, which the ceiling then offered as a candidate on
+    # every seed of that scenario, scored with stalls recorded on a DIFFERENT trace.
+    out_sessions = {name: {f"{s.scenario}#{s.seed}": s for s in sess}
                     for name, sess in rep.sessions.items()}
+    import statistics as _st
+
+    from abr.eval.metrics import linear_qoe as _lq
+    startup = {name: _st.fmean(s.startup_s for s in sess) for name, sess in rep.sessions.items()}
+    per_episode = {name: {f"{s.scenario}#{s.seed}": _lq(s, mu).qoe for s in sess}
+                   for name, sess in rep.sessions.items()}
+    print(f"\n  mean startup wait (s): " + ", ".join(f"{n} {v:.2f}" for n, v in
+                                                  sorted(startup.items(), key=lambda kv: kv[1])))
     return {
         "substrate": label,
         "method": rep.method,
@@ -74,6 +86,8 @@ def run(art: Path, cfg: Config, traces, label: str, mu: float, mu_s: float) -> d
         "summaries": [vars(s) for s in rep.summaries],
         "comparisons_mu16": [vars(c) for c in rep.comparisons_mu16],
         "comparisons_mu4_3": [vars(c) for c in rep.comparisons_mu4_3],
+        "startup_s_mean": startup,
+        "per_episode_qoe_mu16": per_episode,
     }
 
 
