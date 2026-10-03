@@ -158,6 +158,7 @@ export class FcabrV22Policy extends BasePolicy {
         this.session = null;
         this.contract = null;
         this.window = [];
+        this.rows = [];
         this.qResid = [];
         this.lastQ = null;
         this.lastRung = 0;
@@ -173,6 +174,7 @@ export class FcabrV22Policy extends BasePolicy {
     reset() {
         // per-session state only; the loaded graph and contract are static
         this.window = [];
+        this.rows = [];
         this.qResid = [];
         this.lastQ = null;
         this.lastRung = 0;
@@ -242,10 +244,28 @@ export class FcabrV22Policy extends BasePolicy {
         return Math.max(0.0, qRawKbps - resid[k1 - 1]);   // raw quantile: may raise the bound
     }
 
+    /**
+     * Mirrors abr_v2/src/abr/features/pipeline.py::FeatureExtractor exactly. Each row is
+     * computed ONCE, when its tick arrives, from the trailing raw window at that moment, and
+     * the last `window` rows form the sequence. The player used to rebuild every row on each
+     * decision from prefixes of the CURRENT window only, so after the first `window`
+     * segments every row but the newest was computed from a truncated history the model
+     * never saw in training.
+     */
     pushTick(t) {
-        this.window.push(t);
         const w = this.contract ? this.contract.features.window : 10;
+        this.window.push(t);
         while (this.window.length > w) this.window.shift();
+        this.rows.push(normalizedFeatures(this.window, this.contract.features.clip_sigma));
+        while (this.rows.length > w) this.rows.shift();
+    }
+
+    /** The (window x n_features) input: left-padded with the earliest row; zeros when empty. */
+    windowTensor() {
+        const w = this.contract.features.window;
+        if (!this.rows.length) return new Array(w).fill(null).map(() => new Array(N_FEATURES).fill(0));
+        const pad = new Array(w - this.rows.length).fill(this.rows[0]);
+        return pad.concat(this.rows);
     }
 
     argmaxInSet(logits, safe) {
@@ -309,6 +329,7 @@ export class FcabrV22Policy extends BasePolicy {
     async decideIndex(tick, state) {
         const ladder = this.contract.ladder;
         const safety = this.contract.safety;
+        const firstDecision = this.nDecisions === 0;
         // every decision after the first carries one new measured segment throughput
         if (this.own && this.nDecisions > 0 && Number(state.throughput_kbps || 0) > 0) {
             this.own.update(Number(state.throughput_kbps));
@@ -319,17 +340,17 @@ export class FcabrV22Policy extends BasePolicy {
         const topSafe = classicalSet[classicalSet.length - 1];
         this.lastSafe = classicalSet;
         try {
-            this.pushTick(tick);
-            if (!this.session || this.window.length < this.contract.features.window) {
+            // The first decision precedes any download, so there is nothing to ingest: the
+            // simulator decides on an empty window there. Pushing a tick built from the initial
+            // telemetry planted an observation that never happened and kept it for `window`
+            // segments. From the second decision on, the tick is the segment just downloaded.
+            if (!firstDecision) this.pushTick(tick);
+            const coldOk = Boolean(this.contract.safety.cold_start_model);
+            if (!this.session || (!this.rows.length && !coldOk)) {
                 return this.smoothCap(topSafe, this.lastRung, classicalSet, state.playing);
             }
-            const feats = normalizedFeatures(this.window, this.contract.features.clip_sigma);
             const W = this.contract.features.window;
-            // the model consumes the WINDOW of feature vectors: rebuild per-step rows causally
-            const rows = [];
-            for (let i = 0; i < W; i += 1) {
-                rows.push(normalizedFeatures(this.window.slice(0, i + 1), this.contract.features.clip_sigma));
-            }
+            const rows = this.windowTensor();
             const flat = Float32Array.from(rows.flat());
             // eslint-disable-next-line no-undef
             const input = new ort.Tensor("float32", flat, [1, W, N_FEATURES]);
@@ -353,7 +374,6 @@ export class FcabrV22Policy extends BasePolicy {
             chosen = this.stallVeto(chosen, stallRisk, safe);
             chosen = this.smoothCap(chosen, this.lastRung, safe, state.playing);
             this.lastRung = chosen;
-            void feats;
             return chosen;
         } catch (err) {
             console.warn("FC-ABR v2.2 inference failed, falling back to top certified rung:", err);
