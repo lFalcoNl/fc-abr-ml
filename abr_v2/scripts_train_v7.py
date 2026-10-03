@@ -64,7 +64,10 @@ def main() -> None:
     art.mkdir(parents=True, exist_ok=True)
     repo = Path(__file__).resolve().parent.parent
     cfg = Config()
-    src = Path("artifacts/v6")
+    # DAGGER_INIT: the checkpoint directory to start from (v11 starts from v8). DAGGER_SEED:
+    # the fine-tuning seed (v11 is multi-seed). Defaults reproduce the committed v7/v8 runs.
+    src = Path(os.environ.get("DAGGER_INIT", "artifacts/v6"))
+    train_seed = int(os.environ.get("DAGGER_SEED", "123"))
     meta6 = load_meta(src / "model.pt")
     net = load_network(src / "model.pt")
     # COLD_START=1: the model also takes the first decision, and training samples are taken
@@ -91,7 +94,9 @@ def main() -> None:
     val_ds = build_dataset_parallel(val, cfg.ladder, data_pol, cfg.features, tcfg,
                                     behaviors=("teacher",), predictor_dims=cfg.model.predictor_dims,
                                     workers=workers)
-    print(f"[v7] teacher horizon {horizon}, {workers} workers", flush=True)
+    print(f"[v7] teacher horizon {horizon}, {workers} workers, init {src}, seed {train_seed}, "
+          f"real split {os.environ.get('ABR_REAL_SPLIT', 'original')}: {len(real)} train / "
+          f"{len(real_val)} val real windows", flush=True)
     print(f"[v7] base data {len(data)} train / {len(val_ds)} val ({time.time()-t0:.0f}s)", flush=True)
 
     best = {"round": 0, "val_qoe": val_qoe(net, val, cfg, pol),
@@ -112,7 +117,7 @@ def main() -> None:
         # NOT `tcfg`: that name holds the TEACHER config and is read again by the next round's
         # collect_on_policy. Reusing it here passed a TrainConfig to the teacher from round 2
         # on, which crashed the first H=10 run with "'TrainConfig' has no attribute 'horizon'".
-        train_cfg = replace(cfg.train, epochs=epochs, lr=2.5e-4, predictor_coef=0.9, seed=123)
+        train_cfg = replace(cfg.train, epochs=epochs, lr=2.5e-4, predictor_coef=0.9, seed=train_seed)
         res = train([], val, train_cfg, cfg.model, cfg.ladder, cur_pol, mu=cfg.eval.mu_primary,
                     train_ds=data, val_ds=val_ds, init_state_dict=cur_sd)
         cur_sd = res.state_dict
@@ -135,7 +140,8 @@ def main() -> None:
     delta, d_q = best_delta(fnet, val, cfg.ladder, replace(sp, max_up=max_up), cfg.eval.mu_primary)
     rw, rw_q = best_resid_window(fnet, val, cfg.ladder, replace(sp, max_up=max_up, delta=delta),
                                  cfg.eval.mu_primary)
-    meta = {"parent": "v6", "method": "DAgger fine-tune", "teacher_horizon": horizon, "selected_round": best["round"],
+    meta = {"parent": src.name, "method": "DAgger fine-tune", "train_seed": train_seed,
+            "real_split": os.environ.get("ABR_REAL_SPLIT", "original"), "teacher_horizon": horizon, "selected_round": best["round"],
             "rounds": rounds, "epochs_per_round": epochs, "history": history,
             "best_val_qoe": best["val_qoe"], "stall_veto_threshold": best["veto"],
             "max_up": max_up, "max_up_val_qoe": mu_q, "delta": delta, "delta_val_qoe": d_q,
