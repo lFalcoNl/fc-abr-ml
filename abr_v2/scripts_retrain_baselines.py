@@ -23,11 +23,13 @@ import torch
 
 from abr.config import Config
 from abr.data.real_traces import train_suite as real_train_suite
+from abr.data.real_traces import train_val_suites
 from abr.data.scenarios import build_suite, build_training_suite
 from abr.training.comyco_il import ComycoTrainConfig, train_comyco
 from abr.training.pensieve_rl import PensieveTrainConfig, train_pensieve
 
-ART = "artifacts/v4"
+# output directory; v4 kept as the default so the committed run is reproducible
+ART = os.environ.get("BASELINE_ART", "artifacts/v4")
 SEEDS = (7, 42, 123)
 
 
@@ -43,9 +45,16 @@ def main() -> None:
     repo = Path(__file__).resolve().parent.parent
     synth = build_training_suite(cfg.seeds.train, variants=4, duration_s=240,
                                  forbidden_seeds=forbidden)
-    real = real_train_suite(repo)
+    if os.environ.get("BASELINE_CONTROLLER_SPLIT") == "1":
+        # the controller's exact split: train on the 90 real TRAINING windows, select on
+        # synthetic validation plus the 16 real validation windows carved from training
+        # recordings, so neither side selects on data the other cannot see
+        real, real_val = train_val_suites(repo)
+        val_traces = build_suite(cfg.seeds.val, duration_s=240) + real_val
+    else:
+        real = real_train_suite(repo)
+        val_traces = build_suite(cfg.seeds.val, duration_s=240)
     train_traces = synth + real
-    val_traces = build_suite(cfg.seeds.val, duration_s=240)
     print(f"[{which}] train={len(synth)} synthetic + {len(real)} real, "
           f"val={len(val_traces)}", flush=True)
 
