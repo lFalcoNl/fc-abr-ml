@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 
-from abr.config import FeatureConfig, LadderConfig, PolicyConfig
+from abr.config import REAL_TIME_PLAYBACK, VIDEO_MARGIN_S, FeatureConfig, LadderConfig, PolicyConfig
 from abr.data.traces import Trace, TraceSample
 from abr.eval.metrics import Session
 from abr.features.pipeline import FeatureExtractor
@@ -72,7 +72,7 @@ def _download_time_s(trace: Trace, t_start_s: float, size_kbit: float, rtt_s: fl
     remaining = size_kbit
     t = t_start_s + rtt_s
     while remaining > 1e-9:
-        bw = trace.bandwidth_at(t)  # kbps == kbit/s
+        bw = _bandwidth(trace, t)  # kbps == kbit/s
         if bw <= 1e-9:
             t += trace.tick_s
             if t - t_start_s > _MAX_DOWNLOAD_S:
@@ -92,8 +92,20 @@ def _download_time_s(trace: Trace, t_start_s: float, size_kbit: float, rtt_s: fl
     return t - t_start_s
 
 
+def _index(trace: Trace, t_s: float) -> int:
+    """Trace sample at wall time ``t_s``: clamped to the last sample (legacy), or, under
+    real-time playback, continuing from the start once the recording is exhausted."""
+    i = max(0, int(t_s / trace.tick_s))
+    n = len(trace.samples)
+    return i % n if REAL_TIME_PLAYBACK else min(n - 1, i)
+
+
+def _bandwidth(trace: Trace, t_s: float) -> float:
+    return trace.samples[_index(trace, t_s)].bandwidth_kbps
+
+
 def _sample_at(trace: Trace, t_s: float) -> TraceSample:
-    return trace.samples[min(len(trace.samples) - 1, int(t_s / trace.tick_s))]
+    return trace.samples[_index(trace, t_s)]
 
 
 def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) -> StepResult:
@@ -104,6 +116,15 @@ def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) 
     seconds drains ``dl`` seconds of buffer and rebuffers on underflow.
     """
     seg_s = ladder.segment_duration_s
+    wait_s = 0.0
+    if REAL_TIME_PLAYBACK and ps.playing and ps.buffer_s + seg_s > ladder.buffer_cap_s:
+        # a full buffer: the player idles (playback continues, the buffer drains in real time)
+        # until the next segment fits, exactly as Pensieve's released environment sleeps
+        wait_s = ps.buffer_s + seg_s - ladder.buffer_cap_s
+        ps.t_s += wait_s
+        ps.buffer_s -= wait_s
+        ps.time_since_switch_s += wait_s
+        ps.time_since_stall_s += wait_s
     sample = _sample_at(trace, ps.t_s)
     if ladder.real_sizes and rung < len(ladder.real_sizes) and ladder.real_sizes[rung]:
         row = ladder.real_sizes[rung]
@@ -168,7 +189,8 @@ def build_state(ps: PlayerState, sample: TraceSample, window: int, features: F32
 
 def n_segments_for(trace: Trace, ladder: LadderConfig) -> int:
     """Number of segments played over the trace duration."""
-    return max(1, int(trace.duration_s / ladder.segment_duration_s))
+    video_s = trace.duration_s - (VIDEO_MARGIN_S if REAL_TIME_PLAYBACK else 0.0)
+    return max(1, int(max(video_s, ladder.segment_duration_s) / ladder.segment_duration_s))
 
 
 def simulate(

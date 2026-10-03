@@ -319,3 +319,16 @@ def policy_from_meta(base: PolicyConfig, meta: dict) -> PolicyConfig:
 # the default because a default is what every forgotten call site uses. Results through v6
 # were computed startup-blind; set ABR_LEGACY_STARTUP_BLIND=1 to reproduce them exactly.
 STARTUP_PRICED: bool = os.environ.get("ABR_LEGACY_STARTUP_BLIND") != "1"
+
+# Real-time playback. A real player cannot download ahead of a full buffer: when the next
+# segment would overflow the cap it WAITS while the buffer drains, as the Pensieve authors'
+# released environment does. Every result through v11 (and the GPS scores of eb0711a/4be1739)
+# was computed without that wait: wall-clock time advanced only by download time, so a
+# low-bitrate controller "played" a 236 s video in as little as 25 to 64 s of trace and never
+# reached the outages later in the recording. With the wait, a session spans at least its video
+# length of real time, so the video is shortened to leave room for startup and stalls inside a
+# 240 s window (VIDEO_MARGIN_S), and a session that still runs past the end of its trace
+# continues from the trace's start (as Pensieve's environment loops its traces).
+# ABR_LEGACY_NO_WAIT=1 reproduces every earlier result exactly.
+REAL_TIME_PLAYBACK: bool = os.environ.get("ABR_LEGACY_NO_WAIT") != "1"
+VIDEO_MARGIN_S: float = 40.0

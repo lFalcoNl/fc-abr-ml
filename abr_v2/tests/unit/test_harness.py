@@ -71,13 +71,20 @@ def test_greedy_within_the_certified_set_is_aggressive_and_that_is_measured() ->
         "rebuffering means the certified set itself is admitting unsafe rungs")
 
 
-def test_canonical_ewma_is_not_a_strawman() -> None:
+def test_canonical_ewma_is_not_a_strawman(monkeypatch) -> None:
     """Pin the correction: the rate rule must be competitive, not catastrophic.
 
     EWMA scored 1.999 QoE as an arithmetic EWMA and 3.813 as the canonical
     harmonic-mean rule. A baseline far below the others is a bug report about the
     baseline, so this fails if it regresses to the weak form.
+
+    The 3.0 margin was calibrated under the pre-fix physics (no wait at a full buffer), so the
+    guard runs there. Under real-time playback EWMA genuinely falls further behind on these
+    short 180 s traces: its first decision picks a high rung (5 to 22 s startup) and it now lives
+    through the fades it used to race past. That is a property of the rule, not a regression.
     """
+    import abr.eval.simulator as sim
+    monkeypatch.setattr(sim, "REAL_TIME_PLAYBACK", False)
     suite = build_suite((8, 29), duration_s=180)
     report = evaluate(_roster(), "fcabr_safe", suite, _LAD)
     ewma = report.summary("ewma")

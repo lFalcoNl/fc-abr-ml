@@ -31,7 +31,7 @@ from torch import nn
 from abr.config import Config, LadderConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import aggregate_qoe
-from abr.eval.simulator import PlayerState, n_segments_for, player_step
+from abr.eval.simulator import _index, PlayerState, n_segments_for, player_step
 from abr.policy.lcb import ConformalLCB
 from abr.policy.pensieve import PensieveNet, PensieveObs, PensievePolicy
 
@@ -107,7 +107,7 @@ def _learner_rollout(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: 
     labels: list[int] = []
     from abr.eval.simulator import build_state
     for _ in range(n_segments_for(trace, ladder)):
-        sample = trace.samples[min(len(trace.samples) - 1, int(ps.t_s / trace.tick_s))]
+        sample = trace.samples[_index(trace, ps.t_s)]
         state = build_state(ps, sample, 8, None)
         tensors = obs.tensors(state)
         labels.append(expert_action(ps, trace, ladder, cfg, first_segment=not ps.tp_history))

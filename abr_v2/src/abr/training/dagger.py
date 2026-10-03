@@ -27,7 +27,7 @@ import numpy as np
 
 from abr.config import FeatureConfig, LadderConfig, PolicyConfig
 from abr.data.traces import Trace
-from abr.eval.simulator import PlayerState, build_state, n_segments_for, player_step
+from abr.eval.simulator import _index, PlayerState, build_state, n_segments_for, player_step
 from abr.features.pipeline import FeatureExtractor
 from abr.policy.lcb import ConformalLCB
 from abr.training.dataset import Dataset, _emit_rawtick, _predictor_target
@@ -76,7 +76,7 @@ def _rollout(job: _Job) -> tuple[list, list, list, list, list, float]:
     xs, yr, ys, yp, ms = [], [], [], [], []
     for _ in range(n_segments_for(t, job.ladder)):
         label = label_decision(ps, t, job.ladder, job.policy, job.tcfg)
-        idx = min(len(t.samples) - 1, int(ps.t_s / t.tick_s))
+        idx = _index(t, ps.t_s)
         state = build_state(ps, t.samples[idx], job.feat.window, fx.window_tensor())
         act = learner.decide(state)
         if fx.ready or job.policy.cold_start_model:
