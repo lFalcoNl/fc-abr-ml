@@ -1,0 +1,54 @@
+{
+  "parent": "v6",
+  "method": "DAgger fine-tune",
+  "teacher_horizon": 15,
+  "selected_round": 1,
+  "rounds": 4,
+  "epochs_per_round": 10,
+  "history": [
+    {
+      "round": 0,
+      "val_qoe": 2.6711196334143863,
+      "dataset": 29000
+    },
+    {
+      "round": 1,
+      "val_qoe": 2.9832663036972695,
+      "dataset": 43500,
+      "veto": 0.95,
+      "best_epoch": 3
+    },
+    {
+      "round": 2,
+      "val_qoe": 2.921167467900673,
+      "dataset": 58000,
+      "veto": 0.95,
+      "best_epoch": 0
+    },
+    {
+      "round": 3,
+      "val_qoe": 2.7770635300864694,
+      "dataset": 72500,
+      "veto": 0.95,
+      "best_epoch": 0
+    },
+    {
+      "round": 4,
+      "val_qoe": 2.8074261379016217,
+      "dataset": 87000,
+      "veto": 0.95,
+      "best_epoch": 0
+    }
+  ],
+  "best_val_qoe": 2.9832663036972695,
+  "stall_veto_threshold": 0.95,
+  "max_up": 3,
+  "max_up_val_qoe": 2.9832663036972695,
+  "delta": 0.25,
+  "delta_val_qoe": 3.158750077679699,
+  "resid_window": 20,
+  "resid_window_val_qoe": 3.1747205772890448,
+  "bound_mode": "own",
+  "predictor_coef": 0.9,
+  "quantile_target": "horizon_minimum"
+}
