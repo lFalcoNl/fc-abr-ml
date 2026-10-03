@@ -102,7 +102,7 @@ def main() -> None:
     best = {"round": 0, "val_qoe": val_qoe(net, val, cfg, pol),
             "state_dict": {k: v.clone() for k, v in net.state_dict().items()},
             "veto": pol.stall_veto_threshold}
-    print(f"[v7] round 0 (v6 as is) val_qoe={best['val_qoe']:.3f}", flush=True)
+    print(f"[v7] round 0 ({src.name} as is) val_qoe={best['val_qoe']:.3f}", flush=True)
     history = [{"round": 0, "val_qoe": best["val_qoe"], "dataset": len(data)}]
     cur_sd = best["state_dict"]
     cur_pol = pol
