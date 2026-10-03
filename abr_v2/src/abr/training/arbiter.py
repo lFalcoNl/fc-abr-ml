@@ -38,7 +38,13 @@ from abr.policy.base import State
 from abr.policy.lcb import ConformalLCB
 from abr.policy.pensieve import PensievePolicy
 
-EXPERT_NAMES: tuple[str, ...] = ("bola", "robustmpc", "ewma", "pensieve_v11", "fcabr_v11")
+import os as _os
+
+# Which competitors the switch chooses among (ARBITER_EXPERTS, comma-separated). Learned experts:
+# *_v11 = trained in the OLD physics; pensieve_v12 = retrained in the fixed physics (v12 step 2);
+# fcabr_v12 = our controller's DAgger recipe retrained in the fixed physics.
+EXPERT_NAMES: tuple[str, ...] = tuple(_os.environ.get(
+    "ARBITER_EXPERTS", "bola,robustmpc,ewma,pensieve_v11,fcabr_v11").split(","))
 
 
 def build_experts(cfg: Config, art: Path = Path("artifacts"),
@@ -49,8 +55,14 @@ def build_experts(cfg: Config, art: Path = Path("artifacts"),
     r = _roster(cfg, art / "v11" / "seed7" / "model.pt")
     pool = {"bola": r["bola"], "robustmpc": r["robustmpc"], "ewma": r["ewma"],
             "fcabr_v11": r["fcabr_full"], "fcabr_safe": r["fcabr_safe"]}
-    net, _ = load_pensieve(str(art / "v11_baselines" / "pensieve_s123.pt"))
-    pool["pensieve_v11"] = PensievePolicy(net, cfg.ladder, name="pensieve_v11")
+    if "pensieve_v11" in names:
+        net, _ = load_pensieve(str(art / "v11_baselines" / "pensieve_s123.pt"))
+        pool["pensieve_v11"] = PensievePolicy(net, cfg.ladder, name="pensieve_v11")
+    if "pensieve_v12" in names:
+        net, _ = load_pensieve(str(art / "v12_baselines" / "pensieve.pt"))
+        pool["pensieve_v12"] = PensievePolicy(net, cfg.ladder, name="pensieve_v12")
+    if "fcabr_v12" in names:
+        pool["fcabr_v12"] = _roster(cfg, art / "v12_dagger" / "seed7" / "model.pt")["fcabr_full"]
     return [pool[n] for n in names]
 
 
@@ -159,6 +171,29 @@ def branch_values(ro: Rollout, proposals: list[int], horizon: int, mu: float,
 # ------------------------------------------------------------------------------- the arbiter
 
 
+_FC: dict = {}
+
+
+def _forecast_features(state: State, ladder: LadderConfig) -> np.ndarray:
+    """Optional (ARBITER_FC=<forecast dir>): the trained forecaster's log quantiles of the
+    horizon's effective throughput (relative to the last goodput) and its collapse hazards.
+    Both were trained on TRAIN traces only (scripts_train_forecast_v12.py)."""
+    d = _os.environ.get("ARBITER_FC")
+    if not d:
+        return np.zeros(0, dtype=np.float32)
+    if "fc" not in _FC:
+        from abr.training import forecast as F
+        _FC["F"] = F
+        _FC["fc"] = F.Forecaster.load(str(Path(d) / "forecaster.pt"))
+        _FC["hz"] = [F.Hazard.load(str(Path(d) / f"hazard_{f}.pt")) for f in (0.35, 0.5)]
+    F = _FC["F"]
+    x = F.features(state, ladder.bitrates_kbps)[None, :]
+    q = np.log(_FC["fc"].quantiles_kbps(x)[0] / 1000.0)
+    last = np.log(max(state.throughput_kbps, 1.0) / 1000.0)
+    hz = [float(h.prob(x)[0]) for h in _FC["hz"]]
+    return np.concatenate([q, q - last, hz]).astype(np.float32)
+
+
 def arbiter_input(state: State, proposals: Sequence[int], ladder: LadderConfig) -> np.ndarray:
     """Causal input vector: feature window (flattened), buffer, playing flag, each proposal
     (absolute and relative to the last played rung, in rung units / n_rungs)."""
@@ -170,7 +205,7 @@ def arbiter_input(state: State, proposals: Sequence[int], ladder: LadderConfig) 
         [state.buffer_s / ladder.buffer_cap_s, 1.0 if state.playing else 0.0,
          state.last_rung / (n - 1)],
         props / (n - 1), (props - state.last_rung) / (n - 1)]).astype(np.float32)
-    return np.concatenate([fw.astype(np.float32), extra])
+    return np.concatenate([fw.astype(np.float32), extra, _forecast_features(state, ladder)])
 
 
 class ArbiterNet(nn.Module):
