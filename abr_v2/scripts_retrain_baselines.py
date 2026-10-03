@@ -23,7 +23,7 @@ import torch
 
 from abr.config import Config
 from abr.data.real_traces import train_suite as real_train_suite
-from abr.data.real_traces import train_val_suites
+from abr.data.real_traces import selected_train_val_suites as train_val_suites
 from abr.data.scenarios import build_suite, build_training_suite
 from abr.training.comyco_il import ComycoTrainConfig, train_comyco
 from abr.training.pensieve_rl import PensieveTrainConfig, train_pensieve
@@ -52,6 +52,9 @@ def main() -> None:
         real, real_val = train_val_suites(repo)
         val_traces = build_suite(cfg.seeds.val, duration_s=240) + real_val
     else:
+        if os.environ.get("ABR_REAL_SPLIT", "original") != "original":
+            raise SystemExit("ABR_REAL_SPLIT=expanded requires BASELINE_CONTROLLER_SPLIT=1, "
+                             "so the baselines train on exactly the controller's split")
         real = real_train_suite(repo)
         val_traces = build_suite(cfg.seeds.val, duration_s=240)
     train_traces = synth + real

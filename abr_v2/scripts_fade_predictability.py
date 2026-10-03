@@ -41,9 +41,19 @@ def long_memory(tps: list[float], rungs: list[int], floor: float) -> list[float]
             float(np.percentile(arr, 10) / med), float(1.0 - arr[-1] / med), down / 5.0]
 
 
-def collect(K: int):
+def collect(K: int, suite=None, label: str = "min"):
+    """``suite`` defaults to the original train+val windows; pass a list to analyse others.
+
+    ``label`` "min" (the v10 study): any SECOND in the next K segments below the floor.
+    "block": the mean goodput of some SEGMENT-length block in the next K segments below it,
+    i.e. a dip long enough that no rung could be fetched in real time; one-second blips do
+    not count.
+    """
     cfg = Config(); repo = Path(".").resolve().parent
-    tr, va = train_val_suites(repo)
+    if suite is None:
+        tr, va = train_val_suites(repo)
+    else:
+        tr, va = list(suite), []
     pol = _roster(cfg, Path("artifacts/v8/model.pt"))["fcabr_full"]
     floor = float(min(cfg.ladder.bitrates_kbps))
     X, y, g = [], [], []
@@ -59,7 +69,12 @@ def collect(K: int):
                 fut = [s.bandwidth_kbps for s in t.samples[idx: idx + K * seg_ticks]]
                 if len(fut) >= K * seg_ticks:
                     X.append(list(fx.current_row()) + long_memory(tps, rungs, floor))
-                    y.append(1.0 if min(fut) < floor else 0.0); g.append(rec)
+                    if label == "block":
+                        blocks = [sum(fut[j:j + seg_ticks]) / seg_ticks for j in range(0, len(fut), seg_ticks)]
+                        y.append(1.0 if min(blocks) < floor else 0.0)
+                    else:
+                        y.append(1.0 if min(fut) < floor else 0.0)
+                    g.append(rec)
             act = pol.decide(state)
             step = player_step(ps, t, cfg.ladder, act)
             tps.append(step.measured_tp_kbps); rungs.append(act)
