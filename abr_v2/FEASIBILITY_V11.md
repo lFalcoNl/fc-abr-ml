@@ -25,9 +25,9 @@ metro window costs about 0.49 of the mean.
 (A segment collapse is a 4 s block below 200 kb/s right after two blocks at or above 2 Mb/s:
 a healthy link dying within one segment, the event that cost us the stall gap.)
 
-* **Deep fade and below-lowest-rung time.** New Norway adds 1.6 h of 4 s blocks below the lowest
-  rung (2.6× the original training data), including 14 more logs of the very metro route
-  whose tunnel produces our worst held-out window.
+* **Deep fade and below-lowest-rung time.** New Norway training adds 1.5 h of 4 s blocks below the lowest
+  rung (the original training data had 1.25 h), and 14 more logs (train and val) of the very
+  metro route whose tunnel produces our worst held-out window.
 * **High-rate collapse.** The new data adds very little of it: about 3 segment collapses from 5G
   and none from Norway, against about 1 before. The 5G per-second record is dense with one-
   and two-second dips to zero (88% of its below-rung runs last 2 s or less). Averaged over a
@@ -54,7 +54,7 @@ Brackets: 95% CI, bootstrap clustered by recording.
    scores 0.56 to 0.61, below the throughput level alone (0.71 to 0.73).
 2. **More data cures overfitting; it does not reveal a precursor at per-second scale.** Adding the
    Norway logs brings the full feature set UP TO the level-alone score (0.728 = 0.728), never
-   above it. On all decisions every pool ends at the level-alone AUC. Throughput-only
+   above it. On all decisions the best pool only matches the level-alone AUC. Throughput-only
    recordings carry no warning beyond "the link is already low".
 3. **Mixing 5G naively is harmful at per-second scale** (0.46 to 0.60). Its sub-segment blips are a
    different event with a 37% to 53% base rate, and they swamp the label. Any v11 must train
