@@ -142,11 +142,17 @@ def cmd_export(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     return info
 
 
+BOLA_TARGET_S = 11.0
+
+
 def _roster(cfg: Config, model_path: Path | None) -> dict[str, Any]:
     lad, pol = cfg.ladder, cfg.policy
     roster: dict[str, Any] = {
         "ewma": EWMAPolicy(lad),
-        "bola": BOLAPolicy(lad),
+        # Buffer target selected on VALIDATION under real-time playback (11 s, from 6 to 15 s
+        # tried; evidence/v12/val_bola_target.json). The old full-capacity target was never met
+        # once the player waits at a full buffer, so BOLA never played its top rung.
+        "bola": BOLAPolicy(lad, buffer_target_s=BOLA_TARGET_S),
         # Yin et al. set the rebuffer weight to R_max; the teacher and the model selection
         # use the same mu_primary, so every controller is configured for the same objective.
         "robustmpc": RobustMPCPolicy(lad, horizon=pol.horizon, mu=cfg.eval.mu_primary),

@@ -95,15 +95,22 @@ class BOLAPolicy:
     target, which is exactly when a wrong choice cannot be absorbed.
     """
 
-    def __init__(self, ladder: LadderConfig, safety: float = 0.9, tp_window: int = 5) -> None:
-        """Derive the Lyapunov parameters from the ladder's own buffer capacity."""
+    def __init__(self, ladder: LadderConfig, safety: float = 0.9, tp_window: int = 5,
+                 buffer_target_s: float | None = None) -> None:
+        """Derive the Lyapunov parameters from a buffer target (default: the full capacity).
+
+        The target is the buffer level at which BOLA reaches its top rung. The full capacity
+        was right for the old simulator, whose buffer sat pinned at the cap; under real-time
+        playback a decision sees at most the cap minus the last download, so the target is a
+        validation-selected setting (scripts_val_bola_target.py)."""
         self._ladder = ladder
         self._safety = safety
         self._tp_window = tp_window
         seg = ladder.segment_duration_s
         self._sizes = [br * seg for br in ladder.bitrates_kbps]          # kbit per segment
         self._util = [math.log(sz / self._sizes[0]) + 1.0 for sz in self._sizes]
-        n_target = ladder.buffer_cap_s / seg                              # capacity in segments
+        target = ladder.buffer_cap_s if buffer_target_s is None else float(buffer_target_s)
+        n_target = target / seg                                           # target in segments
         u_max = self._util[-1]
         # the paper's two boundary conditions, in the dash.js algebraic form
         self._gp = (u_max - 1.0) / max(1e-6, n_target - 1.0)
