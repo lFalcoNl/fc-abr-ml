@@ -42,3 +42,26 @@ validation QoE. EWMA, BOLA, RobustMPC and the model-free FC-ABR ablation have no
 5. Papers are updated only if the answer to 4 is yes and v11 is adopted, followed by the integrity
    audit. A v12 is started only if the v11 results show identifiable headroom, with its own rule
    committed first.
+
+## Amendment 1 (2026-10-03 11:50, before any v11 or baseline result is scored on held-out)
+Pensieve's first retrain on this split was UNDER-CONVERGED, not unstable. The process ran
+without a restart (seed 7 completed 20,000 updates, then seed 42 started from 0), and entropy
+never collapsed. Under the canonical anneal (entropy weight 0.5 to 0.05 over the run) the policy
+stays near-uniform (entropy about 2.07 of a maximum ln 8 = 2.08) for about 13,000 updates, which
+explains the wild early validation swings (-96 to -0.3): a near-random rung choice stalls
+heavily. It only learns in the last third, and seed 7's validation QoE was still climbing at
+its final update (1.008 at 18,750, then 1.454, 1.751, 1.954, 1.877, 2.082 at 20,000; best =
+last). The same budget had plateaued on the original, smaller split (best at 18,000 for two of
+three seeds). A baseline stopped mid-climb is a strawman, so that run is discarded (log kept as
+artifacts/v11_baselines/pensieve_run1_underconverged.log) and replaced by:
+* the canonical schedule unchanged (20,000 annealed updates, lr 3e-4, entropy 0.5 to 0.05), then
+  20,000 more updates at the floor weight 0.05 (`PensieveTrainConfig.tail_updates`), best
+  checkpoint by validation over the whole run, seeds 7, 42 and 123 in parallel;
+* a recorded plateau check per seed (no validation gain above 0.05 in the last 15% of the run
+  over the best of the first 85%). If the SELECTED seed has not plateaued, it is extended
+  further before anything is scored. Pensieve is never compared while still climbing.
+Comyco was checked by the same bar: every seed plateaus by about round 10 of 20 (seed 7 near
+-3.9, seed 42 near -3.2, seed 123 near -3.8), so it is converged to its protocol. Its selected
+checkpoint (-0.534) is one early validation spike, which is what best-on-validation selection
+does and is reported as such. Comyco is not the strongest baseline in any committed result.
+The v11 controller is NOT given any extra budget by this amendment.

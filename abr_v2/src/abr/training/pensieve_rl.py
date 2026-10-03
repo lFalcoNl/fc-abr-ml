@@ -44,6 +44,11 @@ class PensieveTrainConfig:
     price_startup: bool = STARTUP_PRICED
     eval_every: int = 250
     grad_clip: float = 5.0
+    # Updates AFTER the annealing schedule, at the floor weight entropy_end. The anneal lets the
+    # policy leave near-uniform only in its last third, so on a harder training set it can end
+    # still climbing (v11: best validation at the very last update). The tail trains it on to a
+    # plateau without changing the canonical schedule; 0 reproduces every earlier model.
+    tail_updates: int = 0
 
 
 def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: PensieveTrainConfig,
@@ -103,8 +108,10 @@ def train_pensieve(
     best_val = float("-inf")
     best_state = {k: v.detach().clone() for k, v in net.state_dict().items()}
     best_update = -1
-    for update in range(cfg.updates):
-        frac = update / max(1, cfg.updates - 1)
+    history: list[tuple[int, float, float]] = []
+    total = cfg.updates + cfg.tail_updates
+    for update in range(total):
+        frac = min(1.0, update / max(1, cfg.updates - 1))
         entropy_coef = cfg.entropy_start + (cfg.entropy_end - cfg.entropy_start) * frac
         batch_obs: list[tuple[torch.Tensor, ...]] = []
         batch_act: list[int] = []
@@ -142,16 +149,19 @@ def train_pensieve(
         nn.utils.clip_grad_norm_(net.parameters(), cfg.grad_clip)
         opt.step()
 
-        if (update + 1) % cfg.eval_every == 0 or update == cfg.updates - 1:
+        if (update + 1) % cfg.eval_every == 0 or update == total - 1:
             vq = _greedy_val_qoe(net, val_traces, ladder, cfg.mu)
-            print(f"[pensieve seed{seed}] update {update + 1}/{cfg.updates} "
+            history.append((update + 1, float(entropy), vq))
+            print(f"[pensieve seed{seed}] update {update + 1}/{total} "
                   f"entropy={float(entropy):.3f} val_qoe={vq:.3f}", flush=True)
             if vq > best_val:
                 best_val = vq
                 best_state = {k: v.detach().clone() for k, v in net.state_dict().items()}
                 best_update = update + 1
 
-    meta = {"seed": float(seed), "best_val_qoe": best_val, "best_update": float(best_update)}
+    meta = {"seed": float(seed), "best_val_qoe": best_val, "best_update": float(best_update),
+            "updates": cfg.updates, "tail_updates": cfg.tail_updates,
+            "history": [list(h) for h in history]}
     return best_state, meta
 
 
