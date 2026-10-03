@@ -127,7 +127,7 @@ def _rollout_trace(
     masks: list[F32] = []
     for _ in range(n_segments_for(trace, ladder)):
         label = label_decision(ps, trace, ladder, policy, tcfg)
-        if extractor.ready:
+        if extractor.ready or getattr(policy, "cold_start_model", False):
             xs.append(extractor.window_tensor())
             y_rung.append(label.teacher_rung)
             y_stall.append(np.asarray(label.per_rung_stall, dtype=np.float32))

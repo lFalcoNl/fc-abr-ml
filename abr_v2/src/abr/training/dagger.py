@@ -77,10 +77,9 @@ def _rollout(job: _Job) -> tuple[list, list, list, list, list, float]:
     for _ in range(n_segments_for(t, job.ladder)):
         label = label_decision(ps, t, job.ladder, job.policy, job.tcfg)
         idx = min(len(t.samples) - 1, int(ps.t_s / t.tick_s))
-        state = build_state(ps, t.samples[idx], job.feat.window,
-                            fx.window_tensor() if fx.ready else None)
+        state = build_state(ps, t.samples[idx], job.feat.window, fx.window_tensor())
         act = learner.decide(state)
-        if fx.ready:
+        if fx.ready or job.policy.cold_start_model:
             xs.append(fx.window_tensor())
             yr.append(label.teacher_rung)
             ys.append(np.asarray(label.per_rung_stall, dtype=np.float32))

@@ -12,7 +12,7 @@ from abr.policy.neural import NeuralPolicy
 
 def test_every_selected_knob_is_applied() -> None:
     meta = {"stall_veto_threshold": 0.4, "max_up": 2, "delta": 0.3, "resid_window": 20,
-            "bound_mode": "own", "horizon_budget": True}
+            "bound_mode": "own", "horizon_budget": True, "cold_start_model": True}
     assert {k for k, _ in SELECTED_KNOBS} == set(meta), "a selected knob has no reader"
     p = policy_from_meta(PolicyConfig(), meta)
     for k, v in meta.items():
@@ -43,3 +43,35 @@ def test_own_bound_reproduces_the_simulator() -> None:
         b = simulate(NeuralPolicy(None, cfg.ladder, replace(cfg.policy, bound_mode="own"), "b"),
                      t, cfg.ladder, SimConfig(policy=cfg.policy))
         assert a.rungs == b.rungs
+
+
+def test_cold_start_model_decides_the_first_segment() -> None:
+    """Knob off: the first decision is the certified fallback. On: it is the model's."""
+    import numpy as np
+    import torch
+
+    from abr.eval.simulator import PlayerState, build_state
+    from abr.model.network import ABRNetwork
+    from abr.policy.lcb import ConformalLCB
+
+    cfg = Config()
+    net = ABRNetwork(cfg.model, 34, cfg.ladder.n_rungs)
+    real_forward = net.forward
+
+    def prefers_lowest(x):                      # stub: actor strongly prefers rung 0
+        out = real_forward(x)
+        logits = torch.full_like(out.actor_logits, -10.0)
+        logits[..., 0] = 10.0
+        return out._replace(actor_logits=logits, stall_risk=torch.zeros_like(out.stall_risk))
+    net.forward = prefers_lowest
+
+    t = synth_trace("fiber", 5)
+    ps = PlayerState(lcb=ConformalLCB(cfg.policy.step_delta))
+    first = build_state(ps, t.samples[0], cfg.features.window,
+                        np.zeros((cfg.features.window, 34), dtype=np.float32))
+    off = NeuralPolicy(net, cfg.ladder, cfg.policy, "off")
+    on = NeuralPolicy(net, cfg.ladder, replace(cfg.policy, cold_start_model=True), "on")
+    fallback = off.decide(first)
+    assert fallback == off.last_safe[-1], "knob off must take the top certified rung"
+    assert on.decide(first) == on.last_safe[0], "knob on must follow the model"
+    assert fallback > 0, "the test needs a link where the two differ"
