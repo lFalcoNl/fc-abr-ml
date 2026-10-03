@@ -9,6 +9,7 @@ loadable from YAML so a run's exact configuration can be snapshotted as one arti
 from __future__ import annotations
 
 import dataclasses
+import os
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -302,3 +303,11 @@ def policy_from_meta(base: PolicyConfig, meta: dict) -> PolicyConfig:
     """The deployed policy: base config overridden by every knob the checkpoint selected."""
     kw = {k: cast(meta[k]) for k, cast in SELECTED_KNOBS if meta.get(k) is not None}
     return replace(base, **kw)
+
+
+# Whether the startup wait is priced like a stall, everywhere: the scorer, the imitation
+# teacher, Pensieve's RL reward and the Comyco expert. It is the published form of the linear
+# QoE, matching the Pensieve authors' released environment (empty initial buffer), and it is
+# the default because a default is what every forgotten call site uses. Results through v6
+# were computed startup-blind; set ABR_LEGACY_STARTUP_BLIND=1 to reproduce them exactly.
+STARTUP_PRICED: bool = os.environ.get("ABR_LEGACY_STARTUP_BLIND") != "1"

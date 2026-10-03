@@ -20,6 +20,8 @@ is faithful to that structure while sharing this project's simulator physics:
 
 from __future__ import annotations
 
+from abr.config import STARTUP_PRICED
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -46,17 +48,22 @@ class ComycoTrainConfig:
     horizon: int = 5
     mu: float = 16.0
     epsilon: float = 0.15           # exploration in learner rollouts (decays per round)
+    # Price the startup wait like a stall, as the published QoE and Pensieve's released
+    # environment do (empty initial buffer). False reproduces every model through v6.
+    price_startup: bool = STARTUP_PRICED
     grad_clip: float = 5.0
 
 
 def _myopic_best_unconstrained(ps: PlayerState, trace: Trace, ladder: LadderConfig,
-                               prev_mbps: float, mu: float) -> int:
+                               prev_mbps: float, mu: float, price_startup: bool = False) -> int:
     best_r, best_v = 0, float("-inf")
     for r in range(ladder.n_rungs):
         b = ps.clone()
+        was_playing = b.playing
         step = player_step(b, trace, ladder, r)
         q = ladder.bitrates_kbps[r] / 1000.0
-        v = q - mu * step.rebuffer_s - abs(q - prev_mbps)
+        wait = step.rebuffer_s + (step.download_time_s if price_startup and not was_playing else 0.0)
+        v = q - mu * wait - abs(q - prev_mbps)
         if v > best_v:
             best_v, best_r = v, r
     return best_r
@@ -72,15 +79,18 @@ def expert_action(ps: PlayerState, trace: Trace, ladder: LadderConfig, cfg: Comy
         total_q = total_smooth = total_stall = 0.0
         rung = r
         for h in range(cfg.horizon):
+            was_playing = branch.playing
             step = player_step(branch, trace, ladder, rung)
             q = ladder.bitrates_kbps[rung] / 1000.0
             total_q += q
             if not (h == 0 and first_segment):
                 total_smooth += abs(q - prev)
-            total_stall += step.rebuffer_s
+            total_stall += step.rebuffer_s + (step.download_time_s
+                                              if cfg.price_startup and not was_playing else 0.0)
             prev = q
             if h + 1 < cfg.horizon:
-                rung = _myopic_best_unconstrained(branch, trace, ladder, prev, cfg.mu)
+                rung = _myopic_best_unconstrained(branch, trace, ladder, prev, cfg.mu,
+                                                  cfg.price_startup)
         v = (total_q - total_smooth) / cfg.horizon - cfg.mu * total_stall / cfg.horizon
         if v > best_v:
             best_v, best_r = v, r

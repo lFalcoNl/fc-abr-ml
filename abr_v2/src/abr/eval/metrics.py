@@ -29,6 +29,12 @@ class Session:
     ladder: LadderConfig
     scenario: str = ""
     seed: int = 0
+    # Seconds from the first request to the start of playback: the startup fill. Recorded
+    # separately because nothing is playing during it, so it is not a stall in the player's
+    # own accounting, yet the viewer is waiting. Pensieve's released environment starts with
+    # an EMPTY buffer and charges that wait as rebuffering from the first chunk; leaving it
+    # unpriced let a controller blast the startup at the top rung for free.
+    startup_s: float = 0.0
 
     def __post_init__(self) -> None:
         if len(self.rungs) != len(self.rebuffer_s):
@@ -57,8 +63,16 @@ def _bitrates_mbps(session: Session) -> list[float]:
     return [session.ladder.mbps(r) for r in session.rungs]
 
 
-def linear_qoe(session: Session, mu: float) -> QoEBreakdown:
-    """Committed linear QoE at rebuffer weight ``mu`` (Mb/s per rebuffer second), with absolute parts."""
+def linear_qoe(session: Session, mu: float, startup_mu: float | None = None) -> QoEBreakdown:
+    """Linear QoE at rebuffer weight ``mu`` (Mb/s per rebuffer second), with absolute parts.
+
+    ``startup_mu`` prices the startup wait. By default it equals ``mu`` (the published form,
+    matching Pensieve's released environment, where the startup wait is rebuffering) unless
+    ABR_LEGACY_STARTUP_BLIND=1, which reproduces the startup-blind scores through v6.
+    """
+    if startup_mu is None:
+        from abr.config import STARTUP_PRICED
+        startup_mu = mu if STARTUP_PRICED else 0.0
     n = session.n_segments
     if n == 0:
         return QoEBreakdown(0.0, 0.0, 0.0, 0.0, 0, 0, 0.0, mu)
@@ -66,7 +80,7 @@ def linear_qoe(session: Session, mu: float) -> QoEBreakdown:
     mean_q = sum(q) / n
     total_rebuf = sum(session.rebuffer_s)
     smoothness = sum(abs(q[i] - q[i - 1]) for i in range(1, n)) / n
-    qoe = mean_q - mu * total_rebuf / n - smoothness
+    qoe = mean_q - (mu * total_rebuf + startup_mu * session.startup_s) / n - smoothness
     stall_events = sum(1 for x in session.rebuffer_s if x > 1e-6)
     switches = sum(1 for i in range(1, n) if session.rungs[i] != session.rungs[i - 1])
     return QoEBreakdown(
@@ -94,3 +108,14 @@ def aggregate_qoe(sessions: Sequence[Session], mu: float) -> float:
     if not sessions:
         return 0.0
     return sum(linear_qoe(s, mu).qoe for s in sessions) / len(sessions)
+
+
+def faithful_qoe(session: Session, mu: float) -> QoEBreakdown:
+    """The published linear QoE: the startup wait priced at the same weight as any stall.
+
+    This is the form the Pensieve authors' released environment computes (empty initial
+    buffer, so the first chunk's download is rebuffering) and the target every result from
+    v7 on is measured against. Verified independently by verify_qoe.py, which imports nothing
+    from this project.
+    """
+    return linear_qoe(session, mu, startup_mu=mu)

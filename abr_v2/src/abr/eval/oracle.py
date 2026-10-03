@@ -28,12 +28,17 @@ def oracle_session(
     ps = PlayerState(lcb=ConformalLCB(policy.step_delta))
     rungs: list[int] = []
     rebuffers: list[float] = []
+    startup = 0.0
     for _ in range(n_segments_for(trace, ladder)):
         label = label_decision(ps, trace, ladder, policy, teacher)
+        was_playing = ps.playing
         step = player_step(ps, trace, ladder, label.teacher_rung)
+        if not was_playing:
+            startup += step.download_time_s
         rungs.append(label.teacher_rung)
         rebuffers.append(step.rebuffer_s)
-    return Session(tuple(rungs), tuple(rebuffers), ladder, trace.name, trace.seed)
+    return Session(tuple(rungs), tuple(rebuffers), ladder, trace.name, trace.seed,
+                   startup_s=startup)
 
 
 def oracle_sessions(

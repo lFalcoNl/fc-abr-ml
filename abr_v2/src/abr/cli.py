@@ -189,7 +189,7 @@ def cmd_eval(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
     # raw per-session data: every later analysis (mu sweeps etc.) becomes a pure re-scoring
     _write_json(art / "sessions.json", {
         name: [{"scenario": s.scenario, "seed": s.seed, "rungs": list(s.rungs),
-                "rebuffer_s": list(s.rebuffer_s)} for s in sess]
+                "rebuffer_s": list(s.rebuffer_s), "startup_s": s.startup_s} for s in sess]
         for name, sess in report.sessions.items()
     })
     _write_json(art / "manifest_eval.json", _manifest(cfg, {"method": method, "n_sessions": len(suite)}))
@@ -216,8 +216,16 @@ def cmd_robustness(cfg: Config, args: argparse.Namespace) -> dict[str, Any]:
 
     art = Path(args.artifacts)
     raw = json.loads((art / "sessions.json").read_text())
+    from abr.config import STARTUP_PRICED
+
+    if STARTUP_PRICED and any("startup_s" not in r for rows in raw.values() for r in rows):
+        # Records saved before the startup wait was recorded cannot be scored faithfully;
+        # treating the missing wait as zero would quietly score them startup-blind again.
+        raise SystemExit("sessions.json predates startup accounting; re-run the evaluation, or "
+                         "set ABR_LEGACY_STARTUP_BLIND=1 to rescore it on the old metric")
     sessions = {
-        name: [Session(tuple(r["rungs"]), tuple(r["rebuffer_s"]), cfg.ladder, r["scenario"], r["seed"])
+        name: [Session(tuple(r["rungs"]), tuple(r["rebuffer_s"]), cfg.ladder, r["scenario"], r["seed"],
+                       startup_s=float(r.get("startup_s", 0.0)))
                for r in rows]
         for name, rows in raw.items()
     }
