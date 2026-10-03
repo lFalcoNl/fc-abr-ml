@@ -1,0 +1,3695 @@
+{
+ "rule": "Ten real GPS scenarios, easy to hard, chosen by a rule fixed BEFORE any controller is scored.\n\nPool: only recordings that no model in this project has trained on: the 18 frozen held-out\nrecordings (eval_manifest.json, Norway 3G + Belgium 4G) and the 21 Irish 5G download sessions\n(never in any training split). Every candidate is a non-overlapping 240 s window with GPS fixes on >= 90% of seconds;\nin every mode except \"static\" the GPS track must cover >= 0.2 km (a moving scenario moves).\n\nDifficulty uses the bandwidth series only (no controller, no QoE):\n  dead     % of seconds below the lowest rung (0.2 Mb/s)\n  collapse healthy-link collapses per minute (>= 2 Mb/s to < 0.5 Mb/s within 4 s)\n  cv       coefficient of variation of the 1 s bandwidth\n  low      -log(median Mb/s)\ndifficulty = mean of the four percentile ranks over the pool. The 10 picks sit at the\n5, 15, ..., 95th difficulty percentiles; a pick whose (network, mode) is already taken moves to\nthe nearest unused one, so the ten cover different environments.\n\nUsage (from abr_v2/): python scripts_gps_scenarios.py evidence/gps_scenarios/scenarios.json\n",
+ "pool_windows": 183,
+ "scenarios": [
+  {
+   "network": "4G Belgium",
+   "mode": "car",
+   "recording": "belgium_4g/report_car_0002",
+   "median_mbps": 26.51094033299075,
+   "mean_mbps": 27.116429277713053,
+   "dead_pct": 0.0,
+   "collapse_per_min": 0.0,
+   "cv": 0.45012240644775475,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.86,
+   "gps_start": [
+    51.0388624318293,
+    3.73741474051596
+   ],
+   "window": "belgium_4g/report_car_0002#0",
+   "start_s": 0,
+   "difficulty": 0.1168,
+   "level": 1
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 80.059,
+   "mean_mbps": 91.72413333333334,
+   "dead_pct": 3.75,
+   "collapse_per_min": 6.0,
+   "cv": 0.7879528315834999,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#3",
+   "start_s": 720,
+   "difficulty": 0.2843,
+   "level": 2
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.27_20.35.57_p2",
+   "median_mbps": 2.277,
+   "mean_mbps": 2.5772458333333335,
+   "dead_pct": 2.083333333333333,
+   "collapse_per_min": 3.25,
+   "cv": 0.56491680001176,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.53,
+   "gps_start": [
+    51.91809,
+    -8.397039
+   ],
+   "window": "ireland_5g/B_2020.02.27_20.35.57_p2#1",
+   "start_s": 240,
+   "difficulty": 0.3379,
+   "level": 3
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0003",
+   "median_mbps": 17.124064,
+   "mean_mbps": 21.093691710675536,
+   "dead_pct": 3.75,
+   "collapse_per_min": 7.5,
+   "cv": 0.6806118258450737,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.93,
+   "gps_start": [
+    51.0536876969777,
+    3.7244525395222
+   ],
+   "window": "belgium_4g/report_bus_0003#0",
+   "start_s": 0,
+   "difficulty": 0.3819,
+   "level": 4
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "train",
+   "recording": "belgium_4g/report_train_0002",
+   "median_mbps": 24.350289745745748,
+   "mean_mbps": 26.829166941451152,
+   "dead_pct": 8.75,
+   "collapse_per_min": 4.0,
+   "cv": 0.6929131506094446,
+   "gps_fix_pct": 100.0,
+   "gps_km": 4.07,
+   "gps_start": [
+    51.0548779443588,
+    3.74102192147377
+   ],
+   "window": "belgium_4g/report_train_0002#0",
+   "start_s": 0,
+   "difficulty": 0.4382,
+   "level": 5
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.6025887514567483,
+   "mean_mbps": 1.4966350232645154,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 3.0,
+   "cv": 0.5243969518007935,
+   "gps_fix_pct": 100.0,
+   "gps_km": 3.53,
+   "gps_start": [
+    59.847567,
+    10.803194
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#3",
+   "start_s": 720,
+   "difficulty": 0.4492,
+   "level": 6
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1001CEST",
+   "median_mbps": 0.8276190806220538,
+   "mean_mbps": 0.7820395020915443,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 0.0,
+   "cv": 0.5033465493177767,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.97,
+   "gps_start": [
+    59.87641,
+    10.663078
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1001CEST#1",
+   "start_s": 240,
+   "difficulty": 0.4739,
+   "level": 7
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "foot",
+   "recording": "belgium_4g/report_foot_0006",
+   "median_mbps": 11.740976,
+   "mean_mbps": 12.276918595416305,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 9.0,
+   "cv": 0.6557873401159522,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.36,
+   "gps_start": [
+    51.0589793517182,
+    3.72814606415206
+   ],
+   "window": "belgium_4g/report_foot_0006#1",
+   "start_s": 240,
+   "difficulty": 0.5508,
+   "level": 8
+  },
+  {
+   "network": "3G Norway",
+   "mode": "bus",
+   "recording": "norway_3g/bus/report.2010-09-28_1407CEST",
+   "median_mbps": 1.4231169047202628,
+   "mean_mbps": 1.3053029726278012,
+   "dead_pct": 20.833333333333336,
+   "collapse_per_min": 0.75,
+   "cv": 0.7732762667987869,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.89,
+   "gps_start": [
+    59.889623,
+    10.763866
+   ],
+   "window": "norway_3g/bus/report.2010-09-28_1407CEST#0",
+   "start_s": 0,
+   "difficulty": 0.5975,
+   "level": 9
+  },
+  {
+   "network": "3G Norway",
+   "mode": "metro",
+   "recording": "norway_3g/metro/report.2010-09-13_1046CEST",
+   "median_mbps": 0.3566981894486112,
+   "mean_mbps": 0.5789525028110447,
+   "dead_pct": 47.5,
+   "collapse_per_min": 0.0,
+   "cv": 1.032669993809159,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.05,
+   "gps_start": [
+    59.931857,
+    10.820013
+   ],
+   "window": "norway_3g/metro/report.2010-09-13_1046CEST#1",
+   "start_s": 240,
+   "difficulty": 0.6758,
+   "level": 10
+  }
+ ],
+ "pool": [
+  {
+   "network": "4G Belgium",
+   "mode": "tram",
+   "recording": "belgium_4g/report_tram_0006",
+   "median_mbps": 43.840726425574424,
+   "mean_mbps": 42.785064201483785,
+   "dead_pct": 0.0,
+   "collapse_per_min": 0.0,
+   "cv": 0.2679816671878276,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.77,
+   "gps_start": [
+    51.0451188649381,
+    3.71347771671105
+   ],
+   "window": "belgium_4g/report_tram_0006#1",
+   "start_s": 240,
+   "difficulty": 0.0728
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0010",
+   "median_mbps": 40.76128,
+   "mean_mbps": 41.294428871829275,
+   "dead_pct": 0.4166666666666667,
+   "collapse_per_min": 0.0,
+   "cv": 0.3908814993545838,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.01,
+   "gps_start": [
+    51.0268946265143,
+    3.7200440678771
+   ],
+   "window": "belgium_4g/report_bus_0010#0",
+   "start_s": 0,
+   "difficulty": 0.0865
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0006",
+   "median_mbps": 35.892256,
+   "mean_mbps": 38.27826585637443,
+   "dead_pct": 0.0,
+   "collapse_per_min": 0.0,
+   "cv": 0.4018887359302941,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.09,
+   "gps_start": [
+    51.0504353543509,
+    3.73379561149864
+   ],
+   "window": "belgium_4g/report_bus_0006#0",
+   "start_s": 0,
+   "difficulty": 0.0879
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "car",
+   "recording": "belgium_4g/report_car_0005",
+   "median_mbps": 32.355072,
+   "mean_mbps": 33.895660850069554,
+   "dead_pct": 0.0,
+   "collapse_per_min": 0.0,
+   "cv": 0.35179849674282776,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.46,
+   "gps_start": [
+    51.0384688608244,
+    3.73176584747459
+   ],
+   "window": "belgium_4g/report_car_0005#0",
+   "start_s": 0,
+   "difficulty": 0.0879
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "foot",
+   "recording": "belgium_4g/report_foot_0007",
+   "median_mbps": 36.52182204604605,
+   "mean_mbps": 38.491575907385496,
+   "dead_pct": 0.4166666666666667,
+   "collapse_per_min": 0.0,
+   "cv": 0.32401406048374487,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.4,
+   "gps_start": [
+    51.0580076492901,
+    3.72796246479014
+   ],
+   "window": "belgium_4g/report_foot_0007#0",
+   "start_s": 0,
+   "difficulty": 0.0975
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0006",
+   "median_mbps": 25.640071928071926,
+   "mean_mbps": 27.859629348872488,
+   "dead_pct": 0.0,
+   "collapse_per_min": 0.0,
+   "cv": 0.35985275542714534,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.84,
+   "gps_start": [
+    51.0571107162425,
+    3.73168666296494
+   ],
+   "window": "belgium_4g/report_bus_0006#1",
+   "start_s": 240,
+   "difficulty": 0.1058
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "foot",
+   "recording": "belgium_4g/report_foot_0008",
+   "median_mbps": 32.17638882082082,
+   "mean_mbps": 32.16456487994534,
+   "dead_pct": 0.0,
+   "collapse_per_min": 0.0,
+   "cv": 0.4057712178348324,
+   "gps_fix_pct": 97.5,
+   "gps_km": 0.42,
+   "gps_start": [
+    51.0549965850334,
+    3.71817376509202
+   ],
+   "window": "belgium_4g/report_foot_0008#0",
+   "start_s": 0,
+   "difficulty": 0.1058
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0007",
+   "median_mbps": 42.61587334265734,
+   "mean_mbps": 42.05458407443301,
+   "dead_pct": 0.4166666666666667,
+   "collapse_per_min": 1.0,
+   "cv": 0.3632768071897284,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.97,
+   "gps_start": [
+    51.0568689329229,
+    3.73244815679754
+   ],
+   "window": "belgium_4g/report_bus_0007#1",
+   "start_s": 240,
+   "difficulty": 0.1071
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "tram",
+   "recording": "belgium_4g/report_tram_0003",
+   "median_mbps": 38.976119159159154,
+   "mean_mbps": 36.21034056829217,
+   "dead_pct": 1.6666666666666667,
+   "collapse_per_min": 0.75,
+   "cv": 0.3407462783185918,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.9,
+   "gps_start": [
+    51.0481454471688,
+    3.73155255901043
+   ],
+   "window": "belgium_4g/report_tram_0003#0",
+   "start_s": 0,
+   "difficulty": 0.1099
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "car",
+   "recording": "belgium_4g/report_car_0002",
+   "median_mbps": 26.51094033299075,
+   "mean_mbps": 27.116429277713053,
+   "dead_pct": 0.0,
+   "collapse_per_min": 0.0,
+   "cv": 0.45012240644775475,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.86,
+   "gps_start": [
+    51.0388624318293,
+    3.73741474051596
+   ],
+   "window": "belgium_4g/report_car_0002#0",
+   "start_s": 0,
+   "difficulty": 0.1168,
+   "level": 1
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.14_13.21.26_p2",
+   "median_mbps": 171.9795,
+   "mean_mbps": 141.98971250000002,
+   "dead_pct": 2.5,
+   "collapse_per_min": 5.0,
+   "cv": 0.5260407089393149,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886244,
+    -8.394571000000001
+   ],
+   "window": "ireland_5g/B_2020.02.14_13.21.26_p2#1",
+   "start_s": 240,
+   "difficulty": 0.1401
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0007",
+   "median_mbps": 25.961630302302304,
+   "mean_mbps": 27.488669898419364,
+   "dead_pct": 0.8333333333333334,
+   "collapse_per_min": 1.0,
+   "cv": 0.4416911868257423,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.2,
+   "gps_start": [
+    51.0641223908415,
+    3.73023142875965
+   ],
+   "window": "belgium_4g/report_bus_0007#0",
+   "start_s": 0,
+   "difficulty": 0.1511
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "car",
+   "recording": "belgium_4g/report_car_0002",
+   "median_mbps": 27.287776,
+   "mean_mbps": 30.273608143772964,
+   "dead_pct": 0.8333333333333334,
+   "collapse_per_min": 1.25,
+   "cv": 0.5293588614470934,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.7,
+   "gps_start": [
+    51.0446250788901,
+    3.71454175278243
+   ],
+   "window": "belgium_4g/report_car_0002#1",
+   "start_s": 240,
+   "difficulty": 0.1731
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "foot",
+   "recording": "belgium_4g/report_foot_0006",
+   "median_mbps": 33.53482641041042,
+   "mean_mbps": 34.65869619856691,
+   "dead_pct": 2.083333333333333,
+   "collapse_per_min": 2.25,
+   "cv": 0.5395943010058015,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.37,
+   "gps_start": [
+    51.0580150434716,
+    3.73087060367045
+   ],
+   "window": "belgium_4g/report_foot_0006#0",
+   "start_s": 0,
+   "difficulty": 0.1786
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "tram",
+   "recording": "belgium_4g/report_tram_0006",
+   "median_mbps": 23.54015355844156,
+   "mean_mbps": 26.68515872633345,
+   "dead_pct": 1.25,
+   "collapse_per_min": 3.0,
+   "cv": 0.5245822561128219,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.07,
+   "gps_start": [
+    51.0364357898149,
+    3.71153961131016
+   ],
+   "window": "belgium_4g/report_tram_0006#0",
+   "start_s": 0,
+   "difficulty": 0.1937
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.14_13.21.26_p2",
+   "median_mbps": 175.8375,
+   "mean_mbps": 148.99682083333335,
+   "dead_pct": 3.75,
+   "collapse_per_min": 8.0,
+   "cv": 0.5088100093191578,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886244,
+    -8.394571000000001
+   ],
+   "window": "ireland_5g/B_2020.02.14_13.21.26_p2#2",
+   "start_s": 480,
+   "difficulty": 0.1951
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p4",
+   "median_mbps": 173.6455,
+   "mean_mbps": 137.71751249999997,
+   "dead_pct": 2.9166666666666665,
+   "collapse_per_min": 6.0,
+   "cv": 0.6387335888444544,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p4#2",
+   "start_s": 480,
+   "difficulty": 0.2033
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "train",
+   "recording": "belgium_4g/report_train_0002",
+   "median_mbps": 19.784616616616617,
+   "mean_mbps": 20.62096238398975,
+   "dead_pct": 2.083333333333333,
+   "collapse_per_min": 3.5,
+   "cv": 0.5297508798244864,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.43,
+   "gps_start": [
+    51.031809457754,
+    3.74256692789628
+   ],
+   "window": "belgium_4g/report_train_0002#1",
+   "start_s": 240,
+   "difficulty": 0.2349
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p3",
+   "median_mbps": 37.2975,
+   "mean_mbps": 41.594791666666666,
+   "dead_pct": 2.5,
+   "collapse_per_min": 6.0,
+   "cv": 0.6203085922286791,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p3#5",
+   "start_s": 1200,
+   "difficulty": 0.2404
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 70.6335,
+   "mean_mbps": 95.6032625,
+   "dead_pct": 2.083333333333333,
+   "collapse_per_min": 6.0,
+   "cv": 0.7682526924346085,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#13",
+   "start_s": 3120,
+   "difficulty": 0.2418
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "train",
+   "recording": "belgium_4g/report_train_0001",
+   "median_mbps": 19.293408,
+   "mean_mbps": 20.318846792964784,
+   "dead_pct": 2.5,
+   "collapse_per_min": 3.75,
+   "cv": 0.571245696995667,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.22,
+   "gps_start": [
+    51.0322022573043,
+    3.74144146777878
+   ],
+   "window": "belgium_4g/report_train_0001#1",
+   "start_s": 240,
+   "difficulty": 0.2541
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p4",
+   "median_mbps": 36.052,
+   "mean_mbps": 38.23425416666667,
+   "dead_pct": 2.5,
+   "collapse_per_min": 5.0,
+   "cv": 0.6728592268371092,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p4#3",
+   "start_s": 720,
+   "difficulty": 0.2569
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0003",
+   "median_mbps": 20.08095991959799,
+   "mean_mbps": 18.258026997543276,
+   "dead_pct": 2.5,
+   "collapse_per_min": 6.25,
+   "cv": 0.49065743104057896,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.18,
+   "gps_start": [
+    51.049086594064,
+    3.73313563304251
+   ],
+   "window": "belgium_4g/report_bus_0003#1",
+   "start_s": 240,
+   "difficulty": 0.261
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 79.68950000000001,
+   "mean_mbps": 73.84985833333333,
+   "dead_pct": 3.75,
+   "collapse_per_min": 9.0,
+   "cv": 0.5455423890326955,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#1",
+   "start_s": 240,
+   "difficulty": 0.2637
+  },
+  {
+   "network": "3G Norway",
+   "mode": "bus",
+   "recording": "norway_3g/bus/report.2010-09-28_1407CEST",
+   "median_mbps": 4.0651630591630585,
+   "mean_mbps": 3.720808710061989,
+   "dead_pct": 2.083333333333333,
+   "collapse_per_min": 2.5,
+   "cv": 0.3142587177206146,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.29,
+   "gps_start": [
+    59.874452,
+    10.778074
+   ],
+   "window": "norway_3g/bus/report.2010-09-28_1407CEST#1",
+   "start_s": 240,
+   "difficulty": 0.2775
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1622CEST",
+   "median_mbps": 2.700961663834174,
+   "mean_mbps": 2.7016506842271926,
+   "dead_pct": 1.25,
+   "collapse_per_min": 3.0,
+   "cv": 0.266466839938355,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.98,
+   "gps_start": [
+    59.892295,
+    10.686578
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1622CEST#4",
+   "start_s": 960,
+   "difficulty": 0.2775
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0003",
+   "median_mbps": 20.443804894148712,
+   "mean_mbps": 20.151566586656568,
+   "dead_pct": 3.3333333333333335,
+   "collapse_per_min": 7.0,
+   "cv": 0.4824640878081473,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.95,
+   "gps_start": [
+    51.0548138187361,
+    3.73949846095993
+   ],
+   "window": "belgium_4g/report_bus_0003#2",
+   "start_s": 480,
+   "difficulty": 0.2775
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 80.059,
+   "mean_mbps": 91.72413333333334,
+   "dead_pct": 3.75,
+   "collapse_per_min": 6.0,
+   "cv": 0.7879528315834999,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#3",
+   "start_s": 720,
+   "difficulty": 0.2843,
+   "level": 2
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 37.3455,
+   "mean_mbps": 38.05251666666666,
+   "dead_pct": 3.75,
+   "collapse_per_min": 6.5,
+   "cv": 0.6318011491642707,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#7",
+   "start_s": 1680,
+   "difficulty": 0.2843
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "train",
+   "recording": "belgium_4g/report_train_0001",
+   "median_mbps": 24.769072,
+   "mean_mbps": 24.115295803780914,
+   "dead_pct": 5.0,
+   "collapse_per_min": 3.5,
+   "cv": 0.6239216695294993,
+   "gps_fix_pct": 100.0,
+   "gps_km": 4.25,
+   "gps_start": [
+    51.0553674807634,
+    3.74092209729177
+   ],
+   "window": "belgium_4g/report_train_0001#0",
+   "start_s": 0,
+   "difficulty": 0.2885
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p4",
+   "median_mbps": 91.8905,
+   "mean_mbps": 114.06825833333333,
+   "dead_pct": 4.166666666666666,
+   "collapse_per_min": 7.0,
+   "cv": 0.7918309622383751,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p4#1",
+   "start_s": 240,
+   "difficulty": 0.3008
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p3",
+   "median_mbps": 55.314,
+   "mean_mbps": 50.646125,
+   "dead_pct": 3.75,
+   "collapse_per_min": 7.75,
+   "cv": 0.702906693099605,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.83,
+   "gps_start": [
+    51.897242999999996,
+    -8.484539999999999
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p3#5",
+   "start_s": 1200,
+   "difficulty": 0.3049
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.27_20.35.57_p1",
+   "median_mbps": 59.476,
+   "mean_mbps": 80.20569583333332,
+   "dead_pct": 3.3333333333333335,
+   "collapse_per_min": 6.0,
+   "cv": 0.8909953505997861,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.04,
+   "gps_start": [
+    51.887159000000004,
+    -8.395498
+   ],
+   "window": "ireland_5g/B_2020.02.27_20.35.57_p1#0",
+   "start_s": 0,
+   "difficulty": 0.3091
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_09.56.56_p5",
+   "median_mbps": 86.8945,
+   "mean_mbps": 91.99604583333333,
+   "dead_pct": 4.583333333333333,
+   "collapse_per_min": 6.75,
+   "cv": 0.8201908370990649,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.57,
+   "gps_start": [
+    51.890449,
+    -8.411809
+   ],
+   "window": "ireland_5g/B_2020.01.16_09.56.56_p5#0",
+   "start_s": 0,
+   "difficulty": 0.3132
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p4",
+   "median_mbps": 168.079,
+   "mean_mbps": 131.83950833333333,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 8.25,
+   "cv": 0.6398948933969887,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p4#3",
+   "start_s": 720,
+   "difficulty": 0.3173
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 48.6035,
+   "mean_mbps": 48.88323333333333,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 8.0,
+   "cv": 0.5757199119829549,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#10",
+   "start_s": 2400,
+   "difficulty": 0.3187
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p1",
+   "median_mbps": 23.3475,
+   "mean_mbps": 29.1148625,
+   "dead_pct": 3.3333333333333335,
+   "collapse_per_min": 6.0,
+   "cv": 0.7066494757845714,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p1#3",
+   "start_s": 720,
+   "difficulty": 0.3214
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 51.021,
+   "mean_mbps": 49.31460833333333,
+   "dead_pct": 5.0,
+   "collapse_per_min": 9.0,
+   "cv": 0.5738977387557801,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#4",
+   "start_s": 960,
+   "difficulty": 0.3242
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 98.159,
+   "mean_mbps": 107.26046249999999,
+   "dead_pct": 4.583333333333333,
+   "collapse_per_min": 9.0,
+   "cv": 0.6877194235818656,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#6",
+   "start_s": 1440,
+   "difficulty": 0.3242
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p3",
+   "median_mbps": 88.61,
+   "mean_mbps": 97.47490416666668,
+   "dead_pct": 4.166666666666666,
+   "collapse_per_min": 8.0,
+   "cv": 0.7875948043894048,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p3#4",
+   "start_s": 960,
+   "difficulty": 0.3255
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1001CEST",
+   "median_mbps": 2.403262745098039,
+   "mean_mbps": 2.280511843657998,
+   "dead_pct": 4.166666666666666,
+   "collapse_per_min": 1.5,
+   "cv": 0.45050903269321935,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.99,
+   "gps_start": [
+    59.894444,
+    10.692814
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1001CEST#4",
+   "start_s": 960,
+   "difficulty": 0.3297
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p3",
+   "median_mbps": 163.30200000000002,
+   "mean_mbps": 140.42064166666668,
+   "dead_pct": 7.5,
+   "collapse_per_min": 7.25,
+   "cv": 0.5979800965495742,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p3#0",
+   "start_s": 0,
+   "difficulty": 0.3297
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.14_13.21.26_p2",
+   "median_mbps": 160.9195,
+   "mean_mbps": 126.58077916666667,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 8.0,
+   "cv": 0.6954184322556901,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886244,
+    -8.394571000000001
+   ],
+   "window": "ireland_5g/B_2020.02.14_13.21.26_p2#0",
+   "start_s": 0,
+   "difficulty": 0.3365
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p4",
+   "median_mbps": 144.3315,
+   "mean_mbps": 132.8297125,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 10.0,
+   "cv": 0.6042488022882239,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p4#4",
+   "start_s": 960,
+   "difficulty": 0.3365
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.27_20.35.57_p2",
+   "median_mbps": 2.277,
+   "mean_mbps": 2.5772458333333335,
+   "dead_pct": 2.083333333333333,
+   "collapse_per_min": 3.25,
+   "cv": 0.56491680001176,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.53,
+   "gps_start": [
+    51.91809,
+    -8.397039
+   ],
+   "window": "ireland_5g/B_2020.02.27_20.35.57_p2#1",
+   "start_s": 240,
+   "difficulty": 0.3379,
+   "level": 3
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p9",
+   "median_mbps": 82.0535,
+   "mean_mbps": 94.687575,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 7.0,
+   "cv": 0.7967104040063868,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p9#0",
+   "start_s": 0,
+   "difficulty": 0.3434
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p3",
+   "median_mbps": 136.1485,
+   "mean_mbps": 118.39842916666666,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 8.0,
+   "cv": 0.8269315006689599,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p3#3",
+   "start_s": 720,
+   "difficulty": 0.3544
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 164.21550000000002,
+   "mean_mbps": 136.03329583333334,
+   "dead_pct": 6.25,
+   "collapse_per_min": 10.0,
+   "cv": 0.6262383286726138,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#0",
+   "start_s": 0,
+   "difficulty": 0.3571
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_12.10.03_p0",
+   "median_mbps": 163.1135,
+   "mean_mbps": 144.9330416666667,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 7.25,
+   "cv": 0.6904031300926748,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.52,
+   "gps_start": [
+    51.886662,
+    -8.396377000000001
+   ],
+   "window": "ireland_5g/B_2020.01.16_12.10.03_p0#0",
+   "start_s": 0,
+   "difficulty": 0.3723
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p1",
+   "median_mbps": 33.525,
+   "mean_mbps": 54.54175,
+   "dead_pct": 2.9166666666666665,
+   "collapse_per_min": 6.0,
+   "cv": 1.0779692169016686,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p1#2",
+   "start_s": 480,
+   "difficulty": 0.3736
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 32.588,
+   "mean_mbps": 68.7620625,
+   "dead_pct": 3.75,
+   "collapse_per_min": 5.0,
+   "cv": 1.028629136649123,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#9",
+   "start_s": 2160,
+   "difficulty": 0.3736
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p1",
+   "median_mbps": 22.779,
+   "mean_mbps": 44.8075125,
+   "dead_pct": 2.9166666666666665,
+   "collapse_per_min": 7.0,
+   "cv": 0.893108504027593,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p1#4",
+   "start_s": 960,
+   "difficulty": 0.3791
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p2",
+   "median_mbps": 51.564,
+   "mean_mbps": 49.737737499999994,
+   "dead_pct": 4.583333333333333,
+   "collapse_per_min": 11.0,
+   "cv": 0.6637924298537762,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p2#0",
+   "start_s": 0,
+   "difficulty": 0.3805
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "bus",
+   "recording": "belgium_4g/report_bus_0003",
+   "median_mbps": 17.124064,
+   "mean_mbps": 21.093691710675536,
+   "dead_pct": 3.75,
+   "collapse_per_min": 7.5,
+   "cv": 0.6806118258450737,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.93,
+   "gps_start": [
+    51.0536876969777,
+    3.7244525395222
+   ],
+   "window": "belgium_4g/report_bus_0003#0",
+   "start_s": 0,
+   "difficulty": 0.3819,
+   "level": 4
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p3",
+   "median_mbps": 63.526,
+   "mean_mbps": 94.70695416666666,
+   "dead_pct": 4.583333333333333,
+   "collapse_per_min": 8.0,
+   "cv": 0.9216417293305053,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p3#2",
+   "start_s": 480,
+   "difficulty": 0.3846
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.6400052974556427,
+   "mean_mbps": 1.5597331862557577,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 1.75,
+   "cv": 0.4313237884163831,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.8,
+   "gps_start": [
+    59.910535,
+    10.755283
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#0",
+   "start_s": 0,
+   "difficulty": 0.3915
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p1",
+   "median_mbps": 63.0865,
+   "mean_mbps": 88.7506125,
+   "dead_pct": 4.583333333333333,
+   "collapse_per_min": 9.0,
+   "cv": 0.9248110507396599,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p1#1",
+   "start_s": 240,
+   "difficulty": 0.3929
+  },
+  {
+   "network": "3G Norway",
+   "mode": "metro",
+   "recording": "norway_3g/metro/report.2010-09-13_1046CEST",
+   "median_mbps": 1.1723021874765092,
+   "mean_mbps": 1.1853595792405864,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 0.25,
+   "cv": 0.4742663771711674,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.53,
+   "gps_start": [
+    59.940977,
+    10.838759
+   ],
+   "window": "norway_3g/metro/report.2010-09-13_1046CEST#0",
+   "start_s": 0,
+   "difficulty": 0.4025
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p1",
+   "median_mbps": 127.061,
+   "mean_mbps": 126.02227500000001,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 10.75,
+   "cv": 0.7718314723661065,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.63,
+   "gps_start": [
+    51.88988,
+    -8.410313
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p1#0",
+   "start_s": 0,
+   "difficulty": 0.4052
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p4",
+   "median_mbps": 41.219,
+   "mean_mbps": 83.49610000000001,
+   "dead_pct": 4.166666666666666,
+   "collapse_per_min": 8.0,
+   "cv": 1.0291679379305951,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p4#2",
+   "start_s": 480,
+   "difficulty": 0.4135
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p0",
+   "median_mbps": 68.47800000000001,
+   "mean_mbps": 83.96841666666666,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 9.0,
+   "cv": 0.8679940725870603,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.03,
+   "gps_start": [
+    51.887069,
+    -8.396102
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p0#0",
+   "start_s": 0,
+   "difficulty": 0.4162
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 0.9719800199800199,
+   "mean_mbps": 0.9106433613148907,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 0.0,
+   "cv": 0.5271525993726133,
+   "gps_fix_pct": 100.0,
+   "gps_km": 3.34,
+   "gps_start": [
+    59.794784,
+    10.802306
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#5",
+   "start_s": 1200,
+   "difficulty": 0.4286
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2019.12.16_13.40.04_p5",
+   "median_mbps": 50.700500000000005,
+   "mean_mbps": 84.56962083333333,
+   "dead_pct": 5.0,
+   "collapse_per_min": 10.0,
+   "cv": 0.9156518275870038,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886144,
+    -8.394627999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_13.40.04_p5#0",
+   "start_s": 0,
+   "difficulty": 0.4327
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "train",
+   "recording": "belgium_4g/report_train_0002",
+   "median_mbps": 24.350289745745748,
+   "mean_mbps": 26.829166941451152,
+   "dead_pct": 8.75,
+   "collapse_per_min": 4.0,
+   "cv": 0.6929131506094446,
+   "gps_fix_pct": 100.0,
+   "gps_km": 4.07,
+   "gps_start": [
+    51.0548779443588,
+    3.74102192147377
+   ],
+   "window": "belgium_4g/report_train_0002#0",
+   "start_s": 0,
+   "difficulty": 0.4382,
+   "level": 5
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.6025887514567483,
+   "mean_mbps": 1.4966350232645154,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 3.0,
+   "cv": 0.5243969518007935,
+   "gps_fix_pct": 100.0,
+   "gps_km": 3.53,
+   "gps_start": [
+    59.847567,
+    10.803194
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#3",
+   "start_s": 720,
+   "difficulty": 0.4492,
+   "level": 6
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p2",
+   "median_mbps": 66.691,
+   "mean_mbps": 93.12805,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 9.5,
+   "cv": 0.9255491824302751,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p2#0",
+   "start_s": 0,
+   "difficulty": 0.4492
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2019.12.16_13.40.04_p15",
+   "median_mbps": 45.541,
+   "mean_mbps": 43.23339583333334,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 13.0,
+   "cv": 0.5891412861303881,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886144,
+    -8.394627999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_13.40.04_p15#1",
+   "start_s": 240,
+   "difficulty": 0.4533
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 16.6705,
+   "mean_mbps": 26.39515833333333,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 5.75,
+   "cv": 0.907559899664294,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#14",
+   "start_s": 3360,
+   "difficulty": 0.4533
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 50.377,
+   "mean_mbps": 79.45173333333334,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 9.0,
+   "cv": 0.9023256892028187,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#12",
+   "start_s": 2880,
+   "difficulty": 0.4602
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p1",
+   "median_mbps": 44.602500000000006,
+   "mean_mbps": 89.83294166666668,
+   "dead_pct": 5.0,
+   "collapse_per_min": 10.0,
+   "cv": 1.007604363910293,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p1#2",
+   "start_s": 480,
+   "difficulty": 0.4615
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.8929209603452928,
+   "mean_mbps": 1.8313169004614638,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 4.5,
+   "cv": 0.4538967943435139,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.74,
+   "gps_start": [
+    59.728813,
+    10.839832
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#8",
+   "start_s": 1920,
+   "difficulty": 0.467
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p3",
+   "median_mbps": 20.8285,
+   "mean_mbps": 55.48575833333333,
+   "dead_pct": 3.3333333333333335,
+   "collapse_per_min": 6.25,
+   "cv": 1.5182520013201741,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.63,
+   "gps_start": [
+    51.897909000000006,
+    -8.475633
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p3#4",
+   "start_s": 960,
+   "difficulty": 0.467
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p10",
+   "median_mbps": 18.195,
+   "mean_mbps": 33.12906666666667,
+   "dead_pct": 4.583333333333333,
+   "collapse_per_min": 7.0,
+   "cv": 0.9894603604317098,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p10#0",
+   "start_s": 0,
+   "difficulty": 0.467
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.27_17.30.15_p5",
+   "median_mbps": 2.9275,
+   "mean_mbps": 3.456529166666667,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 4.75,
+   "cv": 0.7079711722964591,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.77,
+   "gps_start": [
+    51.902025,
+    -8.390478
+   ],
+   "window": "ireland_5g/B_2020.02.27_17.30.15_p5#0",
+   "start_s": 0,
+   "difficulty": 0.4725
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p0",
+   "median_mbps": 18.744500000000002,
+   "mean_mbps": 33.969425,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 8.0,
+   "cv": 0.8729616342564808,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p0#6",
+   "start_s": 1440,
+   "difficulty": 0.4725
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1001CEST",
+   "median_mbps": 0.8276190806220538,
+   "mean_mbps": 0.7820395020915443,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 0.0,
+   "cv": 0.5033465493177767,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.97,
+   "gps_start": [
+    59.87641,
+    10.663078
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1001CEST#1",
+   "start_s": 240,
+   "difficulty": 0.4739,
+   "level": 7
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2019.12.16_13.40.04_p1",
+   "median_mbps": 17.8175,
+   "mean_mbps": 26.314316666666667,
+   "dead_pct": 5.0,
+   "collapse_per_min": 10.0,
+   "cv": 0.7038247664166274,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886144,
+    -8.394627999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_13.40.04_p1#1",
+   "start_s": 240,
+   "difficulty": 0.4739
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p2",
+   "median_mbps": 18.0865,
+   "mean_mbps": 29.994533333333333,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 8.0,
+   "cv": 0.8509082718881221,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p2#1",
+   "start_s": 240,
+   "difficulty": 0.4808
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.3081249287942494,
+   "mean_mbps": 1.4314727193312178,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 3.25,
+   "cv": 0.6283449840772802,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.21,
+   "gps_start": [
+    59.748106,
+    10.835887
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#7",
+   "start_s": 1680,
+   "difficulty": 0.4835
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_07.26.43_p4",
+   "median_mbps": 12.131499999999999,
+   "mean_mbps": 13.303754166666666,
+   "dead_pct": 6.25,
+   "collapse_per_min": 9.25,
+   "cv": 0.5831199524706873,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.96,
+   "gps_start": [
+    51.90761,
+    -8.485269
+   ],
+   "window": "ireland_5g/B_2020.01.16_07.26.43_p4#4",
+   "start_s": 960,
+   "difficulty": 0.4835
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p0",
+   "median_mbps": 20.064,
+   "mean_mbps": 64.67587083333333,
+   "dead_pct": 4.166666666666666,
+   "collapse_per_min": 8.0,
+   "cv": 1.1496845410151422,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p0#1",
+   "start_s": 240,
+   "difficulty": 0.4863
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_09.56.56_p4",
+   "median_mbps": 11.32,
+   "mean_mbps": 14.879866666666667,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 7.25,
+   "cv": 0.8357812639801356,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.92,
+   "gps_start": [
+    51.892124,
+    -8.461203
+   ],
+   "window": "ireland_5g/B_2020.01.16_09.56.56_p4#0",
+   "start_s": 0,
+   "difficulty": 0.489
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p3",
+   "median_mbps": 40.052499999999995,
+   "mean_mbps": 60.6104875,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 9.0,
+   "cv": 1.0111412920673402,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p3#1",
+   "start_s": 240,
+   "difficulty": 0.4904
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p5",
+   "median_mbps": 20.64,
+   "mean_mbps": 34.45588333333333,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 7.25,
+   "cv": 1.1100151383812267,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.96,
+   "gps_start": [
+    51.900605,
+    -8.475442999999999
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p5#0",
+   "start_s": 0,
+   "difficulty": 0.4918
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p4",
+   "median_mbps": 60.547,
+   "mean_mbps": 84.356275,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 10.75,
+   "cv": 0.9307977716658238,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p4#1",
+   "start_s": 240,
+   "difficulty": 0.5041
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p1",
+   "median_mbps": 19.139499999999998,
+   "mean_mbps": 30.371133333333333,
+   "dead_pct": 5.0,
+   "collapse_per_min": 9.0,
+   "cv": 0.9650675720323678,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p1#0",
+   "start_s": 0,
+   "difficulty": 0.5069
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p0",
+   "median_mbps": 18.9465,
+   "mean_mbps": 56.08040416666667,
+   "dead_pct": 4.166666666666666,
+   "collapse_per_min": 9.0,
+   "cv": 1.1306779477614903,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p0#2",
+   "start_s": 480,
+   "difficulty": 0.511
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2019.12.16_13.40.04_p5",
+   "median_mbps": 44.966499999999996,
+   "mean_mbps": 66.4808875,
+   "dead_pct": 6.25,
+   "collapse_per_min": 11.0,
+   "cv": 0.9886931423067707,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886144,
+    -8.394627999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_13.40.04_p5#1",
+   "start_s": 240,
+   "difficulty": 0.5192
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2019.12.16_13.40.04_p15",
+   "median_mbps": 85.3375,
+   "mean_mbps": 104.66360416666666,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 12.75,
+   "cv": 0.7281413283315842,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886144,
+    -8.394627999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_13.40.04_p15#0",
+   "start_s": 0,
+   "difficulty": 0.5206
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 0.8298528222052974,
+   "mean_mbps": 0.8619756780441571,
+   "dead_pct": 10.0,
+   "collapse_per_min": 0.25,
+   "cv": 0.6153880998545582,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.87,
+   "gps_start": [
+    59.766206,
+    10.812283
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#6",
+   "start_s": 1440,
+   "difficulty": 0.5302
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_07.26.43_p4",
+   "median_mbps": 8.657,
+   "mean_mbps": 7.9494333333333325,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 11.5,
+   "cv": 0.5118802249003274,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.66,
+   "gps_start": [
+    51.918294,
+    -8.434721000000001
+   ],
+   "window": "ireland_5g/B_2020.01.16_07.26.43_p4#1",
+   "start_s": 240,
+   "difficulty": 0.533
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_09.38.22_p2",
+   "median_mbps": 20.084,
+   "mean_mbps": 83.49851249999999,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 6.75,
+   "cv": 1.2822441327612812,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.16,
+   "gps_start": [
+    51.903925,
+    -8.472569
+   ],
+   "window": "ireland_5g/B_2020.02.14_09.38.22_p2#0",
+   "start_s": 0,
+   "difficulty": 0.5357
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.14_10.16.30_p4",
+   "median_mbps": 5.406,
+   "mean_mbps": 5.814241666666667,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 8.25,
+   "cv": 0.7051169380529961,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.98,
+   "gps_start": [
+    51.916204,
+    -8.429578999999999
+   ],
+   "window": "ireland_5g/B_2019.12.14_10.16.30_p4#0",
+   "start_s": 0,
+   "difficulty": 0.5426
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p4",
+   "median_mbps": 127.96,
+   "mean_mbps": 127.51987499999998,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 13.0,
+   "cv": 0.8140562083192866,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p4#0",
+   "start_s": 0,
+   "difficulty": 0.544
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1001CEST",
+   "median_mbps": 0.8641095879657341,
+   "mean_mbps": 0.8268435850242715,
+   "dead_pct": 18.333333333333332,
+   "collapse_per_min": 0.0,
+   "cv": 0.6218407427219439,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.86,
+   "gps_start": [
+    59.889116,
+    10.682085
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1001CEST#3",
+   "start_s": 720,
+   "difficulty": 0.5453
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p0",
+   "median_mbps": 91.762,
+   "mean_mbps": 120.449075,
+   "dead_pct": 9.583333333333334,
+   "collapse_per_min": 11.5,
+   "cv": 0.8297909702726389,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.47,
+   "gps_start": [
+    51.886583,
+    -8.395234
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p0#0",
+   "start_s": 0,
+   "difficulty": 0.5481
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_12.58.17_p7",
+   "median_mbps": 6.410500000000001,
+   "mean_mbps": 7.2339,
+   "dead_pct": 8.75,
+   "collapse_per_min": 2.0,
+   "cv": 0.7916700714767619,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.63,
+   "gps_start": [
+    51.902649,
+    -8.389736
+   ],
+   "window": "ireland_5g/B_2020.02.14_12.58.17_p7#0",
+   "start_s": 0,
+   "difficulty": 0.5495
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p1",
+   "median_mbps": 46.3475,
+   "mean_mbps": 89.83149583333334,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 14.0,
+   "cv": 1.0067214115223704,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p1#3",
+   "start_s": 720,
+   "difficulty": 0.5495
+  },
+  {
+   "network": "4G Belgium",
+   "mode": "foot",
+   "recording": "belgium_4g/report_foot_0006",
+   "median_mbps": 11.740976,
+   "mean_mbps": 12.276918595416305,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 9.0,
+   "cv": 0.6557873401159522,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.36,
+   "gps_start": [
+    51.0589793517182,
+    3.72814606415206
+   ],
+   "window": "belgium_4g/report_foot_0006#1",
+   "start_s": 240,
+   "difficulty": 0.5508,
+   "level": 8
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p1",
+   "median_mbps": 4.63,
+   "mean_mbps": 43.267950000000006,
+   "dead_pct": 2.5,
+   "collapse_per_min": 5.0,
+   "cv": 1.9119477178477884,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.31,
+   "gps_start": [
+    51.896778999999995,
+    -8.483558
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p1#6",
+   "start_s": 1440,
+   "difficulty": 0.5508
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2019.12.16_13.40.04_p1",
+   "median_mbps": 61.441500000000005,
+   "mean_mbps": 94.92584166666667,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 14.0,
+   "cv": 0.8594277056683152,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886144,
+    -8.394627999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_13.40.04_p1#0",
+   "start_s": 0,
+   "difficulty": 0.5508
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_07.26.43_p5",
+   "median_mbps": 7.0915,
+   "mean_mbps": 6.809195833333333,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 11.0,
+   "cv": 0.5263714337170495,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.51,
+   "gps_start": [
+    51.899705,
+    -8.490245
+   ],
+   "window": "ireland_5g/B_2020.01.16_07.26.43_p5#0",
+   "start_s": 0,
+   "difficulty": 0.5522
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_07.26.43_p5",
+   "median_mbps": 8.066500000000001,
+   "mean_mbps": 7.612329166666666,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 9.75,
+   "cv": 0.637212971931897,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.61,
+   "gps_start": [
+    51.897866,
+    -8.498704
+   ],
+   "window": "ireland_5g/B_2020.01.16_07.26.43_p5#1",
+   "start_s": 240,
+   "difficulty": 0.5687
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.2706099614200874,
+   "mean_mbps": 1.223972555928891,
+   "dead_pct": 15.416666666666668,
+   "collapse_per_min": 0.25,
+   "cv": 0.7062130071235435,
+   "gps_fix_pct": 100.0,
+   "gps_km": 4.65,
+   "gps_start": [
+    59.880241,
+    10.775577
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#2",
+   "start_s": 480,
+   "difficulty": 0.5755
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.121665399946588,
+   "mean_mbps": 1.0204003931952057,
+   "dead_pct": 13.333333333333334,
+   "collapse_per_min": 1.75,
+   "cv": 0.6444160106149208,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.59,
+   "gps_start": [
+    59.816779,
+    10.796576
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#4",
+   "start_s": 960,
+   "difficulty": 0.5769
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1001CEST",
+   "median_mbps": 0.824836808386721,
+   "mean_mbps": 0.797544969157257,
+   "dead_pct": 17.5,
+   "collapse_per_min": 0.75,
+   "cv": 0.64788902294879,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.68,
+   "gps_start": [
+    59.871006,
+    10.657725
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1001CEST#0",
+   "start_s": 0,
+   "difficulty": 0.5783
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_09.56.56_p2",
+   "median_mbps": 15.556000000000001,
+   "mean_mbps": 27.438829166666665,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 8.5,
+   "cv": 1.3630983842483841,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.06,
+   "gps_start": [
+    51.907740000000004,
+    -8.489141
+   ],
+   "window": "ireland_5g/B_2020.01.16_09.56.56_p2#0",
+   "start_s": 0,
+   "difficulty": 0.5783
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_13.03.24_p1",
+   "median_mbps": 6.0945,
+   "mean_mbps": 6.442029166666667,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 11.5,
+   "cv": 0.6066085272761675,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.04,
+   "gps_start": [
+    51.930793,
+    -8.396135000000001
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.03.24_p1#4",
+   "start_s": 960,
+   "difficulty": 0.5852
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p3",
+   "median_mbps": 11.578,
+   "mean_mbps": 12.897704166666665,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 11.5,
+   "cv": 0.6903508277764349,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.81,
+   "gps_start": [
+    51.918707,
+    -8.431078999999999
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p3#0",
+   "start_s": 0,
+   "difficulty": 0.5852
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p10",
+   "median_mbps": 20.859,
+   "mean_mbps": 52.68496666666667,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 10.75,
+   "cv": 1.2435313126769227,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.05,
+   "gps_start": [
+    51.900622,
+    -8.475431
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p10#0",
+   "start_s": 0,
+   "difficulty": 0.592
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p3",
+   "median_mbps": 6.974,
+   "mean_mbps": 11.319933333333333,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 5.75,
+   "cv": 1.6891361348263922,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.95,
+   "gps_start": [
+    51.909372,
+    -8.472964
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p3#2",
+   "start_s": 480,
+   "difficulty": 0.5948
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 17.8975,
+   "mean_mbps": 76.94194583333334,
+   "dead_pct": 9.583333333333334,
+   "collapse_per_min": 4.0,
+   "cv": 1.1625835975357903,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#11",
+   "start_s": 2640,
+   "difficulty": 0.5962
+  },
+  {
+   "network": "3G Norway",
+   "mode": "bus",
+   "recording": "norway_3g/bus/report.2010-09-28_1407CEST",
+   "median_mbps": 1.4231169047202628,
+   "mean_mbps": 1.3053029726278012,
+   "dead_pct": 20.833333333333336,
+   "collapse_per_min": 0.75,
+   "cv": 0.7732762667987869,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.89,
+   "gps_start": [
+    59.889623,
+    10.763866
+   ],
+   "window": "norway_3g/bus/report.2010-09-28_1407CEST#0",
+   "start_s": 0,
+   "difficulty": 0.5975,
+   "level": 9
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p0",
+   "median_mbps": 8.609,
+   "mean_mbps": 11.373091666666669,
+   "dead_pct": 7.5,
+   "collapse_per_min": 6.0,
+   "cv": 1.0708014139195838,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p0#4",
+   "start_s": 960,
+   "difficulty": 0.5989
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_12.27.05_p3",
+   "median_mbps": 3.132,
+   "mean_mbps": 4.21455,
+   "dead_pct": 7.5,
+   "collapse_per_min": 7.0,
+   "cv": 0.8155066625762666,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.39,
+   "gps_start": [
+    51.910601,
+    -8.400719
+   ],
+   "window": "ireland_5g/B_2019.12.16_12.27.05_p3#0",
+   "start_s": 0,
+   "difficulty": 0.6016
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p1",
+   "median_mbps": 27.5055,
+   "mean_mbps": 59.88066666666666,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 11.75,
+   "cv": 1.0531278703749645,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.73,
+   "gps_start": [
+    51.895599,
+    -8.473703
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p1#4",
+   "start_s": 960,
+   "difficulty": 0.6058
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p4",
+   "median_mbps": 26.9815,
+   "mean_mbps": 93.40475416666665,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 8.75,
+   "cv": 1.0497654469895907,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p4#0",
+   "start_s": 0,
+   "difficulty": 0.6058
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_12.58.17_p3",
+   "median_mbps": 1.911,
+   "mean_mbps": 3.965708333333333,
+   "dead_pct": 6.25,
+   "collapse_per_min": 4.0,
+   "cv": 1.3293785653788615,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.06,
+   "gps_start": [
+    51.922959000000006,
+    -8.394175
+   ],
+   "window": "ireland_5g/B_2020.02.14_12.58.17_p3#0",
+   "start_s": 0,
+   "difficulty": 0.6099
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p5",
+   "median_mbps": 21.932,
+   "mean_mbps": 69.0369,
+   "dead_pct": 5.416666666666667,
+   "collapse_per_min": 12.0,
+   "cv": 1.389376396024415,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.93,
+   "gps_start": [
+    51.907548999999996,
+    -8.473589
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p5#1",
+   "start_s": 240,
+   "difficulty": 0.6113
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_13.03.24_p13",
+   "median_mbps": 3.1849999999999996,
+   "mean_mbps": 2.8895166666666667,
+   "dead_pct": 23.333333333333332,
+   "collapse_per_min": 3.5,
+   "cv": 0.7807458094345391,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.55,
+   "gps_start": [
+    51.901613,
+    -8.390913000000001
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.03.24_p13#0",
+   "start_s": 0,
+   "difficulty": 0.614
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p1",
+   "median_mbps": 31.252,
+   "mean_mbps": 86.02866250000001,
+   "dead_pct": 7.5,
+   "collapse_per_min": 13.0,
+   "cv": 1.0089214087141234,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.51,
+   "gps_start": [
+    51.888395,
+    -8.409211
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p1#0",
+   "start_s": 0,
+   "difficulty": 0.6154
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p7",
+   "median_mbps": 2.43,
+   "mean_mbps": 2.3808083333333334,
+   "dead_pct": 10.0,
+   "collapse_per_min": 9.5,
+   "cv": 0.5281648720169388,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.21,
+   "gps_start": [
+    51.932967,
+    -8.388237
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p7#0",
+   "start_s": 0,
+   "difficulty": 0.6154
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1622CEST",
+   "median_mbps": 1.1591594781456167,
+   "mean_mbps": 1.2801198768888766,
+   "dead_pct": 25.416666666666664,
+   "collapse_per_min": 1.25,
+   "cv": 0.7854727543215402,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.64,
+   "gps_start": [
+    59.871022,
+    10.657713
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1622CEST#0",
+   "start_s": 0,
+   "difficulty": 0.6236
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2019.12.16_13.40.04_p14",
+   "median_mbps": 16.0095,
+   "mean_mbps": 21.848879166666666,
+   "dead_pct": 13.750000000000002,
+   "collapse_per_min": 7.0,
+   "cv": 0.9361508989844718,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886144,
+    -8.394627999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_13.40.04_p14#0",
+   "start_s": 0,
+   "difficulty": 0.6264
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p1",
+   "median_mbps": 58.4675,
+   "mean_mbps": 99.91223333333333,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 14.0,
+   "cv": 1.0178135382728613,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p1#1",
+   "start_s": 240,
+   "difficulty": 0.6264
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1001CEST",
+   "median_mbps": 1.0141794720094064,
+   "mean_mbps": 1.061160662113096,
+   "dead_pct": 26.25,
+   "collapse_per_min": 1.0,
+   "cv": 0.7963173185058101,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.8,
+   "gps_start": [
+    59.883447,
+    10.673089
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1001CEST#2",
+   "start_s": 480,
+   "difficulty": 0.6305
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_07.22.43_p1",
+   "median_mbps": 10.733,
+   "mean_mbps": 10.310487499999999,
+   "dead_pct": 10.416666666666668,
+   "collapse_per_min": 13.5,
+   "cv": 0.5198603607002239,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.88,
+   "gps_start": [
+    51.935745000000004,
+    -8.388396
+   ],
+   "window": "ireland_5g/B_2019.12.16_07.22.43_p1#0",
+   "start_s": 0,
+   "difficulty": 0.6305
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_09.56.56_p3",
+   "median_mbps": 16.9965,
+   "mean_mbps": 34.12063750000001,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 10.75,
+   "cv": 1.3628955672626486,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.73,
+   "gps_start": [
+    51.902336,
+    -8.472827
+   ],
+   "window": "ireland_5g/B_2020.01.16_09.56.56_p3#1",
+   "start_s": 240,
+   "difficulty": 0.6332
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.14_10.16.30_p2",
+   "median_mbps": 10.8705,
+   "mean_mbps": 11.561537500000002,
+   "dead_pct": 8.75,
+   "collapse_per_min": 14.0,
+   "cv": 0.6014913127758617,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.94,
+   "gps_start": [
+    51.931551,
+    -8.392812
+   ],
+   "window": "ireland_5g/B_2019.12.14_10.16.30_p2#0",
+   "start_s": 0,
+   "difficulty": 0.6401
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.17_07.32.39_p1",
+   "median_mbps": 10.315,
+   "mean_mbps": 10.388670833333332,
+   "dead_pct": 8.75,
+   "collapse_per_min": 13.75,
+   "cv": 0.5839622382182094,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.94,
+   "gps_start": [
+    51.917195,
+    -8.44608
+   ],
+   "window": "ireland_5g/B_2019.12.17_07.32.39_p1#3",
+   "start_s": 720,
+   "difficulty": 0.6401
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_07.26.43_p4",
+   "median_mbps": 8.469999999999999,
+   "mean_mbps": 9.356420833333335,
+   "dead_pct": 12.5,
+   "collapse_per_min": 8.25,
+   "cv": 0.7348678842845309,
+   "gps_fix_pct": 100.0,
+   "gps_km": 3.11,
+   "gps_start": [
+    51.928089,
+    -8.395267
+   ],
+   "window": "ireland_5g/B_2020.01.16_07.26.43_p4#0",
+   "start_s": 0,
+   "difficulty": 0.6401
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_12.27.05_p3",
+   "median_mbps": 29.916,
+   "mean_mbps": 63.01893749999999,
+   "dead_pct": 7.083333333333333,
+   "collapse_per_min": 14.0,
+   "cv": 1.1336586924052154,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.31,
+   "gps_start": [
+    51.883466999999996,
+    -8.397281
+   ],
+   "window": "ireland_5g/B_2019.12.16_12.27.05_p3#2",
+   "start_s": 480,
+   "difficulty": 0.647
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.27_20.35.57_p2",
+   "median_mbps": 1.7854999999999999,
+   "mean_mbps": 2.5920875,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 3.5,
+   "cv": 1.1513806261001431,
+   "gps_fix_pct": 100.0,
+   "gps_km": 3.11,
+   "gps_start": [
+    51.898655,
+    -8.39312
+   ],
+   "window": "ireland_5g/B_2020.02.27_20.35.57_p2#0",
+   "start_s": 0,
+   "difficulty": 0.647
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.14_10.16.30_p3",
+   "median_mbps": 8.1435,
+   "mean_mbps": 22.250541666666667,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 9.0,
+   "cv": 1.2537231328514096,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.21,
+   "gps_start": [
+    51.925756,
+    -8.403092
+   ],
+   "window": "ireland_5g/B_2019.12.14_10.16.30_p3#0",
+   "start_s": 0,
+   "difficulty": 0.6484
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p0",
+   "median_mbps": 14.5365,
+   "mean_mbps": 19.46867083333333,
+   "dead_pct": 7.5,
+   "collapse_per_min": 14.0,
+   "cv": 0.778584710017435,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p0#3",
+   "start_s": 720,
+   "difficulty": 0.6497
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_09.38.22_p1",
+   "median_mbps": 4.463,
+   "mean_mbps": 4.586433333333334,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 14.0,
+   "cv": 0.5773705037415356,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.36,
+   "gps_start": [
+    51.895,
+    -8.50254
+   ],
+   "window": "ireland_5g/B_2020.02.14_09.38.22_p1#1",
+   "start_s": 240,
+   "difficulty": 0.6511
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_07.26.43_p4",
+   "median_mbps": 14.865,
+   "mean_mbps": 14.773316666666664,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 14.25,
+   "cv": 0.6268561915182774,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.25,
+   "gps_start": [
+    51.914996,
+    -8.457891
+   ],
+   "window": "ireland_5g/B_2020.01.16_07.26.43_p4#2",
+   "start_s": 480,
+   "difficulty": 0.6525
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.17_07.32.39_p1",
+   "median_mbps": 12.387,
+   "mean_mbps": 12.262316666666667,
+   "dead_pct": 10.833333333333334,
+   "collapse_per_min": 14.75,
+   "cv": 0.5403944280390282,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.37,
+   "gps_start": [
+    51.93557,
+    -8.388401
+   ],
+   "window": "ireland_5g/B_2019.12.17_07.32.39_p1#0",
+   "start_s": 0,
+   "difficulty": 0.6538
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_09.38.22_p1",
+   "median_mbps": 19.541,
+   "mean_mbps": 51.273983333333334,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 11.0,
+   "cv": 1.5177721201348424,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.73,
+   "gps_start": [
+    51.896689,
+    -8.48747
+   ],
+   "window": "ireland_5g/B_2020.02.14_09.38.22_p1#2",
+   "start_s": 480,
+   "difficulty": 0.6538
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 18.918,
+   "mean_mbps": 35.62269583333333,
+   "dead_pct": 25.416666666666664,
+   "collapse_per_min": 4.5,
+   "cv": 1.4250873481649171,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#2",
+   "start_s": 480,
+   "difficulty": 0.6538
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_12.27.05_p0",
+   "median_mbps": 11.027999999999999,
+   "mean_mbps": 11.234529166666668,
+   "dead_pct": 10.833333333333334,
+   "collapse_per_min": 12.75,
+   "cv": 0.6244326309263978,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.48,
+   "gps_start": [
+    51.935592,
+    -8.388209
+   ],
+   "window": "ireland_5g/B_2019.12.16_12.27.05_p0#0",
+   "start_s": 0,
+   "difficulty": 0.6566
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_07.26.43_p4",
+   "median_mbps": 9.4445,
+   "mean_mbps": 10.878145833333333,
+   "dead_pct": 8.75,
+   "collapse_per_min": 12.5,
+   "cv": 0.6873609603345914,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.79,
+   "gps_start": [
+    51.913999,
+    -8.473493
+   ],
+   "window": "ireland_5g/B_2020.01.16_07.26.43_p4#3",
+   "start_s": 720,
+   "difficulty": 0.658
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p3",
+   "median_mbps": 11.315000000000001,
+   "mean_mbps": 17.845179166666664,
+   "dead_pct": 6.25,
+   "collapse_per_min": 11.75,
+   "cv": 1.0155691171372403,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.63,
+   "gps_start": [
+    51.887673,
+    -8.422536000000001
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p3#0",
+   "start_s": 0,
+   "difficulty": 0.658
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p3",
+   "median_mbps": 19.201,
+   "mean_mbps": 29.4388125,
+   "dead_pct": 6.666666666666667,
+   "collapse_per_min": 10.5,
+   "cv": 1.742601140503306,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.49,
+   "gps_start": [
+    51.91532,
+    -8.456251
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p3#1",
+   "start_s": 240,
+   "difficulty": 0.658
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.01.16_09.56.56_p3",
+   "median_mbps": 26.1495,
+   "mean_mbps": 61.049220833333344,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 10.0,
+   "cv": 1.2320823223851027,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.69,
+   "gps_start": [
+    51.915319000000004,
+    -8.475861
+   ],
+   "window": "ireland_5g/B_2020.01.16_09.56.56_p3#0",
+   "start_s": 0,
+   "difficulty": 0.6621
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1622CEST",
+   "median_mbps": 0.3798140720641131,
+   "mean_mbps": 0.5009880398241945,
+   "dead_pct": 30.416666666666664,
+   "collapse_per_min": 0.5,
+   "cv": 0.9529713146927967,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.83,
+   "gps_start": [
+    59.876108,
+    10.663255
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1622CEST#1",
+   "start_s": 240,
+   "difficulty": 0.669
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_07.22.43_p10",
+   "median_mbps": 21.511,
+   "mean_mbps": 27.495470833333332,
+   "dead_pct": 7.5,
+   "collapse_per_min": 10.75,
+   "cv": 1.5917451147819472,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.79,
+   "gps_start": [
+    51.90207,
+    -8.472989
+   ],
+   "window": "ireland_5g/B_2019.12.16_07.22.43_p10#0",
+   "start_s": 0,
+   "difficulty": 0.669
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1622CEST",
+   "median_mbps": 0.8131817856595289,
+   "mean_mbps": 0.8414725943343624,
+   "dead_pct": 33.75,
+   "collapse_per_min": 1.0,
+   "cv": 0.9181925080468942,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.74,
+   "gps_start": [
+    59.88712,
+    10.678265
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1622CEST#3",
+   "start_s": 720,
+   "difficulty": 0.6703
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p1",
+   "median_mbps": 27.058999999999997,
+   "mean_mbps": 58.41591666666667,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 12.5,
+   "cv": 1.2306297008086289,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.94,
+   "gps_start": [
+    51.893747999999995,
+    -8.462562
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p1#3",
+   "start_s": 720,
+   "difficulty": 0.6703
+  },
+  {
+   "network": "3G Norway",
+   "mode": "metro",
+   "recording": "norway_3g/metro/report.2010-09-13_1046CEST",
+   "median_mbps": 0.3566981894486112,
+   "mean_mbps": 0.5789525028110447,
+   "dead_pct": 47.5,
+   "collapse_per_min": 0.0,
+   "cv": 1.032669993809159,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.05,
+   "gps_start": [
+    59.931857,
+    10.820013
+   ],
+   "window": "norway_3g/metro/report.2010-09-13_1046CEST#1",
+   "start_s": 240,
+   "difficulty": 0.6758,
+   "level": 10
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 1.2974206446132275,
+   "mean_mbps": 1.3868088364037163,
+   "dead_pct": 24.166666666666668,
+   "collapse_per_min": 5.75,
+   "cv": 0.8344057472692253,
+   "gps_fix_pct": 100.0,
+   "gps_km": 6.06,
+   "gps_start": [
+    59.70608,
+    10.824981
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#9",
+   "start_s": 2160,
+   "difficulty": 0.6772
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_07.22.43_p10",
+   "median_mbps": 12.985,
+   "mean_mbps": 20.364675,
+   "dead_pct": 5.833333333333333,
+   "collapse_per_min": 12.25,
+   "cv": 1.3556086263854399,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.76,
+   "gps_start": [
+    51.918706,
+    -8.430227
+   ],
+   "window": "ireland_5g/B_2019.12.16_07.22.43_p10#2",
+   "start_s": 480,
+   "difficulty": 0.6786
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 15.3545,
+   "mean_mbps": 24.19451666666667,
+   "dead_pct": 17.916666666666668,
+   "collapse_per_min": 4.75,
+   "cv": 1.6805055140819383,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#8",
+   "start_s": 1920,
+   "difficulty": 0.6786
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_13.03.24_p1",
+   "median_mbps": 7.91,
+   "mean_mbps": 7.866158333333334,
+   "dead_pct": 10.833333333333334,
+   "collapse_per_min": 13.0,
+   "cv": 0.6278810713948764,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.25,
+   "gps_start": [
+    51.935634,
+    -8.388186
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.03.24_p1#0",
+   "start_s": 0,
+   "difficulty": 0.6841
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 0.7789876728380595,
+   "mean_mbps": 0.862037294112181,
+   "dead_pct": 37.5,
+   "collapse_per_min": 2.25,
+   "cv": 0.9546133521529266,
+   "gps_fix_pct": 100.0,
+   "gps_km": 4.07,
+   "gps_start": [
+    59.909328,
+    10.759567
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#1",
+   "start_s": 240,
+   "difficulty": 0.6923
+  },
+  {
+   "network": "3G Norway",
+   "mode": "ferry",
+   "recording": "norway_3g/ferry/report.2010-09-21_1622CEST",
+   "median_mbps": 0.23363168316831684,
+   "mean_mbps": 0.5196812470269859,
+   "dead_pct": 46.666666666666664,
+   "collapse_per_min": 0.0,
+   "cv": 1.123651084378841,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.66,
+   "gps_start": [
+    59.882369,
+    10.671185
+   ],
+   "window": "norway_3g/ferry/report.2010-09-21_1622CEST#2",
+   "start_s": 480,
+   "difficulty": 0.6937
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p1",
+   "median_mbps": 7.48,
+   "mean_mbps": 12.764154166666666,
+   "dead_pct": 6.25,
+   "collapse_per_min": 9.5,
+   "cv": 1.5809545042423083,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.69,
+   "gps_start": [
+    51.891882,
+    -8.440363
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p1#2",
+   "start_s": 480,
+   "difficulty": 0.6951
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p0",
+   "median_mbps": 19.1505,
+   "mean_mbps": 45.40650416666667,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 11.0,
+   "cv": 1.3624899321518742,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886188,
+    -8.394565
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p0#0",
+   "start_s": 0,
+   "difficulty": 0.6978
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p1",
+   "median_mbps": 13.257,
+   "mean_mbps": 40.25407916666667,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 9.5,
+   "cv": 1.435324465672731,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.21,
+   "gps_start": [
+    51.896364,
+    -8.480703
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p1#5",
+   "start_s": 1200,
+   "difficulty": 0.7005
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.01.16_10.43.34_p1",
+   "median_mbps": 19.979999999999997,
+   "mean_mbps": 37.59365416666666,
+   "dead_pct": 7.5,
+   "collapse_per_min": 15.0,
+   "cv": 1.139315695586812,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886113,
+    -8.394544999999999
+   ],
+   "window": "ireland_5g/B_2020.01.16_10.43.34_p1#0",
+   "start_s": 0,
+   "difficulty": 0.7033
+  },
+  {
+   "network": "3G Norway",
+   "mode": "train",
+   "recording": "norway_3g/train/report.2011-02-14_0644CET",
+   "median_mbps": 0.2896897954285943,
+   "mean_mbps": 0.8767917388224181,
+   "dead_pct": 48.75,
+   "collapse_per_min": 1.0,
+   "cv": 1.0834632039728782,
+   "gps_fix_pct": 100.0,
+   "gps_km": 6.81,
+   "gps_start": [
+    59.655968,
+    10.797964
+   ],
+   "window": "norway_3g/train/report.2011-02-14_0644CET#10",
+   "start_s": 2400,
+   "difficulty": 0.7102
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_07.22.43_p2",
+   "median_mbps": 10.342500000000001,
+   "mean_mbps": 11.070604166666667,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 14.5,
+   "cv": 0.7810697786888231,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.9,
+   "gps_start": [
+    51.917589,
+    -8.445466999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_07.22.43_p2#1",
+   "start_s": 240,
+   "difficulty": 0.7115
+  },
+  {
+   "network": "3G Norway",
+   "mode": "metro",
+   "recording": "norway_3g/metro/report.2010-09-13_1046CEST",
+   "median_mbps": 0.06836475704291926,
+   "mean_mbps": 0.09028520679809651,
+   "dead_pct": 92.91666666666667,
+   "collapse_per_min": 0.0,
+   "cv": 1.3076812769492938,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.82,
+   "gps_start": [
+    59.928036,
+    10.805068
+   ],
+   "window": "norway_3g/metro/report.2010-09-13_1046CEST#2",
+   "start_s": 480,
+   "difficulty": 0.7129
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_11.49.59_p0",
+   "median_mbps": 7.135,
+   "mean_mbps": 8.240558333333333,
+   "dead_pct": 12.5,
+   "collapse_per_min": 11.5,
+   "cv": 0.7689653416823483,
+   "gps_fix_pct": 100.0,
+   "gps_km": 6.42,
+   "gps_start": [
+    51.917984000000004,
+    -8.390767
+   ],
+   "window": "ireland_5g/B_2019.12.16_11.49.59_p0#0",
+   "start_s": 0,
+   "difficulty": 0.7143
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.13_13.57.29_p0",
+   "median_mbps": 17.8125,
+   "mean_mbps": 49.156524999999995,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 13.0,
+   "cv": 1.2913834078954116,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886198,
+    -8.394564
+   ],
+   "window": "ireland_5g/B_2020.02.13_13.57.29_p0#5",
+   "start_s": 1200,
+   "difficulty": 0.7253
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_14.23.32_p1",
+   "median_mbps": 27.39,
+   "mean_mbps": 51.42579583333333,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 15.0,
+   "cv": 1.199823869945788,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.35,
+   "gps_start": [
+    51.889616,
+    -8.414351
+   ],
+   "window": "ireland_5g/B_2019.12.16_14.23.32_p1#1",
+   "start_s": 240,
+   "difficulty": 0.7266
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p3",
+   "median_mbps": 4.617,
+   "mean_mbps": 13.497158333333335,
+   "dead_pct": 5.0,
+   "collapse_per_min": 12.75,
+   "cv": 1.7690460018564422,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.36,
+   "gps_start": [
+    51.895719,
+    -8.488144
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p3#6",
+   "start_s": 1440,
+   "difficulty": 0.728
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.17_07.32.39_p1",
+   "median_mbps": 15.251999999999999,
+   "mean_mbps": 26.623470833333332,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 13.0,
+   "cv": 1.3078833359264181,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.98,
+   "gps_start": [
+    51.929598999999996,
+    -8.397186999999999
+   ],
+   "window": "ireland_5g/B_2019.12.17_07.32.39_p1#1",
+   "start_s": 240,
+   "difficulty": 0.7363
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_07.22.43_p10",
+   "median_mbps": 6.705500000000001,
+   "mean_mbps": 7.278837499999999,
+   "dead_pct": 10.833333333333334,
+   "collapse_per_min": 13.75,
+   "cv": 0.7563025604065869,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.4,
+   "gps_start": [
+    51.914584000000005,
+    -8.463963
+   ],
+   "window": "ireland_5g/B_2019.12.16_07.22.43_p10#1",
+   "start_s": 240,
+   "difficulty": 0.7431
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p3",
+   "median_mbps": 12.049499999999998,
+   "mean_mbps": 50.14174583333333,
+   "dead_pct": 7.5,
+   "collapse_per_min": 11.75,
+   "cv": 1.7568748120079998,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.15,
+   "gps_start": [
+    51.891333,
+    -8.453288
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p3#1",
+   "start_s": 240,
+   "difficulty": 0.7459
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p4",
+   "median_mbps": 12.1075,
+   "mean_mbps": 16.988225000000003,
+   "dead_pct": 8.75,
+   "collapse_per_min": 14.75,
+   "cv": 0.9763562103503027,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.51,
+   "gps_start": [
+    51.894744,
+    -8.479387
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p4#0",
+   "start_s": 0,
+   "difficulty": 0.7541
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_12.27.05_p3",
+   "median_mbps": 18.556,
+   "mean_mbps": 29.094591666666666,
+   "dead_pct": 12.916666666666668,
+   "collapse_per_min": 10.75,
+   "cv": 1.497004455171226,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.58,
+   "gps_start": [
+    51.903751,
+    -8.387963000000001
+   ],
+   "window": "ireland_5g/B_2019.12.16_12.27.05_p3#1",
+   "start_s": 240,
+   "difficulty": 0.7569
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p3",
+   "median_mbps": 26.885,
+   "mean_mbps": 60.010508333333334,
+   "dead_pct": 12.5,
+   "collapse_per_min": 15.0,
+   "cv": 1.2444385622081053,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.41,
+   "gps_start": [
+    51.901038,
+    -8.472424
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p3#3",
+   "start_s": 720,
+   "difficulty": 0.7596
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "static",
+   "recording": "ireland_5g/B_2020.02.27_18.39.27_p2",
+   "median_mbps": 11.821,
+   "mean_mbps": 34.04411666666667,
+   "dead_pct": 17.916666666666668,
+   "collapse_per_min": 8.5,
+   "cv": 1.7203683031409187,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.0,
+   "gps_start": [
+    51.886262,
+    -8.394656
+   ],
+   "window": "ireland_5g/B_2020.02.27_18.39.27_p2#5",
+   "start_s": 1200,
+   "difficulty": 0.761
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_07.29.00_p1",
+   "median_mbps": 16.6465,
+   "mean_mbps": 24.006804166666665,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 14.0,
+   "cv": 1.3830181350410993,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.36,
+   "gps_start": [
+    51.935459,
+    -8.388252
+   ],
+   "window": "ireland_5g/B_2020.02.14_07.29.00_p1#0",
+   "start_s": 0,
+   "difficulty": 0.7651
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.14_09.38.22_p3",
+   "median_mbps": 8.425,
+   "mean_mbps": 48.33406666666667,
+   "dead_pct": 8.75,
+   "collapse_per_min": 11.5,
+   "cv": 1.3352578691415107,
+   "gps_fix_pct": 100.0,
+   "gps_km": 3.21,
+   "gps_start": [
+    51.917101,
+    -8.447191
+   ],
+   "window": "ireland_5g/B_2020.02.14_09.38.22_p3#0",
+   "start_s": 0,
+   "difficulty": 0.7734
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p4",
+   "median_mbps": 2.878,
+   "mean_mbps": 20.448995833333335,
+   "dead_pct": 10.833333333333334,
+   "collapse_per_min": 7.25,
+   "cv": 2.556754869914743,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.51,
+   "gps_start": [
+    51.896727,
+    -8.483473
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p4#2",
+   "start_s": 480,
+   "difficulty": 0.7802
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_07.22.43_p2",
+   "median_mbps": 9.315000000000001,
+   "mean_mbps": 19.229241666666667,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 12.5,
+   "cv": 1.6104134957191982,
+   "gps_fix_pct": 100.0,
+   "gps_km": 3.25,
+   "gps_start": [
+    51.92562,
+    -8.403533
+   ],
+   "window": "ireland_5g/B_2019.12.16_07.22.43_p2#0",
+   "start_s": 0,
+   "difficulty": 0.7843
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.17_07.32.39_p14",
+   "median_mbps": 6.747,
+   "mean_mbps": 10.892512500000002,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 13.25,
+   "cv": 1.1127203058731012,
+   "gps_fix_pct": 100.0,
+   "gps_km": 0.3,
+   "gps_start": [
+    51.899231,
+    -8.480069
+   ],
+   "window": "ireland_5g/B_2019.12.17_07.32.39_p14#0",
+   "start_s": 0,
+   "difficulty": 0.7953
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2020.02.13_15.02.01_p5",
+   "median_mbps": 2.6625,
+   "mean_mbps": 8.049858333333333,
+   "dead_pct": 8.333333333333332,
+   "collapse_per_min": 9.75,
+   "cv": 2.654353757178774,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.79,
+   "gps_start": [
+    51.915804,
+    -8.453203
+   ],
+   "window": "ireland_5g/B_2020.02.13_15.02.01_p5#2",
+   "start_s": 480,
+   "difficulty": 0.7995
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.16_07.22.43_p7",
+   "median_mbps": 13.159500000000001,
+   "mean_mbps": 47.513237499999995,
+   "dead_pct": 9.166666666666666,
+   "collapse_per_min": 14.5,
+   "cv": 1.783539404544711,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.03,
+   "gps_start": [
+    51.900569,
+    -8.475458999999999
+   ],
+   "window": "ireland_5g/B_2019.12.16_07.22.43_p7#0",
+   "start_s": 0,
+   "difficulty": 0.8283
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.17_07.32.39_p1",
+   "median_mbps": 7.967499999999999,
+   "mean_mbps": 13.444879166666665,
+   "dead_pct": 7.916666666666666,
+   "collapse_per_min": 14.5,
+   "cv": 1.8199361122999937,
+   "gps_fix_pct": 100.0,
+   "gps_km": 2.13,
+   "gps_start": [
+    51.919606,
+    -8.416328
+   ],
+   "window": "ireland_5g/B_2019.12.17_07.32.39_p1#2",
+   "start_s": 480,
+   "difficulty": 0.8338
+  },
+  {
+   "network": "5G Ireland",
+   "mode": "driving",
+   "recording": "ireland_5g/B_2019.12.17_07.32.39_p18",
+   "median_mbps": 11.023,
+   "mean_mbps": 52.2976375,
+   "dead_pct": 11.25,
+   "collapse_per_min": 14.75,
+   "cv": 1.842582189550597,
+   "gps_fix_pct": 100.0,
+   "gps_km": 1.69,
+   "gps_start": [
+    51.90242,
+    -8.473007
+   ],
+   "window": "ireland_5g/B_2019.12.17_07.32.39_p18#0",
+   "start_s": 0,
+   "difficulty": 0.875
+  }
+ ]
+}
