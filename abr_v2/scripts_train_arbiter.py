@@ -118,8 +118,17 @@ def main() -> None:
         log.write(msg + "\n")
         log.flush()
     say(f"[arbiter] experts={A.EXPERT_NAMES} horizon={HORIZON} tb={TB} train={len(train)} val={len(val)}")
-    X, R, net, hist = None, None, None, []
-    for rnd in range(rounds):
+    X, R, net, hist, start = None, None, None, [], 0
+    if (out / "data.npz").exists() and (out / "history.json").exists():   # resume: more rounds
+        d = np.load(out / "data.npz")
+        X, R = d["x"], d["regret"]
+        hist = json.loads((out / "history.json").read_text())
+        start = hist[-1]["round"] + 1
+        net = A.ArbiterNet(X.shape[1], len(A.EXPERT_NAMES))
+        net.load_state_dict(torch.load(out / f"arbiter_r{start - 1}.pt"))
+        net.eval()
+        say(f"[arbiter] resume at round {start} with {len(X)} states")
+    for rnd in range(start, start + rounds):
         t0 = time.time()
         res = _pool(net, _collect, len(train), workers)
         x = np.concatenate([r[0] for r in res])
@@ -145,7 +154,7 @@ def main() -> None:
             f"real={summ[best_exp + '_real']:.3f} | " + " ".join(
                 f"{n}={summ[n + '_all']:.2f}/{summ[n + '_real']:.2f}" for n in A.EXPERT_NAMES))
         (out / "history.json").write_text(json.dumps(hist, indent=1))
-    np.savez_compressed(out / "data.npz", x=X, regret=R)
+        np.savez_compressed(out / "data.npz", x=X, regret=R)
 
 
 if __name__ == "__main__":
