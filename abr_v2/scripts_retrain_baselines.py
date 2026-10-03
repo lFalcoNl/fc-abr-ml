@@ -30,7 +30,12 @@ from abr.training.pensieve_rl import PensieveTrainConfig, train_pensieve
 
 # output directory; v4 kept as the default so the committed run is reproducible
 ART = os.environ.get("BASELINE_ART", "artifacts/v4")
-SEEDS = (7, 42, 123)
+SEEDS = tuple(int(x) for x in os.environ.get("BASELINE_SEEDS", "7,42,123").split(","))
+# BASELINE_TAG suffixes the output files, so several single-seed runs can go in parallel and be
+# merged afterwards by scripts_merge_baseline_seeds.py; PENSIEVE_TAIL adds updates at the floor
+# entropy weight after the canonical anneal (see PensieveTrainConfig.tail_updates).
+TAG = os.environ.get("BASELINE_TAG", "")
+PENSIEVE_TAIL = int(os.environ.get("PENSIEVE_TAIL", "0"))
 
 
 def main() -> None:
@@ -65,7 +70,7 @@ def main() -> None:
     best: tuple[dict, dict, int] | None = None
     for seed in SEEDS:
         if which == "pensieve":
-            tc = replace(PensieveTrainConfig(), updates=20000)
+            tc = replace(PensieveTrainConfig(), updates=20000, tail_updates=PENSIEVE_TAIL)
             state, meta = train_pensieve(train_traces, val_traces, cfg.ladder, tc, seed=seed)
         else:
             tc = replace(ComycoTrainConfig(), rounds=20)
@@ -77,8 +82,8 @@ def main() -> None:
 
     assert best is not None
     torch.save({"state_dict": best[0], "n_rungs": cfg.ladder.n_rungs, "meta": best[1]},
-               f"{ART}/{which}.pt")
-    with open(f"{ART}/{which}_meta.json", "w", encoding="utf-8") as fh:
+               f"{ART}/{which}{TAG}.pt")
+    with open(f"{ART}/{which}{TAG}_meta.json", "w", encoding="utf-8") as fh:
         json.dump({"selected_seed": best[2], "seeds_tried": list(SEEDS), **best[1]},
                   fh, indent=2, default=str)
     print(f"[{which}] SELECTED seed={best[2]} val={best[1]['best_val_qoe']:.3f} "
