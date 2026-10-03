@@ -19,7 +19,7 @@ from dataclasses import dataclass
 
 from abr.config import LadderConfig, PolicyConfig
 from abr.data.traces import Trace
-from abr.eval.simulator import PlayerState, player_step
+from abr.eval.simulator import _index, PlayerState, player_step
 from abr.policy.safety import certified_safe_set
 
 
@@ -140,7 +140,7 @@ def label_decision(
     if lcb <= 0.0 and first_segment:
         # manifest prior: mirror the runtime policy's cold-start bound (parity with the classics'
         # first-decision bandwidth estimate)
-        idx = min(len(trace.samples) - 1, int(ps.t_s / trace.tick_s))
+        idx = _index(trace, ps.t_s)
         lcb = trace.samples[idx].bandwidth_kbps * (1.0 - policy.step_delta)
     safe = certified_safe_set(ps.buffer_s, lcb, _rtt_now(ps, trace), ladder, policy, ps.playing)
     values: list[float] = []
@@ -190,7 +190,7 @@ def label_decision(
 
 
 def _rtt_now(ps: PlayerState, trace: Trace) -> float:
-    idx = min(len(trace.samples) - 1, int(ps.t_s / trace.tick_s))
+    idx = _index(trace, ps.t_s)
     return trace.samples[idx].rtt_ms
 
 
@@ -198,6 +198,6 @@ def _future_bandwidths(trace: Trace, t_s: float, ladder: LadderConfig, horizon: 
     seg_s = ladder.segment_duration_s
     out = []
     for k in range(1, horizon + 1):
-        idx = min(len(trace.samples) - 1, int((t_s + k * seg_s) / trace.tick_s))
+        idx = _index(trace, t_s + k * seg_s)
         out.append(trace.samples[idx].bandwidth_kbps)
     return out

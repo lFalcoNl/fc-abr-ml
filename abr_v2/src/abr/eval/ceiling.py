@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from abr.config import LadderConfig, PolicyConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import Session
-from abr.eval.simulator import PlayerState, n_segments_for, player_step
+from abr.eval.simulator import _index, PlayerState, n_segments_for, player_step
 from abr.policy.lcb import ConformalLCB
 
 DEFAULT_BEAM = 256
@@ -99,7 +99,7 @@ def best_schedule(
             # learning, is what stands in the way.
             if certified_only:
                 from abr.policy.safety import certified_safe_set
-                idx = min(len(trace.samples) - 1, int(p.state.t_s / trace.tick_s))
+                idx = _index(trace, p.state.t_s)
                 lcb = p.state.lcb.lcb()
                 if lcb <= 0.0:
                     lcb = trace.samples[idx].bandwidth_kbps * (1.0 - policy.step_delta)

@@ -34,7 +34,7 @@ from torch import nn
 from abr.config import Config, PolicyConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import linear_qoe
-from abr.eval.simulator import PlayerState, SimConfig, build_state, n_segments_for, player_step, simulate
+from abr.eval.simulator import _index, PlayerState, SimConfig, build_state, n_segments_for, player_step, simulate
 from abr.features.pipeline import FeatureExtractor
 from abr.model.network import ABRNetwork, ModelOutput
 from abr.policy.lcb import ConformalLCB
@@ -98,7 +98,7 @@ def _episode(policy: SamplingPolicy, trace: Trace, cfg: Config, pol: PolicyConfi
     ps = PlayerState(lcb=ConformalLCB(pol.step_delta)); fx = FeatureExtractor(cfg.features)
     marks, rewards, prev_q = [], [], None
     for _ in range(n_segments_for(trace, cfg.ladder)):
-        idx = min(len(trace.samples) - 1, int(ps.t_s / trace.tick_s))
+        idx = _index(trace, ps.t_s)
         state = build_state(ps, trace.samples[idx], cfg.features.window, fx.window_tensor())
         act = policy.decide(state)
         marks.append(len(policy.samples) - 1 if policy.sampled_this_step else -1)

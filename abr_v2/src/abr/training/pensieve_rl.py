@@ -20,7 +20,7 @@ from torch import nn
 from abr.config import Config, LadderConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import Session, aggregate_qoe
-from abr.eval.simulator import PlayerState, build_state, n_segments_for, player_step
+from abr.eval.simulator import _index, PlayerState, build_state, n_segments_for, player_step
 from abr.policy.lcb import ConformalLCB
 from abr.policy.pensieve import PensieveNet, PensieveObs, PensievePolicy
 
@@ -61,7 +61,7 @@ def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: Pensieve
     rewards: list[float] = []
     prev_q: float | None = None
     for _ in range(n_segments_for(trace, ladder)):
-        sample = trace.samples[min(len(trace.samples) - 1, int(ps.t_s / trace.tick_s))]
+        sample = trace.samples[_index(trace, ps.t_s)]
         state = build_state(ps, sample, 8, None)
         tensors = obs.tensors(state)
         with torch.no_grad():
