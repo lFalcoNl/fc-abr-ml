@@ -101,8 +101,16 @@ def main() -> None:
         print(f"  {name:10s} ceiling {c:8.3f}   ours {got:8.3f}   headroom {c - got:+8.3f}")
     for v in out.values():
         v.pop("_sessions", None)          # schedules are not part of the report payload
-    (art / "report_both.json").write_text(json.dumps(out, indent=2, default=str))
-    print(f"\nwritten to {art / 'report_both.json'}")
+    # REPORT_NAME lets the legacy (startup-blind) scoring be written beside the faithful one
+    # instead of over it; the metric each file used is recorded inside it.
+    import os
+
+    from abr.config import STARTUP_PRICED
+    name = os.environ.get("REPORT_NAME", "report_both.json")
+    out["metric"] = ("faithful linear QoE (startup wait priced at mu)" if STARTUP_PRICED
+                     else "legacy linear QoE (startup wait unpriced)")
+    (art / name).write_text(json.dumps(out, indent=2, default=str))
+    print(f"\nwritten to {art / name}  [{out['metric']}]")
 
 
 if __name__ == "__main__":
