@@ -9,7 +9,7 @@ under their research terms:
   doi:10.1145/2483977.2483991. Logs recorded on scheduled bus, tram, metro,
   train, ferry and car routes around Oslo, 2010-2011.
 * **Belgium 4G/LTE** (``datasets/real_traces/mobile_4g_lte/logs_all.zip``).
-  van der Hooft, Petrangeli, Wauters, Huysegems, Bostoen and De Turck,
+  van der Hooft, Petrangeli, Wauters, Huysegems, Rondao Alface, Bostoen and De Turck,
   "HTTP/2-Based Adaptive Streaming of HEVC Video Over 4G/LTE Networks",
   IEEE Communications Letters 20(11), 2016, pp. 2177-2180,
   doi:10.1109/LCOMM.2016.2601087. Logs recorded around Ghent on foot, bicycle,
@@ -80,7 +80,7 @@ DATASETS: tuple[RealTraceSet, ...] = (
         key="belgium_4g",
         title="Belgium 4G/LTE mobility traces",
         citation=("J. van der Hooft, S. Petrangeli, T. Wauters, R. Huysegems, "
-                  "P. R. Bostoen, F. De Turck, HTTP/2-Based Adaptive Streaming of HEVC Video "
+                  "P. Rondao Alface, T. Bostoen, F. De Turck, HTTP/2-Based Adaptive Streaming of HEVC Video "
                   "Over 4G/LTE Networks, IEEE Communications Letters 20(11), 2016, pp. 2177-2180"),
         doi="10.1109/LCOMM.2016.2601087",
         root="datasets/real_traces/mobile_4g_lte",
@@ -255,3 +255,188 @@ def train_val_suites(repo_root: Path, window_s: int = 240, n_val_recordings: int
         val.extend(group[:k])
         train.extend(group[k:])
     return windows(train, window_s), windows(val, window_s)
+
+
+# ---------------------------------------------------------------------------------------------
+# Expansion, 2026-10-03: additional real recordings, for TRAINING and VALIDATION only.
+#
+# Nothing above this line changes. ``DATASETS``, ``load_all``, ``split_by_recording``,
+# ``eval_suite`` and ``train_val_suites`` keep reading the original 15 + 40 logs, so the
+# 43-window held-out suite every committed verdict was scored on is byte-identical. The new
+# recordings are added on the training side only, through ``expanded_train_val_suites``, after
+# a content check that none of them is any of the original recordings (the full Norway
+# download contains the 15 logs already present, eval ones included). Provenance, licences
+# and citations: datasets/real_traces/DATASETS.md.
+# ---------------------------------------------------------------------------------------------
+
+_RTT_MS.update({"norway_3g_full": 100.0, "ireland_5g": 45.0})
+
+EXTRA_DATASETS: tuple[RealTraceSet, ...] = (
+    RealTraceSet(
+        key="norway_3g_full",
+        title="Norway/Telenor 3G-HSDPA commute traces, complete release (86 logs)",
+        citation=DATASETS[0].citation,
+        doi=DATASETS[0].doi,
+        root="datasets/real_traces/norway_hsdpa_full",
+    ),
+    RealTraceSet(
+        key="ireland_5g",
+        title="Irish 5G production-network traces, file-download sessions",
+        citation=("D. Raca, D. Leahy, C. J. Sreenan, J. J. Quinlan, Beyond Throughput, the Next "
+                  "Generation: A 5G Dataset with Channel and Context Metrics, "
+                  "Proc. ACM MMSys, 2020, pp. 303-308"),
+        doi="10.1145/3339825.3394938",
+        root="datasets/real_traces/ireland_5g",
+        archive="5G-production-dataset.zip",
+    ),
+)
+
+# Gaps in the 5G logger's ~1 Hz sampling up to this long are held at the last reported rate;
+# a longer gap (or an idle stretch, logged as State "I" with zero rate because the download
+# had stopped, not because the channel had) ends the recording piece, so no logging pause is
+# ever presented to the controller as a fade.
+_MAX_HOLD_S = 4
+
+
+def _parse_5g_csv(text: str, rtt_ms: float) -> list[list[TraceSample]]:
+    """One G-NetTrack CSV -> contiguous 1 Hz pieces of measured downlink rate (kbit/s).
+
+    The logger sometimes writes several rows in one second; the extra rows report the rate
+    over a near-zero interval (e.g. 3144 followed by 2 and 2), so the FIRST row of each second
+    is the sample. Rows logged while idle are dropped and split the recording.
+    """
+    import csv
+    import datetime as _dt
+    import io
+
+    per_sec: dict[_dt.datetime, float | None] = {}
+    for row in csv.DictReader(io.StringIO(text)):
+        try:
+            ts = _dt.datetime.strptime(row["Timestamp"], "%Y.%m.%d_%H.%M.%S")
+        except (KeyError, ValueError):
+            continue
+        if ts in per_sec:
+            continue
+        if row.get("State") == "I":
+            per_sec[ts] = None
+            continue
+        try:
+            per_sec[ts] = float(row["DL_bitrate"])
+        except (KeyError, ValueError):
+            per_sec[ts] = None
+    pieces: list[list[TraceSample]] = []
+    cur: list[TraceSample] = []
+    last_t: _dt.datetime | None = None
+    for ts in sorted(per_sec):
+        kbps = per_sec[ts]
+        gap = (ts - last_t).total_seconds() if last_t else 1.0
+        if kbps is None or gap > _MAX_HOLD_S + 1:
+            if cur:
+                pieces.append(cur)
+            cur, last_t = [], (None if kbps is None else ts)
+            if kbps is None:
+                continue
+        elif gap > 1 and cur:
+            cur.extend([cur[-1]] * int(gap - 1))
+        cur.append(TraceSample(bandwidth_kbps=max(_MIN_KBPS, kbps), rtt_ms=rtt_ms,
+                               queue_delay_ms=0.0, jitter_ms=0.0, packet_loss=0.0,
+                               cross_traffic=0.0))
+        last_t = ts
+    if cur:
+        pieces.append(cur)
+    return pieces
+
+
+def recording_of(name: str) -> str:
+    """The source recording of a trace or window name (drops ``#window`` and ``_p<piece>``)."""
+    import re
+    return re.sub(r"_p\d+$", "", name.split("#")[0])
+
+
+def recording_digest(trace: Trace) -> str:
+    """Content identity of a recording: its bandwidth series, independent of file name."""
+    import hashlib
+    h = hashlib.sha256()
+    for s in trace.samples:
+        h.update(f"{s.bandwidth_kbps:.6f};".encode())
+    return h.hexdigest()
+
+
+def load_extra(repo_root: Path, min_samples: int = 120) -> list[Trace]:
+    """Every usable recording of the expansion datasets, minus any that is an original one."""
+    base = {recording_digest(t) for t in load_all(repo_root, min_samples)}
+    out: list[Trace] = []
+    for ds in EXTRA_DATASETS:
+        root = repo_root / ds.root
+        rtt = _RTT_MS[ds.key]
+        found: list[Trace] = []
+        if ds.key == "ireland_5g":
+            with zipfile.ZipFile(root / ds.archive) as z:
+                for name in sorted(n for n in z.namelist()
+                                   if "/Download/" in n and n.endswith(".csv")
+                                   and not n.startswith("__MACOSX")):
+                    rel = Path(name.split("/Download/", 1)[1]).with_suffix("")
+                    for i, piece in enumerate(_parse_5g_csv(z.read(name).decode("utf-8", "ignore"), rtt)):
+                        if len(piece) >= min_samples:
+                            found.append(Trace(name=f"{ds.key}/{rel.as_posix()}_p{i}", seed=0,
+                                               samples=tuple(piece)))
+        else:
+            for path in sorted(root.rglob("*.log")):
+                samples = _parse(path.read_text(encoding="utf-8", errors="ignore"), rtt)
+                if len(samples) >= min_samples:
+                    rel = path.relative_to(root).with_suffix("")
+                    found.append(Trace(name=f"{ds.key}/{rel.as_posix()}", seed=0,
+                                       samples=tuple(samples)))
+        out.extend(t for t in found if recording_digest(t) not in base)
+    return out
+
+
+def expanded_train_val_suites(repo_root: Path, window_s: int = 240, val_frac: float = 0.15,
+                              seed: int = 20261003) -> tuple[list[Trace], list[Trace]]:
+    """The original train/val windows plus the expansion recordings, split by recording.
+
+    The original part is exactly ``train_val_suites``; each expansion dataset contributes
+    ``val_frac`` of its recordings to validation (so validation sees the new regimes) and the
+    rest to training. Raises if any expansion recording is content-identical to a held-out
+    one, which would leak evaluation data into training.
+    """
+    import hashlib
+    import random
+
+    base_train, base_val = train_val_suites(repo_root, window_s)
+    _tr, held = split_by_recording(load_all(repo_root), n_eval=20)
+    held_ids = {recording_digest(t) for t in held}
+    extra = load_extra(repo_root)
+    leaked = [t.name for t in extra if recording_digest(t) in held_ids]
+    if leaked:
+        raise RuntimeError(f"expansion recordings identical to held-out ones: {leaked}")
+    train: list[Trace] = []
+    val: list[Trace] = []
+    for ds in EXTRA_DATASETS:
+        # Split by PARENT recording: a 5G log cut into pieces at idle gaps keeps every piece on
+        # one side, so no recording contributes to both training and validation.
+        pieces = [t for t in extra if t.name.startswith(f"{ds.key}/")]
+        parents = sorted({recording_of(t.name) for t in pieces})
+        digest = int.from_bytes(hashlib.blake2b(ds.key.encode("utf-8"), digest_size=4).digest(), "big")
+        random.Random(seed ^ digest).shuffle(parents)
+        val_parents = set(parents[:round(val_frac * len(parents))])
+        val.extend(t for t in pieces if recording_of(t.name) in val_parents)
+        train.extend(t for t in pieces if recording_of(t.name) not in val_parents)
+    return base_train + windows(train, window_s), base_val + windows(val, window_s)
+
+
+def selected_train_val_suites(repo_root: Path, window_s: int = 240) -> tuple[list[Trace], list[Trace]]:
+    """The real train/val windows a training driver should use, chosen by ``ABR_REAL_SPLIT``.
+
+    Unset or "original": exactly ``train_val_suites`` (every committed run used this).
+    "expanded": ``expanded_train_val_suites``. Controller AND learned-baseline drivers read
+    the same switch, so a run that gives the controller more data gives the baselines the same.
+    """
+    import os
+
+    mode = os.environ.get("ABR_REAL_SPLIT", "original")
+    if mode == "original":
+        return train_val_suites(repo_root, window_s)
+    if mode == "expanded":
+        return expanded_train_val_suites(repo_root, window_s)
+    raise ValueError(f"ABR_REAL_SPLIT must be 'original' or 'expanded', not {mode!r}")

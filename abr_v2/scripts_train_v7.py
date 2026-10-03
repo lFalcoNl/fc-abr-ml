@@ -34,7 +34,7 @@ from pathlib import Path
 import torch
 
 from abr.config import Config
-from abr.data.real_traces import train_val_suites
+from abr.data.real_traces import selected_train_val_suites as train_val_suites
 from abr.data.scenarios import build_suite, build_training_suite
 from abr.eval.metrics import aggregate_qoe
 from abr.eval.simulator import SimConfig, simulate

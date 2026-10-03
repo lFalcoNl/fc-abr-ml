@@ -7,7 +7,7 @@ from pathlib import Path
 import torch
 
 from abr.config import Config, policy_from_meta
-from abr.data.real_traces import train_val_suites
+from abr.data.real_traces import selected_train_val_suites as train_val_suites
 from abr.data.scenarios import build_suite, build_training_suite
 from abr.model.persistence import load_meta, load_network, save_checkpoint
 from abr.training.rl_finetune import RLConfig, finetune
