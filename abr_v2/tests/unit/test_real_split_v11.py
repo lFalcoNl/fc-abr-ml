@@ -44,3 +44,12 @@ def test_expanded_split_is_disjoint_from_eval_and_keeps_the_original_split():
     btr, bva = train_val_suites(REPO)
     assert [w.name for w in tr[:len(btr)]] == [w.name for w in btr]
     assert [w.name for w in va[:len(bva)]] == [w.name for w in bva]
+
+
+@needs_data
+def test_norway_only_split_excludes_5g_and_keeps_its_norway_assignment():
+    tr, va = expanded_train_val_suites(REPO, include=("norway_3g_full",))
+    atr, ava = expanded_train_val_suites(REPO)
+    assert not any(w.name.startswith("ireland_5g/") for w in tr + va)
+    norway = lambda ws: [w.name for w in ws if not w.name.startswith("ireland_5g/")]  # noqa: E731
+    assert [w.name for w in tr] == norway(atr) and [w.name for w in va] == norway(ava)

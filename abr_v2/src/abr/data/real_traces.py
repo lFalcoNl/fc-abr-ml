@@ -392,13 +392,15 @@ def load_extra(repo_root: Path, min_samples: int = 120) -> list[Trace]:
 
 
 def expanded_train_val_suites(repo_root: Path, window_s: int = 240, val_frac: float = 0.15,
-                              seed: int = 20261003) -> tuple[list[Trace], list[Trace]]:
+                              seed: int = 20261003,
+                              include: tuple[str, ...] | None = None) -> tuple[list[Trace], list[Trace]]:
     """The original train/val windows plus the expansion recordings, split by recording.
 
     The original part is exactly ``train_val_suites``; each expansion dataset contributes
     ``val_frac`` of its recordings to validation (so validation sees the new regimes) and the
     rest to training. Raises if any expansion recording is content-identical to a held-out
-    one, which would leak evaluation data into training.
+    one, which would leak evaluation data into training. ``include`` limits the expansion to
+    the named datasets; each dataset's split is independent of which others are included.
     """
     import hashlib
     import random
@@ -413,6 +415,8 @@ def expanded_train_val_suites(repo_root: Path, window_s: int = 240, val_frac: fl
     train: list[Trace] = []
     val: list[Trace] = []
     for ds in EXTRA_DATASETS:
+        if include is not None and ds.key not in include:
+            continue
         # Split by PARENT recording: a 5G log cut into pieces at idle gaps keeps every piece on
         # one side, so no recording contributes to both training and validation.
         pieces = [t for t in extra if t.name.startswith(f"{ds.key}/")]
@@ -428,8 +432,10 @@ def expanded_train_val_suites(repo_root: Path, window_s: int = 240, val_frac: fl
 def selected_train_val_suites(repo_root: Path, window_s: int = 240) -> tuple[list[Trace], list[Trace]]:
     """The real train/val windows a training driver should use, chosen by ``ABR_REAL_SPLIT``.
 
-    Unset or "original": exactly ``train_val_suites`` (every committed run used this).
-    "expanded": ``expanded_train_val_suites``. Controller AND learned-baseline drivers read
+    Unset or "original": exactly ``train_val_suites`` (every committed run up to v10).
+    "expanded": ``expanded_train_val_suites`` with every expansion dataset.
+    "expanded_norway": the Norway expansion only (v11: the 5G set is excluded from training,
+    because mixing it lowered fade predictability on the original recordings, FEASIBILITY_V11.md). Controller AND learned-baseline drivers read
     the same switch, so a run that gives the controller more data gives the baselines the same.
     """
     import os
@@ -439,4 +445,7 @@ def selected_train_val_suites(repo_root: Path, window_s: int = 240) -> tuple[lis
         return train_val_suites(repo_root, window_s)
     if mode == "expanded":
         return expanded_train_val_suites(repo_root, window_s)
-    raise ValueError(f"ABR_REAL_SPLIT must be 'original' or 'expanded', not {mode!r}")
+    if mode == "expanded_norway":
+        return expanded_train_val_suites(repo_root, window_s, include=("norway_3g_full",))
+    raise ValueError("ABR_REAL_SPLIT must be 'original', 'expanded' or 'expanded_norway', "
+                     f"not {mode!r}")
