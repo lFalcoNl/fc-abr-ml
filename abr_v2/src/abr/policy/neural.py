@@ -156,7 +156,9 @@ class NeuralPolicy:
         top_safe = classical[-1]
         self.last_safe = classical
         try:
-            if self._model is None or state.features is None:
+            cold = not state.throughput_history_kbps
+            if (self._model is None or state.features is None
+                    or (cold and not getattr(self._policy, "cold_start_model", False))):
                 return self._smooth_cap(top_safe, state.last_rung, classical, state.playing)
             # Input validation at the boundary: a malformed feature width segfaults torch's LSTM at the
             # C level (uncatchable), so reject it in Python and fall back to the certified-safe rung.

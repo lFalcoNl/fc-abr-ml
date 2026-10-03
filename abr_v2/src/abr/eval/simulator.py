@@ -194,7 +194,9 @@ def simulate(
     startup_s = 0.0
     for _ in range(n_segments_for(trace, ladder)):
         sample = _sample_at(trace, ps.t_s)
-        feats = extractor.window_tensor() if extractor.ready else None
+        # the all-zero window is the honest cold-start input; whether the model is consulted
+        # on it is the policy's decision (PolicyConfig.cold_start_model)
+        feats = extractor.window_tensor()
         rung = policy.decide(build_state(ps, sample, cfg.feature.window, feats))
         rung = max(0, min(ladder.n_rungs - 1, rung))
         was_playing = ps.playing

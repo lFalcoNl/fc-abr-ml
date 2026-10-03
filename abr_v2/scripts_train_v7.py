@@ -67,9 +67,14 @@ def main() -> None:
     src = Path("artifacts/v6")
     meta6 = load_meta(src / "model.pt")
     net = load_network(src / "model.pt")
+    # COLD_START=1: the model also takes the first decision, and training samples are taken
+    # there, so the startup choice is learned from the startup-pricing teacher (v8).
+    cold = os.environ.get("COLD_START") == "1"
     pol = replace(cfg.policy, stall_veto_threshold=float(meta6["stall_veto_threshold"]),
                   max_up=int(meta6["max_up"]), delta=float(meta6["delta"]),
-                  resid_window=int(meta6["resid_window"]), bound_mode="own")
+                  resid_window=int(meta6["resid_window"]), bound_mode="own",
+                  cold_start_model=cold)
+    data_pol = replace(cfg.policy, cold_start_model=cold)
 
     synth = build_training_suite(cfg.seeds.train, variants=4, duration_s=240,
                                  forbidden_seeds=cfg.seeds.all_forbidden_for_training)
@@ -81,9 +86,9 @@ def main() -> None:
     if smoke:
         synth, real, val = synth[:smoke], real[:smoke], val[:smoke]
     t0 = time.time()
-    data = build_dataset_parallel(synth + real, cfg.ladder, cfg.policy, cfg.features, tcfg,
+    data = build_dataset_parallel(synth + real, cfg.ladder, data_pol, cfg.features, tcfg,
                                   predictor_dims=cfg.model.predictor_dims, workers=workers)
-    val_ds = build_dataset_parallel(val, cfg.ladder, cfg.policy, cfg.features, tcfg,
+    val_ds = build_dataset_parallel(val, cfg.ladder, data_pol, cfg.features, tcfg,
                                     behaviors=("teacher",), predictor_dims=cfg.model.predictor_dims,
                                     workers=workers)
     print(f"[v7] teacher horizon {horizon}, {workers} workers", flush=True)
@@ -135,6 +140,7 @@ def main() -> None:
             "best_val_qoe": best["val_qoe"], "stall_veto_threshold": best["veto"],
             "max_up": max_up, "max_up_val_qoe": mu_q, "delta": delta, "delta_val_qoe": d_q,
             "resid_window": rw, "resid_window_val_qoe": rw_q, "bound_mode": "own",
+            "cold_start_model": cold,
             "predictor_coef": 0.9, "quantile_target": "horizon_minimum"}
     save_checkpoint(art / "model.pt", best["state_dict"], cfg.model, net.n_features,
                     net.n_rungs, meta=meta)

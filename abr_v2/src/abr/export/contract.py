@@ -81,6 +81,8 @@ def feature_contract_dict(
             # with these window sizes; under "sim" it has nothing to read and degrades to a
             # flat discount of the last measurement.
             "bound_mode": policy.bound_mode,
+            # consult the model on the first decision, from the all-zero window
+            "cold_start_model": policy.cold_start_model,
             "bound_delta": policy.bound_delta,
             "classical_lcb": {"tp_window": 10, "calib_window": 50,
                               "predictor": "harmonic mean of the last tp_window throughputs",

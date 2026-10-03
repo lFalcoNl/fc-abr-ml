@@ -152,6 +152,13 @@ class PolicyConfig:
     #            1 - level per step, and it takes the tighter of the two at every decision:
     #            the classical harmonic mean on stable links, the learned head through fades.
     bound_mode: str = "sim"
+    # Let the model take the FIRST decision too, from the all-zero cold-start window, and
+    # collect training samples there. Without it the first segment was always the fallback,
+    # the top certified rung, and during the startup fill the certificate allows any rung
+    # (nothing is playing yet, so nothing can stall): that one decision is the 64 Mbit
+    # startup blast behind the 7.5 s start, and no teacher could correct it because no
+    # training sample was ever taken there. False reproduces every model through v7.
+    cold_start_model: bool = False
 
     @property
     def step_delta(self) -> float:
@@ -296,6 +303,7 @@ class Config:
 SELECTED_KNOBS: tuple[tuple[str, type], ...] = (
     ("stall_veto_threshold", float), ("max_up", int), ("delta", float),
     ("resid_window", int), ("bound_mode", str), ("horizon_budget", bool),
+    ("cold_start_model", bool),
 )
 
 
