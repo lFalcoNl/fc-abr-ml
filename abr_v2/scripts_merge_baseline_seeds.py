@@ -27,4 +27,9 @@ out = {"selected_seed": best, "seeds_tried": seeds, "per_seed_best_val": {s: met
        "plateau": plateau, **metas[best]}
 json.dump(out, open(f"{art}/{which}_meta.json", "w"), indent=2, default=str)
 print(f"[{which}] plateau check {json.dumps(plateau)}")
+# V11 amendment 1: a baseline still climbing is never compared. Without the SELECTED line the
+# finish chain keeps waiting, and the run is extended first.
+if plateau and not plateau[best]["plateaued"]:
+    print(f"[{which}] NOT PLATEAUED: selected seed {best} still improving; extend before scoring", flush=True)
+    sys.exit(2)
 print(f"[{which}] SELECTED seed={best} val={metas[best]['best_val_qoe']:.3f}", flush=True)
