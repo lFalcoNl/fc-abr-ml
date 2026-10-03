@@ -57,3 +57,16 @@ The aggregate was recomputed in a fresh process and matched to three decimals
 (6.608 / 6.719 / 5.998). The real split is 25 train, 5 val, 18 eval recordings
 with zero pairwise overlap and is identical across processes; synthetic seeds are
 disjoint by construction.
+
+## For the record: the real-player rebuffering, and what may not be claimed
+
+In the real-player campaign (`browser_results.json`, 8 paired episodes) the EWMA rate rule
+rebuffers LESS than FC-ABR: 58.4 s in total against 103.8 s, across 2 and 3 stalled
+episodes. FC-ABR is not the most stall-free controller in the player, and no sentence may
+imply it is.
+
+That campaign served every learned controller once per second rather than once per segment,
+and ran the certificate on a flat throughput discount instead of the conformal bound. Both
+are fixed in the player (996eb28, f8665d6) and the campaign has NOT been re-run. Until it is:
+no browser win of any kind is claimed, and when it is re-run, its rebuffering column is
+reported as measured, including if EWMA still rebuffers less.
