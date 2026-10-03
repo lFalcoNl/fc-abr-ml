@@ -22,14 +22,15 @@ for s, m in metas.items():
         early = max(v for _, _, v in h[:cut]); late = max(v for _, _, v in h[cut:])
         plateau[s] = {"best_first_85pct": early, "best_last_15pct": late, "plateaued": late <= early + 0.05}
 best = max(seeds, key=lambda s: metas[s]["best_val_qoe"])
-shutil.copy(f"{art}/{which}_s{best}.pt", f"{art}/{which}.pt")
 out = {"selected_seed": best, "seeds_tried": seeds, "per_seed_best_val": {s: metas[s]["best_val_qoe"] for s in seeds},
        "plateau": plateau, **metas[best]}
-json.dump(out, open(f"{art}/{which}_meta.json", "w"), indent=2, default=str)
 print(f"[{which}] plateau check {json.dumps(plateau)}")
 # V11 amendment 1: a baseline still climbing is never compared. Without the SELECTED line the
 # finish chain keeps waiting, and the run is extended first.
 if plateau and not plateau[best]["plateaued"]:
     print(f"[{which}] NOT PLATEAUED: selected seed {best} still improving; extend before scoring", flush=True)
     sys.exit(2)
+# released only now: an unreleased model never occupies <which>.pt
+shutil.copy(f"{art}/{which}_s{best}.pt", f"{art}/{which}.pt")
+json.dump(out, open(f"{art}/{which}_meta.json", "w"), indent=2, default=str)
 print(f"[{which}] SELECTED seed={best} val={metas[best]['best_val_qoe']:.3f}", flush=True)
