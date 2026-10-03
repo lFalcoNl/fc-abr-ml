@@ -191,12 +191,16 @@ def simulate(
 
     rungs: list[int] = []
     rebuffers: list[float] = []
+    startup_s = 0.0
     for _ in range(n_segments_for(trace, ladder)):
         sample = _sample_at(trace, ps.t_s)
         feats = extractor.window_tensor() if extractor.ready else None
         rung = policy.decide(build_state(ps, sample, cfg.feature.window, feats))
         rung = max(0, min(ladder.n_rungs - 1, rung))
+        was_playing = ps.playing
         step = player_step(ps, trace, ladder, rung)
+        if not was_playing:
+            startup_s += step.download_time_s
         nsize, nratio = next_segment_size(ps, ladder, rung)
         extractor.update(RawTick(
             next_size_kbit=nsize,
@@ -225,4 +229,5 @@ def simulate(
         ladder=ladder,
         scenario=trace.name,
         seed=trace.seed,
+        startup_s=startup_s,
     )

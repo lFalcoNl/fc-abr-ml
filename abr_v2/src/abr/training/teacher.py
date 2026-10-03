@@ -13,6 +13,8 @@ simulator skew. Labels produced here are what training/dataset.py records agains
 
 from __future__ import annotations
 
+from abr.config import STARTUP_PRICED
+
 from dataclasses import dataclass
 
 from abr.config import LadderConfig, PolicyConfig
@@ -29,6 +31,12 @@ class TeacherConfig:
     mu: float = 16.0           # rebuffer weight the teacher optimizes (primary linear QoE)
     switch_penalty: bool = True  # include the |dq| smoothness term in the lookahead score
     beam: int = 6              # continuation search width; 1 reproduces the old myopic tail
+    # Price the startup wait like a stall. Without it the teacher's objective scored the
+    # startup fill as free (nothing is playing, so the player records no stall), the teacher
+    # filled it at the top certified rung, and the controller learned to wait 7.5 s to start
+    # where BOLA waits 0.45 s. The published QoE, as Pensieve's released environment computes
+    # it, charges that wait. False reproduces every teacher through v6.
+    price_startup: bool = STARTUP_PRICED
 
 
 @dataclass(frozen=True)
@@ -80,11 +88,14 @@ def _lookahead_value(
                 options = rung_choices
             for r in options:
                 b = branch.clone()
+                was_playing = b.playing
                 step = player_step(b, trace, ladder, r)
                 q = bitrates[r] / 1000.0
                 smooth = 0.0 if (h == 0 and first_segment) else abs(q - prev_mbps)
+                wait = step.rebuffer_s + (step.download_time_s
+                                          if cfg.price_startup and not was_playing else 0.0)
                 nxt.append((b, acc_q + q, acc_smooth + smooth,
-                            acc_stall + step.rebuffer_s, q))
+                            acc_stall + wait, q))
         if not nxt:
             break
         steps += 1

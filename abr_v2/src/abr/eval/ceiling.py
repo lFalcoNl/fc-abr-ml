@@ -71,12 +71,19 @@ def best_schedule(
     mu: float,
     beam: int = DEFAULT_BEAM,
     also: Sequence[Session] = (),
+    certified_only: bool = False,
+    startup_mu: float | None = None,
 ) -> Session:
     """Best schedule found by clairvoyant beam search, as a scorable Session.
 
     The score accumulated during the search is the un-normalised linear QoE, so
     ranking by it ranks by the metric the evaluation reports.
     """
+    if startup_mu is None:
+        # follow the scorer, or the search optimises a different objective from the one it
+        # is checked against and a compared controller can beat the 'ceiling'
+        from abr.config import STARTUP_PRICED
+        startup_mu = mu if STARTUP_PRICED else 0.0
     n_seg = n_segments_for(trace, ladder)
     rates_mbps = [b / 1000.0 for b in ladder.bitrates_kbps]
     start = PlayerState(lcb=ConformalLCB(policy.step_delta))
@@ -85,12 +92,29 @@ def best_schedule(
     for _ in range(n_seg):
         nxt: list[_Path] = []
         for p in paths:
-            for rung in range(ladder.n_rungs):
+            # certified_only restricts every action to the set the CAUSAL certificate allows
+            # at that state, which is the action space the deployed controller actually has.
+            # The result is the best any certificate-obeying policy could do with perfect
+            # knowledge of the future: if a target lies above it, the certificate, not the
+            # learning, is what stands in the way.
+            if certified_only:
+                from abr.policy.safety import certified_safe_set
+                idx = min(len(trace.samples) - 1, int(p.state.t_s / trace.tick_s))
+                lcb = p.state.lcb.lcb()
+                if lcb <= 0.0:
+                    lcb = trace.samples[idx].bandwidth_kbps * (1.0 - policy.step_delta)
+                options = certified_safe_set(p.state.buffer_s, lcb, trace.samples[idx].rtt_ms,
+                                             ladder, policy, p.state.playing)
+            else:
+                options = range(ladder.n_rungs)
+            for rung in options:
                 ps = _clone(p.state)
                 prev = ps.last_rung
+                was_playing = ps.playing
                 step = player_step(ps, trace, ladder, rung)
                 gain = (rates_mbps[rung]
                         - mu * step.rebuffer_s
+                        - (startup_mu * step.download_time_s if not was_playing else 0.0)
                         - (abs(rates_mbps[rung] - rates_mbps[prev]) if p.rungs else 0.0))
                 nxt.append(_Path(ps, [*p.rungs, rung], [*p.rebuffers, step.rebuffer_s],
                                  p.score + gain))
@@ -119,8 +143,7 @@ def best_schedule(
         paths = pool[:beam]
 
     best = max(paths, key=lambda q: q.score)
-    candidates = [Session(tuple(best.rungs), tuple(best.rebuffers), ladder,
-                          trace.name, trace.seed)]
+    candidates = [_replay(trace, ladder, policy, best.rungs)]
 
     # Beam search ranked by score-so-far is not reliable on traces with long outages:
     # the paths that look best BEFORE the outage are the ones that stall through it, so
@@ -134,6 +157,9 @@ def best_schedule(
     # a real schedule rolled through the environment, so the result is still achievable
     # by construction, and the reference can no longer be beaten by a policy whose
     # behaviour is inside this set.
+    if certified_only:
+        # the fixed-rung, planner and caller schedules need not obey the certificate
+        return max(candidates, key=lambda sess: _score(sess, ladder, mu, startup_mu))
     for rung in range(ladder.n_rungs):
         candidates.append(_fixed_rung_schedule(trace, ladder, policy, rung, n_seg))
     # A real planner's own trajectory, so the reference is never worse than a
@@ -145,14 +171,28 @@ def best_schedule(
     # construction rather than something to be checked and hoped for: a reference a
     # compared controller can beat is not a reference.
     candidates.extend(s for s in also if s.rungs)
-    return max(candidates, key=lambda sess: _score(sess, ladder, mu))
+    return max(candidates, key=lambda sess: _score(sess, ladder, mu, startup_mu))
 
 
-def _score(session: Session, ladder: LadderConfig, mu: float) -> float:
+def _score(session: Session, ladder: LadderConfig, mu: float, startup_mu: float = 0.0) -> float:
     """Linear QoE of a finished schedule, the quantity the reference maximises."""
     from abr.eval.metrics import linear_qoe
 
-    return linear_qoe(session, mu).qoe
+    return linear_qoe(session, mu, startup_mu).qoe
+
+
+def _replay(trace: Trace, ladder: LadderConfig, policy: PolicyConfig, rungs: list[int]) -> Session:
+    """Roll a fixed rung schedule through the real dynamics, recording its startup wait."""
+    ps = PlayerState(lcb=ConformalLCB(policy.step_delta))
+    reb: list[float] = []
+    startup = 0.0
+    for r in rungs:
+        was = ps.playing
+        st = player_step(ps, trace, ladder, r)
+        reb.append(st.rebuffer_s)
+        if not was:
+            startup += st.download_time_s
+    return Session(tuple(rungs), tuple(reb), ladder, trace.name, trace.seed, startup_s=startup)
 
 
 def _planner_schedule(trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
@@ -168,14 +208,7 @@ def _planner_schedule(trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
 def _fixed_rung_schedule(trace: Trace, ladder: LadderConfig, policy: PolicyConfig,
                          rung: int, n_seg: int) -> Session:
     """Hold one rung for the whole session, rolled through the real dynamics."""
-    ps = PlayerState(lcb=ConformalLCB(policy.step_delta))
-    rungs: list[int] = []
-    rebuffers: list[float] = []
-    for _ in range(n_seg):
-        step = player_step(ps, trace, ladder, rung)
-        rungs.append(rung)
-        rebuffers.append(step.rebuffer_s)
-    return Session(tuple(rungs), tuple(rebuffers), ladder, trace.name, trace.seed)
+    return _replay(trace, ladder, policy, [rung] * n_seg)
 
 
 def ceiling_sessions(

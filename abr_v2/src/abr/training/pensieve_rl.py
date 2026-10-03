@@ -9,6 +9,8 @@ evaluated exactly as published (argmax, no safety layer).
 
 from __future__ import annotations
 
+from abr.config import STARTUP_PRICED
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -37,6 +39,9 @@ class PensieveTrainConfig:
     entropy_start: float = 0.5
     entropy_end: float = 0.05
     mu: float = 16.0
+    # Price the startup wait like a stall, as the published QoE and Pensieve's released
+    # environment do (empty initial buffer). False reproduces every model through v6.
+    price_startup: bool = STARTUP_PRICED
     eval_every: int = 250
     grad_clip: float = 5.0
 
@@ -58,11 +63,13 @@ def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: Pensieve
             logits, _ = net(*tensors)
             probs = torch.softmax(logits, dim=1).squeeze(0).numpy()
         action = int(rng.choice(len(probs), p=probs / probs.sum()))
+        was_playing = ps.playing
         step = player_step(ps, trace, ladder, action)
         obs.update_after_download(action, step.measured_tp_kbps)
         q = ladder.bitrates_kbps[action] / 1000.0
         smooth = 0.0 if prev_q is None else abs(q - prev_q)
-        rewards.append(q - cfg.mu * step.rebuffer_s - smooth)
+        wait = step.rebuffer_s + (step.download_time_s if cfg.price_startup and not was_playing else 0.0)
+        rewards.append(q - cfg.mu * wait - smooth)
         prev_q = q
         observations.append(tensors)
         actions.append(action)

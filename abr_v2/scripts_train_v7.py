@@ -75,6 +75,11 @@ def main() -> None:
                                  forbidden_seeds=cfg.seeds.all_forbidden_for_training)
     real, real_val = train_val_suites(repo)
     val = build_suite(cfg.seeds.val, duration_s=240) + real_val
+    # DAGGER_SMOKE_TRACES=N trims every suite to N traces, for the end-to-end regression test
+    # that runs two full rounds in under a few minutes. Never set for a real run.
+    smoke = int(os.environ.get("DAGGER_SMOKE_TRACES", "0"))
+    if smoke:
+        synth, real, val = synth[:smoke], real[:smoke], val[:smoke]
     t0 = time.time()
     data = build_dataset_parallel(synth + real, cfg.ladder, cfg.policy, cfg.features, tcfg,
                                   predictor_dims=cfg.model.predictor_dims, workers=workers)
@@ -99,8 +104,11 @@ def main() -> None:
         data = Dataset.concat([data, on])
         print(f"[v7] round {r}: +{len(on)} on-policy states -> {len(data)} "
               f"({time.time()-t1:.0f}s)", flush=True)
-        tcfg = replace(cfg.train, epochs=epochs, lr=2.5e-4, predictor_coef=0.9, seed=123)
-        res = train([], val, tcfg, cfg.model, cfg.ladder, cur_pol, mu=cfg.eval.mu_primary,
+        # NOT `tcfg`: that name holds the TEACHER config and is read again by the next round's
+        # collect_on_policy. Reusing it here passed a TrainConfig to the teacher from round 2
+        # on, which crashed the first H=10 run with "'TrainConfig' has no attribute 'horizon'".
+        train_cfg = replace(cfg.train, epochs=epochs, lr=2.5e-4, predictor_coef=0.9, seed=123)
+        res = train([], val, train_cfg, cfg.model, cfg.ladder, cur_pol, mu=cfg.eval.mu_primary,
                     train_ds=data, val_ds=val_ds, init_state_dict=cur_sd)
         cur_sd = res.state_dict
         cur_pol = replace(cur_pol, stall_veto_threshold=res.stall_veto_threshold)

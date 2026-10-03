@@ -34,6 +34,16 @@ from abr.training.dataset import Dataset, _emit_rawtick, _predictor_target
 from abr.training.teacher import TeacherConfig, label_decision
 
 
+def _require_teacher_config(tcfg: object) -> None:
+    """Fail in the parent, at once and by name, if the teacher config is the wrong object.
+
+    A TrainConfig passed here does not fail until a worker process reads tcfg.horizon, an
+    entire DAgger round later, surfacing as an AttributeError inside concurrent.futures.
+    """
+    if not isinstance(tcfg, TeacherConfig):
+        raise TypeError(f"teacher config must be a TeacherConfig, got {type(tcfg).__name__}")
+
+
 @dataclass(frozen=True)
 class _Job:
     trace: Trace
@@ -91,6 +101,7 @@ def collect_on_policy(traces: list[Trace], state_dict: dict, model_cfg, n_featur
                       predictor_dims: int = 9, workers: int | None = None) -> Dataset:
     """One DAgger round of data: the learner's own states, labelled by the teacher."""
     tcfg = tcfg or TeacherConfig()
+    _require_teacher_config(tcfg)
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     sd = {k: v.detach().cpu() for k, v in state_dict.items()}
     jobs = [_Job(t, sd, model_cfg, n_features, n_rungs, ladder, policy, feat, tcfg,
@@ -128,6 +139,7 @@ def build_dataset_parallel(traces: list[Trace], ladder: LadderConfig, policy: Po
     teacher horizon multiplies the labelling cost and the serial build already took six
     minutes at five segments.
     """
+    _require_teacher_config(tcfg)
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     jobs = [(t, ladder, policy, feat, tcfg, behaviors, predictor_dims) for t in traces]
     xs, yr, ys, yp, ms, seeds = [], [], [], [], [], []
