@@ -88,8 +88,13 @@ def main() -> None:
     n_rungs = cfg.ladder.n_rungs
 
     records = []
-    for ckpt_name, slug in (("pensieve.pt", "pensieve"), ("comyco.pt", "comyco")):
-        ckpt = art / ckpt_name
+    # Optional "slug=checkpoint" arguments export named, versioned graphs (e.g.
+    # pensieve_v12=artifacts/v12_baselines/pensieve.pt); without them, the two fixed names.
+    named = [a.split("=", 1) for a in sys.argv[2:] if "=" in a]
+    pairs = [(Path(c), s) for s, c in named] or [(art / "pensieve.pt", "pensieve"), (art / "comyco.pt", "comyco")]
+    art.mkdir(parents=True, exist_ok=True)
+    for ckpt, slug in pairs:
+        ckpt_name = ckpt.name
         if not ckpt.exists():
             print(f"  skip {ckpt_name}: absent")
             continue
