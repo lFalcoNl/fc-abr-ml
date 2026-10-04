@@ -44,6 +44,11 @@ def _suite(which):
         _, va = selected_train_val_suites(root)
         out = [("synthetic", t, t.name.split("#")[0] + f"_s{t.seed}") for t in build_suite(cfg.seeds.val, duration_s=240)]
         return out + [("real", t, re.sub(r"#\d+$", "", t.name)) for t in va]
+    if which == "regimes":
+        # REGIME_STUDY_RULE.md: 40 fresh seeds per environment type, used for nothing else
+        from abr.data.scenarios import build_suite
+        suite = build_suite(tuple(range(300, 340)), duration_s=240)
+        return [(t.name, t, f"{t.name}_s{t.seed}") for t in suite]
     if which == "fresh":
         # synthetic sessions on seeds used for NOTHING else (train 7,42,123,999; val 5,19,31,53;
         # eval 8,13,29,37,47,61,71,91): an unbiased check of choices made on validation
