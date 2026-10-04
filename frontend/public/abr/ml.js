@@ -3,6 +3,7 @@ import { BufferBasicPolicy } from "./bufferBasicPolicy.js";
 import { ThroughputPolicy as EnhancedThroughputPolicy } from "./enhanced/throughputPolicy.js";
 import { BufferPolicy as EnhancedBufferPolicy } from "./enhanced/bufferPolicy.js";
 import { LearnedBaselinePolicy } from "./learnedBaselinePolicy.js";
+import { SimPortPolicy } from "./simPortPolicies.js";
 import { AdvancedPolicy } from "./advancedPolicy.js";
 import { MpcPolicy } from "./mpcPolicy.js";
 import { BolaPolicy } from "./bolaPolicy.js";
@@ -191,6 +192,23 @@ class PolicyManager {
                     this.policy =
                         new LearnedBaselinePolicy("pensieve");
 
+                    break;
+
+                // Exact ports of the Python classics (simPortPolicies.js) and the versioned
+                // learned baselines; parity-checked against Python before any campaign.
+                case "ewma_sim":
+                    this.policy = new SimPortPolicy("ewma");
+                    break;
+                case "bola_sim":
+                    this.policy = new SimPortPolicy("bola");
+                    break;
+                case "robust_mpc_sim":
+                    this.policy = new SimPortPolicy("robust_mpc");
+                    break;
+                case "pensieve_v12":
+                case "pensieve_v11":
+                case "comyco_v12":
+                    this.policy = new LearnedBaselinePolicy(type);
                     break;
 
                 case "comyco_trained":

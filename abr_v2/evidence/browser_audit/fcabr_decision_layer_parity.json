@@ -1,0 +1,30 @@
+{
+ "n_states": 400,
+ "n_conformal_sequences": 40,
+ "n_rule_cases": 300,
+ "certified_stall_max_abs_diff": 0.0,
+ "certified_set_mismatches": 0,
+ "conformal_lcb_max_abs_diff": 0.0,
+ "veto_and_cap_mismatches": 0,
+ "safety_params": {
+  "delta": 0.3,
+  "horizon": 5,
+  "tau_s": 0.0,
+  "max_up": 5,
+  "stall_veto_threshold": 0.55,
+  "resid_window": 50,
+  "horizon_budget": false,
+  "step_delta": 0.3,
+  "bound_mode": "own",
+  "cold_start_model": true,
+  "bound_delta": 0.3,
+  "classical_lcb": {
+   "tp_window": 10,
+   "calib_window": 50,
+   "predictor": "harmonic mean of the last tp_window throughputs",
+   "margin": "split-conformal (1 - bound_delta) quantile of over-prediction residuals"
+  },
+  "source": "every validation-selected knob (stall_veto_threshold, max_up, delta, resid_window, bound_mode, horizon_budget, cold_start_model) taken from the checkpoint meta; remaining fields from the run config"
+ },
+ "verdict": "PASS"
+}
