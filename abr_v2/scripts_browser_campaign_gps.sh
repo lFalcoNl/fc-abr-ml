@@ -15,13 +15,17 @@
 # Then: deploy FC-ABR, hash every served file into the run manifest, force-recreate the container.
 #
 # Usage: ./scripts_browser_campaign_gps.sh <tag> [seeds, default 0-9] [algorithms]
+# Env: PROFILE (real_gps), ROUNDS (1), MANIFEST (evidence/browser_audit/staged_traces.json)
 set -euo pipefail
 cd "$(dirname "$0")"
 TAG=${1:?tag}
 SEEDS=${2:-0,1,2,3,4,5,6,7,8,9}
 ALGOS=${3:-fcabr_v22,fcabr_safe,ewma_sim,bola_sim,robust_mpc_sim,pensieve_v12,pensieve_v11,comyco_v12}
 ART=artifacts/v12_dagger/seed7
-OUT=evidence/browser_audit/$TAG
+OUT=$(pwd)/evidence/browser_audit/$TAG
+PROFILE=${PROFILE:-real_gps}
+ROUNDS=${ROUNDS:-1}
+export MANIFEST=${MANIFEST:-evidence/browser_audit/staged_traces.json}
 PY="../.venv-ml/bin/python"
 export PYTHONPATH=src:.
 mkdir -p "$OUT"
@@ -52,7 +56,8 @@ if (pub / "abr/featuresGenerated.js").read_text(encoding="utf-8") != generate_js
     raise SystemExit("BLOCKER: served featuresGenerated.js is stale")
 if not contract["ladder"].get("real_sizes_kbit"):
     raise SystemExit("BLOCKER: contract carries no real segment sizes")
-want = json.loads(Path("evidence/browser_audit/staged_traces.json").read_text())
+import os
+want = json.loads(Path(os.environ["MANIFEST"]).read_text())
 for m in want:
     data = json.loads(Path("..", m["file"]).read_text())["data"]
     h = hashlib.sha256(json.dumps([d["bw"] for d in data]).encode()).hexdigest()
@@ -71,11 +76,11 @@ assert served["models/fcabr_v22.onnx"] == src["fcabr_v22.onnx"]
 print(f"  deployed FC-ABR from {art}; hashed {len(served)} served files")
 PY
 
-say "launching: algorithms=$ALGOS seeds=$SEEDS profile=real_gps"
+say "launching: algorithms=$ALGOS seeds=$SEEDS profile=$PROFILE rounds=$ROUNDS"
 cd ..
 docker compose down --remove-orphans -t 5 >/dev/null 2>&1 || true
 SKIP_BUILD=1 SKIP_TRACE_GEN=1 \
-  ALGORITHMS="$ALGOS" NETWORK_PROFILES=real_gps TRACE_SEEDS="$SEEDS" \
-  MAX_ROUNDS=1 EXPERIMENT_DURATION_SEC=${EXPERIMENT_DURATION_SEC:-240} GENERATE_TEACHERS=0 TRAIN_AFTER=0 \
-  docker compose up --force-recreate --abort-on-container-exit adaptive-ml-runner 2>&1 | tee -a "abr_v2/$LOG"
+  ALGORITHMS="$ALGOS" NETWORK_PROFILES="$PROFILE" TRACE_SEEDS="$SEEDS" \
+  MAX_ROUNDS=$ROUNDS EXPERIMENT_DURATION_SEC=${EXPERIMENT_DURATION_SEC:-240} GENERATE_TEACHERS=0 TRAIN_AFTER=0 \
+  docker compose up --force-recreate --abort-on-container-exit adaptive-ml-runner 2>&1 | tee -a "$LOG"
 say "campaign finished"

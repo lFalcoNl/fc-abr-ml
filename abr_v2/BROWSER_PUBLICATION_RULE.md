@@ -1,0 +1,32 @@
+# Publication real-player campaign: rule (committed before the first run)
+
+## Substrate
+Chromium + HLS.js, real encoded segments (8 renditions 144p..4K, 200 kbps..16 Mb/s) over real HTTP,
+player buffer 15 s, real-time playback; network REPLAYED from measured recordings (bandwidth only,
+other channels constant). Not a live network. Startup is excluded by the testbed (it buffers, then
+restarts the trace at second 0), so browser QoE has no startup term.
+
+## Traces
+One 240 s window per independent recording of the frozen GPS test pool (eb0711a): 39 recordings
+(5 3G Norway, 13 4G Belgium, 21 5G Ireland), the EARLIEST window of each recording that the loader
+produces (scripts_stage_publication_traces.py; sha256 manifest
+evidence/browser_audit/publication/staged_traces.json). Profile real_pub, seeds 0..38.
+
+## Controllers (8) and audit gates
+fcabr_v22 (ours: FC-ABR, v12 DAgger seed 7, retrained in the fixed physics), fcabr_safe, ewma_sim,
+bola_sim (11 s), robust_mpc_sim, pensieve_v12, pensieve_v11, comyco_v12. Every run is gated by the
+parity reports in evidence/browser_audit (all PASS) and records sha256 of every served file.
+
+## Design
+2 rounds per (recording, controller): 39 x 8 x 2 = 624 runs, about 47 h.
+
+## Analysis (scripts_score_browser_publication.py), fixed now
+* Run QoE from the player's measurements: mean delivered Mb/s - 16 x stall s / n_seg - sum |dq| / n_seg.
+* Healthy run = 240 samples and no fatal HLS error; unhealthy runs are excluded AND reported.
+* Per recording: mean over the healthy rounds. Only recordings complete for all 8 controllers.
+* Primary: ours vs each baseline, per-recording paired difference, 3G / 4G / 5G weighted equally,
+  one-sample t-test over recordings, BH-FDR over the 7 baselines; a "win" needs p_adj < 0.05.
+* Secondary: per-network means, stall seconds, runs with a stall, run-to-run noise (round 1 vs 2),
+  agreement with the simulation ranking. All controllers and all networks are reported.
+* Limitation stated up front: only 5 independent 3G recordings exist outside training/validation.
+* The 80-run pilot on the 10 GPS scenarios (evidence/browser_audit/pilot10) is reported separately.
