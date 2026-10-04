@@ -32,14 +32,17 @@ _NOMINAL_CHUNKS = 60.0  # nominal session length for the remaining-chunks input
 class PensieveNet(nn.Module):
     """Actor-critic network with the paper's input structure."""
 
-    def __init__(self, n_rungs: int, hidden: int = 128) -> None:
-        """Build the conv/FC feature extractors and the actor + critic heads."""
+    def __init__(self, n_rungs: int, hidden: int = 128, n_extra: int = 0) -> None:
+        """Build the conv/FC feature extractors and the actor + critic heads.
+
+        ``n_extra`` > 0 appends extra scalar inputs (v13 agent); 0 is the published network."""
         super().__init__()
         self.n_rungs = int(n_rungs)
+        self.n_extra = int(n_extra)
         self.conv_tp = nn.Sequential(nn.Conv1d(1, hidden, kernel_size=4), nn.ReLU())
         self.conv_dl = nn.Sequential(nn.Conv1d(1, hidden, kernel_size=4), nn.ReLU())
         self.conv_size = nn.Sequential(nn.Conv1d(1, hidden, kernel_size=4), nn.ReLU())
-        self.fc_scalar = nn.Sequential(nn.Linear(3, hidden), nn.ReLU())
+        self.fc_scalar = nn.Sequential(nn.Linear(3 + self.n_extra, hidden), nn.ReLU())
         conv_out = hidden * (K_HIST - 3) * 2 + hidden * (n_rungs - 3) + hidden
         self.merge = nn.Sequential(nn.Linear(conv_out, hidden), nn.ReLU())
         self.actor = nn.Linear(hidden, n_rungs)
@@ -59,9 +62,11 @@ class PensieveNet(nn.Module):
 class PensieveObs:
     """Per-session observation builder (the agent's own history, reset each episode)."""
 
-    def __init__(self, ladder: LadderConfig) -> None:
-        """Track the histories the canonical inputs need."""
+    def __init__(self, ladder: LadderConfig, extra_fn=None) -> None:
+        """Track the histories the canonical inputs need. ``extra_fn(state)`` (optional) returns
+        extra scalar inputs appended after the three canonical ones."""
         self._ladder = ladder
+        self._extra_fn = extra_fn
         self._tp: deque[float] = deque(maxlen=K_HIST)
         self._dl: deque[float] = deque(maxlen=K_HIST)
         self._chunk = 0
@@ -91,6 +96,8 @@ class PensieveObs:
         remaining = max(0.0, 1.0 - self._chunk / _NOMINAL_CHUNKS)
         scalars = [state.buffer_s / _BUF_SCALE, remaining,
                    self._ladder.bitrates_kbps[state.last_rung] / _TP_SCALE]
+        if self._extra_fn is not None:
+            scalars = scalars + [float(x) for x in self._extra_fn(state)]
         return (
             torch.tensor([[x / _TP_SCALE for x in tp]], dtype=torch.float32),
             torch.tensor([[x / _DL_SCALE for x in dl]], dtype=torch.float32),
@@ -102,12 +109,13 @@ class PensieveObs:
 class PensievePolicy:
     """Roster adapter: greedy (argmax) Pensieve decisions at evaluation time."""
 
-    def __init__(self, net: PensieveNet, ladder: LadderConfig, name: str = "pensieve") -> None:
+    def __init__(self, net: PensieveNet, ladder: LadderConfig, name: str = "pensieve",
+                 extra_fn=None) -> None:
         """Wrap a trained network for deterministic evaluation."""
         self._net = net.eval()
         self._ladder = ladder
         self._name = name
-        self._obs = PensieveObs(ladder)
+        self._obs = PensieveObs(ladder, extra_fn)
         self._pending_rung: int | None = None
 
     @property

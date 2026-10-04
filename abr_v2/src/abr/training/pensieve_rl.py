@@ -174,7 +174,7 @@ def save_pensieve(path: str, state_dict: dict[str, torch.Tensor], n_rungs: int,
 def load_pensieve(path: str) -> tuple[PensieveNet, dict[str, float]]:
     """Load a Pensieve checkpoint saved by :func:`save_pensieve`."""
     ckpt = torch.load(path, map_location="cpu", weights_only=False)
-    net = PensieveNet(int(ckpt["n_rungs"]))
+    net = PensieveNet(int(ckpt["n_rungs"]), n_extra=int(ckpt.get("n_extra", 0)))
     net.load_state_dict(ckpt["state_dict"])
     return net.eval(), dict(ckpt.get("meta", {}))
 
