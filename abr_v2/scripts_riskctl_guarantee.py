@@ -6,8 +6,9 @@ stream, the risk level carried across sessions. The forecast is deliberately mis
 an over-optimistic model, the case a fade-blind forecaster creates). For each alpha the realised share of
 played segments that stalled is printed with online risk control and with the level frozen at z0.
 
-Usage: PYTHONPATH=src python scripts_riskctl_guarantee.py <net.pt> '<RiskConfig overrides>' <alphas,comma>
-Env: PRED_SCALES (1,1.5,2)
+Usage: PYTHONPATH=src python scripts_riskctl_guarantee.py <net.pt> '<RiskConfig overrides>' <alphas,comma> [dev|confirm out.json]
+Env: PRED_SCALES (1,1.5,2). "confirm" plays the confirmation seeds 400..439 instead, once (refuses to
+overwrite its output).
 """
 from __future__ import annotations
 
@@ -21,11 +22,11 @@ import numpy as np
 
 from abr.config import Config
 from abr.eval.simulator import SimConfig, simulate
-from abr.hard_suite import DEV_SEEDS, hard_suite
+from abr.hard_suite import CONFIRM_SEEDS, DEV_SEEDS, hard_suite
 
 
 def _stream(args):
-    net, ov = args
+    net, ov, seeds = args
     import torch
 
     from abr.policy.riskctl import NetPredictor, RiskConfig, RiskControlledMPC
@@ -35,7 +36,7 @@ def _stream(args):
     pol = RiskControlledMPC(NetPredictor(load_capacity(net)[0]), cfg.ladder, replace(RiskConfig(), **ov, carry_z=True))
     losses, qoe = [], []
     from abr.eval.metrics import faithful_qoe
-    for _, tr in hard_suite(DEV_SEEDS):
+    for _, tr in hard_suite(seeds):
         s = simulate(pol, tr, cfg.ladder, SimConfig(policy=cfg.policy))
         losses += pol.losses
         qoe.append(faithful_qoe(s, 16.0).qoe)
@@ -48,11 +49,21 @@ def main() -> None:
     net, ov = sys.argv[1], json.loads(sys.argv[2])
     alphas = [float(a) for a in sys.argv[3].split(",")]
     scales = [float(s) for s in os.environ.get("PRED_SCALES", "1,1.5,2").split(",")]
-    jobs = [(net, {**ov, "alpha": a, "pred_scale": s, "online": o}) for s in scales for a in alphas
+    which = sys.argv[4] if len(sys.argv) > 4 else "dev"
+    seeds = CONFIRM_SEEDS if which == "confirm" else DEV_SEEDS
+    out = sys.argv[5] if len(sys.argv) > 5 else None
+    if which == "confirm" and (out is None or os.path.exists(out)):
+        sys.exit("confirm needs a fresh output path: the confirmation set is scored once")
+    jobs = [(net, {**ov, "alpha": a, "pred_scale": s, "online": o}, seeds) for s in scales for a in alphas
             for o in (True, False)]
+    rows = []
     with ProcessPoolExecutor(int(os.environ.get("WORKERS", "4"))) as ex:
         for r in ex.map(_stream, jobs):
             print(json.dumps(r), flush=True)
+            rows.append(r)
+    if out:
+        with open(out, "w") as f:
+            json.dump({"which": which, "seeds": list(seeds), "net": net, "rows": rows}, f, indent=1)
 
 
 if __name__ == "__main__":

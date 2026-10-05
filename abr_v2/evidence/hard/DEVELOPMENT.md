@@ -39,3 +39,33 @@ Preliminary paired report of the chosen design on development: dev_report_prelim
 better than every baseline pooled, p_adj 1e-6 vs pensieve_rtt; better in 4 of 5 types, tie in
 lte_congested). Being development data that the design was selected on, it is optimistic by
 construction.
+
+## Amendment 1: the risk-controlled rebuild (riskctl_ml), development only
+
+The project owner asked that only the proposed controller be learned and that it carry real novelty.
+The lookahead planner above was dropped: it gained about +0.02 over its base network, and world-model
+ABR is published. Its replacement is described in HARD_SCENARIO_RULE.md, Amendment 1.
+
+| design (seeds 300..339) | dev QoE | stall share of played segments |
+|---|---|---|
+| quantile MPC, level 6 (default) | 0.45 | 2.8% |
+| quantile MPC, best level 3, eta 1 | 0.66 | 1.1% |
+| quantile MPC, empirical (classical) forecast | -1.23 | 5.8% |
+| chance-constrained MPC, level 4 or above | 0.72 | 1.0% |
+| chance-constrained, horizon 4 / horizon 6 with step 1 / terminal buffer value 0.05 / planner mu 24 | 0.69 / 0.70 / 0.71 / 0.66 | |
+
+Offline conformal risk control on 400 training sessions (crc_calibration.json): the mean stall share
+rises from 0.30% at level 0 to 1.15% at level 6 and above. alpha 0.015 gives z0 = 14 and alpha 0.01
+gives z0 = 1.
+
+Stress test (guarantee_dev.jsonl): the 200 development sessions are played as one client's stream, and
+the forecast is scaled by s to make it over-optimistic.
+
+| s | fixed level: stall share / QoE | online control, alpha .005 / .01 / .015: stall share | QoE |
+|---|---|---|---|
+| 1 | 1.03% / 0.72 | 0.76% / 1.03% / 1.03% | 0.70 to 0.72 |
+| 1.5 | 5.93% / -0.25 | 0.84% / 1.34% / 1.83% | 0.62 to 0.68 |
+| 2 | 15.99% / -4.89 | 0.87% / 1.37% / 1.86% | 0.46 to 0.53 |
+
+Every online row is within its deterministic bound alpha + (z0 - Z_MIN) / (eta T) = alpha + 0.0057
+(T = 9200 played segments).
