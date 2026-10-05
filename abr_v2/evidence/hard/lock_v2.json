@@ -1,0 +1,87 @@
+{
+ "ml": {
+  "name": "riskctl_ml",
+  "kind": "riskctl",
+  "net": "evidence/hard/models/capacity_s0.pt",
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.015,
+   "eta": 0.5,
+   "z0": 14.0,
+   "online": true,
+   "horizon": 5,
+   "max_step": 2,
+   "mu": 16.0
+  }
+ },
+ "ml_ablations": {
+  "riskctl_fixed_level": {
+   "kind": "riskctl",
+   "net": "evidence/hard/models/capacity_s0.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.015,
+    "eta": 0.5,
+    "z0": 14.0,
+    "online": false,
+    "horizon": 5,
+    "max_step": 2,
+    "mu": 16.0
+   }
+  },
+  "riskctl_quantile_mpc": {
+   "kind": "riskctl",
+   "net": "evidence/hard/models/capacity_s0.pt",
+   "cfg": {
+    "mode": "quantile",
+    "alpha": 0.015,
+    "eta": 0.5,
+    "z0": 3.0,
+    "online": true,
+    "horizon": 5,
+    "max_step": 2,
+    "mu": 16.0
+   }
+  },
+  "riskctl_classical_forecast": {
+   "kind": "riskctl",
+   "net": "emp",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.015,
+    "eta": 0.5,
+    "z0": 14.0,
+    "online": true,
+    "horizon": 5,
+    "max_step": 2,
+    "mu": 16.0
+   }
+  }
+ },
+ "reference": {
+  "pensieve_rtt": "evidence/hard/models/pensieve_rtt_s2.pt"
+ },
+ "guarantee": {
+  "script": "scripts_riskctl_guarantee.py",
+  "net": "evidence/hard/models/capacity_s0.pt",
+  "cfg": {
+   "mode": "chance",
+   "z0": 14.0
+  },
+  "alphas": [
+   0.005,
+   0.01,
+   0.015
+  ],
+  "pred_scales": [
+   1,
+   1.5,
+   2
+  ]
+ },
+ "sha256": {
+  "evidence/hard/models/capacity_s0.pt": "e8d70b345e3982d561d383157a8e4f786ac334a3f91b6ca52781ff45c097fd1a",
+  "evidence/hard/models/pensieve_rtt_s2.pt": "55877d25fb5c64bb990c83fb6651ffc77deea5dc11313e5c361e27c2e25b6a9a"
+ },
+ "supersedes": "evidence/hard/lock.json (amendment 1 in HARD_SCENARIO_RULE.md)"
+}

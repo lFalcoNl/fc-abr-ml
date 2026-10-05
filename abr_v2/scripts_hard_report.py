@@ -49,12 +49,18 @@ def _controllers(lock: dict) -> dict:
     cfg = Config()
     r = _roster(cfg, None)
     pols = {k: r[k] for k in ("ewma", "bola", "robustmpc", "fcabr_safe")}
-    for name, path in lock["pensieve"].items():
+    for name, path in {**lock.get("pensieve", {}), **lock.get("reference", {})}.items():
         net, _ = load_pensieve(path)
         pols[name] = PensievePolicy(net, cfg.ladder, name=name,
                                     extra_fn=RttInputs() if net.n_extra == RttInputs.n else None)
     banks: dict = {}
-    for name, spec in [(ML, lock["ml"])] + list(lock.get("ml_ablations", {}).items()):
+    for name, spec in [(lock["ml"].get("name", ML), lock["ml"])] + list(lock.get("ml_ablations", {}).items()):
+        if spec.get("kind") == "riskctl":
+            from abr.policy.riskctl import EmpiricalPredictor, NetPredictor, RiskConfig, RiskControlledMPC
+            from abr.training.capacity import load_capacity
+            pred = EmpiricalPredictor() if spec["net"] == "emp" else NetPredictor(load_capacity(spec["net"])[0])
+            pols[name] = RiskControlledMPC(pred, cfg.ladder, replace(RiskConfig(), **spec["cfg"]), name=name)
+            continue
         bank = banks.setdefault(spec["bank"], WorldBank.load(spec["bank"]))
         lc = replace(LookaheadConfig(), **{k: tuple(v) if isinstance(v, list) else v for k, v in spec["cfg"].items()})
         bn = spec.get("base_net")
@@ -182,9 +188,11 @@ def main() -> None:
     with ProcessPoolExecutor(int(os.environ.get("WORKERS", "4")), initializer=_init,
                              initargs=(lock, seeds, ceiling)) as ex:
         rows = list(ex.map(_ep, range(n), chunksize=2))
-    baselines = ["ewma", "bola", "robustmpc", "fcabr_safe"] + list(lock["pensieve"])
-    ablations = list(lock.get("ml_ablations", {}))
-    txt = report(rows, ML, baselines, ablations)
+    # learned controllers under "pensieve" are tested baselines (the original rule); under "reference"
+    # they are reported next to the ML but are not part of the win test (only the ML may be learned)
+    baselines = ["ewma", "bola", "robustmpc", "fcabr_safe"] + list(lock.get("pensieve", {}))
+    ablations = list(lock.get("ml_ablations", {})) + list(lock.get("reference", {}))
+    txt = report(rows, lock["ml"].get("name", ML), baselines, ablations)
     Path(out).write_text(json.dumps({"which": which, "seeds": list(seeds), "lock": lock, "rows": rows,
                                      "elapsed_s": time.time() - t0}, indent=0))
     Path(out.replace(".json", ".md")).write_text(f"# Hard-scenario comparison ({which})\n\n" + txt + "\n")
