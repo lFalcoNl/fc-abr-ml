@@ -1,0 +1,41 @@
+{
+ "ml": {
+  "bank": "artifacts/hard/bank_rtt_hard300.npz",
+  "base_net": "evidence/hard/models/pensieve_rtt_s2.pt",
+  "cfg": {
+   "mode": "policy",
+   "k": 96,
+   "horizon": 6,
+   "terminal_w": 0.25,
+   "net_only": true
+  }
+ },
+ "ml_ablations": {
+  "lookahead_rules_only": {
+   "bank": "artifacts/hard/bank_rtt_hard300.npz",
+   "cfg": {
+    "mode": "policy",
+    "k": 96,
+    "horizon": 4,
+    "terminal_w": 0.5
+   }
+  }
+ },
+ "pensieve": {
+  "pensieve_all": "evidence/hard/models/pensieve_all_s1.pt",
+  "pensieve_hard": "evidence/hard/models/pensieve_hard_s1.pt",
+  "pensieve_rtt": "evidence/hard/models/pensieve_rtt_s2.pt"
+ },
+ "selection": {
+  "pensieve_hard": "seed 1 (dev 0.557) over seed 2 (0.538)",
+  "pensieve_rtt": "seed 2 (dev 0.675) over seed 1 (0.669)",
+  "pensieve_all": "single seed (dev 0.495)"
+ },
+ "bank_rebuild": "HARD_ONLY=1 PYTHONPATH=src python scripts_lookahead_dev.py bank artifacts/hard/bank_rtt_hard300.npz rtt 300",
+ "sha256": {
+  "artifacts/hard/bank_rtt_hard300.npz": "0ccca92c4e9c5adc8e7e1385baffad99fc19cf2b48f1eaa2b305dde835cd91c6",
+  "evidence/hard/models/pensieve_all_s1.pt": "cfbd591e96b4e0e8c7d35cdcf011b528104ad1d73cc27f62e5072ef90931d49a",
+  "evidence/hard/models/pensieve_hard_s1.pt": "cf08cc8e4d59f790425b5145b79abfaafdba3e7a3931bbdacd833529b2852123",
+  "evidence/hard/models/pensieve_rtt_s2.pt": "55877d25fb5c64bb990c83fb6651ffc77deea5dc11313e5c361e27c2e25b6a9a"
+ }
+}

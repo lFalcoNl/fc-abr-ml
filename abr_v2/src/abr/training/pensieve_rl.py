@@ -51,9 +51,10 @@ class PensieveTrainConfig:
 
 
 def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: PensieveTrainConfig,
-             rng: np.random.Generator) -> tuple[list[tuple[torch.Tensor, ...]], list[int], list[float]]:
+             rng: np.random.Generator, extra_factory: Any = None,
+             ) -> tuple[list[tuple[torch.Tensor, ...]], list[int], list[float]]:
     """One stochastic rollout; returns (observations, actions, per-step rewards)."""
-    obs = PensieveObs(ladder)
+    obs = PensieveObs(ladder, extra_factory() if extra_factory else None)
     ps = PlayerState(lcb=ConformalLCB(0.2))
     observations: list[tuple[torch.Tensor, ...]] = []
     actions: list[int] = []
@@ -80,11 +81,12 @@ def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: Pensieve
     return observations, actions, rewards
 
 
-def _greedy_val_qoe(net: PensieveNet, val_traces: list[Trace], ladder: LadderConfig, mu: float) -> float:
+def _greedy_val_qoe(net: PensieveNet, val_traces: list[Trace], ladder: LadderConfig, mu: float,
+                    extra_factory: Any = None) -> float:
     """Mean linear QoE of the greedy policy over the val suite (the selection metric)."""
     from abr.eval.simulator import SimConfig, simulate
 
-    pol = PensievePolicy(net, ladder)
+    pol = PensievePolicy(net, ladder, extra_fn=extra_factory() if extra_factory else None)
     sessions: list[Session] = [simulate(pol, tr, ladder, SimConfig()) for tr in val_traces]
     return aggregate_qoe(sessions, mu)
 
@@ -95,13 +97,16 @@ def train_pensieve(
     ladder: LadderConfig | None = None,
     cfg: PensieveTrainConfig | None = None,
     seed: int = 42,
+    extra_factory: Any = None,
 ) -> tuple[dict[str, torch.Tensor], dict[str, float]]:
     """A2C-train Pensieve; return (best-on-val state_dict, meta with selection stats)."""
     ladder = ladder or LadderConfig()
     cfg = cfg or PensieveTrainConfig()
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    net = PensieveNet(ladder.n_rungs)
+    # extra_factory() -> callable(state) with ``n`` extra scalar inputs (and optional reset());
+    # None trains the published network
+    net = PensieveNet(ladder.n_rungs, n_extra=extra_factory.n if extra_factory else 0)
     opt = torch.optim.Adam(net.parameters(), lr=cfg.lr)
 
     best_val = float("-inf")
@@ -117,7 +122,7 @@ def train_pensieve(
         batch_ret: list[float] = []
         for _ in range(cfg.episodes_per_update):
             tr = train_traces[int(rng.integers(len(train_traces)))]
-            observations, actions, rewards = _episode(net, tr, ladder, cfg, rng)
+            observations, actions, rewards = _episode(net, tr, ladder, cfg, rng, extra_factory)
             ret = 0.0
             returns = [0.0] * len(rewards)
             for i in range(len(rewards) - 1, -1, -1):
@@ -149,7 +154,7 @@ def train_pensieve(
         opt.step()
 
         if (update + 1) % cfg.eval_every == 0 or update == total - 1:
-            vq = _greedy_val_qoe(net, val_traces, ladder, cfg.mu)
+            vq = _greedy_val_qoe(net, val_traces, ladder, cfg.mu, extra_factory)
             history.append((update + 1, float(entropy), vq))
             print(f"[pensieve seed{seed}] update {update + 1}/{total} "
                   f"entropy={float(entropy):.3f} val_qoe={vq:.3f}", flush=True)
@@ -167,7 +172,8 @@ def train_pensieve(
 def save_pensieve(path: str, state_dict: dict[str, torch.Tensor], n_rungs: int,
                   meta: dict[str, float]) -> None:
     """Persist a self-describing Pensieve checkpoint."""
-    torch.save({"state_dict": state_dict, "n_rungs": n_rungs, "meta": meta}, path)
+    n_extra = int(state_dict["fc_scalar.0.weight"].shape[1]) - 3
+    torch.save({"state_dict": state_dict, "n_rungs": n_rungs, "n_extra": n_extra, "meta": meta}, path)
 
 
 def load_pensieve(path: str) -> tuple[PensieveNet, dict[str, float]]:
