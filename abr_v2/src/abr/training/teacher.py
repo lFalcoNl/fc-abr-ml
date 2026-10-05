@@ -13,13 +13,11 @@ simulator skew. Labels produced here are what training/dataset.py records agains
 
 from __future__ import annotations
 
-from abr.config import STARTUP_PRICED
-
 from dataclasses import dataclass
 
-from abr.config import LadderConfig, PolicyConfig
+from abr.config import STARTUP_PRICED, LadderConfig, PolicyConfig
 from abr.data.traces import Trace
-from abr.eval.simulator import _index, PlayerState, player_step
+from abr.eval.simulator import PlayerState, _index, player_step
 from abr.policy.safety import certified_safe_set
 
 

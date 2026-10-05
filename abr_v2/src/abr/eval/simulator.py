@@ -93,8 +93,11 @@ def _download_time_s(trace: Trace, t_start_s: float, size_kbit: float, rtt_s: fl
 
 
 def _index(trace: Trace, t_s: float) -> int:
-    """Trace sample at wall time ``t_s``: clamped to the last sample (legacy), or, under
-    real-time playback, continuing from the start once the recording is exhausted."""
+    """Trace sample at wall time ``t_s``.
+
+    Clamped to the last sample (legacy), or, under real-time playback, continuing from the
+    start once the recording is exhausted.
+    """
     i = max(0, int(t_s / trace.tick_s))
     n = len(trace.samples)
     return i % n if REAL_TIME_PLAYBACK else min(n - 1, i)

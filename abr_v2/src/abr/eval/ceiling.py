@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from abr.config import LadderConfig, PolicyConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import Session
-from abr.eval.simulator import _index, PlayerState, n_segments_for, player_step
+from abr.eval.simulator import PlayerState, _index, n_segments_for, player_step
 from abr.policy.lcb import ConformalLCB
 
 DEFAULT_BEAM = 256
@@ -97,6 +97,7 @@ def best_schedule(
             # The result is the best any certificate-obeying policy could do with perfect
             # knowledge of the future: if a target lies above it, the certificate, not the
             # learning, is what stands in the way.
+            options: Sequence[int]
             if certified_only:
                 from abr.policy.safety import certified_safe_set
                 idx = _index(trace, p.state.t_s)

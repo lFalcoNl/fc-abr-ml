@@ -20,18 +20,16 @@ is faithful to that structure while sharing this project's simulator physics:
 
 from __future__ import annotations
 
-from abr.config import STARTUP_PRICED
-
 from dataclasses import dataclass
 
 import numpy as np
 import torch
 from torch import nn
 
-from abr.config import Config, LadderConfig
+from abr.config import STARTUP_PRICED, Config, LadderConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import aggregate_qoe
-from abr.eval.simulator import _index, PlayerState, n_segments_for, player_step
+from abr.eval.simulator import PlayerState, _index, n_segments_for, player_step
 from abr.policy.lcb import ConformalLCB
 from abr.policy.pensieve import PensieveNet, PensieveObs, PensievePolicy
 

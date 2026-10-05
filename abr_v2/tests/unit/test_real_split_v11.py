@@ -13,8 +13,14 @@ from pathlib import Path
 
 import pytest
 
-from abr.data.real_traces import (EXTRA_DATASETS, eval_suite, expanded_train_val_suites,
-                                  recording_digest, recording_of, train_val_suites)
+from abr.data.real_traces import (
+    EXTRA_DATASETS,
+    eval_suite,
+    expanded_train_val_suites,
+    recording_digest,
+    recording_of,
+    train_val_suites,
+)
 
 ABR = Path(__file__).resolve().parents[2]
 REPO = ABR.parent

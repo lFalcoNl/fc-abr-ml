@@ -4,10 +4,14 @@ on:
   push:
     paths:
       - 'abr_v2/**'
+      - 'datasets/real_traces/fetch_core.sh'
+      - 'datasets/real_traces/MANIFEST.sha256'
       - '.github/workflows/abr_v2.yml'
   pull_request:
     paths:
       - 'abr_v2/**'
+      - 'datasets/real_traces/fetch_core.sh'
+      - 'datasets/real_traces/MANIFEST.sha256'
       - '.github/workflows/abr_v2.yml'
 
 defaults:
@@ -28,5 +32,14 @@ jobs:
         run: python -m ruff check src tests
       - name: Type-check (mypy --strict)
         run: python -m mypy src
+      - name: Cache real-trace datasets (gitignored raw logs)
+        uses: actions/cache@v4
+        with:
+          path: |
+            datasets/real_traces/mobile_3g_fade
+            datasets/real_traces/mobile_4g_lte
+          key: real-traces-core-${{ hashFiles('datasets/real_traces/MANIFEST.sha256') }}
+      - name: Fetch and verify real-trace datasets
+        run: bash ../datasets/real_traces/fetch_core.sh
       - name: Unit tests
         run: OMP_NUM_THREADS=1 python -m pytest tests/unit -q -p no:warnings

@@ -1,7 +1,8 @@
-"""The GPS eval pool (evidence/gps_scenarios/scenarios.json, committed eb0711a) must never be
-trained or selected on. The arbiter driver trains on ABR_REAL_SPLIT=expanded_norway; these tests
-fail if any of its train or validation windows shares a recording, or recorded content, with a
-pool window. Skipped when the raw logs are absent.
+"""The GPS eval pool must never be trained or selected on.
+
+The pool is evidence/gps_scenarios/scenarios.json, committed eb0711a. The arbiter driver trains
+on ABR_REAL_SPLIT=expanded_norway; these tests fail if any of its train or validation windows
+shares a recording, or recorded content, with a pool window. Skipped when the raw logs are absent.
 """
 from __future__ import annotations
 
@@ -11,8 +12,15 @@ from pathlib import Path
 
 import pytest
 
-from abr.data.real_traces import (EXTRA_DATASETS, eval_suite, expanded_train_val_suites,
-                                  load_extra, recording_digest, recording_of, windows)
+from abr.data.real_traces import (
+    EXTRA_DATASETS,
+    eval_suite,
+    expanded_train_val_suites,
+    load_extra,
+    recording_digest,
+    recording_of,
+    windows,
+)
 
 ABR = Path(__file__).resolve().parents[2]
 REPO = ABR.parent

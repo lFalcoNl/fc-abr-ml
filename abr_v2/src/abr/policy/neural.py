@@ -35,8 +35,8 @@ import torch
 from abr.config import LadderConfig, PolicyConfig
 from abr.model.network import ABRNetwork
 from abr.policy.base import State
-from abr.policy.lcb import ConformalLCB
 from abr.policy.conformal import conformal_margin, min_calibration
+from abr.policy.lcb import ConformalLCB
 from abr.policy.safety import certified_safe_set
 
 FloatArray = npt.NDArray[np.float32]

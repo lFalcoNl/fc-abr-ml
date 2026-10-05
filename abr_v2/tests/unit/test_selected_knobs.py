@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from abr.config import Config, PolicyConfig, SELECTED_KNOBS, policy_from_meta
+from abr.config import SELECTED_KNOBS, Config, PolicyConfig, policy_from_meta
 from abr.data.traces import synth_trace
 from abr.eval.simulator import SimConfig, simulate
 from abr.policy.neural import NeuralPolicy
