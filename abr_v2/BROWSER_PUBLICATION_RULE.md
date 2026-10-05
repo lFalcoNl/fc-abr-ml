@@ -30,3 +30,8 @@ parity reports in evidence/browser_audit (all PASS) and records sha256 of every 
   agreement with the simulation ranking. All controllers and all networks are reported.
 * Limitation stated up front: only 5 independent 3G recordings exist outside training/validation.
 * The 80-run pilot on the 10 GPS scenarios (evidence/browser_audit/pilot10) is reported separately.
+
+## Interim look (logged 2026-10-05 08:58, before reading any result)
+One interim look at the recordings complete so far, requested by the user to decide whether the
+campaign is worth finishing. It may only stop the campaign for FUTILITY; it can never end it early
+as a success. Any final claim uses the full campaign and discloses this look.
