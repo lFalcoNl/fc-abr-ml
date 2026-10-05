@@ -48,3 +48,23 @@ this commit. All are REPORTED for every controller; none replaces the primary me
   BH within the metric over the 7 baselines (direction: higher log QoE, fewer / shorter stalls).
 * ITU-T P.1203 is pending the user's approval to install the itu-p1203 package; if added, it is
   committed here before scoring, like the others.
+
+## Amendment 2: ITU-T P.1203 (committed before the final scoring)
+Added at the user's request, after the interim look and amendment 1, and disclosed as such. P.1203 was
+not computed on any campaign data (pilot or publication) before this commit. REPORTED for every
+controller as one more secondary metric; it replaces nothing.
+* Model: ITU-T P.1203 mode 0 (metadata only), reference implementation itu-p1203 (Raake et al. 2017;
+  Robitza et al. MMSys 2018), installed from github.com/itu-p1203/itu-p1203 because it is not on PyPI.
+  The installed itu-p1203 version is recorded with the result. Reported value: O46, MOS 1..5.
+* Input per run, built from the player's per-second samples by scripts_p1203.py (fixed now, unit
+  tested in tests/unit/test_p1203.py): video segments at the ladder rung nearest to the delivered
+  bitrate (CBR bitrate, H.264, 30 fps, resolution from scripts/encode_ladder_4k.sh), media time
+  reduced by the stall time added in each second; stalls = consecutive seconds with added stall time
+  (> 0.05 s) merged into one event at the media time it began; no initial loading (the testbed
+  excludes startup); no audio (the ladder has none); device pc, display 3840x2160, 150 cm.
+* Analysis exactly as amendment 1: per recording mean over healthy rounds, ours vs each baseline
+  paired by recording, networks weighted equally, one-sample t-test, BH within this metric over the
+  7 baselines, higher is better.
+* Limitations stated up front: P.1203 was trained and validated for resolutions up to 1080p, so the
+  1440p and 2160p rungs lie outside its validated range; mode 0 sees bitrate, resolution and frame
+  rate, not the encoded bits. For both reasons it is a secondary, indicative measure only.

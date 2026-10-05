@@ -6,6 +6,7 @@ design), as in scripts_score_browser_gps.episode. Per recording: mean over round
 each baseline, per-recording paired difference, networks (3G / 4G / 5G) weighted equally, one-sample
 t-test over recordings of the weighted difference, BH-FDR over the 7 baselines. Also: run health
 (240 samples, no fatal HLS error), run-to-run noise (round 1 vs round 2), per-network means.
+Secondary (amendments 1 and 2): log QoE, stall events, any-stall share, rebuffer ratio, P.1203 O46.
 
 Usage: PYTHONPATH=src python scripts_score_browser_publication.py <results_dir> <manifest.json> <out_prefix>
 """
@@ -20,6 +21,7 @@ import numpy as np
 from scipy import stats
 
 sys.argv_ = sys.argv
+from scripts_p1203 import o46  # noqa: E402
 from scripts_score_browser_gps import ALGOS, episode  # noqa: E402
 
 OURS = "fcabr_v22"
@@ -33,6 +35,7 @@ def main() -> None:
         e = episode(p)
         if e:
             e["round"] = int(p.stem.split("_", 1)[0][1:])
+            e["p1203"] = o46(json.loads(p.read_text()).get("results") or [])
             e.update(network=meta[e["seed"]]["network"], recording=meta[e["seed"]]["recording"])
             runs.append(e)
     healthy = [e for e in runs if e["samples"] == 240 and e["hls_fatal"] == 0]
@@ -88,7 +91,8 @@ def main() -> None:
     if OURS in algos:
         n_net = {n: sum(meta[s]["network"] == n for s in full) for n in nets}
         SEC = [("log_qoe", "log QoE (Pensieve QoE_log, mu 2.66)", +1), ("stall_events", "stall events per run", -1),
-               ("any_stall", "share of runs with a stall", -1), ("rebuffer_ratio", "rebuffer ratio", -1)]
+               ("any_stall", "share of runs with a stall", -1), ("rebuffer_ratio", "rebuffer ratio", -1),
+               ("p1203", "ITU-T P.1203 mode 0 overall MOS O46 (amendment 2)", +1)]
         for key, label, sign in SEC:
             v = {(a, s): float(np.mean([(e["stall_s"] > 0.05) if key == "any_stall" else e[key] for e in by[(a, s)]]))
                  for a in algos for s in full}
@@ -119,9 +123,16 @@ def main() -> None:
     bad = [e for e in runs if e not in healthy]
     names = ", ".join("%s s%d r%d" % (e["algo"], e["seed"], e["round"]) for e in bad[:10])
     L.append(f"Unhealthy runs excluded: {len(bad)}" + (f" ({names})" if bad else ""))
+    try:
+        from importlib.metadata import version
+        p1203_version = version("itu-p1203")
+    except Exception:  # noqa: BLE001
+        p1203_version = "unknown"
+    L.append(f"P.1203: itu-p1203 {p1203_version}")
     txt = "\n".join(L)
     prefix.with_suffix(".md").write_text(txt + "\n")
-    prefix.with_suffix(".json").write_text(json.dumps({"runs": runs, "primary": gm, "complete": full}, indent=1))
+    prefix.with_suffix(".json").write_text(json.dumps({"runs": runs, "primary": gm, "complete": full,
+                                                       "itu_p1203_version": p1203_version}, indent=1))
     print(txt)
 
 
