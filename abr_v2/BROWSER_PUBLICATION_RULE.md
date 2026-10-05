@@ -35,3 +35,16 @@ parity reports in evidence/browser_audit (all PASS) and records sha256 of every 
 One interim look at the recordings complete so far, requested by the user to decide whether the
 campaign is worth finishing. It may only stop the campaign for FUTILITY; it can never end it early
 as a success. Any final claim uses the full campaign and discloses this look.
+
+## Amendment 1: secondary metrics (committed 2026-10-05, before the final scoring)
+Added at the user's request, after the interim look, and disclosed as such. The interim look saw the
+standard QoE and the stall columns (stall seconds per run, runs with a stall) for 14 of 39
+recordings (3G and 4G only, no 5G); the metrics below were not computed on publication data before
+this commit. All are REPORTED for every controller; none replaces the primary metric.
+* Log QoE (Pensieve QoE_log, Mao et al. 2017): per second log(delivered bitrate / 200 kbps), stall
+  weight 2.66 per second per segment, smoothness |change of log target bitrate| per segment.
+* Stall events per run; share of runs with any stall; rebuffer ratio = stall s / (stall s + 240 s).
+* Each: ours vs each baseline paired by recording, networks weighted equally, one-sample t-test,
+  BH within the metric over the 7 baselines (direction: higher log QoE, fewer / shorter stalls).
+* ITU-T P.1203 is pending the user's approval to install the itu-p1203 package; if added, it is
+  committed here before scoring, like the others.

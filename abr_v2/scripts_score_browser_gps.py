@@ -21,6 +21,7 @@ import numpy as np
 from scipy import stats
 
 SEG_S, MU = 4.004, 16.0
+MU_LOG, R_MIN = 2.66, 200.0   # Pensieve's QoE_log weight; lowest rung (kbps)
 ALGOS = ["fcabr_v22", "fcabr_safe", "ewma_sim", "bola_sim", "robust_mpc_sim", "pensieve_v12",
          "pensieve_v11", "comyco_v12"]
 SIM_NAME = {"fcabr_v22": None, "fcabr_safe": "fcabr_safe", "ewma_sim": "ewma", "bola_sim": "bola",
@@ -52,11 +53,27 @@ def episode(p: Path) -> dict | None:
             swing += abs(v - prev) / 1000.0
         prev = v
     lat = [float(t.get("inference_latency_ms") or 0) for t in ticks if float(t.get("inference_latency_ms") or 0) > 0]
+    # Secondary metrics (BROWSER_PUBLICATION_RULE.md, amendment 1). Log QoE as in Pensieve (Mao et al.
+    # 2017): quality log(R / R_min) per second of delivered bitrate, stall weight MU_LOG = 2.66, and
+    # smoothness as |change of log target|, all per segment like the linear form.
+    deliv = [float(t.get("delivered_bitrate") or 0) for t in ticks if float(t.get("delivered_bitrate") or 0) > 0]
+    logq = float(np.mean([np.log(x / R_MIN) for x in deliv])) if deliv else 0.0
+    lsw, lp = 0.0, None
+    for t in ticks:
+        v = t.get("algorithm_target_bitrate")
+        if v is None or float(v) <= 0:
+            continue
+        v = float(np.log(float(v) / R_MIN))
+        if lp is not None and abs(v - lp) > 1e-9:
+            lsw += abs(v - lp)
+        lp = v
     return {"algo": algo, "seed": seed, "level": seed + 1, "qoe": q - MU * stall / n_seg - swing / n_seg,
             "mbps": q, "stall_s": stall, "stall_events": int(s.get("total_stalls", 0) or 0),
             "switches": int(s.get("total_switches", 0) or 0), "smooth": swing / n_seg,
             "hls_fatal": int(s.get("hls_fatal_errors", 0) or 0), "samples": int(s.get("samples", len(ticks))),
-            "mean_inference_ms": statistics.fmean(lat) if lat else 0.0}
+            "mean_inference_ms": statistics.fmean(lat) if lat else 0.0,
+            "log_qoe": logq - MU_LOG * stall / n_seg - lsw / n_seg,
+            "rebuffer_ratio": stall / (stall + dur) if (stall + dur) > 0 else 0.0}
 
 
 def main() -> None:

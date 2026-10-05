@@ -83,13 +83,42 @@ def main() -> None:
             L.append(f"| {b} | {m:+.3f} | {pct:+.1f}% | {won}/{n} | {p:.3g} | {pa:.3g} |")
         best = max((a for a in algos if a != OURS), key=gm.get)
         L.append(f"\nbest baseline (primary): {best} {gm[best]:.3f}; ours {gm[OURS]:.3f}")
+    # ---- secondary metrics (amendment 1): reported for every controller, ours vs each paired by
+    # recording with networks weighted equally, BH within each metric over the 7 baselines
+    if OURS in algos:
+        n_net = {n: sum(meta[s]["network"] == n for s in full) for n in nets}
+        SEC = [("log_qoe", "log QoE (Pensieve QoE_log, mu 2.66)", +1), ("stall_events", "stall events per run", -1),
+               ("any_stall", "share of runs with a stall", -1), ("rebuffer_ratio", "rebuffer ratio", -1)]
+        for key, label, sign in SEC:
+            v = {(a, s): float(np.mean([(e["stall_s"] > 0.05) if key == "any_stall" else e[key] for e in by[(a, s)]]))
+                 for a in algos for s in full}
+            gmv = {a: float(np.mean([np.mean([v[(a, s)] for s in full if meta[s]["network"] == n]) for n in nets]))
+                   for a in algos}
+            L += ["", f"Secondary: {label} ({'higher' if sign > 0 else 'lower'} is better), networks equal:",
+                  "| controller | value |", "|---|---|"] + [f"| {a} | {gmv[a]:.4f} |" for a in algos]
+            ps, rows = [], []
+            for b2 in algos:
+                if b2 == OURS:
+                    continue
+                d = np.array([sign * (v[(OURS, s)] - v[(b2, s)]) for s in full])
+                w = np.array([1.0 / (len(nets) * n_net[meta[s]["network"]]) for s in full])
+                z = d * w * len(d)
+                ps.append(float(stats.ttest_1samp(z, 0.0).pvalue) if np.any(z != 0) else 1.0)
+                rows.append((b2, float(z.mean()), int((d > 0).sum()), int((d < 0).sum())))
+            o = np.argsort(ps); adj = np.empty(len(ps)); run = 1.0
+            for i in range(len(ps) - 1, -1, -1):
+                run = min(run, ps[o[i]] * len(ps) / (i + 1)); adj[o[i]] = run
+            L += [f"ours better (+) / worse (-) than each, BH within this metric:",
+                  "| baseline | advantage | recordings better / worse | p_adj |", "|---|---|---|---|"]
+            L += [f"| {b2} | {m:+.4f} | {w_}/{l_} | {pa:.3g} |" for (b2, m, w_, l_), pa in zip(rows, adj)]
     rr = [(by[k][0]["qoe"], by[k][1]["qoe"]) for k in by if len(by[k]) >= 2]
     if rr:
         diff = np.array([x - y for x, y in rr])
         L.append(f"\nRun-to-run noise (round 1 vs round 2, {len(rr)} pairs): mean |diff| "
                  f"{np.mean(np.abs(diff)):.3f}, SD {diff.std(ddof=1):.3f}")
     bad = [e for e in runs if e not in healthy]
-    L.append(f"Unhealthy runs excluded: {len(bad)}" + (f" ({', '.join(f'{e['algo']} s{e['seed']} r{e['round']}' for e in bad[:10])})" if bad else ""))
+    names = ", ".join("%s s%d r%d" % (e["algo"], e["seed"], e["round"]) for e in bad[:10])
+    L.append(f"Unhealthy runs excluded: {len(bad)}" + (f" ({names})" if bad else ""))
     txt = "\n".join(L)
     prefix.with_suffix(".md").write_text(txt + "\n")
     prefix.with_suffix(".json").write_text(json.dumps({"runs": runs, "primary": gm, "complete": full}, indent=1))
