@@ -81,6 +81,9 @@ class PensieveObs:
         self._tp.clear()
         self._dl.clear()
         self._chunk = 0
+        reset = getattr(self._extra_fn, "reset", None)
+        if reset is not None:
+            reset()
 
     def update_after_download(self, chosen_rung: int, measured_tp_kbps: float) -> None:
         """Record the finished download (download time reconstructed from size and goodput)."""
@@ -109,6 +112,30 @@ class PensieveObs:
             torch.tensor([sizes], dtype=torch.float32),
             torch.tensor([scalars], dtype=torch.float32),
         )
+
+
+class RttInputs:
+    """Fair-information control inputs: the RTT the player observes now and at the previous decision.
+
+    The same two signals the lookahead controller's channel model conditions on, so a Pensieve agent
+    with these inputs is the matched-information baseline (HARD_SCENARIO_RULE.md).
+    """
+
+    n = 2
+
+    def __init__(self) -> None:
+        self._prev: float | None = None
+
+    def reset(self) -> None:
+        """Forget the previous decision at a session start."""
+        self._prev = None
+
+    def __call__(self, state: State) -> list[float]:
+        """The two normalised RTT inputs for this decision."""
+        now = float(state.rtt_ms)
+        prev = now if self._prev is None else self._prev
+        self._prev = now
+        return [(now - 60.0) / 60.0, (prev - 60.0) / 60.0]
 
 
 class PensievePolicy:
