@@ -157,6 +157,9 @@ class LookaheadConfig:
     # with a base network (LookaheadPolicy(base_net=...)), its greedy policy joins the continuation
     # family; "net_only" makes it the only continuation (pure rollout improvement of that policy)
     net_only: bool = False
+    # > 0: play the first base network's own rung unless the planner's best beats it by this much
+    # (expected rollout value, QoE x segments)
+    margin: float = 0.0
 
 
 class _Channel:
@@ -206,7 +209,10 @@ class LookaheadPolicy:
         self._lad = ladder
         self._cfg = cfg or LookaheadConfig()
         self._name = name
-        self._net = base_net
+        # one base network, or a list of them: each joins the continuation family
+        self._nets: list[Any] = ([] if base_net is None else
+                                 list(base_net) if isinstance(base_net, (list, tuple)) else [base_net])
+        self._net = self._nets[0] if self._nets else None
         self._q = np.asarray(ladder.bitrates_kbps, dtype=np.float64) / 1000.0
         seg = ladder.segment_duration_s
         self._nominal = np.asarray(ladder.bitrates_kbps, dtype=np.float64) * seg
@@ -257,11 +263,32 @@ class LookaheadPolicy:
             return int(seqs[int(np.argmax(vals.reshape(len(seqs), kf).mean(axis=1))), 0])
         conts: list[float | str] = [] if (cfg.net_only and self._net is not None) else (
             [cfg.alpha] if cfg.mode == "rule" else list(cfg.alphas))
-        if self._net is not None:
-            conts.append("net")
+        conts.extend(f"net{i}" for i in range(len(self._nets)))
         vals = self._rollout(ch, state, hist, seg_index, conts=conts)
         per = vals.reshape(n_r, len(conts), kf).mean(axis=2)             # (first rung, continuation)
-        return int(np.argmax(per.max(axis=1)))
+        best = per.max(axis=1)
+        choice = int(np.argmax(best))
+        if cfg.margin > 0 and self._net is not None:
+            # defer to the base network unless the planner expects a clear gain over its choice:
+            # the channel model's sampling noise should not overrule a policy that is already good
+            own = self._base_choice(state, hist, seg_index)
+            if best[choice] - best[own] < cfg.margin:
+                return own
+        return choice
+
+    def _base_choice(self, state: State, hist: list[float], seg_index: int) -> int:
+        """The first base network's greedy rung at the real state (its own Pensieve observation)."""
+        from abr.policy.pensieve import K_HIST
+        tps = list(hist[-K_HIST:])
+        rg = self._rungs[-len(tps):] if self._rungs else []
+        dls = [self._nominal[r] / max(x, 1e-6) for r, x in zip(rg, tps[-len(rg):], strict=True)] if rg else []
+        tps = tps[-len(dls):] if dls else []
+        tp_h = np.asarray([[0.0] * (K_HIST - len(tps)) + tps])
+        dl_h = np.asarray([[0.0] * (K_HIST - len(dls)) + dls])
+        prev = self._rtts[-2] if len(self._rtts) >= 2 else state.rtt_ms
+        return int(self._net_rungs(self._net, tp_h, dl_h, np.asarray([state.buffer_s]), seg_index,
+                                   np.asarray([state.last_rung]), np.asarray([state.rtt_ms]),
+                                   np.asarray([prev]))[0])
 
     def _sequences(self) -> NDArray[Any]:
         key = (self._cfg.horizon, self._cfg.max_step)
@@ -274,7 +301,7 @@ class LookaheadPolicy:
             self._seq_key = key
         return self._seq_cache
 
-    def _net_rungs(self, tp_h: NDArray[Any], dl_h: NDArray[Any], buf: NDArray[Any], chunk: int,
+    def _net_rungs(self, net: Any, tp_h: NDArray[Any], dl_h: NDArray[Any], buf: NDArray[Any], chunk: int,
                    last_rung: NDArray[Any], rtt_now: NDArray[Any], rtt_prev: NDArray[Any]) -> NDArray[Any]:
         """Greedy rungs of the base network for a batch of rollout lanes (Pensieve input layout)."""
         import torch
@@ -284,10 +311,10 @@ class LookaheadPolicy:
         sizes = np.tile(self._nominal / pz._SIZE_SCALE, (n, 1))
         sc = [buf / pz._BUF_SCALE, np.full(n, max(0.0, 1.0 - chunk / pz._NOMINAL_CHUNKS)),
               self._q[last_rung] * 1000.0 / pz._TP_SCALE]
-        if getattr(self._net, "n_extra", 0) == 2:
+        if getattr(net, "n_extra", 0) == 2:
             sc += [(rtt_now - 60.0) / 60.0, (rtt_prev - 60.0) / 60.0]
         with torch.no_grad():
-            logits, _ = self._net(torch.as_tensor(tp_h / pz._TP_SCALE, dtype=torch.float32),
+            logits, _ = net(torch.as_tensor(tp_h / pz._TP_SCALE, dtype=torch.float32),
                                   torch.as_tensor(dl_h / pz._DL_SCALE, dtype=torch.float32),
                                   torch.as_tensor(sizes, dtype=torch.float32),
                                   torch.as_tensor(np.stack(sc, axis=1), dtype=torch.float32))
@@ -305,8 +332,8 @@ class LookaheadPolicy:
             lanes = n_r * n_c * kf
             first = np.repeat(np.arange(n_r), n_c * kf)
             cont = np.tile(np.repeat(np.arange(n_c), kf), n_r)
-            alpha = np.asarray([c if c != "net" else 1.0 for c in conts], dtype=np.float64)[cont]
-            is_net = np.asarray([c == "net" for c in conts])[cont]
+            alpha = np.asarray([1.0 if isinstance(c, str) else c for c in conts], dtype=np.float64)[cont]
+            net_of = np.asarray([int(c[3:]) if isinstance(c, str) else -1 for c in conts])[cont]
         kidx = np.tile(np.arange(kf), lanes // kf)
         t = np.zeros(lanes)
         buf = np.full(lanes, float(state.buffer_s))
@@ -350,10 +377,11 @@ class LookaheadPolicy:
                 fits[:, 0] = True
                 best_fit = n_r - 1 - np.argmax(fits[:, ::-1], axis=1)
                 rung = np.where(playing, np.minimum(rung, best_fit), rung)
-                if self._net is not None and is_net.any():
-                    sel = np.nonzero(is_net)[0]
-                    rung[sel] = self._net_rungs(tp_h[sel], dl_h[sel], buf[sel], seg_index + h,
-                                                last_rung[sel], rtt_now[sel], rtt_prev[sel])
+                for i, net in enumerate(self._nets):
+                    sel = np.nonzero(net_of == i)[0]
+                    if len(sel):
+                        rung[sel] = self._net_rungs(net, tp_h[sel], dl_h[sel], buf[sel], seg_index + h,
+                                                    last_rung[sel], rtt_now[sel], rtt_prev[sel])
             size = self._size(rung, seg_index + h)
             dl = ch.download(kidx, t, size, rtt_now / 1000.0)
             t = t + dl
