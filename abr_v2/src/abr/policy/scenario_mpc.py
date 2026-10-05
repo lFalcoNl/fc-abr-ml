@@ -1,5 +1,6 @@
-"""Scenario MPC: receding-horizon planning on the exact evaluation metric over a throughput
-DISTRIBUTION instead of a single point forecast.
+"""Scenario MPC: receding-horizon planning on the exact evaluation metric.
+
+It plans over a throughput DISTRIBUTION instead of a single point forecast.
 
 Why. The validation ablation of the v11 controller (scripts_val_layers.py) showed that its
 decision is one learned per-rung stall probability cut at a hand threshold: the raw actor alone
@@ -21,12 +22,13 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 import numpy as np
+import numpy.typing as npt
 
 from abr.config import LadderConfig
 from abr.policy.base import State
 
 # A scenario source maps the causal state to (throughputs_kbps (K,), weights (K,), summing to 1).
-ScenarioSource = Callable[[State], tuple[np.ndarray, np.ndarray]]
+ScenarioSource = Callable[[State], tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]]
 
 
 def empirical_scenarios(window: int = 8, quantiles: Sequence[float] = (0.1, 0.3, 0.5, 0.7, 0.9)
@@ -34,7 +36,7 @@ def empirical_scenarios(window: int = 8, quantiles: Sequence[float] = (0.1, 0.3,
     """Scenarios = quantiles of the last ``window`` measured goodputs, equal weights."""
     qs = np.asarray(quantiles, dtype=np.float64)
 
-    def source(state: State) -> tuple[np.ndarray, np.ndarray]:
+    def source(state: State) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
         hist = np.asarray([x for x in (state.throughput_history_kbps or ())][-window:], dtype=np.float64)
         hist = hist[hist > 1e-9]
         if hist.size == 0:
@@ -45,10 +47,13 @@ def empirical_scenarios(window: int = 8, quantiles: Sequence[float] = (0.1, 0.3,
 
 
 def with_outage(source: ScenarioSource, p_outage: float = 0.1, outage_frac: float = 0.1) -> ScenarioSource:
-    """Add a link-collapse scenario (throughput = outage_frac x the scenario median) with mass
-    ``p_outage``. Fades from a healthy link leave no trace in the history (FEASIBILITY_V11), so a
-    history-only distribution never contains one; this keeps it in the plan explicitly."""
-    def src(state: State) -> tuple[np.ndarray, np.ndarray]:
+    """Add a link-collapse scenario (throughput = outage_frac x the scenario median).
+
+    The collapse scenario has mass ``p_outage``. Fades from a healthy link leave no trace in the
+    history (FEASIBILITY_V11), so a history-only distribution never contains one; this keeps it in
+    the plan explicitly.
+    """
+    def src(state: State) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
         tp, w = source(state)
         med = float(np.median(tp))
         return (np.append(tp, outage_frac * med), np.append(w * (1.0 - p_outage), p_outage))
@@ -79,43 +84,47 @@ class ScenarioMPCPolicy:
 
     @property
     def name(self) -> str:
+        """Policy name."""
         return self._name
 
     def reset(self) -> None:
+        """Reset the scenario source, if it has state."""
         reset = getattr(self._source, "reset", None)
         if callable(reset):
             reset()
 
     # one step of the playback recursion for every (scenario, buffer, rung)
-    def _step(self, buf: np.ndarray, dl: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """buf (..., B, 1), dl (K, 1, R) -> rebuffer and next buffer, shape (K, B, R)."""
+    def _step(self, buf: npt.NDArray[np.float64], dl: npt.NDArray[np.float64]
+              ) -> tuple[npt.NDArray[np.float64], npt.NDArray[np.float64]]:
+        """Buf (..., B, 1), dl (K, 1, R) -> rebuffer and next buffer, shape (K, B, R)."""
         seg, cap = self._ladder.segment_duration_s, self._ladder.buffer_cap_s
         rebuf = np.maximum(0.0, dl - buf)
         nxt = np.minimum(cap, np.maximum(0.0, buf - dl) + seg)
         return rebuf, nxt
 
-    def _values(self, tp: np.ndarray) -> np.ndarray:
+    def _values(self, tp: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
         """V_1[k, b, last]: optimal QoE of steps 1..H-1 under scenario k (backward induction)."""
-        K, R, B = tp.size, self._q.size, self._grid.size
+        k, r, b = tp.size, self._q.size, self._grid.size
         dl = (self._size[None, None, :] / np.maximum(tp, 1e-6)[:, None, None])        # (K,1,R)
         rebuf, nxt = self._step(self._grid[None, :, None], dl)                           # (K,B,R)
-        idx = np.clip(np.rint(nxt / self._g).astype(np.int64), 0, B - 1)                # (K,B,R)
+        idx = np.clip(np.rint(nxt / self._g).astype(np.int64), 0, b - 1)                # (K,B,R)
         base = self._q[None, None, :] - self._mu * rebuf                                 # (K,B,R)
-        V = np.broadcast_to(self._tv * self._grid[None, :, None], (K, B, R)).copy()     # terminal
-        kk = np.arange(K)[:, None, None]
-        rr = np.arange(R)[None, None, :]
+        v = np.broadcast_to(self._tv * self._grid[None, :, None], (k, b, r)).copy()     # terminal
+        kk = np.arange(k)[:, None, None]
+        rr = np.arange(r)[None, None, :]
         for _ in range(self._h - 1):
-            cont = V[kk, idx, rr]                                                        # (K,B,R_new)
+            cont = v[kk, idx, rr]                                                        # (K,B,R_new)
             tot = base[:, :, :, None] + cont[:, :, :, None] - self._switch[None, None, :, :]  # (K,B,Rn,Rl)
-            V = tot.max(axis=2)                                                          # (K,B,R_last)
-        return V
+            v = tot.max(axis=2)                                                          # (K,B,R_last)
+        return v
 
     def decide(self, state: State) -> int:
+        """Play the first rung with the best risk-adjusted value across scenarios."""
         tp, w = self._source(state)
         tp = np.asarray(tp, dtype=np.float64)
         w = np.asarray(w, dtype=np.float64)
         w = w / w.sum()
-        V = self._values(tp)
+        v = self._values(tp)
         dl = self._size[None, :] / np.maximum(tp, 1e-6)[:, None]                         # (K,R)
         if state.playing:
             rebuf = np.maximum(0.0, dl - state.buffer_s)
@@ -129,7 +138,7 @@ class ScenarioMPCPolicy:
         last = state.last_rung if state.throughput_history_kbps else None
         sw = self._switch[:, last][None, :] if last is not None else 0.0
         idx = np.clip(np.rint(nxt / self._g).astype(np.int64), 0, self._grid.size - 1)
-        cont = V[np.arange(tp.size)[:, None], idx, np.arange(self._q.size)[None, :]]     # (K,R)
+        cont = v[np.arange(tp.size)[:, None], idx, np.arange(self._q.size)[None, :]]     # (K,R)
         score = self._q[None, :] - self._mu * wait - sw + cont                            # (K,R)
         mean = (w[:, None] * score).sum(axis=0)
         if self._rw <= 0.0:

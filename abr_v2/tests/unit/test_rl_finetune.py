@@ -6,10 +6,9 @@ import random
 from dataclasses import replace
 from pathlib import Path
 
-import pytest
 import torch
 
-from abr.config import Config, policy_from_meta
+from abr.config import Config
 from abr.data.traces import synth_trace
 from abr.eval.metrics import linear_qoe
 from abr.eval.simulator import SimConfig, simulate
@@ -28,7 +27,8 @@ def _net(cfg):
 
 
 def test_tapnet_is_the_same_network() -> None:
-    cfg = Config(); a, b = _net(cfg)
+    cfg = Config()
+    a, b = _net(cfg)
     x = torch.randn(3, cfg.features.window, 34)
     oa, ob = a(x), b(x)
     for u, v in zip(oa, ob):
@@ -37,20 +37,21 @@ def test_tapnet_is_the_same_network() -> None:
 
 def test_episode_reward_is_the_faithful_qoe() -> None:
     """Mean per-segment reward equals the session's corrected QoE, so RL optimises the metric."""
-    cfg = Config(); _, b = _net(cfg)
+    cfg = Config()
+    _, b = _net(cfg)
     pol = replace(cfg.policy, cold_start_model=True, bound_mode="own")
     t = synth_trace("wifi_roaming", 5)
     sp = SamplingPolicy(b, cfg.ladder, pol, "s", rng=random.Random(0))
     marks, rewards = _episode(sp, t, cfg, pol, cfg.eval.mu_primary)
     # replay the exact same choices through the harness and score them
-    chosen = []
     sp2 = SamplingPolicy(b, cfg.ladder, pol, "s", rng=random.Random(0))
     sess = simulate(sp2, t, cfg.ladder, SimConfig(policy=cfg.policy))
     assert abs(sum(rewards) / len(rewards) - linear_qoe(sess, cfg.eval.mu_primary).qoe) < 1e-9
 
 
 def test_sampled_choices_stay_certified() -> None:
-    cfg = Config(); _, b = _net(cfg)
+    cfg = Config()
+    _, b = _net(cfg)
     pol = replace(cfg.policy, cold_start_model=True, bound_mode="own")
     sp = SamplingPolicy(b, cfg.ladder, pol, "s", rng=random.Random(1))
     _episode(sp, synth_trace("cellular_tunnel", 5), cfg, pol, cfg.eval.mu_primary)
@@ -60,7 +61,8 @@ def test_sampled_choices_stay_certified() -> None:
 
 
 def test_only_the_decision_head_moves() -> None:
-    cfg = Config(); a, _ = _net(cfg)
+    cfg = Config()
+    a, _ = _net(cfg)
     pol = replace(cfg.policy, cold_start_model=True, bound_mode="own")
     tr = [synth_trace("cellular_tunnel", 5), synth_trace("wifi_roaming", 7)]
     out = finetune(a.state_dict(), cfg.model, 34, cfg.ladder.n_rungs, pol, tr, tr[:1],

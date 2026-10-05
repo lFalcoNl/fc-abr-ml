@@ -22,12 +22,14 @@ from __future__ import annotations
 import os
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 
-from abr.config import FeatureConfig, LadderConfig, PolicyConfig
+from abr.config import FeatureConfig, LadderConfig, ModelConfig, PolicyConfig
 from abr.data.traces import Trace
-from abr.eval.simulator import _index, PlayerState, build_state, n_segments_for, player_step
+from abr.eval.simulator import PlayerState, _index, build_state, n_segments_for, player_step
 from abr.features.pipeline import FeatureExtractor
 from abr.policy.lcb import ConformalLCB
 from abr.training.dataset import Dataset, _emit_rawtick, _predictor_target
@@ -44,11 +46,16 @@ def _require_teacher_config(tcfg: object) -> None:
         raise TypeError(f"teacher config must be a TeacherConfig, got {type(tcfg).__name__}")
 
 
+_F32 = npt.NDArray[np.float32]
+# per-trace rollout output: (inputs, teacher rungs, per-rung stall, predictor targets, safe masks, seed)
+_Rollout = tuple[list[_F32], list[int], list[_F32], list[_F32], list[_F32], float]
+
+
 @dataclass(frozen=True)
 class _Job:
     trace: Trace
-    state_dict: dict
-    model_cfg: object
+    state_dict: dict[str, Any]
+    model_cfg: ModelConfig
     n_features: int
     n_rungs: int
     ladder: LadderConfig
@@ -58,7 +65,7 @@ class _Job:
     predictor_dims: int
 
 
-def _rollout(job: _Job) -> tuple[list, list, list, list, list, float]:
+def _rollout(job: _Job) -> _Rollout:
     """Run the learner on one training trace and label every visited state with the teacher."""
     import torch
 
@@ -73,7 +80,11 @@ def _rollout(job: _Job) -> tuple[list, list, list, list, list, float]:
     t = job.trace
     ps = PlayerState(lcb=ConformalLCB(job.policy.step_delta))
     fx = FeatureExtractor(job.feat)
-    xs, yr, ys, yp, ms = [], [], [], [], []
+    xs: list[_F32] = []
+    yr: list[int] = []
+    ys: list[_F32] = []
+    yp: list[_F32] = []
+    ms: list[_F32] = []
     for _ in range(n_segments_for(t, job.ladder)):
         label = label_decision(ps, t, job.ladder, job.policy, job.tcfg)
         idx = _index(t, ps.t_s)
@@ -94,7 +105,7 @@ def _rollout(job: _Job) -> tuple[list, list, list, list, list, float]:
     return xs, yr, ys, yp, ms, float(t.seed)
 
 
-def collect_on_policy(traces: list[Trace], state_dict: dict, model_cfg, n_features: int,
+def collect_on_policy(traces: list[Trace], state_dict: dict[str, Any], model_cfg: ModelConfig, n_features: int,
                       n_rungs: int, ladder: LadderConfig, policy: PolicyConfig,
                       feat: FeatureConfig, tcfg: TeacherConfig | None = None,
                       predictor_dims: int = 9, workers: int | None = None) -> Dataset:
@@ -105,10 +116,19 @@ def collect_on_policy(traces: list[Trace], state_dict: dict, model_cfg, n_featur
     sd = {k: v.detach().cpu() for k, v in state_dict.items()}
     jobs = [_Job(t, sd, model_cfg, n_features, n_rungs, ladder, policy, feat, tcfg,
                  predictor_dims) for t in traces]
-    xs, yr, ys, yp, ms, seeds = [], [], [], [], [], []
+    xs: list[_F32] = []
+    yr: list[int] = []
+    ys: list[_F32] = []
+    yp: list[_F32] = []
+    ms: list[_F32] = []
+    seeds: list[float] = []
     with ProcessPoolExecutor(max_workers=workers) as ex:
         for bx, br, bs, bp, bm, seed in ex.map(_rollout, jobs, chunksize=4):
-            xs += bx; yr += br; ys += bs; yp += bp; ms += bm
+            xs += bx
+            yr += br
+            ys += bs
+            yp += bp
+            ms += bm
             seeds += [seed] * len(bx)
     return Dataset(
         x=np.stack(xs).astype(np.float32), y_rung=np.asarray(yr, dtype=np.int64),
@@ -116,15 +136,25 @@ def collect_on_policy(traces: list[Trace], state_dict: dict, model_cfg, n_featur
         safe_mask=np.stack(ms).astype(np.float32), seeds=np.asarray(seeds, dtype=np.float32))
 
 
-def _bc_job(args) -> tuple[list, list, list, list, list, float]:
+def _bc_job(
+    args: tuple[Trace, LadderConfig, PolicyConfig, FeatureConfig, TeacherConfig, tuple[str, ...], int],
+) -> _Rollout:
     """Behaviour-cloning rollouts of one trace under a given teacher (worker side)."""
     trace, ladder, policy, feat, tcfg, behaviors, predictor_dims = args
     from abr.training.dataset import _rollout_trace
 
-    xs, yr, ys, yp, ms = [], [], [], [], []
+    xs: list[_F32] = []
+    yr: list[int] = []
+    ys: list[_F32] = []
+    yp: list[_F32] = []
+    ms: list[_F32] = []
     for b in behaviors:
         bx, br, bs, bp, bm = _rollout_trace(trace, ladder, policy, feat, tcfg, b, predictor_dims)
-        xs += bx; yr += br; ys += bs; yp += bp; ms += bm
+        xs += bx
+        yr += br
+        ys += bs
+        yp += bp
+        ms += bm
     return xs, yr, ys, yp, ms, float(trace.seed)
 
 
@@ -141,10 +171,19 @@ def build_dataset_parallel(traces: list[Trace], ladder: LadderConfig, policy: Po
     _require_teacher_config(tcfg)
     workers = workers or max(1, (os.cpu_count() or 2) - 1)
     jobs = [(t, ladder, policy, feat, tcfg, behaviors, predictor_dims) for t in traces]
-    xs, yr, ys, yp, ms, seeds = [], [], [], [], [], []
+    xs: list[_F32] = []
+    yr: list[int] = []
+    ys: list[_F32] = []
+    yp: list[_F32] = []
+    ms: list[_F32] = []
+    seeds: list[float] = []
     with ProcessPoolExecutor(max_workers=workers) as ex:
         for bx, br, bs, bp, bm, seed in ex.map(_bc_job, jobs, chunksize=4):
-            xs += bx; yr += br; ys += bs; yp += bp; ms += bm
+            xs += bx
+            yr += br
+            ys += bs
+            yp += bp
+            ms += bm
             seeds += [seed] * len(bx)
     return Dataset(
         x=np.stack(xs).astype(np.float32), y_rung=np.asarray(yr, dtype=np.int64),

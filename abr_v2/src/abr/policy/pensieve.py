@@ -14,6 +14,8 @@ the measured goodput), mirroring what the player-side agent observes in the pape
 from __future__ import annotations
 
 from collections import deque
+from collections.abc import Callable
+from typing import Any
 
 import torch
 from torch import Tensor, nn
@@ -35,7 +37,8 @@ class PensieveNet(nn.Module):
     def __init__(self, n_rungs: int, hidden: int = 128, n_extra: int = 0) -> None:
         """Build the conv/FC feature extractors and the actor + critic heads.
 
-        ``n_extra`` > 0 appends extra scalar inputs (v13 agent); 0 is the published network."""
+        ``n_extra`` > 0 appends extra scalar inputs (v13 agent); 0 is the published network.
+        """
         super().__init__()
         self.n_rungs = int(n_rungs)
         self.n_extra = int(n_extra)
@@ -62,9 +65,11 @@ class PensieveNet(nn.Module):
 class PensieveObs:
     """Per-session observation builder (the agent's own history, reset each episode)."""
 
-    def __init__(self, ladder: LadderConfig, extra_fn=None) -> None:
-        """Track the histories the canonical inputs need. ``extra_fn(state)`` (optional) returns
-        extra scalar inputs appended after the three canonical ones."""
+    def __init__(self, ladder: LadderConfig, extra_fn: Callable[[State], Any] | None = None) -> None:
+        """Track the histories the canonical inputs need.
+
+        ``extra_fn(state)`` (optional) returns extra scalar inputs appended after the three canonical ones.
+        """
         self._ladder = ladder
         self._extra_fn = extra_fn
         self._tp: deque[float] = deque(maxlen=K_HIST)
@@ -110,7 +115,7 @@ class PensievePolicy:
     """Roster adapter: greedy (argmax) Pensieve decisions at evaluation time."""
 
     def __init__(self, net: PensieveNet, ladder: LadderConfig, name: str = "pensieve",
-                 extra_fn=None) -> None:
+                 extra_fn: Callable[[State], Any] | None = None) -> None:
         """Wrap a trained network for deterministic evaluation."""
         self._net = net.eval()
         self._ladder = ladder

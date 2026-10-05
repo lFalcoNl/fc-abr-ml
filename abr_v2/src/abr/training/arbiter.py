@@ -19,9 +19,11 @@ current proposal relative to the last played rung.
 from __future__ import annotations
 
 import copy
+import os as _os
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 import torch
@@ -30,15 +32,22 @@ from torch import nn
 from abr.config import Config, LadderConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import Session
-from abr.eval.simulator import (PlayerState, SimConfig, _sample_at, build_state, n_segments_for,
-                                next_segment_size, player_step)
+from abr.eval.simulator import (
+    PlayerState,
+    SimConfig,
+    _sample_at,
+    build_state,
+    n_segments_for,
+    next_segment_size,
+    player_step,
+)
 from abr.features.pipeline import FeatureExtractor
 from abr.features.schema import RawTick
 from abr.policy.base import State
 from abr.policy.lcb import ConformalLCB
 from abr.policy.pensieve import PensievePolicy
 
-import os as _os
+Arr = np.ndarray[Any, Any]
 
 # Which competitors the switch chooses among (ARBITER_EXPERTS, comma-separated). Learned experts:
 # *_v11 = trained in the OLD physics; pensieve_v12 = retrained in the fixed physics (v12 step 2);
@@ -48,7 +57,7 @@ EXPERT_NAMES: tuple[str, ...] = tuple(_os.environ.get(
 
 
 def build_experts(cfg: Config, art: Path = Path("artifacts"),
-                  names: Sequence[str] = EXPERT_NAMES) -> list:
+                  names: Sequence[str] = EXPERT_NAMES) -> list[Any]:
     """The competitors the arbiter chooses among, each a fresh stateful Policy."""
     from abr.cli import _roster
     from abr.training.pensieve_rl import load_pensieve
@@ -66,22 +75,26 @@ def build_experts(cfg: Config, art: Path = Path("artifacts"),
     return [pool[n] for n in names]
 
 
-def _share_nets(p) -> dict:
-    """deepcopy memo that SHARES torch modules (weights are read-only; copying them is waste)."""
-    memo: dict = {}
+def _share_nets(p: Any) -> dict[int, Any]:
+    """Deepcopy memo that SHARES torch modules (weights are read-only; copying them is waste)."""
+    memo: dict[int, Any] = {}
     for v in vars(p).values():
         if isinstance(v, nn.Module):
             memo[id(v)] = v
     return memo
 
 
-def clone_policy(p):
+def clone_policy(p: Any) -> Any:
+    """Deep copy of a stateful policy that shares (does not copy) its torch modules."""
     return copy.deepcopy(p, _share_nets(p))
 
 
-def told_played(p, rung: int) -> None:
-    """Tell a stateful expert which rung was actually played (Pensieve folds its OWN pending
-    rung into its history; when another expert's proposal was played that would be wrong)."""
+def told_played(p: Any, rung: int) -> None:
+    """Tell a stateful expert which rung was actually played.
+
+    Pensieve folds its OWN pending rung into its history; when another expert's proposal was
+    played that would be wrong.
+    """
     if isinstance(p, PensievePolicy):
         p._pending_rung = rung
 
@@ -89,7 +102,7 @@ def told_played(p, rung: int) -> None:
 class Rollout:
     """One session, stepped segment by segment, exactly as abr.eval.simulator.simulate does."""
 
-    def __init__(self, trace: Trace, ladder: LadderConfig, sim: SimConfig, experts: list) -> None:
+    def __init__(self, trace: Trace, ladder: LadderConfig, sim: SimConfig, experts: list[Any]) -> None:
         self.trace, self.ladder, self.sim = trace, ladder, sim
         self.ps = PlayerState(lcb=ConformalLCB(sim.policy.step_delta))
         self.ext = FeatureExtractor(sim.feature)
@@ -104,9 +117,11 @@ class Rollout:
 
     @property
     def done(self) -> bool:
+        """True once every segment of the trace has been played."""
         return len(self.rungs) >= self.n
 
     def state(self) -> State:
+        """Causal policy state at the current decision point."""
         sample = _sample_at(self.trace, self.ps.t_s)
         return build_state(self.ps, sample, self.sim.feature.window, self.ext.window_tensor())
 
@@ -145,12 +160,13 @@ class Rollout:
         return f
 
     def session(self) -> Session:
+        """The segments played so far as a metrics Session."""
         return Session(rungs=tuple(self.rungs), rebuffer_s=tuple(self.rebuf), ladder=self.ladder,
                        scenario=self.trace.name, seed=self.trace.seed, startup_s=self.startup_s)
 
 
 def branch_values(ro: Rollout, proposals: list[int], horizon: int, mu: float,
-                  terminal_buffer: float) -> np.ndarray:
+                  terminal_buffer: float) -> Arr:
     """Value of following each expert for ``horizon`` segments from the current decision."""
     vals = np.empty(len(proposals))
     for i, first in enumerate(proposals):
@@ -171,32 +187,38 @@ def branch_values(ro: Rollout, proposals: list[int], horizon: int, mu: float,
 # ------------------------------------------------------------------------------- the arbiter
 
 
-_FC: dict = {}
+_FC: dict[str, Any] = {}
 
 
-def _forecast_features(state: State, ladder: LadderConfig) -> np.ndarray:
-    """Optional (ARBITER_FC=<forecast dir>): the trained forecaster's log quantiles of the
-    horizon's effective throughput (relative to the last goodput) and its collapse hazards.
-    Both were trained on TRAIN traces only (scripts_train_forecast_v12.py)."""
+def _forecast_features(state: State, ladder: LadderConfig) -> Arr:
+    """Optional forecaster features (empty unless ARBITER_FC=<forecast dir> is set).
+
+    The trained forecaster's log quantiles of the horizon's effective throughput (relative to the
+    last goodput) and its collapse hazards.
+    Both were trained on TRAIN traces only (scripts_train_forecast_v12.py).
+    """
     d = _os.environ.get("ARBITER_FC")
     if not d:
         return np.zeros(0, dtype=np.float32)
     if "fc" not in _FC:
-        from abr.training import forecast as F
-        _FC["F"] = F
-        _FC["fc"] = F.Forecaster.load(str(Path(d) / "forecaster.pt"))
-        _FC["hz"] = [F.Hazard.load(str(Path(d) / f"hazard_{f}.pt")) for f in (0.35, 0.5)]
-    F = _FC["F"]
-    x = F.features(state, ladder.bitrates_kbps)[None, :]
+        from abr.training import forecast as fmod
+        _FC["F"] = fmod
+        _FC["fc"] = fmod.Forecaster.load(str(Path(d) / "forecaster.pt"))
+        _FC["hz"] = [fmod.Hazard.load(str(Path(d) / f"hazard_{f}.pt")) for f in (0.35, 0.5)]
+    fm = _FC["F"]
+    x = fm.features(state, ladder.bitrates_kbps)[None, :]
     q = np.log(_FC["fc"].quantiles_kbps(x)[0] / 1000.0)
     last = np.log(max(state.throughput_kbps, 1.0) / 1000.0)
     hz = [float(h.prob(x)[0]) for h in _FC["hz"]]
-    return np.concatenate([q, q - last, hz]).astype(np.float32)
+    return cast(Arr, np.concatenate([q, q - last, hz]).astype(np.float32))
 
 
-def arbiter_input(state: State, proposals: Sequence[int], ladder: LadderConfig) -> np.ndarray:
-    """Causal input vector: feature window (flattened), buffer, playing flag, each proposal
-    (absolute and relative to the last played rung, in rung units / n_rungs)."""
+def arbiter_input(state: State, proposals: Sequence[int], ladder: LadderConfig) -> Arr:
+    """Causal input vector for the arbiter.
+
+    Feature window (flattened), buffer, playing flag, each proposal (absolute and relative to the
+    last played rung, in rung units / n_rungs).
+    """
     n = ladder.n_rungs
     fw = (state.features if state.features is not None
           else np.zeros((1, 1), dtype=np.float32)).reshape(-1)
@@ -209,19 +231,24 @@ def arbiter_input(state: State, proposals: Sequence[int], ladder: LadderConfig) 
 
 
 class ArbiterNet(nn.Module):
+    """MLP scoring each expert (logits over experts)."""
+
     def __init__(self, n_in: int, n_experts: int, hidden: int = 128) -> None:
         super().__init__()
         self.net = nn.Sequential(nn.Linear(n_in, hidden), nn.ReLU(), nn.Dropout(0.1),
                                  nn.Linear(hidden, hidden), nn.ReLU(), nn.Linear(hidden, n_experts))
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        return self.net(x)
+        """Return one logit per expert for each input row."""
+        return cast(torch.Tensor, self.net(x))
 
 
 @dataclass
 class ArbiterData:
-    x: np.ndarray        # (N, n_in)
-    regret: np.ndarray   # (N, E), >= 0, 0 for the best expert
+    """Arbiter training set: inputs and per-expert regrets."""
+
+    x: Arr        # (N, n_in)
+    regret: Arr   # (N, E), >= 0, 0 for the best expert
 
 
 def train_arbiter(data: ArbiterData, n_experts: int, epochs: int = 40, seed: int = 0,
@@ -242,7 +269,7 @@ def train_arbiter(data: ArbiterData, n_experts: int, epochs: int = 40, seed: int
             p = torch.softmax(net(x[b]), dim=1)
             loss = (p * reg[b]).sum(dim=1).mean()
             opt.zero_grad()
-            loss.backward()
+            loss.backward()  # type: ignore[no-untyped-call]  # torch stubs mark Tensor.backward untyped
             opt.step()
     return net.eval()
 
@@ -250,7 +277,7 @@ def train_arbiter(data: ArbiterData, n_experts: int, epochs: int = 40, seed: int
 class ArbiterPolicy:
     """Roster adapter: runs every expert each segment and plays the one the arbiter picks."""
 
-    def __init__(self, net: ArbiterNet | None, experts: list, ladder: LadderConfig,
+    def __init__(self, net: ArbiterNet | Sequence[ArbiterNet] | None, experts: list[Any], ladder: LadderConfig,
                  name: str = "arbiter", fixed: int | None = None) -> None:
         self._net, self._experts, self._ladder, self._name = net, experts, ladder, name
         self._fixed = fixed
@@ -258,23 +285,27 @@ class ArbiterPolicy:
 
     @property
     def name(self) -> str:
+        """Roster name of this policy."""
         return self._name
 
     def reset(self) -> None:
+        """Reset every expert and forget the last choice."""
         for e in self._experts:
             e.reset()
         self.last_choice = None
 
     def decide(self, state: State) -> int:
-        props = [e.decide(state) for e in self._experts]
+        """Ask every expert, let the arbiter (or ``fixed``) pick one, and play its proposal."""
+        props: list[int] = [e.decide(state) for e in self._experts]
         if self._fixed is not None:
             k = self._fixed
         else:
             with torch.no_grad():
                 x = torch.from_numpy(arbiter_input(state, props, self._ladder)).unsqueeze(0)
-                nets = self._net if isinstance(self._net, (list, tuple)) else [self._net]
+                nets = cast(Sequence[ArbiterNet],
+                            self._net if isinstance(self._net, (list, tuple)) else [self._net])
                 # an ensemble averages the members' choice probabilities
-                p = sum(torch.softmax(n(x), dim=1) for n in nets)
+                p = cast(torch.Tensor, sum(torch.softmax(n(x), dim=1) for n in nets))
                 k = int(p.argmax(dim=1).item())
         self.last_choice = k
         rung = props[k]

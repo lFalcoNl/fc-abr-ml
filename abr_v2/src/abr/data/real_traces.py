@@ -42,6 +42,7 @@ from __future__ import annotations
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import cast
 
 from abr.data.traces import Trace, TraceSample
 
@@ -371,7 +372,7 @@ def load_extra(repo_root: Path, min_samples: int = 120) -> list[Trace]:
         rtt = _RTT_MS[ds.key]
         found: list[Trace] = []
         if ds.key == "ireland_5g":
-            with zipfile.ZipFile(root / ds.archive) as z:
+            with zipfile.ZipFile(root / cast(str, ds.archive)) as z:
                 for name in sorted(n for n in z.namelist()
                                    if "/Download/" in n and n.endswith(".csv")
                                    and not n.startswith("__MACOSX")):
@@ -435,8 +436,9 @@ def selected_train_val_suites(repo_root: Path, window_s: int = 240) -> tuple[lis
     Unset or "original": exactly ``train_val_suites`` (every committed run up to v10).
     "expanded": ``expanded_train_val_suites`` with every expansion dataset.
     "expanded_norway": the Norway expansion only (v11: the 5G set is excluded from training,
-    because mixing it lowered fade predictability on the original recordings, FEASIBILITY_V11.md). Controller AND learned-baseline drivers read
-    the same switch, so a run that gives the controller more data gives the baselines the same.
+    because mixing it lowered fade predictability on the original recordings, FEASIBILITY_V11.md).
+    Controller AND learned-baseline drivers read the same switch, so a run that gives the
+    controller more data gives the baselines the same.
     """
     import os
 

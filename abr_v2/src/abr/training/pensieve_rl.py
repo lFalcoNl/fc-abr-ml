@@ -9,18 +9,17 @@ evaluated exactly as published (argmax, no safety layer).
 
 from __future__ import annotations
 
-from abr.config import STARTUP_PRICED
-
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import torch
 from torch import nn
 
-from abr.config import Config, LadderConfig
+from abr.config import STARTUP_PRICED, Config, LadderConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import Session, aggregate_qoe
-from abr.eval.simulator import _index, PlayerState, build_state, n_segments_for, player_step
+from abr.eval.simulator import PlayerState, _index, build_state, n_segments_for, player_step
 from abr.policy.lcb import ConformalLCB
 from abr.policy.pensieve import PensieveNet, PensieveObs, PensievePolicy
 
@@ -159,7 +158,7 @@ def train_pensieve(
                 best_state = {k: v.detach().clone() for k, v in net.state_dict().items()}
                 best_update = update + 1
 
-    meta = {"seed": float(seed), "best_val_qoe": best_val, "best_update": float(best_update),
+    meta: dict[str, Any] = {"seed": float(seed), "best_val_qoe": best_val, "best_update": float(best_update),
             "updates": cfg.updates, "tail_updates": cfg.tail_updates,
             "history": [list(h) for h in history]}
     return best_state, meta

@@ -25,18 +25,22 @@ from __future__ import annotations
 import copy
 import random
 import statistics
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any, cast
 
 import numpy as np
+import numpy.typing as npt
 import torch
 from torch import nn
 
-from abr.config import Config, PolicyConfig
+from abr.config import Config, ModelConfig, PolicyConfig
 from abr.data.traces import Trace
 from abr.eval.metrics import linear_qoe
-from abr.eval.simulator import _index, PlayerState, SimConfig, build_state, n_segments_for, player_step, simulate
+from abr.eval.simulator import PlayerState, SimConfig, _index, build_state, n_segments_for, player_step, simulate
 from abr.features.pipeline import FeatureExtractor
 from abr.model.network import ABRNetwork, ModelOutput
+from abr.policy.base import State
 from abr.policy.lcb import ConformalLCB
 from abr.policy.neural import NeuralPolicy
 from abr.training.dataset import _emit_rawtick
@@ -47,7 +51,7 @@ class TapNet(ABRNetwork):
 
     last_h: torch.Tensor | None = None
 
-    def forward(self, x):  # noqa: D102
+    def forward(self, x: torch.Tensor) -> ModelOutput:  # noqa: D102
         seq, _ = self.lstm(x)
         h = self.trunk(self.pool(seq))
         self.last_h = h.detach()
@@ -62,27 +66,35 @@ class TapNet(ABRNetwork):
 class SamplingPolicy(NeuralPolicy):
     """The deployed decision path, except that the in-set choice is SAMPLED and recorded."""
 
-    def __init__(self, *a, rng: random.Random, **k):
+    def __init__(self, *a: Any, rng: random.Random, **k: Any) -> None:
         super().__init__(*a, **k)
         self.rng = rng
         self.samples: list[tuple[torch.Tensor, list[int], int]] = []
         self.sampled_this_step = False
 
-    def _argmax_in_set(self, logits, safe):
+    def _argmax_in_set(  # type: ignore[override]
+        self, logits: npt.NDArray[np.float32], safe: list[int]
+    ) -> int:
+        """Sample a rung from the softmax over the safe set and record the sample."""
         z = np.asarray([logits[r] for r in safe], dtype=np.float64)
-        p = np.exp(z - z.max()); p /= p.sum()
+        p = np.exp(z - z.max())
+        p /= p.sum()
         i = self.rng.choices(range(len(safe)), weights=p)[0]
-        self.samples.append((self._model.last_h.clone(), list(safe), int(i)))
+        last_h = cast(torch.Tensor, cast(TapNet, self._model).last_h)
+        self.samples.append((last_h.clone(), list(safe), int(i)))
         self.sampled_this_step = True
         return safe[i]
 
-    def decide(self, state):
+    def decide(self, state: State) -> int:
+        """Decide as the deployed policy does, noting whether this step was sampled."""
         self.sampled_this_step = False
         return super().decide(state)
 
 
 @dataclass
 class RLConfig:
+    """Hyperparameters of the decision-head actor-critic fine-tuning."""
+
     updates: int = 1500
     episodes_per_update: int = 8
     lr: float = 1e-4
@@ -92,11 +104,16 @@ class RLConfig:
     seed: int = 7
 
 
-def _episode(policy: SamplingPolicy, trace: Trace, cfg: Config, pol: PolicyConfig, mu: float):
+def _episode(policy: SamplingPolicy, trace: Trace, cfg: Config, pol: PolicyConfig,
+             mu: float) -> tuple[list[int], list[float]]:
     """Roll one session; return (per-decision sample index or -1, per-decision reward)."""
-    policy.reset(); policy.samples.clear()
-    ps = PlayerState(lcb=ConformalLCB(pol.step_delta)); fx = FeatureExtractor(cfg.features)
-    marks, rewards, prev_q = [], [], None
+    policy.reset()
+    policy.samples.clear()
+    ps = PlayerState(lcb=ConformalLCB(pol.step_delta))
+    fx = FeatureExtractor(cfg.features)
+    marks: list[int] = []
+    rewards: list[float] = []
+    prev_q: float | None = None
     for _ in range(n_segments_for(trace, cfg.ladder)):
         idx = _index(trace, ps.t_s)
         state = build_state(ps, trace.samples[idx], cfg.features.window, fx.window_tensor())
@@ -113,19 +130,26 @@ def _episode(policy: SamplingPolicy, trace: Trace, cfg: Config, pol: PolicyConfi
     return marks, rewards
 
 
-def val_qoe(net: ABRNetwork, val: list[Trace], cfg: Config, pol: PolicyConfig) -> tuple[float, dict]:
-    per = {}
+def val_qoe(net: ABRNetwork, val: list[Trace], cfg: Config, pol: PolicyConfig) -> tuple[float, dict[str, float]]:
+    """Mean validation QoE of the argmax policy, and the QoE of each validation trace."""
+    per: dict[str, float] = {}
     for t in val:
         s = simulate(NeuralPolicy(net, cfg.ladder, pol, "v"), t, cfg.ladder, SimConfig(policy=cfg.policy))
         per[f"{t.name}#{t.seed}"] = linear_qoe(s, cfg.eval.mu_primary).qoe
     return statistics.fmean(per.values()), per
 
 
-def finetune(base_sd: dict, model_cfg, n_features: int, n_rungs: int, pol: PolicyConfig,
-             train: list[Trace], val: list[Trace], rl: RLConfig, log=print) -> dict:
-    cfg = Config(); mu = cfg.eval.mu_primary
-    torch.manual_seed(rl.seed); rng = random.Random(rl.seed)
-    net = TapNet(model_cfg, n_features, n_rungs); net.load_state_dict(base_sd); net.eval()
+def finetune(base_sd: dict[str, torch.Tensor], model_cfg: ModelConfig, n_features: int, n_rungs: int,
+             pol: PolicyConfig, train: list[Trace], val: list[Trace], rl: RLConfig,
+             log: Callable[[str], None] = print) -> dict[str, Any]:
+    """Fine-tune the decision head by actor-critic; return the best-on-validation state dict and history."""
+    cfg = Config()
+    mu = cfg.eval.mu_primary
+    torch.manual_seed(rl.seed)
+    rng = random.Random(rl.seed)
+    net = TapNet(model_cfg, n_features, n_rungs)
+    net.load_state_dict(base_sd)
+    net.eval()
     for name, p in net.named_parameters():
         p.requires_grad = name.startswith("actor_head.")
     value = nn.Sequential(nn.Linear(model_cfg.hidden, 64), nn.ReLU(), nn.Linear(64, 1))
@@ -133,12 +157,15 @@ def finetune(base_sd: dict, model_cfg, n_features: int, n_rungs: int, pol: Polic
     policy = SamplingPolicy(net, cfg.ladder, pol, "rl", rng=rng)
 
     best_q, _ = val_qoe(net, val, cfg, pol)
-    best = {"update": 0, "val_qoe": best_q, "actor_head": copy.deepcopy(net.actor_head.state_dict())}
+    best: dict[str, Any] = {"update": 0, "val_qoe": best_q, "actor_head": copy.deepcopy(net.actor_head.state_dict())}
     log(f"[rl seed{rl.seed}] update 0 (imitation start) val_qoe={best_q:.3f}")
-    history = [{"update": 0, "val_qoe": best_q}]
+    history: list[dict[str, float]] = [{"update": 0, "val_qoe": best_q}]
     for u in range(1, rl.updates + 1):
-        H, M, A, R = [], [], [], []
-        ep_q = []
+        hs: list[torch.Tensor] = []
+        ms: list[torch.Tensor] = []
+        acts: list[int] = []
+        rets: list[float] = []
+        ep_q: list[float] = []
         for _ in range(rl.episodes_per_update):
             marks, rewards = _episode(policy, rng.choice(train), cfg, pol, mu)
             ep_q.append(sum(rewards) / len(rewards))
@@ -148,20 +175,29 @@ def finetune(base_sd: dict, model_cfg, n_features: int, n_rungs: int, pol: Polic
                 if m < 0:
                     continue
                 h, safe, i = policy.samples[m]
-                H.append(h); mask = torch.full((n_rungs,), float("-inf")); mask[safe] = 0.0
-                M.append(mask); A.append(safe[i]); R.append(float(rtg[d]))
-        if not H:
+                hs.append(h)
+                mask = torch.full((n_rungs,), float("-inf"))
+                mask[safe] = 0.0
+                ms.append(mask)
+                acts.append(safe[i])
+                rets.append(float(rtg[d]))
+        if not hs:
             continue
-        h = torch.cat(H); mask = torch.stack(M); a = torch.tensor(A); ret = torch.tensor(R, dtype=torch.float32)
+        h = torch.cat(hs)
+        mask = torch.stack(ms)
+        a = torch.tensor(acts)
+        ret = torch.tensor(rets, dtype=torch.float32)
         logits = net.actor_head(h) + mask
         logp = torch.log_softmax(logits, dim=1)
         v = value(h).squeeze(1)
-        adv = ret - v.detach(); adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+        adv = ret - v.detach()
+        adv = (adv - adv.mean()) / (adv.std() + 1e-8)
         probs = logp.exp()
         ent = -(probs * torch.where(torch.isfinite(logp), logp, torch.zeros_like(logp))).sum(1).mean()
         loss = (-(adv * logp.gather(1, a[:, None]).squeeze(1)).mean()
                 + rl.value_coef * nn.functional.mse_loss(v, ret) - rl.entropy_coef * ent)
-        opt.zero_grad(); loss.backward()
+        opt.zero_grad()
+        loss.backward()
         nn.utils.clip_grad_norm_(list(net.actor_head.parameters()) + list(value.parameters()), 1.0)
         opt.step()
         if u % rl.val_every == 0:

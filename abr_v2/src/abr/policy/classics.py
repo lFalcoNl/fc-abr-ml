@@ -102,7 +102,8 @@ class BOLAPolicy:
         The target is the buffer level at which BOLA reaches its top rung. The full capacity
         was right for the old simulator, whose buffer sat pinned at the cap; under real-time
         playback a decision sees at most the cap minus the last download, so the target is a
-        validation-selected setting (scripts_val_bola_target.py)."""
+        validation-selected setting (scripts_val_bola_target.py).
+        """
         self._ladder = ladder
         self._safety = safety
         self._tp_window = tp_window

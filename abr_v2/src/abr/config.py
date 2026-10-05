@@ -280,7 +280,7 @@ class Config:
     @classmethod
     def from_yaml(cls, path: str | Path) -> Config:
         """Load a config from YAML, overlaying only the provided fields on the defaults."""
-        import yaml  # lazy: config is usable on stdlib alone; yaml only for this path
+        import yaml  # type: ignore[import-untyped]  # lazy: config is usable on stdlib alone; yaml only for this path
 
         raw = yaml.safe_load(Path(path).read_text()) or {}
         kwargs: dict[str, Any] = {}
@@ -307,7 +307,7 @@ SELECTED_KNOBS: tuple[tuple[str, type], ...] = (
 )
 
 
-def policy_from_meta(base: PolicyConfig, meta: dict) -> PolicyConfig:
+def policy_from_meta(base: PolicyConfig, meta: dict[str, Any]) -> PolicyConfig:
     """The deployed policy: base config overridden by every knob the checkpoint selected."""
     kw = {k: cast(meta[k]) for k, cast in SELECTED_KNOBS if meta.get(k) is not None}
     return replace(base, **kw)
