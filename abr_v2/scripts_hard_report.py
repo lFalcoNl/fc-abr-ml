@@ -57,7 +57,8 @@ def _controllers(lock: dict) -> dict:
     for name, spec in [(ML, lock["ml"])] + list(lock.get("ml_ablations", {}).items()):
         bank = banks.setdefault(spec["bank"], WorldBank.load(spec["bank"]))
         lc = replace(LookaheadConfig(), **{k: tuple(v) if isinstance(v, list) else v for k, v in spec["cfg"].items()})
-        base = load_pensieve(spec["base_net"])[0] if spec.get("base_net") else None
+        bn = spec.get("base_net")
+        base = ([load_pensieve(b)[0] for b in bn] if isinstance(bn, list) else load_pensieve(bn)[0]) if bn else None
         pols[name] = LookaheadPolicy(bank, cfg.ladder, lc, name=name, base_net=base)
     return pols
 

@@ -66,7 +66,7 @@ def _init(bank_path, overrides):
     _G["net"] = None
     if base:
         from abr.training.pensieve_rl import load_pensieve
-        _G["net"] = load_pensieve(base)[0]
+        _G["net"] = ([load_pensieve(b)[0] for b in base] if isinstance(base, list) else load_pensieve(base)[0])
 
 
 def _ep(item):
