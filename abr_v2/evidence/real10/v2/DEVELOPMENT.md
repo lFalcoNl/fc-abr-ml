@@ -147,3 +147,35 @@ the risk levels are still carried.
   are unseen network types).
 * One trained only on 4G and 5G, played on 3G.
 * Each is run with and without the gate.
+
+## v2_d5 (CI run 37512109770), spec real10_specs/v2_d5.json: a real deployment shift
+
+Forecasters trained with v1's recipe on a subset of the TRAIN recordings, played on all 73 validation
+windows. Pooled validation QoE (scenarios above the best competitor):
+
+| forecaster | no recalibration | gated (delta 0.05) | always on (0.05) | gate fired | mean PIT |
+|---|---|---|---|---|---|
+| all train (v1) | 4.926 (8/10) | 4.926 (8/10) | 4.632 (d2) | 0% | 0.46 |
+| 3G only | 3.645 (5/10) | 3.633 (5/10) | 3.110 (4/10) | 1.4% | 0.53 |
+| 4G and 5G only | 4.761 (9/10) | 4.761 (9/10) | 4.570 (8/10) | 19% | 0.43 |
+
+One-client stream, offsets per session, levels carried, 2x optimistic forecast: stream QoE 4.79 with
+the gate vs 4.38 without; stall share 2.6% vs 3.2%, both within the 4.55% bound.
+
+**Reading.**
+* A real network-type shift is not a bias in the mean.
+  * The 3G-only forecaster is calibrated in the mean on 4G and 5G (PIT 0.53), so the gate rightly stays
+    off. Its loss (3.6 vs 4.9) comes from being too uninformative on fast links, which no location
+    correction fixes.
+  * The 4G and 5G forecaster transfers to 3G well (4.76, 9/10). The gate fires in 19% of sessions,
+    with no gain and no loss.
+* Gated recalibration is therefore a safeguard against a biased model, not a QoE improvement. It is
+  credited only with that (x1.5, x2, streams).
+* The QoE lever is the forecaster itself. That is where v2_d6 goes:
+  * five seeds;
+  * a quantile-averaged five-seed ensemble;
+  * smoother plans (max rung step 1).
+
+FalcoN (2026-10-06): the ML must win significantly before the full multi-seed test; keep improving
+until then. Gate added to the dev runs: each candidate alone, BH-corrected paired t-tests against all
+7 competitors, pooled and per level.
