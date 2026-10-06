@@ -218,6 +218,15 @@ def weak_spots(rows: list[dict[str, Any]], tag: str) -> dict[str, Any]:
             fails.append(f"per-session {t['scope']} vs {t['comp']}: won {t['won']}/{t['n']}, median "
                          f"{t['median_diff']:+.3f}, p {t['pw_adj']:.2g}")
     scen = list(num["scenario_qoe"][tag])
+    for k in scen:
+        rk = [r for r in rows if r["group"] == k]
+        if len(rk) < 10:
+            continue
+        for c in V2.COMPETITORS:
+            d = np.asarray([r["m"][tag]["qoe"] - r["m"][c]["qoe"] for r in rk])
+            if np.median(d) <= 0:
+                fails.append(f"scenario {k} per-session vs {c}: won {int((d > 0).sum())}/{len(d)}, "
+                             f"median {np.median(d):+.3f}")
     lost = [k for k in scen if k not in num["wins"][tag]]
     fails += [f"scenario {k}: {num['scenario_qoe'][tag][k]:.3f} vs best competitor "
               f"{max(num['scenario_qoe'][c][k] for c in V2.COMPETITORS):.3f}" for k in lost]

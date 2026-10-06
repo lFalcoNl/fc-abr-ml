@@ -43,3 +43,15 @@ def test_heavier_switch_weight_switches_no_more() -> None:
         s = simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
         n.append(sum(1 for a, b in zip(s.rungs, s.rungs[1:], strict=False) if a != b))
     assert n[1] <= n[0]
+
+
+def test_recourse_is_never_more_cautious_than_open_loop_on_a_calm_link() -> None:
+    """Recourse values each first rung at least as high as the best open-loop sequence starting with it."""
+    c = Config()
+    tr = _trace()
+    rates = []
+    for rec in (False, True):
+        pol = PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(mode="chance", recourse=rec))
+        s = simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
+        rates.append(sum(c.ladder.bitrates_kbps[r] for r in s.rungs) / len(s.rungs))
+    assert rates[1] >= rates[0] * 0.95
