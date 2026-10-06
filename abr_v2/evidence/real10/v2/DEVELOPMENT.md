@@ -179,3 +179,37 @@ the gate vs 4.38 without; stall share 2.6% vs 3.2%, both within the 4.55% bound.
 FalcoN (2026-10-06): the ML must win significantly before the full multi-seed test; keep improving
 until then. Gate added to the dev runs: each candidate alone, BH-corrected paired t-tests against all
 7 competitors, pooled and per level.
+
+## seeds 3, 4 and v2_d6 (CI run 37514479377), spec real10_specs/v2_d6.json: multi-seed gate
+
+Forecaster seeds 3 and 4 were trained with v1's exact recipe (rc_s3.pt, rc_s4.pt). Gated recalibration
+(delta 0.05). Pooled validation QoE and the significance gate: each variant alone, BH over its 28 paired
+t-tests against the 7 competitors.
+
+| variant | pooled QoE | scenarios won | better than all 7: pooled | easy (7 windows) | medium | hard |
+|---|---|---|---|---|---|---|
+| seed 0 | 4.926 | 8/10 | YES | no (4 of 7) | YES | YES |
+| seed 1 | 4.896 | 8/10 | YES | no | YES | YES |
+| seed 2 | 4.919 | 8/10 | YES | no | YES | YES |
+| seed 3 | 4.924 | 8/10 | YES | no | YES | YES |
+| seed 4 | 4.926 | 8/10 | YES | no | YES | YES |
+| 5-seed quantile-averaged ensemble | 4.915 | 8/10 | YES | no | YES | YES |
+| ensemble, max rung step 1 | 4.931 | 8/10 | YES | no | YES | YES |
+| seed 0, max rung step 1 | 4.937 | 8/10 | YES | no | YES | YES |
+
+**Gate result.**
+* Every seed is significantly better than all 7 competitors pooled, on medium and on hard. The seeds
+  agree within 0.03 QoE.
+* Easy has 7 windows. For seed 0 the ties are dash.js throughput (+0.96, CI [+0.20, +1.77], p_adj
+  0.07), BBA-0 (+1.12, [+0.31, +2.02], 0.06) and hls.js (+2.23, [+0.69, +4.01], 0.07). Every bootstrap
+  interval is above zero, but 7 windows cannot clear the corrected threshold.
+
+**Easy sessions, decomposed.**
+* The ML starts at the lowest rung and climbs. Its utility is about 15.0 against 16 for a controller
+  that sits at the top after a slow start, and its start-up is 0.2 s against 2.5 to 4.9 s.
+* The smoothness cost of the climb (16 Mb/s over 50 segments, 0.32) is the same for any path from the
+  bottom to the top.
+
+The ensemble gives nothing over a single seed; max step 1 adds +0.01.
+
+Under x2 the gate repairs every seed: seed 3 goes from 2.75 to 4.57 and seed 4 from 2.75 to 4.52.
