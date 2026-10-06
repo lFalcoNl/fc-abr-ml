@@ -1,0 +1,411 @@
+{
+ "split_seed": 20261006,
+ "window_s": 240,
+ "scenarios": [
+  {
+   "key": "belgium_4g:car",
+   "level": "easy",
+   "description": "car around Ghent, 4G LTE",
+   "outage_share": 0.008071748878923767,
+   "cov": 0.4674852237328823,
+   "median_kbps": 32100.50749250749,
+   "index": 0.3333333333333333,
+   "recordings": 8,
+   "windows": 9,
+   "split": {
+    "train": [
+     "belgium_4g/report_car_0001|e9819ceee1c53f2e",
+     "belgium_4g/report_car_0004|89766a8badc4aa52",
+     "belgium_4g/report_car_0007|22a666067e4e2860",
+     "belgium_4g/report_car_0008|56acdd3494be861a"
+    ],
+    "val": [
+     "belgium_4g/report_car_0002|3f2342ffbaf64aa9",
+     "belgium_4g/report_car_0006|adef85f91d9d9878"
+    ],
+    "test": [
+     "belgium_4g/report_car_0003|90256655268cc8ce",
+     "belgium_4g/report_car_0005|86c4b3ffc1067108"
+    ]
+   },
+   "windows_by_split": {
+    "train": 3,
+    "val": 3,
+    "test": 3
+   }
+  },
+  {
+   "key": "belgium_4g:bus",
+   "level": "easy",
+   "description": "bus in Ghent, 4G LTE",
+   "outage_share": 0.008639308855291577,
+   "cov": 0.5438846474036065,
+   "median_kbps": 28831.744,
+   "index": 2.0,
+   "recordings": 11,
+   "windows": 17,
+   "split": {
+    "train": [
+     "belgium_4g/report_bus_0001|ccd1551b90e7b199",
+     "belgium_4g/report_bus_0003|61ebbdc8e262772a",
+     "belgium_4g/report_bus_0004|6b71acaf8b40b70b",
+     "belgium_4g/report_bus_0005|259f38e16f0846c3",
+     "belgium_4g/report_bus_0006|03e9e24d93f28379",
+     "belgium_4g/report_bus_0008|7a61aa7e8ec95bfa",
+     "belgium_4g/report_bus_0009|0ab7fffffd67b477"
+    ],
+    "val": [
+     "belgium_4g/report_bus_0002|1376a69606971821",
+     "belgium_4g/report_bus_0007|2aeae4b5e81d4744"
+    ],
+    "test": [
+     "belgium_4g/report_bus_0010|a84c961385c4df3c",
+     "belgium_4g/report_bus_0011|c79dd5c9ceb62fba"
+    ]
+   },
+   "windows_by_split": {
+    "train": 12,
+    "val": 4,
+    "test": 1
+   }
+  },
+  {
+   "key": "belgium_4g:tram",
+   "level": "medium",
+   "description": "tram in Ghent, 4G LTE",
+   "outage_share": 0.02025462962962963,
+   "cov": 0.5907972030192534,
+   "median_kbps": 29573.922434434433,
+   "index": 3.0,
+   "recordings": 8,
+   "windows": 10,
+   "split": {
+    "train": [
+     "belgium_4g/report_tram_0001|255926bf076b664f",
+     "belgium_4g/report_tram_0004|6e88c3f02a239d2a",
+     "belgium_4g/report_tram_0007|f4c9a461497263e6",
+     "belgium_4g/report_tram_0008|f591256395599069"
+    ],
+    "val": [
+     "belgium_4g/report_tram_0005|62013b879383a688",
+     "belgium_4g/report_tram_0006|4f41ba6bcade7098"
+    ],
+    "test": [
+     "belgium_4g/report_tram_0002|f7f02886a8ec1d05",
+     "belgium_4g/report_tram_0003|c579faed3a67b3c2"
+    ]
+   },
+   "windows_by_split": {
+    "train": 4,
+    "val": 3,
+    "test": 3
+   }
+  },
+  {
+   "key": "ireland_5g:static",
+   "level": "medium",
+   "description": "static user in Cork, commercial 5G (NSA)",
+   "outage_share": 0.07035776145254734,
+   "cov": 1.063417242407232,
+   "median_kbps": 38357.0,
+   "index": 5.0,
+   "recordings": 5,
+   "windows": 61,
+   "split": {
+    "train": [
+     "ireland_5g/Static/B_2019.12.16_13.40.04|a8c3e2a4ff2a7100",
+     "ireland_5g/Static/B_2019.12.16_13.40.04|bab9536171c5e51b",
+     "ireland_5g/Static/B_2019.12.16_13.40.04|d19a2a63b32c376a",
+     "ireland_5g/Static/B_2019.12.16_13.40.04|ecc7fd7fbf644ee6",
+     "ireland_5g/Static/B_2020.02.13_13.57.29|231c11b2ed2e2bde",
+     "ireland_5g/Static/B_2020.02.13_13.57.29|69bcd4bbf440bbf9",
+     "ireland_5g/Static/B_2020.02.13_13.57.29|741e27c5df606844"
+    ],
+    "val": [
+     "ireland_5g/Static/B_2020.01.16_10.43.34|255ef3535ac351c5",
+     "ireland_5g/Static/B_2020.01.16_10.43.34|38b4b17887bbf9ca",
+     "ireland_5g/Static/B_2020.01.16_10.43.34|6cd9a93510892386",
+     "ireland_5g/Static/B_2020.01.16_10.43.34|7eea19a07f558b61",
+     "ireland_5g/Static/B_2020.01.16_10.43.34|9590aedcbdfb192d",
+     "ireland_5g/Static/B_2020.01.16_10.43.34|d4e35ddf1785da8e",
+     "ireland_5g/Static/B_2020.01.16_10.43.34|e8c5f9d71a882e78"
+    ],
+    "test": [
+     "ireland_5g/Static/B_2020.02.14_13.21.26|89dfbca0d4449c30",
+     "ireland_5g/Static/B_2020.02.14_13.21.26|96800b43a25acfd9",
+     "ireland_5g/Static/B_2020.02.27_18.39.27|74f43b02c3c1eac0",
+     "ireland_5g/Static/B_2020.02.27_18.39.27|e6fa5a5f0932c3d8",
+     "ireland_5g/Static/B_2020.02.27_18.39.27|f1a1b94284c792aa"
+    ]
+   },
+   "windows_by_split": {
+    "train": 20,
+    "val": 12,
+    "test": 29
+   }
+  },
+  {
+   "key": "norway_3g:bus",
+   "level": "medium",
+   "description": "Oslo commuter bus, 3G HSDPA",
+   "outage_share": 0.046728187919463086,
+   "cov": 0.5963762605886289,
+   "median_kbps": 2011.6843156843156,
+   "index": 5.0,
+   "recordings": 17,
+   "windows": 43,
+   "split": {
+    "train": [
+     "norway_3g/bus/report.2010-09-29_0852CEST|8728a787dd982e0b",
+     "norway_3g/bus/report.2010-09-29_1622CEST|58e0a06aad20af7d",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-09-29_1628CEST|4afdcaaf45f3050c",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-09-29_1823CEST|925d6f92eeb77f7f",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-09-30_1058CEST|37a3a375d4c535bd",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-09-30_1113CEST|e387a64351da7a36",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-09-30_1114CEST|3a72a2d38d28ae24",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-09-30_1133CEST|a49385c78573458b",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2011-01-29_1125CET|9632dbfcbe41685d",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2011-01-29_1423CET|da7d8046657cbec7",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2011-01-30_1323CET|f77f68aa5972bdf3"
+    ],
+    "val": [
+     "norway_3g/bus/report.2010-09-28_1407CEST|a3c230ba40a3f1af",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2011-01-29_1827CET|9846f7704bad286b",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2011-01-31_1025CET|4a133a32ce28754b"
+    ],
+    "test": [
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-09-29_1827CEST|d262c0a48a0c043b",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-11-10_1424CET|3a3355b092a75f50",
+     "norway_3g_full/bus.ljansbakken-oslo/report.2010-11-10_1726CET|7d492b30dadc57a5"
+    ]
+   },
+   "windows_by_split": {
+    "train": 32,
+    "val": 6,
+    "test": 5
+   }
+  },
+  {
+   "key": "norway_3g:train",
+   "level": "hard",
+   "description": "regional train south of Oslo, 3G HSDPA",
+   "outage_share": 0.11131971286581999,
+   "cov": 0.6741790343975685,
+   "median_kbps": 1256.9346534653466,
+   "index": 7.0,
+   "recordings": 5,
+   "windows": 36,
+   "split": {
+    "train": [
+     "norway_3g/train/report.2011-02-14_0644CET|4bd7bab2d8998f4d",
+     "norway_3g_full/train.vestby-oslo/report.2011-02-11_1530CET|9467a0edfafefe45"
+    ],
+    "val": [
+     "norway_3g/train/report.2011-02-11_1618CET|871f18315c2ada81"
+    ],
+    "test": [
+     "norway_3g_full/train.vestby-oslo/report.2011-02-11_1729CET|5dc609b3bfdb07d0",
+     "norway_3g_full/train.vestby-oslo/report.2011-02-14_1728CET|af1a38b72e4432ad"
+    ]
+   },
+   "windows_by_split": {
+    "train": 17,
+    "val": 7,
+    "test": 12
+   }
+  },
+  {
+   "key": "ireland_5g:driving",
+   "level": "hard",
+   "description": "driving in Cork, commercial 5G (NSA)",
+   "outage_share": 0.08873033296743506,
+   "cov": 1.9449432377778175,
+   "median_kbps": 9214.0,
+   "index": 7.333333333333333,
+   "recordings": 16,
+   "windows": 82,
+   "split": {
+    "train": [
+     "ireland_5g/Driving/B_2019.12.14_10.16.30|99b729736c94ec00",
+     "ireland_5g/Driving/B_2019.12.14_10.16.30|aa77c890ccc3d938",
+     "ireland_5g/Driving/B_2019.12.14_10.16.30|ee41443d21f53142",
+     "ireland_5g/Driving/B_2019.12.14_10.16.30|fc07986d83691666",
+     "ireland_5g/Driving/B_2019.12.16_11.49.59|22daed9197e5fb5b",
+     "ireland_5g/Driving/B_2019.12.16_14.23.32|6513f54cefc1ae17",
+     "ireland_5g/Driving/B_2019.12.16_14.23.32|8533b0d3644c2c1f",
+     "ireland_5g/Driving/B_2019.12.16_14.23.32|9155a4df7a2599f1",
+     "ireland_5g/Driving/B_2019.12.16_14.23.32|c11dc56806b2f82b",
+     "ireland_5g/Driving/B_2019.12.17_07.32.39|23d13488cc9e7442",
+     "ireland_5g/Driving/B_2019.12.17_07.32.39|7b3ce2b0b2da0de3",
+     "ireland_5g/Driving/B_2019.12.17_07.32.39|7f14700bd69efbc0",
+     "ireland_5g/Driving/B_2019.12.17_07.32.39|b16c6137621d5ae0",
+     "ireland_5g/Driving/B_2019.12.17_07.32.39|dba7e695051dffec",
+     "ireland_5g/Driving/B_2019.12.17_07.32.39|eafb8e0659b555b5",
+     "ireland_5g/Driving/B_2020.01.16_07.26.43|15fc2736a99ee242",
+     "ireland_5g/Driving/B_2020.01.16_07.26.43|798d537c26b1c6d2",
+     "ireland_5g/Driving/B_2020.01.16_07.26.43|e3c5315236f4b6af",
+     "ireland_5g/Driving/B_2020.01.16_09.56.56|04c383a29dc134ec",
+     "ireland_5g/Driving/B_2020.01.16_09.56.56|352bae3c8e9cf3ed",
+     "ireland_5g/Driving/B_2020.01.16_09.56.56|b2b8b396b9aeeec3",
+     "ireland_5g/Driving/B_2020.01.16_09.56.56|e349e441056b7e37",
+     "ireland_5g/Driving/B_2020.01.16_09.56.56|e4a616b0eec46d4e",
+     "ireland_5g/Driving/B_2020.02.13_13.03.24|0ecb871f9afd0c8e",
+     "ireland_5g/Driving/B_2020.02.13_13.03.24|5cb31a8634ba43b1",
+     "ireland_5g/Driving/B_2020.02.13_13.03.24|8535f7aa759e908e",
+     "ireland_5g/Driving/B_2020.02.13_13.03.24|c73ca7ae3b40db69",
+     "ireland_5g/Driving/B_2020.02.14_12.58.17|3fd9d42250205627",
+     "ireland_5g/Driving/B_2020.02.14_12.58.17|70c3b3f5057e4cbc",
+     "ireland_5g/Driving/B_2020.02.14_12.58.17|9de50c5b7f94897e",
+     "ireland_5g/Driving/B_2020.02.27_17.30.15|876e05ca4ed076c4",
+     "ireland_5g/Driving/B_2020.02.27_17.30.15|9219f0b324c86296",
+     "ireland_5g/Driving/B_2020.02.27_17.30.15|e915e1e8eddf0d10",
+     "ireland_5g/Driving/B_2020.02.27_20.35.57|edd63715fae918b8",
+     "ireland_5g/Driving/B_2020.02.27_20.35.57|fa3faf9b9a77ee54"
+    ],
+    "val": [
+     "ireland_5g/Driving/B_2019.12.16_12.27.05|a6a0dab37c08cca9",
+     "ireland_5g/Driving/B_2019.12.16_12.27.05|b7e35f254e08b211",
+     "ireland_5g/Driving/B_2020.02.14_07.29.00|179efb003625ea38",
+     "ireland_5g/Driving/B_2020.02.14_07.29.00|67be06102f2b679d",
+     "ireland_5g/Driving/B_2020.02.14_07.29.00|fb457dc060ce65cd",
+     "ireland_5g/Driving/B_2020.02.14_09.38.22|41e1e5f37ef351af",
+     "ireland_5g/Driving/B_2020.02.14_09.38.22|555b569e292ffffe",
+     "ireland_5g/Driving/B_2020.02.14_09.38.22|cde5931fc865be85"
+    ],
+    "test": [
+     "ireland_5g/Driving/B_2019.12.16_07.22.43|4a3f03c2a0782e15",
+     "ireland_5g/Driving/B_2019.12.16_07.22.43|843a5c21bb6c43b0",
+     "ireland_5g/Driving/B_2019.12.16_07.22.43|8eb4844f2e325207",
+     "ireland_5g/Driving/B_2019.12.16_07.22.43|ab8955bc1846e3fe",
+     "ireland_5g/Driving/B_2019.12.16_07.22.43|cfc6dd60ddcd186d",
+     "ireland_5g/Driving/B_2019.12.16_07.22.43|e73317060361527c",
+     "ireland_5g/Driving/B_2020.01.16_12.10.03|311a42914daf0fd4",
+     "ireland_5g/Driving/B_2020.02.13_15.02.01|2b2ed5779e699486",
+     "ireland_5g/Driving/B_2020.02.13_15.02.01|405d744d0cfa70a9",
+     "ireland_5g/Driving/B_2020.02.13_15.02.01|5ac474c37eaa9300",
+     "ireland_5g/Driving/B_2020.02.13_15.02.01|7cc58b26afc41835",
+     "ireland_5g/Driving/B_2020.02.13_15.02.01|8ac65bb5c5711d87",
+     "ireland_5g/Driving/B_2020.02.13_15.02.01|d4d9ac814818bbe1",
+     "ireland_5g/Driving/B_2020.02.13_15.02.01|f6dca38b121f721f"
+    ]
+   },
+   "windows_by_split": {
+    "train": 45,
+    "val": 17,
+    "test": 20
+   }
+  },
+  {
+   "key": "norway_3g:ferry",
+   "level": "hard",
+   "description": "Oslofjord ferry, 3G HSDPA, open water far from masts",
+   "outage_share": 0.14674615716132738,
+   "cov": 0.699401741612757,
+   "median_kbps": 1527.1460526228739,
+   "index": 7.666666666666667,
+   "recordings": 16,
+   "windows": 50,
+   "split": {
+    "train": [
+     "norway_3g/ferry/report.2010-09-21_1001CEST|ceefd05958c9402e",
+     "norway_3g/ferry/report.2010-09-21_1622CEST|eaf5064da5f93c5c",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2010-09-28_1003CEST|76388e1b9070269d",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2010-09-29_0702CEST|f7fb4ec8ca1a6730",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-01-31_1830CET|6f126e419b54b3b1",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-02-01_0629CET|aedace2ace417d1e",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-02-01_0840CET|fa12f77d33ce0bb4",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-02-01_1000CET|6ea1266b5e8eb51c",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-02-01_1539CET|2d6683a8404d2230",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-02-01_1639CET|c440e5b02e50e156"
+    ],
+    "val": [
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2010-09-21_1735CEST|94b0528d6659040c",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2010-09-22_0702CEST|c0d6901636cebd87",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-02-01_0740CET|0ad7ffc0252ea40e"
+    ],
+    "test": [
+     "norway_3g/ferry/report.2010-09-20_1542CEST|a4cf1b412f6b63a0",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2010-09-23_1001CEST|146a5efe8b9e90b7",
+     "norway_3g_full/ferry.nesoddtangen-oslo/report.2011-01-29_1800CET|c69f0787716fa5de"
+    ]
+   },
+   "windows_by_split": {
+    "train": 29,
+    "val": 12,
+    "test": 9
+   }
+  },
+  {
+   "key": "norway_3g:metro",
+   "level": "hard",
+   "description": "Oslo metro, 3G HSDPA, tunnels and station handovers",
+   "outage_share": 0.34492295535361517,
+   "cov": 0.8018257366367617,
+   "median_kbps": 681.9354838709677,
+   "index": 9.333333333333334,
+   "recordings": 17,
+   "windows": 42,
+   "split": {
+    "train": [
+     "norway_3g/metro/report.2010-09-13_1046CEST|221757be96d1583c",
+     "norway_3g/metro/report.2010-09-14_1038CEST|8c44dc24d43fe779",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-09-14_1415CEST|ece7cf9574058363",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-09-14_2303CEST|d12a9c41a3c068a6",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-09-21_0742CEST|9944c752f9d1aca1",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-09-22_0857CEST|26265178fd9e4237",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-11-04_0957CET|489bd8b8631772c3",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-11-11_1012CET|ffcb953fd0ad2a92",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-11-16_1857CET|ae32aba2b84a6457",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2011-01-31_1935CET|595dfcdd37dfc85d",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2011-02-01_1800CET|7d7cb12c56bc5362"
+    ],
+    "val": [
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-09-27_0942CEST|20cb2a236dd6f894",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-10-18_0951CEST|039ad88793ef48f7",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2011-01-31_2356CET|662ce1ac2f826eeb"
+    ],
+    "test": [
+     "norway_3g/metro/report.2010-09-13_1003CEST|309eddc585b93f2c",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2010-10-22_1458CEST|f1ba7435c5e89209",
+     "norway_3g_full/metro.kalbakken-jernbanetorget/report.2011-02-02_1251CET|f85d7ce221f6b3e2"
+    ]
+   },
+   "windows_by_split": {
+    "train": 28,
+    "val": 8,
+    "test": 6
+   }
+  },
+  {
+   "key": "norway_3g:car",
+   "level": "hard",
+   "description": "car on Norwegian highways and roads, 3G HSDPA",
+   "outage_share": 0.43868297729900796,
+   "cov": 1.046941650113326,
+   "median_kbps": 563.2,
+   "index": 10.333333333333334,
+   "recordings": 7,
+   "windows": 64,
+   "split": {
+    "train": [
+     "norway_3g/car/report.2011-04-21_1135CEST|8b49a4933e1c7105",
+     "norway_3g_full/car.aarnes-elverum/report.2011-02-10_1611CET|eadbc29e6a962670",
+     "norway_3g_full/car.snaroya-smestad/report.2011-02-14_2032CET|8adf217a3fcbd8cd",
+     "norway_3g_full/car.snaroya-smestad/report.2011-02-14_2139CET|306cb7a81400d14e"
+    ],
+    "val": [
+     "norway_3g_full/car.snaroya-smestad/report.2011-02-14_2051CET|19534078cf3c5221"
+    ],
+    "test": [
+     "norway_3g_full/car.snaroya-smestad/report.2011-02-14_2108CET|439ef7d525ec9d04",
+     "norway_3g_full/car.snaroya-smestad/report.2011-02-14_2124CET|039261f3070aa7b9"
+    ]
+   },
+   "windows_by_split": {
+    "train": 61,
+    "val": 1,
+    "test": 2
+   }
+  }
+ ]
+}
