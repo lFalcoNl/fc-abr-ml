@@ -108,3 +108,42 @@ logged (recal_cov in rows.json).
 * By Ville's inequality, a forecaster calibrated in the conditional mean triggers this with
   probability at most delta. So the gate keeps v1's decisions unless the data show miscalibration.
 * Per-session trigger rate and mean PIT are logged.
+
+## v2_d4 (CI run 37510115091), spec real10_specs/v2_d4.json: recalibration gated by a test martingale
+
+Gate at delta = 0.05 (g05), 0.01 (g01); recal step 0.05 unless noted. Pooled validation QoE:
+
+| variant | as trained | x1.5 optimistic | x2 optimistic | x0.5 pessimistic |
+|---|---|---|---|---|
+| no recalibration (= v1) | 4.926 (8/10) | 4.726 (8/10) | 2.854 (4/10) | 2.823 (d2) |
+| gated, delta 0.05 | **4.926 (8/10)** | **4.972 (9/10)** | 4.555 (7/10) | 2.808 |
+| gated, delta 0.01 | 4.926 | | 4.342 | |
+| gated, delta 0.05, step 0.1 | 4.926 | | **4.577 (8/10)** | |
+
+**Trigger rates.**
+
+| condition | sessions that triggered | mean PIT |
+|---|---|---|
+| as trained | **0 of 73** | 0.462 |
+| x1.5 | 73 of 73 | 0.18 |
+| x2 | 73 of 73 | 0.09 |
+| x0.5 | 70 of 73 | 0.82 |
+
+**Reading.**
+* As trained, the gate never fires, so the controller is v1 exactly, on every window.
+* When the forecaster is wrong, the gate fires and the recalibrated controller recovers:
+  * x2: 4.56 vs 2.85;
+  * x1.5: 4.97 vs 4.73, which is above v1 as trained.
+* A pessimistic forecaster is detected but not repaired (2.81 vs 2.82). Low quantile levels move by
+  only eta * tau per segment.
+
+**One-client stream with the offsets carried across sessions.** The stall share is 0.83%, but stream
+QoE is 2.47 under x2. The offsets of the lowest levels are pushed far down and come back at eta * tau
+per segment. Offsets therefore restart with each session (recal_carry false, the default from now on);
+the risk levels are still carried.
+
+**Next (v2_d5): a real deployment shift instead of a scaled forecast.**
+* A forecaster trained only on the 3G train recordings, played on all validation windows (4G and 5G
+  are unseen network types).
+* One trained only on 4G and 5G, played on 3G.
+* Each is run with and without the gate.

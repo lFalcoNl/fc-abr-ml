@@ -80,6 +80,7 @@ class CellRiskConfig(RiskConfig):
     # recal_gate (Ville's inequality: a calibrated forecaster triggers it with probability <= recal_gate)
     recal_gate: float = 0.0
     recal_bet: float = 1.5
+    recal_carry: bool = False         # with carry_z: keep the offsets and the test across sessions too
 
 
 class CellRiskMPC(RiskControlledMPC):
@@ -104,9 +105,10 @@ class CellRiskMPC(RiskControlledMPC):
         self.cell_losses: dict[str, list[float]] = {c: [] for c in CELL_NAMES}
         self.cell_floor: dict[str, int] = {c: 0 for c in CELL_NAMES}
         self._cell_pending: str | None = None
-        if not (cfg.carry_z and hasattr(self, "theta")):
+        carry_recal = cfg.carry_z and cfg.recal_carry
+        if not (carry_recal and hasattr(self, "theta")):
             self.theta = np.zeros(len(TAUS))
-        if not (cfg.carry_z and hasattr(self, "log_e")):
+        if not (carry_recal and hasattr(self, "log_e")):
             self.log_e = np.zeros(2)            # the two one-sided betting martingales (PIT too high / too low)
             self.recal_on = cfg.recal_gate <= 0
         self._recal_pending: tuple[NDArray[Any], float, float, float] | None = None
