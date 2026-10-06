@@ -109,6 +109,28 @@ class RiskConfig:
     stall_tol_s: float = 0.0     # "chance": stall on the z curve still counted as feasible
     carry_z: bool = False        # keep z across sessions (one client's stream) instead of restarting at z0
     pred_scale: float = 1.0      # stress tests only: multiply the forecast capacity (a miscalibrated model)
+    # regime-conditional budgets: one level per causally detected network regime (REGIMES); the action
+    # uses the most cautious level among the regimes active at the decision, and each regime's level is
+    # updated only on its own segments, so the stall bound holds within every regime separately
+    regimes: bool = False
+
+
+# Regimes are read from what the player has observed before the decision, never from the future.
+REGIME_NAMES = ("low_level", "volatile", "after_stall", "low_buffer")
+
+
+def active_regimes(level_kbps: float, spread: float, buffer_s: float, recent_stall: bool) -> tuple[str, ...]:
+    """The regimes a decision belongs to (they may overlap; the global budget always applies)."""
+    out = []
+    if level_kbps < 1000.0:
+        out.append("low_level")
+    if spread > 0.5:
+        out.append("volatile")
+    if recent_stall:
+        out.append("after_stall")
+    if buffer_s < 6.0:
+        out.append("low_buffer")
+    return tuple(out)
 
 
 def _sequences(n_rungs: int, horizon: int, max_step: int) -> NDArray[Any]:
@@ -149,14 +171,17 @@ class RiskControlledMPC:
             self.z = self.cfg.z0
         self._seg_index = 0
         self._rtts: list[float] = []
-        self._pending: tuple[float, float, bool] | None = None   # (size, buffer before, playing)
+        self._pending: tuple[float, float, bool, tuple[str, ...]] | None = None
         self.losses: list[float] = []
+        self.regime_losses: dict[str, list[float]] = {g: [] for g in REGIME_NAMES}
+        if not (self.cfg.carry_z and hasattr(self, "zg")):
+            self.zg = {g: self.cfg.z0 for g in REGIME_NAMES}
 
     def _observe(self, state: State) -> None:
         """Score the previous segment (did it stall?) from causal observations, then update z."""
         if self._pending is None or not state.throughput_history_kbps:
             return
-        size, buf, playing = self._pending
+        size, buf, playing, active = self._pending
         self._pending = None
         if not playing:
             return
@@ -165,18 +190,24 @@ class RiskControlledMPC:
         wait = max(0.0, buf + seg - self._lad.buffer_cap_s) if REAL_TIME_PLAYBACK else 0.0
         loss = 1.0 if dl > (buf - wait) + 1e-6 else 0.0
         self.losses.append(loss)
+        for g in active:
+            self.regime_losses[g].append(loss)
         if self.cfg.online:
-            self.z = min(self._zmax, max(Z_MIN, self.z + self.cfg.eta * (self.cfg.alpha - loss)))
+            step = self.cfg.eta * (self.cfg.alpha - loss)
+            self.z = min(self._zmax, max(Z_MIN, self.z + step))
+            if self.cfg.regimes:
+                for g in active:
+                    self.zg[g] = min(self._zmax, max(Z_MIN, self.zg[g] + step))
 
-    def _table_at(self, table: NDArray[Any]) -> NDArray[Any]:
+    def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
         """Capacity row at fractional quantile index z (linear between neighbouring quantiles)."""
-        if self.z < 0:
+        if z < 0:
             # below the lowest forecast quantile the curve keeps shrinking geometrically, so the knob can
             # always reach a plan more cautious than any the forecaster alone would suggest
-            return np.asarray(table[0] + Z_SHRINK * self.z)
-        lo = int(math.floor(self.z))
+            return np.asarray(table[0] + Z_SHRINK * z)
+        lo = int(math.floor(z))
         hi = min(lo + 1, len(TAUS) - 1)
-        w = self.z - lo
+        w = z - lo
         return np.asarray((1 - w) * table[lo] + w * table[hi])
 
     def decide(self, state: State) -> int:
@@ -186,19 +217,26 @@ class RiskControlledMPC:
         hist = [x for x in state.throughput_history_kbps if x > 0]
         seg_index = self._seg_index
         self._seg_index += 1
+        active: tuple[str, ...] = ()
+        z_eff = self.z
         if not hist:
             rung = 0
         else:
             feats, lvl = causal_features(hist, self._rtts, self._pred.use_rtt)
+            recent = any(self.losses[-3:]) if self.losses else False
+            active = active_regimes(lvl, float(np.std(np.log(np.maximum(hist[-5:], 1.0) / lvl))),
+                                    state.buffer_s, bool(recent))
+            if self.cfg.regimes and active:
+                z_eff = min([self.z] + [self.zg[g] for g in active])
             table = self._pred(feats, hist, lvl) + math.log(self.cfg.pred_scale)
-            row = self._table_at(table)
+            row = self._table_at(table, z_eff)
             if self.cfg.mode == "chance":
                 rung = self._plan_chance(np.exp(table) * lvl, np.exp(row) * lvl, state, seg_index)
             else:
                 rung = self._plan(np.exp(row) * lvl, state, seg_index)
-        self.z_trace.append(self.z)
+        self.z_trace.append(z_eff)
         size = float(self._sizes[rung, seg_index % self._sizes.shape[1]])
-        self._pending = (size, state.buffer_s, state.playing)
+        self._pending = (size, state.buffer_s, state.playing, active)
         return rung
 
     def _plan(self, mean_rate: NDArray[Any], state: State, seg_index: int) -> int:
