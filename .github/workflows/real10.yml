@@ -1,0 +1,71 @@
+name: real10
+
+# The real-scenario study (abr_v2/REAL_STUDY_PROMPT.md). The public datasets cannot be fetched from the
+# development sandbox, so every real-data stage runs here. A stage is requested by committing
+# abr_v2/real10_jobs/job.json ({"stage": "scenarios" | "dev" | "test", "arg": "<path>"}); the run commits
+# its outputs under abr_v2/evidence/real10/ back to the branch, with this run's URL in the message.
+
+on:
+  push:
+    paths:
+      - 'abr_v2/real10_jobs/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: real10-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: abr_v2
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install (pinned deps, ITU-T P.1203 reference model)
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pip install "itu-p1203 @ git+https://github.com/itu-p1203/itu-p1203.git" "numpy<2"
+      - name: Cache real-trace datasets
+        uses: actions/cache@v4
+        with:
+          path: |
+            datasets/real_traces/mobile_3g_fade
+            datasets/real_traces/mobile_4g_lte
+            datasets/real_traces/norway_hsdpa_full
+            datasets/real_traces/ireland_5g/5G-production-dataset.zip
+          key: real-traces-all-${{ hashFiles('datasets/real_traces/MANIFEST.sha256') }}
+      - name: Fetch and verify every real-trace dataset
+        run: |
+          bash ../datasets/real_traces/fetch_core.sh
+          bash ../datasets/real_traces/fetch_expansion.sh
+      - name: Run the requested stage
+        run: |
+          set -o pipefail
+          STAGE=$(python -c "import json;print(json.load(open('real10_jobs/job.json'))['stage'])")
+          ARG=$(python -c "import json;print(json.load(open('real10_jobs/job.json')).get('arg',''))")
+          echo "stage=$STAGE arg=$ARG"
+          OMP_NUM_THREADS=1 PYTHONPATH=src python scripts_real10.py $STAGE $ARG 2>&1 | grep -v "O21 has no scores" | tee real10_stage.log
+          echo "STAGE=$STAGE" >> $GITHUB_ENV
+      - name: Commit the outputs to the branch
+        run: |
+          git config user.name "real10-ci"
+          git config user.email "real10-ci@users.noreply.github.com"
+          git add evidence/real10
+          git commit -m "CI real10 ${STAGE}: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" || exit 0
+          for i in 1 2 3 4; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep $((i*5)); done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real10-${{ github.run_id }}
+          path: |
+            abr_v2/evidence/real10
+            abr_v2/real10_stage.log

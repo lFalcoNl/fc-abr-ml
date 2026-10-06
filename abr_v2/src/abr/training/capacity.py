@@ -46,7 +46,8 @@ def pinball(pred: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
 
 
 def train_capacity(x: NDArray[Any], fut: NDArray[Any], epochs: int = 12, seed: int = 0, block: int = 2000,
-                   val_frac: float = 0.1, log: Any = print) -> tuple[QuantileCapacityNet, dict[str, Any]]:
+                   val_frac: float = 0.1, log: Any = print,
+                   hidden: int = 128) -> tuple[QuantileCapacityNet, dict[str, Any]]:
     """Fit the forecaster; returns the net at its best validation loss and a summary."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -57,7 +58,7 @@ def train_capacity(x: NDArray[Any], fut: NDArray[Any], epochs: int = 12, seed: i
     is_val = np.isin(blocks, vb)
     xt, yt = torch.as_tensor(x[~is_val]), torch.as_tensor(y[~is_val])
     xv, yv = torch.as_tensor(x[is_val]), torch.as_tensor(y[is_val])
-    net = QuantileCapacityNet(x.shape[1], mu=x[~is_val].mean(0), sd=x[~is_val].std(0) + 1e-3)
+    net = QuantileCapacityNet(x.shape[1], hidden=hidden, mu=x[~is_val].mean(0), sd=x[~is_val].std(0) + 1e-3)
     opt = torch.optim.Adam(net.parameters(), lr=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
     best, best_state, hist = float("inf"), None, []
