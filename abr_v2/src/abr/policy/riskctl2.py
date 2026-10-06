@@ -46,7 +46,7 @@ from numpy.typing import NDArray
 from abr.config import LadderConfig
 from abr.policy.base import State
 from abr.policy.lookahead import causal_features
-from abr.policy.riskctl import TAUS, Z_MIN, Z_SHRINK, CapacityPredictor, RiskConfig, RiskControlledMPC
+from abr.policy.riskctl import CUM_GRID_S, TAUS, Z_MIN, Z_SHRINK, CapacityPredictor, RiskConfig, RiskControlledMPC
 
 CELL_NAMES = ("after_stall", "low_buffer", "volatile", "low_level", "calm")
 Z_TOP = float(len(TAUS) - 1)      # the top forecast quantile (tau 0.9); levels above extrapolate upward
@@ -72,6 +72,9 @@ class CellRiskConfig(RiskConfig):
     z0_cells: tuple[float, ...] = (14.0, 14.0, 14.0, 14.0, 14.0)   # in CELL_NAMES order
     z_max: float = Z_TOP              # highest level any cell may reach (online clip and start)
     cells: bool = True                # False: one level for every cell (v1 behaviour with z0 = max z0_cells)
+    # online recalibration of the forecast (0: off): one additive log offset per forecast quantile level,
+    # updated by quantile tracking on the realised throughput of every downloaded segment
+    recal_eta: float = 0.0
 
 
 class CellRiskMPC(RiskControlledMPC):
@@ -96,9 +99,36 @@ class CellRiskMPC(RiskControlledMPC):
         self.cell_losses: dict[str, list[float]] = {c: [] for c in CELL_NAMES}
         self.cell_floor: dict[str, int] = {c: 0 for c in CELL_NAMES}
         self._cell_pending: str | None = None
+        if not (cfg.carry_z and hasattr(self, "theta")):
+            self.theta = np.zeros(len(TAUS))
+        self._recal_pending: tuple[NDArray[Any], float, float] | None = None
+        self.recal_hits: list[NDArray[Any]] = []
+
+    def _recal_update(self, state: State) -> None:
+        """Quantile tracking of every forecast level on the segment just downloaded.
+
+        The realised outcome is y = log(throughput of that segment / link level at the decision); the forecast
+        of it is each quantile row of the (offset) table at the horizon equal to the realised download time.
+        theta_i <- theta_i - eta (1{y <= q_i} - tau_i), the update of Gibbs and Candes (2021) per level, whose
+        long-run miscoverage at each level is at most (max |theta_i| + eta) / (eta T) for any sequence.
+        """
+        pend = self._recal_pending
+        self._recal_pending = None
+        if pend is None or not state.throughput_history_kbps:
+            return
+        table, lvl, size = pend
+        tp = max(float(state.throughput_history_kbps[-1]), 1e-9)
+        d = min(max(size / tp, float(CUM_GRID_S[0])), float(CUM_GRID_S[-1]))
+        q = np.asarray([np.interp(d, CUM_GRID_S, row) for row in table])
+        hit = (math.log(tp / lvl) <= q).astype(np.float64)
+        self.recal_hits.append(hit)
+        self.theta = self.theta - self.cfg.recal_eta * (hit - TAUS)      # type: ignore[attr-defined]
 
     def _observe(self, state: State) -> None:
         """v1's scoring of the previous segment and global update, then the update of that segment's cell."""
+        cfg: CellRiskConfig = self.cfg     # type: ignore[assignment]
+        if cfg.recal_eta > 0:
+            self._recal_update(state)
         cell = self._cell_pending
         n_before = len(self.losses)
         super()._observe(state)
@@ -138,6 +168,8 @@ class CellRiskMPC(RiskControlledMPC):
             if cfg.cells:
                 z_eff = min(self.z, self.zc[cell])
             table = self._pred(feats, hist, lvl) + math.log(cfg.pred_scale)
+            if cfg.recal_eta > 0:
+                table = np.sort(table + self.theta[:, None], axis=0)
             row = self._table_at(table, z_eff)
             if cfg.mode == "chance":
                 rung = self._plan_chance(np.exp(table) * lvl, np.exp(row) * lvl, state, seg_index)
@@ -147,6 +179,8 @@ class CellRiskMPC(RiskControlledMPC):
         size = float(self._sizes[rung, seg_index % self._sizes.shape[1]])
         self._pending = (size, state.buffer_s, state.playing, ())
         self._cell_pending = cell if cfg.cells else None
+        if cfg.recal_eta > 0 and hist:
+            self._recal_pending = (table, lvl, size)
         return rung
 
 
