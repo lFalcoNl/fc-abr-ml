@@ -412,6 +412,63 @@ def _leveled(rows: list[dict[str, Any]], level: dict[str, str]) -> list[dict[str
     return [{**r, "level": level[r["group"]]} for r in rows]
 
 
+def gate_table(rows: list[dict[str, Any]], tags: list[str]) -> tuple[str, dict[str, Any]]:
+    """Each variant tested alone against the 7 competitors (paired t-test, BH over its own tests)."""
+    gate: dict[str, Any] = {}
+    scopes: list[str] = []
+    for tag in tags:
+        _, gnum = report(rows, tag, [], f"gate {tag}")
+        by: dict[str, list[str]] = {}
+        for t in gnum["tests"]:
+            by.setdefault(t["scope"], []).append(t["verdict"])
+        scopes = list(by)
+        gate[tag] = {"pooled_qoe": gnum["qoe"][tag]["pooled"], "wins": len(gnum["wins"][tag]),
+                     "n_scen": len(gnum["scenario_qoe"][tag]),
+                     "better_than_all": {sc: all(v == "BETTER" for v in vs) for sc, vs in by.items()},
+                     "tests": gnum["tests"], "tails": gnum["tails"][tag]}
+    lines = ["## Each variant alone against the 7 competitors (paired t-test, BH over its own tests)\n",
+             "| variant | pooled QoE | CVaR10 | scenarios above the best competitor | "
+             + " | ".join(f"better than all 7: {sc}" for sc in scopes) + " |",
+             "|---|---|---|---|" + "---|" * len(scopes)]
+    for k, g in gate.items():
+        lines.append(f"| {k} | {g['pooled_qoe']:.3f} | {g['tails']['cvar10']:.3f} | {g['wins']}/{g['n_scen']} | "
+                     + " | ".join("YES" if g["better_than_all"][sc] else "no" for sc in scopes) + " |")
+    return "\n".join(lines), gate
+
+
+def pair_tests(rows: list[dict[str, Any]], pairs: list[list[str]]) -> tuple[str, list[dict[str, Any]]]:
+    """Pre-registered paired comparisons a minus b (pooled; t-test with BH over the list, Wilcoxon, CI)."""
+    out = []
+    for a, b in pairs:
+        d = _vals(rows, a, "qoe") - _vals(rows, b, "qoe")
+        lo, hi = V1.bootstrap_ci(d)
+        out.append({"a": a, "b": b, "diff": float(d.mean()), "ci": [lo, hi], "won": int((d > 0).sum()),
+                    "n": len(d), "p": float(stats.ttest_1samp(d, 0.0).pvalue) if np.any(d != 0) else 1.0,
+                    "pw": _wilcoxon(d)})
+    for t, pa in zip(out, bh(np.asarray([t["p"] for t in out])), strict=True):
+        t["p_adj"] = float(pa)
+        t["verdict"] = "BETTER" if t["diff"] > 0 and pa < 0.05 else "WORSE" if t["diff"] < 0 and pa < 0.05 else "tie"
+    lines = ["## Pre-registered paired comparisons (pooled; t-test with BH over this table)\n",
+             "| a | b | a minus b | 95% CI | sessions a > b | p_adj (t) | p (Wilcoxon) | verdict |",
+             "|---|---|---|---|---|---|---|---|"]
+    for t in out:
+        lines.append(f"| {t['a']} | {t['b']} | {t['diff']:+.3f} | [{t['ci'][0]:+.3f}, {t['ci'][1]:+.3f}] | "
+                     f"{t['won']}/{t['n']} | {t['p_adj']:.2g} | {t['pw']:.2g} | {t['verdict']} |")
+    return "\n".join(lines), out
+
+
+def recal_summary(rows: list[dict[str, Any]], names: list[str]) -> str:
+    """How often the recalibration gate fired, and the mean PIT, per controller."""
+    lines = ["## Recalibration gate: sessions where it fired, mean PIT of the raw forecast\n",
+             "| controller | sessions fired | mean PIT |", "|---|---|---|"]
+    for n in names:
+        t = [r["m"][n]["recal_triggered"] for r in rows if "recal_triggered" in r["m"][n]]
+        p = [r["m"][n]["recal_pit_mean"] for r in rows if "recal_pit_mean" in r["m"][n]]
+        if t:
+            lines.append(f"| {n} | {int(sum(t))}/{len(t)} | {np.mean(p):.3f} |")
+    return "\n".join(lines)
+
+
 # --------------------------------------------------------------------------------------- pool
 
 def external_pool() -> tuple[list[dict[str, Any]], dict[str, list[Trace]]]:
@@ -653,23 +710,9 @@ def cmd_dev(spec_path: str) -> None:
     for tag in spec.get("stream_check", []):
         log["streams"][tag], stxt = stream_check(specs[tag], {"all scenarios, one client": val})
         txt += f"\n\n## Stall budget, one client's validation stream: {tag}\n\n" + stxt
-    gate: dict[str, Any] = {}
-    for tag in spec.get("gate", []):           # the significance gate, each variant tested on its own
-        _, gnum = report(_leveled(rows, level), tag, [], f"gate {tag}")
-        by: dict[str, list[str]] = {}
-        for t in gnum["tests"]:
-            by.setdefault(t["scope"], []).append(t["verdict"])
-        gate[tag] = {"pooled_qoe": gnum["qoe"][tag]["pooled"],
-                     "better_than_all": {sc: all(v == "BETTER" for v in vs) for sc, vs in by.items()},
-                     "wins": len(gnum["wins"][tag])}
-    if gate:
-        txt += ("\n\n## Significance gate (each variant alone; paired t-test, BH over its 28 tests)\n\n"
-                "| variant | pooled QoE | scenarios won | better than all 7: pooled | easy | medium | hard |\n"
-                "|---|---|---|---|---|---|---|\n" + "\n".join(
-                    f"| {k} | {g['pooled_qoe']:.3f} | {g['wins']}/10 | " + " | ".join(
-                        "YES" if g["better_than_all"].get(sc) else "no" for sc in ("pooled", "easy", "medium", "hard"))
-                    + " |" for k, g in gate.items()))
-        log["gate"] = gate
+    if spec.get("gate"):
+        gtxt, log["gate"] = gate_table(_leveled(rows, level), spec["gate"])
+        txt += "\n\n" + gtxt
     out = OUT / "dev" / spec["name"]
     out.mkdir(parents=True, exist_ok=True)
     (out / "rows.json").write_text(json.dumps({"rows": rows, "specs": specs, "log": log, "numbers": num}, indent=0))
@@ -704,6 +747,21 @@ def cmd_test(lock_path: str) -> None:
     level = {s["key"]: s["level"] for s in scen}
     txt_v, num_v = report(_leveled(v1_rows, level), ml, others,
                           "v2 TEST, secondary: the v1 test windows (already seen in the v1 report)")
+    extra_e, extra_v = "", ""
+    nums: dict[str, Any] = {}
+    for key, rws, lvl in (("external", ext_rows, ext_level), ("v1test", v1_rows, level)):
+        lr = _leveled(rws, lvl)
+        t1, g = gate_table(lr, lock.get("seed_tests", [ml]))
+        t2, pt = pair_tests(lr, lock.get("pairs", []))
+        t3 = recal_summary(lr, [ml, *others])
+        nums[key] = {"gate": g, "pairs": pt}
+        block = "\n\n" + t1 + ("\n\n" + t2 if pt else "") + "\n\n" + t3
+        if key == "external":
+            extra_e = block
+        else:
+            extra_v = block
+    txt_e += extra_e
+    txt_v += extra_v
     streams = {"external, one client": [w for _, w in ext_suite], "v1 test, one client": [w for _, w in v1_suite]}
     sres: dict[str, Any] = {}
     txt_s = ""
@@ -712,7 +770,8 @@ def cmd_test(lock_path: str) -> None:
         txt_s += f"\n\n## Stall budget per client stream and per cell: {name}\n\n" + st
     res.parent.mkdir(parents=True, exist_ok=True)
     res.write_text(json.dumps({"lock": lock, "external_rows": ext_rows, "v1test_rows": v1_rows, "streams": sres,
-                               "numbers": {"external": num_e, "v1test": num_v}, "seconds": time.time() - t0},
+                               "numbers": {"external": num_e, "v1test": num_v}, "tests": nums,
+                               "seconds": time.time() - t0},
                               indent=0))
     (OUT / "test" / "report.md").write_text(txt_e + "\n\n" + txt_v.replace("# v2 TEST", "## v2 TEST", 1) + txt_s + "\n")
     print(txt_e + "\n\n" + txt_v + txt_s, flush=True)
