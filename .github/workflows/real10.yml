@@ -50,6 +50,7 @@ jobs:
         run: |
           bash ../datasets/real_traces/fetch_core.sh
           bash ../datasets/real_traces/fetch_expansion.sh
+          bash ../datasets/real_traces/fetch_fresh.sh
       - name: Run the requested stage(s)
         run: |
           set -o pipefail
