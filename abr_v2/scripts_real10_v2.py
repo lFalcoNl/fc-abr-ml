@@ -99,6 +99,9 @@ def _score_ep(i: int) -> dict[str, Any]:
         row["m"][name] = session_metrics(s, tr, extended=True)
         if hasattr(pol, "losses"):
             row["m"][name]["stall_share_played"] = float(np.mean(pol.losses)) if pol.losses else 0.0
+        if getattr(pol, "recal_hits", None):
+            cov = np.mean(pol.recal_hits, axis=0)
+            row["m"][name]["recal_cov"] = [float(x) for x in cov]          # realised coverage per level
     return row
 
 

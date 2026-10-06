@@ -43,3 +43,36 @@ three conditions:
 * as trained;
 * 2x optimistic;
 * 0.5x pessimistic.
+
+## v2_d2 (CI run 37505186425), spec real10_specs/v2_d2.json: online recalibration, first version
+
+All variants use the v1 forecaster and levels (z0 = 14). They differ in recal_eta (per-level
+quantile-tracking step) and in a deliberate miscalibration of the forecast (x2: 2x optimistic; x05: 2x
+pessimistic). Pooled validation QoE (73 windows):
+
+| variant | as trained | x2 optimistic | x0.5 pessimistic |
+|---|---|---|---|
+| no recalibration | **4.926** (8/10) | 2.854 (4/10) | 2.823 |
+| recal 0.02 | 4.797 (8/10) | 4.329 (8/10) | |
+| recal 0.05 | 4.632 (8/10) | **4.818 (9/10)** | 2.706 |
+| recal 0.10 | 4.254 (6/10) | 4.787 (9/10) | |
+| classical forecast, recal 0 / 0.05 | 3.845 / 3.837 | | |
+
+One-client stream with the offsets carried across sessions: recal 0.05 has stream QoE 2.54 against
+4.93 without it.
+
+**Reading.**
+* Recalibration repairs an over-optimistic forecaster almost completely: 2.85 to 4.82, with 9/10
+  scenarios above the best competitor.
+* On the forecaster as trained it COSTS QoE, and most of the loss is on 5G (ireland static
+  13.30 vs 13.87, driving 5.70 vs 6.48).
+* Cause, found in the code: the forecaster was trained on link CAPACITY (trace bandwidth / level),
+  while the recalibration compared it with measured GOODPUT, size / (RTT + transfer). Goodput sits
+  below capacity, most on fast links where the RTT is a large part of a short download. So the
+  tracker learned a spurious pessimistic offset, and carried across sessions it accumulated.
+* It also cannot help a pessimistic forecaster quickly (x0.5: 2.71 vs 2.82). Low levels rise by only
+  eta * tau per segment.
+
+**Fix for v2_d3.** The realised outcome is the capacity seen by the transfer, size / (download time
+minus RTT), the quantity the forecaster was trained on. Per-session realised coverage per level is now
+logged (recal_cov in rows.json).
