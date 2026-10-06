@@ -1,0 +1,239 @@
+{
+ "name": "v2_d8",
+ "note": "the d7 winner (on-policy data, hidden 256, 24 epochs) over seeds 1-4, and a larger net (hidden 512, 40 epochs)",
+ "primary": "onpbig_ref",
+ "variants": [
+  {
+   "tag": "onpbig_ref",
+   "net": "evidence/real10/models/onpbig_s0.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "onpbig1",
+   "train": {
+    "seed": 1,
+    "epochs": 24,
+    "hidden": 256,
+    "onpolicy": "evidence/real10/models/rc_s0.pt"
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "onpbig2",
+   "train": {
+    "seed": 2,
+    "epochs": 24,
+    "hidden": 256,
+    "onpolicy": "evidence/real10/models/rc_s0.pt"
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "onpbig3",
+   "train": {
+    "seed": 3,
+    "epochs": 24,
+    "hidden": 256,
+    "onpolicy": "evidence/real10/models/rc_s0.pt"
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "onpbig4",
+   "train": {
+    "seed": 4,
+    "epochs": 24,
+    "hidden": 256,
+    "onpolicy": "evidence/real10/models/rc_s0.pt"
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "huge",
+   "train": {
+    "seed": 0,
+    "epochs": 40,
+    "hidden": 512,
+    "onpolicy": "evidence/real10/models/rc_s0.pt"
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "x2_onpbig",
+   "same_as": "onpbig_ref",
+   "cfg": {
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x2_onpbig_r00",
+   "same_as": "onpbig_ref",
+   "cfg": {
+    "pred_scale": 2.0,
+    "recal_eta": 0.0,
+    "recal_gate": 0.0
+   }
+  }
+ ],
+ "gate": [
+  "onpbig_ref",
+  "onpbig1",
+  "onpbig2",
+  "onpbig3",
+  "onpbig4",
+  "huge"
+ ],
+ "stream_check": [
+  "onpbig_ref"
+ ]
+}
