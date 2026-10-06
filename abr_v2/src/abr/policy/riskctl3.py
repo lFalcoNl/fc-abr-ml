@@ -52,6 +52,17 @@ class PlanConfig(CellRiskConfig):
     # weight of a stall h segments into the plan is mu * stall_gamma**h: later segments of an open-loop
     # plan will be re-planned once the link is observed, so their risk is discounted (1 = v1/v2)
     stall_gamma: float = 1.0
+    # closed-loop stochastic dynamic programming over the horizon instead of open-loop sequences: at every
+    # step the link rate is one of the 15 forecast quantile scenarios OF THAT STEP, drawn independently
+    # across steps (the assumption of Fugu's stochastic MPC), and the controller re-chooses its rung after
+    # seeing it. Solved by backward induction on a buffer grid.
+    dp: bool = False
+    dp_grid_s: float = 0.25
+
+
+def _interp_cols(x: NDArray[Any], grid: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
+    """np.interp applied elementwise to an array of any shape."""
+    return np.asarray(np.interp(x.ravel(), grid, y)).reshape(x.shape)
 
 
 class PlanCellRiskMPC(CellRiskMPC):
@@ -61,8 +72,66 @@ class PlanCellRiskMPC(CellRiskMPC):
                  name: str = "rcabr_v3") -> None:
         super().__init__(predictor, ladder, cfg or PlanConfig(), name=name)
 
+    def _step_rates(self, rates: NDArray[Any]) -> NDArray[Any]:
+        """Per-step rate scenarios (scenarios, horizon) from the forecast of the MEAN rate over 1..32 s."""
+        seg = self._lad.segment_duration_s
+        ts = seg * np.arange(self.cfg.horizon + 1)
+        cum = np.asarray([ts * np.interp(np.maximum(ts, CUM_GRID_S[0]), CUM_GRID_S, r) for r in rates])
+        step = np.diff(cum, axis=1) / seg
+        return np.maximum(step, 0.05 * np.maximum(rates[:, :1], 1.0))
+
+    def _plan_dp(self, rates: NDArray[Any], state: State, seg_index: int) -> NDArray[Any]:
+        """Closed-loop value of every first rung at the current state (backward induction)."""
+        cfg, lad = self.cfg, self._lad
+        w = np.diff(np.concatenate([[0.0], (TAUS[1:] + TAUS[:-1]) / 2, [1.0]]))
+        sw_w = float(getattr(cfg, "sw_w", 1.0))
+        seg, cap = lad.segment_duration_s, lad.buffer_cap_s
+        rtt = state.rtt_ms / 1000.0
+        step = self._step_rates(rates)                                   # (S, H) kbit/s
+        grid = np.arange(0.0, cap + 1e-9, float(getattr(cfg, "dp_grid_s", 0.25)))
+        q = self._q
+        n_r = len(q)
+        sw = np.abs(q[None, :] - q[:, None])                             # (last, next)
+        allowed = np.abs(np.arange(n_r)[None, :] - np.arange(n_r)[:, None]) <= cfg.max_step
+
+        def stage(buf: NDArray[Any], h: int, nxt: NDArray[Any] | None) -> NDArray[Any]:
+            """Expected value of taking each rung at buffer levels buf in step h: (len(buf), rungs)."""
+            sizes = self._sizes[:, (seg_index + h) % self._sizes.shape[1]]
+            wait = np.maximum(0.0, buf + seg - cap) if REAL_TIME_PLAYBACK else np.zeros_like(buf)
+            b0 = buf - wait
+            out = np.zeros((len(buf), n_r))
+            for r in range(n_r):
+                dl = rtt + sizes[r] / step[:, h][:, None]                  # (S, 1)
+                stall = np.maximum(0.0, dl - b0[None, :])                  # (S, B)
+                b1 = np.minimum(cap, np.maximum(0.0, b0[None, :] - dl) + seg)
+                v = q[r] - cfg.mu * stall
+                if nxt is not None:
+                    v = v + _interp_cols(b1, grid, nxt[:, r])
+                else:
+                    v = v + cfg.terminal_w * b1
+                out[:, r] = (w[:, None] * v).sum(axis=0)
+            return out
+
+        nxt: NDArray[Any] | None = None                                  # value V_{h+1}(grid, last rung)
+        for h in range(cfg.horizon - 1, 0, -1):
+            qv = stage(grid, h, nxt)                                     # (B, next)
+            cand = qv[:, None, :] - sw_w * sw[None, :, :]                # (B, last, next)
+            cand = np.where(allowed[None, :, :], cand, -np.inf)
+            nxt = cand.max(axis=2)                                       # (B, last)
+        root = stage(np.asarray([state.buffer_s]), 0, nxt)[0]
+        first_sw = sw[state.last_rung] if (seg_index > 0) else np.zeros(n_r)
+        return np.asarray(root - sw_w * first_sw)
+
     def _plan_chance(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
-        """v1's chance-constrained plan, or its two-stage version with scenario-wise recourse."""
+        """v1's chance-constrained plan, its closed-loop DP version, or the scenario-tree version."""
+        if getattr(self.cfg, "dp", False) and state.playing:
+            value = self._plan_dp(rates, state, seg_index)
+            _, stall = self._rollout(safe_rate, state, seg_index)
+            excess = np.maximum(0.0, stall - self.cfg.stall_tol_s)
+            ok = excess <= excess.min() + 1e-9
+            member = self._seqs[:, 0][None, :] == np.arange(self._lad.n_rungs)[:, None]
+            admissible = (member & ok[None, :]).any(axis=1)
+            return int(np.argmax(np.where(admissible, value, -np.inf)))
         if not getattr(self.cfg, "recourse", False):
             return super()._plan_chance(rates, safe_rate, state, seg_index)
         w = np.diff(np.concatenate([[0.0], (TAUS[1:] + TAUS[:-1]) / 2, [1.0]]))
