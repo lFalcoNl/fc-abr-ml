@@ -91,3 +91,38 @@ def test_cell_and_global_bounds_hold_on_a_stream() -> None:
         ls = cells[k]
         if ls:
             assert np.mean(ls) <= rc.alpha + (z0c - Z_MIN) / (1.0 * len(ls)) + floor[k] / len(ls) + 1e-9, k
+
+
+def test_online_recalibration_corrects_an_over_optimistic_forecast() -> None:
+    """A forecaster 3x too optimistic: the offsets go negative and coverage obeys the tracking bound.
+
+    Each level's long-run coverage error is at most (max |theta| + eta) / (eta T).
+    """
+    from abr.eval.simulator import SimConfig, simulate
+    from abr.hard_suite import DEV_SEEDS, hard_suite
+
+    c = Config()
+    eta = 0.05
+    pol = CellRiskMPC(_Spread(3.0), c.ladder, CellRiskConfig(mode="chance", recal_eta=eta, carry_z=True))
+    hits = []
+    for _, tr in list(hard_suite(DEV_SEEDS[:1]))[:2]:
+        simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
+        hits += pol.recal_hits
+    h = np.asarray(hits)
+    assert len(h) > 50
+    assert pol.theta[7] < -0.3                      # the median offset moved toward the truth
+    slack = (np.abs(pol.theta).max() + eta) / (eta * len(h))
+    assert np.all(np.abs(h.mean(axis=0) - TAUS) <= slack + 1e-9)
+
+
+def test_recalibration_off_changes_nothing() -> None:
+    from abr.eval.simulator import SimConfig, simulate
+    from abr.hard_suite import DEV_SEEDS, hard_suite
+
+    c = Config()
+    tr = list(hard_suite(DEV_SEEDS[:1]))[0][1]
+    a = simulate(CellRiskMPC(_Spread(1.2), c.ladder, CellRiskConfig(mode="chance")), tr, c.ladder,
+                 SimConfig(policy=c.policy))
+    b = simulate(CellRiskMPC(_Spread(1.2), c.ladder, CellRiskConfig(mode="chance", recal_eta=0.0)), tr, c.ladder,
+                 SimConfig(policy=c.policy))
+    assert a.rungs == b.rungs
