@@ -2,7 +2,8 @@ name: real10
 
 # The real-scenario study (abr_v2/REAL_STUDY_PROMPT.md). The public datasets cannot be fetched from the
 # development sandbox, so every real-data stage runs here. A stage is requested by committing
-# abr_v2/real10_jobs/job.json ({"stage": "scenarios" | "dev" | "test", "arg": "<path>"}); the run commits
+# abr_v2/real10_jobs/job.json ({"stage": ..., "arg": "<path>", "script": "scripts_real10.py" or
+# "scripts_real10_v2.py"}, or {"stages": [...]} to run several in order); the run commits
 # its outputs under abr_v2/evidence/real10/ back to the branch, with this run's URL in the message.
 
 on:
@@ -49,14 +50,23 @@ jobs:
         run: |
           bash ../datasets/real_traces/fetch_core.sh
           bash ../datasets/real_traces/fetch_expansion.sh
-      - name: Run the requested stage
+      - name: Run the requested stage(s)
         run: |
           set -o pipefail
-          STAGE=$(python -c "import json;print(json.load(open('real10_jobs/job.json'))['stage'])")
-          ARG=$(python -c "import json;print(json.load(open('real10_jobs/job.json')).get('arg',''))")
-          echo "stage=$STAGE arg=$ARG"
-          OMP_NUM_THREADS=1 PYTHONPATH=src python scripts_real10.py $STAGE $ARG 2>&1 | grep -v "O21 has no scores" | tee real10_stage.log
-          echo "STAGE=$STAGE" >> $GITHUB_ENV
+          # job.json is {"stage", "arg", "script"?} or {"stages": [{"stage", "arg", "script"?}, ...]}
+          python - > real10_steps.txt <<'PY'
+          import json
+          j = json.load(open('real10_jobs/job.json'))
+          for s in j.get('stages', [j]):
+              print(s.get('script', 'scripts_real10.py'), s['stage'], s.get('arg', ''))
+          PY
+          cat real10_steps.txt
+          : > real10_stage.log
+          while read -r SCRIPT STAGE ARG; do
+            echo "=== $SCRIPT $STAGE $ARG" | tee -a real10_stage.log
+            OMP_NUM_THREADS=1 PYTHONPATH=src python $SCRIPT $STAGE $ARG < /dev/null 2>&1 | grep -v "O21 has no scores" | tee -a real10_stage.log
+          done < real10_steps.txt
+          echo "STAGE=$(tr '\n' ' ' < real10_steps.txt | cut -c1-200)" >> $GITHUB_ENV
       - name: Commit the outputs to the branch
         run: |
           git config user.name "real10-ci"

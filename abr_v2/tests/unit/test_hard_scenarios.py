@@ -8,7 +8,7 @@ import pytest
 
 from abr.config import Config, LadderConfig
 from abr.data.traces import Trace, TraceSample
-from abr.eval.extra_metrics import p1203_input, session_metrics
+from abr.eval.extra_metrics import benchmark_metrics, p1203_input, session_metrics, tail_stats
 from abr.eval.metrics import Session, faithful_qoe
 from abr.eval.simulator import _download_time_s
 from abr.hard_suite import CONFIRM_SEEDS, DEV_SEEDS, HARD_TYPES, hard_suite
@@ -76,3 +76,26 @@ def test_batched_features_match_the_scalar_features() -> None:
         f, _ = causal_features(h, [60.0, 150.0], True)
         fb = features_batch(np.asarray([[np.nan] * (8 - n) + h]), np.asarray([150.0]), np.asarray([60.0]))
         assert np.allclose(f, fb[0])
+
+
+def test_benchmark_metrics_decompose_the_qoe_and_count_oscillations() -> None:
+    s = _session([3, 4, 3, 3, 5, 0], [0.0, 0.0, 1.5, 0.0, 0.0, 0.5], startup=0.5)
+    m = benchmark_metrics(s)
+    q = faithful_qoe(s, 16.0)
+    assert m["qoe_utility"] - m["qoe_stall_pen"] - m["qoe_smooth_pen"] == pytest.approx(q.qoe)
+    assert m["longest_stall_s"] == 1.5
+    assert m["lowest_share"] == pytest.approx(1 / 6)
+    # switches +1, -1, +2, -5: (+1,-1) and (+2,-5) are reversals within 3 segments; (-1,+2) too
+    assert m["oscillations"] == 3.0
+    assert m["switch_size"] == pytest.approx((1 + 1 + 2 + 5) / 4)
+    seg = LadderConfig().segment_duration_s
+    assert m["stalls_per_min"] == pytest.approx(60 * 2 / (6 * seg))
+    assert "low_buffer_share" not in m and "decide_ms" not in m       # not recorded on this session
+    ext = session_metrics(s, with_p1203=False, extended=True)
+    assert ext["qoe"] == pytest.approx(q.qoe) and ext["oscillations"] == 3.0
+
+
+def test_tail_stats_cvar_is_the_mean_of_the_worst_tenth() -> None:
+    t = tail_stats(list(range(20)))
+    assert t["cvar10"] == pytest.approx(0.5) and t["median"] == pytest.approx(9.5)
+    assert tail_stats([3.0])["cvar10"] == 3.0
