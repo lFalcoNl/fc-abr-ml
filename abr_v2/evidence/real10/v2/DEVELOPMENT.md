@@ -213,3 +213,21 @@ t-tests against the 7 competitors.
 The ensemble gives nothing over a single seed; max step 1 adds +0.01.
 
 Under x2 the gate repairs every seed: seed 3 goes from 2.75 to 4.57 and seed 4 from 2.75 to 4.52.
+
+## v2_d7 (CI run 37515678352), spec real10_specs/v2_d7.json: improving the forecaster
+
+All variants are seed 0 with gated recalibration; they differ in how the forecaster is trained.
+* "big": hidden 256, 24 epochs (v1: 128, 12).
+* "onp": one round of on-policy data aggregation. The training bank also holds the situations the v1
+  controller (rc_s0) visits, as in DAgger.
+
+| forecaster | pooled QoE | easy | medium | hard | gate (pooled, medium, hard) |
+|---|---|---|---|---|---|
+| v1 recipe (rc_s0) | 4.926 | 14.409 | 9.969 | 1.098 | YES |
+| on-policy data | 4.932 | 14.485 | 9.954 | 1.102 | YES |
+| bigger, longer | 5.002 | 14.415 | 10.078 | 1.169 | YES |
+| on-policy + bigger | **5.015** | 14.441 | 10.067 | **1.191** | YES |
+
+Across seeds, v1's recipe spreads by 0.03 (d6). On-policy + bigger gains +0.09, mostly on hard and
+medium. It is a single seed, so v2_d8 trains it with seeds 1 to 4 and tries a larger net (hidden 512,
+40 epochs).
