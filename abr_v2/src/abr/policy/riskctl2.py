@@ -101,14 +101,16 @@ class CellRiskMPC(RiskControlledMPC):
         self._cell_pending: str | None = None
         if not (cfg.carry_z and hasattr(self, "theta")):
             self.theta = np.zeros(len(TAUS))
-        self._recal_pending: tuple[NDArray[Any], float, float] | None = None
+        self._recal_pending: tuple[NDArray[Any], float, float, float] | None = None
         self.recal_hits: list[NDArray[Any]] = []
 
     def _recal_update(self, state: State) -> None:
         """Quantile tracking of every forecast level on the segment just downloaded.
 
-        The realised outcome is y = log(throughput of that segment / link level at the decision); the forecast
-        of it is each quantile row of the (offset) table at the horizon equal to the realised download time.
+        The forecaster predicts link CAPACITY (the trace bandwidth) relative to the level, while the player
+        measures goodput, size / (RTT + transfer). The realised outcome is therefore the capacity seen by the
+        transfer, y = log(size / (download time - RTT) / level); the forecast of it is each quantile row of
+        the (offset) table at the horizon equal to the realised download time.
         theta_i <- theta_i - eta (1{y <= q_i} - tau_i), the update of Gibbs and Candes (2021) per level, whose
         long-run miscoverage at each level is at most (max |theta_i| + eta) / (eta T) for any sequence.
         """
@@ -116,11 +118,13 @@ class CellRiskMPC(RiskControlledMPC):
         self._recal_pending = None
         if pend is None or not state.throughput_history_kbps:
             return
-        table, lvl, size = pend
+        table, lvl, size, rtt_s = pend
         tp = max(float(state.throughput_history_kbps[-1]), 1e-9)
-        d = min(max(size / tp, float(CUM_GRID_S[0])), float(CUM_GRID_S[-1]))
+        dl = size / tp
+        cap = size / max(dl - rtt_s, 0.05 * dl)
+        d = min(max(dl, float(CUM_GRID_S[0])), float(CUM_GRID_S[-1]))
         q = np.asarray([np.interp(d, CUM_GRID_S, row) for row in table])
-        hit = (math.log(tp / lvl) <= q).astype(np.float64)
+        hit = (math.log(cap / lvl) <= q).astype(np.float64)
         self.recal_hits.append(hit)
         self.theta = self.theta - self.cfg.recal_eta * (hit - TAUS)      # type: ignore[attr-defined]
 
@@ -180,7 +184,7 @@ class CellRiskMPC(RiskControlledMPC):
         self._pending = (size, state.buffer_s, state.playing, ())
         self._cell_pending = cell if cfg.cells else None
         if cfg.recal_eta > 0 and hist:
-            self._recal_pending = (table, lvl, size)
+            self._recal_pending = (table, lvl, size, state.rtt_ms / 1000.0)
         return rung
 
 
