@@ -53,3 +53,26 @@ online, fixed, regime and alpha 0.05 variants are identical per session. The per
 learned forecaster (classical forecast: 4/10) and the chance-constrained expected-QoE planner (quantile
 planner: 6/10). What the risk control adds has to be shown where it acts: over a client's long stream and
 when the deployed forecaster is miscalibrated. That is run d3.
+
+## d3 (CI run 37476842461), spec real10_specs/dev_d3.json: what the risk control buys
+
+Forecaster rc_s0 from d2, z0 = 14. Per session (levels restart at z0 every 4-minute session) the online,
+regime and fixed variants are again identical, also at alpha 0.01 and 0.05. Played as ONE client's stream
+(all validation windows back to back, levels carried across sessions; 3358 played segments):
+
+| variant | global stall share (bound) | low level | volatile | after stall | low buffer |
+|---|---|---|---|---|---|
+| ml (regimes, forecast as trained) | 1.28% (4.55%) | 5.2% | 2.4% | 26.8% | 33.3% |
+| forecast x1.5, regimes | 2.65% (4.55%) | 6.2% | 3.9% | 19.4% | 25.0% |
+| forecast x1.5, global level only | 2.65% | 6.0% | 3.8% | 21.6% | 27.3% |
+| forecast x1.5, fixed level | 3.25% | 6.0% | 3.9% | 22.4% | 31.1% (above its bound 26.4%) |
+| forecast x2, regimes | **3.10%** (4.55%) | 6.5% | 3.5% | 18.1% | 18.9% |
+| forecast x2, global level only | 3.19% | 7.3% | 3.1% | 18.8% | 21.4% |
+| forecast x2, fixed level | **9.86%** (bound violated) | 9.9% | 6.7% | 36.4% | 39.9% |
+
+Reading: with a forecaster that overestimates capacity 2x, the online control holds the client's stall
+share at 3.1% against the 3% target, while the same controller at a fixed level stalls on 9.9% of
+segments. Regime budgets lower the stall share in the low-buffer regime (18.9% vs 21.4%) and after a
+stall (18.1% vs 18.8%) only slightly, because each regime level starts at z0 = 14 and descends by
+eta(1 - alpha) per stall, too slowly for the few hundred segments a regime gets. No stall happened at the
+floor (residual term 0 everywhere). Next (d4): a larger step for the regime levels, and stream QoE.
