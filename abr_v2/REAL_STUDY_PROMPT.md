@@ -26,11 +26,9 @@ the gap with an estimate.
    hosts, run the study in GitHub Actions (a workflow that fetches, trains, scores and uploads the
    reports) and commit the reports with the CI run URL.
 
-## 1. Build the real scenarios (2 easy, 5 medium, 5 hard; 12 in total)
+## 1. Build the real scenarios (10 in total: 2 easy, 3 medium, 5 hard)
 
-The request named "10 scenarios: 2 easy, 5 medium, 5 hard". Those counts add up to 12, so the counts per
-level are kept and the total is 12. If the owner confirms 10, drop the two medium scenarios with the
-fewest test windows.
+The owner fixed the set at 10 scenarios: 2 easy, 3 medium, 5 hard.
 
 Source: only measured traces, no synthetic generator.
 
@@ -51,8 +49,8 @@ Procedure (write it as code, `abr_v2/src/abr/data/real_scenarios.py`, with a uni
    * coefficient of variation of the 1 s goodput;
    * minus the median goodput.
 4. Keep candidates with at least 6 windows. Rank by the index. The 2 lowest are easy, the 5 highest
-   are hard, and the 5 nearest the middle are medium. Write the table (scenario, windows,
-   recordings, three numbers, index, level) to `evidence/real12/scenarios.md` and commit it.
+   are hard, and the 3 nearest the middle of the remaining ranks are medium. Write the table (scenario, windows,
+   recordings, three numbers, index, level) to `evidence/real10/scenarios.md` and commit it.
 5. Split each scenario by RECORDING into train 60%, validation 20% and test 20%, at least 2 test
    recordings, using a fixed blake2b-seeded shuffle. Record the split as a manifest with content
    digests, and assert no recording appears on two sides. Commit the manifest before training.
@@ -71,7 +69,7 @@ Procedure (write it as code, `abr_v2/src/abr/data/real_scenarios.py`, with a uni
    "uncertainty-aware ABR", "safe RL" + "ABR", "rebuffering guarantee".
 3. For every hit that touches the claim, record title, venue, year and DOI or arXiv id. Confirm each
    one exists (open its page or Crossref). Note what it does and the difference from ours, in a table
-   in `evidence/real12/NOVELTY.md`.
+   in `evidence/real10/NOVELTY.md`.
 4. Verdict rules:
    * Novel only if no paper combines (a) an online calibration whose target is the realised
      stall or QoE loss, (b) a distribution-free long-run guarantee, and (c) an ABR controller.
@@ -97,19 +95,19 @@ Implement each one faithfully, from its paper or the open-source player code, in
 | RobustMPC | Yin et al., SIGCOMM 2015 | reference, widely used |
 
 Parameters are the published defaults, scaled to our ladder and buffer only by a rule written in
-`evidence/real12/BASELINES.md` before scoring.
+`evidence/real10/BASELINES.md` before scoring.
 
 ## 4. Teach the ML until it wins (development data only)
 
-1. Train on the real TRAIN recordings of the 12 scenarios. The synthetic generator may be used for
+1. Train on the real TRAIN recordings of the 10 scenarios. The synthetic generator may be used for
    pretraining only, and that must be disclosed.
 2. Select everything (architecture, features, horizon, alpha, eta, calibration) on the VALIDATION
    recordings only. Log every configuration tried, with its validation score, in
-   `evidence/real12/DEVELOPMENT.md`, including the failures.
+   `evidence/real10/DEVELOPMENT.md`, including the failures.
 3. Train each learned component with at least 3 seeds. Report the mean and the spread on
    validation. The selected checkpoint is chosen by a rule fixed in advance (best validation score,
    or median seed), never by test performance.
-4. Keep improving on validation until the model beats every competitor there in at least 10 of the 12
+4. Keep improving on validation until the model beats every competitor there in at least 8 of the 10
    scenarios, and pooled, with margin. If after a real effort it cannot, say so and report what
    limits it. Never touch the test split for that.
 5. Ablations to keep: learned forecast replaced by a classical one; online control off; the chance
@@ -117,7 +115,7 @@ Parameters are the published defaults, scaled to our ladder and buffer only by a
 
 ## 5. Pre-register and run the test once
 
-1. Commit `evidence/real12/RULE.md` and `evidence/real12/lock.json` (every model file with sha256)
+1. Commit `evidence/real10/RULE.md` and `evidence/real10/lock.json` (every model file with sha256)
    before scoring. The rule defines the following.
    * Primary metric: linear QoE (mu = 16, startup priced).
    * Secondary metrics: every metric in `abr/eval/extra_metrics.py`, including ITU-T P.1203 O46.
@@ -150,7 +148,7 @@ Parameters are the published defaults, scaled to our ladder and buffer only by a
    * problem statement;
    * method, with the forecaster, the chance-constrained MPC, the online risk control and the
      theorem with proof;
-   * experimental setup: the 12 scenarios with the difficulty table, the split, the competitors with
+   * experimental setup: the 10 scenarios with the difficulty table, the split, the competitors with
      parameters, metrics and statistics;
    * results: the per-scenario table, pooled tests, secondary metrics, the stall-budget test and
      ablations;
@@ -158,7 +156,7 @@ Parameters are the published defaults, scaled to our ladder and buffer only by a
    * conclusions;
    * references in DSTU 8302, every one verified.
 3. Every number in the paper is copied from a committed report, with a table mapping each number
-   to its source file (`evidence/real12/NUMBERS_MAP.md`). A script re-reads the reports and checks
+   to its source file (`evidence/real10/NUMBERS_MAP.md`). A script re-reads the reports and checks
    that each mapped number appears in the text.
 4. Figures: per-scenario QoE bars with confidence intervals, a stall-share vs alpha plot, and a
    difficulty-index table, generated by a committed script from the reports.
