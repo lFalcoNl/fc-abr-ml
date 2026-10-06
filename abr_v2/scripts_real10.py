@@ -383,6 +383,10 @@ def cmd_test(lock_path: str) -> None:
     txt += "\n\n## Summary\n\n" + summary(rows, list(COMPETITORS) + list(specs), scen)
     sres, stxt = stream_check(lock["ml"], scen, splits, "test")
     txt += "\n\n## Stall budget per client stream and per regime (risk levels carried across sessions)\n\n" + stxt
+    sres = {ml: sres}
+    for name, sp in lock.get("stream_checks", {}).items():
+        sres[name], stxt = stream_check(sp, scen, splits, "test")
+        txt += f"\n\n## Stream check: {name}\n\n" + stxt
     res.parent.mkdir(parents=True, exist_ok=True)
     res.write_text(json.dumps({"lock": lock, "rows": rows, "streams": sres}, indent=0))
     (OUT / "test" / "report.md").write_text("# Real-scenario TEST (scored once)\n\n" + txt + "\n")
