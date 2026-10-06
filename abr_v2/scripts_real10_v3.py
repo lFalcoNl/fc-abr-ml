@@ -234,6 +234,55 @@ def weak_spots(rows: list[dict[str, Any]], tag: str) -> dict[str, Any]:
             "n_scen": len(scen), "fails": fails, "tests": num["tests"], "metrics": num["metrics"]}
 
 
+# secondary benchmark metrics a reviewer reads next to the QoE (key, label, +1 higher is better / -1 lower)
+SECONDARY = (("rebuffer_s", "rebuffer s", -1), ("stall_events", "stall events", -1),
+             ("any_stall", "sessions with a stall", -1), ("longest_stall_s", "longest stall s", -1),
+             ("startup_s", "startup s", -1), ("switches", "switches", -1), ("smoothness", "smoothness penalty", -1),
+             ("oscillations", "oscillations", -1), ("bitrate_mbps", "bitrate Mb/s", +1),
+             ("p1203_o46", "P.1203 O46 MOS", +1), ("qoe_mu50", "QoE mu 50", +1), ("log_qoe", "log QoE", +1),
+             ("qoe_sw2", "QoE, switch weight 2", +1), ("qoe_sw4", "QoE, switch weight 4", +1))
+
+
+def _metric(r: dict[str, Any], name: str, key: str) -> float:
+    m = r["m"][name]
+    if key == "qoe_sw2":            # the faithful QoE with the smoothness penalty counted twice / four times
+        return float(m["qoe"] - m["smoothness"])
+    if key == "qoe_sw4":
+        return float(m["qoe"] - 3.0 * m["smoothness"])
+    return float(m[key])
+
+
+def secondary_spots(rows: list[dict[str, Any]], tag: str) -> dict[str, Any]:
+    """Pooled per-session comparison on every secondary metric against each competitor: Wilcoxon signed
+    rank, BH over all metric x competitor tests. 'worse' = significantly worse; 'worse_ns' = worse mean."""
+    tests = []
+    for key, label, sign in SECONDARY:
+        for c in V2.COMPETITORS:
+            d = np.asarray([_metric(r, tag, key) - _metric(r, c, key) for r in rows])
+            tests.append({"key": key, "label": label, "comp": c, "diff": float(d.mean()), "sign": sign,
+                          "pw": V2._wilcoxon(d), "won": int((sign * d > 0).sum()), "lost": int((sign * d < 0).sum())})
+    for t, pa in zip(tests, V2.bh(np.asarray([t["pw"] for t in tests])), strict=True):
+        t["pw_adj"] = float(pa)
+        good = t["sign"] * t["diff"]
+        t["verdict"] = ("better" if good > 0 and pa < 0.05 else "worse" if good < 0 and pa < 0.05
+                        else "worse_ns" if good < 0 else "tie")
+    worse = [f"{t['label']} vs {t['comp']}: {t['diff']:+.3f} (p {t['pw_adj']:.2g})" for t in tests
+             if t["verdict"] == "worse"]
+    worse_ns = [f"{t['label']} vs {t['comp']}: {t['diff']:+.3f} (p {t['pw_adj']:.2g})" for t in tests
+                if t["verdict"] == "worse_ns"]
+    return {"tests": tests, "worse": worse, "worse_ns": worse_ns}
+
+
+def secondary_table(rows: list[dict[str, Any]], tags: list[str]) -> list[str]:
+    """Pooled means of the secondary metrics for every competitor and variant."""
+    names = [*V2.COMPETITORS, *tags]
+    lines = ["| metric | " + " | ".join(names) + " |", "|---|" + "---|" * len(names)]
+    for key, label, _ in SECONDARY:
+        lines.append(f"| {label} | " + " | ".join(f"{np.mean([_metric(r, n, key) for r in rows]):.3f}"
+                                                  for n in names) + " |")
+    return lines
+
+
 _BANKS: dict[tuple[str, tuple[str, ...]], tuple[Any, Any]] = {}
 
 
@@ -313,8 +362,18 @@ def cmd_dev(spec_path: str) -> None:
         lines.append(f"| {tag} | {w['pooled_qoe']:.3f} | {q.get('easy', float('nan')):.3f} | "
                      f"{q.get('medium', float('nan')):.3f} | {q.get('hard', float('nan')):.3f} | "
                      f"{w['scenarios_won']}/{w['n_scen']} | {len(w['fails'])} |")
+    sec = {tag: secondary_spots(ev_rows, tag) for tag in ws}
+    lines += ["\n## Secondary metrics, pooled means (QoE with switch weight k counts the smoothness penalty k "
+              "times)\n", *secondary_table(ev_rows, list(ws)),
+              "\n## Secondary weak spots per variant (pooled Wilcoxon, BH over metrics x competitors)\n",
+              "| variant | QoE fails | significantly worse | worse mean, not significant |", "|---|---|---|---|"]
     for tag, w in ws.items():
-        lines += [f"\n### {tag}: failed checks\n", *([f"* {f}" for f in w["fails"]] or ["* none"])]
+        lines.append(f"| {tag} | {len(w['fails'])} | {len(sec[tag]['worse'])} | {len(sec[tag]['worse_ns'])} |")
+    for tag, w in ws.items():
+        w["secondary"] = sec[tag]
+        lines += [f"\n### {tag}: failed checks\n", *([f"* {f}" for f in w["fails"]] or ["* none"]),
+                  *[f"* secondary, significantly worse: {f}" for f in sec[tag]["worse"]],
+                  *[f"* secondary, worse mean (n.s.): {f}" for f in sec[tag]["worse_ns"]]]
     txt += "\n" + "\n".join(lines)
     out = OUT / "dev" / spec["name"]
     out.mkdir(parents=True, exist_ok=True)
