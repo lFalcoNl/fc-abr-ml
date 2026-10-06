@@ -33,7 +33,9 @@ jobs:
       - name: Install (pinned deps, ITU-T P.1203 reference model)
         run: |
           python -m pip install -e ".[dev]"
-          python -m pip install "itu-p1203 @ git+https://github.com/itu-p1203/itu-p1203.git" "numpy<2"
+          # its metadata asks numpy>=2, but the model runs on the pinned numpy 1.26 (as in the dev venv)
+          python -m pip install --no-deps "itu-p1203 @ git+https://github.com/itu-p1203/itu-p1203.git@124b07dc4ffdcb11ea45f995476ddcf92e4dc28a"
+          python -c "import itu_p1203, numpy; print('p1203 ok, numpy', numpy.__version__)"
       - name: Cache real-trace datasets
         uses: actions/cache@v4
         with:

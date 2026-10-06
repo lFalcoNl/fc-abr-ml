@@ -261,6 +261,7 @@ def cmd_dev(spec_path: str) -> None:
     print(f"[dev] bank {x.shape[0]} situations ({time.time() - t0:.0f}s)", flush=True)
     specs: dict[str, dict[str, Any]] = {}
     log: dict[str, Any] = {"spec": spec, "variants": {}}
+    trained: dict[str, list[str]] = {}
     for v in spec["variants"]:
         tag = v["tag"]
         use_rtt = v.get("use_rtt", False)
@@ -268,9 +269,12 @@ def cmd_dev(spec_path: str) -> None:
         cfg = v["cfg"]
         if v.get("net") == "emp":
             nets = ["emp"]
+        elif "reuse" in v:            # same forecasters as an earlier variant (ablations of the controller)
+            nets = [trained[v["reuse"]][i] for i in v.get("seed_idx", range(len(trained[v["reuse"]])))]
         else:
             nets = [train_forecaster(tag, xv, fut, s, v.get("epochs", 12), v.get("hidden", 128))
                     for s in v.get("seeds", [0, 1, 2])]
+            trained[tag] = nets
         for i, net in enumerate(nets):
             sp = {"net": net, "use_rtt": use_rtt, "cfg": cfg}
             if v.get("calibrate", True):
