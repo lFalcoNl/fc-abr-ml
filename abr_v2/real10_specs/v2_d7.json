@@ -1,0 +1,148 @@
+{
+ "name": "v2_d7",
+ "note": "forecaster improvements: bigger and longer training; one round of on-policy data aggregation (DAgger) with the v1 controller",
+ "primary": "onp",
+ "variants": [
+  {
+   "tag": "g05_s0",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "big",
+   "train": {
+    "seed": 0,
+    "epochs": 24,
+    "hidden": 256
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "onp",
+   "train": {
+    "seed": 0,
+    "epochs": 12,
+    "hidden": 128,
+    "onpolicy": "evidence/real10/models/rc_s0.pt"
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "onpbig",
+   "train": {
+    "seed": 0,
+    "epochs": 24,
+    "hidden": 256,
+    "onpolicy": "evidence/real10/models/rc_s0.pt"
+   },
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  }
+ ],
+ "gate": [
+  "g05_s0",
+  "big",
+  "onp",
+  "onpbig"
+ ],
+ "stream_check": []
+}

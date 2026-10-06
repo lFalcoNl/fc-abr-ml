@@ -547,11 +547,55 @@ def train_shifted(tag: str, train: list[tuple[str, Trace]], prefixes: list[str])
     return V1.train_forecaster(tag, x[:, :9], fut, 0, 12, 128)
 
 
+def _bank_part_onpolicy(args: tuple[list[Trace], str]) -> tuple[Any, Any]:
+    """v1's three behaviours plus the ML controller itself (net).
+
+    The bank then also holds the situations the learned controller visits (one round of data aggregation,
+    as in DAgger).
+    """
+    import torch
+
+    from abr.policy.classics import BOLAPolicy, EWMAPolicy, RobustMPCPolicy
+    from abr.policy.lookahead import build_bank
+    torch.set_num_threads(1)
+    traces, net = args
+    cfg = Config()
+    beh = [RobustMPCPolicy(cfg.ladder, horizon=cfg.policy.horizon, mu=16.0), BOLAPolicy(cfg.ladder),
+           EWMAPolicy(cfg.ladder),
+           V1.ml_policy("onpolicy", {"net": net, "use_rtt": False,
+                                     "cfg": {"mode": "chance", "alpha": 0.03, "z0": 14.0}})]
+    b = build_bank(traces, cfg.ladder, beh, True)
+    return b.x, b.fut
+
+
+_BANKS: dict[str, tuple[Any, Any]] = {}
+
+
+def train_variant(tag: str, train: list[Trace], t: dict[str, Any]) -> str:
+    """Train one forecaster for a variant: {"seed", "epochs", "hidden", "onpolicy": net path or null}."""
+    key = t.get("onpolicy") or ""
+    if key not in _BANKS:
+        if key:
+            w = V1.workers()
+            with ProcessPoolExecutor(w) as ex:
+                parts = list(ex.map(_bank_part_onpolicy, [(train[i::w], key) for i in range(w)]))
+            _BANKS[key] = (np.concatenate([p[0] for p in parts]).astype(np.float32),
+                           np.concatenate([p[1] for p in parts]).astype(np.float32))
+        else:
+            _BANKS[key] = V1.real_bank(train)
+    x, fut = _BANKS[key]
+    print(f"[v2 dev] {tag}: bank {x.shape[0]} situations (on-policy: {key or 'no'})", flush=True)
+    return V1.train_forecaster(tag, x[:, :9], fut, int(t.get("seed", 0)), int(t.get("epochs", 12)),
+                               int(t.get("hidden", 128)))
+
+
 def build_variant(v: dict[str, Any], train: list[Trace], val: list[Trace], log: dict[str, Any],
                   train_recs: list[tuple[str, Trace]] | None = None) -> dict[str, Any]:
     """Allocation on TRAIN (if asked), then the CRC shift on VALIDATION (if asked); returns the final spec."""
     if "train_on" in v:
         v = {**v, "net": train_shifted(v["tag"], train_recs or [], v["train_on"])}
+    if "train" in v:
+        v = {**v, "net": train_variant(v["tag"], [t for _, t in train_recs or []], v["train"])}
     spec = {"net": v["net"], "use_rtt": v.get("use_rtt", False), "cfg": dict(v["cfg"])}
     z_max = float(spec["cfg"].get("z_max", 14.0))
     alpha = float(spec["cfg"].get("alpha", 0.03))
