@@ -31,3 +31,25 @@ Finding: the CRC bound at the most cautious level is about 0.024 on validation, 
 (metro tunnels) cannot be avoided by any plan. alpha = 0.015 is therefore infeasible on real data and
 the controller degenerates to maximum caution. alpha must be chosen at or above the attainable floor.
 Weaknesses of rc_a03: many quality switches (11 on 3G bus, 13 on 5G driving) and low bitrate on 3G.
+
+## d2 (CI run 37459647109), spec real10_specs/dev_d2.json
+
+| variant | wins vs best competitor | pooled QoE |
+|---|---|---|
+| rc (chance, alpha 0.03) seeds 0/1/2 | **8/10, 8/10, 8/10** | 4.93 / 4.90 / 4.92 |
+| rc_reg (regime budgets) seeds 0/1/2 | 8/10 x3 | identical to rc |
+| rc_a05, rc_eta1 (eta 1.0), rc_fixed (online off) | 8/10 | identical to rc |
+| rc_tw (terminal buffer value 0.5) | 8/10 | 4.90 |
+| rc_quant (quantile MPC, z0 = 4) | 6/10 | 4.57 |
+| rc_emp (classical empirical forecast) | 4/10 | 3.80 |
+| best competitor pooled | | 3.52 (RobustMPC) |
+
+Losses in every seed: norway_3g:metro (by 0.05 to 0.07 QoE against BOLA) and norway_3g:car (1 window).
+Mean stall share of played segments rc#0: 1.3%; sessions with any stall: rc 26%, RobustMPC 33%, BOLA 36%.
+
+Honest reading: offline CRC puts the start level at the top quantile (z0 = 14, tau 0.9), and within a
+4-minute session the online level and the regime levels move too little to change any decision, so
+online, fixed, regime and alpha 0.05 variants are identical per session. The per-session win comes from the
+learned forecaster (classical forecast: 4/10) and the chance-constrained expected-QoE planner (quantile
+planner: 6/10). What the risk control adds has to be shown where it acts: over a client's long stream and
+when the deployed forecaster is miscalibrated. That is run d3.

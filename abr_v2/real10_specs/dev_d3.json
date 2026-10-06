@@ -1,0 +1,136 @@
+{
+ "name": "d3",
+ "note": "what the risk control buys: forecaster seed 0 from d2, start level z0=14 (CRC at alpha 0.03 on scale 1). Stress: the forecast multiplied by 1.5 and 2 (a miscalibrated model after deployment), online with regime budgets vs global budget only vs fixed level. Operator dial: alpha 0.01 / 0.03 / 0.05. Each also played as one client's stream per scenario with levels carried across sessions.",
+ "variants": [
+  {
+   "tag": "ml",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true
+   }
+  },
+  {
+   "tag": "x15_reg",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "pred_scale": 1.5
+   }
+  },
+  {
+   "tag": "x15_glob",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "pred_scale": 1.5
+   }
+  },
+  {
+   "tag": "x15_fixed",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": false,
+    "z0": 14.0,
+    "pred_scale": 1.5
+   }
+  },
+  {
+   "tag": "x20_reg",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x20_glob",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x20_fixed",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": false,
+    "z0": 14.0,
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "a01_reg",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.01,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true
+   }
+  },
+  {
+   "tag": "a05_reg",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.05,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true
+   }
+  }
+ ],
+ "stream_check": [
+  "ml#0",
+  "x15_reg#0",
+  "x15_glob#0",
+  "x15_fixed#0",
+  "x20_reg#0",
+  "x20_glob#0",
+  "x20_fixed#0",
+  "a01_reg#0",
+  "a05_reg#0"
+ ]
+}
