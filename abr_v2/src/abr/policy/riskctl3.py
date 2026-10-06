@@ -62,6 +62,11 @@ class PlanConfig(CellRiskConfig):
     # other cells (after a stall, low buffer, volatile link) the planner stays open loop, where the risk is
     recourse_cells: tuple[str, ...] = ()
     dp_grid_s: float = 0.25
+    # lowest rung until playback starts (the startup fill of BOLA, BBA-0 and FESTIVE)
+    startup_lowest: bool = False
+    # no up-switch within this many segments after a down-switch (damps up-down oscillation; a lower rung
+    # is always at least as safe, so every stall bound still holds)
+    up_hold: int = 0
 
 
 def _interp_cols(x: NDArray[Any], grid: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
@@ -76,6 +81,12 @@ class PlanCellRiskMPC(CellRiskMPC):
                  name: str = "rcabr_v3") -> None:
         super().__init__(predictor, ladder, cfg or PlanConfig(), name=name)
 
+    def reset(self) -> None:
+        """v2's reset plus the segments since the last down-switch."""
+        super().reset()
+        self._since_down = 10**9
+        self._prev_rung: int | None = None
+
     def decide(self, state: State) -> int:
         """v2's decision; the cell of this decision is recorded first so the planner can depend on it."""
         self._observe(state)          # score the previous segment first (a second call in decide is a no-op)
@@ -86,7 +97,13 @@ class PlanCellRiskMPC(CellRiskMPC):
             recent = any(self.losses[-3:]) if self.losses else False
             spread = float(np.std(np.log(np.maximum(hist[-5:], 1.0) / lvl)))
             self._cur_cell = cell_of(lvl, spread, state.buffer_s, bool(recent))
-        return super().decide(state)
+        rung = super().decide(state)
+        if self._prev_rung is not None and rung < self._prev_rung:
+            self._since_down = 0
+        else:
+            self._since_down += 1
+        self._prev_rung = rung
+        return rung
 
     def _step_rates(self, rates: NDArray[Any]) -> NDArray[Any]:
         """Per-step rate scenarios (scenarios, horizon) from the forecast of the MEAN rate over 1..32 s."""
@@ -139,6 +156,15 @@ class PlanCellRiskMPC(CellRiskMPC):
         return np.asarray(root - sw_w * first_sw)
 
     def _plan_chance(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
+        """The planned rung, lowered by the startup and anti-oscillation rules (lowering never adds risk)."""
+        rung = self._plan_core(rates, safe_rate, state, seg_index)
+        if getattr(self.cfg, "startup_lowest", False) and not state.playing:
+            return 0
+        if self._since_down < int(getattr(self.cfg, "up_hold", 0)) and rung > state.last_rung:
+            return int(state.last_rung)
+        return rung
+
+    def _plan_core(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
         """v1's chance-constrained plan, its closed-loop DP version, or the scenario-tree version."""
         if getattr(self.cfg, "dp", False) and state.playing:
             value = self._plan_dp(rates, state, seg_index)

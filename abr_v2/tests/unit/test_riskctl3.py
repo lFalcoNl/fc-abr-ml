@@ -55,3 +55,18 @@ def test_recourse_is_never_more_cautious_than_open_loop_on_a_calm_link() -> None
         s = simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
         rates.append(sum(c.ladder.bitrates_kbps[r] for r in s.rungs) / len(s.rungs))
     assert rates[1] >= rates[0] * 0.95
+
+
+def test_startup_lowest_and_up_hold() -> None:
+    """startup_lowest keeps rung 0 until playback starts; up_hold forbids an up-switch right after a down."""
+    c = Config()
+    tr = _trace()
+    pol = PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(mode="chance", startup_lowest=True, up_hold=3))
+    s = simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
+    n_start = int(np.ceil(c.ladder.startup_buffer_s / c.ladder.segment_duration_s))
+    assert all(r == 0 for r in s.rungs[:n_start])
+    since = 10**9
+    for a, b in zip(s.rungs, s.rungs[1:], strict=False):
+        if b > a:
+            assert since >= 3
+        since = 0 if b < a else since + 1
