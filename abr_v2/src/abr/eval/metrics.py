@@ -35,6 +35,11 @@ class Session:
     # an EMPTY buffer and charges that wait as rebuffering from the first chunk; leaving it
     # unpriced let a controller blast the startup at the top rung for free.
     startup_s: float = 0.0
+    # optional per-segment records for the extended benchmark (empty when a caller does not record them):
+    # buffer level when the decision was taken, download time, and the policy's wall-clock decision time
+    buffer_before_s: tuple[float, ...] = ()
+    download_s: tuple[float, ...] = ()
+    decide_s: tuple[float, ...] = ()
 
     def __post_init__(self) -> None:
         if len(self.rungs) != len(self.rebuffer_s):

@@ -13,6 +13,7 @@ fully-populated :class:`State`.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass, field, replace
 
 from abr.config import REAL_TIME_PLAYBACK, VIDEO_MARGIN_S, FeatureConfig, LadderConfig, PolicyConfig
@@ -216,13 +217,19 @@ def simulate(
 
     rungs: list[int] = []
     rebuffers: list[float] = []
+    buffers: list[float] = []
+    downloads: list[float] = []
+    decide_times: list[float] = []
     startup_s = 0.0
     for _ in range(n_segments_for(trace, ladder)):
         sample = _sample_at(trace, ps.t_s)
         # the all-zero window is the honest cold-start input; whether the model is consulted
         # on it is the policy's decision (PolicyConfig.cold_start_model)
         feats = extractor.window_tensor()
+        t0 = time.perf_counter()
         rung = policy.decide(build_state(ps, sample, cfg.feature.window, feats))
+        decide_times.append(time.perf_counter() - t0)
+        buffers.append(ps.buffer_s)
         rung = max(0, min(ladder.n_rungs - 1, rung))
         was_playing = ps.playing
         step = player_step(ps, trace, ladder, rung)
@@ -249,6 +256,7 @@ def simulate(
         ))
         rungs.append(rung)
         rebuffers.append(step.rebuffer_s)
+        downloads.append(step.download_time_s)
 
     return Session(
         rungs=tuple(rungs),
@@ -257,4 +265,7 @@ def simulate(
         scenario=trace.name,
         seed=trace.seed,
         startup_s=startup_s,
+        buffer_before_s=tuple(buffers),
+        download_s=tuple(downloads),
+        decide_s=tuple(decide_times),
     )

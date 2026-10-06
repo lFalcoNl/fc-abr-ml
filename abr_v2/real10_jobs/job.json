@@ -1,1 +1,5 @@
-{"stage": "test", "arg": "evidence/real10/lock.json"}
+{"stages": [
+ {"script": "scripts_real10_v2.py", "stage": "pool"},
+ {"script": "scripts_real10_v2.py", "stage": "replay"},
+ {"script": "scripts_real10_v2.py", "stage": "dev", "arg": "real10_specs/v2_d1.json"}
+]}
