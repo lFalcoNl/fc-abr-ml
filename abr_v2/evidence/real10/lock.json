@@ -1,0 +1,134 @@
+{
+ "ml_name": "riskctl_ml",
+ "ml": {
+  "net": "evidence/real10/models/rc_s0.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "online": true,
+   "z0": 14.0,
+   "regimes": true,
+   "eta_regime": 1.0
+  }
+ },
+ "ablations": {
+  "riskctl_seed1": {
+   "net": "evidence/real10/models/rc_s1.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 1.0
+   }
+  },
+  "riskctl_seed2": {
+   "net": "evidence/real10/models/rc_s2.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 1.0
+   }
+  },
+  "riskctl_fixed_level": {
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": false,
+    "z0": 14.0
+   }
+  },
+  "riskctl_quantile_mpc": {
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "quantile",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 4.0,
+    "regimes": true,
+    "eta_regime": 1.0
+   }
+  },
+  "riskctl_classical_forecast": {
+   "net": "emp",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 0.0,
+    "regimes": true,
+    "eta_regime": 1.0
+   }
+  }
+ },
+ "stream_checks": {
+  "stress_x2_regime_budgets": {
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 1.0,
+    "pred_scale": 2.0
+   }
+  },
+  "stress_x2_global_level_only": {
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "pred_scale": 2.0
+   }
+  },
+  "stress_x2_fixed_level": {
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": false,
+    "z0": 14.0,
+    "pred_scale": 2.0
+   }
+  }
+ },
+ "sha256": {
+  "evidence/real10/models/rc_s0.pt": "9b04ad73f6235cc95adea8062dbc06f29b8d419f953b90a1eff7f3b034b4c95d",
+  "evidence/real10/models/rc_s1.pt": "091cbe73a42ddb9e0f8653da62ecc6a68c67f261aa8c706cf2ab228a29848b40",
+  "evidence/real10/models/rc_s2.pt": "9cac6f542b3aed0f05edea34745c93dc57d75634e64a5b6a63500372e1587280",
+  "evidence/real10/scenarios.json": "dcada51fbe54d86af7b3aaaabc1246dcee96b72dbe72197cc3e59954093b4236",
+  "src/abr/policy/riskctl.py": "33eda8c059ef9a298923fba0e5396323cd48a96132e70ed2289eb089d8648d7b",
+  "src/abr/policy/realworld.py": "dadd45197e3e1e0654d66e6f9b5397b2da88b923d5c9efac0ce8081cf7196569",
+  "src/abr/policy/classics.py": "306e037be7d80ca01d14b9522489bc5c32565c5edc4174302e3dbf3e826948c0",
+  "src/abr/data/real_scenarios.py": "f698651317da556f1f8de0c60acf852a57cda726b77ac7cc241d672f568902a2",
+  "scripts_real10.py": "514c5cad98f5214e8856b02421091ae6f7ec99f60bda928d30f520038c4437d9",
+  "scripts_hard_report.py": "27a69063cce5b083ab650d18485a3050c9d4d349a5d763dd39c413aa38e9da90",
+  "evidence/real10/RULE.md": "e6f22238caca60ef66994ded64f74f9b4520cc8f8ae237a5007f11faeb8a7dfe"
+ }
+}
