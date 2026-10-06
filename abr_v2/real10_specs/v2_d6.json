@@ -1,0 +1,260 @@
+{
+ "name": "v2_d6",
+ "note": "multi-seed significance gate (seeds 0..4) and improvement candidates: 5-seed quantile-averaged ensemble, max rung step 1",
+ "primary": "g05_s0",
+ "variants": [
+  {
+   "tag": "g05_s0",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "g05_s1",
+   "net": "evidence/real10/models/rc_s1.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "g05_s2",
+   "net": "evidence/real10/models/rc_s2.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "g05_s3",
+   "net": "evidence/real10/models/rc_s3.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "g05_s4",
+   "net": "evidence/real10/models/rc_s4.pt",
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "x2_g05_s3",
+   "same_as": "g05_s3",
+   "cfg": {
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x2_r00_s3",
+   "same_as": "g05_s3",
+   "cfg": {
+    "pred_scale": 2.0,
+    "recal_eta": 0.0,
+    "recal_gate": 0.0
+   }
+  },
+  {
+   "tag": "x2_g05_s4",
+   "same_as": "g05_s4",
+   "cfg": {
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x2_r00_s4",
+   "same_as": "g05_s4",
+   "cfg": {
+    "pred_scale": 2.0,
+    "recal_eta": 0.0,
+    "recal_gate": 0.0
+   }
+  },
+  {
+   "tag": "ens5_g05",
+   "net": [
+    "evidence/real10/models/rc_s0.pt",
+    "evidence/real10/models/rc_s1.pt",
+    "evidence/real10/models/rc_s2.pt",
+    "evidence/real10/models/rc_s3.pt",
+    "evidence/real10/models/rc_s4.pt"
+   ],
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14,
+     14,
+     14,
+     14,
+     14
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   },
+   "lams": [
+    -14,
+    -10,
+    -8,
+    -6,
+    -4,
+    -2,
+    0
+   ]
+  },
+  {
+   "tag": "ens5_ms1",
+   "same_as": "ens5_g05",
+   "cfg": {
+    "max_step": 1
+   }
+  },
+  {
+   "tag": "g05_s0_ms1",
+   "same_as": "g05_s0",
+   "cfg": {
+    "max_step": 1
+   }
+  },
+  {
+   "tag": "x2_ens5_g05",
+   "same_as": "ens5_g05",
+   "cfg": {
+    "pred_scale": 2.0
+   }
+  }
+ ],
+ "gate": [
+  "g05_s0",
+  "g05_s1",
+  "g05_s2",
+  "g05_s3",
+  "g05_s4",
+  "ens5_g05",
+  "ens5_ms1",
+  "g05_s0_ms1"
+ ],
+ "stream_check": [
+  "g05_s3",
+  "ens5_g05"
+ ]
+}

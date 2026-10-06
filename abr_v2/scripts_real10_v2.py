@@ -56,11 +56,25 @@ def _predictor(spec: dict[str, Any]) -> Any:
     from abr.training.capacity import load_capacity
     if spec["net"] == "emp":
         return EmpiricalPredictor()
+    if isinstance(spec["net"], list):          # a seed ensemble: quantile averaging (Vincentization)
+        return EnsemblePredictor([_predictor({**spec, "net": n}) for n in spec["net"]])
     key = (spec["net"], spec.get("use_rtt", False))
     cache = _G.setdefault("preds", {})
     if key not in cache:
         cache[key] = NetPredictor(load_capacity(spec["net"])[0], spec.get("use_rtt", False))
     return cache[key]
+
+
+class EnsemblePredictor:
+    """Mean of the members' sorted quantile tables (quantile averaging of independently trained seeds)."""
+
+    def __init__(self, members: list[Any]) -> None:
+        self.members = members
+        self.use_rtt = members[0].use_rtt
+
+    def __call__(self, feats: Any, hist: list[float], lvl: float) -> Any:
+        """Averaged quantile table (still sorted, as an average of sorted tables)."""
+        return np.mean([m(feats, hist, lvl) for m in self.members], axis=0)
 
 
 def policy(name: str, spec: dict[str, Any]) -> Any:
@@ -501,6 +515,25 @@ def cmd_replay() -> None:
     print(txt, flush=True)
 
 
+# --------------------------------------------------------------------------------------- seeds
+
+def cmd_seeds(arg: str) -> None:
+    """More forecaster seeds with v1's exact recipe, saved as evidence/real10/models/rc_s<seed>.pt.
+
+    TRAIN recordings of the 10 scenarios, 12 epochs, hidden 128, no RTT inputs. arg: comma-separated seeds.
+    """
+    seeds = [int(x) for x in arg.split(",")]
+    for sd in seeds:
+        if (V1.OUT / "models" / f"rc_s{sd}.pt").exists():
+            sys.exit(f"rc_s{sd}.pt exists; refusing to overwrite a forecaster")
+    scen, splits = V1.load_split()
+    train = [t for s in scen for t in splits[s["key"]]["train"]]
+    x, fut = V1.real_bank(train)
+    print(f"[seeds] {len(train)} training recordings, {x.shape[0]} situations", flush=True)
+    for sd in seeds:
+        print("[seeds] saved", V1.train_forecaster("rc", x[:, :9], fut, sd, 12, 128), flush=True)
+
+
 # --------------------------------------------------------------------------------------- dev
 
 def train_shifted(tag: str, train: list[tuple[str, Trace]], prefixes: list[str]) -> str:
@@ -576,6 +609,23 @@ def cmd_dev(spec_path: str) -> None:
     for tag in spec.get("stream_check", []):
         log["streams"][tag], stxt = stream_check(specs[tag], {"all scenarios, one client": val})
         txt += f"\n\n## Stall budget, one client's validation stream: {tag}\n\n" + stxt
+    gate: dict[str, Any] = {}
+    for tag in spec.get("gate", []):           # the significance gate, each variant tested on its own
+        _, gnum = report(_leveled(rows, level), tag, [], f"gate {tag}")
+        by: dict[str, list[str]] = {}
+        for t in gnum["tests"]:
+            by.setdefault(t["scope"], []).append(t["verdict"])
+        gate[tag] = {"pooled_qoe": gnum["qoe"][tag]["pooled"],
+                     "better_than_all": {sc: all(v == "BETTER" for v in vs) for sc, vs in by.items()},
+                     "wins": len(gnum["wins"][tag])}
+    if gate:
+        txt += ("\n\n## Significance gate (each variant alone; paired t-test, BH over its 28 tests)\n\n"
+                "| variant | pooled QoE | scenarios won | better than all 7: pooled | easy | medium | hard |\n"
+                "|---|---|---|---|---|---|---|\n" + "\n".join(
+                    f"| {k} | {g['pooled_qoe']:.3f} | {g['wins']}/10 | " + " | ".join(
+                        "YES" if g["better_than_all"].get(sc) else "no" for sc in ("pooled", "easy", "medium", "hard"))
+                    + " |" for k, g in gate.items()))
+        log["gate"] = gate
     out = OUT / "dev" / spec["name"]
     out.mkdir(parents=True, exist_ok=True)
     (out / "rows.json").write_text(json.dumps({"rows": rows, "specs": specs, "log": log, "numbers": num}, indent=0))
@@ -630,6 +680,8 @@ if __name__ == "__main__":
         cmd_pool()
     elif cmd == "replay":
         cmd_replay()
+    elif cmd == "seeds":
+        cmd_seeds(sys.argv[2])
     elif cmd == "dev":
         cmd_dev(sys.argv[2])
     elif cmd == "test":
