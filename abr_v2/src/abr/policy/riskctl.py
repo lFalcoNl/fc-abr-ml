@@ -174,6 +174,8 @@ class RiskControlledMPC:
         self._pending: tuple[float, float, bool, tuple[str, ...]] | None = None
         self.losses: list[float] = []
         self.regime_losses: dict[str, list[float]] = {g: [] for g in REGIME_NAMES}
+        # stalls that happened while a level was within eta of Z_MIN: the residual term of each bound
+        self.floor_stalls: dict[str, int] = {g: 0 for g in ("global", *REGIME_NAMES)}
         if not (self.cfg.carry_z and hasattr(self, "zg")):
             self.zg = {g: self.cfg.z0 for g in REGIME_NAMES}
 
@@ -192,6 +194,12 @@ class RiskControlledMPC:
         self.losses.append(loss)
         for g in active:
             self.regime_losses[g].append(loss)
+        if loss:
+            if self.z < Z_MIN + self.cfg.eta:
+                self.floor_stalls["global"] += 1
+            for g in active:
+                if self.zg[g] < Z_MIN + self.cfg.eta:
+                    self.floor_stalls[g] += 1
         if self.cfg.online:
             step = self.cfg.eta * (self.cfg.alpha - loss)
             self.z = min(self._zmax, max(Z_MIN, self.z + step))
