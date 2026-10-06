@@ -376,9 +376,11 @@ def cmd_test(lock_path: str) -> None:
     test_suite = suite_of(scen, splits, "test")
     specs = {lock["ml_name"]: lock["ml"], **lock.get("ablations", {})}
     rows = score(specs, test_suite)
-    keys = tuple(s["key"] for s in scen)
     ml = lock["ml_name"]
-    txt = report(rows, ml, list(COMPETITORS), list(lock.get("ablations", {})), groups=keys, pooled_label="pooled")
+    level = {s["key"]: s["level"] for s in scen}
+    by_level = [{**r, "group": level[r["group"]]} for r in rows]   # pre-registered test scopes: levels + pooled
+    txt = report(by_level, ml, list(COMPETITORS), list(lock.get("ablations", {})), groups=("easy", "medium", "hard"),
+                 pooled_label="pooled")
     txt += "\n\n## Pooled effect sizes\n\n" + effect_table(rows, ml)
     txt += "\n\n## Summary\n\n" + summary(rows, list(COMPETITORS) + list(specs), scen)
     sres, stxt = stream_check(lock["ml"], scen, splits, "test")

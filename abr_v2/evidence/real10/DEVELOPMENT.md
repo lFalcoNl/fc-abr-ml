@@ -76,3 +76,23 @@ segments. Regime budgets lower the stall share in the low-buffer regime (18.9% v
 stall (18.1% vs 18.8%) only slightly, because each regime level starts at z0 = 14 and descends by
 eta(1 - alpha) per stall, too slowly for the few hundred segments a regime gets. No stall happened at the
 floor (residual term 0 everywhere). Next (d4): a larger step for the regime levels, and stream QoE.
+
+## d4 (CI run 37479747571), spec real10_specs/dev_d4.json: regime step
+
+Per session, the regime step 0.5, 1.0 and 2.0 are identical (8/10, pooled 4.926). On the one-client
+validation stream (3358 segments):
+
+| variant | stream QoE | global | low level | volatile | after stall | low buffer |
+|---|---|---|---|---|---|---|
+| regimes, step 0.5 | 4.884 | 1.28% | 5.2% (bound 13.3%) | 2.4% (8.5%) | 26.8% (66.4%) | 33.3% (75.2%) |
+| regimes, step 1.0 | **4.912** | 1.31% | 5.3% (8.3%) | 2.9% (5.7%) | 27.7% (34.3%) | 33.8% (38.1%) |
+| regimes, step 2.0 | 4.885 | 1.28% | 5.2% (6.2%) | 2.8% (4.4%) | 26.8% (27.4%) | 32.9% (34.5%) |
+| x2 forecast, regimes step 1.0 | 4.446 | 3.07% | 7.7% | 3.4% | 16.5% | 18.8% |
+| x2 forecast, regimes step 2.0 | 4.358 | 3.07% | 7.3% | 3.3% | 16.2% | 18.4% |
+| x2 forecast, global level only | 4.522 | 3.19% | 7.3% | 3.1% | 18.8% | 21.4% |
+| x2 forecast, fixed level | 2.659 | 9.86% | 9.9% | 6.7% | 36.4% | 39.9% |
+
+Regime budgets trade a little stream QoE under stress (4.45 vs 4.52) for fewer stalls in the regimes
+where stalls cluster (after a stall 16.5% vs 18.8%, low buffer 18.8% vs 21.4%), and their bounds tighten
+with the step. Chosen for the test: regime step 1.0 (best unstressed stream QoE, bounds about twice as
+tight as 0.5). This closes development; the rule and lock are RULE.md and lock.json.
