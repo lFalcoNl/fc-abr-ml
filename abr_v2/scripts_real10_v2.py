@@ -503,8 +503,22 @@ def cmd_replay() -> None:
 
 # --------------------------------------------------------------------------------------- dev
 
-def build_variant(v: dict[str, Any], train: list[Trace], val: list[Trace], log: dict[str, Any]) -> dict[str, Any]:
+def train_shifted(tag: str, train: list[tuple[str, Trace]], prefixes: list[str]) -> str:
+    """A forecaster trained only on the TRAIN recordings of scenarios whose key starts with a prefix.
+
+    A deliberate deployment shift (e.g. trained on 3G, deployed on 4G and 5G); same recipe as v1.
+    """
+    recs = [t for k, t in train if any(k.startswith(p) for p in prefixes)]
+    x, fut = V1.real_bank(recs)
+    print(f"[v2 dev] {tag}: {len(recs)} training recordings, {x.shape[0]} situations", flush=True)
+    return V1.train_forecaster(tag, x[:, :9], fut, 0, 12, 128)
+
+
+def build_variant(v: dict[str, Any], train: list[Trace], val: list[Trace], log: dict[str, Any],
+                  train_recs: list[tuple[str, Trace]] | None = None) -> dict[str, Any]:
     """Allocation on TRAIN (if asked), then the CRC shift on VALIDATION (if asked); returns the final spec."""
+    if "train_on" in v:
+        v = {**v, "net": train_shifted(v["tag"], train_recs or [], v["train_on"])}
     spec = {"net": v["net"], "use_rtt": v.get("use_rtt", False), "cfg": dict(v["cfg"])}
     z_max = float(spec["cfg"].get("z_max", 14.0))
     alpha = float(spec["cfg"].get("alpha", 0.03))
@@ -549,7 +563,8 @@ def cmd_dev(spec_path: str) -> None:
             base = specs[v["same_as"]]
             specs[v["tag"]] = {**base, "cfg": {**base["cfg"], **v.get("cfg", {})}}
             continue
-        specs[v["tag"]] = build_variant(v, train, val, log["variants"])
+        specs[v["tag"]] = build_variant(v, train, val, log["variants"],
+                                        [(s["key"], t) for s in scen for t in splits[s["key"]]["train"]])
         print(f"[v2 dev] {v['tag']}: z0_cells {specs[v['tag']]['cfg']['z0_cells']} ({time.time() - t0:.0f}s)",
               flush=True)
     rows = score(specs, val_suite)

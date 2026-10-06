@@ -1,0 +1,26 @@
+{
+ "name": "v2_d5",
+ "primary": "g05",
+ "variants": [
+  {"tag": "g05", "net": "evidence/real10/models/rc_s0.pt",
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "online": true, "z_max": 14.0,
+           "z0_cells": [14, 14, 14, 14, 14], "recal_eta": 0.05, "recal_gate": 0.05},
+   "lams": [-14, -10, -8, -6, -4, -2, 0]},
+  {"tag": "r00", "same_as": "g05", "cfg": {"recal_eta": 0.0, "recal_gate": 0.0}},
+  {"tag": "only3g_g05", "train_on": ["norway_3g"],
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "online": true, "z_max": 14.0,
+           "z0_cells": [14, 14, 14, 14, 14], "recal_eta": 0.05, "recal_gate": 0.05},
+   "lams": [-14, -10, -8, -6, -4, -2, 0]},
+  {"tag": "only3g_r00", "same_as": "only3g_g05", "cfg": {"recal_eta": 0.0, "recal_gate": 0.0}},
+  {"tag": "only3g_r05", "same_as": "only3g_g05", "cfg": {"recal_gate": 0.0}},
+  {"tag": "only45g_g05", "train_on": ["belgium_4g", "ireland_5g"],
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "online": true, "z_max": 14.0,
+           "z0_cells": [14, 14, 14, 14, 14], "recal_eta": 0.05, "recal_gate": 0.05},
+   "lams": [-14, -10, -8, -6, -4, -2, 0]},
+  {"tag": "only45g_r00", "same_as": "only45g_g05", "cfg": {"recal_eta": 0.0, "recal_gate": 0.0}},
+  {"tag": "only45g_r05", "same_as": "only45g_g05", "cfg": {"recal_gate": 0.0}},
+  {"tag": "x2_g05", "same_as": "g05", "cfg": {"pred_scale": 2.0}},
+  {"tag": "x2_r00", "same_as": "g05", "cfg": {"recal_eta": 0.0, "recal_gate": 0.0, "pred_scale": 2.0}}
+ ],
+ "stream_check": ["g05", "x2_g05", "x2_r00", "only3g_g05", "only3g_r00"]
+}
