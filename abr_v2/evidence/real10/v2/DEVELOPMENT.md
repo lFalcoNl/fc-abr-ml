@@ -265,3 +265,13 @@ choice of seed is visible in the test.
 showed that per-state allocation is inert (d1) and that the forecaster limits QoE (d7, d8), so the
 forecaster was retrained on TRAIN windows only, with the v1 controller as an extra behaviour policy. No
 validation or test window entered training. The v1 forecaster (rc_s0) is scored as an ablation.
+
+## v2_d9 (CI), spec real10_specs/v2_d9.json: selection check, no new training
+
+The rule's pick (onpbig seed 3) and seeds 1, 2 and 4 were replayed on validation with the stream check.
+* Every per-session number reproduces d8 exactly (seed 3: 5.028, CVaR10 -7.462), so scoring is
+  deterministic.
+* Every global and per-cell stream bound holds for all four seeds.
+* Every seed passes the significance gate pooled, on medium and on hard.
+
+Seed 3 meets both criteria of the selection rule and is locked (RULE.md, lock.json).
