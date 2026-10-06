@@ -311,7 +311,8 @@ def cmd_dev(spec_path: str) -> None:
     val_suite = suite_of(scen, splits, "val")
     val = [w for _, w in val_suite]
     print(f"[dev] {len(train)} training recordings, {len(val_suite)} validation windows", flush=True)
-    x, fut = real_bank(train)
+    needs_bank = any(v.get("net") is None and "reuse" not in v for v in spec["variants"])
+    x, fut = real_bank(train) if needs_bank else (np.zeros((0, 11), np.float32), None)
     print(f"[dev] bank {x.shape[0]} situations ({time.time() - t0:.0f}s)", flush=True)
     specs: dict[str, dict[str, Any]] = {}
     log: dict[str, Any] = {"spec": spec, "variants": {}}
@@ -323,6 +324,8 @@ def cmd_dev(spec_path: str) -> None:
         cfg = v["cfg"]
         if v.get("net") == "emp":
             nets = ["emp"]
+        elif v.get("net") is not None:     # a committed forecaster from an earlier run
+            nets = [v["net"]]
         elif "reuse" in v:            # same forecasters as an earlier variant (ablations of the controller)
             nets = [trained[v["reuse"]][i] for i in v.get("seed_idx", range(len(trained[v["reuse"]])))]
         else:
