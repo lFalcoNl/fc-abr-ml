@@ -225,6 +225,45 @@ def weak_spots(rows: list[dict[str, Any]], tag: str) -> dict[str, Any]:
             "n_scen": len(scen), "fails": fails, "tests": num["tests"], "metrics": num["metrics"]}
 
 
+_BANKS: dict[tuple[str, tuple[str, ...]], tuple[Any, Any]] = {}
+
+
+def train_recordings(extra: list[str]) -> list[Trace]:
+    """v1 TRAIN recordings plus, for cross-fitted development, recordings of already-scored parts."""
+    scen, splits = V1.load_split()
+    out = [t for s in scen for t in splits[s["key"]]["train"]]
+    if "v1_val" in extra:
+        out += [t for s in scen for t in splits[s["key"]]["val"]]
+    if "v1_test" in extra:
+        out += [t for s in scen for t in splits[s["key"]]["test"]]
+    if "external" in extra:
+        committed = json.loads((V2.OUT / "pool.json").read_text())
+        _, recs = V2.external_pool()
+        out += [t for k in committed["external_test"] for t in recs[k]]
+    return out
+
+
+def train_net(tag: str, t: dict[str, Any]) -> str:
+    """One forecaster: {"seed", "epochs", "hidden", "onpolicy": net path or null, "extra": [parts]}."""
+    from concurrent.futures import ProcessPoolExecutor
+    extra = tuple(sorted(t.get("extra", [])))
+    key = (t.get("onpolicy") or "", extra)
+    if key not in _BANKS:
+        recs = train_recordings(list(extra))
+        if key[0]:
+            w = V1.workers()
+            with ProcessPoolExecutor(w) as ex:
+                parts = list(ex.map(V2._bank_part_onpolicy, [(recs[i::w], key[0]) for i in range(w)]))
+            _BANKS[key] = (np.concatenate([p[0] for p in parts]).astype(np.float32),
+                           np.concatenate([p[1] for p in parts]).astype(np.float32))
+        else:
+            _BANKS[key] = V1.real_bank(recs)
+        print(f"[v3 dev] bank {key}: {len(recs)} recordings, {_BANKS[key][0].shape[0]} situations", flush=True)
+    x, fut = _BANKS[key]
+    return V1.train_forecaster(tag, x[:, :9], fut, int(t.get("seed", 0)), int(t.get("epochs", 12)),
+                               int(t.get("hidden", 128)))
+
+
 def cmd_dev(spec_path: str) -> None:
     """Score v3 variants on the development pool; never touches the fresh set."""
     spec = json.loads(Path(spec_path).read_text())
@@ -239,6 +278,8 @@ def cmd_dev(spec_path: str) -> None:
         s = {**base, "kind": v.get("kind", "v3"), "cfg": {**base["cfg"], **v.get("cfg", {})}}
         if "net" in v:
             s["net"] = v["net"]
+        if "train" in v:
+            s["net"] = train_net(v["tag"], v["train"])
         specs[v["tag"]] = s
     print(f"[v3 dev] {len(suite)} development windows, {len(specs)} variants", flush=True)
     rows = V2.score(specs, suite)
@@ -252,8 +293,11 @@ def cmd_dev(spec_path: str) -> None:
     for n in [*V2.COMPETITORS, *specs]:
         lines.append(f"| {n} | " + " | ".join(
             f"{np.mean([r['m'][n]['qoe'] for r in rows if r['part'] == p]):.3f}" for p in parts) + " |")
-    ws = {tag: weak_spots(rows, tag) for tag in spec.get("gate", list(specs))}
-    lines += ["\n## Weak-spot check per variant (mean AND per-session significance, every level; scenarios)\n",
+    eval_parts = spec.get("eval_parts", parts)
+    ev_rows = [r for r in rows if r["part"] in eval_parts]
+    ws = {tag: weak_spots(ev_rows, tag) for tag in spec.get("gate", list(specs))}
+    lines += [f"\n## Weak-spot check per variant on {', '.join(eval_parts)} (n={len(ev_rows)}): mean AND "
+              "per-session significance, every level; scenarios\n",
               "| variant | pooled QoE | easy | medium | hard | scenarios won | failed checks |", "|---|---|---|---|---|---|---|"]
     for tag, w in ws.items():
         q = w["qoe"]
@@ -271,6 +315,106 @@ def cmd_dev(spec_path: str) -> None:
     print(f"[v3 dev] done in {time.time() - t0:.0f}s", flush=True)
 
 
+# --------------------------------------------------------------------------------------- diagnosis
+
+def _diag_ep(args: tuple[dict[str, Any], Trace]) -> dict[str, Any]:
+    """One session of the ML and of BOLA, segment by segment, with the ML's cell, PIT and median forecast."""
+    import torch
+
+    from abr.policy.riskctl2 import cell_of
+    torch.set_num_threads(1)
+    spec, tr = args
+    cfg = Config()
+    ml = policy("ml", spec)
+    log: list[dict[str, Any]] = []
+    orig = ml.decide
+
+    def decide(state: Any) -> int:
+        hist = [x for x in state.throughput_history_kbps if x > 0]
+        rung = orig(state)
+        if hist:
+            from abr.policy.lookahead import causal_features
+            feats, lvl = causal_features(hist, ml._rtts, ml._pred.use_rtt)
+            table = ml._pred(feats, hist, lvl)
+            spread = float(np.std(np.log(np.maximum(hist[-5:], 1.0) / lvl)))
+            recent = any(ml.losses[-3:]) if ml.losses else False
+            log.append({"cell": cell_of(lvl, spread, state.buffer_s, bool(recent)), "lvl": lvl,
+                        "med4": float(np.exp(table[10][3]) * lvl), "q05_4": float(np.exp(table[3][3]) * lvl),
+                        "buf": state.buffer_s})
+        else:
+            log.append({"cell": "start", "lvl": 0.0, "med4": 0.0, "q05_4": 0.0, "buf": state.buffer_s})
+        return rung
+    ml.decide = decide  # type: ignore[method-assign]
+    s_ml = V2.simulate(ml, tr, cfg.ladder, V2.SimConfig(policy=cfg.policy))
+    bola = V1.competitors()["bola"]
+    s_b = V2.simulate(bola, tr, cfg.ladder, V2.SimConfig(policy=cfg.policy))
+    from abr.eval.metrics import faithful_qoe
+    return {"name": tr.name, "ml": list(s_ml.rungs), "bola": list(s_b.rungs), "ml_reb": list(s_ml.rebuffer_s),
+            "bola_reb": list(s_b.rebuffer_s), "ml_dl": list(s_ml.download_s), "bola_dl": list(s_b.download_s),
+            "log": log, "pit": list(ml.recal_pit), "qoe_ml": faithful_qoe(s_ml, 16.0).qoe,
+            "qoe_bola": faithful_qoe(s_b, 16.0).qoe, "startup_ml": s_ml.startup_s, "startup_bola": s_b.startup_s}
+
+
+def cmd_diag(spec_path: str) -> None:
+    """Why the ML loses typical slow-link sessions to BOLA (development data only)."""
+    from concurrent.futures import ProcessPoolExecutor
+    spec = json.loads(Path(spec_path).read_text())
+    suite, level, part = dev_pool()
+    pick = [w for g, w in suite if g in spec["scenarios"]]
+    with ProcessPoolExecutor(V1.workers()) as ex:
+        res = list(ex.map(_diag_ep, [(spec["ml"], w) for w in pick]))
+    lad = Config().ladder
+    q = [b / 1000 for b in lad.bitrates_kbps]
+    lines = [f"# Diagnosis {spec['name']}: ML vs BOLA on {', '.join(spec['scenarios'])} (n={len(res)})\n"]
+    lose = [r for r in res if r["qoe_ml"] < r["qoe_bola"]]
+    lines.append(f"ML below BOLA in {len(lose)}/{len(res)} sessions\n")
+    for grp, rs in (("all", res), ("ML loses", lose)):
+        n_seg = sum(len(r["ml"]) for r in rs)
+        lower = sum(a < b for r in rs for a, b in zip(r["ml"], r["bola"], strict=True))
+        higher = sum(a > b for r in rs for a, b in zip(r["ml"], r["bola"], strict=True))
+        lines += [f"## {grp} ({len(rs)} sessions, {n_seg} segments)\n",
+                  f"* ML rung lower than BOLA's at the same index: {lower / n_seg:.3f}; higher: {higher / n_seg:.3f}",
+                  f"* mean bitrate ML {np.mean([q[x] for r in rs for x in r['ml']]):.3f}, "
+                  f"BOLA {np.mean([q[x] for r in rs for x in r['bola']]):.3f} Mb/s",
+                  f"* rebuffer s per session ML {np.mean([sum(r['ml_reb']) for r in rs]):.3f}, "
+                  f"BOLA {np.mean([sum(r['bola_reb']) for r in rs]):.3f}; startup ML "
+                  f"{np.mean([r['startup_ml'] for r in rs]):.2f}, BOLA {np.mean([r['startup_bola'] for r in rs]):.2f}",
+                  f"* switches per session ML {np.mean([sum(a != b for a, b in zip(r['ml'], r['ml'][1:], strict=False)) for r in rs]):.2f}, "
+                  f"BOLA {np.mean([sum(a != b for a, b in zip(r['bola'], r['bola'][1:], strict=False)) for r in rs]):.2f}",
+                  f"* ML rung histogram {np.bincount([x for r in rs for x in r['ml']], minlength=8).tolist()}",
+                  f"* BOLA rung histogram {np.bincount([x for r in rs for x in r['bola']], minlength=8).tolist()}"]
+        stalls = [(r["log"][i], r["ml"][i]) for r in rs for i in range(len(r["ml"])) if r["ml_reb"][i] > 1e-6
+                  and i < len(r["log"])]
+        cells = Counter(c["cell"] for c, _ in stalls)
+        lines.append(f"* ML stall segments {len(stalls)}: by cell {dict(cells)}, by rung "
+                     f"{dict(Counter(int(x) for _, x in stalls))}, mean buffer before {np.mean([c['buf'] for c, _ in stalls]) if stalls else 0:.2f} s")
+        bst = [(r["bola"][i]) for r in rs for i in range(len(r["bola"])) if r["bola_reb"][i] > 1e-6]
+        lines.append(f"* BOLA stall segments {len(bst)}: by rung {dict(Counter(int(x) for x in bst))}")
+        pits = [u for r in rs for u in r["pit"]]
+        lines.append(f"* PIT of realised capacity under the raw forecast: mean {np.mean(pits):.3f}, "
+                     f"share below 0.05 {np.mean(np.asarray(pits) < 0.05):.3f}, above 0.95 {np.mean(np.asarray(pits) > 0.95):.3f}")
+        by_cell: dict[str, list[float]] = {}
+        for r in rs:
+            for i, c in enumerate(r["log"][1:len(r["pit"]) + 1]):
+                by_cell.setdefault(c["cell"], []).append(r["pit"][i])
+        lines.append("* mean PIT by cell: " + ", ".join(f"{k} {np.mean(v):.3f} (n={len(v)})" for k, v in by_cell.items()))
+        dec = Counter(c["cell"] for r in rs for c in r["log"])
+        lines.append(f"* ML decisions by cell: {dict(dec)}")
+    for r in lose[:3]:
+        lines += [f"\n### {r['name']}: QoE ML {r['qoe_ml']:.3f}, BOLA {r['qoe_bola']:.3f}\n",
+                  "| i | cell | level kbps | median fc 4s | q05 fc 4s | buf | ML rung | ML dl s | ML reb | BOLA rung | BOLA dl s | BOLA reb |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+        for i in range(min(len(r["ml"]), 60)):
+            c = r["log"][i]
+            lines.append(f"| {i} | {c['cell']} | {c['lvl']:.0f} | {c['med4']:.0f} | {c['q05_4']:.0f} | {c['buf']:.1f} | "
+                         f"{r['ml'][i]} | {r['ml_dl'][i]:.2f} | {r['ml_reb'][i]:.2f} | {r['bola'][i]} | "
+                         f"{r['bola_dl'][i]:.2f} | {r['bola_reb'][i]:.2f} |")
+    out = OUT / "diag"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / f"{spec['name']}.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines[:60]), flush=True)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "inspect":
@@ -279,5 +423,7 @@ if __name__ == "__main__":
         cmd_fresh()
     elif cmd == "dev":
         cmd_dev(sys.argv[2])
+    elif cmd == "diag":
+        cmd_diag(sys.argv[2])
     else:
         sys.exit(f"unknown command {cmd}")
