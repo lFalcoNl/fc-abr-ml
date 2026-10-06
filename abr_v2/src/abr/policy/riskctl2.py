@@ -75,6 +75,11 @@ class CellRiskConfig(RiskConfig):
     # online recalibration of the forecast (0: off): one additive log offset per forecast quantile level,
     # updated by quantile tracking on the realised throughput of every downloaded segment
     recal_eta: float = 0.0
+    # gate (0: apply the offsets from the first segment). Otherwise the offsets are tracked all the time but
+    # the planner uses them only after a test martingale on the forecast's PIT rejects calibration at level
+    # recal_gate (Ville's inequality: a calibrated forecaster triggers it with probability <= recal_gate)
+    recal_gate: float = 0.0
+    recal_bet: float = 1.5
 
 
 class CellRiskMPC(RiskControlledMPC):
@@ -101,8 +106,13 @@ class CellRiskMPC(RiskControlledMPC):
         self._cell_pending: str | None = None
         if not (cfg.carry_z and hasattr(self, "theta")):
             self.theta = np.zeros(len(TAUS))
+        if not (cfg.carry_z and hasattr(self, "log_e")):
+            self.log_e = np.zeros(2)            # the two one-sided betting martingales (PIT too high / too low)
+            self.recal_on = cfg.recal_gate <= 0
         self._recal_pending: tuple[NDArray[Any], float, float, float] | None = None
         self.recal_hits: list[NDArray[Any]] = []
+        self.recal_pit: list[float] = []
+        self.recal_trigger: int | None = 0 if self.recal_on else None
 
     def _recal_update(self, state: State) -> None:
         """Quantile tracking of every forecast level on the segment just downloaded.
@@ -113,20 +123,36 @@ class CellRiskMPC(RiskControlledMPC):
         the (offset) table at the horizon equal to the realised download time.
         theta_i <- theta_i - eta (1{y <= q_i} - tau_i), the update of Gibbs and Candes (2021) per level, whose
         long-run miscoverage at each level is at most (max |theta_i| + eta) / (eta T) for any sequence.
+
+        Gate: the PIT u of y under the RAW forecast feeds two betting martingales,
+        E+ = prod(1 + b (u - 1/2)) and E- = prod(1 - b (u - 1/2)), b < 2. If E[u_t | past] = 1/2 (the
+        forecaster is calibrated in the mean), each is a nonnegative martingale and, by Ville's inequality,
+        P(max(E+, E-) ever reaches 2 / delta) <= delta. Reaching it switches the offsets on.
         """
         pend = self._recal_pending
         self._recal_pending = None
         if pend is None or not state.throughput_history_kbps:
             return
-        table, lvl, size, rtt_s = pend
+        raw, lvl, size, rtt_s = pend
+        cfg: CellRiskConfig = self.cfg     # type: ignore[assignment]
         tp = max(float(state.throughput_history_kbps[-1]), 1e-9)
         dl = size / tp
         cap = size / max(dl - rtt_s, 0.05 * dl)
         d = min(max(dl, float(CUM_GRID_S[0])), float(CUM_GRID_S[-1]))
-        q = np.asarray([np.interp(d, CUM_GRID_S, row) for row in table])
-        hit = (math.log(cap / lvl) <= q).astype(np.float64)
+        y = math.log(cap / lvl)
+        q_raw = np.asarray([np.interp(d, CUM_GRID_S, row) for row in raw])
+        q = np.sort(q_raw + self.theta)
+        hit = (y <= q).astype(np.float64)
         self.recal_hits.append(hit)
-        self.theta = self.theta - self.cfg.recal_eta * (hit - TAUS)      # type: ignore[attr-defined]
+        self.theta = self.theta - cfg.recal_eta * (hit - TAUS)
+        u = pit(y, q_raw)
+        self.recal_pit.append(u)
+        if not self.recal_on:
+            b = cfg.recal_bet
+            self.log_e += np.log1p(np.asarray([b, -b]) * (u - 0.5))
+            if self.log_e.max() >= math.log(2.0 / cfg.recal_gate):
+                self.recal_on = True
+                self.recal_trigger = len(self.recal_pit)
 
     def _observe(self, state: State) -> None:
         """v1's scoring of the previous segment and global update, then the update of that segment's cell."""
@@ -172,7 +198,8 @@ class CellRiskMPC(RiskControlledMPC):
             if cfg.cells:
                 z_eff = min(self.z, self.zc[cell])
             table = self._pred(feats, hist, lvl) + math.log(cfg.pred_scale)
-            if cfg.recal_eta > 0:
+            raw = table
+            if cfg.recal_eta > 0 and self.recal_on:
                 table = np.sort(table + self.theta[:, None], axis=0)
             row = self._table_at(table, z_eff)
             if cfg.mode == "chance":
@@ -184,8 +211,22 @@ class CellRiskMPC(RiskControlledMPC):
         self._pending = (size, state.buffer_s, state.playing, ())
         self._cell_pending = cell if cfg.cells else None
         if cfg.recal_eta > 0 and hist:
-            self._recal_pending = (table, lvl, size, state.rtt_ms / 1000.0)
+            self._recal_pending = (raw, lvl, size, state.rtt_ms / 1000.0)
         return rung
+
+
+def pit(y: float, q: NDArray[Any]) -> float:
+    """Probability integral transform of y under the quantile column q (levels TAUS, sorted), in [0, 1].
+
+    Linear between the forecast quantiles; the mass outside them sits at its midpoint (TAUS[0] / 2 below,
+    (TAUS[-1] + 1) / 2 above), so a calibrated forecaster gives E[u] = 1/2 up to the interpolation.
+    """
+    q = np.sort(q)
+    if y < q[0]:
+        return float(TAUS[0] / 2)
+    if y > q[-1]:
+        return float((TAUS[-1] + 1) / 2)
+    return float(np.interp(y, q, TAUS))
 
 
 def _with_z0(cfg: CellRiskConfig, z0: float) -> CellRiskConfig:

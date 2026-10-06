@@ -126,3 +126,31 @@ def test_recalibration_off_changes_nothing() -> None:
     b = simulate(CellRiskMPC(_Spread(1.2), c.ladder, CellRiskConfig(mode="chance", recal_eta=0.0)), tr, c.ladder,
                  SimConfig(policy=c.policy))
     assert a.rungs == b.rungs
+
+
+def test_pit_is_uniform_for_a_calibrated_column() -> None:
+    from abr.policy.riskctl2 import pit
+
+    rng = np.random.default_rng(0)
+    from scipy.stats import norm
+    q = norm.ppf(TAUS)
+    u = [pit(float(y), q) for y in rng.standard_normal(20000)]
+    assert abs(np.mean(u) - 0.5) < 0.01
+
+
+def test_gate_keeps_the_raw_forecast_until_miscalibration_is_detected() -> None:
+    """Gated recalibration plays exactly like no recalibration until the test martingale fires."""
+    from abr.eval.simulator import SimConfig, simulate
+    from abr.hard_suite import DEV_SEEDS, hard_suite
+
+    c = Config()
+    tr = list(hard_suite(DEV_SEEDS[:1]))[0][1]
+    off = CellRiskMPC(_Spread(3.0), c.ladder, CellRiskConfig(mode="chance"))
+    gated = CellRiskMPC(_Spread(3.0), c.ladder, CellRiskConfig(mode="chance", recal_eta=0.05, recal_gate=0.05))
+    a = simulate(off, tr, c.ladder, SimConfig(policy=c.policy))
+    b = simulate(gated, tr, c.ladder, SimConfig(policy=c.policy))
+    k = gated.recal_trigger
+    assert k is not None and k < 40                  # a 3x optimistic forecaster is caught early
+    # decisions before the trigger (the first decision has no forecast, then one PIT per decision)
+    assert a.rungs[:k + 1] == b.rungs[:k + 1]
+    assert np.mean(gated.recal_pit[:k]) < 0.4             # outcomes fall below the optimistic forecast
