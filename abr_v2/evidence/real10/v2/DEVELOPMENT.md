@@ -231,3 +231,37 @@ All variants are seed 0 with gated recalibration; they differ in how the forecas
 Across seeds, v1's recipe spreads by 0.03 (d6). On-policy + bigger gains +0.09, mostly on hard and
 medium. It is a single seed, so v2_d8 trains it with seeds 1 to 4 and tries a larger net (hidden 512,
 40 epochs).
+
+## v2_d8 (CI run 37521947636), spec real10_specs/v2_d8.json: the d7 recipe over seeds, and a larger net
+
+"onpbig" is on-policy data aggregation plus hidden 256 and 24 epochs. "huge" is hidden 512 and 40 epochs
+on the same data, seed 0. All rows use gated recalibration.
+
+| forecaster | pooled QoE | easy | medium | hard | CVaR10 | gate (pooled, medium, hard) |
+|---|---|---|---|---|---|---|
+| onpbig seed 0 | 5.015 | 14.441 | 10.067 | 1.191 | -7.385 | YES |
+| onpbig seed 1 | 5.020 | 14.488 | 10.120 | 1.168 | -7.556 | YES |
+| onpbig seed 2 | 4.956 | 14.560 | 10.096 | 1.063 | -7.889 | YES |
+| onpbig seed 3 | **5.028** | 14.485 | 10.105 | 1.188 | -7.462 | YES |
+| onpbig seed 4 | 4.975 | 14.475 | 10.112 | 1.098 | -7.938 | YES |
+| huge seed 0 | 5.005 | 14.462 | 10.140 | 1.138 | -7.657 | YES |
+| best competitor (RobustMPC) | 3.517 | 12.916 | 7.884 | 0.017 | -8.470 | |
+
+* The recipe holds over seeds: mean 4.999 (range 4.956 to 5.028), against 4.914 for the v1 recipe over
+  its 5 seeds (d6). Every seed is significantly better than all 7 competitors pooled, on medium and on
+  hard, and is above the best competitor in 8 of 10 scenarios.
+* The larger net is not better than the same seed of onpbig (5.005 against 5.015). Capacity is no
+  longer the limit, so development stops here.
+* Easy stays underpowered: 7 windows, every interval above zero, losses at most 0.18 per session and
+  only where dash.js sits at the top rung after a 2.5 to 3.7 s start.
+* Under x2 forecast stress, gated recalibration lifts onpbig seed 0 from 2.612 to 4.320.
+
+**Selection (PROTOCOL.md rule).** Every row above has a feasible CRC certificate (CRC keeps z0 = 14) and
+the stream check of seed 0 holds every bound. The rule takes the highest pooled validation QoE, which is
+onpbig seed 3 (5.028). The other four seeds of the same recipe are scored as robustness rows, so the
+choice of seed is visible in the test.
+
+**Deviation from PROTOCOL.md, stated openly.** The protocol fixed the forecaster to rc_s0. Development
+showed that per-state allocation is inert (d1) and that the forecaster limits QoE (d7, d8), so the
+forecaster was retrained on TRAIN windows only, with the v1 controller as an extra behaviour policy. No
+validation or test window entered training. The v1 forecaster (rc_s0) is scored as an ablation.
