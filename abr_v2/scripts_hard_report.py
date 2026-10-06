@@ -100,36 +100,38 @@ def bh(p: np.ndarray) -> np.ndarray:
     return adj
 
 
-def report(rows: list[dict], ml: str, baselines: list[str], ablations: list[str]) -> str:
+def report(rows: list[dict], ml: str, baselines: list[str], ablations: list[str],
+           groups: tuple[str, ...] = HARD_TYPES, pooled_label: str = "all hard") -> str:
     def vals(name: str, key: str, group: str | None = None) -> np.ndarray:
         return np.asarray([r["m"][name].get(key, np.nan) for r in rows if group is None or r["group"] == group])
 
     names = baselines + [ml] + ablations
-    L = [f"Sessions: {len(rows)} ({len(rows) // len(HARD_TYPES)} per type x {len(HARD_TYPES)} hard types). "
+    counts = ", ".join(f"{g} {sum(r['group'] == g for r in rows)}" for g in groups)
+    L = [f"Sessions: {len(rows)} over {len(groups)} groups ({counts}). "
          "Primary metric: faithful linear QoE, mu = 16, startup priced.\n"]
 
     # 1. primary metric per type
     L += ["## Primary metric: mean QoE per type (bold = best)\n",
-          "| controller | " + " | ".join(HARD_TYPES) + " | all hard |", "|---|" + "---|" * (len(HARD_TYPES) + 1)]
-    means = {n: {g: float(np.nanmean(vals(n, "qoe", g))) for g in HARD_TYPES} for n in names}
+          "| controller | " + " | ".join(groups) + " | " + pooled_label + " |", "|---|" + "---|" * (len(groups) + 1)]
+    means = {n: {g: float(np.nanmean(vals(n, "qoe", g))) for g in groups} for n in names}
     for n in names:
-        means[n]["all"] = float(np.mean([means[n][g] for g in HARD_TYPES]))
-    best_in = {g: max(names, key=lambda n: means[n][g]) for g in list(HARD_TYPES) + ["all"]}
+        means[n]["all"] = float(np.mean([means[n][g] for g in groups]))
+    best_in = {g: max(names, key=lambda n: means[n][g]) for g in list(groups) + ["all"]}
     for n in names:
         cells = [(f"**{means[n][g]:.3f}**" if best_in[g] == n else f"{means[n][g]:.3f}")
-                 for g in list(HARD_TYPES) + ["all"]]
+                 for g in list(groups) + ["all"]]
         L.append(f"| {n} | " + " | ".join(cells) + " |")
     if "ceiling" in rows[0]:
-        ce = {g: float(np.mean([r["ceiling"] for r in rows if r["group"] == g])) for g in HARD_TYPES}
-        L.append("| clairvoyant ceiling (beam 64) | " + " | ".join(f"{ce[g]:.3f}" for g in HARD_TYPES)
+        ce = {g: float(np.mean([r["ceiling"] for r in rows if r["group"] == g])) for g in groups}
+        L.append("| clairvoyant ceiling (beam 64) | " + " | ".join(f"{ce[g]:.3f}" for g in groups)
                  + f" | {np.mean(list(ce.values())):.3f} |")
 
     # 2. pre-declared tests: ML vs each baseline, pooled and per type (paired t-test, BH over all)
     tests = []
-    for g in [None] + list(HARD_TYPES):
+    for g in [None] + list(groups):
         for b in baselines:
             d = vals(ml, "qoe", g) - vals(b, "qoe", g)
-            tests.append((g or "all hard", b, float(d.mean()), float(stats.ttest_1samp(d, 0.0).pvalue),
+            tests.append((g or pooled_label, b, float(d.mean()), float(stats.ttest_1samp(d, 0.0).pvalue),
                           float(stats.wilcoxon(d).pvalue) if np.any(d != 0) else 1.0, int((d > 0).sum()), len(d)))
     adj = bh(np.asarray([t[3] for t in tests]))
     adj_w = bh(np.asarray([t[4] for t in tests]))
@@ -139,7 +141,7 @@ def report(rows: list[dict], ml: str, baselines: list[str], ablations: list[str]
           "|---|---|---|---|---|---|---|---|"]
     verdict: dict[str, list[str]] = {}
     for (g, b, dm, _, _, won, n), pa, pw in zip(tests, adj, adj_w):
-        base = means[b]["all" if g == "all hard" else g]
+        base = means[b]["all" if g == pooled_label else g]
         pct = f"{100 * dm / abs(base):+.0f}%" if abs(base) > 0.05 else "n/a (base near 0)"
         v = "BETTER" if (dm > 0 and pa < 0.05) else ("WORSE" if (dm < 0 and pa < 0.05) else "tie")
         verdict.setdefault(g, []).append(v)
