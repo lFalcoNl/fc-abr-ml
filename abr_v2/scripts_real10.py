@@ -246,6 +246,60 @@ def effect_table(rows: list[dict[str, Any]], ml: str) -> str:
     return "\n".join(lines)
 
 
+# --------------------------------------------------------------------------------------- stall budget
+
+def _stream_run(args: tuple[dict[str, Any], list[Trace]]) -> dict[str, Any]:
+    """One client's stream: the windows played back to back, the risk levels carried across sessions."""
+    from dataclasses import asdict
+
+    import torch
+
+    from abr.policy.riskctl import REGIME_NAMES, Z_MIN, RiskConfig
+    torch.set_num_threads(1)
+    spec, wins = args
+    spec = {**spec, "cfg": {**spec["cfg"], "carry_z": True}}
+    pol = ml_policy("stream", spec)
+    cfg = Config()
+    losses: dict[str, list[float]] = {g: [] for g in ("global", *REGIME_NAMES)}
+    floor = {g: 0 for g in losses}
+    for tr in wins:
+        simulate(pol, tr, cfg.ladder, SimConfig(policy=cfg.policy))
+        losses["global"] += pol.losses
+        for g in REGIME_NAMES:
+            losses[g] += pol.regime_losses[g]
+        for g in floor:
+            floor[g] += pol.floor_stalls[g]
+    c = {**asdict(RiskConfig()), **spec["cfg"]}
+    out = {}
+    for g, ls in losses.items():
+        n = len(ls)
+        if n == 0:
+            continue
+        share = float(np.mean(ls))
+        slack = (c["z0"] - Z_MIN) / (c["eta"] * n)
+        bound = c["alpha"] + slack + floor[g] / n
+        out[g] = {"segments": n, "stall_share": share, "alpha": c["alpha"], "start_slack": slack,
+                  "floor_stalls": floor[g], "bound": bound, "holds": share <= bound + 1e-12}
+    return out
+
+
+def stream_check(spec: dict[str, Any], scen: list[dict[str, Any]], splits: dict[str, dict[str, list[Trace]]],
+                 part: str) -> tuple[dict[str, Any], str]:
+    """Realised stall share against the bound, per scenario stream and per regime, plus one pooled stream."""
+    streams = {s["key"]: windows(splits[s["key"]][part], WINDOW_S) for s in scen}
+    streams["all scenarios, one client"] = [w for s in scen for w in streams[s["key"]]]
+    with ProcessPoolExecutor(workers()) as ex:
+        res = dict(zip(streams, ex.map(_stream_run, [(spec, w) for w in streams.values()]), strict=True))
+    lines = ["| stream | regime | segments | realised stall share | alpha | start slack | floor stalls | bound "
+             "| holds |", "|---|---|---|---|---|---|---|---|---|"]
+    for k, gs in res.items():
+        for g, r in gs.items():
+            lines.append(f"| {k} | {g} | {r['segments']} | {r['stall_share']:.4f} | {r['alpha']:.3f} | "
+                         f"{r['start_slack']:.4f} | {r['floor_stalls']} | {r['bound']:.4f} | "
+                         f"{'yes' if r['holds'] else 'NO'} |")
+    return res, "\n".join(lines)
+
+
 # --------------------------------------------------------------------------------------- dev
 
 def cmd_dev(spec_path: str) -> None:
@@ -285,6 +339,10 @@ def cmd_dev(spec_path: str) -> None:
     rows = score(specs, val_suite)
     names = list(COMPETITORS) + list(specs)
     txt = summary(rows, names, scen)
+    log["streams"] = {}
+    for name in spec.get("stream_check", []):
+        log["streams"][name], stxt = stream_check(specs[name], scen, splits, "val")
+        txt += f"\n\n## Stall budget streams of {name} (validation)\n\n" + stxt
     out = OUT / "dev" / spec["name"]
     out.mkdir(parents=True, exist_ok=True)
     (out / "rows.json").write_text(json.dumps({"rows": rows, "specs": specs, "log": log}, indent=0))
@@ -315,8 +373,10 @@ def cmd_test(lock_path: str) -> None:
     txt = report(rows, ml, list(COMPETITORS), list(lock.get("ablations", {})), groups=keys, pooled_label="pooled")
     txt += "\n\n## Pooled effect sizes\n\n" + effect_table(rows, ml)
     txt += "\n\n## Summary\n\n" + summary(rows, list(COMPETITORS) + list(specs), scen)
+    sres, stxt = stream_check(lock["ml"], scen, splits, "test")
+    txt += "\n\n## Stall budget per client stream and per regime (risk levels carried across sessions)\n\n" + stxt
     res.parent.mkdir(parents=True, exist_ok=True)
-    res.write_text(json.dumps({"lock": lock, "rows": rows}, indent=0))
+    res.write_text(json.dumps({"lock": lock, "rows": rows, "streams": sres}, indent=0))
     (OUT / "test" / "report.md").write_text("# Real-scenario TEST (scored once)\n\n" + txt + "\n")
     print(txt, flush=True)
 

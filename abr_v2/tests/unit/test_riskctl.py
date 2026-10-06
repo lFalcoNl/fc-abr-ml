@@ -66,3 +66,28 @@ def test_online_update_bound() -> None:
         losses.append(loss)
         z = min(len(TAUS) - 1.0, max(Z_MIN, z + cfg.eta * (cfg.alpha - loss)))
     assert np.mean(losses) <= cfg.alpha + (cfg.z0 - Z_MIN) / (cfg.eta * len(losses)) + 1e-9
+
+
+def test_regime_bounds_hold_on_a_stream() -> None:
+    """Per-regime bound with its floor-stall residual, for an over-optimistic forecaster carried across sessions."""
+    from abr.eval.simulator import SimConfig, simulate
+    from abr.hard_suite import DEV_SEEDS, hard_suite
+    from abr.policy.riskctl import REGIME_NAMES
+
+    c = Config()
+    rc = RiskConfig(mode="chance", alpha=0.03, eta=0.5, z0=6.0, regimes=True, carry_z=True)
+    pol = RiskControlledMPC(_Flat(3.0), c.ladder, rc)
+    losses: dict[str, list[float]] = {g: [] for g in ("global", *REGIME_NAMES)}
+    floor = {g: 0 for g in losses}
+    for _, tr in list(hard_suite(DEV_SEEDS[:1]))[:3]:
+        simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
+        losses["global"] += pol.losses
+        for g in REGIME_NAMES:
+            losses[g] += pol.regime_losses[g]
+        for g in floor:
+            floor[g] += pol.floor_stalls[g]
+    assert sum(losses["global"]) > 0
+    for g, ls in losses.items():
+        if ls:
+            bound = rc.alpha + (rc.z0 - Z_MIN) / (rc.eta * len(ls)) + floor[g] / len(ls)
+            assert np.mean(ls) <= bound + 1e-9, g
