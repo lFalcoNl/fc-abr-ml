@@ -35,8 +35,9 @@ from numpy.typing import NDArray
 
 from abr.config import REAL_TIME_PLAYBACK, LadderConfig
 from abr.policy.base import State
+from abr.policy.lookahead import causal_features
 from abr.policy.riskctl import CUM_GRID_S, TAUS, CapacityPredictor
-from abr.policy.riskctl2 import CellRiskConfig, CellRiskMPC
+from abr.policy.riskctl2 import CellRiskConfig, CellRiskMPC, cell_of
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,9 @@ class PlanConfig(CellRiskConfig):
     # across steps (the assumption of Fugu's stochastic MPC), and the controller re-chooses its rung after
     # seeing it. Solved by backward induction on a buffer grid.
     dp: bool = False
+    # cells of the player state in which the scenario-tree recourse is used (empty = every cell); in the
+    # other cells (after a stall, low buffer, volatile link) the planner stays open loop, where the risk is
+    recourse_cells: tuple[str, ...] = ()
     dp_grid_s: float = 0.25
 
 
@@ -71,6 +75,18 @@ class PlanCellRiskMPC(CellRiskMPC):
     def __init__(self, predictor: CapacityPredictor, ladder: LadderConfig, cfg: PlanConfig | None = None,
                  name: str = "rcabr_v3") -> None:
         super().__init__(predictor, ladder, cfg or PlanConfig(), name=name)
+
+    def decide(self, state: State) -> int:
+        """v2's decision; the cell of this decision is recorded first so the planner can depend on it."""
+        self._observe(state)          # score the previous segment first (a second call in decide is a no-op)
+        hist = [x for x in state.throughput_history_kbps if x > 0]
+        self._cur_cell: str | None = None
+        if hist:
+            feats, lvl = causal_features(hist, self._rtts + [state.rtt_ms], self._pred.use_rtt)
+            recent = any(self.losses[-3:]) if self.losses else False
+            spread = float(np.std(np.log(np.maximum(hist[-5:], 1.0) / lvl)))
+            self._cur_cell = cell_of(lvl, spread, state.buffer_s, bool(recent))
+        return super().decide(state)
 
     def _step_rates(self, rates: NDArray[Any]) -> NDArray[Any]:
         """Per-step rate scenarios (scenarios, horizon) from the forecast of the MEAN rate over 1..32 s."""
@@ -132,7 +148,8 @@ class PlanCellRiskMPC(CellRiskMPC):
             member = self._seqs[:, 0][None, :] == np.arange(self._lad.n_rungs)[:, None]
             admissible = (member & ok[None, :]).any(axis=1)
             return int(np.argmax(np.where(admissible, value, -np.inf)))
-        if not getattr(self.cfg, "recourse", False):
+        cells = tuple(getattr(self.cfg, "recourse_cells", ()))
+        if not getattr(self.cfg, "recourse", False) or (cells and self._cur_cell not in cells):
             return super()._plan_chance(rates, safe_rate, state, seg_index)
         w = np.diff(np.concatenate([[0.0], (TAUS[1:] + TAUS[:-1]) / 2, [1.0]]))
         first = self._seqs[:, 0]
