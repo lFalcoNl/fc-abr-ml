@@ -103,7 +103,8 @@ def test_online_recalibration_corrects_an_over_optimistic_forecast() -> None:
 
     c = Config()
     eta = 0.05
-    pol = CellRiskMPC(_Spread(3.0), c.ladder, CellRiskConfig(mode="chance", recal_eta=eta, carry_z=True, recal_carry=True))
+    rc = CellRiskConfig(mode="chance", recal_eta=eta, carry_z=True, recal_carry=True)
+    pol = CellRiskMPC(_Spread(3.0), c.ladder, rc)
     hits = []
     for _, tr in list(hard_suite(DEV_SEEDS[:1]))[:2]:
         simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
