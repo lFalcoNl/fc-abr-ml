@@ -262,8 +262,10 @@ def _stream_run(args: tuple[dict[str, Any], list[Trace]]) -> dict[str, Any]:
     cfg = Config()
     losses: dict[str, list[float]] = {g: [] for g in ("global", *REGIME_NAMES)}
     floor = {g: 0 for g in losses}
+    qoe = []
     for tr in wins:
-        simulate(pol, tr, cfg.ladder, SimConfig(policy=cfg.policy))
+        sess = simulate(pol, tr, cfg.ladder, SimConfig(policy=cfg.policy))
+        qoe.append(session_metrics(sess, tr, with_p1203=False)["qoe"])
         losses["global"] += pol.losses
         for g in REGIME_NAMES:
             losses[g] += pol.regime_losses[g]
@@ -276,10 +278,12 @@ def _stream_run(args: tuple[dict[str, Any], list[Trace]]) -> dict[str, Any]:
         if n == 0:
             continue
         share = float(np.mean(ls))
-        slack = (c["z0"] - Z_MIN) / (c["eta"] * n)
+        eta = c["eta"] if g == "global" or c.get("eta_regime") is None else c["eta_regime"]
+        slack = (c["z0"] - Z_MIN) / (eta * n)
         bound = c["alpha"] + slack + floor[g] / n
         out[g] = {"segments": n, "stall_share": share, "alpha": c["alpha"], "start_slack": slack,
                   "floor_stalls": floor[g], "bound": bound, "holds": share <= bound + 1e-12}
+    out["global"]["mean_qoe"] = float(np.mean(qoe))
     return out
 
 
@@ -291,12 +295,13 @@ def stream_check(spec: dict[str, Any], scen: list[dict[str, Any]], splits: dict[
     with ProcessPoolExecutor(workers()) as ex:
         res = dict(zip(streams, ex.map(_stream_run, [(spec, w) for w in streams.values()]), strict=True))
     lines = ["| stream | regime | segments | realised stall share | alpha | start slack | floor stalls | bound "
-             "| holds |", "|---|---|---|---|---|---|---|---|---|"]
+             "| holds | mean session QoE |", "|---|---|---|---|---|---|---|---|---|---|"]
     for k, gs in res.items():
         for g, r in gs.items():
+            q = f"{r['mean_qoe']:.3f}" if "mean_qoe" in r else ""
             lines.append(f"| {k} | {g} | {r['segments']} | {r['stall_share']:.4f} | {r['alpha']:.3f} | "
                          f"{r['start_slack']:.4f} | {r['floor_stalls']} | {r['bound']:.4f} | "
-                         f"{'yes' if r['holds'] else 'NO'} |")
+                         f"{'yes' if r['holds'] else 'NO'} | {q} |")
     return res, "\n".join(lines)
 
 

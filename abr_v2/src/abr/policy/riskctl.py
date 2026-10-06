@@ -113,6 +113,7 @@ class RiskConfig:
     # uses the most cautious level among the regimes active at the decision, and each regime's level is
     # updated only on its own segments, so the stall bound holds within every regime separately
     regimes: bool = False
+    eta_regime: float | None = None   # step of the regime levels (None: eta); each regime's bound uses its own step
 
 
 # Regimes are read from what the player has observed before the decision, never from the future.
@@ -157,6 +158,7 @@ class RiskControlledMPC:
             self._sizes = (np.asarray(ladder.bitrates_kbps, dtype=np.float64) * seg)[:, None]
         self._seqs = _sequences(ladder.n_rungs, self.cfg.horizon, self.cfg.max_step)
         self._zmax = float(len(TAUS) - 1)
+        self._eta_g = self.cfg.eta if self.cfg.eta_regime is None else self.cfg.eta_regime
         self.z_trace: list[float] = []
         self.reset()
 
@@ -198,14 +200,15 @@ class RiskControlledMPC:
             if self.z < Z_MIN + self.cfg.eta:
                 self.floor_stalls["global"] += 1
             for g in active:
-                if self.zg[g] < Z_MIN + self.cfg.eta:
+                if self.zg[g] < Z_MIN + self._eta_g:
                     self.floor_stalls[g] += 1
         if self.cfg.online:
             step = self.cfg.eta * (self.cfg.alpha - loss)
             self.z = min(self._zmax, max(Z_MIN, self.z + step))
             if self.cfg.regimes:
+                step_g = self._eta_g * (self.cfg.alpha - loss)
                 for g in active:
-                    self.zg[g] = min(self._zmax, max(Z_MIN, self.zg[g] + step))
+                    self.zg[g] = min(self._zmax, max(Z_MIN, self.zg[g] + step_g))
 
     def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
         """Capacity row at fractional quantile index z (linear between neighbouring quantiles)."""

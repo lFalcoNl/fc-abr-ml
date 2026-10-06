@@ -1,0 +1,128 @@
+{
+ "name": "d4",
+ "note": "regime levels with a larger step (they must descend 26 levels within a few hundred regime segments), and the mean session QoE of each stream",
+ "variants": [
+  {
+   "tag": "ml",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true
+   }
+  },
+  {
+   "tag": "ml_e1",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 1.0
+   }
+  },
+  {
+   "tag": "ml_e2",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 2.0
+   }
+  },
+  {
+   "tag": "x15_e2",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 2.0,
+    "pred_scale": 1.5
+   }
+  },
+  {
+   "tag": "x20_e1",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 1.0,
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x20_e2",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 2.0,
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x20_glob",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "pred_scale": 2.0
+   }
+  },
+  {
+   "tag": "x20_fixed",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "calibrate": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": false,
+    "z0": 14.0,
+    "pred_scale": 2.0
+   }
+  }
+ ],
+ "stream_check": [
+  "ml#0",
+  "ml_e1#0",
+  "ml_e2#0",
+  "x15_e2#0",
+  "x20_e1#0",
+  "x20_e2#0",
+  "x20_glob#0",
+  "x20_fixed#0"
+ ]
+}
