@@ -76,3 +76,35 @@ One-client stream with the offsets carried across sessions: recal 0.05 has strea
 **Fix for v2_d3.** The realised outcome is the capacity seen by the transfer, size / (download time
 minus RTT), the quantity the forecaster was trained on. Per-session realised coverage per level is now
 logged (recal_cov in rows.json).
+
+## v2_d3 (CI run 37507735292), spec real10_specs/v2_d3.json: recalibration against capacity
+
+| variant | as trained | x2 optimistic | x0.5 pessimistic |
+|---|---|---|---|
+| no recalibration | **4.926** (8/10) | 2.854 (4/10) | 2.823 |
+| recal 0.02 | 4.813 (8/10) | 4.298 (7/10) | |
+| recal 0.05 | 4.650 (8/10) | **4.717 (9/10)** | 2.710 |
+
+**Coverage.**
+* Realised coverage of the recalibrated forecaster (recal 0.05, mean over sessions) at levels 0.01,
+  0.05, 0.1, 0.2, 0.5, 0.7, 0.9 is 0.064, 0.13, 0.18, 0.27, 0.52, 0.69, 0.87. The median is at its
+  level in every scenario (0.50 to 0.54).
+* Under x2 the median hit rate is 0.78, against 0.50 if calibrated.
+
+**QoE.**
+* Correcting the target barely changed QoE as trained (4.650 vs 4.632). Recalibrating a forecaster
+  that is already about right still costs QoE, because within a 4-minute session the offsets are
+  noisy.
+* Carried across a client's stream, the offsets cost even more (stream QoE 2.92 vs 4.93).
+
+**Reading.**
+* Always-on recalibration trades in-distribution QoE (-0.11 to -0.28) for robustness to a
+  miscalibrated forecaster (+1.4 to +1.9 under x2). That is a trade-off, not an improvement.
+
+**Next (v2_d4): turn recalibration on only when the data reject calibration.**
+* A test martingale (betting e-process) runs on the probability integral transform of each realised
+  capacity under the RAW forecast: E+- = prod(1 +- b (u - 1/2)), b = 1.5.
+* The offsets, tracked all the time, are applied only after max(E+, E-) >= 2 / delta.
+* By Ville's inequality, a forecaster calibrated in the conditional mean triggers this with
+  probability at most delta. So the gate keeps v1's decisions unless the data show miscalibration.
+* Per-session trigger rate and mean PIT are logged.

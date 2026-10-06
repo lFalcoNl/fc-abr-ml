@@ -1,0 +1,21 @@
+{
+ "name": "v2_d4",
+ "primary": "g05",
+ "variants": [
+  {"tag": "g05", "net": "evidence/real10/models/rc_s0.pt",
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "online": true, "z_max": 14.0,
+           "z0_cells": [14, 14, 14, 14, 14], "recal_eta": 0.05, "recal_gate": 0.05},
+   "lams": [-14, -10, -8, -6, -4, -2, 0]},
+  {"tag": "g01", "same_as": "g05", "cfg": {"recal_gate": 0.01}},
+  {"tag": "g05_r10", "same_as": "g05", "cfg": {"recal_eta": 0.1}},
+  {"tag": "r00", "same_as": "g05", "cfg": {"recal_eta": 0.0, "recal_gate": 0.0}},
+  {"tag": "x2_r00", "same_as": "g05", "cfg": {"recal_eta": 0.0, "recal_gate": 0.0, "pred_scale": 2.0}},
+  {"tag": "x2_g05", "same_as": "g05", "cfg": {"pred_scale": 2.0}},
+  {"tag": "x2_g01", "same_as": "g05", "cfg": {"recal_gate": 0.01, "pred_scale": 2.0}},
+  {"tag": "x2_g05_r10", "same_as": "g05", "cfg": {"recal_eta": 0.1, "pred_scale": 2.0}},
+  {"tag": "x15_r00", "same_as": "g05", "cfg": {"recal_eta": 0.0, "recal_gate": 0.0, "pred_scale": 1.5}},
+  {"tag": "x15_g05", "same_as": "g05", "cfg": {"pred_scale": 1.5}},
+  {"tag": "x05_g05", "same_as": "g05", "cfg": {"pred_scale": 0.5}}
+ ],
+ "stream_check": ["g05", "x2_g05"]
+}

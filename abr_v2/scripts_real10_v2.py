@@ -102,6 +102,8 @@ def _score_ep(i: int) -> dict[str, Any]:
         if getattr(pol, "recal_hits", None):
             cov = np.mean(pol.recal_hits, axis=0)
             row["m"][name]["recal_cov"] = [float(x) for x in cov]          # realised coverage per level
+            row["m"][name]["recal_pit_mean"] = float(np.mean(pol.recal_pit))
+            row["m"][name]["recal_triggered"] = 0.0 if pol.recal_trigger is None else 1.0
     return row
 
 
