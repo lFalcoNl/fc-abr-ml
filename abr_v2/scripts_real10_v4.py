@@ -155,6 +155,51 @@ def cmd_inspect() -> None:
         print(json.dumps(d)[:6000], flush=True)
 
 
+def cmd_sessions() -> None:
+    """Bandwidth-only structure of 8vvn3k3hmz per use case x operator x mobility mode (no controller runs).
+
+    Sampling, contiguous sessions (a gap over 3 s starts a new one), lengths, 240 s windows, median,
+    outage share, NR share: decides how the v4 scenarios can be built.
+    """
+    import csv
+    from collections import defaultdict
+    path = fetch("8vvn3k3hmz_Final_Clean_All_anonymized.csv")
+    assert path is not None
+    with path.open(newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    groups: dict[tuple[str, str, str], list[tuple[float, float, str]]] = defaultdict(list)
+    for r in rows:
+        groups[(r["Use_Case"], r["Operator"], r["Mobility_Mode"])].append(
+            (float(r["Time_Seconds"]), float(r["Throughput_Mbps"]), r["System"]))
+    out: dict[str, Any] = {}
+    lines = ["| use case | operator | mode | rows | median dt s | sessions | total s | longest s | sessions >= 240 s "
+             "| windows 240 s | same-time rows | median Mb/s | share < 0.3 Mb/s | NR rows |", "|---" * 14 + "|"]
+    for key in sorted(groups):
+        g = sorted(groups[key])
+        t = np.asarray([x[0] for x in g])
+        thr = np.asarray([x[1] for x in g])
+        dt = np.diff(t)
+        cuts = np.flatnonzero(dt > 3.0)
+        starts = np.concatenate([[0], cuts + 1])
+        ends = np.concatenate([cuts, [len(t) - 1]])
+        lens = t[ends] - t[starts]
+        rec = {"rows": len(g), "median_dt": float(np.median(dt)) if len(dt) else 0.0,
+               "dt_p90": float(np.percentile(dt, 90)) if len(dt) else 0.0, "sessions": len(lens),
+               "total_s": float(lens.sum()), "longest_s": float(lens.max()), "long_sessions": int((lens >= 240).sum()),
+               "windows": int(np.sum(np.floor(lens / 240.0))), "same_time": int(np.sum(dt == 0)),
+               "lengths": sorted((round(float(x), 1) for x in lens), reverse=True)[:30],
+               "median_mbps": float(np.median(thr)), "outage": float(np.mean(thr < 0.3)),
+               "nr_rows": float(np.mean([x[2] == "NR" for x in g]))}
+        out["|".join(key)] = rec
+        lines.append(f"| {key[0]} | {key[1]} | {key[2]} | {rec['rows']} | {rec['median_dt']:.2f} | {rec['sessions']} | "
+                     f"{rec['total_s']:.0f} | {rec['longest_s']:.0f} | {rec['long_sessions']} | {rec['windows']} | "
+                     f"{rec['same_time']} | {rec['median_mbps']:.2f} | {rec['outage']:.3f} | {rec['nr_rows']:.2f} |")
+    o = OUT / "inspect"
+    (o / "sessions_8vvn3k3hmz.json").write_text(json.dumps(out, indent=1))
+    (o / "sessions_8vvn3k3hmz.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines), flush=True)
+
+
 # --------------------------------------------------------------------------------------- development
 
 PARTS = ("v1_val", "external", "v1_test", "irish4g")
@@ -263,6 +308,8 @@ if __name__ == "__main__":
         cmd_probe()
     elif cmd == "inspect":
         cmd_inspect()
+    elif cmd == "sessions":
+        cmd_sessions()
     elif cmd == "dev":
         cmd_dev(sys.argv[2])
     else:
