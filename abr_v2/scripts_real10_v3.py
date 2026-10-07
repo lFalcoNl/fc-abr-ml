@@ -484,6 +484,20 @@ def cmd_diag(spec_path: str) -> None:
     print("\n".join(lines[:60]), flush=True)
 
 
+def cmd_train(spec_path: str) -> None:
+    """Train forecasters only (TRAIN windows of the 10 v1 scenarios, no development or test data):
+    {"nets": [{"tag", "seed", "epochs", "hidden", "onpolicy"}]}; writes evidence/real10/v3/models.json."""
+    spec = json.loads(Path(spec_path).read_text())
+    t0 = time.time()
+    out = OUT / "models.json"
+    done = json.loads(out.read_text()) if out.exists() else {}
+    for t in spec["nets"]:
+        path = train_net(t["tag"], t)
+        done[path] = {**t, "sha256": V1.sha256(path)}
+        out.write_text(json.dumps(done, indent=1))
+        print(f"[v3 train] {path} in {time.time() - t0:.0f}s", flush=True)
+
+
 # --------------------------------------------------------------------------------------- final test
 
 def cmd_test(lock_path: str) -> None:
@@ -549,6 +563,8 @@ if __name__ == "__main__":
         cmd_dev(sys.argv[2])
     elif cmd == "diag":
         cmd_diag(sys.argv[2])
+    elif cmd == "train":
+        cmd_train(sys.argv[2])
     elif cmd == "test":
         cmd_test(sys.argv[2])
     else:
