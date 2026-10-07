@@ -1,0 +1,127 @@
+"""RC-ABR v4: session-level stall control on top of the v3 planner (riskctl3.PlanCellRiskMPC).
+
+The v3 test (evidence/real10/v3/VERDICTS.md) met its per-SEGMENT stall budget (2.2% of segments, bound
+3.2%) while 54% of its SESSIONS had a stall, twice BOLA's share. The budget alpha = 3% of segments allows
+about two stalled segments in a 60-segment session, and every cell starts at level 14 (the 0.9 forecast
+quantile), so the controller learns caution only from a stall. A viewer judges a session by whether it
+stalled at all, and a first stall costs more than its seconds (the QoE with mu 50 and the P.1203 model
+both weigh stall onsets). v4 changes what the controller protects:
+
+* ``clean_z``: while the session has not stalled yet, the risk level is capped at clean_z (a lower
+  forecast quantile), so the first stall of a session has a small probability per segment; after it, v3's
+  levels apply unchanged. Lowering the level used by the action never raises the stall share, and the
+  online updates of every level (and so every deterministic bound of v1 to v3) are untouched.
+* ``event_w``: the planning objective charges each stall ONSET this much (Mb/s units, as the QoE), on top
+  of mu per second, so plans are scored by the expected number of stalls and not only their length. With
+  the scenario average (or the recourse groups) this is event_w x the forecast probability of a stall.
+* ``clean_event_w``: the onset cost while the session is still clean (default: event_w).
+* ``recourse_min_buf``: the scenario-tree recourse is used only at this buffer or more (seconds).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+from abr.config import REAL_TIME_PLAYBACK, LadderConfig
+from abr.policy.base import State
+from abr.policy.riskctl import CUM_GRID_S, CapacityPredictor
+from abr.policy.riskctl3 import PlanCellRiskMPC, PlanConfig
+
+
+@dataclass(frozen=True)
+class SessionConfig(PlanConfig):
+    """v3 settings plus the session-level stall control."""
+
+    clean_z: float = 1e9          # level cap until the session's first stall (1e9: off, v3 exactly)
+    event_w: float = 0.0          # planning cost of a stall onset, Mb/s (0: v3 exactly)
+    clean_event_w: float = -1.0   # onset cost while the session is clean (< 0: event_w)
+    recourse_min_buf: float = 0.0
+
+
+class SessionRiskMPC(PlanCellRiskMPC):
+    """The v3 planner with the session-level stall control."""
+
+    def __init__(self, predictor: CapacityPredictor, ladder: LadderConfig, cfg: SessionConfig | None = None,
+                 name: str = "rcabr_v4") -> None:
+        super().__init__(predictor, ladder, cfg or SessionConfig(), name=name)
+
+    def _clean(self) -> bool:
+        """No played segment of this session has stalled yet."""
+        return not any(self.losses)
+
+    def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
+        """The level used by the action, capped while the session is clean."""
+        if self._clean():
+            z = min(z, float(self.cfg.clean_z))   # type: ignore[attr-defined]
+        return super()._table_at(table, z)
+
+    def _plan_core(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
+        """v3's plan; the recourse is switched off below recourse_min_buf."""
+        if state.buffer_s < float(self.cfg.recourse_min_buf):   # type: ignore[attr-defined]
+            return super(PlanCellRiskMPC, self)._plan_chance(rates, safe_rate, state, seg_index)   # open loop
+        return super()._plan_core(rates, safe_rate, state, seg_index)
+
+    def _rollout(self, mean_rate: NDArray[Any], state: State, seg_index: int) -> tuple[NDArray[Any], NDArray[Any]]:
+        """v3's rollout (riskctl3) with the stall-onset cost."""
+        cfg: SessionConfig = self.cfg     # type: ignore[assignment]
+        sw_w = float(cfg.sw_w)
+        gamma = float(cfg.stall_gamma)
+        ev_w = float(cfg.event_w)
+        if self._clean() and cfg.clean_event_w >= 0:
+            ev_w = float(cfg.clean_event_w)
+        lad = self._lad
+        s_grid = np.concatenate([[0.0], CUM_GRID_S])
+        c_grid = np.concatenate([[0.0], np.maximum.accumulate(CUM_GRID_S * mean_rate)])
+        tail_rate = max(float(mean_rate[-1]), 1.0)
+
+        def cap(t: NDArray[Any]) -> NDArray[Any]:
+            inside = np.interp(t, s_grid, c_grid)
+            return np.where(t > s_grid[-1], c_grid[-1] + (t - s_grid[-1]) * tail_rate, inside)
+
+        def inv(c: NDArray[Any]) -> NDArray[Any]:
+            cg = c_grid + np.arange(len(c_grid)) * 1e-6
+            inside = np.interp(c, cg, s_grid)
+            return np.where(c > cg[-1], s_grid[-1] + (c - cg[-1]) / tail_rate, inside)
+
+        seqs = self._seqs
+        n = len(seqs)
+        seg = lad.segment_duration_s
+        rtt = state.rtt_ms / 1000.0
+        t = np.zeros(n)
+        buf = np.full(n, state.buffer_s)
+        playing = np.full(n, state.playing)
+        last_q = np.full(n, self._q[state.last_rung])
+        val = np.zeros(n)
+        tot_stall = np.zeros(n)
+        for h in range(cfg.horizon):
+            r = seqs[:, h]
+            size = self._sizes[r, (seg_index + h) % self._sizes.shape[1]]
+            if REAL_TIME_PLAYBACK:
+                wait = np.where(playing, np.maximum(0.0, buf + seg - lad.buffer_cap_s), 0.0)
+                t = t + wait
+                buf = buf - wait
+            start = t + rtt
+            dl = inv(cap(start) + size) - t
+            was_playing = playing
+            stall = np.where(playing, np.maximum(0.0, dl - buf), dl)
+            buf = np.where(playing, np.maximum(0.0, buf - dl) + seg, buf + seg)
+            buf = np.minimum(buf, lad.buffer_cap_s)
+            playing = playing | (buf >= lad.startup_buffer_s)
+            q = self._q[r]
+            switch = np.abs(q - last_q) if (h > 0 or seg_index > 0) else np.zeros(n)
+            onset = (was_playing & (stall > 1e-6)).astype(np.float64)
+            val += q - gamma ** h * (cfg.mu * stall + ev_w * onset) - sw_w * switch
+            tot_stall += np.where(was_playing, stall, 0.0)
+            last_q = q
+            t = t + dl
+        val += cfg.terminal_w * buf
+        r_h = min(float(np.interp(seg * cfg.horizon, CUM_GRID_S, mean_rate)) / 1000.0, float(self._q[-1]))
+        hb = float(cfg.hold_bonus) + float(cfg.hold_rel) * r_h
+        if hb > 0 and seg_index > 0 and (not cfg.hold_cells or getattr(self, "_cur_cell", None) in cfg.hold_cells):
+            val += hb * (seqs[:, 0] == state.last_rung)
+        val += float(cfg.terminal_rel) * r_h * buf
+        return val, tot_stall

@@ -1,0 +1,64 @@
+"""RC-ABR v4 (policy/riskctl4.py): the defaults are v3 exactly; each session control only lowers risk."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from abr.config import Config
+from abr.eval.simulator import SimConfig, simulate
+from abr.hard_suite import DEV_SEEDS, hard_suite
+from abr.policy.riskctl import CUM_GRID_S, TAUS
+from abr.policy.riskctl3 import PlanCellRiskMPC, PlanConfig
+from abr.policy.riskctl4 import SessionConfig, SessionRiskMPC
+
+V3 = {"mode": "chance", "recourse": True, "branches": 5, "recourse_cells": ("calm", "low_level"), "sw_w": 1.5,
+      "startup_lowest": True, "up_hold": 1, "terminal_rel": 0.2, "recal_eta": 0.05, "recal_gate": 0.05}
+
+
+class _Spread:
+    use_rtt = False
+
+    def __call__(self, feats, hist, lvl):  # type: ignore[no-untyped-def]
+        q = np.log(1.2) + 0.3 * (np.arange(len(TAUS)) - 7.0)
+        return np.repeat(q[:, None], len(CUM_GRID_S), axis=1)
+
+
+def _traces(n: int = 3):  # type: ignore[no-untyped-def]
+    return [t for _, t in list(hard_suite(DEV_SEEDS[:1]))[:n]]
+
+
+def _run(pol, tr):  # type: ignore[no-untyped-def]
+    c = Config()
+    return simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
+
+
+def test_defaults_reproduce_v3() -> None:
+    c = Config()
+    for tr in _traces():
+        a = _run(PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(**V3)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3)), tr)
+        assert a.rungs == b.rungs
+
+
+def test_clean_level_cap_never_raises_the_rate_while_clean() -> None:
+    """Until the first stall, a lower level cap gives a lower or equal mean rung."""
+    c = Config()
+    for tr in _traces():
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=4.0)), tr)
+        assert np.mean(b.rungs[:10]) <= np.mean(a.rungs[:10]) + 1e-9
+
+
+def test_onset_cost_lowers_plan_values_only_where_a_stall_starts() -> None:
+    from abr.policy.base import State
+    c = Config()
+    rate = np.full(len(CUM_GRID_S), 900.0)
+    st = State(buffer_s=7.0, last_rung=2, throughput_kbps=900.0, throughput_history_kbps=(900.0,) * 5,
+               rtt_ms=45.0, lcb_kbps=800.0, playing=True)
+    p0 = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(mode="chance"))
+    p1 = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(mode="chance", event_w=5.0))
+    v0, s0 = p0._rollout(rate, st, 3)
+    v1, s1 = p1._rollout(rate, st, 3)
+    assert np.allclose(s0, s1) and (s0 > 1e-6).any() and (s0 == 0).any()
+    assert np.allclose(v0[s0 == 0], v1[s0 == 0])
+    assert np.all(v1[s0 > 1e-6] <= v0[s0 > 1e-6] - 5.0 + 1e-9)
