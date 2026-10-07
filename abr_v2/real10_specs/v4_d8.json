@@ -1,0 +1,151 @@
+{
+ "name": "v4_d8",
+ "note": "d7: arming at a 4 s buffer keeps E on the v3 pool (passes every check there) but fires too late on Irish 4G (stalled sessions 54%, as E); early link volatility barely predicts which sessions stall. The v3 test ablation showed the scenario-tree recourse doubled Irish stalled sessions (31.5% open loop vs 53.9%) at no significant QoE gain, and it was enabled in the calm cell, where Irish stalls start. d8: recourse only in the low-level cell (3G), alone and with arming; first run with Pensieve (v12, ctrl13) among the competitors (CRITERION.md amendment 1).",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "rl",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "ab4",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "arm_buf": 4.0
+   }
+  },
+  {
+   "tag": "open",
+   "cfg": {
+    "recourse": false
+   }
+  },
+  {
+   "tag": "rl",
+   "cfg": {
+    "recourse_cells": [
+     "low_level"
+    ]
+   }
+  },
+  {
+   "tag": "rl_ab4",
+   "cfg": {
+    "recourse_cells": [
+     "low_level"
+    ],
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "arm_buf": 4.0
+   }
+  },
+  {
+   "tag": "rl_ab6",
+   "cfg": {
+    "recourse_cells": [
+     "low_level"
+    ],
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "arm_buf": 6.0
+   }
+  },
+  {
+   "tag": "rl_ab8",
+   "cfg": {
+    "recourse_cells": [
+     "low_level"
+    ],
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "arm_buf": 8.0
+   }
+  },
+  {
+   "tag": "rl_ev48",
+   "cfg": {
+    "recourse_cells": [
+     "low_level"
+    ],
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "rl_ad3",
+   "cfg": {
+    "recourse_cells": [
+     "low_level"
+    ],
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "arm_drop": 0.3
+   }
+  },
+  {
+   "tag": "rl_ab6_ev48",
+   "cfg": {
+    "recourse_cells": [
+     "low_level"
+    ],
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "arm_buf": 6.0,
+    "event_w": 48.0
+   }
+  }
+ ]
+}
