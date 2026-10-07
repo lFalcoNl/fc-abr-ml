@@ -1,0 +1,181 @@
+{
+ "name": "v3_d7",
+ "note": "d6: relative buffer value plus up-hold plus lowest-rung startup fix every stall and startup weak spot; switches remain; a dead band (hold bonus) on keeping the current rung",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "B",
+ "variants": [
+  {
+   "tag": "B",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "B_hb05",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2,
+    "hold_bonus": 0.5
+   }
+  },
+  {
+   "tag": "B_hb1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2,
+    "hold_bonus": 1.0
+   }
+  },
+  {
+   "tag": "B_hb2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2,
+    "hold_bonus": 2.0
+   }
+  },
+  {
+   "tag": "B_tr01_hb1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.1,
+    "hold_bonus": 1.0
+   }
+  },
+  {
+   "tag": "B_tr01_hb05",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.1,
+    "hold_bonus": 0.5
+   }
+  },
+  {
+   "tag": "B_sw15_hb1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2,
+    "hold_bonus": 1.0
+   }
+  },
+  {
+   "tag": "B_nouh_hb1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 0,
+    "terminal_rel": 0.2,
+    "hold_bonus": 1.0
+   }
+  },
+  {
+   "tag": "B_tr01",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.1
+   }
+  }
+ ],
+ "gate": [
+  "B",
+  "B_hb05",
+  "B_hb1",
+  "B_hb2",
+  "B_tr01_hb1",
+  "B_tr01_hb05",
+  "B_sw15_hb1",
+  "B_nouh_hb1",
+  "B_tr01"
+ ]
+}
