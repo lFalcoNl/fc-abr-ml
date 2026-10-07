@@ -10,6 +10,50 @@ State as of 2026-10-07 16:20 UTC. Paste the prompt below into the new session, t
 > real-world (non-learned) ABR algorithms, validated on a new unseen dataset, then a detailed Ukrainian
 > paper. Work autonomously; never fabricate, never tune on a test set, report losses honestly.
 
+## What has been achieved (all numbers from committed, scored-once test reports)
+
+**Delivered.**
+* Ukrainian paper on v1: `/mnt/project-files/hard-abr/Makohon_ABR_UA_RC-ABR_real10_20261006.docx`
+  (also under `scopus/final_versions/`), with its audit `RC-ABR_paper_AUDIT.md`. Still waits on FalcoN
+  for affiliation, ORCID and e-mail placeholders.
+* A reproducible study pipeline: 10 real scenarios (2 easy, 3 medium, 5 hard) fixed from bandwidth only,
+  7 real-world competitors, 30+ metrics (QoE variants, P.1203, stalls, switches, tails), BH-corrected
+  t-tests and Wilcoxon, pre-registered RULE + sha256 lock + one-shot test for every version.
+
+**Scientific results.**
+* **v1** (learned capacity-quantile forecaster + chance-constrained MPC + online stall-budget control),
+  test of 90 unseen windows: beats all 7 pooled and in every level; QoE 5.32 vs 4.02 (best competitor);
+  8/10 scenarios; stall bound holds per stream and per regime; under a 2x over-optimistic forecast the
+  online control keeps stalls at 3.3% vs 10.9% without it. Gain comes mainly from the learned forecaster.
+* **v2** (per-state risk cells, gated online recalibration), 126 windows of 4 never-used scenarios:
+  beats all 7 in the mean (BOLA 0.529 vs 0.893), all 5 seeds; but BOLA wins more single sessions
+  (45/126 for v2); recalibration repairs a 2x optimistic forecast (+0.365). Ties v1 otherwise.
+* **v3** (scenario-tree recourse planner, 5-net forecaster ensemble), 590 fresh Irish 4G windows:
+  QoE 4.001 vs RobustMPC 3.159 and BOLA 3.132, better than all 7 pooled, on easy and medium, and per
+  session at every level; but ties BOLA on hard and stalls in 54% of sessions vs BOLA 27% (not met).
+* **v4** (session-level stall control), development only: stalled sessions on Irish 4G cut from 54% to
+  29% (BOLA 27%) while keeping 4G QoE (3.958) and raising hard-level QoE (1.119 to 1.318). Causes of the
+  remaining losses found and fixes built (section 3). Not yet tested on unseen data.
+
+**Not achieved yet.** "No weak spots": v4 still loses some 3G per-session medians, some fast-link
+scenarios, and longest stall vs BOLA/FESTIVE; raw switch count is higher than hls.js, FESTIVE and
+RobustMPC in every version (FalcoN has not decided if that may be a reported trade-off).
+
+## How to continue (for FalcoN, step by step)
+
+1. **Unblock runs first.** GitHub Actions has failed every job instantly since 2026-10-07 14:09 UTC.
+   Either check Billing (Actions minutes / spending limit) on the GitHub account that owns fc-abr, or
+   give the new Claude a cloud environment whose Allowed domains include `zenodo.org`,
+   `datasets.simula.no`, `users.ugent.be`, `data.mendeley.com` (Project settings, Cloud environment,
+   Add cloud environment).
+2. **Start a new Claude Code session** (web or desktop) on repo `ghostCODERWEB/fc-abr`, branch
+   `claude/ml-hard-scenarios-t08iad`, and paste the prompt above.
+3. **Let it work.** It reads this file, runs sweeps d4 and d5, iterates until the weak-spot checks
+   pass, fixes the Malaysian test scenarios, locks, runs the one-shot multi-seed test, and only then
+   writes the new Ukrainian paper.
+4. **Decide when asked:** whether raw switch count may be reported as a trade-off; and fill the paper's
+   affiliation, ORCID and e-mail.
+
 ## 1. Goal and standing rules (from FalcoN)
 
 * "ML should have no weak spots. It must win." "Do not stop until weaknesses are fixed and wins are
