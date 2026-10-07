@@ -143,3 +143,17 @@ Weak spots that look structural rather than fixable (to report, not hide):
 * bitrate vs BBA-0 (-0.65 to -0.71 Mb/s): BBA-0 reaches it by stalling 20 to 83 s per session.
 * sessions with a stall vs FESTIVE (+0.036 to +0.044): FESTIVE has the worst QoE of all 7 (-0.99).
 * raw switches vs hls.js, FESTIVE, RobustMPC: v3's d7/d8 found no dead band that keeps the QoE wins.
+
+## d6: caps only in the risky cells (local, 2026-10-08), read under CRITERION.md
+
+All variants keep A2 (QoE variants) and nearly all of B (stalls vs the good-QoE competitor, RobustMPC)
+but none passes A1: 7 to 9 failed per-scenario QoE checks (criterion.md). Leaving the low-level cell
+uncapped changes nothing on 3G (metro and tram still lost to BOLA per session), so the 3G losses do not
+come from the cap in that cell. lo_ff1_s0 and lo_ff1_calm2 get to 7.
+
+The pattern across d3 to d6: every A1 check that a capped variant fails, except ireland_4g:train_B and
+bus_A (which E fails too), is passed by the uncapped v3 recipe E, while E fails B. The capped recipe is
+the right controller only for sessions that are actually at risk. Next (d7): sessions start as E and arm
+the caps when the player observes risk: buffer below arm_buf s during playback, a segment rate below
+arm_drop x the previous one, or the first stall (riskctl4 arm_buf, arm_drop, armed_terminal_rel; tests
+in test_riskctl4.py: unarmed = the uncapped planner, no trigger = armed from the start).
