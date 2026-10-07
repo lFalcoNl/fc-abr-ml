@@ -73,3 +73,11 @@ def test_clean_open_loop_matches_open_loop_on_a_stall_free_session() -> None:
             continue
         b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_open_loop=True)), tr)
         assert sa.rungs == b.rungs
+
+
+def test_uniform_cell_caps_equal_the_global_cap() -> None:
+    c = Config()
+    for tr in _traces():
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=3.0)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z_cells=(3.0,) * 5)), tr)
+        assert a.rungs == b.rungs

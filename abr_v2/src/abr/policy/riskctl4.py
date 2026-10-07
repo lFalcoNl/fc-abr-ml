@@ -11,6 +11,9 @@ both weigh stall onsets). v4 changes what the controller protects:
   forecast quantile), so the first stall of a session has a small probability per segment; after it, v3's
   levels apply unchanged. Lowering the level used by the action never raises the stall share, and the
   online updates of every level (and so every deterministic bound of v1 to v3) are untouched.
+* ``clean_z_cells``: the same cap per cell of the player state (CELL_NAMES order: after a stall, low
+  buffer, volatile, low level, calm); a single low cap also held back fast, stable links (d2), where a
+  stall is unlikely at any rung.
 * ``event_w``: the planning objective charges each stall ONSET this much (Mb/s units, as the QoE), on top
   of mu per second, so plans are scored by the expected number of stalls and not only their length. With
   the scenario average (or the recourse groups) this is event_w x the forecast probability of a stall.
@@ -31,6 +34,7 @@ from numpy.typing import NDArray
 from abr.config import REAL_TIME_PLAYBACK, LadderConfig
 from abr.policy.base import State
 from abr.policy.riskctl import CUM_GRID_S, CapacityPredictor
+from abr.policy.riskctl2 import CELL_NAMES
 from abr.policy.riskctl3 import PlanCellRiskMPC, PlanConfig
 
 
@@ -39,6 +43,7 @@ class SessionConfig(PlanConfig):
     """v3 settings plus the session-level stall control."""
 
     clean_z: float = 1e9          # level cap until the session's first stall (1e9: off, v3 exactly)
+    clean_z_cells: tuple[float, ...] = ()   # per-cell caps in CELL_NAMES order (empty: clean_z everywhere)
     event_w: float = 0.0          # planning cost of a stall onset, Mb/s (0: v3 exactly)
     clean_event_w: float = -1.0   # onset cost while the session is clean (< 0: event_w)
     recourse_min_buf: float = 0.0
@@ -58,8 +63,13 @@ class SessionRiskMPC(PlanCellRiskMPC):
 
     def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
         """The level used by the action, capped while the session is clean."""
+        cfg: SessionConfig = self.cfg     # type: ignore[assignment]
         if self._clean():
-            z = min(z, float(self.cfg.clean_z))   # type: ignore[attr-defined]
+            cap = float(cfg.clean_z)
+            cell = getattr(self, "_cur_cell", None)
+            if cfg.clean_z_cells and cell in CELL_NAMES:
+                cap = float(cfg.clean_z_cells[CELL_NAMES.index(cell)])
+            z = min(z, cap)
         return super()._table_at(table, z)
 
     def _plan_core(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:

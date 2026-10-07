@@ -1,0 +1,158 @@
+{
+ "name": "v4_d3",
+ "note": "d2: a low cap until the first stall (clean_z 0) removes the stall weak spot (Irish 27.5% vs BOLA 26.9%) but loses QoE on fast stable links; terminal_rel 1 and event_w 48 raise QoE. d3: caps per cell (low on volatile, low-buffer and low-level states, higher on calm links), combined with the buffer value and the onset cost",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "cc5_tr1",
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "cz0",
+   "cfg": {
+    "clean_z": 0.0
+   }
+  },
+  {
+   "tag": "cz1_tr1",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "cc10",
+   "cfg": {
+    "clean_z_cells": [
+     0,
+     0,
+     0,
+     0,
+     10
+    ]
+   }
+  },
+  {
+   "tag": "cc5",
+   "cfg": {
+    "clean_z_cells": [
+     0,
+     0,
+     0,
+     0,
+     5
+    ]
+   }
+  },
+  {
+   "tag": "cc10_tr1",
+   "cfg": {
+    "clean_z_cells": [
+     0,
+     0,
+     0,
+     0,
+     10
+    ],
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "cc5_tr1",
+   "cfg": {
+    "clean_z_cells": [
+     0,
+     0,
+     0,
+     0,
+     5
+    ],
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "cc5_tr1_ev48",
+   "cfg": {
+    "clean_z_cells": [
+     0,
+     0,
+     0,
+     0,
+     5
+    ],
+    "terminal_rel": 1.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cc3_tr1",
+   "cfg": {
+    "clean_z_cells": [
+     0,
+     0,
+     0,
+     0,
+     3
+    ],
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "cl3_tr1",
+   "cfg": {
+    "clean_z_cells": [
+     0,
+     0,
+     0,
+     3,
+     7
+    ],
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "tr1_ev48",
+   "cfg": {
+    "terminal_rel": 1.0,
+    "event_w": 48.0
+   }
+  }
+ ]
+}
