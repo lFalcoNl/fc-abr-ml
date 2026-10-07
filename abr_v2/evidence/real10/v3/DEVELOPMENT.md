@@ -104,6 +104,16 @@ ensembles: 0 to 1 fail each, all of the noise-level kind above.
 Without the lowest-rung startup, the 5G-static median vs hls.js recovers, but startup and longest stall
 lose to BOLA again (longest stall includes the startup wait). Kept.
 
+## d15: recipe E on 5 independent ensembles
+
+The 4 new ensembles (seeds 5 to 24, trained by v3_train_ens_a/_b on the TRAIN windows only) with
+recipe E: pooled 3.306 to 3.329 (E 3.344), every mean, level and pooled per-session check passed on
+every ensemble. Remaining fails: per-scenario medians on norway_3g:metro (14 sessions; 6 or 7 of 14
+won) and tram (51 to 53 of 107 won) vs BOLA, between -0.012 and -0.003, i.e. ties; and two scenario
+means (norway_3g:train for g1, -1.832 vs BOLA -1.670; norway_3g:car, 3 sessions, 0.581 vs 0.588 for
+g3). No stall or startup metric worse than any competitor on any ensemble. The fresh test set has no
+3G link. Further tuning on this pool would select on noise, so recipe E is locked as it is.
+
 ## Chosen recipe (E)
 
 PlanCellRiskMPC (riskctl3) on the v2 risk control, with recourse 5 groups in the calm and low-level

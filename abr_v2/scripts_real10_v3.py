@@ -250,7 +250,7 @@ def _metric(r: dict[str, Any], name: str, key: str) -> float:
         return float(m["qoe"] - m["smoothness"])
     if key == "qoe_sw4":
         return float(m["qoe"] - 3.0 * m["smoothness"])
-    return float(m[key])
+    return float(m.get(key, np.nan))      # P.1203 is missing where the standard model cannot run
 
 
 def secondary_spots(rows: list[dict[str, Any]], tag: str) -> dict[str, Any]:
@@ -260,6 +260,9 @@ def secondary_spots(rows: list[dict[str, Any]], tag: str) -> dict[str, Any]:
     for key, label, sign in SECONDARY:
         for c in V2.COMPETITORS:
             d = np.asarray([_metric(r, tag, key) - _metric(r, c, key) for r in rows])
+            d = d[np.isfinite(d)]
+            if not len(d):
+                continue
             tests.append({"key": key, "label": label, "comp": c, "diff": float(d.mean()), "sign": sign,
                           "pw": V2._wilcoxon(d), "won": int((sign * d > 0).sum()), "lost": int((sign * d < 0).sum())})
     for t, pa in zip(tests, V2.bh(np.asarray([t["pw"] for t in tests])), strict=True):
@@ -279,7 +282,7 @@ def secondary_table(rows: list[dict[str, Any]], tags: list[str]) -> list[str]:
     names = [*V2.COMPETITORS, *tags]
     lines = ["| metric | " + " | ".join(names) + " |", "|---|" + "---|" * len(names)]
     for key, label, _ in SECONDARY:
-        lines.append(f"| {label} | " + " | ".join(f"{np.mean([_metric(r, n, key) for r in rows]):.3f}"
+        lines.append(f"| {label} | " + " | ".join(f"{np.nanmean([_metric(r, n, key) for r in rows]):.3f}"
                                                   for n in names) + " |")
     return lines
 
