@@ -157,3 +157,24 @@ the right controller only for sessions that are actually at risk. Next (d7): ses
 the caps when the player observes risk: buffer below arm_buf s during playback, a segment rate below
 arm_drop x the previous one, or the first stall (riskctl4 arm_buf, arm_drop, armed_terminal_rel; tests
 in test_riskctl4.py: unarmed = the uncapped planner, no trigger = armed from the start).
+
+## d7: arm the caps on observed risk (local, 2026-10-08), read under CRITERION.md
+
+| variant | A1 fails all / irish4g / v3pool | B worse all / irish4g | Irish stalled sessions |
+|---|---|---|---|
+| E | 3 / 4 / 0 | 4 / 7 | 0.539 |
+| s1_ff15 | 8 / 4 / 7 | 0 / 3 | 0.293 |
+| ab4 (arm at buffer < 4 s) | 2 / 3 / **0** | 4 / 7 | 0.539 |
+| ab6 | 6 / 2 / 4 | 4 / 8 | 0.432 |
+| ab8 | 8 / 3 / 5 | 1 / 7 | 0.322 |
+| ad3 (arm at a 0.3x rate drop) | 4 / 3 / 2 | 4 / 7 | 0.520 |
+| ab8_ad5 | 9 / 3 / 6 | 1 / 4 | 0.312 |
+
+ab4 and E pass EVERY check on the v3 pool (289 sessions); arming separates the two regimes in principle.
+But a buffer trigger fires too late on Irish 4G, where stalls start from the calm cell. Early link
+volatility barely predicts which sessions will stall (median CoV over the first 40 s: 0.38 stalled vs
+0.32 clean on Irish 4G), consistent with the v10 finding that collapses from a healthy link carry
+little causal warning. The v3 test ablation points elsewhere: the scenario-tree recourse doubled
+Irish stalled sessions (open loop 31.5% vs 53.9%) at no significant QoE gain, and it is enabled in the
+calm cell. d8: recourse only in the low-level cell, alone and with arming, and from d8 on with both
+Pensieve models as competitors.
