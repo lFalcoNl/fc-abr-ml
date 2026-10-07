@@ -27,6 +27,12 @@ both weigh stall onsets). v4 changes what the controller protects:
   longer bought bitrate once the cap was on).
 * ``clean_open_loop``: no recourse until the session's first stall (the open-loop plan of v1/v2 prices
   every quantile scenario into one plan and stalled far fewer sessions on the Irish 4G set).
+* ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
+  risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
+  stalls, where the cap only cost bitrate). The caps arm when the buffer falls below arm_buf seconds
+  during playback, when a measured segment rate falls below arm_drop x the previous one, or at the first
+  stall; until then the planner is v3's, with terminal_rel; once armed, armed_terminal_rel. Both triggers
+  are observed by the player; with both off (0) the session is armed from the start (v4 as before).
 """
 
 from __future__ import annotations
@@ -57,6 +63,9 @@ class SessionConfig(PlanConfig):
     stall_z: float = 1e9          # level cap after the first stall (1e9: off)
     fast_free: float = 0.0        # caps lifted at a recent rate >= fast_free x top rung (0: off)
     low_sw_w: float = -1.0        # switch weight in the low-level cell (< 0: sw_w)
+    arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
+    arm_drop: float = 0.0         # caps arm once a segment rate < arm_drop x the previous one (0: off)
+    armed_terminal_rel: float = -1.0   # terminal_rel once armed (< 0: terminal_rel)
 
 
 class SessionRiskMPC(PlanCellRiskMPC):
@@ -65,6 +74,16 @@ class SessionRiskMPC(PlanCellRiskMPC):
     def __init__(self, predictor: CapacityPredictor, ladder: LadderConfig, cfg: SessionConfig | None = None,
                  name: str = "rcabr_v4") -> None:
         super().__init__(predictor, ladder, cfg or SessionConfig(), name=name)
+
+    def reset(self) -> None:
+        """v3's reset; a new session starts unarmed when an arming trigger is configured."""
+        super().reset()
+        cfg: SessionConfig = self.cfg     # type: ignore[assignment]
+        self._armed = not (cfg.arm_buf > 0 or cfg.arm_drop > 0)
+
+    def _is_armed(self) -> bool:
+        """Session caps active: always without triggers, else after a trigger or the first stall."""
+        return bool(getattr(self, "_armed", True)) or not self._clean()
 
     def _clean(self) -> bool:
         """No played segment of this session has stalled yet."""
@@ -76,12 +95,17 @@ class SessionRiskMPC(PlanCellRiskMPC):
         hist = [x for x in state.throughput_history_kbps if x > 0]
         top = float(self._lad.bitrates_kbps[-1])
         self._fast = bool(cfg.fast_free > 0 and hist and float(np.median(hist[-5:])) >= cfg.fast_free * top)
+        if not getattr(self, "_armed", True):
+            if cfg.arm_buf > 0 and state.playing and state.buffer_s < cfg.arm_buf:
+                self._armed = True
+            if cfg.arm_drop > 0 and len(hist) >= 2 and hist[-1] < cfg.arm_drop * hist[-2]:
+                self._armed = True
         return super().decide(state)
 
     def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
         """The level used by the action, capped while the session is clean (and after it, by stall_z)."""
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
-        if getattr(self, "_fast", False):
+        if getattr(self, "_fast", False) or not self._is_armed():
             return super()._table_at(table, z)
         if not self._clean():
             z = min(z, float(cfg.stall_z))
@@ -160,5 +184,8 @@ class SessionRiskMPC(PlanCellRiskMPC):
         hb = float(cfg.hold_bonus) + float(cfg.hold_rel) * r_h
         if hb > 0 and seg_index > 0 and (not cfg.hold_cells or getattr(self, "_cur_cell", None) in cfg.hold_cells):
             val += hb * (seqs[:, 0] == state.last_rung)
-        val += float(cfg.terminal_rel) * r_h * buf
+        rel = float(cfg.terminal_rel)
+        if cfg.armed_terminal_rel >= 0 and self._is_armed():
+            rel = float(cfg.armed_terminal_rel)
+        val += rel * r_h * buf
         return val, tot_stall

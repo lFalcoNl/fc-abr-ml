@@ -104,3 +104,37 @@ def test_stall_cap_only_acts_after_a_stall() -> None:
         r = _run(ref, tr)
         if not any(ref.losses):
             assert s.rungs == r.rungs
+
+
+def test_unarmed_session_is_the_uncapped_planner_and_triggers_arm_it() -> None:
+    """With an arming trigger, an unarmed session plays exactly the uncapped planner; triggers arm it."""
+    from abr.policy.base import State
+    c = Config()
+    capped = dict(V3, clean_z=1.0, stall_z=1.0)
+    for tr in _traces():
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3)), tr)
+        # a trigger that never fires (buffer below 0.001 s while playing, a 1000x drop) = the uncapped planner
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**capped, arm_buf=1e-3, arm_drop=1e-3)), tr)
+        # identical up to and including the first segment that stalls (a stall arms the caps)
+        k = next((i for i, x in enumerate(b.rebuffer_s) if x > 0 and i > 0), len(b.rungs) - 1)
+        assert a.rungs[:k + 1] == b.rungs[:k + 1]
+    p = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**capped, arm_drop=0.5))
+    p.reset()
+    assert not p._is_armed()
+    st = State(buffer_s=10.0, last_rung=3, throughput_kbps=400.0, throughput_history_kbps=(2000.0, 400.0),
+               rtt_ms=45.0, lcb_kbps=300.0, playing=True)
+    p.decide(st)
+    assert p._is_armed()
+    q = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**capped, arm_buf=4.0))
+    q.reset()
+    q.decide(State(buffer_s=3.0, last_rung=3, throughput_kbps=2000.0, throughput_history_kbps=(2000.0, 2000.0),
+                   rtt_ms=45.0, lcb_kbps=1500.0, playing=True))
+    assert q._is_armed()
+
+
+def test_no_trigger_means_armed_from_the_start() -> None:
+    c = Config()
+    for tr in _traces():
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, armed_terminal_rel=-1.0)), tr)
+        assert a.rungs == b.rungs
