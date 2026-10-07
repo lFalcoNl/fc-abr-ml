@@ -1,0 +1,194 @@
+{
+ "name": "v3_d10",
+ "note": "d9: up-hold 1 (C) leaves one QoE gap (norway_3g:metro, 14 sessions, per-session median vs BOLA); the other forecaster seeds lose a few 3G and 5G-static medians; more recourse branches now that the buffer value guards the tail; C on 4 more seeds",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "C",
+ "variants": [
+  {
+   "tag": "C",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "C_br7",
+   "cfg": {
+    "recourse": true,
+    "branches": 7,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "C_br15",
+   "cfg": {
+    "recourse": true,
+    "branches": 15,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "C_tr015",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.15
+   }
+  },
+  {
+   "tag": "C_sw15",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "C_br7_tr025",
+   "cfg": {
+    "recourse": true,
+    "branches": 7,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.25
+   }
+  },
+  {
+   "tag": "C_seed0",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig_s0.pt"
+  },
+  {
+   "tag": "C_seed1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig1_s1.pt"
+  },
+  {
+   "tag": "C_seed2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig2_s2.pt"
+  },
+  {
+   "tag": "C_seed4",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig4_s4.pt"
+  }
+ ],
+ "gate": [
+  "C",
+  "C_br7",
+  "C_br15",
+  "C_tr015",
+  "C_sw15",
+  "C_br7_tr025",
+  "C_seed0",
+  "C_seed1",
+  "C_seed2",
+  "C_seed4"
+ ]
+}
