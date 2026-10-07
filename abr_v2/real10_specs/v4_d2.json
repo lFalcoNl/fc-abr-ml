@@ -1,0 +1,113 @@
+{
+ "name": "v4_d2",
+ "note": "d1: the clean-session level cap did not bind at the 0.5 quantile and the onset cost helped a little; recourse remains the main source of stalled sessions. d2 pushes the stronger levers: very low clean levels (0 = 1% quantile, -4 = 0.37 x it), larger onset costs, more end-of-horizon buffer value, and no recourse until the first stall",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "co_ev16",
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "cz0",
+   "cfg": {
+    "clean_z": 0.0
+   }
+  },
+  {
+   "tag": "czm4",
+   "cfg": {
+    "clean_z": -4.0
+   }
+  },
+  {
+   "tag": "ev48",
+   "cfg": {
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cev48",
+   "cfg": {
+    "event_w": 4.0,
+    "clean_event_w": 48.0
+   }
+  },
+  {
+   "tag": "tr05",
+   "cfg": {
+    "terminal_rel": 0.5
+   }
+  },
+  {
+   "tag": "tr1",
+   "cfg": {
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "co",
+   "cfg": {
+    "clean_open_loop": true
+   }
+  },
+  {
+   "tag": "co_ev16",
+   "cfg": {
+    "clean_open_loop": true,
+    "event_w": 16.0
+   }
+  },
+  {
+   "tag": "cz2_ev16",
+   "cfg": {
+    "clean_z": 2.0,
+    "event_w": 16.0
+   }
+  },
+  {
+   "tag": "cz0_ev16_tr05",
+   "cfg": {
+    "clean_z": 0.0,
+    "event_w": 16.0,
+    "terminal_rel": 0.5
+   }
+  }
+ ]
+}

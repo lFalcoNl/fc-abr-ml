@@ -62,3 +62,14 @@ def test_onset_cost_lowers_plan_values_only_where_a_stall_starts() -> None:
     assert np.allclose(s0, s1) and (s0 > 1e-6).any() and (s0 == 0).any()
     assert np.allclose(v0[s0 == 0], v1[s0 == 0])
     assert np.all(v1[s0 > 1e-6] <= v0[s0 > 1e-6] - 5.0 + 1e-9)
+
+
+def test_clean_open_loop_matches_open_loop_on_a_stall_free_session() -> None:
+    c = Config()
+    for tr in _traces():
+        a = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**{**V3, "recourse": False}))
+        sa = _run(a, tr)
+        if any(a.losses):
+            continue
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_open_loop=True)), tr)
+        assert sa.rungs == b.rungs
