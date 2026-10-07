@@ -1,0 +1,160 @@
+{
+ "name": "v4_d4",
+ "note": "d3: per-cell caps that also cap the low-level cell lose 3G sessions; stalls on Irish 4G happen mostly in the calm cell. The global cap 1 with terminal_rel 1 (cz1_tr1) left Irish 29.2% stalled at QoE 3.958, but lost 3G and fast-link QoE; tr1_ev48 keeps QoE but 37% stalled. d4: cz1_tr1 with the onset cost, caps 0.5 to 2, and the cap lifted in the low-level cell (3G links)",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "cx1_tr1_ev48",
+ "variants": [
+  {
+   "tag": "cz1_tr1",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "cz1_tr1_ev48",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cz2_tr1_ev48",
+   "cfg": {
+    "clean_z": 2.0,
+    "terminal_rel": 1.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cz05_tr1_ev48",
+   "cfg": {
+    "clean_z": 0.5,
+    "terminal_rel": 1.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cx1_tr1",
+   "cfg": {
+    "clean_z_cells": [
+     1.0,
+     1.0,
+     1.0,
+     14.0,
+     1.0
+    ],
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "cx1_tr1_ev48",
+   "cfg": {
+    "clean_z_cells": [
+     1.0,
+     1.0,
+     1.0,
+     14.0,
+     1.0
+    ],
+    "terminal_rel": 1.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cx2_tr1_ev48",
+   "cfg": {
+    "clean_z_cells": [
+     2.0,
+     2.0,
+     2.0,
+     14.0,
+     2.0
+    ],
+    "terminal_rel": 1.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cx1_tr15_ev48",
+   "cfg": {
+    "clean_z_cells": [
+     1.0,
+     1.0,
+     1.0,
+     14.0,
+     1.0
+    ],
+    "terminal_rel": 1.5,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "cz1_tr1_ev16",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "event_w": 16.0
+   }
+  },
+  {
+   "tag": "tr1_ev96",
+   "cfg": {
+    "terminal_rel": 1.0,
+    "event_w": 96.0
+   }
+  },
+  {
+   "tag": "cx1_tr1_ev48_rb8",
+   "cfg": {
+    "clean_z_cells": [
+     1.0,
+     1.0,
+     1.0,
+     14.0,
+     1.0
+    ],
+    "terminal_rel": 1.0,
+    "event_w": 48.0,
+    "recourse_min_buf": 8.0
+   }
+  }
+ ]
+}

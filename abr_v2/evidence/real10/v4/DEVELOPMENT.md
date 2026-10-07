@@ -50,3 +50,21 @@ clean_z 0 removes nearly every stall weak spot (left: sessions with a stall and 
 small) but loses QoE where stalls are unlikely anyway: 5G static and driving, Belgian 4G (bitrate lower
 than dash.js Throughput and BBA-0). A single cap is too blunt; the cap should bind only in the risky
 states. terminal_rel 1 and event_w 48 raise QoE and cut stalls a little.
+
+## d3: caps per cell of the player state
+
+| variant | QoE all | QoE Irish | QoE v3 pool | stalled sessions, Irish | QoE fails (all) | secondary worse (all) |
+|---|---|---|---|---|---|---|
+| E (v3) | 3.785 | 4.001 | 3.344 | 0.539 | 3 | 30 |
+| clean_z 1 + terminal_rel 1 | 3.678 | 3.958 | 3.106 | 0.292 | 10 | 17 |
+| caps 0 except calm 10 / 5 | 3.598 / 3.614 | 3.884 / 3.916 | 3.014 / 2.998 | 0.497 / 0.469 | 9 / 11 | 30 / 28 |
+| same + terminal_rel 1 (calm 10 / 5 / 3) | 3.657 / 3.655 / 3.663 | 3.979 / 3.984 / 4.006 | 2.999 / 2.982 / 2.963 | 0.393 / 0.386 / 0.353 | 12 / 12 / 13 | 26 / 25 / 21 |
+| calm 5 + terminal_rel 1 + event_w 48 | 3.721 | 4.075 | 2.998 | 0.368 | 12 | 23 |
+| low level 3, calm 7 + terminal_rel 1 | 3.649 | 3.975 | 2.984 | 0.395 | 12 | 26 |
+| terminal_rel 1 + event_w 48 | 3.809 | 4.110 | 3.194 | 0.373 | 8 | 23 |
+
+Capping the volatile, low-buffer and low-level cells while leaving the calm cell bolder does little for
+Irish stalls (most of them start in the calm cell) and loses 3G QoE (the low-level cell is the 3G link).
+The best balance so far is a global cap 1 with terminal_rel 1: Irish stalled sessions 29.2% (BOLA 26.9%),
+Irish hard QoE 1.318 (v3 1.119); left: 3G and fast-link scenario medians, longest stall vs BOLA and
+FESTIVE, and lower bitrate than dash.js Throughput and BBA-0.
