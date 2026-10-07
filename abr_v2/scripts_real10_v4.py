@@ -33,6 +33,9 @@ import scripts_real10_v2 as V2  # noqa: N812
 import scripts_real10_v3 as V3  # noqa: N812
 
 from abr.config import Config
+from abr.data.real_scenarios import WINDOW_S, _ranks
+from abr.data.real_traces import recording_digest, windows
+from abr.data.traces import Trace
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "evidence" / "real10" / "v4"
@@ -350,6 +353,177 @@ def cmd_dev(spec_path: str) -> None:
     print(txt, flush=True)
     print(f"[v4 dev] done in {time.time() - t0:.0f}s", flush=True)
 
+# --------------------------------------------------------------------------------------- fresh v4 test set
+
+MALAYSIA_FILE = "8vvn3k3hmz_Final_Clean_All_anonymized.csv"
+MALAYSIA_RTT_MS = 45.0      # the LTE / NR value used for the Belgian, Irish 4G and 5G sets (not tuned)
+MALAYSIA_GAP_S = 3.0        # a gap over 3 s between samples starts a new session (as in the sessions stage)
+# 9 operator x mobility-mode groups exist (MALAYSIA_NOTES.md), so the v1 rule's 2 easy / 3 medium / 5 hard
+# cannot be met; the hard count is kept (FalcoN asks for a significant win on hard scenarios) and medium
+# gets one fewer. Fixed from bandwidth facts only, before any controller runs on the set.
+M_EASY, M_MEDIUM, M_HARD = 2, 2, 5
+
+
+def malaysia_recordings() -> dict[str, list[Trace]]:
+    """Scenario key (malaysia:<operator>_<mode>) -> 1 Hz download sessions of at least one window.
+
+    Download rows only (YouTube and Upload rows are app-limited or uplink). Samples about every 0.5 s are
+    averaged into 1 s bins; a bin without a sample inside a session holds the previous rate.
+    """
+    import csv
+    from collections import defaultdict
+    from abr.data.traces import TraceSample
+    path = fetch(MALAYSIA_FILE)
+    if path is None:
+        sys.exit("Malaysian test file missing or its sha256 differs; refusing to build the test set")
+    groups: dict[str, list[tuple[float, float]]] = defaultdict(list)
+    with path.open(newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if r["Use_Case"] != "Download":
+                continue
+            key = f"malaysia:{r['Operator'].split()[-1]}_{r['Mobility_Mode'].lower()}"
+            groups[key].append((float(r["Time_Seconds"]), float(r["Throughput_Mbps"])))
+    out: dict[str, list[Trace]] = {}
+    for key in sorted(groups):
+        g = sorted(groups[key])
+        t = np.asarray([x[0] for x in g])
+        v = np.asarray([x[1] for x in g])
+        cuts = np.flatnonzero(np.diff(t) > MALAYSIA_GAP_S)
+        for i, (a, b) in enumerate(zip(np.concatenate([[0], cuts + 1]), np.concatenate([cuts + 1, [len(t)]]))):
+            ts, vs = t[a:b] - t[a], v[a:b]
+            n = int(np.floor(ts[-1])) + 1 if len(ts) else 0
+            if n < WINDOW_S:
+                continue
+            bins = np.floor(ts).astype(int)
+            rate = np.full(n, np.nan)
+            for k in range(n):
+                m = bins == k
+                if m.any():
+                    rate[k] = float(vs[m].mean())
+            for k in range(n):
+                if np.isnan(rate[k]):
+                    rate[k] = rate[k - 1] if k else float(vs[0])
+            samples = tuple(TraceSample(bandwidth_kbps=max(50.0, float(x) * 1000.0), rtt_ms=MALAYSIA_RTT_MS,
+                                        queue_delay_ms=0.0, jitter_ms=0.0, packet_loss=0.0, cross_traffic=0.0)
+                            for x in rate)
+            out.setdefault(key, []).append(Trace(name=f"{key.replace(':', '/')}_s{i}", seed=0, samples=samples))
+    return out
+
+
+def malaysia_manifest() -> dict[str, Any]:
+    """Bandwidth-only difficulty per scenario (the v1 index) and the levels 2 easy / 2 medium / 5 hard."""
+    recs = malaysia_recordings()
+    keys = sorted(recs)
+    num = {}
+    for k in keys:
+        bw = np.concatenate([np.asarray([s.bandwidth_kbps for s in w.samples]) for w in windows(recs[k], WINDOW_S)])
+        num[k] = {"outage_share": float(np.mean(bw < 300.0)), "cov": float(np.std(bw) / max(np.mean(bw), 1e-9)),
+                  "median_kbps": float(np.median(bw))}
+    r1 = _ranks([num[k]["outage_share"] for k in keys])
+    r2 = _ranks([num[k]["cov"] for k in keys])
+    r3 = _ranks([-num[k]["median_kbps"] for k in keys])
+    for k, a, b, d in zip(keys, r1, r2, r3, strict=True):
+        num[k]["index"] = (a + b + d) / 3.0
+    order = sorted(keys, key=lambda k: (num[k]["index"], k))
+    level = {k: "medium" for k in keys}
+    for k in order[:M_EASY]:
+        level[k] = "easy"
+    for k in order[len(order) - M_HARD:]:
+        level[k] = "hard"
+    return {"file": MALAYSIA_FILE, "file_sha256": FILES[MALAYSIA_FILE][2], "window_s": WINDOW_S,
+            "rtt_ms": MALAYSIA_RTT_MS, "levels": [M_EASY, M_MEDIUM, M_HARD], "scenarios": [{
+                "key": k, "level": level[k], **num[k], "sessions": len(recs[k]),
+                "windows": len(windows(recs[k], WINDOW_S)),
+                "window_digests": [f"{w.name}|{recording_digest(w)[:16]}" for w in windows(recs[k], WINDOW_S)],
+            } for k in order]}
+
+
+def cmd_fresh() -> None:
+    """Fix and record the v4 test scenarios (bandwidth only; no controller runs)."""
+    out = OUT / "fresh"
+    path = out / "scenarios.json"
+    if path.exists():
+        sys.exit("the v4 test scenarios are already fixed")
+    man = malaysia_manifest()
+    out.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(man, indent=1))
+    lines = ["# v4 test scenarios (Malaysian multi-operator set; bandwidth only; fixed before any controller ran)\n",
+             f"File {man['file']}, sha256 {man['file_sha256']}. Scenario = operator x mobility mode. Levels by "
+             "the v1 index (mean rank of outage share, CoV, minus median): 2 easiest easy, 5 hardest hard, the "
+             "rest medium.\n", "| scenario | level | sessions | windows | outage share | CoV | median kbit/s | index |",
+             "|---|---|---|---|---|---|---|---|"]
+    lines += [f"| {s['key']} | {s['level']} | {s['sessions']} | {s['windows']} | {s['outage_share']:.3f} | "
+              f"{s['cov']:.2f} | {s['median_kbps']:.0f} | {s['index']:.2f} |" for s in man["scenarios"]]
+    (out / "scenarios.md").write_text("\n".join(lines) + "\n")
+    print("\n".join(lines), flush=True)
+
+
+def fresh_suite() -> tuple[list[tuple[str, Trace]], dict[str, str]]:
+    """(scenario, window) pairs of the v4 test set, checked against the committed scenarios.json."""
+    committed = json.loads((OUT / "fresh" / "scenarios.json").read_text())
+    if malaysia_manifest() != committed:
+        sys.exit("rebuilt v4 test scenarios differ from evidence/real10/v4/fresh/scenarios.json; refusing to run")
+    recs = malaysia_recordings()
+    level = {s["key"]: s["level"] for s in committed["scenarios"]}
+    return [(k, w) for k in level for w in windows(recs[k], WINDOW_S)], level
+
+
+def cmd_test(lock_path: str, stage: str) -> None:
+    """The one-shot v4 test (RULE.md), in two pre-registered stages that never rescore anything.
+
+    stage "seed1": the locked ML (forecaster seed 1 = lock["ml"]) and every competitor; this may stop the
+    test for FUTILITY only. stage "seeds5": the 4 other forecaster seeds on the same windows; the final
+    report combines both stages' rows (seed 1 is not scored again).
+    """
+    lock = json.loads(Path(lock_path).read_text())
+    for path, digest in lock["sha256"].items():
+        if V3.sha256(Path(path)) != digest:
+            sys.exit(f"{path} does not match the committed digest; refusing to score")
+    add_competitors(list(lock.get("extra_competitors", [])))
+    out = OUT / "test"
+    out.mkdir(parents=True, exist_ok=True)
+    s1 = out / "seed1_rows.json"
+    ml = lock["ml_name"]
+    suite, level = fresh_suite()
+    t0 = time.time()
+    if stage == "seed1":
+        if s1.exists():
+            sys.exit("stage seed1 has already been scored")
+        rows = [{**r, "level": level[r["group"]]} for r in V2.score({ml: lock["ml"]}, suite)]
+        s1.write_text(json.dumps({"lock": lock, "rows": rows}, indent=0))
+        tags = [ml]
+        title = "v4 TEST stage 1: forecaster seed 1 (scored once)"
+    elif stage == "seeds5":
+        if not s1.exists():
+            sys.exit("stage seed1 must be scored first")
+        if (out / "seeds5_rows.json").exists():
+            sys.exit("stage seeds5 has already been scored")
+        seeds = dict(lock["seeds"])
+        new = {r["name"]: r for r in V2.score(seeds, suite)}
+        rows = []
+        for r in json.loads(s1.read_text())["rows"]:
+            rows.append({**r, "m": {**r["m"], **{k: v for k, v in new[r["name"]]["m"].items() if k in seeds}}})
+        (out / "seeds5_rows.json").write_text(json.dumps({"lock": lock, "rows": rows}, indent=0))
+        tags = [ml, *seeds]
+        title = "v4 TEST stage 2: all 5 forecaster seeds (seed 1 from stage 1, not rescored)"
+    else:
+        sys.exit(f"unknown stage {stage}")
+    txt, _ = V2.report(rows, ml, [t for t in tags if t != ml], title)
+    lines = ["\n## Weak-spot check per seed (CRITERION.md A1)\n",
+             "| controller | pooled QoE | easy | medium | hard | scenarios won | failed QoE checks |", "|---|---|---|---|---|---|---|"]
+    ws = {tag: V3.weak_spots(rows, tag) for tag in tags}
+    for tag, w in ws.items():
+        q = w["qoe"]
+        lines.append(f"| {tag} | {w['pooled_qoe']:.3f} | {q.get('easy', float('nan')):.3f} | "
+                     f"{q.get('medium', float('nan')):.3f} | {q.get('hard', float('nan')):.3f} | "
+                     f"{w['scenarios_won']}/{w['n_scen']} | {len(w['fails'])} |")
+    for tag in tags:
+        lines += [f"\n### {tag}: failed checks\n", *([f"* {f}" for f in ws[tag]["fails"]] or ["* none"])]
+    (out / f"{stage}_report.md").write_text(txt + "\n" + "\n".join(lines) + "\n")
+    print(txt + "\n" + "\n".join(lines), flush=True)
+    print(f"[v4 test {stage}] done in {time.time() - t0:.0f}s", flush=True)
+
+
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
@@ -361,5 +535,9 @@ if __name__ == "__main__":
         cmd_sessions()
     elif cmd == "dev":
         cmd_dev(sys.argv[2])
+    elif cmd == "fresh":
+        cmd_fresh()
+    elif cmd == "test":
+        cmd_test(sys.argv[2], sys.argv[3])
     else:
         sys.exit(f"unknown command {cmd}")
