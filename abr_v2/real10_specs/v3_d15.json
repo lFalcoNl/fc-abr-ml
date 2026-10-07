@@ -1,0 +1,145 @@
+{
+ "name": "v3_d15",
+ "note": "recipe E with each of 5 independently trained 5-member forecaster ensembles (the onpbig seeds 0-4, and seeds 5-24 trained by v3_train_ens_a/_b with the same recipe): does the recipe pass on every ensemble before the lock",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "E",
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/onpbig_s0.pt",
+    "evidence/real10/models/onpbig1_s1.pt",
+    "evidence/real10/models/onpbig2_s2.pt",
+    "evidence/real10/models/onpbig3_s3.pt",
+    "evidence/real10/models/onpbig4_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_g1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/ensg1_s5.pt",
+    "evidence/real10/models/ensg1_s6.pt",
+    "evidence/real10/models/ensg1_s7.pt",
+    "evidence/real10/models/ensg1_s8.pt",
+    "evidence/real10/models/ensg1_s9.pt"
+   ]
+  },
+  {
+   "tag": "E_g2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/ensg2_s10.pt",
+    "evidence/real10/models/ensg2_s11.pt",
+    "evidence/real10/models/ensg2_s12.pt",
+    "evidence/real10/models/ensg2_s13.pt",
+    "evidence/real10/models/ensg2_s14.pt"
+   ]
+  },
+  {
+   "tag": "E_g3",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/ensg3_s15.pt",
+    "evidence/real10/models/ensg3_s16.pt",
+    "evidence/real10/models/ensg3_s17.pt",
+    "evidence/real10/models/ensg3_s18.pt",
+    "evidence/real10/models/ensg3_s19.pt"
+   ]
+  },
+  {
+   "tag": "E_g4",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/ensg4_s20.pt",
+    "evidence/real10/models/ensg4_s21.pt",
+    "evidence/real10/models/ensg4_s22.pt",
+    "evidence/real10/models/ensg4_s23.pt",
+    "evidence/real10/models/ensg4_s24.pt"
+   ]
+  }
+ ],
+ "gate": [
+  "E",
+  "E_g1",
+  "E_g2",
+  "E_g3",
+  "E_g4"
+ ]
+}
