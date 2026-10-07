@@ -125,7 +125,7 @@ The switch dead band of riskctl3 (hold_bonus, hold_rel) has never been tried in 
 | s1_ff2_low3 / low6 | 3.686 / 3.680 | 3.967 / 3.959 | 0.288 | 21/24 | 9 | 17 |
 | s1_ff2_low3_ev48 | 3.675 | 3.971 | 0.281 | 21/24 | 13 | 14 |
 | s3_ff2_low3 | 3.696 | 3.970 | 0.288 | 20/24 | 10 | 16 |
-| s0_ff2_low3 | 3.737 | n/a | n/a | 21/24 | 9 | 16 |
+| s0_ff2_low3 | 3.737 | 4.052 | 0.288 | 21/24 | 9 | 16 |
 
 Each fix helps a little; none clears the checks. The post-stall cap (stall_z) did NOT remove the
 longest-stall gap (s1_ff15: longest stall +0.39 s vs BOLA, p 0.0015). Lifting the caps on fast links
