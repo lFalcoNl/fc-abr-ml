@@ -88,8 +88,8 @@ FILES = {
 }
 
 
-def fetch(name: str) -> Path:
-    """One candidate file, downloaded once and checked against its published sha256."""
+def fetch(name: str) -> Path | None:
+    """One candidate file, downloaded once and checked against its published sha256 (None: mismatch)."""
     ds, fid, digest = FILES[name]
     path = DATA / name
     if not path.exists():
@@ -98,9 +98,12 @@ def fetch(name: str) -> Path:
         req = urllib.request.Request(url, headers={"User-Agent": "fc-abr-research"})
         with urllib.request.urlopen(req, timeout=300) as r:
             path.write_bytes(r.read())
-    if V3.sha256(path) != digest:
+    got = V3.sha256(path)
+    if got != digest:
+        print(f"{name}: sha256 {got} ({path.stat().st_size} bytes) differs from the published {digest}; "
+              "not used", flush=True)
         path.unlink()
-        sys.exit(f"{name}: sha256 differs from the published one; refusing to use it")
+        return None
     return path
 
 
@@ -141,6 +144,9 @@ def cmd_inspect() -> None:
     out.mkdir(parents=True, exist_ok=True)
     for name in FILES:
         path = fetch(name)
+        if path is None:
+            (out / f"{name}.json").write_text(json.dumps({"sha256_mismatch": True, "published": FILES[name][2]}))
+            continue
         if name.endswith(".txt"):
             (out / f"{name}").write_text(path.read_text(errors="replace"))
             continue
