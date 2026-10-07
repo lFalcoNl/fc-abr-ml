@@ -75,6 +75,11 @@ class PlanConfig(CellRiskConfig):
     # player changes quality only when the plan improves by more than it; a down-switch the stall
     # constraint forces still happens (it acts on the objective, not on the admissible set)
     hold_bonus: float = 0.0
+    # the same dead band relative to the link: hold_rel x (forecast mean rate over the horizon, Mb/s,
+    # capped at the top rung), so it is small on slow links, where every rung is worth little
+    hold_rel: float = 0.0
+    # cells in which the dead band applies (empty = every cell)
+    hold_cells: tuple[str, ...] = ()
 
 
 def _interp_cols(x: NDArray[Any], grid: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
@@ -252,11 +257,10 @@ class PlanCellRiskMPC(CellRiskMPC):
             last_q = q
             t = t + dl
         val += cfg.terminal_w * buf
-        hb = float(getattr(cfg, "hold_bonus", 0.0))
-        if hb > 0 and seg_index > 0:
+        r_h = min(float(np.interp(seg * cfg.horizon, CUM_GRID_S, mean_rate)) / 1000.0, float(self._q[-1]))
+        hb = float(getattr(cfg, "hold_bonus", 0.0)) + float(getattr(cfg, "hold_rel", 0.0)) * r_h
+        hold_cells = tuple(getattr(cfg, "hold_cells", ()))
+        if hb > 0 and seg_index > 0 and (not hold_cells or getattr(self, "_cur_cell", None) in hold_cells):
             val += hb * (seqs[:, 0] == state.last_rung)
-        rel = float(getattr(cfg, "terminal_rel", 0.0))
-        if rel > 0:
-            r_h = float(np.interp(seg * cfg.horizon, CUM_GRID_S, mean_rate)) / 1000.0
-            val += rel * min(r_h, float(self._q[-1])) * buf
+        val += float(getattr(cfg, "terminal_rel", 0.0)) * r_h * buf
         return val, tot_stall
