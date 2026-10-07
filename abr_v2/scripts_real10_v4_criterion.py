@@ -62,6 +62,10 @@ def main() -> None:
     parts = {"all": d["rows"],
              "irish4g": [r for r in d["rows"] if r["group"].startswith("ireland_4g:")],
              "v3pool": [r for r in d["rows"] if not r["group"].startswith("ireland_4g:")]}
+    # competitors = every controller in the rows that is not a scored variant (the 7, plus Pensieve
+    # when the run added it: CRITERION.md amendment 1)
+    global C
+    C = [n for n in d["rows"][0]["m"] if n not in d["specs"]]
     variants = [v for v in d["rows"][0]["m"] if v not in C]
     lines = [f"# No-weakness criterion (CRITERION.md) on {sys.argv[1]}\n"]
     summary = {}
