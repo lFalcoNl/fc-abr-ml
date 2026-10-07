@@ -67,6 +67,10 @@ class PlanConfig(CellRiskConfig):
     # no up-switch within this many segments after a down-switch (damps up-down oscillation; a lower rung
     # is always at least as safe, so every stall bound still holds)
     up_hold: int = 0
+    # end-of-horizon buffer value RELATIVE to the link: terminal_rel x (forecast mean rate over the horizon,
+    # Mb/s, capped at the top rung) per second of buffer. terminal_w (a fixed Mb/s per second) overvalues
+    # buffer on slow links, where every rung is worth little, and undervalues it on fast ones.
+    terminal_rel: float = 0.0
 
 
 def _interp_cols(x: NDArray[Any], grid: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
@@ -244,4 +248,8 @@ class PlanCellRiskMPC(CellRiskMPC):
             last_q = q
             t = t + dl
         val += cfg.terminal_w * buf
+        rel = float(getattr(cfg, "terminal_rel", 0.0))
+        if rel > 0:
+            r_h = float(np.interp(seg * cfg.horizon, CUM_GRID_S, mean_rate)) / 1000.0
+            val += rel * min(r_h, float(self._q[-1])) * buf
         return val, tot_stall

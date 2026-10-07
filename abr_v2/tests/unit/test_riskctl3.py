@@ -70,3 +70,19 @@ def test_startup_lowest_and_up_hold() -> None:
         if b > a:
             assert since >= 3
         since = 0 if b < a else since + 1
+
+
+def test_relative_terminal_value_adds_rate_times_buffer() -> None:
+    """terminal_rel adds rel x min(horizon mean rate, top rung) x end buffer to every plan's value."""
+    from abr.policy.base import State
+    c = Config()
+    rate = np.full(len(CUM_GRID_S), 2500.0)
+    st = State(buffer_s=8.0, last_rung=2, throughput_kbps=2500.0, throughput_history_kbps=(2500.0,) * 5,
+               rtt_ms=45.0, lcb_kbps=2000.0)
+    v0 = PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(mode="chance"))
+    v1 = PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(mode="chance", terminal_rel=0.5))
+    a0, _ = v0._rollout(rate, st, 3)
+    a1, _ = v1._rollout(rate, st, 3)
+    w0 = PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(mode="chance", terminal_w=0.5 * 2.5))
+    b, _ = w0._rollout(rate, st, 3)
+    assert np.allclose(a1, b) and np.all(a1 >= a0)

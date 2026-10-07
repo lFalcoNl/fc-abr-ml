@@ -11,6 +11,7 @@ Stages (run in CI, real10.yml):
 * ``dev <spec.json>``: score v3 planner variants and the 7 competitors on the DEVELOPMENT pool: the v1
   validation windows plus every window already scored by the v1 and v2 tests (the external scenarios and
   the v1 test windows). The fresh set is never loaded here.
+* ``test <lock.json>``: the one-shot final test on the fresh set (refuses a second run or a changed file).
 
     PYTHONPATH=src python scripts_real10_v3.py inspect | fresh | dev <spec.json>
 """
@@ -483,6 +484,61 @@ def cmd_diag(spec_path: str) -> None:
     print("\n".join(lines[:60]), flush=True)
 
 
+# --------------------------------------------------------------------------------------- final test
+
+def cmd_test(lock_path: str) -> None:
+    """Score the locked v3 ONCE on the fresh Irish 4G set: the ML, its other forecaster seeds, the
+    ablations and the 7 competitors; every check of RULE.md is computed here and nothing else is run."""
+    lock = json.loads(Path(lock_path).read_text())
+    for path, digest in lock["sha256"].items():
+        if V1.sha256(path) != digest:
+            sys.exit(f"{path} does not match the committed digest; refusing to score")
+    res = OUT / "test" / "rows.json"
+    if res.exists():
+        sys.exit("the v3 test has already been scored")
+    t0 = time.time()
+    ml = lock["ml_name"]
+    seeds = dict(lock.get("seeds", {}))
+    abl = dict(lock.get("ablations", {}))
+    specs = {ml: lock["ml"], **seeds, **abl}
+    suite, level = fresh_suite()
+    print(f"[v3 test] {len(suite)} fresh windows, {len(specs)} controllers", flush=True)
+    rows = [{**r, "level": level[r["group"]]} for r in V2.score(specs, suite)]
+    txt, num = V2.report(rows, ml, [*seeds, *abl], "v3 TEST on the fresh Irish 4G set (scored once)")
+    t_gate, gate = V2.gate_table(rows, [ml, *seeds])
+    t_pair, pairs = V2.pair_tests(rows, lock.get("pairs", []))
+    ws = {tag: weak_spots(rows, tag) for tag in [ml, *seeds]}
+    sec = {tag: secondary_spots(rows, tag) for tag in [ml, *seeds]}
+    lines = ["", t_gate, "", t_pair, "",
+             "## Weak-spot check per seed: mean AND per-session significance against each of the 7, pooled and "
+             "every level; per-scenario median; scenario means\n",
+             "| controller | pooled QoE | easy | medium | hard | scenarios won | failed QoE checks | "
+             "secondary significantly worse | secondary worse mean (n.s.) |", "|---|---|---|---|---|---|---|---|---|"]
+    for tag, w in ws.items():
+        q = w["qoe"]
+        lines.append(f"| {tag} | {w['pooled_qoe']:.3f} | {q.get('easy', float('nan')):.3f} | "
+                     f"{q.get('medium', float('nan')):.3f} | {q.get('hard', float('nan')):.3f} | "
+                     f"{w['scenarios_won']}/{w['n_scen']} | {len(w['fails'])} | {len(sec[tag]['worse'])} | "
+                     f"{len(sec[tag]['worse_ns'])} |")
+    lines += ["\n## Secondary metrics, pooled means\n", *secondary_table(rows, [ml, *seeds, *abl])]
+    for tag in ws:
+        lines += [f"\n### {tag}: failed checks\n", *([f"* {f}" for f in ws[tag]["fails"]] or ["* none"]),
+                  *[f"* secondary, significantly worse: {f}" for f in sec[tag]["worse"]],
+                  *[f"* secondary, worse mean (n.s.): {f}" for f in sec[tag]["worse_ns"]]]
+    streams = {"fresh, one client": [w for _, w in suite]}
+    sres: dict[str, Any] = {}
+    for name, sp in {ml: lock["ml"], **lock.get("stream_checks", {})}.items():
+        sres[name], st = V2.stream_check(sp, streams)
+        lines += [f"\n## Stall budget per client stream and per cell: {name}\n", st]
+    txt += "\n" + "\n".join(lines)
+    res.parent.mkdir(parents=True, exist_ok=True)
+    res.write_text(json.dumps({"lock": lock, "rows": rows, "numbers": num, "gate": gate, "pairs": pairs,
+                               "weak_spots": ws, "secondary": sec, "streams": sres,
+                               "seconds": time.time() - t0}, indent=0))
+    (OUT / "test" / "report.md").write_text(txt + "\n")
+    print(txt, flush=True)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "inspect":
@@ -493,5 +549,7 @@ if __name__ == "__main__":
         cmd_dev(sys.argv[2])
     elif cmd == "diag":
         cmd_diag(sys.argv[2])
+    elif cmd == "test":
+        cmd_test(sys.argv[2])
     else:
         sys.exit(f"unknown command {cmd}")
