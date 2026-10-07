@@ -7,24 +7,39 @@ Stages (run in CI, real10.yml):
 
 * ``probe``: record the public metadata (title, licence, file list) of candidate datasets. Downloads no
   measurement data. Output: evidence/real10/v4/probe/<name>.json.
+* ``inspect``: download the CSV files of the CC BY 4.0 candidates (checked against the sha256 Mendeley
+  publishes) and record their structure: columns, categories, sampling, contiguous runs and throughput
+  numbers per group. No controller runs. Output: evidence/real10/v4/inspect/<name>.{json,md}.
+* ``dev <spec.json>``: score v4 variants and the 7 competitors on the v4 DEVELOPMENT pool: the v3 pool
+  (v1 validation, v2 external, v1 test windows) plus the Irish 4G windows scored once by the v3 test.
+  Every window in it has been seen by an earlier report; the v4 test set is never loaded here.
 
-    PYTHONPATH=src python scripts_real10_v4.py probe
+    PYTHONPATH=src python scripts_real10_v4.py probe | inspect | dev <spec.json>
 """
 
 from __future__ import annotations
 
 import json
 import sys
+import time
 import urllib.request
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
+
+import numpy as np
+import scripts_real10_v2 as V2  # noqa: N812
+import scripts_real10_v3 as V3  # noqa: N812
+
+from abr.config import Config
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "evidence" / "real10" / "v4"
 
 # candidate datasets never used by v1 to v3 (Mendeley Data records of the Sunway, Malaysia measurements)
 CANDIDATES = {
-    "mendeley_8vvn3k3hmz": "8vvn3k3hmz",   # Multi-Operator Dataset for Throughput Prediction Across Diverse Mobility Modes
+    # Multi-Operator Dataset for Throughput Prediction Across Diverse Mobility Modes
+    "mendeley_8vvn3k3hmz": "8vvn3k3hmz",
     "mendeley_dx5xyyfz2y": "dx5xyyfz2y",   # An Urban Multi-Operator QoE-Aware Dataset for Cellular Networks
 }
 
@@ -56,9 +71,193 @@ def cmd_probe() -> None:
         print(name, json.dumps(rec)[:3000], flush=True)
 
 
+# --------------------------------------------------------------------------------------- inspection
+
+DATA = ROOT.parent / "datasets" / "real_traces" / "malaysia"
+# file -> (dataset, file id, sha256 published by Mendeley Data); probe/*.json holds the full records
+FILES = {
+    "8vvn3k3hmz_Final_Clean_All_anonymized.csv": (
+        "8vvn3k3hmz", "e2899827-63dd-429e-9d02-df0bdf41249a",
+        "6d5b4b03da97b932916b4a63382a6b2899cab6be43cc05700b4d810e47aa374c"),
+    "dx5xyyfz2y_processed_data_cleaned.v2.csv": (
+        "dx5xyyfz2y", "67019218-ccf8-4a39-b62f-9014ef47ccde",
+        "9ebc16c2b626f3c6eb2eff9e6b5c11737a33e916cb1b86b025d0abfb6a36bdde"),
+    "dx5xyyfz2y_README.txt": (
+        "dx5xyyfz2y", "b618640d-0be2-4ee6-9582-08d5823b5ced",
+        "f041ffae0508b675eca415366005bc582d0020d20f736ef3dc46550fb237fbe3"),
+}
+
+
+def fetch(name: str) -> Path:
+    """One candidate file, downloaded once and checked against its published sha256."""
+    ds, fid, digest = FILES[name]
+    path = DATA / name
+    if not path.exists():
+        DATA.mkdir(parents=True, exist_ok=True)
+        url = f"https://data.mendeley.com/public-files/datasets/{ds}/files/{fid}/file_downloaded"
+        req = urllib.request.Request(url, headers={"User-Agent": "fc-abr-research"})
+        with urllib.request.urlopen(req, timeout=300) as r:
+            path.write_bytes(r.read())
+    if V3.sha256(path) != digest:
+        path.unlink()
+        sys.exit(f"{name}: sha256 differs from the published one; refusing to use it")
+    return path
+
+
+def _num(x: str) -> float:
+    try:
+        return float(x)
+    except ValueError:
+        return float("nan")
+
+
+def describe_csv(path: Path) -> dict[str, Any]:
+    """Columns, a few rows, the categories of every low-cardinality column and numeric summaries."""
+    import csv
+    with path.open(newline="", encoding="utf-8", errors="replace") as f:
+        rows = list(csv.reader(f))
+    head, body = rows[0], rows[1:]
+    cols: dict[str, Any] = {}
+    for j, c in enumerate(head):
+        vals = [r[j] for r in body if j < len(r)]
+        uniq = sorted(set(vals))
+        nums = np.asarray([_num(v) for v in vals])
+        fin = nums[np.isfinite(nums)]
+        info: dict[str, Any] = {"distinct": len(uniq), "empty": sum(v == "" for v in vals)}
+        if len(uniq) <= 40:
+            info["counts"] = {u: vals.count(u) for u in uniq}
+        if len(fin) > 0.5 * len(vals):
+            info["numeric"] = {"min": float(fin.min()), "p50": float(np.median(fin)), "max": float(fin.max()),
+                               "mean": float(fin.mean())}
+        else:
+            info["examples"] = uniq[:5]
+        cols[c] = info
+    return {"file": path.name, "rows": len(body), "columns": head, "first_rows": body[:5], "col": cols}
+
+
+def cmd_inspect() -> None:
+    """Structure of every candidate file; bandwidth-only numbers; no controller."""
+    out = OUT / "inspect"
+    out.mkdir(parents=True, exist_ok=True)
+    for name in FILES:
+        path = fetch(name)
+        if name.endswith(".txt"):
+            (out / f"{name}").write_text(path.read_text(errors="replace"))
+            continue
+        d = {"sha256": V3.sha256(path), **describe_csv(path)}
+        (out / f"{name}.json").write_text(json.dumps(d, indent=1))
+        print(json.dumps(d)[:6000], flush=True)
+
+
+# --------------------------------------------------------------------------------------- development
+
+PARTS = ("v1_val", "external", "v1_test", "irish4g")
+
+
+def policy(name: str, spec: dict[str, Any]) -> Any:
+    """v1 to v4 controller from a spec."""
+    if spec.get("kind") != "v4":
+        return _V3_POLICY(name, spec)
+    from abr.policy.riskctl4 import SessionConfig, SessionRiskMPC
+    cfg = dict(spec["cfg"])
+    for k in ("z0_cells",):
+        if k in cfg:
+            cfg[k] = tuple(float(z) for z in cfg[k])
+    for k in ("recourse_cells", "hold_cells"):
+        if k in cfg:
+            cfg[k] = tuple(cfg[k])
+    return SessionRiskMPC(V2._predictor(spec), Config().ladder, replace(SessionConfig(), **cfg), name=name)
+
+
+_V3_POLICY = V3.policy
+V2.policy = policy          # V2.score builds every controller through V2.policy
+
+
+def dev_pool() -> tuple[list[tuple[str, Any]], dict[str, str], dict[str, str]]:
+    """The v3 development pool plus the Irish 4G windows of the (already scored) v3 test."""
+    suite, level, part = V3.dev_pool()
+    irish, irish_level = V3.fresh_suite()
+    level.update(irish_level)
+    part.update({w.name: "irish4g" for _, w in irish})
+    return suite + irish, level, part
+
+
+def cmd_dev(spec_path: str) -> None:
+    """Score v4 variants on the v4 development pool (never the v4 test set).
+
+    Per part: the QoE and the share of sessions with a stall; weak-spot and secondary checks on the whole
+    pool, on the Irish 4G part and on the v3 pool.
+    """
+    spec = json.loads(Path(spec_path).read_text())
+    t0 = time.time()
+    suite, level, part = dev_pool()
+    keep = set(spec.get("parts", PARTS))
+    suite = [(k, w) for k, w in suite if part[w.name] in keep]
+    base = spec["base"]
+    specs: dict[str, dict[str, Any]] = {}
+    for v in spec["variants"]:
+        if v.get("kind") == "v1":
+            specs[v["tag"]] = {k: x for k, x in v.items() if k != "tag"}
+            continue
+        s = {**base, "kind": v.get("kind", "v4"), "cfg": {**base["cfg"], **v.get("cfg", {})}}
+        if "net" in v:
+            s["net"] = v["net"]
+        specs[v["tag"]] = s
+    print(f"[v4 dev] {len(suite)} development windows, {len(specs)} variants", flush=True)
+    rows = V2.score(specs, suite)
+    rows = [{**r, "level": level[r["group"]], "part": part[r["name"]]} for r in rows]
+    ml = spec.get("primary", next(iter(specs)))
+    txt, _ = V2.report(rows, ml, [k for k in specs if k != ml], f"v4 development run {spec['name']}")
+    parts = [p for p in PARTS if p in keep]
+    names = [*V2.COMPETITORS, *specs]
+    lines = ["\n## Per part: mean QoE / share of sessions with a stall / rebuffer s\n",
+             "| controller | " + " | ".join(f"{p} (n={sum(r['part'] == p for r in rows)})" for p in parts) + " |",
+             "|---|" + "---|" * len(parts)]
+    for n in names:
+        cells = []
+        for p in parts:
+            rp = [r["m"][n] for r in rows if r["part"] == p]
+            cells.append(f"{np.mean([m['qoe'] for m in rp]):.3f} / {np.mean([m['any_stall'] for m in rp]):.3f} / "
+                         f"{np.mean([m['rebuffer_s'] for m in rp]):.2f}")
+        lines.append(f"| {n} | " + " | ".join(cells) + " |")
+    scopes = {"all": rows, **({"irish4g": [r for r in rows if r["part"] == "irish4g"]} if "irish4g" in keep else {}),
+              **({"v3pool": [r for r in rows if r["part"] != "irish4g"]} if len(keep) > 1 else {})}
+    gate = spec.get("gate", list(specs))
+    out_ws: dict[str, Any] = {}
+    for scope, sr in scopes.items():
+        ws = {tag: V3.weak_spots(sr, tag) for tag in gate}
+        sec = {tag: V3.secondary_spots(sr, tag) for tag in gate}
+        out_ws[scope] = {tag: {**ws[tag], "secondary": sec[tag]} for tag in gate}
+        lines += [f"\n## Weak-spot check on {scope} (n={len(sr)})\n",
+                  "| variant | pooled QoE | easy | medium | hard | scenarios won | QoE fails | secondary worse | "
+                  "worse mean n.s. |", "|---|---|---|---|---|---|---|---|---|"]
+        for tag, w in ws.items():
+            q = w["qoe"]
+            lines.append(f"| {tag} | {w['pooled_qoe']:.3f} | {q.get('easy', float('nan')):.3f} | "
+                         f"{q.get('medium', float('nan')):.3f} | {q.get('hard', float('nan')):.3f} | "
+                         f"{w['scenarios_won']}/{w['n_scen']} | {len(w['fails'])} | {len(sec[tag]['worse'])} | "
+                         f"{len(sec[tag]['worse_ns'])} |")
+        lines += [f"\n### Secondary metrics on {scope}, pooled means\n", *V3.secondary_table(sr, gate)]
+        for tag in gate:
+            lines += [f"\n### {scope} / {tag}: failed checks\n", *([f"* {f}" for f in ws[tag]["fails"]] or ["* none"]),
+                      *[f"* secondary, significantly worse: {f}" for f in sec[tag]["worse"]],
+                      *[f"* secondary, worse mean (n.s.): {f}" for f in sec[tag]["worse_ns"]]]
+    txt += "\n" + "\n".join(lines)
+    out = OUT / "dev" / spec["name"]
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "rows.json").write_text(json.dumps({"rows": rows, "specs": specs, "weak_spots": out_ws}, indent=0))
+    (out / "summary.md").write_text(txt + "\n")
+    print(txt, flush=True)
+    print(f"[v4 dev] done in {time.time() - t0:.0f}s", flush=True)
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "probe":
         cmd_probe()
+    elif cmd == "inspect":
+        cmd_inspect()
+    elif cmd == "dev":
+        cmd_dev(sys.argv[2])
     else:
         sys.exit(f"unknown command {cmd}")

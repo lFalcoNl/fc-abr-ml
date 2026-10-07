@@ -1,0 +1,97 @@
+{
+ "name": "v4_d1",
+ "note": "session-level stall control, first sweep on the v4 development pool (v3 pool + Irish 4G): the clean-session level cap (clean_z, forecast quantile index: 10 = 0.5, 7 = 0.2, 5 = 0.1), the stall-onset planning cost (event_w, Mb/s), recourse only above a buffer floor; E = v3 recipe E exactly (v4 defaults)",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "cz7",
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "E_open",
+   "cfg": {
+    "recourse": false
+   }
+  },
+  {
+   "tag": "cz10",
+   "cfg": {
+    "clean_z": 10.0
+   }
+  },
+  {
+   "tag": "cz7",
+   "cfg": {
+    "clean_z": 7.0
+   }
+  },
+  {
+   "tag": "cz5",
+   "cfg": {
+    "clean_z": 5.0
+   }
+  },
+  {
+   "tag": "ev4",
+   "cfg": {
+    "event_w": 4.0
+   }
+  },
+  {
+   "tag": "ev16",
+   "cfg": {
+    "event_w": 16.0
+   }
+  },
+  {
+   "tag": "cz7_ev8",
+   "cfg": {
+    "clean_z": 7.0,
+    "event_w": 8.0
+   }
+  },
+  {
+   "tag": "rb10",
+   "cfg": {
+    "recourse_min_buf": 10.0
+   }
+  }
+ ]
+}
