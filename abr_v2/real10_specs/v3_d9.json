@@ -1,0 +1,178 @@
+{
+ "name": "v3_d9",
+ "note": "d8: a dead band scaled to the link rate also loses 3G sessions (3G switches are between cheap low rungs, where adapting pays); recipe B on the other 4 forecaster seeds, and fine steps of the buffer value and up-hold around B",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "B",
+ "variants": [
+  {
+   "tag": "B",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "B_tr015",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.15
+   }
+  },
+  {
+   "tag": "B_uh1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "B_tr015_uh1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.15
+   }
+  },
+  {
+   "tag": "B_tr025",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.25
+   }
+  },
+  {
+   "tag": "B_seed0",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig_s0.pt"
+  },
+  {
+   "tag": "B_seed1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig1_s1.pt"
+  },
+  {
+   "tag": "B_seed2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig2_s2.pt"
+  },
+  {
+   "tag": "B_seed4",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "startup_lowest": true,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig4_s4.pt"
+  }
+ ],
+ "gate": [
+  "B",
+  "B_tr015",
+  "B_uh1",
+  "B_tr015_uh1",
+  "B_tr025",
+  "B_seed0",
+  "B_seed1",
+  "B_seed2",
+  "B_seed4"
+ ]
+}
