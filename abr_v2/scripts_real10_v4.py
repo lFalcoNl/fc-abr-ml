@@ -19,6 +19,7 @@ Stages (run in CI, real10.yml):
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 import time
@@ -92,19 +93,26 @@ def fetch(name: str) -> Path | None:
     """One candidate file, downloaded once and checked against its published sha256 (None: mismatch)."""
     ds, fid, digest = FILES[name]
     path = DATA / name
-    if not path.exists():
-        DATA.mkdir(parents=True, exist_ok=True)
-        url = f"https://data.mendeley.com/public-files/datasets/{ds}/files/{fid}/file_downloaded"
+    if path.exists() and V3.sha256(path) == digest:
+        return path
+    DATA.mkdir(parents=True, exist_ok=True)
+    url = f"https://data.mendeley.com/public-files/datasets/{ds}/files/{fid}/file_downloaded"
+    body = b""
+    for attempt in range(6):          # the file host sometimes answers with a short error page
         req = urllib.request.Request(url, headers={"User-Agent": "fc-abr-research"})
-        with urllib.request.urlopen(req, timeout=300) as r:
-            path.write_bytes(r.read())
-    got = V3.sha256(path)
-    if got != digest:
-        print(f"{name}: sha256 {got} ({path.stat().st_size} bytes) differs from the published {digest}; "
-              "not used", flush=True)
-        path.unlink()
-        return None
-    return path
+        try:
+            with urllib.request.urlopen(req, timeout=300) as r:
+                body = r.read()
+        except Exception as e:  # noqa: BLE001 - retried, then reported
+            print(f"{name}: attempt {attempt + 1}: {e!r}", flush=True)
+            body = b""
+        if hashlib.sha256(body).hexdigest() == digest:
+            path.write_bytes(body)
+            return path
+        print(f"{name}: attempt {attempt + 1}: {len(body)} bytes, sha256 differs; starts {body[:200]!r}", flush=True)
+        time.sleep(20 * (attempt + 1))
+    print(f"{name}: no copy matching the published sha256 {digest}; not used", flush=True)
+    return None
 
 
 def _num(x: str) -> float:
