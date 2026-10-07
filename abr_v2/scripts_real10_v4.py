@@ -211,7 +211,7 @@ def policy(name: str, spec: dict[str, Any]) -> Any:
         return _V3_POLICY(name, spec)
     from abr.policy.riskctl4 import SessionConfig, SessionRiskMPC
     cfg = dict(spec["cfg"])
-    for k in ("z0_cells",):
+    for k in ("z0_cells", "clean_z_cells"):
         if k in cfg:
             cfg[k] = tuple(float(z) for z in cfg[k])
     for k in ("recourse_cells", "hold_cells"):
