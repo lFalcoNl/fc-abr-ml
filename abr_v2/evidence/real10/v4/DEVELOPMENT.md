@@ -87,3 +87,28 @@ Sessions split by who stalls; QoE difference = bitrate term - stall term - switc
 Fixes to test next: keep the session cap after the first stall (or a separate post-stall cap); lift it
 when the link level is far above the top rung (16 Mb/s); damp switches in the low-level cell, where they
 no longer buy bitrate.
+
+## d4: global cap, onset cost, cap levels (run locally, 2026-10-08; Actions unavailable)
+
+| variant | QoE all | QoE Irish | stalled sessions, Irish | scenarios won | QoE fails (all) | secondary worse (all) |
+|---|---|---|---|---|---|---|
+| cz1_tr1 (d3 best) | 3.678 | 3.958 | 0.292 | 20/24 | 10 | 17 |
+| cz1_tr1_ev48 | 3.675 | 3.971 | 0.288 | 21/24 | 11 | 17 |
+| cz2_tr1_ev48 | 3.741 | 4.044 | 0.319 | 21/24 | 10 | 17 |
+| cz05_tr1_ev48 | 3.600 | 3.917 | 0.256 | 20/24 | 14 | 16 |
+| cx1_tr15_ev48 | 3.486 | 3.731 | 0.222 | 15/24 | 27 | 20 |
+| tr1_ev96 | 3.743 | 4.053 | 0.347 | 21/24 | 10 | 18 |
+| cx1_tr1_ev48_rb8 | 3.694 | 3.997 | 0.286 | 21/24 | 11 | 16 |
+
+The stall weak spots are almost gone. For cx1_tr1_ev48_rb8 on all 879 sessions, the only stall
+metric significantly worse than any competitor is sessions with a stall vs FESTIVE (+0.033,
+p 0.023); rebuffer and longest stall vs BOLA, RobustMPC and FESTIVE are worse in the mean but not
+significantly. What remains:
+1. Switching, the dominant weak spot: switches +3.6 to +8.5 per session vs dash.js Throughput,
+   hls.js, FESTIVE and RobustMPC, with matching oscillations and smoothness penalty (all p < 1e-80).
+2. Bitrate on fast links: -0.25 Mb/s vs dash.js Throughput, -0.71 vs BBA-0.
+3. Per-session medians: 3G (train, metro, tram) vs BOLA, Irish 5G static vs dash.js Throughput and
+   hls.js, 5G driving and Irish pedestrian_B vs BBA-0; scenario means below the best competitor on
+   norway_3g:car, belgium_4g:train and ireland_4g:train_B.
+The cap levels change little; the planner's switching is now what stands between v4 and the goal.
+The switch dead band of riskctl3 (hold_bonus, hold_rel) has never been tried in v4.
