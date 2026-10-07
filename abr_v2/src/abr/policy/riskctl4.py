@@ -16,6 +16,8 @@ both weigh stall onsets). v4 changes what the controller protects:
   the scenario average (or the recourse groups) this is event_w x the forecast probability of a stall.
 * ``clean_event_w``: the onset cost while the session is still clean (default: event_w).
 * ``recourse_min_buf``: the scenario-tree recourse is used only at this buffer or more (seconds).
+* ``clean_open_loop``: no recourse until the session's first stall (the open-loop plan of v1/v2 prices
+  every quantile scenario into one plan and stalled far fewer sessions on the Irish 4G set).
 """
 
 from __future__ import annotations
@@ -40,6 +42,7 @@ class SessionConfig(PlanConfig):
     event_w: float = 0.0          # planning cost of a stall onset, Mb/s (0: v3 exactly)
     clean_event_w: float = -1.0   # onset cost while the session is clean (< 0: event_w)
     recourse_min_buf: float = 0.0
+    clean_open_loop: bool = False
 
 
 class SessionRiskMPC(PlanCellRiskMPC):
@@ -61,7 +64,8 @@ class SessionRiskMPC(PlanCellRiskMPC):
 
     def _plan_core(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
         """v3's plan; the recourse is switched off below recourse_min_buf."""
-        if state.buffer_s < float(self.cfg.recourse_min_buf):   # type: ignore[attr-defined]
+        cfg: SessionConfig = self.cfg     # type: ignore[assignment]
+        if state.buffer_s < float(cfg.recourse_min_buf) or (cfg.clean_open_loop and self._clean()):
             return super(PlanCellRiskMPC, self)._plan_chance(rates, safe_rate, state, seg_index)   # open loop
         return super()._plan_core(rates, safe_rate, state, seg_index)
 
