@@ -112,3 +112,34 @@ significantly. What remains:
    norway_3g:car, belgium_4g:train and ireland_4g:train_B.
 The cap levels change little; the planner's switching is now what stands between v4 and the goal.
 The switch dead band of riskctl3 (hold_bonus, hold_rel) has never been tried in v4.
+
+## d5: post-stall cap, caps lifted on fast links, damped 3G switching (local, 2026-10-08)
+
+| variant | QoE all | QoE Irish | stalled sessions, Irish | scenarios won | QoE fails (all) | secondary worse (all) |
+|---|---|---|---|---|---|---|
+| E (v3) | 3.785 | 4.001 | 0.539 | 21/24 | 3 | 30 |
+| cz1_tr1 | 3.678 | 3.958 | 0.292 | 20/24 | 10 | 17 |
+| s1 (stall_z 1) | 3.668 | 3.955 | 0.292 | 20/24 | 10 | 17 |
+| s1_ff2 | 3.681 | 3.965 | 0.292 | 21/24 | 8 | 17 |
+| s1_ff15 | 3.688 | 3.967 | 0.293 | 21/24 | 8 | 17 |
+| s1_ff2_low3 / low6 | 3.686 / 3.680 | 3.967 / 3.959 | 0.288 | 21/24 | 9 | 17 |
+| s1_ff2_low3_ev48 | 3.675 | 3.971 | 0.281 | 21/24 | 13 | 14 |
+| s3_ff2_low3 | 3.696 | 3.970 | 0.288 | 20/24 | 10 | 16 |
+| s0_ff2_low3 | 3.737 | n/a | n/a | 21/24 | 9 | 16 |
+
+Each fix helps a little; none clears the checks. The post-stall cap (stall_z) did NOT remove the
+longest-stall gap (s1_ff15: longest stall +0.39 s vs BOLA, p 0.0015). Lifting the caps on fast links
+(fast_free 1.5) halves the Irish 5G static per-session loss (median -0.38 to -0.10) but does not remove
+it. Damping 3G switches (low_sw_w 3 or 6) does not win the 3G sessions back from BOLA (tram 31/107).
+
+The decisive comparison: the uncapped v3 recipe E passes every per-session check on 3G (metro, tram)
+and Irish 5G static, and the Belgian train and Norwegian car means; it fails only on stalls. Every
+check that the capped variants fail beyond E's is a place where the session cap lowers bitrate on a
+link that rarely stalls: steady low-level 3G and fast links. Next (d6): cap only where the risk is,
+i.e. leave the low-level cell uncapped (clean_z_cells with low_level open), lift the caps from 1x the
+top rung, and keep the post-stall cap.
+
+Weak spots that look structural rather than fixable (to report, not hide):
+* bitrate vs BBA-0 (-0.65 to -0.71 Mb/s): BBA-0 reaches it by stalling 20 to 83 s per session.
+* sessions with a stall vs FESTIVE (+0.036 to +0.044): FESTIVE has the worst QoE of all 7 (-0.99).
+* raw switches vs hls.js, FESTIVE, RobustMPC: v3's d7/d8 found no dead band that keeps the QoE wins.
