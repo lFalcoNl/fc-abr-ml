@@ -172,7 +172,8 @@ def cmd_sessions() -> None:
     import csv
     from collections import defaultdict
     path = fetch("8vvn3k3hmz_Final_Clean_All_anonymized.csv")
-    assert path is not None
+    if path is None:              # reported by fetch; later stages of the job still run
+        return
     with path.open(newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     groups: dict[tuple[str, str, str], list[tuple[float, float, str]]] = defaultdict(list)
