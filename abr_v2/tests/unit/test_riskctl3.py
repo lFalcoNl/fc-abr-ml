@@ -86,3 +86,14 @@ def test_relative_terminal_value_adds_rate_times_buffer() -> None:
     w0 = PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(mode="chance", terminal_w=0.5 * 2.5))
     b, _ = w0._rollout(rate, st, 3)
     assert np.allclose(a1, b) and np.all(a1 >= a0)
+
+
+def test_hold_bonus_switches_no_more() -> None:
+    c = Config()
+    tr = _trace()
+    n = []
+    for hb in (0.0, 3.0):
+        pol = PlanCellRiskMPC(_Spread(), c.ladder, PlanConfig(mode="chance", hold_bonus=hb))
+        s = simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
+        n.append(sum(1 for a, b in zip(s.rungs, s.rungs[1:], strict=False) if a != b))
+    assert n[1] <= n[0]

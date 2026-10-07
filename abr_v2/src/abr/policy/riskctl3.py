@@ -71,6 +71,10 @@ class PlanConfig(CellRiskConfig):
     # Mb/s, capped at the top rung) per second of buffer. terminal_w (a fixed Mb/s per second) overvalues
     # buffer on slow links, where every rung is worth little, and undervalues it on fast ones.
     terminal_rel: float = 0.0
+    # dead band: a plan that keeps the current rung for the next segment gains this much (Mb/s), so the
+    # player changes quality only when the plan improves by more than it; a down-switch the stall
+    # constraint forces still happens (it acts on the objective, not on the admissible set)
+    hold_bonus: float = 0.0
 
 
 def _interp_cols(x: NDArray[Any], grid: NDArray[Any], y: NDArray[Any]) -> NDArray[Any]:
@@ -248,6 +252,9 @@ class PlanCellRiskMPC(CellRiskMPC):
             last_q = q
             t = t + dl
         val += cfg.terminal_w * buf
+        hb = float(getattr(cfg, "hold_bonus", 0.0))
+        if hb > 0 and seg_index > 0:
+            val += hb * (seqs[:, 0] == state.last_rung)
         rel = float(getattr(cfg, "terminal_rel", 0.0))
         if rel > 0:
             r_h = float(np.interp(seg * cfg.horizon, CUM_GRID_S, mean_rate)) / 1000.0
