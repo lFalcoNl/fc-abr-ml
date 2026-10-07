@@ -68,3 +68,22 @@ Irish stalls (most of them start in the calm cell) and loses 3G QoE (the low-lev
 The best balance so far is a global cap 1 with terminal_rel 1: Irish stalled sessions 29.2% (BOLA 26.9%),
 Irish hard QoE 1.318 (v3 1.119); left: 3G and fast-link scenario medians, longest stall vs BOLA and
 FESTIVE, and lower bitrate than dash.js Throughput and BBA-0.
+
+## Diagnosis of the remaining losses (d3 rows, no new run)
+
+Sessions split by who stalls; QoE difference = bitrate term - stall term - switch term.
+
+1. **3G links, switching without payoff.** On Norwegian 3G, 106 of 175 sessions have no stall for
+   either cz1_tr1 or BOLA. There both reach the same bitrate (+0.003 Mb/s) but cz1_tr1 switches 4.1 more
+   times, so it loses 68% of them by about 0.03. These small losses make the per-session medians negative
+   although the mean is ahead (+0.22, all of it from fewer stalls). Under v3 the extra switches bought
+   +0.11 Mb/s; with the cap they buy nothing.
+2. **Fast stable links, the cap costs bitrate.** On Irish 5G sessions without a stall, cz1_tr1 has 0.29
+   Mb/s lower bitrate than dash.js Throughput and 2.7 more switches; only the faster startup (-1.9 s)
+   keeps it level (won 49%). Same pattern against BBA-0 on Belgian 4G.
+3. **After the first stall the cap lifts.** In the 129 Irish 4G sessions where both stall, cz1_tr1 goes
+   back to v3's bold planning: rebuffer 19.7 s vs BOLA 17.3 s at 4.21 vs 3.69 Mb/s, and loses 39% of them.
+
+Fixes to test next: keep the session cap after the first stall (or a separate post-stall cap); lift it
+when the link level is far above the top rung (16 Mb/s); damp switches in the low-level cell, where they
+no longer buy bitrate.
