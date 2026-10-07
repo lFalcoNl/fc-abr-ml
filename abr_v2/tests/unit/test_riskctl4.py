@@ -81,3 +81,26 @@ def test_uniform_cell_caps_equal_the_global_cap() -> None:
         a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=3.0)), tr)
         b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z_cells=(3.0,) * 5)), tr)
         assert a.rungs == b.rungs
+
+
+def test_new_controls_off_by_default_and_fast_free_lifts_the_cap() -> None:
+    c = Config()
+    for tr in _traces():
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, stall_z=1e9, fast_free=0.0,
+                                                                     low_sw_w=-1.0)), tr)
+        assert a.rungs == b.rungs
+        free = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, fast_free=1e-9)), tr)
+        plain = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3)), tr)
+        assert free.rungs == plain.rungs        # a threshold every link passes lifts every cap
+
+
+def test_stall_cap_only_acts_after_a_stall() -> None:
+    c = Config()
+    for tr in _traces():
+        pol = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, stall_z=-12.0))
+        s = _run(pol, tr)
+        ref = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3))
+        r = _run(ref, tr)
+        if not any(ref.losses):
+            assert s.rungs == r.rungs

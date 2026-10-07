@@ -19,6 +19,12 @@ both weigh stall onsets). v4 changes what the controller protects:
   the scenario average (or the recourse groups) this is event_w x the forecast probability of a stall.
 * ``clean_event_w``: the onset cost while the session is still clean (default: event_w).
 * ``recourse_min_buf``: the scenario-tree recourse is used only at this buffer or more (seconds).
+* ``stall_z``: a level cap AFTER the session's first stall (d3: without it the controller went back to
+  v3's bold plans and stalled longer than BOLA in sessions where both stall).
+* ``fast_free``: no cap while the recent link rate (median of the last 5 segments) is at least
+  fast_free x the top rung (d3: the cap cost bitrate on fast, stable 5G and 4G links).
+* ``low_sw_w``: switch weight in planning in the low-level cell (d3: on 3G links the extra switches no
+  longer bought bitrate once the cap was on).
 * ``clean_open_loop``: no recourse until the session's first stall (the open-loop plan of v1/v2 prices
   every quantile scenario into one plan and stalled far fewer sessions on the Irish 4G set).
 """
@@ -48,6 +54,9 @@ class SessionConfig(PlanConfig):
     clean_event_w: float = -1.0   # onset cost while the session is clean (< 0: event_w)
     recourse_min_buf: float = 0.0
     clean_open_loop: bool = False
+    stall_z: float = 1e9          # level cap after the first stall (1e9: off)
+    fast_free: float = 0.0        # caps lifted at a recent rate >= fast_free x top rung (0: off)
+    low_sw_w: float = -1.0        # switch weight in the low-level cell (< 0: sw_w)
 
 
 class SessionRiskMPC(PlanCellRiskMPC):
@@ -61,10 +70,22 @@ class SessionRiskMPC(PlanCellRiskMPC):
         """No played segment of this session has stalled yet."""
         return not any(self.losses)
 
-    def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
-        """The level used by the action, capped while the session is clean."""
+    def decide(self, state: State) -> int:
+        """v3's decision; first records whether the link is fast enough to lift the caps."""
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
-        if self._clean():
+        hist = [x for x in state.throughput_history_kbps if x > 0]
+        top = float(self._lad.bitrates_kbps[-1])
+        self._fast = bool(cfg.fast_free > 0 and hist and float(np.median(hist[-5:])) >= cfg.fast_free * top)
+        return super().decide(state)
+
+    def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
+        """The level used by the action, capped while the session is clean (and after it, by stall_z)."""
+        cfg: SessionConfig = self.cfg     # type: ignore[assignment]
+        if getattr(self, "_fast", False):
+            return super()._table_at(table, z)
+        if not self._clean():
+            z = min(z, float(cfg.stall_z))
+        else:
             cap = float(cfg.clean_z)
             cell = getattr(self, "_cur_cell", None)
             if cfg.clean_z_cells and cell in CELL_NAMES:
@@ -83,6 +104,8 @@ class SessionRiskMPC(PlanCellRiskMPC):
         """v3's rollout (riskctl3) with the stall-onset cost."""
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
         sw_w = float(cfg.sw_w)
+        if cfg.low_sw_w >= 0 and getattr(self, "_cur_cell", None) == "low_level":
+            sw_w = float(cfg.low_sw_w)
         gamma = float(cfg.stall_gamma)
         ev_w = float(cfg.event_w)
         if self._clean() and cfg.clean_event_w >= 0:
