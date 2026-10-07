@@ -1,0 +1,86 @@
+{
+ "name": "v3_train_ens_a",
+ "note": "4 more independent 5-member forecaster ensembles (seeds 5 to 24) with the onpbig recipe of v2 (TRAIN windows, on-policy data aggregation with rc_s0, hidden 256, 24 epochs), for the multi-seed final test of the ensemble controller",
+ "nets": [
+  {
+   "tag": "ensg1",
+   "seed": 5,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg1",
+   "seed": 6,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg1",
+   "seed": 7,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg1",
+   "seed": 8,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg1",
+   "seed": 9,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg2",
+   "seed": 10,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg2",
+   "seed": 11,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg2",
+   "seed": 12,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg2",
+   "seed": 13,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  },
+  {
+   "tag": "ensg2",
+   "seed": 14,
+   "epochs": 24,
+   "hidden": 256,
+   "onpolicy": "evidence/real10/models/rc_s0.pt",
+   "windows": true
+  }
+ ]
+}

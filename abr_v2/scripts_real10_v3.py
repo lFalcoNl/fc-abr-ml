@@ -306,9 +306,15 @@ def train_net(tag: str, t: dict[str, Any]) -> str:
     """One forecaster: {"seed", "epochs", "hidden", "onpolicy": net path or null, "extra": [parts]}."""
     from concurrent.futures import ProcessPoolExecutor
     extra = tuple(sorted(t.get("extra", [])))
+    if t.get("windows"):              # the v2 recipe: the 240 s TRAIN windows (V2.cmd_dev), not whole recordings
+        extra = ("train_windows",)
     key = (t.get("onpolicy") or "", extra)
     if key not in _BANKS:
-        recs = train_recordings(list(extra))
+        if t.get("windows"):
+            scen, splits = V1.load_split()
+            recs = [w for _, w in V1.suite_of(scen, splits, "train")]
+        else:
+            recs = train_recordings(list(extra))
         if key[0]:
             w = V1.workers()
             with ProcessPoolExecutor(w) as ex:
