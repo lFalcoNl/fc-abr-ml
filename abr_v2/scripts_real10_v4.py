@@ -232,6 +232,45 @@ def policy(name: str, spec: dict[str, Any]) -> Any:
 _V3_POLICY = V3.policy
 V2.policy = policy          # V2.score builds every controller through V2.policy
 
+# Learned competitors added to the 7 real-world ones (FalcoN, 2026-10-08: "add Pensieve into tests").
+# Both were trained in the fixed (real-time) physics on synthetic train seeds + the expanded Norway train
+# split, never on a real10 development or test window: pensieve_v12 (A2C, 3 seeds, released seed 123,
+# plateaued) and pensieve_ctrl13 (pensieve_v12 trained further with the same data and schedule, the
+# stronger of the two in the v13 study). The locked v1 to v3 scripts are not edited: the list is patched
+# here, and through REAL10_EXTRA for the worker processes (spawn re-imports this module).
+EXTRA_COMPETITORS = {"pensieve_v12": "evidence/real10/models/pensieve_v12.pt",
+                     "pensieve_ctrl13": "evidence/real10/models/pensieve_ctrl13.pt"}
+_ORIG_COMPETITORS = V2.V1.competitors
+_ORIG_NAMES = tuple(V2.V1.COMPETITORS)
+
+
+def add_competitors(names: list[str]) -> None:
+    """Make the named learned competitors part of every competitor list and of V1.competitors()."""
+    import os
+    names = [n for n in names if n]
+    os.environ["REAL10_EXTRA"] = ",".join(names)
+
+    def competitors() -> dict[str, Any]:
+        from abr.policy.pensieve import PensievePolicy
+        from abr.training.pensieve_rl import load_pensieve
+        pols = _ORIG_COMPETITORS()
+        for n in names:
+            net, _ = load_pensieve(str(Path(__file__).resolve().parent / EXTRA_COMPETITORS[n]))
+            pols[n] = PensievePolicy(net, Config().ladder, name=n)
+        return pols
+
+    V2.V1.competitors = competitors
+    V2.V1.COMPETITORS = V2.COMPETITORS = (*_ORIG_NAMES, *names)
+
+
+def _env_extra() -> list[str]:
+    import os
+    return [n for n in os.environ.get("REAL10_EXTRA", "").split(",") if n]
+
+
+if _env_extra():
+    add_competitors(_env_extra())
+
 
 def dev_pool() -> tuple[list[tuple[str, Any]], dict[str, str], dict[str, str]]:
     """The v3 development pool plus the Irish 4G windows of the (already scored) v3 test."""
@@ -250,6 +289,7 @@ def cmd_dev(spec_path: str) -> None:
     """
     spec = json.loads(Path(spec_path).read_text())
     t0 = time.time()
+    add_competitors(list(spec.get("extra_competitors", [])))
     suite, level, part = dev_pool()
     keep = set(spec.get("parts", PARTS))
     suite = [(k, w) for k, w in suite if part[w.name] in keep]

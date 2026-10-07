@@ -28,3 +28,16 @@ competitors within the metric, p_adj < 0.05, mean difference in the metric's bad
 Why: every classical algorithm is significantly worse than some other classical algorithm on 13 to 46
 metric comparisons (competitor_weakspots_d5.md), because bitrate, stalls and switches trade off. Beating
 all 7 on every single metric is a bar none of them meets.
+
+## Amendment 1 (2026-10-08, FalcoN; before any run with these competitors is read)
+
+* **Pensieve is a competitor.** Two learned competitors join the 7 real-world ones in every check of A,
+  B and C: pensieve_v12 (A2C, retrained in the fixed physics, 3 seeds, released seed 123, plateaued) and
+  pensieve_ctrl13 (pensieve_v12 trained further with the same data and schedule; the stronger one in the
+  v13 study). Neither saw a real10 development or test window. Files: evidence/real10/models/pensieve_*.pt.
+  A variant must beat all 9.
+* **Hard scenarios: a significant win is required.** A1 already demands, at every level and so at the
+  hard level, a significant mean win (paired t-test, BH, verdict BETTER) and significant per-session
+  dominance (Wilcoxon, BH, positive median difference) over every competitor, Pensieve included. This is
+  restated here as a headline requirement: no variant counts as winning unless the hard level passes
+  both against all 9.
