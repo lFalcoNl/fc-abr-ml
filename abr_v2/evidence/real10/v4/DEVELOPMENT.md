@@ -195,3 +195,24 @@ Pensieve (v12 / ctrl13): pooled QoE 2.05 / 2.01 vs RobustMPC 2.88 and E 3.79, ne
 good-QoE competitor for B on the whole pool (its median paired difference to RobustMPC is small). With
 Pensieve, E fails on all: any_stall vs robustmpc and both Pensieves; v3pool E now has 2 A1 fails
 (norway_3g:train and belgium_4g:train means) and 2 B fails (any_stall vs the Pensieves).
+
+## d9: caps only in a measured mid-rate band (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | A2 all | B all / irish4g / v3pool |
+|---|---|---|---|
+| E | 5 / 4 / 2 | 1 | 6 / 7 / 2 |
+| sf2 (caps between 2 Mb/s and 1.5x top) | 6 / 2 / 8 | 0 | 1 / 7 / 0 |
+| sf3 | 6 / 1 / 7 | 0 | 2 / 8 / 0 |
+| sf2_ff1 | 5 / 1 / 6 | 0 | 3 / 8 / 0 |
+| sf2_ev48 | 8 / 3 / 12 | 0 | 0 / 3 / 0 |
+
+The band fixes B on the whole pool, but Irish 4G still stalls in more sessions and longer than
+RobustMPC and BOLA (its hard scenarios run at 2.5 to 5 Mb/s, at the band's lower edge), and the v3 pool
+still loses 5G static per session, the 3G train mean (Pensieve v12 wins it at 0.5 Mb/s), and the Belgian
+train and bicycle means. Two v3-pool failures are POWER, not weakness: the v3-pool easy level has 11
+sessions; against pensieve_ctrl13 the variants win 10/11 with median +0.35 but p 0.051.
+
+Note for the test rule: the Malaysian easy level has 5 windows. The smallest two-sided exact Wilcoxon
+p-value with 5 pairs is 0.0625, so a per-session significance check at that level cannot pass whatever
+the controller does. The test RULE.md must handle this explicitly, BEFORE the lock (it does not change
+what is required pooled and on the hard level).
