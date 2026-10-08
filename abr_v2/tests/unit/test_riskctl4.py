@@ -176,3 +176,32 @@ def test_rtt_corrected_band_sees_a_fast_link_behind_small_segments() -> None:
     corr._own_sizes = [800.0]
     corr.decide(st)
     assert corr._fast
+
+
+def test_outage_marks_the_session_and_overrides_the_band() -> None:
+    from abr.policy.base import State
+    c = Config()
+    p = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, slow_free=5.0, band_window=0,
+                                                           outage_kbps=300.0, outage_z=0.0))
+    p.reset()
+    p.decide(State(buffer_s=8.0, last_rung=1, throughput_kbps=1000.0, throughput_history_kbps=(1000.0,),
+                   rtt_ms=45.0, lcb_kbps=800.0, playing=True))
+    assert p._free() and not p._outage            # slow link: released
+    p.decide(State(buffer_s=8.0, last_rung=1, throughput_kbps=100.0, throughput_history_kbps=(1000.0, 100.0),
+                   rtt_ms=45.0, lcb_kbps=80.0, playing=True))
+    assert p._outage and not p._free()            # an outage was measured: the caps apply again
+
+
+def test_band_start_free_releases_the_first_decisions() -> None:
+    from abr.policy.base import State
+    c = Config()
+    p = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, slow_free=2.0, band_window=0,
+                                                           band_start_free=2))
+    p.reset()
+    st = State(buffer_s=8.0, last_rung=1, throughput_kbps=5000.0, throughput_history_kbps=(5000.0,),
+               rtt_ms=45.0, lcb_kbps=4000.0, playing=True)
+    p.decide(st)
+    assert p._free()
+    p.decide(st)
+    p.decide(st)
+    assert not p._free()
