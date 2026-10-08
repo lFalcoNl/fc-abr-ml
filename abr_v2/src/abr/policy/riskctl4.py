@@ -111,6 +111,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
         self._own_sizes: list[float] = []
         self._outage = False
         self._n_dec = 0
+        self._sess_rates: list[float] = []
 
     def _is_armed(self) -> bool:
         """Session caps active: always without triggers, else after a trigger or the first stall."""
@@ -136,17 +137,18 @@ class SessionRiskMPC(PlanCellRiskMPC):
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
         hist = [x for x in state.throughput_history_kbps if x > 0]
         top = float(self._lad.bitrates_kbps[-1])
-        rates = hist
-        if cfg.band_rtt_correct and self._own_sizes:
-            # the measured rate is size / (rtt + transfer): small segments on a fast link measure low, which
-            # kept 5G and fast 4G links inside the band (d14); the link rate is size / (download - rtt)
-            rtt = state.rtt_ms / 1000.0
-            n = min(len(hist), len(self._own_sizes))
-            corr = []
-            for tp, size in zip(hist[-n:], self._own_sizes[-n:]):
-                transfer = size / max(tp, 1e-9) - rtt
-                corr.append(size / transfer if transfer > 1e-3 else size / 1e-3)
-            rates = hist[:len(hist) - n] + corr
+        # The policy keeps its own record of this session's link rates: the state carries only a short window
+        # of measurements, so a "session" median over it was a recent median (d16: fast 5G links capped on
+        # up to half of their decisions). At each decision the newest measurement belongs to the segment
+        # this policy chose last time, whose size it knows, so it can also be corrected for the round trip.
+        if hist and getattr(self, "_n_dec", 0) >= 1 and len(getattr(self, "_own_sizes", [])) >= 1:
+            tp = hist[-1]
+            if cfg.band_rtt_correct:
+                size = self._own_sizes[-1]
+                transfer = size / max(tp, 1e-9) - state.rtt_ms / 1000.0
+                tp = size / transfer if transfer > 1e-3 else size / 1e-3
+            self._sess_rates = [*getattr(self, "_sess_rates", []), tp]
+        rates = getattr(self, "_sess_rates", None) or hist
         recent = rates[-cfg.band_window:] if cfg.band_window > 0 else rates
         med = float(np.median(recent)) if recent else 0.0
         self._fast = bool(cfg.fast_free > 0 and recent and med >= cfg.fast_free * top)
@@ -161,10 +163,9 @@ class SessionRiskMPC(PlanCellRiskMPC):
             if cfg.arm_drop > 0 and len(hist) >= 2 and hist[-1] < cfg.arm_drop * hist[-2]:
                 self._armed = True
         rung = super().decide(state)
-        if cfg.band_rtt_correct:
-            pend = getattr(self, "_pending", None)
-            if pend is not None:
-                self._own_sizes.append(float(pend[0]))
+        pend = getattr(self, "_pending", None)
+        if pend is not None:
+            self._own_sizes = [*getattr(self, "_own_sizes", []), float(pend[0])]
         return rung
 
     def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:

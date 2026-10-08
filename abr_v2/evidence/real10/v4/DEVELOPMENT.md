@@ -310,3 +310,26 @@ All band variants: 4 QoE + 1 stall check failed on all (c_rb8: Irish 1 / 5, v3 p
 * rebuffer vs RobustMPC (-0.46 s).
 d16: outage arming (riskctl4 outage_kbps / outage_z / outage_terminal_rel) and a free start
 (band_start_free); unit tests for both.
+
+## d16: outage arming and a free start (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | A2 all | B all / irish4g / v3pool |
+|---|---|---|---|
+| c_rb8 | 4 / 1 / 5 | 0 | 1 / 5 / 0 |
+| o3 (outage < 300 kbit/s arms the caps) | 4 / 1 / 5 | 0 | 1 / 5 / 0 |
+| **o3_t2** (+ buffer value 2 once outage-prone) | 4 / 1 / 5 | 1 | **0** / 3 / 0 |
+| o3_z0_t2 | 5 / 3 / 6 | 1 | 0 / 3 / 0 |
+| o5_z0_t2 | 11 / 5 / 10 | 2 | 0 / 1 / 0 |
+| bsf5 | 4 / 1 / 5 | 0 | 1 / 5 / 0 |
+| E_o3_z0_t2 | 6 / 2 / 4 | 0 | 6 / 7 / 1 |
+
+o3_t2 passes EVERY stall check on all 879 sessions for the first time and wins the ireland_4g:train_B mean
+(left there: per session vs BOLA, median -0.09); norway_3g:train improves (-1.44 vs Pensieve v12 -1.24).
+Left on all: 5G static per session vs hls.js, Irish train_B per session vs BOLA, 3G train and Belgian train
+means, P.1203 vs dash.js Throughput (-0.03).
+
+Instrumented the 5G static loss: the band median was taken over the state's throughput window (the last
+10 measurements), not the session, so fast 5G links were capped on up to half their decisions. riskctl4
+now keeps its own per-session record of link rates, round-trip corrected with the sizes of its own
+segments (tests: the record covers the whole session; a 14 Mb/s measurement of an 800 kbit segment at
+45 ms RTT is a 66 Mb/s link). Earlier runs are unchanged under their committed code.
