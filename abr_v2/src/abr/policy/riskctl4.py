@@ -32,6 +32,8 @@ both weigh stall onsets). v4 changes what the controller protects:
   freeing the low-level cell did not reach them). With fast_free this confines the caps to the mid-rate
   band, where the Irish 4G stalls happen. ``free_after_stall`` False ends both releases at the session's
   first stall (d9: on 3G train links with outages the uncapped planner kept stalling after the first one).
+  ``band_window`` 0 measures the band on the session's median rate so far instead of the last 5 segments
+  (d10: the recent median released the caps during the fades of Irish 4G sessions, the riskiest moments).
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
   stalls, where the cap only cost bitrate). The caps arm when the buffer falls below arm_buf seconds
@@ -69,6 +71,7 @@ class SessionConfig(PlanConfig):
     fast_free: float = 0.0        # caps lifted at a recent rate >= fast_free x top rung (0: off)
     low_sw_w: float = -1.0        # switch weight in the low-level cell (< 0: sw_w)
     slow_free: float = 0.0        # caps lifted while the recent rate < slow_free Mb/s (0: off)
+    band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
     arm_drop: float = 0.0         # caps arm once a segment rate < arm_drop x the previous one (0: off)
@@ -108,8 +111,10 @@ class SessionRiskMPC(PlanCellRiskMPC):
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
         hist = [x for x in state.throughput_history_kbps if x > 0]
         top = float(self._lad.bitrates_kbps[-1])
-        self._fast = bool(cfg.fast_free > 0 and hist and float(np.median(hist[-5:])) >= cfg.fast_free * top)
-        self._slow = bool(cfg.slow_free > 0 and hist and float(np.median(hist[-5:])) < cfg.slow_free * 1000.0)
+        recent = hist[-cfg.band_window:] if cfg.band_window > 0 else hist
+        med = float(np.median(recent)) if recent else 0.0
+        self._fast = bool(cfg.fast_free > 0 and recent and med >= cfg.fast_free * top)
+        self._slow = bool(cfg.slow_free > 0 and recent and med < cfg.slow_free * 1000.0)
         if not getattr(self, "_armed", True):
             if cfg.arm_buf > 0 and state.playing and state.buffer_s < cfg.arm_buf:
                 self._armed = True
