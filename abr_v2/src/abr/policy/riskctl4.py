@@ -30,7 +30,8 @@ both weigh stall onsets). v4 changes what the controller protects:
 * ``slow_free``: no caps while the recent link rate (median of the last 5 segments) is below slow_free Mb/s
   (d8: the caps cost 3G sessions to BOLA, and 3G links often sit in the volatile or low-buffer cell, so
   freeing the low-level cell did not reach them). With fast_free this confines the caps to the mid-rate
-  band, where the Irish 4G stalls happen.
+  band, where the Irish 4G stalls happen. ``free_after_stall`` False ends both releases at the session's
+  first stall (d9: on 3G train links with outages the uncapped planner kept stalling after the first one).
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
   stalls, where the cap only cost bitrate). The caps arm when the buffer falls below arm_buf seconds
@@ -68,6 +69,7 @@ class SessionConfig(PlanConfig):
     fast_free: float = 0.0        # caps lifted at a recent rate >= fast_free x top rung (0: off)
     low_sw_w: float = -1.0        # switch weight in the low-level cell (< 0: sw_w)
     slow_free: float = 0.0        # caps lifted while the recent rate < slow_free Mb/s (0: off)
+    free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
     arm_drop: float = 0.0         # caps arm once a segment rate < arm_drop x the previous one (0: off)
     armed_terminal_rel: float = -1.0   # terminal_rel once armed (< 0: terminal_rel)
@@ -92,6 +94,9 @@ class SessionRiskMPC(PlanCellRiskMPC):
 
     def _free(self) -> bool:
         """The recent link rate is outside the band where the caps act (fast_free, slow_free)."""
+        cfg: SessionConfig = self.cfg     # type: ignore[assignment]
+        if not cfg.free_after_stall and not self._clean():
+            return False
         return bool(getattr(self, "_fast", False) or getattr(self, "_slow", False))
 
     def _clean(self) -> bool:
