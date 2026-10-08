@@ -46,6 +46,7 @@ both weigh stall onsets). v4 changes what the controller protects:
   before the link could be classified).
 * ``floor_q``, ``floor_margin_s``: worst-case drain guard; a rung is fetched only if it would download
   within the buffer (minus a margin) at the floor_q quantile of the session's link rates.
+* ``few_switch``: plans over cfg.horizon segments with at most few_switch rung changes (long, smooth plans).
 * ``recover_buf``: after a stalled segment, the lowest rung until the buffer is back to recover_buf s.
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
@@ -98,11 +99,38 @@ class SessionConfig(PlanConfig):
     band_start_free: int = 0      # the first N decisions count as outside the band (no cap before the link is known)
     floor_q: float = 0.0          # worst-case drain guard: rate quantile of this session's link rates (0: off)
     floor_margin_s: float = 0.0   # the next segment must download at that rate within buffer - margin
+    few_switch: int = 0           # > 0: plans over cfg.horizon segments with at most this many rung changes
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
     arm_drop: float = 0.0         # caps arm once a segment rate < arm_drop x the previous one (0: off)
     armed_terminal_rel: float = -1.0   # terminal_rel once armed (< 0: terminal_rel)
+
+
+def few_switch_sequences(n_rungs: int, horizon: int, max_step: int, max_switch: int) -> NDArray[Any]:
+    """Every rung plan over ``horizon`` segments with at most ``max_switch`` changes, each within max_step.
+
+    d23: on steady 2 to 5 Mb/s links the controller ties BOLA in stall-free sessions because it switches
+    more (1.8 per session) for little extra bitrate; a 5-segment plan cannot see a low-switch cycle of
+    holding a high rung while the buffer drains and a low one while it refills. Plans with few switches
+    reach 10 segments at about the cost of today's 5-segment family.
+    """
+    out: list[list[int]] = []
+
+    def grow(seq: list[int], switches: int) -> None:
+        if len(seq) == horizon:
+            out.append(seq)
+            return
+        last = seq[-1]
+        grow(seq + [last], switches)
+        if switches < max_switch:
+            for r in range(max(0, last - max_step), min(n_rungs, last + max_step + 1)):
+                if r != last:
+                    grow(seq + [r], switches + 1)
+
+    for r0 in range(n_rungs):
+        grow([r0], 0)
+    return np.asarray(out, dtype=np.int64)
 
 
 class SessionRiskMPC(PlanCellRiskMPC):
@@ -111,6 +139,9 @@ class SessionRiskMPC(PlanCellRiskMPC):
     def __init__(self, predictor: CapacityPredictor, ladder: LadderConfig, cfg: SessionConfig | None = None,
                  name: str = "rcabr_v4") -> None:
         super().__init__(predictor, ladder, cfg or SessionConfig(), name=name)
+        c: SessionConfig = self.cfg     # type: ignore[assignment]
+        if c.few_switch > 0:
+            self._seqs = few_switch_sequences(ladder.n_rungs, c.horizon, c.max_step, c.few_switch)
 
     def reset(self) -> None:
         """v3's reset; a new session starts unarmed when an arming trigger is configured."""

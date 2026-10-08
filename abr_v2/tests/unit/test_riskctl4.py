@@ -224,3 +224,17 @@ def test_drain_guard_only_lowers_the_rung() -> None:
         b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, band_window=0, floor_q=0.1)), tr)
         # the guard acts on the decision it is given; along the run it can only keep rungs lower or equal on average
         assert np.mean(b.rungs) <= np.mean(a.rungs) + 1e-9
+
+
+def test_few_switch_family() -> None:
+    from abr.policy.riskctl4 import few_switch_sequences
+    s = few_switch_sequences(8, 10, 2, 2)
+    assert s.shape[1] == 10
+    assert (np.count_nonzero(np.diff(s, axis=1), axis=1) <= 2).all()
+    assert (np.abs(np.diff(s, axis=1)) <= 2).all()
+    assert len({tuple(x) for x in s}) == len(s)
+    c = Config()
+    p = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**{**V3, "horizon": 10}, few_switch=2))
+    assert p._seqs.shape[1] == 10
+    for tr in _traces(1):
+        _run(p, tr)        # runs end to end
