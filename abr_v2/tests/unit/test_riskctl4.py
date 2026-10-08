@@ -149,3 +149,12 @@ def test_slow_free_lifts_the_caps_on_slow_links() -> None:
         b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, stall_z=1.0,
                                                                      slow_free=slow)), tr)
         assert a.rungs[1:] == b.rungs[1:]
+
+
+def test_recovery_plays_the_lowest_rung_after_a_stall_until_the_buffer_refills() -> None:
+    c = Config()
+    for tr in _traces():
+        s = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, recover_buf=6.0)), tr)
+        for i in range(2, len(s.rungs)):
+            if s.rebuffer_s[i - 1] > 0 and s.buffer_before_s and s.buffer_before_s[i] < 6.0 - 1e-6:
+                assert s.rungs[i] == 0

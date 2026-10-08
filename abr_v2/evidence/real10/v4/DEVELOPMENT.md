@@ -265,3 +265,19 @@ belgium_4g:bicycle and belgium_4g:train means; ireland_4g:train_B mean; Irish 4G
 RobustMPC. Session medians per scenario (first 2 min): 3G 0.9 to 2.0 Mb/s, Irish 4G 2.9 to 19.2, Belgian
 4G 22.7 to 34.5, Irish 4G static_B 39, 5G static 67. Note for the test: the Malaysian windows run at about
 2.2 to 2.5 Mb/s, the Irish-hard regime; settings should not sit on a knife edge there.
+
+## d13: fast release at 1.3x the top rung, low buffer value on fast links (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | B all / irish4g / v3pool |
+|---|---|---|
+| x_sf2_ff15_st02 (d12 best) | 5 / 1 / 7 | 1 / 4 / 0 |
+| ff13_ft02 | 4 / 1 / 5 | 2 / 7 / 0 |
+| ff13_ft02_s0 | **4** / 1 / 5 | **1** / 6 / 0 |
+| ff13_ft02_ev48 | 8 / 3 / 10 | 0 / 4 / 0 |
+
+ff13_ft02_s0 on all 879 sessions: only 4 QoE checks (5G static per session vs hls.js; norway_3g:train,
+belgium_4g:train and ireland_4g:train_B means) and 1 stall check (rebuffer vs RobustMPC, -0.40 s) fail.
+On Irish 4G the stall checks are about LENGTH (rebuffer, longest stall vs BOLA) and a 4 to 6 point share;
+on 3G train, Pensieve v12 wins the mean by stalling less. Common cause: after a stall the planner resumes
+bold plans into a link that has just failed; BOLA refills at a low rung. d14: post-stall recovery
+(riskctl4 recover_buf: lowest rung after a stalled segment until the buffer is back to X s).
