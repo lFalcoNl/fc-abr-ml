@@ -178,3 +178,20 @@ little causal warning. The v3 test ablation points elsewhere: the scenario-tree 
 Irish stalled sessions (open loop 31.5% vs 53.9%) at no significant QoE gain, and it is enabled in the
 calm cell. d8: recourse only in the low-level cell, alone and with arming, and from d8 on with both
 Pensieve models as competitors.
+
+## d8: recourse only on low-level links; first run with Pensieve (local, 2026-10-08)
+
+| variant | A1 fails all / irish4g / v3pool | A2 all | B all / irish4g / v3pool |
+|---|---|---|---|
+| E | 5 / 4 / 2 | 1 | 6 / 7 / 2 |
+| ab4 | 4 / 3 / 2 | 1 | 6 / 7 / 2 |
+| open (no recourse) | 30 / 10 / 22 | 4 | 0 / 5 / 0 |
+| rl (recourse low-level only) | 31 / 10 / 23 | 4 | 0 / 6 / 0 |
+| rl + arming variants | 32 to 54 | 4 to 8 | 0 to 1 |
+
+The calm-cell recourse carries much of the QoE win (removing it: 30+ failed checks); closed.
+Pensieve (v12 / ctrl13): pooled QoE 2.05 / 2.01 vs RobustMPC 2.88 and E 3.79, negative on the hard level
+(-0.31 / -0.42 vs E +1.12); but it stalls in fewer sessions on the v3 pool (0.19 to 0.29) and counts as a
+good-QoE competitor for B on the whole pool (its median paired difference to RobustMPC is small). With
+Pensieve, E fails on all: any_stall vs robustmpc and both Pensieves; v3pool E now has 2 A1 fails
+(norway_3g:train and belgium_4g:train means) and 2 B fails (any_stall vs the Pensieves).

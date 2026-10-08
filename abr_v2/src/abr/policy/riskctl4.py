@@ -27,6 +27,10 @@ both weigh stall onsets). v4 changes what the controller protects:
   longer bought bitrate once the cap was on).
 * ``clean_open_loop``: no recourse until the session's first stall (the open-loop plan of v1/v2 prices
   every quantile scenario into one plan and stalled far fewer sessions on the Irish 4G set).
+* ``slow_free``: no caps while the recent link rate (median of the last 5 segments) is below slow_free Mb/s
+  (d8: the caps cost 3G sessions to BOLA, and 3G links often sit in the volatile or low-buffer cell, so
+  freeing the low-level cell did not reach them). With fast_free this confines the caps to the mid-rate
+  band, where the Irish 4G stalls happen.
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
   stalls, where the cap only cost bitrate). The caps arm when the buffer falls below arm_buf seconds
@@ -63,6 +67,7 @@ class SessionConfig(PlanConfig):
     stall_z: float = 1e9          # level cap after the first stall (1e9: off)
     fast_free: float = 0.0        # caps lifted at a recent rate >= fast_free x top rung (0: off)
     low_sw_w: float = -1.0        # switch weight in the low-level cell (< 0: sw_w)
+    slow_free: float = 0.0        # caps lifted while the recent rate < slow_free Mb/s (0: off)
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
     arm_drop: float = 0.0         # caps arm once a segment rate < arm_drop x the previous one (0: off)
     armed_terminal_rel: float = -1.0   # terminal_rel once armed (< 0: terminal_rel)
@@ -85,6 +90,10 @@ class SessionRiskMPC(PlanCellRiskMPC):
         """Session caps active: always without triggers, else after a trigger or the first stall."""
         return bool(getattr(self, "_armed", True)) or not self._clean()
 
+    def _free(self) -> bool:
+        """The recent link rate is outside the band where the caps act (fast_free, slow_free)."""
+        return bool(getattr(self, "_fast", False) or getattr(self, "_slow", False))
+
     def _clean(self) -> bool:
         """No played segment of this session has stalled yet."""
         return not any(self.losses)
@@ -95,6 +104,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
         hist = [x for x in state.throughput_history_kbps if x > 0]
         top = float(self._lad.bitrates_kbps[-1])
         self._fast = bool(cfg.fast_free > 0 and hist and float(np.median(hist[-5:])) >= cfg.fast_free * top)
+        self._slow = bool(cfg.slow_free > 0 and hist and float(np.median(hist[-5:])) < cfg.slow_free * 1000.0)
         if not getattr(self, "_armed", True):
             if cfg.arm_buf > 0 and state.playing and state.buffer_s < cfg.arm_buf:
                 self._armed = True
@@ -105,7 +115,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
     def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
         """The level used by the action, capped while the session is clean (and after it, by stall_z)."""
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
-        if getattr(self, "_fast", False) or not self._is_armed():
+        if self._free() or not self._is_armed():
             return super()._table_at(table, z)
         if not self._clean():
             z = min(z, float(cfg.stall_z))
@@ -185,7 +195,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
         if hb > 0 and seg_index > 0 and (not cfg.hold_cells or getattr(self, "_cur_cell", None) in cfg.hold_cells):
             val += hb * (seqs[:, 0] == state.last_rung)
         rel = float(cfg.terminal_rel)
-        if cfg.armed_terminal_rel >= 0 and self._is_armed():
+        if cfg.armed_terminal_rel >= 0 and self._is_armed() and not self._free():
             rel = float(cfg.armed_terminal_rel)
         val += rel * r_h * buf
         return val, tot_stall
