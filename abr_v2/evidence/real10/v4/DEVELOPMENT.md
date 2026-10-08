@@ -296,3 +296,17 @@ the band variants do not, although 5G static runs at about 67 Mb/s. The measured
 transfer): at the lowest rung (800 kbit) a 67 Mb/s link with 45 ms RTT measures 14 Mb/s, below the 21 Mb/s
 fast threshold, so the capped controller keeps fetching small segments and the link keeps looking slow.
 d15: the band is measured on round-trip-corrected link rates (riskctl4 band_rtt_correct; unit test).
+
+## d15: band on round-trip-corrected rates (local, 2026-10-08)
+
+All band variants: 4 QoE + 1 stall check failed on all (c_rb8: Irish 1 / 5, v3 pool 5 / 0). The fails left:
+* ireland_5g:static per session vs hls.js (median -0.11; E passes, +0.06). Mean QoE is far above hls.js
+  (11.9 vs 9.8); hls.js wins many calm sessions by a hair with fewer switches. c_rb8 switches 0.7 more
+  than E there and reaches the top rung less (0.82 vs 0.86): the caps still bind early in the session.
+* Three train scenarios that NO variant, E included, has ever won: norway_3g:train (Pensieve v12 -1.24 vs
+  about -1.50), ireland_4g:train_B (RobustMPC 0.60 vs at best 0.40), belgium_4g:train (6 sessions,
+  Pensieve ctrl13 8.81 vs E 8.76 and c_rb8 7.44). Long tunnel outages, where caution wins, but the band
+  releases slow (3G) and fast (Belgian) links.
+* rebuffer vs RobustMPC (-0.46 s).
+d16: outage arming (riskctl4 outage_kbps / outage_z / outage_terminal_rel) and a free start
+(band_start_free); unit tests for both.

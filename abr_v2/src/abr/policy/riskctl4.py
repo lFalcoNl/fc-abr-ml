@@ -37,6 +37,11 @@ both weigh stall onsets). v4 changes what the controller protects:
   ``slow_terminal_rel``: the end-buffer value on slow links (d11: a high buffer value everywhere protects
   fast, volatile 4G links, while slow 3G links are won with v3's low value).
 * ``band_rtt_correct``: the band is measured on round-trip-corrected link rates (size / (download - rtt)).
+* ``outage_kbps``, ``outage_z``, ``outage_terminal_rel``: once the player has measured a segment rate below
+  outage_kbps, the session is outage-prone (train tunnels: d15, the three train scenarios no variant had
+  won): the caps apply whatever the band, at outage_z at most, with outage_terminal_rel.
+* ``band_start_free``: the first N decisions count as outside the band (d15: on fast links the caps bound
+  before the link could be classified).
 * ``recover_buf``: after a stalled segment, the lowest rung until the buffer is back to recover_buf s.
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
@@ -79,6 +84,10 @@ class SessionConfig(PlanConfig):
     fast_terminal_rel: float = -1.0   # terminal_rel while the link is fast (fast_free; < 0: unchanged)
     recover_buf: float = 0.0      # after a stalled segment: lowest rung until the buffer is back to this (s; 0: off)
     band_rtt_correct: bool = False   # band rates corrected for the request round trip: size / (download - rtt)
+    outage_kbps: float = 0.0      # a measured rate below this marks the session as outage-prone (0: off)
+    outage_z: float = 1e9         # level cap once outage-prone, whatever the band (1e9: no extra cap)
+    outage_terminal_rel: float = -1.0   # end-buffer value once outage-prone (< 0: unchanged)
+    band_start_free: int = 0      # the first N decisions count as outside the band (no cap before the link is known)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
@@ -100,6 +109,8 @@ class SessionRiskMPC(PlanCellRiskMPC):
         self._armed = not (cfg.arm_buf > 0 or cfg.arm_drop > 0)
         self._recovering = False
         self._own_sizes: list[float] = []
+        self._outage = False
+        self._n_dec = 0
 
     def _is_armed(self) -> bool:
         """Session caps active: always without triggers, else after a trigger or the first stall."""
@@ -108,6 +119,10 @@ class SessionRiskMPC(PlanCellRiskMPC):
     def _free(self) -> bool:
         """The recent link rate is outside the band where the caps act (fast_free, slow_free)."""
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
+        if getattr(self, "_outage", False):
+            return False
+        if cfg.band_start_free > 0 and getattr(self, "_n_dec", 0) <= cfg.band_start_free:
+            return True
         if not cfg.free_after_stall and not self._clean():
             return False
         return bool(getattr(self, "_fast", False) or getattr(self, "_slow", False))
@@ -136,6 +151,10 @@ class SessionRiskMPC(PlanCellRiskMPC):
         med = float(np.median(recent)) if recent else 0.0
         self._fast = bool(cfg.fast_free > 0 and recent and med >= cfg.fast_free * top)
         self._slow = bool(cfg.slow_free > 0 and recent and med < cfg.slow_free * 1000.0)
+        if cfg.outage_kbps > 0 and hist and hist[-1] < cfg.outage_kbps:
+            self._outage = True
+            self._armed = True
+        self._n_dec = getattr(self, "_n_dec", 0) + 1
         if not getattr(self, "_armed", True):
             if cfg.arm_buf > 0 and state.playing and state.buffer_s < cfg.arm_buf:
                 self._armed = True
@@ -161,6 +180,8 @@ class SessionRiskMPC(PlanCellRiskMPC):
             if cfg.clean_z_cells and cell in CELL_NAMES:
                 cap = float(cfg.clean_z_cells[CELL_NAMES.index(cell)])
             z = min(z, cap)
+        if getattr(self, "_outage", False):
+            z = min(z, float(cfg.outage_z))
         return super()._table_at(table, z)
 
     def _plan_chance(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
@@ -255,5 +276,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
             rel = float(cfg.slow_terminal_rel)
         if cfg.fast_terminal_rel >= 0 and getattr(self, "_fast", False) and self._free():
             rel = float(cfg.fast_terminal_rel)
+        if cfg.outage_terminal_rel >= 0 and getattr(self, "_outage", False):
+            rel = float(cfg.outage_terminal_rel)
         val += rel * r_h * buf
         return val, tot_stall
