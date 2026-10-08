@@ -383,3 +383,24 @@ Decisive for the test instead: by link rate, in 1.5 to 5 Mb/s (the Malaysian tes
 the deficit is in sessions with a stall (-0.28), from stall length (rebuffer 2.87 vs 2.54 s, same events
 and buffer). d20: a worst-case drain guard (riskctl4 floor_q, floor_margin_s) and a by-rate-band report
 (scripts_real10_v4_rateband.py).
+
+## d20: worst-case drain guard (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | B all / irish4g | 2 to 5 Mb/s vs BOLA (mean / median) | stalled 2 to 5 Mb/s |
+|---|---|---|---|---|
+| ow05_ff12 | 2 / 1 / 3 | 0 / 5 | -0.12 / -0.01 | 0.35 |
+| fq05 / fq10 / fq20 | 27 / 18 / 11 | 0 / 2-3 | -0.24* / -0.11*, -0.23* / -0.07*, -0.22* / -0.05* | 0.30 to 0.32 |
+| fq05_m2 | 32 / 14 / 42 | 0 / 0 | -0.30* / -0.13* | 0.29 |
+| E_fq10 / E_fq20 | 14 / 4 / 22, 12 / 7 / 5 | 4-6 / 8 | -0.40* / -0.10*, -0.48* / -0.04* | 0.47 / 0.51 |
+
+Closed: the guard cuts stalled sessions only a little and costs more bitrate than it saves; in the 2 to 5
+Mb/s band it turns the tie with BOLA into a significant loss (rateband.md). After 20 sweeps, every planner
+lever trades bitrate against stall length about one for one in the 1.5 to 5 Mb/s regime, where BOLA's
+buffer-based choice is as good as this planner gets from causal signals.
+
+Next lever, the ML component itself: the forecasters learned only from the v1 TRAIN windows, which hold
+almost no volatile 2 to 5 Mb/s mobile 4G. scripts_real10_v4_xfit.py trains the onpbig recipe on the v1
+TRAIN windows plus half of the development pool, split by recording (2 folds, 254 recordings, 431 / 448
+windows; no v1 TRAIN recording is in the pool), and scores every development window only with the
+forecasters that never saw its recording. (v3's d2 found more data of the SAME types did not help; this
+adds the regime that was missing.)
