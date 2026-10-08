@@ -1,0 +1,142 @@
+{
+ "name": "v4_d21",
+ "note": "Forecasters trained on the v1 TRAIN windows plus the other half of the development pool (scripts_real10_v4_xfit.py, onpbig recipe, 2 folds by recording). Each recipe (E and ow05_ff12) runs with fold-A and fold-B forecasters; scripts_real10_v4_xfit.py merge keeps, per window, the forecaster that never saw its recording (<run>_xf). References with the original onpbig ensemble. Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "ow_xA",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "ow05_ff12",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   }
+  },
+  {
+   "tag": "E_xA",
+   "cfg": {},
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_xB",
+   "cfg": {},
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "ow_xA",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "ow_xB",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  }
+ ]
+}
