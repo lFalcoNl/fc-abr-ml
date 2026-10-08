@@ -442,3 +442,24 @@ In the test regime it leads BOLA but not significantly. Next: more training data
 release overlaps the pool (149 of its 248 windows are development windows, the v2 external pool came from
 it); generation-2 forecasters (xf2) add only the 99 windows whose recordings have no window in the pool
 (scripts_real10_v4_xfit.py extra_norway_outside_dev; banks 153k / 150k situations).
+
+## d23: generation-2 forecasters (more outside-pool data) (local, 2026-10-08)
+
+| variant (*_xf) | A1 all / irish4g / v3pool | A2 all | B all / irish4g / v3pool | 2 to 5 Mb/s vs BOLA | stalled 2 to 5 |
+|---|---|---|---|---|---|
+| cz2 gen 1 | 6 / 3 / 5 | 2 | 0 / 1 / 0 | +0.15 / +0.03 | 0.29 |
+| cz2 gen 2 | 6 / 3 / 6 | 2 | 0 / 1 / 0 | +0.09 / +0.00 | 0.29 |
+| cz1.5 gen 2 | 6 / 3 / 7 | 2 | 0 / 0 / 0 | +0.07 / -0.01 | 0.28 |
+| cz2 gen 2, no absolute outage value | 6 / 3 / 5 | 1 | 0 / 2 / 0 | +0.15 / +0.01 | 0.30 |
+
+The extra 99 outside-pool windows buy nothing measurable: the data lever has levelled off too.
+
+## Ceiling and power in the test regime (scripts_real10_v4_ceiling.py, evidence/real10/v4/ceiling_2to5.json)
+
+On the 162 development windows at 2 to 5 Mb/s (the Malaysian test windows run at 2.2 to 2.5 Mb/s):
+clairvoyant beam 2.826, BOLA 0.642, best ML (cz2 gen 1, cross-fitted) 0.796. Headroom over BOLA +2.18
+exists only with foresight; the ML captures 7% of it. The per-session difference ML - BOLA has a standard
+deviation of 1.46, so a two-sided test at 0.05 needs about 700 sessions to detect +0.15. The Malaysian
+test has 40 windows: a significant win there against BOLA needs an effect of about 0.65 (4x today's).
+Running the one-shot test now would almost surely end in a tie with BOLA and spend the unseen set, so it is
+NOT run until development shows an effect of that size.
