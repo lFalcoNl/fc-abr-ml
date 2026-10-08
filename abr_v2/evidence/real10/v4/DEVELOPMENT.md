@@ -404,3 +404,23 @@ TRAIN windows plus half of the development pool, split by recording (2 folds, 25
 windows; no v1 TRAIN recording is in the pool), and scores every development window only with the
 forecasters that never saw its recording. (v3's d2 found more data of the SAME types did not help; this
 adds the regime that was missing.)
+
+## d21: forecasters trained on more data, cross-fitted (local, 2026-10-08)
+
+Forecasters with the onpbig recipe on the v1 TRAIN windows plus the OTHER half of the development pool
+(2 folds by recording; scripts_real10_v4_xfit.py; models xfA_s0..4, xfB_s0..4); every window scored only
+by forecasters that never saw its recording (merged columns *_xf).
+
+| variant | A1 all / irish4g / v3pool | A2 all | B all / irish4g / v3pool | 2 to 5 Mb/s vs BOLA | stalled 2 to 5 |
+|---|---|---|---|---|---|
+| E (onpbig) | 5 / 4 / 2 | 1 | 6 / 7 / 2 | -0.51* / +0.10 | 0.59 |
+| ow05_ff12 (onpbig) | 2 / 1 / 3 | 1 | 0 / 5 / 0 | -0.12 / -0.01 | 0.35 |
+| E_xf | 5 / 1 / 4 | 0 | 5 / 8 / 2 | -0.14 / +0.16* | 0.47 |
+| ow_xf | 9 / 4 / 9 | 2 | **0 / 0 / 0** | **+0.11** / -0.01 | **0.28** (BOLA 0.32) |
+
+The ML lever moves the test regime: with the cross-fitted forecasters the capped recipe passes every stall
+check on all three parts for the first time and edges past BOLA in 2 to 5 Mb/s with fewer stalled
+sessions. But it now over-restricts on 3G and Belgian scenarios. The retrained forecaster already carries
+much of the caution the caps were added for. (A merge bug was caught and fixed before reading: the first
+merge recomputed the QoE checks without registering Pensieve, so its A1 counts compared against the 7
+classics only; the table above is from the corrected merge.)

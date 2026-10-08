@@ -66,9 +66,39 @@ def cmd_train(fold: str, seeds: tuple[int, ...] = SEEDS) -> None:
     m.write_text(json.dumps({**prev, **out}, indent=1))
 
 
+def cmd_merge_all(run: str) -> None:
+    """Merge every pair <x>_xA / <x>_xB of a dev run into <x>_xf (one output: <run>_xf)."""
+    src = V4.OUT / "dev" / run
+    d = json.loads((src / "rows.json").read_text())
+    pairs = sorted(t[:-3] for t in d["specs"] if t.endswith("_xA") and t[:-3] + "_xB" in d["specs"])
+    extra = [n for n in d["rows"][0]["m"] if n not in d["specs"] and n not in V4._ORIG_NAMES]
+    V4.add_competitors(extra)
+    rows = []
+    for r in d["rows"]:
+        m = dict(r["m"])
+        for x in pairs:
+            m[x + "_xf"] = m[x + "_xA"] if fold_of(r["name"]) == "A" else m[x + "_xB"]
+        drop = {x + s for x in pairs for s in ("_xA", "_xB")}
+        rows.append({**r, "m": {k: v for k, v in m.items() if k not in drop}})
+    specs = {k: v for k, v in d["specs"].items() if not (k.endswith("_xA") or k.endswith("_xB"))}
+    for x in pairs:
+        specs[x + "_xf"] = {"cross_fitted": [d["specs"][x + "_xA"], d["specs"][x + "_xB"]]}
+    scopes = {"all": rows, "irish4g": [r for r in rows if r["part"] == "irish4g"],
+              "v3pool": [r for r in rows if r["part"] != "irish4g"]}
+    ws = {sc: {t: V4.V3.weak_spots(sr, t) for t in specs} for sc, sr in scopes.items()}
+    out = V4.OUT / "dev" / f"{run}_xf"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "rows.json").write_text(json.dumps({"rows": rows, "specs": specs, "weak_spots": ws}, indent=0))
+    print(f"[xfit] merged {len(pairs)} pairs -> {out / 'rows.json'}", flush=True)
+
+
 def cmd_merge(run: str, tag_a: str, tag_b: str, name: str) -> None:
     src = V4.OUT / "dev" / run
     d = json.loads((src / "rows.json").read_text())
+    # the weak-spot checks read the competitor list from the module: register every learned competitor
+    # present in the rows (Pensieve), or the recomputed checks would silently compare against the 7 only
+    extra = [n for n in d["rows"][0]["m"] if n not in d["specs"] and n not in V4._ORIG_NAMES]
+    V4.add_competitors(extra)
     rows = []
     for r in d["rows"]:
         m = dict(r["m"])
@@ -88,6 +118,8 @@ def cmd_merge(run: str, tag_a: str, tag_b: str, name: str) -> None:
 if __name__ == "__main__":
     if sys.argv[1] == "train":
         cmd_train(sys.argv[2], tuple(int(s) for s in sys.argv[3].split(",")) if len(sys.argv) > 3 else SEEDS)
+    elif sys.argv[1] == "merge_all":
+        cmd_merge_all(sys.argv[2])
     elif sys.argv[1] == "merge":
         cmd_merge(*sys.argv[2:6])
     else:
