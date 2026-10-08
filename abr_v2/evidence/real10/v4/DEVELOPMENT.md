@@ -351,3 +351,19 @@ the Belgian train (17 to 27 Mb/s) lives in the same range, and E also loses it (
 train, outage arming fires (61 to 98% of decisions in 5 of 8 sessions) but the buffer value is relative
 to the link, so it vanishes at 1 Mb/s. d18: an absolute buffer value once outage-prone, a relative outage
 definition, fast release at 1.2 / 1.4x.
+
+## d18: absolute buffer value after outages, relative outage, fast release (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | A2 all / irish4g | B all / irish4g / v3pool |
+|---|---|---|---|
+| o3_t2 | 3 / 2 / 5 | 1 / 2 | 0 / 5 / 0 |
+| ow05 (+ 0.5 Mb/s per s of buffer once outage-prone) | 3 / 2 / 5 | 1 / 2 | 0 / 5 / 0 |
+| **ow05_ff12** (+ fast release at 1.2x) | **2** / 1 / 3 | 1 / 2 | 0 / 5 / 0 |
+| or3_ow05 (outage also below 0.3x the session median) | 10 / 4 / 10 | 2 / 3 | 0 / **0** / 0 |
+
+ow05_ff12 on all 879 sessions: only norway_3g:train (-1.41 vs Pensieve v12 -1.24) and belgium_4g:train
+(7.36 vs Pensieve ctrl13 8.81, 6 sessions; E 8.76) means and P.1203 vs dash.js Throughput (-0.03) fail;
+every stall check passes. The 5G static per-session check now passes. On the Irish part alone it still
+stalls in more sessions than BOLA / RobustMPC (any_stall +0.07 / +0.08) and longer than BOLA. The relative
+outage rule clears every Irish stall check but fires on 3G and fast links too (QoE lost there). d19: the
+relative rule only inside the band, and a lowest-quantile cap on slow links once outage-prone.
