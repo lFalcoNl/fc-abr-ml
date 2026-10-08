@@ -1,0 +1,160 @@
+{
+ "name": "v4_d14",
+ "note": "d13: ~4 QoE + 1 stall check failed on all; the stall checks that remain (Irish 4G rebuffer and longest stall vs BOLA / RobustMPC) and the 3G train mean vs Pensieve are about stall LENGTH on outage-prone links: after a stall the planner resumes bold plans into a link that has just failed, where BOLA refills at a low rung. d14: post-stall recovery (lowest rung until the buffer is back to 4 / 8 / 12 s) on the two best recipes and on E. Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "b_rb8",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "ff13_ft02_s0",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "b_rb4",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 4.0
+   }
+  },
+  {
+   "tag": "b_rb8",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0
+   }
+  },
+  {
+   "tag": "b_rb12",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 12.0
+   }
+  },
+  {
+   "tag": "x_rb8",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.5,
+    "recover_buf": 8.0
+   }
+  },
+  {
+   "tag": "x_rb12",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.5,
+    "recover_buf": 12.0
+   }
+  },
+  {
+   "tag": "E_rb8",
+   "cfg": {
+    "recover_buf": 8.0
+   }
+  },
+  {
+   "tag": "E_rb12",
+   "cfg": {
+    "recover_buf": 12.0
+   }
+  },
+  {
+   "tag": "b_rb8_ev48",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "event_w": 48.0
+   }
+  }
+ ]
+}

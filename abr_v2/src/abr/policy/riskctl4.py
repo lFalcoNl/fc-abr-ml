@@ -36,6 +36,7 @@ both weigh stall onsets). v4 changes what the controller protects:
   (d10: the recent median released the caps during the fades of Irish 4G sessions, the riskiest moments).
   ``slow_terminal_rel``: the end-buffer value on slow links (d11: a high buffer value everywhere protects
   fast, volatile 4G links, while slow 3G links are won with v3's low value).
+* ``recover_buf``: after a stalled segment, the lowest rung until the buffer is back to recover_buf s.
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
   stalls, where the cap only cost bitrate). The caps arm when the buffer falls below arm_buf seconds
@@ -75,6 +76,7 @@ class SessionConfig(PlanConfig):
     slow_free: float = 0.0        # caps lifted while the recent rate < slow_free Mb/s (0: off)
     slow_terminal_rel: float = -1.0   # terminal_rel while the link is slow (slow_free; < 0: unchanged)
     fast_terminal_rel: float = -1.0   # terminal_rel while the link is fast (fast_free; < 0: unchanged)
+    recover_buf: float = 0.0      # after a stalled segment: lowest rung until the buffer is back to this (s; 0: off)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
@@ -94,6 +96,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
         super().reset()
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
         self._armed = not (cfg.arm_buf > 0 or cfg.arm_drop > 0)
+        self._recovering = False
 
     def _is_armed(self) -> bool:
         """Session caps active: always without triggers, else after a trigger or the first stall."""
@@ -140,6 +143,24 @@ class SessionRiskMPC(PlanCellRiskMPC):
                 cap = float(cfg.clean_z_cells[CELL_NAMES.index(cell)])
             z = min(z, cap)
         return super()._table_at(table, z)
+
+    def _plan_chance(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
+        """v3's plan, except while recovering from a stall: the lowest rung until the buffer refills.
+
+        A stall means the link has just failed to deliver; fetching large segments into it lengthens the
+        stall (d13: Irish 4G and 3G train stalls lasted longer than BOLA's, which refills at a low rung).
+        Choosing a lower rung never raises the stall risk, so every bound of v1 to v3 still holds.
+        """
+        cfg: SessionConfig = self.cfg     # type: ignore[assignment]
+        if cfg.recover_buf > 0:
+            if self.losses and self.losses[-1] > 0:
+                self._recovering = True
+            if getattr(self, "_recovering", False):
+                if state.buffer_s >= cfg.recover_buf:
+                    self._recovering = False
+                else:
+                    return 0
+        return super()._plan_chance(rates, safe_rate, state, seg_index)
 
     def _plan_core(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
         """v3's plan; the recourse is switched off below recourse_min_buf."""
