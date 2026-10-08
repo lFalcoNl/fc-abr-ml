@@ -248,3 +248,20 @@ The session-median band wins Irish QoE checks (1 failure, ireland_4g:train_B) bu
 s1_ff15: whenever a link counts as free, the end-buffer value falls back to E's 0.2, including on fast,
 volatile Irish 4G links (car_B, static_B run at 17 to 37 Mb/s). d12: terminal_rel 1 everywhere except
 on slow links (slow_terminal_rel 0.2).
+
+## d12: buffer value 1 except on slow links (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | B all / irish4g / v3pool |
+|---|---|---|
+| E | 5 / 4 / 2 | 6 / 7 / 2 |
+| x_sf2_ff15 (terminal_rel 1 everywhere) | 8 / 2 / 10 | 0 / 3 / 0 |
+| x_sf2_ff15_st02 (0.2 on slow links) | 5 / 1 / 7 | 1 / 4 / 0 |
+| x_sf2_ff15_st02_s0 | 4 / 3 / 6 | 1 / 4 / 0 |
+| x_sf2_st02 (no fast release) | 7 / 3 / 15 | 1 / 4 / 0 |
+
+Best balance so far: x_sf2_ff15_st02, with on all 879 sessions only 5 failed QoE checks and 1 stall
+check (rebuffer vs RobustMPC, -0.57 s). Left: ireland_5g:static per session vs hls.js; norway_3g:train,
+belgium_4g:bicycle and belgium_4g:train means; ireland_4g:train_B mean; Irish 4G stall length vs BOLA /
+RobustMPC. Session medians per scenario (first 2 min): 3G 0.9 to 2.0 Mb/s, Irish 4G 2.9 to 19.2, Belgian
+4G 22.7 to 34.5, Irish 4G static_B 39, 5G static 67. Note for the test: the Malaysian windows run at about
+2.2 to 2.5 Mb/s, the Irish-hard regime; settings should not sit on a knife edge there.

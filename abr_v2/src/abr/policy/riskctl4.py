@@ -74,6 +74,7 @@ class SessionConfig(PlanConfig):
     low_sw_w: float = -1.0        # switch weight in the low-level cell (< 0: sw_w)
     slow_free: float = 0.0        # caps lifted while the recent rate < slow_free Mb/s (0: off)
     slow_terminal_rel: float = -1.0   # terminal_rel while the link is slow (slow_free; < 0: unchanged)
+    fast_terminal_rel: float = -1.0   # terminal_rel while the link is fast (fast_free; < 0: unchanged)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
@@ -212,5 +213,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
             rel = float(cfg.armed_terminal_rel)
         if cfg.slow_terminal_rel >= 0 and getattr(self, "_slow", False) and self._free():
             rel = float(cfg.slow_terminal_rel)
+        if cfg.fast_terminal_rel >= 0 and getattr(self, "_fast", False) and self._free():
+            rel = float(cfg.fast_terminal_rel)
         val += rel * r_h * buf
         return val, tot_stall
