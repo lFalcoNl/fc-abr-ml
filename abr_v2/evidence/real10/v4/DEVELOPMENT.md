@@ -424,3 +424,21 @@ sessions. But it now over-restricts on 3G and Belgian scenarios. The retrained f
 much of the caution the caps were added for. (A merge bug was caught and fixed before reading: the first
 merge recomputed the QoE checks without registering Pensieve, so its A1 counts compared against the 7
 classics only; the table above is from the corrected merge.)
+
+## d22: recipe re-tuned for the cross-fitted forecasters (local, 2026-10-08)
+
+| variant (all *_xf) | A1 all / irish4g / v3pool | A2 all | B all / irish4g / v3pool | 2 to 5 Mb/s vs BOLA | stalled 2 to 5 |
+|---|---|---|---|---|---|
+| ow | 9 / 4 / 9 | 2 | 0 / 0 / 0 | +0.11 / -0.01 | 0.28 |
+| **cz2** (clean_z 2) | **6** / 3 / 5 | 2 | **0** / 1 / 0 | **+0.15 / +0.03** | 0.29 |
+| cz3 | 6 / 1 / 6 | 2 | 0 / 5 / 0 | +0.16 / +0.04 | 0.33 |
+| noow (no absolute outage value) | 6 / 4 / 7 | 1 | 0 / 1 / 0 | +0.13 / -0.01 | 0.29 |
+| tr05 (terminal_rel 0.5) | 8 / 5 / 8 | 1 | 0 / 1 / 0 | +0.07 / +0.02 | 0.31 |
+| oonly (outage arming only, no caps) | 6 / 1 / 5 | 0 | 5 / 8 / 1 | -0.02 / +0.12 | 0.46 |
+
+Left for cz2_xf: norway_3g:metro (per session and mean, vs BOLA), norway_3g:train mean (Pensieve v12),
+belgium_4g:bicycle and train means, ireland_4g:bus_A mean (-0.06), P.1203 vs dash.js Throughput / Dynamic.
+In the test regime it leads BOLA but not significantly. Next: more training data. The expanded Norway
+release overlaps the pool (149 of its 248 windows are development windows, the v2 external pool came from
+it); generation-2 forecasters (xf2) add only the 99 windows whose recordings have no window in the pool
+(scripts_real10_v4_xfit.py extra_norway_outside_dev; banks 153k / 150k situations).
