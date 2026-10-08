@@ -34,6 +34,8 @@ both weigh stall onsets). v4 changes what the controller protects:
   first stall (d9: on 3G train links with outages the uncapped planner kept stalling after the first one).
   ``band_window`` 0 measures the band on the session's median rate so far instead of the last 5 segments
   (d10: the recent median released the caps during the fades of Irish 4G sessions, the riskiest moments).
+  ``slow_terminal_rel``: the end-buffer value on slow links (d11: a high buffer value everywhere protects
+  fast, volatile 4G links, while slow 3G links are won with v3's low value).
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
   stalls, where the cap only cost bitrate). The caps arm when the buffer falls below arm_buf seconds
@@ -71,6 +73,7 @@ class SessionConfig(PlanConfig):
     fast_free: float = 0.0        # caps lifted at a recent rate >= fast_free x top rung (0: off)
     low_sw_w: float = -1.0        # switch weight in the low-level cell (< 0: sw_w)
     slow_free: float = 0.0        # caps lifted while the recent rate < slow_free Mb/s (0: off)
+    slow_terminal_rel: float = -1.0   # terminal_rel while the link is slow (slow_free; < 0: unchanged)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
@@ -207,5 +210,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
         rel = float(cfg.terminal_rel)
         if cfg.armed_terminal_rel >= 0 and self._is_armed() and not self._free():
             rel = float(cfg.armed_terminal_rel)
+        if cfg.slow_terminal_rel >= 0 and getattr(self, "_slow", False) and self._free():
+            rel = float(cfg.slow_terminal_rel)
         val += rel * r_h * buf
         return val, tot_stall

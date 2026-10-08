@@ -1,0 +1,156 @@
+{
+ "name": "v4_d12",
+ "note": "d11: the session-median band wins Irish QoE checks (1 fail) but stalls more than s1_ff15, because whenever the link counts as free the end-buffer value falls back to E's 0.2, including on fast, volatile Irish 4G links. d12: terminal_rel 1 everywhere except on slow links (slow_terminal_rel 0.2, as E, which wins 3G), caps only in the session-median band. Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "x_sf2_ff15_st02",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "s1_ff15",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 1.0,
+    "fast_free": 1.5
+   }
+  },
+  {
+   "tag": "x_sf2_ff15",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 1.5
+   }
+  },
+  {
+   "tag": "x_sf2_ff15_st02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 1.5,
+    "slow_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "x_sf2_ff1_st02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 1.0,
+    "slow_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "x_sf25_ff15_st02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.5,
+    "fast_free": 1.5,
+    "slow_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "x_sf2_ff15_st02_fas",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 1.5,
+    "slow_terminal_rel": 0.2,
+    "free_after_stall": false
+   }
+  },
+  {
+   "tag": "x_sf2_ff15_st02_s0",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 1.5,
+    "slow_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "x_sf2_ff2_st02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 2.0,
+    "slow_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "x_sf2_st02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2
+   }
+  }
+ ]
+}

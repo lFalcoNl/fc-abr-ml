@@ -233,3 +233,18 @@ stall +0.66 s vs BOLA; the share of stalled sessions is NOT worse), while the ba
 worse there. Cause: the band was measured on the median of the last 5 segments, so on Irish links the
 caps were released during fades, the riskiest moments. d11 measures the band on the session's median
 rate so far (riskctl4 band_window 0).
+
+## d11: the band measured on the session median (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | B all / irish4g / v3pool |
+|---|---|---|
+| E | 5 / 4 / 2 | 6 / 7 / 2 |
+| s1_ff15 | 11 / 4 / 12 | 0 / 3 / 0 |
+| w_sf2_ff15 (session-median band) | 5 / **1** / 6 | 2 / 7 / 0 |
+| w_sf2_ff075 | 4 / 1 / 3 | 5 / 8 / 1 |
+| w_sf2_ff1_fas | 4 / 1 / 4 | 4 / 8 / 1 |
+
+The session-median band wins Irish QoE checks (1 failure, ireland_4g:train_B) but stalls more there than
+s1_ff15: whenever a link counts as free, the end-buffer value falls back to E's 0.2, including on fast,
+volatile Irish 4G links (car_B, static_B run at 17 to 37 Mb/s). d12: terminal_rel 1 everywhere except
+on slow links (slow_terminal_rel 0.2).
