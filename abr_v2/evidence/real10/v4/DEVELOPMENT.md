@@ -367,3 +367,19 @@ every stall check passes. The 5G static per-session check now passes. On the Iri
 stalls in more sessions than BOLA / RobustMPC (any_stall +0.07 / +0.08) and longer than BOLA. The relative
 outage rule clears every Irish stall check but fires on 3G and fast links too (QoE lost there). d19: the
 relative rule only inside the band, and a lowest-quantile cap on slow links once outage-prone.
+
+## d19: relative outage rule inside the band only (local, 2026-10-08)
+
+No variant improves on ow05_ff12 (all 2 / 1 / 0; Irish B 5). The relative rule inside the band still
+trades Irish stall checks for Irish QoE checks. Across all 19 sweeps (about 180 variants) no variant
+reaches, on Irish 4G, both a stalled-session share within 0.01 of BOLA (0.269) and P.1203 within 0.01 of
+dash.js Throughput (3.051); the d5 recipes come closest (0.288 / 3.045). At 16 to 35 Mb/s, Irish and
+Belgian 4G sessions look alike to the player (session CoV 0.35 vs 0.29 over the first 10 segments) but
+Irish ones stall far more (E: 33% vs 12%); the difference is not observable early, so the Belgian-train
+vs Irish-stall conflict is a causal limit of this design.
+
+Decisive for the test instead: by link rate, in 1.5 to 5 Mb/s (the Malaysian test windows run at 2.2 to
+2.5 Mb/s), ow05_ff12 beats 8 of 9 competitors significantly but ties BOLA (2 to 5 Mb/s: -0.12 / -0.01);
+the deficit is in sessions with a stall (-0.28), from stall length (rebuffer 2.87 vs 2.54 s, same events
+and buffer). d20: a worst-case drain guard (riskctl4 floor_q, floor_margin_s) and a by-rate-band report
+(scripts_real10_v4_rateband.py).

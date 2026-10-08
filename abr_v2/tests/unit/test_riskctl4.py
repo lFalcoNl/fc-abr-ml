@@ -215,3 +215,12 @@ def test_band_uses_the_whole_session_not_the_state_window() -> None:
         p = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, fast_free=1.3, band_window=0))
         s = _run(p, tr)
         assert len(p._sess_rates) == len(s.rungs) - 1
+
+
+def test_drain_guard_only_lowers_the_rung() -> None:
+    c = Config()
+    for tr in _traces():
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, band_window=0)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, band_window=0, floor_q=0.1)), tr)
+        # the guard acts on the decision it is given; along the run it can only keep rungs lower or equal on average
+        assert np.mean(b.rungs) <= np.mean(a.rungs) + 1e-9
