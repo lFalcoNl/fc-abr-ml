@@ -36,6 +36,7 @@ both weigh stall onsets). v4 changes what the controller protects:
   (d10: the recent median released the caps during the fades of Irish 4G sessions, the riskiest moments).
   ``slow_terminal_rel``: the end-buffer value on slow links (d11: a high buffer value everywhere protects
   fast, volatile 4G links, while slow 3G links are won with v3's low value).
+* ``band_rtt_correct``: the band is measured on round-trip-corrected link rates (size / (download - rtt)).
 * ``recover_buf``: after a stalled segment, the lowest rung until the buffer is back to recover_buf s.
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
@@ -77,6 +78,7 @@ class SessionConfig(PlanConfig):
     slow_terminal_rel: float = -1.0   # terminal_rel while the link is slow (slow_free; < 0: unchanged)
     fast_terminal_rel: float = -1.0   # terminal_rel while the link is fast (fast_free; < 0: unchanged)
     recover_buf: float = 0.0      # after a stalled segment: lowest rung until the buffer is back to this (s; 0: off)
+    band_rtt_correct: bool = False   # band rates corrected for the request round trip: size / (download - rtt)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
@@ -97,6 +99,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
         self._armed = not (cfg.arm_buf > 0 or cfg.arm_drop > 0)
         self._recovering = False
+        self._own_sizes: list[float] = []
 
     def _is_armed(self) -> bool:
         """Session caps active: always without triggers, else after a trigger or the first stall."""
@@ -118,7 +121,18 @@ class SessionRiskMPC(PlanCellRiskMPC):
         cfg: SessionConfig = self.cfg     # type: ignore[assignment]
         hist = [x for x in state.throughput_history_kbps if x > 0]
         top = float(self._lad.bitrates_kbps[-1])
-        recent = hist[-cfg.band_window:] if cfg.band_window > 0 else hist
+        rates = hist
+        if cfg.band_rtt_correct and self._own_sizes:
+            # the measured rate is size / (rtt + transfer): small segments on a fast link measure low, which
+            # kept 5G and fast 4G links inside the band (d14); the link rate is size / (download - rtt)
+            rtt = state.rtt_ms / 1000.0
+            n = min(len(hist), len(self._own_sizes))
+            corr = []
+            for tp, size in zip(hist[-n:], self._own_sizes[-n:]):
+                transfer = size / max(tp, 1e-9) - rtt
+                corr.append(size / transfer if transfer > 1e-3 else size / 1e-3)
+            rates = hist[:len(hist) - n] + corr
+        recent = rates[-cfg.band_window:] if cfg.band_window > 0 else rates
         med = float(np.median(recent)) if recent else 0.0
         self._fast = bool(cfg.fast_free > 0 and recent and med >= cfg.fast_free * top)
         self._slow = bool(cfg.slow_free > 0 and recent and med < cfg.slow_free * 1000.0)
@@ -127,7 +141,12 @@ class SessionRiskMPC(PlanCellRiskMPC):
                 self._armed = True
             if cfg.arm_drop > 0 and len(hist) >= 2 and hist[-1] < cfg.arm_drop * hist[-2]:
                 self._armed = True
-        return super().decide(state)
+        rung = super().decide(state)
+        if cfg.band_rtt_correct:
+            pend = getattr(self, "_pending", None)
+            if pend is not None:
+                self._own_sizes.append(float(pend[0]))
+        return rung
 
     def _table_at(self, table: NDArray[Any], z: float) -> NDArray[Any]:
         """The level used by the action, capped while the session is clean (and after it, by stall_z)."""

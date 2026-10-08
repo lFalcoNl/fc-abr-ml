@@ -158,3 +158,21 @@ def test_recovery_plays_the_lowest_rung_after_a_stall_until_the_buffer_refills()
         for i in range(2, len(s.rungs)):
             if s.rebuffer_s[i - 1] > 0 and s.buffer_before_s and s.buffer_before_s[i] < 6.0 - 1e-6:
                 assert s.rungs[i] == 0
+
+
+def test_rtt_corrected_band_sees_a_fast_link_behind_small_segments() -> None:
+    """800 kbit fetched in 0.057 s at 45 ms RTT measures 14 Mb/s; the link itself runs at about 66 Mb/s."""
+    from abr.policy.base import State
+    c = Config()
+    st = State(buffer_s=8.0, last_rung=0, throughput_kbps=14000.0, throughput_history_kbps=(14000.0,),
+               rtt_ms=45.0, lcb_kbps=12000.0, playing=True)
+    plain = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, fast_free=1.3, band_window=0))
+    plain.reset()
+    plain.decide(st)
+    assert not plain._fast
+    corr = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, fast_free=1.3, band_window=0,
+                                                              band_rtt_correct=True))
+    corr.reset()
+    corr._own_sizes = [800.0]
+    corr.decide(st)
+    assert corr._fast
