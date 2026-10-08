@@ -91,6 +91,8 @@ class SessionConfig(PlanConfig):
     outage_terminal_rel: float = -1.0   # end-buffer value once outage-prone (< 0: unchanged)
     outage_terminal_w: float = 0.0      # extra ABSOLUTE end-buffer value once outage-prone (Mb/s per s of buffer)
     outage_rel: float = 0.0       # also outage-prone when a rate falls below outage_rel x the session median (0: off)
+    outage_rel_band_only: bool = False   # the relative rule applies only while the link is inside the band
+    outage_z_slow: float = 1e9    # level cap once outage-prone on a slow link (1e9: none)
     band_start_free: int = 0      # the first N decisions count as outside the band (no cap before the link is known)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
@@ -160,7 +162,9 @@ class SessionRiskMPC(PlanCellRiskMPC):
         if cfg.outage_kbps > 0 and hist and hist[-1] < cfg.outage_kbps:
             self._outage = True
             self._armed = True
-        if cfg.outage_rel > 0 and hist and len(rates) >= 5 and hist[-1] < cfg.outage_rel * float(np.median(rates)):
+        in_band = not (self._fast or self._slow)
+        if (cfg.outage_rel > 0 and hist and len(rates) >= 5 and hist[-1] < cfg.outage_rel * float(np.median(rates))
+                and (in_band or not cfg.outage_rel_band_only)):
             self._outage = True
             self._armed = True
         self._n_dec = getattr(self, "_n_dec", 0) + 1
@@ -190,6 +194,8 @@ class SessionRiskMPC(PlanCellRiskMPC):
             z = min(z, cap)
         if getattr(self, "_outage", False):
             z = min(z, float(cfg.outage_z))
+            if getattr(self, "_slow", False):
+                z = min(z, float(cfg.outage_z_slow))
         return super()._table_at(table, z)
 
     def _plan_chance(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
