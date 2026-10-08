@@ -41,14 +41,32 @@ def fold_of(name: str) -> str:
     return "A" if hashlib.blake2b(recording(name).encode(), digest_size=4).digest()[0] % 2 == 0 else "B"
 
 
+def extra_norway_outside_dev() -> list:
+    """Expanded Norway HSDPA recordings with NO window in the development pool (the v2 external pool came
+    from this release, so 149 of its 248 windows are development windows; whole recordings are excluded)."""
+    from abr.data.real_traces import load_extra, recording_digest, windows
+    suite, _, _ = V4.dev_pool()
+    dev = {recording_digest(w) for _, w in suite}
+    keep = [t for t in load_extra(V4.ROOT.parent) if t.name.startswith("norway_3g_full")
+            and not any(recording_digest(w) in dev for w in windows([t], V4.WINDOW_S))]
+    return windows(keep, V4.WINDOW_S)
+
+
 def cmd_train(fold: str, seeds: tuple[int, ...] = SEEDS) -> None:
     from concurrent.futures import ProcessPoolExecutor
     scen, splits = V1.load_split()
     recs = [w for _, w in V1.suite_of(scen, splits, "train")]
     suite, _, _ = V4.dev_pool()
+    gen = "xf"
+    if fold.endswith("2"):            # generation 2: also the expanded Norway recordings outside the pool
+        fold, gen = fold[:-1], "xf2"
     dev = [w for _, w in suite if fold == "all" or fold_of(w.name) != fold]
     print(f"[xfit {fold}] {len(recs)} v1 TRAIN windows + {len(dev)} development windows "
           f"(fold {fold} held out)", flush=True)
+    if gen == "xf2":
+        extra = extra_norway_outside_dev()
+        print(f"[xfit {fold}] + {len(extra)} expanded-Norway windows outside the development pool", flush=True)
+        dev = dev + extra
     data = recs + dev
     w = V1.workers()
     with ProcessPoolExecutor(w) as ex:
@@ -58,8 +76,8 @@ def cmd_train(fold: str, seeds: tuple[int, ...] = SEEDS) -> None:
     print(f"[xfit {fold}] bank: {x.shape[0]} situations", flush=True)
     out = {}
     for s in seeds:
-        path = V1.train_forecaster(f"xf{fold}", x[:, :9], fut, int(s), 24, 256)
-        out[path] = {"fold": fold, "seed": int(s), "sha256": V4.V3.sha256(Path(path))}
+        path = V1.train_forecaster(f"{gen}{fold}", x[:, :9], fut, int(s), 24, 256)
+        out[path] = {"fold": fold, "generation": gen, "seed": int(s), "sha256": V4.V3.sha256(Path(path))}
         print(f"[xfit {fold}] saved {path}", flush=True)
     m = V4.OUT / "xfit_models.json"
     prev = json.loads(m.read_text()) if m.exists() else {}
