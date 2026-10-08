@@ -463,3 +463,15 @@ deviation of 1.46, so a two-sided test at 0.05 needs about 700 sessions to detec
 test has 40 windows: a significant win there against BOLA needs an effect of about 0.65 (4x today's).
 Running the one-shot test now would almost surely end in a tie with BOLA and spend the unseen set, so it is
 NOT run until development shows an effect of that size.
+
+## Toward beating BOLA at 2 to 5 Mb/s (FalcoN, 2026-10-08: "continue working until ML beats BOLA")
+
+Decomposition of cz2 gen 1 (cross-fitted) vs BOLA on the 162 development windows at 2 to 5 Mb/s:
+neither stalls (101): +0.02 (bitrate +0.06, smoothness -0.04 from 1.8 more switches); only ML stalls (9):
+-1.21; only BOLA stalls (14): +0.24; both stall (38): +0.80 (stalls 2.5 s shorter). The stall-heavy
+sessions dominate the per-session spread; in stall-free sessions it is only 0.24 to 0.29, so on 40
+mostly stall-free test windows an edge of about +0.08 to +0.09 would be significant. The stall-free edge
+is a planning problem, not a foresight one: the controller gets more bitrate but switches more. A
+5-segment plan cannot see the low-switch cycle of holding a high rung while the buffer drains and a low
+one while it refills. d24: riskctl4 few_switch, plans over 8 to 12 segments with at most 1 or 2 rung
+changes (3,482 plans for 10 / 2, vs 2,986 for today's 5-segment family; unit test).
