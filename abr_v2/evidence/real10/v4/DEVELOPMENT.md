@@ -333,3 +333,21 @@ Instrumented the 5G static loss: the band median was taken over the state's thro
 now keeps its own per-session record of link rates, round-trip corrected with the sizes of its own
 segments (tests: the record covers the whole session; a 14 Mb/s measurement of an 800 kbit segment at
 45 ms RTT is a 66 Mb/s link). Earlier runs are unchanged under their committed code.
+
+## d17: band on the true per-session record, outage thresholds (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | A2 all | B all / irish4g / v3pool |
+|---|---|---|---|
+| c_rb8 | 4 / 3 / 5 | 0 | 3 / 6 / 0 |
+| **o3_t2** | **3** / 2 / 5 | 1 | **0** / 5 / 0 |
+| o1_t2 | 3 / 2 / 5 | 0 | 2 / 6 / 0 |
+| o3_t2_ff2 | 4 / 2 / 7 | 1 | 0 / 2 / 0 |
+
+o3_t2 on all 879 sessions: 3 QoE checks (5G static per session vs hls.js, median -0.05; norway_3g:train
+mean vs Pensieve v12; belgium_4g:train mean, 6 sessions, vs Pensieve ctrl13) + P.1203 vs dash.js
+Throughput; every stall check passes. Diagnosis by link rate (session median): on Irish 4G at 16 to
+21 Mb/s E stalls in 41% of sessions vs BOLA 6% (o3_t2 25%), so the caps are needed up to about 21 Mb/s;
+the Belgian train (17 to 27 Mb/s) lives in the same range, and E also loses it (8.76 vs 8.81). On 3G
+train, outage arming fires (61 to 98% of decisions in 5 of 8 sessions) but the buffer value is relative
+to the link, so it vanishes at 1 Mb/s. d18: an absolute buffer value once outage-prone, a relative outage
+definition, fast release at 1.2 / 1.4x.
