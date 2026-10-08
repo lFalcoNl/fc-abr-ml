@@ -1,0 +1,143 @@
+{
+ "name": "v4_d9",
+ "note": "d8: removing the calm-cell recourse costs 30+ QoE checks (closed). The caps must not act on slow 3G links (which often sit in the volatile / low-buffer cells, so a cell rule misses them) nor on fast links: d9 confines the caps to a measured mid-rate band (slow_free 1.5 to 3 Mb/s, fast_free 1.5x the top rung). Pensieve v12 and ctrl13 among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "sf2",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "ab4",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "arm_buf": 4.0
+   }
+  },
+  {
+   "tag": "sf15",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "slow_free": 1.5
+   }
+  },
+  {
+   "tag": "sf2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "slow_free": 2.0
+   }
+  },
+  {
+   "tag": "sf25",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "slow_free": 2.5
+   }
+  },
+  {
+   "tag": "sf3",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "slow_free": 3.0
+   }
+  },
+  {
+   "tag": "sf2_cz2",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "slow_free": 2.0
+   }
+  },
+  {
+   "tag": "sf2_ff1",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.0,
+    "slow_free": 2.0
+   }
+  },
+  {
+   "tag": "sf2_ev48",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "slow_free": 2.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "sf2_s3",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 3.0,
+    "armed_terminal_rel": 1.0,
+    "fast_free": 1.5,
+    "slow_free": 2.0
+   }
+  }
+ ]
+}

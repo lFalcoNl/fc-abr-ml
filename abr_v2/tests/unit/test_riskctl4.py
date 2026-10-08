@@ -138,3 +138,14 @@ def test_no_trigger_means_armed_from_the_start() -> None:
         a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0)), tr)
         b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, armed_terminal_rel=-1.0)), tr)
         assert a.rungs == b.rungs
+
+
+def test_slow_free_lifts_the_caps_on_slow_links() -> None:
+    """On a link slower than slow_free, a capped session plays exactly as the uncapped planner."""
+    c = Config()
+    for tr in _traces():
+        slow = max(s.bandwidth_kbps for s in tr.samples) / 1000.0 + 1.0     # every rate is "slow"
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, stall_z=1.0,
+                                                                     slow_free=slow)), tr)
+        assert a.rungs[1:] == b.rungs[1:]
