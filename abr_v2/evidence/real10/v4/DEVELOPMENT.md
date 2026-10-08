@@ -216,3 +216,20 @@ Note for the test rule: the Malaysian easy level has 5 windows. The smallest two
 p-value with 5 pairs is 0.0625, so a per-session significance check at that level cannot pass whatever
 the controller does. The test RULE.md must handle this explicitly, BEFORE the lock (it does not change
 what is required pooled and on the hard level).
+
+## d10: more buffer value in the band (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | B all / irish4g / v3pool |
+|---|---|---|
+| E | 5 / 4 / 2 | 6 / 7 / 2 |
+| t1 (band 2 Mb/s to 0.75x top, terminal_rel 1) | 5 / 2 / 3 | 4 / 8 / 0 |
+| t15 | 11 / 10 / 6 | 4 / 8 / 0 |
+| t2 | 23 / 18 / 10 | 3 / 6 / 0 |
+| t15_ff1 | 12 / 9 / 7 | 1 / 4 / 0 |
+
+More buffer value costs QoE faster than it saves stalls: closed. Re-reading d5 under the criterion:
+s1_ff15 (caps everywhere) is close on Irish 4G (B: rebuffer +0.6 s vs RobustMPC and BOLA, longest
+stall +0.66 s vs BOLA; the share of stalled sessions is NOT worse), while the band variants of d9/d10 are
+worse there. Cause: the band was measured on the median of the last 5 segments, so on Irish links the
+caps were released during fades, the riskiest moments. d11 measures the band on the session's median
+rate so far (riskctl4 band_window 0).
