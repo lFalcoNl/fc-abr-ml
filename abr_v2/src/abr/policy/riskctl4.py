@@ -40,6 +40,8 @@ both weigh stall onsets). v4 changes what the controller protects:
 * ``outage_kbps``, ``outage_z``, ``outage_terminal_rel``: once the player has measured a segment rate below
   outage_kbps, the session is outage-prone (train tunnels: d15, the three train scenarios no variant had
   won): the caps apply whatever the band, at outage_z at most, with outage_terminal_rel.
+* ``outage_terminal_w``: an absolute end-buffer value once outage-prone; ``outage_rel``: a rate below
+  outage_rel x the session median also marks the session outage-prone (a deep drop on any link type).
 * ``band_start_free``: the first N decisions count as outside the band (d15: on fast links the caps bound
   before the link could be classified).
 * ``recover_buf``: after a stalled segment, the lowest rung until the buffer is back to recover_buf s.
@@ -87,6 +89,8 @@ class SessionConfig(PlanConfig):
     outage_kbps: float = 0.0      # a measured rate below this marks the session as outage-prone (0: off)
     outage_z: float = 1e9         # level cap once outage-prone, whatever the band (1e9: no extra cap)
     outage_terminal_rel: float = -1.0   # end-buffer value once outage-prone (< 0: unchanged)
+    outage_terminal_w: float = 0.0      # extra ABSOLUTE end-buffer value once outage-prone (Mb/s per s of buffer)
+    outage_rel: float = 0.0       # also outage-prone when a rate falls below outage_rel x the session median (0: off)
     band_start_free: int = 0      # the first N decisions count as outside the band (no cap before the link is known)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
@@ -154,6 +158,9 @@ class SessionRiskMPC(PlanCellRiskMPC):
         self._fast = bool(cfg.fast_free > 0 and recent and med >= cfg.fast_free * top)
         self._slow = bool(cfg.slow_free > 0 and recent and med < cfg.slow_free * 1000.0)
         if cfg.outage_kbps > 0 and hist and hist[-1] < cfg.outage_kbps:
+            self._outage = True
+            self._armed = True
+        if cfg.outage_rel > 0 and hist and len(rates) >= 5 and hist[-1] < cfg.outage_rel * float(np.median(rates)):
             self._outage = True
             self._armed = True
         self._n_dec = getattr(self, "_n_dec", 0) + 1
@@ -280,4 +287,8 @@ class SessionRiskMPC(PlanCellRiskMPC):
         if cfg.outage_terminal_rel >= 0 and getattr(self, "_outage", False):
             rel = float(cfg.outage_terminal_rel)
         val += rel * r_h * buf
+        if cfg.outage_terminal_w > 0 and getattr(self, "_outage", False):
+            # relative to the link the buffer value vanishes on slow links (d17: 3G train sessions stayed bold
+            # after an outage); an absolute value per second of buffer keeps it there
+            val += float(cfg.outage_terminal_w) * buf
         return val, tot_stall
