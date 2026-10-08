@@ -281,3 +281,18 @@ On Irish 4G the stall checks are about LENGTH (rebuffer, longest stall vs BOLA) 
 on 3G train, Pensieve v12 wins the mean by stalling less. Common cause: after a stall the planner resumes
 bold plans into a link that has just failed; BOLA refills at a low rung. d14: post-stall recovery
 (riskctl4 recover_buf: lowest rung after a stalled segment until the buffer is back to X s).
+
+## d14: post-stall recovery (local, 2026-10-08)
+
+| variant | A1 all / irish4g / v3pool | B all / irish4g / v3pool |
+|---|---|---|
+| ff13_ft02_s0 (d13 best) | 4 / 1 / 5 | 1 / 6 / 0 |
+| b_rb4 / b_rb8 / b_rb12 (+ recovery to 4 / 8 / 12 s) | 4 / 1 / 5, 4 / 1 / 5, 5 / 1 / 6 | 1 / 6 / 0, 1 / 5 / 0, 1 / 5 / 0 |
+| x_rb8 / x_rb12 | 4 / 2 / 6 | 1 / 4 / 0 |
+| E_rb8 / E_rb12 | 5 / 3 / 3 | 6 / 7 / 2 |
+
+Recovery changes little. A measurement artifact found instead: E passes 5G static per session vs hls.js,
+the band variants do not, although 5G static runs at about 67 Mb/s. The measured rate is size / (rtt +
+transfer): at the lowest rung (800 kbit) a 67 Mb/s link with 45 ms RTT measures 14 Mb/s, below the 21 Mb/s
+fast threshold, so the capped controller keeps fetching small segments and the link keeps looking slow.
+d15: the band is measured on round-trip-corrected link rates (riskctl4 band_rtt_correct; unit test).
