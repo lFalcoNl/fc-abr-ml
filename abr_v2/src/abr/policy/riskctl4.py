@@ -44,6 +44,8 @@ both weigh stall onsets). v4 changes what the controller protects:
   outage_rel x the session median also marks the session outage-prone (a deep drop on any link type).
 * ``band_start_free``: the first N decisions count as outside the band (d15: on fast links the caps bound
   before the link could be classified).
+* ``floor_q``, ``floor_margin_s``: worst-case drain guard; a rung is fetched only if it would download
+  within the buffer (minus a margin) at the floor_q quantile of the session's link rates.
 * ``recover_buf``: after a stalled segment, the lowest rung until the buffer is back to recover_buf s.
 * ``arm_buf``, ``arm_drop``, ``armed_terminal_rel``: the session caps act only once the session has shown
   risk (d6: every check the capped variants failed beyond the uncapped v3 recipe was on a link that rarely
@@ -94,6 +96,8 @@ class SessionConfig(PlanConfig):
     outage_rel_band_only: bool = False   # the relative rule applies only while the link is inside the band
     outage_z_slow: float = 1e9    # level cap once outage-prone on a slow link (1e9: none)
     band_start_free: int = 0      # the first N decisions count as outside the band (no cap before the link is known)
+    floor_q: float = 0.0          # worst-case drain guard: rate quantile of this session's link rates (0: off)
+    floor_margin_s: float = 0.0   # the next segment must download at that rate within buffer - margin
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
@@ -214,7 +218,18 @@ class SessionRiskMPC(PlanCellRiskMPC):
                     self._recovering = False
                 else:
                     return 0
-        return super()._plan_chance(rates, safe_rate, state, seg_index)
+        rung = super()._plan_chance(rates, safe_rate, state, seg_index)
+        if cfg.floor_q > 0 and state.playing and len(getattr(self, "_sess_rates", [])) >= 5:
+            # d19: on 1.5 to 5 Mb/s links the deficit to BOLA is stall LENGTH: a large segment in flight when
+            # the link collapses. Fetch a rung only if it would still arrive within the buffer at a
+            # pessimistic rate, the floor_q quantile of this session's own link rates (a lower rung is
+            # always allowed, so no stall bound is weakened).
+            floor = max(float(np.quantile(self._sess_rates, cfg.floor_q)), 1.0)
+            budget = state.buffer_s - cfg.floor_margin_s - state.rtt_ms / 1000.0
+            col = seg_index % self._sizes.shape[1]
+            while rung > 0 and float(self._sizes[rung, col]) / floor > budget:
+                rung -= 1
+        return rung
 
     def _plan_core(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
         """v3's plan; the recourse is switched off below recourse_min_buf."""
