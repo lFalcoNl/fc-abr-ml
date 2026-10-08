@@ -173,7 +173,8 @@ def test_rtt_corrected_band_sees_a_fast_link_behind_small_segments() -> None:
     corr = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, fast_free=1.3, band_window=0,
                                                               band_rtt_correct=True))
     corr.reset()
-    corr._own_sizes = [800.0]
+    corr._own_sizes = [800.0]     # the policy's previous decision fetched 800 kbit
+    corr._n_dec = 1
     corr.decide(st)
     assert corr._fast
 
@@ -205,3 +206,12 @@ def test_band_start_free_releases_the_first_decisions() -> None:
     p.decide(st)
     p.decide(st)
     assert not p._free()
+
+
+def test_band_uses_the_whole_session_not_the_state_window() -> None:
+    """The state carries 10 measurements; the band median over a session must see all of them."""
+    c = Config()
+    for tr in _traces(1):
+        p = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, clean_z=1.0, fast_free=1.3, band_window=0))
+        s = _run(p, tr)
+        assert len(p._sess_rates) == len(s.rungs) - 1

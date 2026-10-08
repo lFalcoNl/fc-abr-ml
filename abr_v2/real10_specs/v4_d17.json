@@ -1,0 +1,203 @@
+{
+ "name": "v4_d17",
+ "note": "d16: outage arming (300 kbit/s, buffer value 2) passes every stall check on all 879 sessions for the first time (o3_t2: B 0), and fixes the Irish train_B mean; left 4 QoE checks + P.1203 vs dash.js Throughput. Instrumenting showed the band median was taken over the state's 10-measurement window, not the session, so fast 5G links were capped on up to half their decisions; riskctl4 now keeps its own per-session record of round-trip-corrected link rates (tests). d17: the corrected band with outage arming at 100 / 200 / 300 kbit/s and buffer value 2 / 3. Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "o3_t2",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "c_rb8",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true
+   }
+  },
+  {
+   "tag": "o3_t2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0
+   }
+  },
+  {
+   "tag": "o2_t2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 200.0,
+    "outage_terminal_rel": 2.0
+   }
+  },
+  {
+   "tag": "o1_t2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 100.0,
+    "outage_terminal_rel": 2.0
+   }
+  },
+  {
+   "tag": "o3_t3",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 3.0
+   }
+  },
+  {
+   "tag": "o2_t3",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 200.0,
+    "outage_terminal_rel": 3.0
+   }
+  },
+  {
+   "tag": "o3_t2_ff2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 2.0,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0
+   }
+  },
+  {
+   "tag": "o3_t2_norc",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 0.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0
+   }
+  },
+  {
+   "tag": "o2_t2_sf15",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 1.5,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 200.0,
+    "outage_terminal_rel": 2.0
+   }
+  }
+ ]
+}
