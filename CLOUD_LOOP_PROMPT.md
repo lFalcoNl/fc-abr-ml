@@ -58,26 +58,30 @@ Facts already established. Do not redo them without a new reason:
 
 ## 3. Frozen definitions (already pre-registered in the repo; never edit them)
 
-- **The win criterion is `abr_v2/evidence/real10/v4/CRITERION.md` plus Amendment 1, unchanged.** "No
-  weakness" against all 9 competitors (7 classical, pensieve_v12, pensieve_ctrl13). It requires a
-  significant win at the hard level against all 9 and is evaluated by `scripts_real10_v4_criterion.py`.
-- **Metric:** faithful linear QoE, mu 16, startup priced, plus the QoE variants listed in CRITERION.md.
-  Never re-tune it.
-- **Test set:** the fixed Malaysian set (9 scenarios, 40 windows, 2 easy / 2 medium / 5 hard), chosen from
-  bandwidth only. It is never used for development.
-- If `pipeline/PREREG.md` does not exist, create it once. It must point to the files above by commit hash
-  and add only what they leave open:
-  - `N_SEEDS = 5`, declared before training. The result is the mean over all seeds, never the best seed.
-  - `K_MAX = 3` test looks over the whole study, Bonferroni `alpha_look = 0.05 / K_MAX`. Count any test look
-    already done on this test set.
-  - A SHA-256 of the test window list.
-  Commit PREREG.md before the next iteration. It never changes after that.
-- **Sealed evaluation:** `pipeline/sealed_eval.py` is the only code allowed to read test windows. It takes
-  a frozen candidate (commit hash plus checkpoint hashes) and runs it with all 9 competitors. It prints only
-  the criterion verdict: pass/fail per check, the pooled and per-level effects with CIs, and the adjusted
-  p-values. It never prints per-window or per-session test numbers. It refuses to run if PREREG.md or
-  CRITERION.md changed, or if the next look would exceed K_MAX. Each look is appended to
-  `pipeline/TEST_LOOKS.jsonl` **before** it runs.
+On 2026-10-09 FalcoN chose `pipeline/PREREG.md` (pre-registration commit `d48f4f4`, hashes in
+`pipeline/PREREG.lock`) as the rules of this loop. It replaces the earlier draft of this section
+(Malaysian test set, CRITERION.md, K_MAX 3). In short:
+- **Splits:** `pipeline/SPLITS.json`. Train is the 95 real10 train recordings, dev is 1015 windows (the v4
+  development pool plus the eb0711a GPS pool, which was already scored and so is dev), and the test is
+  the Lumos5G Verizon 4G/5G traces (660 windows, 272 recordings), fetched by `pipeline/fetch_test.sh`.
+  The Malaysian set is a reserve for a new test set if looks run out.
+- **Metric:** faithful linear QoE, mu 16, startup priced. Never re-tuned.
+- **Baselines:** the 10 in `pipeline/common.py` (`BASELINES`), each tuned on dev over its pre-registered
+  grid (`python pipeline/dev_eval.py tune-baselines`). The best baseline is the single one with the
+  highest pool mean QoE.
+- **Win criterion** (`common.gate`): on the mean of `N_SEEDS = 5` seeds, the pool mean difference is
+  above 0 by a recording-clustered bootstrap, and each of the 10 scenarios passes a BH-adjusted win
+  (non-inferiority at 2% only where PREREG.md section 7 allows it).
+- **Looks:** `K_MAX = 4`, Bonferroni `alpha_look = 0.0125`. The dev gate is the same criterion at 0.01
+  plus beating the previous best on dev (`dev_eval.py score ... prev_rows`).
+- **Sealed evaluation:** `pipeline/sealed_eval.py log`, then commit and push `TEST_LOOKS.jsonl`, then
+  `sealed_eval.py run`. It is the only code that reads test windows, and it refuses to run if a locked
+  file changed or the look budget is spent.
+- **Stops:** 21 days from 2026-10-09 (to 2026-10-30), or futility after 8 iterations without a dev
+  improvement. The non-success report goes to `pipeline/FINAL_REPORT.md`.
+
+Where sections 1, 2 and 4 to 6 below name CRITERION.md, `scripts_real10_v4_criterion.py`, K_MAX 3 or the
+Malaysian set, PREREG.md wins.
 
 ## 4. One iteration (development data only)
 
