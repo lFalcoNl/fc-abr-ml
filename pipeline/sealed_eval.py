@@ -42,7 +42,7 @@ def _git(*a: str) -> str:
 
 def _check_frozen() -> None:
     lock = load_json(PIPE / "PREREG.lock")
-    for f in ("PREREG.md", "SPLITS.json", "common.py", "sealed_eval.py"):
+    for f in ("PREREG.md", "SPLITS.json", "common.py", "sealed_eval.py", "AMENDMENT_1.md"):
         if sha256_file(PIPE / f) != lock["sha256"][f]:
             raise SystemExit(f"REFUSED: pipeline/{f} differs from PREREG.lock")
 

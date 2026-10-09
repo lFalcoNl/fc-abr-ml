@@ -257,6 +257,58 @@ def bh(p: list[float]) -> list[float]:
     return adj
 
 
+# ------------------------------------------------------------------------- Amendment 1 (AMENDMENT_1.md)
+# key, +1 if higher is better / -1 if lower, test kind, margin rule (None for a superiority test)
+A1_TESTS = (("p1203", +1, "pooled", None),
+            ("rebuffer_s", -1, "pooled", "rebuffer"),
+            ("rebuffer_s", -1, "hard", "rebuffer"),
+            ("bitrate_mbps", +1, "pooled", "bitrate"),
+            ("switches", -1, "pooled", "switches"))
+HARD_SCENARIOS = ("L6", "L7", "L8", "L9", "L10")
+
+
+def a1_margin(rule: str | None, best_mean: float) -> float:
+    if rule is None:
+        return 0.0
+    if rule == "rebuffer":
+        return max(0.10 * best_mean, 0.5)
+    if rule == "bitrate":
+        return 0.05 * best_mean
+    if rule == "switches":
+        return max(0.20 * best_mean, 1.0)
+    raise ValueError(rule)
+
+
+def amendment1(rows: list[dict[str, Any]], best: str, alpha: float, seed: int = 0) -> dict[str, Any]:
+    """The four added metrics of Amendment 1 against the PREREG best baseline (5 seeds' mean)."""
+    if not rows or "m" not in rows[0]:
+        return {"evaluated": False, "pass": False, "note": "rows carry no per-metric values"}
+    clusters = [recording_of(r["name"]) for r in rows]
+    res, pvals = {}, []
+    for k, (key, sign, scope, rule) in enumerate(A1_TESTS):
+        sel = np.array([scope == "pooled" or r["scenario"] in HARD_SCENARIOS for r in rows])
+        ml = np.array([np.mean([r["m"][f"ml_s{i}"][key] for i in range(N_SEEDS)]) for r in rows])[sel]
+        bv = np.array([r["m"][best][key] for r in rows])[sel]
+        good = sign * (ml - bv)                      # the difference in the metric's good direction
+        best_mean = float(bv.mean()) if len(bv) else 0.0
+        margin = a1_margin(rule, best_mean)
+        t = clustered_bootstrap(good, [c for c, m in zip(clusters, sel) if m], margin, 2 * alpha, seed + 100 + k)
+        p = t.p_sup if rule is None else t.p_ni
+        pvals.append(p)
+        res[f"{key}:{scope}"] = {"kind": "superiority" if rule is None else "non-inferiority",
+                                 "ml_mean": round(float(ml.mean()), 4), "best_mean": round(best_mean, 4),
+                                 "good_direction_diff": round(t.mean_diff, 4),
+                                 "ci": [round(t.ci_low, 4), round(t.ci_high, 4)], "margin": round(margin, 4),
+                                 "p": round(p, 5), "n_windows": t.n_windows}
+    adj = bh(pvals)
+    for (key, sign, scope, rule), a in zip(A1_TESTS, adj):
+        r = res[f"{key}:{scope}"]
+        r["p_bh"] = round(a, 5)
+        ok_dir = r["good_direction_diff"] > 0 if rule is None else r["good_direction_diff"] > -r["margin"]
+        r["pass"] = bool(ok_dir and a < alpha)
+    return {"evaluated": True, "tests": res, "pass": all(v["pass"] for v in res.values())}
+
+
 def gate(rows: list[dict[str, Any]], alpha: float, seed: int = 0) -> dict[str, Any]:
     """The section 1 win criterion on scored rows.
 
@@ -292,12 +344,15 @@ def gate(rows: list[dict[str, Any]], alpha: float, seed: int = 0) -> dict[str, A
                   "ci": [round(tests[s].ci_low, 4), round(tests[s].ci_high, 4)],
                   "p_sup_bh": round(p_sup_adj[s], 5), "p_ni_bh": (round(p_ni_adj[s], 5) if s in p_ni_adj else None),
                   "ni_allowed": ni_allowed[s], "n_windows": tests[s].n_windows, "n_recordings": tests[s].n_clusters}
+    a1 = amendment1(rows, best, alpha, seed)
     return {"alpha": alpha, "best_baseline": best, "baseline_pool_means": {b: round(v, 4) for b, v in base_means.items()},
             "pool": {"pass": bool(pool_pass), "mean_diff": round(pool.mean_diff, 4),
                      "ci": [round(pool.ci_low, 4), round(pool.ci_high, 4)], "p_sup": round(pool.p_sup, 5),
                      "n_windows": pool.n_windows, "n_recordings": pool.n_clusters},
             "scenarios": per, "scenarios_passed": sum(v["pass"] for v in per.values()),
-            "PASS": bool(pool_pass and all(v["pass"] for v in per.values()))}
+            "PASS_prereg": bool(pool_pass and all(v["pass"] for v in per.values())),
+            "amendment1": a1,
+            "PASS": bool(pool_pass and all(v["pass"] for v in per.values()) and a1["pass"])}
 
 
 def load_json(p: Path) -> Any:
@@ -322,10 +377,24 @@ def _one(i: int) -> dict[str, Any]:
     from abr.eval.simulator import SimConfig, simulate
     cfg = Config()
     w = _G["wins"][i]
-    q = {}
+    q, m = {}, {}
     for name, pol in _G["pols"].items():
-        q[name] = qoe_of(simulate(pol, w, cfg.ladder, SimConfig(policy=cfg.policy)))
-    return {"name": w.name, "q": q}
+        s = simulate(pol, w, cfg.ladder, SimConfig(policy=cfg.policy))
+        q[name] = qoe_of(s)
+        m[name] = metrics_of(s)
+    return {"name": w.name, "q": q, "m": m}
+
+
+def metrics_of(session: Any) -> dict[str, float]:
+    """Amendment 1's five headline metrics and the reported extras for one session."""
+    from abr.eval.extra_metrics import benchmark_metrics, session_metrics
+    sm = session_metrics(session, None, with_p1203=True)
+    bm = benchmark_metrics(session)
+    return {"qoe": float(sm["qoe"]), "p1203": float(sm.get("p1203_o46", float("nan"))),
+            "rebuffer_s": float(sm["rebuffer_s"] + session.startup_s),
+            "bitrate_mbps": float(sm["bitrate_mbps"]), "switches": float(sm["switches"]),
+            "any_stall": float(sm["any_stall"]), "longest_stall_s": float(bm.get("longest_stall_s", 0.0)),
+            "startup_s": float(session.startup_s)}
 
 
 def score_windows(wins: list[Any], candidate: dict[str, Any] | None, workers: int) -> list[dict[str, Any]]:
