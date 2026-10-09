@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Dev-side evaluation of the research loop (train and dev data only; never a test window).
+
+    python pipeline/dev_eval.py score <candidate.json> <tag> [prev_best_rows.json]   # run baselines + the candidate's seeds on dev
+    python pipeline/dev_eval.py gate <rows.json> [prev_best_rows.json]
+
+Dev scenarios use the SAME bandwidth-only band rule as the test (common.assign_scenarios) over the dev
+pool. The dev gate is the section 1 criterion at ALPHA_DEV, plus "beats the previous best candidate on
+dev" (pool mean of the seeds' mean QoE, clustered bootstrap, one-sided). Rows and a diagnosis by
+environment and by scenario are written to pipeline/dev_runs/<tag>/.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+import numpy as np
+
+from common import (ALPHA_DEV, N_SEEDS, PIPE, assign_scenarios, clustered_bootstrap, gate, load_json, recording_of,
+                    score_windows, verify_candidate)
+
+
+def dev_windows() -> list:
+    """Dev windows from the raw data (v4 development pool + eb0711a pool), minus any train digest."""
+    import scripts_real10_v4 as V4
+    from abr.data.real_traces import recording_digest
+    from scripts_score_gps_scenarios import _traces
+    from common import ABR
+    names = set(load_json(PIPE / "SPLITS.json")["dev"]["windows"])
+    suite, _, _ = V4.dev_pool()
+    pool = {w.name: w for _, w in suite}
+    pool.update(_traces(ABR.parent))
+    wins = [pool[n] for n in sorted(names) if n in pool]
+    missing = sorted(names - set(pool))
+    scen, splits = V4.V2.V1.load_split()
+    train_d = set()
+    for s in scen:
+        for t in splits[s["key"]]["train"]:
+            train_d.add(recording_digest(t))
+    keep = [w for w in wins if recording_digest(w) not in train_d]
+    print(f"dev windows: {len(keep)} used, {len(wins) - len(keep)} excluded (train digest), {len(missing)} not loaded")
+    return keep
+
+
+def env_of(name: str) -> str:
+    p = name.split("/")
+    return f"{p[0]}:{p[1].lower()}" if len(p) > 2 else p[0]
+
+
+def diagnose(rows: list[dict], g: dict) -> str:
+    """Where the seeds' mean loses to the best baseline on dev: by environment and by scenario, ranked by
+    QoE lost (sum over windows)."""
+    best = g["best_baseline"]
+    lost = defaultdict(list)
+    for r in rows:
+        d = np.mean([r["q"][f"ml_s{i}"] for i in range(N_SEEDS)]) - r["q"][best]
+        lost[("env", env_of(r["name"]))].append(d)
+        lost[("scenario", r["scenario"])].append(d)
+    lines = [f"| kind | group | windows | mean ML - {best} | QoE lost (sum of negatives) |", "|---|---|---|---|---|"]
+    for (k, grp), v in sorted(lost.items(), key=lambda kv: sum(min(0, x) for x in kv[1])):
+        lines.append(f"| {k} | {grp} | {len(v)} | {np.mean(v):+.3f} | {sum(min(0, x) for x in v):.2f} |")
+    return "\n".join(lines)
+
+
+def vs_previous(rows: list[dict], prev: list[dict]) -> dict:
+    pm = {r["name"]: np.mean([r["q"][f"ml_s{i}"] for i in range(N_SEEDS)]) for r in prev}
+    common = [r for r in rows if r["name"] in pm]
+    d = np.array([np.mean([r["q"][f"ml_s{i}"] for i in range(N_SEEDS)]) - pm[r["name"]] for r in common])
+    t = clustered_bootstrap(d, [recording_of(r["name"]) for r in common], 0.0, 2 * ALPHA_DEV, 7)
+    return {"mean_diff": round(t.mean_diff, 4), "ci": [round(t.ci_low, 4), round(t.ci_high, 4)],
+            "p_sup": round(t.p_sup, 5), "beats_previous": bool(t.mean_diff > 0 and t.p_sup < ALPHA_DEV)}
+
+
+def main() -> None:
+    if len(sys.argv) >= 4 and sys.argv[1] == "score":
+        cand = load_json(sys.argv[2])
+        verify_candidate(cand)
+        out = PIPE / "dev_runs" / sys.argv[3]
+        out.mkdir(parents=True, exist_ok=True)
+        wins = dev_windows()
+        scen = assign_scenarios(wins)
+        rows = score_windows(wins, cand, int(os.environ.get("WORKERS", str(os.cpu_count() or 2))))
+        for r in rows:
+            r["scenario"], r["level"] = scen[r["name"]]["scenario"], scen[r["name"]]["level"]
+        (out / "rows.json").write_text(json.dumps({"candidate": cand, "rows": rows}))
+        path = out / "rows.json"
+    elif len(sys.argv) >= 3 and sys.argv[1] == "gate":
+        path = Path(sys.argv[2])
+    else:
+        raise SystemExit(__doc__)
+    rows = load_json(path)["rows"]
+    g = gate(rows, ALPHA_DEV)
+    if len(sys.argv) >= 5 or (sys.argv[1] == "gate" and len(sys.argv) == 4):
+        g["vs_previous_best"] = vs_previous(rows, load_json(sys.argv[-1])["rows"])
+    path.parent.joinpath("gate.json").write_text(json.dumps(g, indent=1))
+    print(json.dumps(g, indent=1))
+    print(diagnose(rows, g))
+
+
+if __name__ == "__main__":
+    main()
