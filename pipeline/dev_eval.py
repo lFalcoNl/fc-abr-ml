@@ -3,6 +3,11 @@
 
     python pipeline/dev_eval.py score <candidate.json> <tag> [prev_best_rows.json]   # run baselines + the candidate's seeds on dev
     python pipeline/dev_eval.py gate <rows.json> [prev_best_rows.json]
+    python pipeline/dev_eval.py tune-baselines                                        # dev grid search, every baseline
+
+tune-baselines scores every point of each baseline's pre-registered grid (common.BASELINE_GRIDS, full
+product) on the dev pool and writes pipeline/dev_runs/tune/baseline_params.json: per baseline, the point
+with the highest dev pool mean QoE. A candidate copies that dict into "baseline_params" before its look.
 
 Dev scenarios use the SAME bandwidth-only band rule as the test (common.assign_scenarios) over the dev
 pool. The dev gate is the section 1 criterion at ALPHA_DEV, plus "beats the previous best candidate on
@@ -74,7 +79,57 @@ def vs_previous(rows: list[dict], prev: list[dict]) -> dict:
             "p_sup": round(t.p_sup, 5), "beats_previous": bool(t.mean_diff > 0 and t.p_sup < ALPHA_DEV)}
 
 
+_T: dict = {}
+
+
+def _tune_init(wins: list) -> None:
+    import torch
+    from itertools import product
+    from common import BASELINE_GRIDS, baseline_roster
+    torch.set_num_threads(1)
+    pols = {}
+    for b, grid in BASELINE_GRIDS.items():
+        keys = list(grid)
+        for vals in product(*(grid[k] for k in keys)) if keys else [()]:
+            point = dict(zip(keys, vals))
+            pols[(b, json.dumps(point, sort_keys=True))] = baseline_roster({b: point} if point else None)[b]
+    _T["pols"], _T["wins"] = pols, wins
+
+
+def _tune_one(i: int) -> dict:
+    from abr.config import Config
+    from abr.eval.simulator import SimConfig, simulate
+    from common import qoe_of
+    cfg = Config()
+    w = _T["wins"][i]
+    return {f"{b}|{pt}": qoe_of(simulate(pol, w, cfg.ladder, SimConfig(policy=cfg.policy)))
+            for (b, pt), pol in _T["pols"].items()}
+
+
+def tune_baselines() -> dict:
+    from concurrent.futures import ProcessPoolExecutor
+    wins = dev_windows()
+    with ProcessPoolExecutor(int(os.environ.get("WORKERS", str(os.cpu_count() or 2))), initializer=_tune_init,
+                             initargs=(wins,)) as ex:
+        per = list(ex.map(_tune_one, range(len(wins)), chunksize=1))
+    means = {k: float(np.mean([r[k] for r in per])) for k in per[0]}
+    best: dict = {}
+    for k, m in sorted(means.items()):
+        b, pt = k.split("|", 1)
+        if b not in best or m > best[b][1] + 1e-12:
+            best[b] = (json.loads(pt), m)
+    out = PIPE / "dev_runs" / "tune"
+    out.mkdir(parents=True, exist_ok=True)
+    res = {"n_dev_windows": len(wins), "dev_pool_mean_qoe": {k: round(v, 4) for k, v in means.items()},
+           "baseline_params": {b: p for b, (p, _) in best.items() if p}}
+    (out / "baseline_params.json").write_text(json.dumps(res, indent=1))
+    return res
+
+
 def main() -> None:
+    if len(sys.argv) == 2 and sys.argv[1] == "tune-baselines":
+        print(json.dumps(tune_baselines()["baseline_params"], indent=1))
+        return
     if len(sys.argv) >= 4 and sys.argv[1] == "score":
         cand = load_json(sys.argv[2])
         verify_candidate(cand)
