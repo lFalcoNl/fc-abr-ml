@@ -116,6 +116,17 @@ class RiskConfig:
     eta_regime: float | None = None   # step of the regime levels (None: eta); each regime's bound uses its own step
 
 
+def scenario_weights(cfg: Any) -> NDArray[Any]:
+    """Probability weight of each forecast quantile scenario (TAUS). With cfg.cvar_w > 0 (default 0: plain
+    expectation), that share of the weight moves to the lower tail TAUS <= cfg.cvar_beta (CVaR blend)."""
+    w = np.diff(np.concatenate([[0.0], (TAUS[1:] + TAUS[:-1]) / 2, [1.0]]))
+    lam = float(getattr(cfg, "cvar_w", 0.0))
+    if lam > 0:
+        tail = w * (TAUS <= float(getattr(cfg, "cvar_beta", 0.25)))
+        w = (1.0 - lam) * w + lam * tail / tail.sum()
+    return w
+
+
 # Regimes are read from what the player has observed before the decision, never from the future.
 REGIME_NAMES = ("low_level", "volatile", "after_stall", "low_buffer")
 
@@ -257,7 +268,7 @@ class RiskControlledMPC:
 
     def _plan_chance(self, rates: NDArray[Any], safe_rate: NDArray[Any], state: State, seg_index: int) -> int:
         """Expected QoE over the quantile scenarios, subject to no stall on the risk-level curve."""
-        w = np.diff(np.concatenate([[0.0], (TAUS[1:] + TAUS[:-1]) / 2, [1.0]]))
+        w = scenario_weights(self.cfg)
         ev = np.zeros(len(self._seqs))
         for wi, rate in zip(w, rates, strict=True):
             ev += wi * self._rollout(rate, state, seg_index)[0]
