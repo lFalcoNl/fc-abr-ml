@@ -48,11 +48,26 @@ def main() -> None:
     specs = {k: {**base, "cfg": {**base["cfg"], **v}} for k, v in var.items()}
     wins = sorted(dev_windows(), key=lambda w: w.name)[::5]
     scen = assign_scenarios(dev_windows())
-    with ProcessPoolExecutor(int(os.environ.get("WORKERS", str(os.cpu_count() or 2))), initializer=_init,
-                             initargs=(specs, cand["baseline_params"], wins)) as ex:
-        rows = list(ex.map(_one, range(len(wins)), chunksize=1))
     out = PIPE / "dev_runs" / "screens" / sys.argv[3]
     out.mkdir(parents=True, exist_ok=True)
+    # resumable: each finished window is appended to partial.jsonl, and a restart skips those windows
+    part = out / "partial.jsonl"
+    done = {}
+    if part.exists():
+        for line in part.read_text().splitlines():
+            if line.strip():
+                r = json.loads(line)
+                done[r["name"]] = r
+    todo = [i for i, w in enumerate(wins) if w.name not in done]
+    print(f"screen {sys.argv[3]}: {len(done)} of {len(wins)} windows already done, {len(todo)} to run", flush=True)
+    with ProcessPoolExecutor(int(os.environ.get("WORKERS", str(os.cpu_count() or 2))), initializer=_init,
+                             initargs=(specs, cand["baseline_params"], wins)) as ex, part.open("a") as fh:
+        for r in ex.map(_one, todo, chunksize=1):
+            fh.write(json.dumps(r) + "\n")
+            fh.flush()
+            done[r["name"]] = r
+            print(f"done {len(done)}/{len(wins)}", flush=True)
+    rows = [done[w.name] for w in wins]
     (out / "rows.json").write_text(json.dumps({"variants": var, "rows": rows}))
     lines = [f"screen {sys.argv[3]}: {len(rows)} dev windows (every 5th), forecaster seed 0, vs tuned BOLA\n",
              "| variant | QoE | dQoE | dQoE stall-free | dQoE hard (L6-L10) | switches | dSwitches | P.1203 | dP.1203 | stalled |",
