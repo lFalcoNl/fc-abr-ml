@@ -36,7 +36,7 @@ from numpy.typing import NDArray
 from abr.config import REAL_TIME_PLAYBACK, LadderConfig
 from abr.policy.base import State
 from abr.policy.lookahead import causal_features
-from abr.policy.riskctl import CUM_GRID_S, TAUS, CapacityPredictor
+from abr.policy.riskctl import CUM_GRID_S, TAUS, CapacityPredictor, scenario_weights
 from abr.policy.riskctl2 import CellRiskConfig, CellRiskMPC, cell_of
 
 
@@ -190,7 +190,7 @@ class PlanCellRiskMPC(CellRiskMPC):
         cells = tuple(getattr(self.cfg, "recourse_cells", ()))
         if not getattr(self.cfg, "recourse", False) or (cells and self._cur_cell not in cells):
             return super()._plan_chance(rates, safe_rate, state, seg_index)
-        w = np.diff(np.concatenate([[0.0], (TAUS[1:] + TAUS[:-1]) / 2, [1.0]]))
+        w = scenario_weights(self.cfg)
         first = self._seqs[:, 0]
         rungs = np.arange(self._lad.n_rungs)
         member = first[None, :] == rungs[:, None]              # (rungs, sequences)

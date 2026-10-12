@@ -255,3 +255,22 @@ def test_log_quality_term_adds_only_the_concave_bonus() -> None:
     np.testing.assert_allclose(v1 - v0, 0.7 * np.log(q / p0._q[0]).sum(axis=1))
     np.testing.assert_allclose(s1, s0)
     assert SessionConfig().q_log_w == 0.0
+
+
+def test_cvar_weights_default_to_the_plain_expectation_and_move_mass_to_the_tail() -> None:
+    from abr.policy.riskctl import scenario_weights
+    base = np.diff(np.concatenate([[0.0], (TAUS[1:] + TAUS[:-1]) / 2, [1.0]]))
+    np.testing.assert_allclose(scenario_weights(SessionConfig()), base)
+    w = scenario_weights(SessionConfig(cvar_w=0.5, cvar_beta=0.1))
+    assert abs(w.sum() - 1.0) < 1e-12
+    assert w[TAUS <= 0.1].sum() > base[TAUS <= 0.1].sum()
+    w1 = scenario_weights(SessionConfig(cvar_w=1.0, cvar_beta=0.1))
+    assert w1[TAUS > 0.1].sum() == 0.0
+
+
+def test_cvar_off_reproduces_the_controller() -> None:
+    c = Config()
+    for tr in _traces(2):
+        a = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3)), tr)
+        b = _run(SessionRiskMPC(_Spread(), c.ladder, SessionConfig(**V3, cvar_w=0.0, cvar_beta=0.1)), tr)
+        assert a.rungs == b.rungs

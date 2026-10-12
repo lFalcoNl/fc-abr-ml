@@ -101,6 +101,8 @@ class SessionConfig(PlanConfig):
     floor_margin_s: float = 0.0   # the next segment must download at that rate within buffer - margin
     few_switch: int = 0           # > 0: plans over cfg.horizon segments with at most this many rung changes
     q_log_w: float = 0.0          # plan value adds q_log_w * ln(rate / lowest rate) per segment (0: off)
+    cvar_w: float = 0.0           # share of the scenario weight moved to the lower tail (riskctl.scenario_weights; 0: off)
+    cvar_beta: float = 0.25       # the lower tail: forecast quantiles TAUS <= cvar_beta
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
