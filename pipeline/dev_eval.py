@@ -126,6 +126,31 @@ def tune_baselines() -> dict:
     return res
 
 
+def _score_resumable(wins: list, cand: dict, out: Path, chunk: int = 100) -> list[dict]:
+    """score_windows over chunks of windows; each finished chunk is appended to out/partial.jsonl and a
+    restart skips the windows already there (rows are per window, so the result is the same)."""
+    workers = int(os.environ.get("WORKERS", str(os.cpu_count() or 2)))
+    part = out / "partial.jsonl"
+    done: dict = {}
+    if part.exists():
+        for line in part.read_text().splitlines():
+            if line.strip():
+                r = json.loads(line)
+                done[r["name"]] = r
+    todo = [w for w in wins if w.name not in done]
+    print(f"score: {len(done)} of {len(wins)} windows already done, {len(todo)} to run", flush=True)
+    with part.open("a") as fh:
+        for k in range(0, len(todo), chunk):
+            for r in score_windows(todo[k:k + chunk], cand, workers):
+                fh.write(json.dumps(r) + "\n")
+                done[r["name"]] = r
+            fh.flush()
+            print(f"score: {len(done)}/{len(wins)}", flush=True)
+    rows = [done[w.name] for w in wins]
+    part.unlink()
+    return rows
+
+
 def main() -> None:
     if len(sys.argv) == 2 and sys.argv[1] == "tune-baselines":
         print(json.dumps(tune_baselines()["baseline_params"], indent=1))
@@ -137,7 +162,7 @@ def main() -> None:
         out.mkdir(parents=True, exist_ok=True)
         wins = dev_windows()
         scen = assign_scenarios(wins)
-        rows = score_windows(wins, cand, int(os.environ.get("WORKERS", str(os.cpu_count() or 2))))
+        rows = _score_resumable(wins, cand, out)
         for r in rows:
             r["scenario"], r["level"] = scen[r["name"]]["scenario"], scen[r["name"]]["level"]
         (out / "rows.json").write_text(json.dumps({"candidate": cand, "rows": rows}))
