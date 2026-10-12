@@ -100,6 +100,7 @@ class SessionConfig(PlanConfig):
     floor_q: float = 0.0          # worst-case drain guard: rate quantile of this session's link rates (0: off)
     floor_margin_s: float = 0.0   # the next segment must download at that rate within buffer - margin
     few_switch: int = 0           # > 0: plans over cfg.horizon segments with at most this many rung changes
+    q_log_w: float = 0.0          # plan value adds q_log_w * ln(rate / lowest rate) per segment (0: off)
     band_window: int = 5          # segments whose median rate decides fast_free / slow_free (0: whole session)
     free_after_stall: bool = True  # False: slow_free and fast_free stop applying after the session's first stall
     arm_buf: float = 0.0          # caps arm once the buffer < arm_buf s during playback (0: off)
@@ -276,6 +277,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
         if cfg.low_sw_w >= 0 and getattr(self, "_cur_cell", None) == "low_level":
             sw_w = float(cfg.low_sw_w)
         gamma = float(cfg.stall_gamma)
+        q_log = float(cfg.q_log_w)
         ev_w = float(cfg.event_w)
         if self._clean() and cfg.clean_event_w >= 0:
             ev_w = float(cfg.clean_event_w)
@@ -320,7 +322,7 @@ class SessionRiskMPC(PlanCellRiskMPC):
             q = self._q[r]
             switch = np.abs(q - last_q) if (h > 0 or seg_index > 0) else np.zeros(n)
             onset = (was_playing & (stall > 1e-6)).astype(np.float64)
-            val += q - gamma ** h * (cfg.mu * stall + ev_w * onset) - sw_w * switch
+            val += q + q_log * np.log(q / self._q[0]) - gamma ** h * (cfg.mu * stall + ev_w * onset) - sw_w * switch
             tot_stall += np.where(was_playing, stall, 0.0)
             last_q = q
             t = t + dl
