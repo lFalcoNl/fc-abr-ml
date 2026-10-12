@@ -238,3 +238,20 @@ def test_few_switch_family() -> None:
     assert p._seqs.shape[1] == 10
     for tr in _traces(1):
         _run(p, tr)        # runs end to end
+
+
+def test_log_quality_term_adds_only_the_concave_bonus() -> None:
+    """q_log_w adds q_log_w * ln(q / q_lowest) per planned segment and nothing else (0: unchanged)."""
+    from abr.policy.base import State
+    c = Config()
+    rate = np.full(len(CUM_GRID_S), 3000.0)
+    st = State(buffer_s=7.0, last_rung=2, throughput_kbps=3000.0, throughput_history_kbps=(3000.0,) * 5,
+               rtt_ms=45.0, lcb_kbps=2500.0, playing=True)
+    p0 = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(mode="chance"))
+    p1 = SessionRiskMPC(_Spread(), c.ladder, SessionConfig(mode="chance", q_log_w=0.7))
+    v0, s0 = p0._rollout(rate, st, 3)
+    v1, s1 = p1._rollout(rate, st, 3)
+    q = p0._q[p0._seqs]
+    np.testing.assert_allclose(v1 - v0, 0.7 * np.log(q / p0._q[0]).sum(axis=1))
+    np.testing.assert_allclose(s1, s0)
+    assert SessionConfig().q_log_w == 0.0

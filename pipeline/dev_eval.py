@@ -128,25 +128,28 @@ def tune_baselines() -> dict:
 
 def _score_resumable(wins: list, cand: dict, out: Path, chunk: int = 100) -> list[dict]:
     """score_windows over chunks of windows; each finished chunk is appended to out/partial.jsonl and a
-    restart skips the windows already there (rows are per window, so the result is the same)."""
+    restart skips the windows already there (rows are per window, so the result is the same). Keyed by
+    the window's position in ``wins``: the dev pool has repeated window names."""
     workers = int(os.environ.get("WORKERS", str(os.cpu_count() or 2)))
     part = out / "partial.jsonl"
     done: dict = {}
     if part.exists():
         for line in part.read_text().splitlines():
             if line.strip():
-                r = json.loads(line)
-                done[r["name"]] = r
-    todo = [w for w in wins if w.name not in done]
+                e = json.loads(line)
+                assert wins[e["i"]].name == e["row"]["name"], "partial.jsonl does not match the window order"
+                done[e["i"]] = e["row"]
+    todo = [i for i in range(len(wins)) if i not in done]
     print(f"score: {len(done)} of {len(wins)} windows already done, {len(todo)} to run", flush=True)
     with part.open("a") as fh:
         for k in range(0, len(todo), chunk):
-            for r in score_windows(todo[k:k + chunk], cand, workers):
-                fh.write(json.dumps(r) + "\n")
-                done[r["name"]] = r
+            idx = todo[k:k + chunk]
+            for i, r in zip(idx, score_windows([wins[i] for i in idx], cand, workers)):
+                fh.write(json.dumps({"i": i, "row": r}) + "\n")
+                done[i] = r
             fh.flush()
             print(f"score: {len(done)}/{len(wins)}", flush=True)
-    rows = [done[w.name] for w in wins]
+    rows = [done[i] for i in range(len(wins))]
     part.unlink()
     return rows
 
