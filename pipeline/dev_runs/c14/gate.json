@@ -1,0 +1,262 @@
+{
+ "alpha": 0.01,
+ "best_baseline": "bola",
+ "baseline_pool_means": {
+  "dashjs_throughput": 2.9638,
+  "bola": 3.9848,
+  "dashjs_dynamic": 2.8188,
+  "bba0": -3.0637,
+  "hlsjs": 0.6413,
+  "festive": -0.6074,
+  "robustmpc": 3.7182,
+  "mpc": 2.1312,
+  "pensieve_v12": 2.6616,
+  "pensieve_ctrl13": 2.5698
+ },
+ "pool": {
+  "pass": true,
+  "mean_diff": 0.5072,
+  "ci": [
+   0.3683,
+   0.6767
+  ],
+  "p_sup": 0.0001,
+  "n_windows": 1014,
+  "n_recordings": 284
+ },
+ "scenarios": {
+  "L1": {
+   "pass": true,
+   "by": "superiority",
+   "mean_diff": 0.8371,
+   "ci": [
+    0.6211,
+    1.0861
+   ],
+   "p_sup_bh": 0.00025,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 102,
+   "n_recordings": 57
+  },
+  "L2": {
+   "pass": true,
+   "by": "superiority",
+   "mean_diff": 0.6875,
+   "ci": [
+    0.5338,
+    0.8453
+   ],
+   "p_sup_bh": 0.00025,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 101,
+   "n_recordings": 64
+  },
+  "L3": {
+   "pass": true,
+   "by": "superiority",
+   "mean_diff": 0.1777,
+   "ci": [
+    0.0552,
+    0.2973
+   ],
+   "p_sup_bh": 0.0008,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 203,
+   "n_recordings": 124
+  },
+  "L4": {
+   "pass": false,
+   "by": "fail",
+   "mean_diff": 0.1556,
+   "ci": [
+    -0.0088,
+    0.3084
+   ],
+   "p_sup_bh": 0.02,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 202,
+   "n_recordings": 117
+  },
+  "L5": {
+   "pass": true,
+   "by": "superiority",
+   "mean_diff": 0.6086,
+   "ci": [
+    0.3097,
+    0.9741
+   ],
+   "p_sup_bh": 0.00025,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 152,
+   "n_recordings": 93
+  },
+  "L6": {
+   "pass": false,
+   "by": "fail",
+   "mean_diff": 0.2923,
+   "ci": [
+    -0.1086,
+    0.6709
+   ],
+   "p_sup_bh": 0.04822,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 51,
+   "n_recordings": 43
+  },
+  "L7": {
+   "pass": true,
+   "by": "superiority",
+   "mean_diff": 0.5089,
+   "ci": [
+    0.0899,
+    0.9779
+   ],
+   "p_sup_bh": 0.0025,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 51,
+   "n_recordings": 34
+  },
+  "L8": {
+   "pass": true,
+   "by": "superiority",
+   "mean_diff": 1.3799,
+   "ci": [
+    0.5156,
+    2.4267
+   ],
+   "p_sup_bh": 0.00025,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 51,
+   "n_recordings": 34
+  },
+  "L9": {
+   "pass": false,
+   "by": "fail",
+   "mean_diff": 0.1278,
+   "ci": [
+    -0.648,
+    0.9113
+   ],
+   "p_sup_bh": 0.33547,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 49,
+   "n_recordings": 34
+  },
+  "L10": {
+   "pass": false,
+   "by": "fail",
+   "mean_diff": 1.5761,
+   "ci": [
+    -0.2151,
+    4.3365
+   ],
+   "p_sup_bh": 0.03212,
+   "p_ni_bh": null,
+   "ni_allowed": false,
+   "n_windows": 52,
+   "n_recordings": 39
+  }
+ },
+ "scenarios_passed": 6,
+ "PASS_prereg": false,
+ "amendment1": {
+  "evaluated": true,
+  "tests": {
+   "p1203:pooled": {
+    "kind": "superiority",
+    "ml_mean": 3.0194,
+    "best_mean": 2.9756,
+    "good_direction_diff": 0.0438,
+    "ci": [
+     0.0262,
+     0.0614
+    ],
+    "margin": 0.0,
+    "p": 0.0001,
+    "n_windows": 1014,
+    "p_bh": 0.0001,
+    "pass": true
+   },
+   "rebuffer_s:pooled": {
+    "kind": "non-inferiority",
+    "ml_mean": 5.5138,
+    "best_mean": 5.9569,
+    "good_direction_diff": 0.4431,
+    "ci": [
+     0.0265,
+     0.9115
+    ],
+    "margin": 0.5957,
+    "p": 0.0001,
+    "n_windows": 1014,
+    "p_bh": 0.0001,
+    "pass": true
+   },
+   "rebuffer_s:hard": {
+    "kind": "non-inferiority",
+    "ml_mean": 11.9309,
+    "best_mean": 13.5306,
+    "good_direction_diff": 1.5997,
+    "ci": [
+     0.0944,
+     3.5475
+    ],
+    "margin": 1.3531,
+    "p": 0.0001,
+    "n_windows": 254,
+    "p_bh": 0.0001,
+    "pass": true
+   },
+   "bitrate_mbps:pooled": {
+    "kind": "non-inferiority",
+    "ml_mean": 6.8302,
+    "best_mean": 6.4721,
+    "good_direction_diff": 0.3581,
+    "ci": [
+     0.2938,
+     0.4216
+    ],
+    "margin": 0.3236,
+    "p": 0.0001,
+    "n_windows": 1014,
+    "p_bh": 0.0001,
+    "pass": true
+   },
+   "switches:pooled": {
+    "kind": "non-inferiority",
+    "ml_mean": 9.098,
+    "best_mean": 8.1953,
+    "good_direction_diff": -0.9028,
+    "ci": [
+     -1.4025,
+     -0.4201
+    ],
+    "margin": 1.6391,
+    "p": 0.0001,
+    "n_windows": 1014,
+    "p_bh": 0.0001,
+    "pass": true
+   }
+  },
+  "pass": true
+ },
+ "PASS": false,
+ "vs_previous_best": {
+  "mean_diff": 0.0749,
+  "ci": [
+   -0.013,
+   0.1587
+  ],
+  "p_sup": 0.022,
+  "beats_previous": false
+ }
+}
