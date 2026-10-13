@@ -1,0 +1,345 @@
+{
+ "name": "c8_dagger6_otr3",
+ "description": "c2's controller (q_log_w 1, clean_z 2, low_sw_w 5, sw_w 2) with forecasters from a sixth DAgger round (bank: onpbig behaviours plus c2 to c6) on the 95 real10 TRAIN recordings; nets enlarged again (hidden 512, 40 epochs). 5 seeds x ensemble of 5. Plus outage_terminal_rel 3.0 (more end-buffer value once a session is outage-prone), chosen on the iteration-16 screen (pipeline/dev_runs/screens/c7cfg).",
+ "seeds": [
+  {
+   "forecaster_set": "dg5_0",
+   "checkpoints": {
+    "evidence/real10/models/dg5_s500.pt": "e98a10920795dd48f91744002b7fbe1afa32ae450b8d8f3b1deb1067c8372a06",
+    "evidence/real10/models/dg5_s501.pt": "174fba235ce7b5999985c15bca3c0bed7e67c285c2dfc11243155e673bf2e093",
+    "evidence/real10/models/dg5_s502.pt": "2ca4c0f6af9a605c70498c72a0a25a6122169eb945480ae9553365b4d0f06ab1",
+    "evidence/real10/models/dg5_s503.pt": "9a79e899f514d47097394ffa726752879b3f5e349c1238300a03f5c4bf24d88c",
+    "evidence/real10/models/dg5_s504.pt": "c6c8e261af2510d76bcc6cdc7b96a410e6ba969da68554b13010ee94f6d2cada"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg5_s500.pt",
+     "evidence/real10/models/dg5_s501.pt",
+     "evidence/real10/models/dg5_s502.pt",
+     "evidence/real10/models/dg5_s503.pt",
+     "evidence/real10/models/dg5_s504.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 3.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg5_1",
+   "checkpoints": {
+    "evidence/real10/models/dg5_s505.pt": "db7567e7128e39d9393d3edad06edda9afcca8cdaa6411a7dc8ff12f4128881b",
+    "evidence/real10/models/dg5_s506.pt": "d47488329d7a2a76251aedf344fd3604abc47e9e5233ab9e671db76a1a90aab7",
+    "evidence/real10/models/dg5_s507.pt": "a480ffc89ed810be0fb48cbb46f010faf1accf4e607c76074899b044be58bc90",
+    "evidence/real10/models/dg5_s508.pt": "cfa4f1caf89dd17dfa0d628bc286cebdd9c84f7f98a6a5cfe756ddbfa3580dbe",
+    "evidence/real10/models/dg5_s509.pt": "5d4a52bc5a1d8a8f0a9f24cf07943eb5640c322b1c982c1edb17b3a1d6e7fcfa"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg5_s505.pt",
+     "evidence/real10/models/dg5_s506.pt",
+     "evidence/real10/models/dg5_s507.pt",
+     "evidence/real10/models/dg5_s508.pt",
+     "evidence/real10/models/dg5_s509.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 3.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg5_2",
+   "checkpoints": {
+    "evidence/real10/models/dg5_s510.pt": "4dc5b6dabe28ea10c9f914dade7f5a3ea6bde73ca05dd4f9940e6e69cc2e495d",
+    "evidence/real10/models/dg5_s511.pt": "1a17255e5f81b651a0dae44b61c1bdcd3d41aac77ee074dda5ef589a21713a54",
+    "evidence/real10/models/dg5_s512.pt": "0fe2c6305564bf5282a75de3198f3b66d61423c4e0c0a535e51812e1760574d9",
+    "evidence/real10/models/dg5_s513.pt": "b1c9a5c0f5e51d5740749e668f2b5bd24fa3e1fc22b63013b18942a344dd3fc8",
+    "evidence/real10/models/dg5_s514.pt": "70a43b128f388a1540f8b456fb20534c6696833e1bf6b48bdc6171bafffe5014"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg5_s510.pt",
+     "evidence/real10/models/dg5_s511.pt",
+     "evidence/real10/models/dg5_s512.pt",
+     "evidence/real10/models/dg5_s513.pt",
+     "evidence/real10/models/dg5_s514.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 3.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg5_3",
+   "checkpoints": {
+    "evidence/real10/models/dg5_s515.pt": "a7f917f0a6eaf0519a798bc9f23feb8f848bb4d5671dbefd90fe59a1a9771fff",
+    "evidence/real10/models/dg5_s516.pt": "40a6fb09eb82ef945f1cdebce8a75640616b308a0a93ccb6ebe9f98c75641736",
+    "evidence/real10/models/dg5_s517.pt": "70473343908874f18cac7ba978694e49eafba0ae48429926bae50192b647aaad",
+    "evidence/real10/models/dg5_s518.pt": "1c352bb8f0dfa84c81acf110f030d93f36b690061557bb590db6d7138f470042",
+    "evidence/real10/models/dg5_s519.pt": "a959e7d8721a41cb44ad16be23ee291be80b91af30ea323cfaa2dc7b2854776e"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg5_s515.pt",
+     "evidence/real10/models/dg5_s516.pt",
+     "evidence/real10/models/dg5_s517.pt",
+     "evidence/real10/models/dg5_s518.pt",
+     "evidence/real10/models/dg5_s519.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 3.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg5_4",
+   "checkpoints": {
+    "evidence/real10/models/dg5_s520.pt": "29088f4222ad1d77968d429f60df53271c404e94e4f93436fd4488afeeedd2d5",
+    "evidence/real10/models/dg5_s521.pt": "f873088f351257e5352b0a9ce241c9643a95485b151bec7283d5f9bcda26710d",
+    "evidence/real10/models/dg5_s522.pt": "64e24a1f3a2d396272a9dcc65dba3df08f9b17431422364246eb041a853061b4",
+    "evidence/real10/models/dg5_s523.pt": "18e352f66106f214b3ff64fe2f4bb6863f7c760b035f30768c6999d284c4bddc",
+    "evidence/real10/models/dg5_s524.pt": "6b913439b2514dd9638a36b2bcfadc27a7cab63f26c0fb05c3c5e33ee3bc6858"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg5_s520.pt",
+     "evidence/real10/models/dg5_s521.pt",
+     "evidence/real10/models/dg5_s522.pt",
+     "evidence/real10/models/dg5_s523.pt",
+     "evidence/real10/models/dg5_s524.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 3.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  }
+ ],
+ "baseline_params": {
+  "bba0": {
+   "reservoir_s": 8.0
+  },
+  "bola": {
+   "buffer_target_s": 6.0
+  },
+  "dashjs_dynamic": {
+   "bola_target_s": 8.0
+  },
+  "dashjs_throughput": {
+   "safety": 0.9,
+   "window": 3
+  },
+  "festive": {
+   "p": 0.7
+  },
+  "hlsjs": {
+   "factor": 0.8,
+   "up_factor": 0.7
+  },
+  "mpc": {
+   "horizon": 8
+  },
+  "robustmpc": {
+   "horizon": 3
+  }
+ },
+ "commit": "FILL_AT_COMMIT"
+}
