@@ -37,17 +37,31 @@ class QuantileCapacityNet(nn.Module):
         return out
 
 
-def pinball(pred: torch.Tensor, y: torch.Tensor) -> torch.Tensor:
-    """Mean pinball loss; pred (n, tau*s), y (n, s)."""
+def pinball(pred: torch.Tensor, y: torch.Tensor, w: torch.Tensor | None = None) -> torch.Tensor:
+    """Mean pinball loss; pred (n, tau*s), y (n, s). w (tau, s): optional cell weights with mean 1."""
     taus = torch.as_tensor(TAUS, dtype=torch.float32)[None, :, None]
     p = pred.view(-1, len(TAUS), len(CUM_GRID_S))
     e = y[:, None, :] - p
-    return torch.mean(torch.maximum(taus * e, (taus - 1) * e))
+    loss = torch.maximum(taus * e, (taus - 1) * e)
+    if w is not None:
+        loss = loss * w[None, :, :]
+    return torch.mean(loss)
+
+
+def cell_weights(tau_w: NDArray[Any] | None, s_w: NDArray[Any] | None) -> torch.Tensor | None:
+    """Outer product of per-quantile and per-horizon weights, normalised to mean 1 (None: unweighted)."""
+    if tau_w is None and s_w is None:
+        return None
+    a = np.ones(len(TAUS)) if tau_w is None else np.asarray(tau_w, dtype=np.float64)
+    b = np.ones(len(CUM_GRID_S)) if s_w is None else np.asarray(s_w, dtype=np.float64)
+    w = np.outer(a, b)
+    return torch.as_tensor(w / w.mean(), dtype=torch.float32)
 
 
 def train_capacity(x: NDArray[Any], fut: NDArray[Any], epochs: int = 12, seed: int = 0, block: int = 2000,
                    val_frac: float = 0.1, log: Any = print,
-                   hidden: int = 128) -> tuple[QuantileCapacityNet, dict[str, Any]]:
+                   hidden: int = 128, tau_w: NDArray[Any] | None = None,
+                   s_w: NDArray[Any] | None = None) -> tuple[QuantileCapacityNet, dict[str, Any]]:
     """Fit the forecaster; returns the net at its best validation loss and a summary."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
@@ -62,12 +76,13 @@ def train_capacity(x: NDArray[Any], fut: NDArray[Any], epochs: int = 12, seed: i
     opt = torch.optim.Adam(net.parameters(), lr=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, T_max=epochs)
     best, best_state, hist = float("inf"), None, []
+    cw = cell_weights(tau_w, s_w)
     for ep in range(epochs):
         net.train()
         perm = torch.randperm(len(xt))
         for i in range(0, len(xt), 1024):
             bi = perm[i:i + 1024]
-            loss = pinball(net(xt[bi]), yt[bi])
+            loss = pinball(net(xt[bi]), yt[bi], cw)
             opt.zero_grad()
             loss.backward()  # type: ignore[no-untyped-call]
             opt.step()
@@ -75,7 +90,7 @@ def train_capacity(x: NDArray[Any], fut: NDArray[Any], epochs: int = 12, seed: i
         net.eval()
         with torch.no_grad():
             pv = net(xv)
-            vl = float(pinball(pv, yv))
+            vl = float(pinball(pv, yv, cw))
             p = pv.view(-1, len(TAUS), len(CUM_GRID_S))
             cover = (yv[:, None, :] >= torch.sort(p, dim=1).values).float().mean(dim=(0, 2)).numpy()
         hist.append(vl)

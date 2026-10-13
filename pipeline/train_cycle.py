@@ -10,7 +10,8 @@ cycle.json:
    "base_candidate": "pipeline/candidates/c1_ow05_ff12.json",   # baseline_params and spec template
    "cfg": {...},                                  # controller cfg overrides for the new candidate
    "dagger": [{"candidate": "...json", "cfg": {...}}],          # deployed controllers added as behaviours
-   "seeds": 5, "ensemble": 5, "first_seed": 100, "epochs": 24, "hidden": 256}
+   "seeds": 5, "ensemble": 5, "first_seed": 100, "epochs": 24, "hidden": 256,
+   "tau_w": [...], "s_w": [...]}                  # optional pinball weights per quantile / horizon (TAUS, CUM_GRID_S)
 
 Bank: the onpbig behaviours (RobustMPC, BOLA, EWMA, the rc_s0 on-policy controller) plus each "dagger"
 controller (its seed-0 spec with its cfg), run on the 95 real10 TRAIN recordings (PREREG section 1). No dev or
@@ -60,8 +61,8 @@ def _train_one(args: tuple) -> str:
     import torch
     from abr.training.capacity import save_capacity, train_capacity
     torch.set_num_threads(1)
-    x, fut, seed, epochs, hidden, path = args
-    net, meta = train_capacity(x, fut, epochs=epochs, seed=seed, block=500, hidden=hidden,
+    x, fut, seed, epochs, hidden, path, tau_w, s_w = args
+    net, meta = train_capacity(x, fut, epochs=epochs, seed=seed, block=500, hidden=hidden, tau_w=tau_w, s_w=s_w,
                                log=lambda s: print(f"[{Path(path).stem}] {s}", flush=True))
     save_capacity(path, net, meta)
     return path
@@ -96,8 +97,8 @@ def main() -> None:
             np.savez(bank, x=x, fut=fut)
         print(f"[cycle {c['tag']}] {len(train)} train recordings, bank {x.shape[0]} situations, "
               f"{len(dspecs)} dagger behaviours, {time.time() - t0:.0f}s", flush=True)
-        jobs = [(x, fut, s0 + i * ens + j, int(c.get("epochs", 24)), int(c.get("hidden", 256)), str(paths[i][j]))
-                for i, j in todo]
+        jobs = [(x, fut, s0 + i * ens + j, int(c.get("epochs", 24)), int(c.get("hidden", 256)), str(paths[i][j]),
+                 c.get("tau_w"), c.get("s_w")) for i, j in todo]
         with ProcessPoolExecutor(workers) as ex:
             for p in ex.map(_train_one, jobs):
                 print(f"[cycle {c['tag']}] saved {p} at {time.time() - t0:.0f}s", flush=True)
