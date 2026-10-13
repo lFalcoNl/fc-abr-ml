@@ -46,8 +46,12 @@ def main() -> None:
     var = {"c1": {}, **load_json(sys.argv[2])}
     base = cand["seeds"][0]["spec"]
     specs = {k: {**base, "cfg": {**base["cfg"], **v}} for k, v in var.items()}
-    wins = sorted(dev_windows(), key=lambda w: w.name)[::5]
-    scen = assign_scenarios(dev_windows())
+    allw = dev_windows()
+    scen = assign_scenarios(allw)
+    only = [x for x in os.environ.get("SCREEN_SCEN", "").split(",") if x]
+    # SCREEN_SCEN=L9,L10: every window of those scenarios (duplicated names kept once) instead of every 5th
+    wins = sorted({w.name: w for w in allw if scen[w.name]["scenario"] in only}.values(), key=lambda w: w.name) \
+        if only else sorted(allw, key=lambda w: w.name)[::5]
     out = PIPE / "dev_runs" / "screens" / sys.argv[3]
     out.mkdir(parents=True, exist_ok=True)
     # resumable: each finished window is appended to partial.jsonl, and a restart skips those windows
@@ -69,7 +73,7 @@ def main() -> None:
             print(f"done {len(done)}/{len(wins)}", flush=True)
     rows = [done[w.name] for w in wins]
     (out / "rows.json").write_text(json.dumps({"variants": var, "rows": rows}))
-    lines = [f"screen {sys.argv[3]}: {len(rows)} dev windows (every 5th), forecaster seed 0, vs tuned BOLA\n",
+    lines = [f"screen {sys.argv[3]}: {len(rows)} dev windows ({'scenarios ' + ','.join(only) if only else 'every 5th'}), forecaster seed 0, vs tuned BOLA\n",
              "| variant | QoE | dQoE | dQoE stall-free | dQoE hard (L6-L10) | switches | dSwitches | P.1203 | dP.1203 | stalled |",
              "|---|---|---|---|---|---|---|---|---|---|"]
     for k in var:
