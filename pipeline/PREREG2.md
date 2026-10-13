@@ -1,8 +1,8 @@
-# Pre-registration 2 (DRAFT, not in force until the project owner approves it)
+# Pre-registration 2
 
-Status: draft written 2026-10-13. Nothing in this document takes effect, and no test window is read, until
-FalcoN approves it. On approval it is renamed `PREREG2.md`, hashed into `PREREG2.lock` with the frozen
-candidate, committed and pushed, and only then is the single test run made.
+Status: approved by the project owner (FalcoN) on 2026-10-13, with test data A (Lumos5G) and the primary
+endpoint of section 3. Hashed into `PREREG2.lock` with the frozen candidate and the runner
+(`sealed_eval2.py`), committed and pushed before the run is logged and before any test window is read.
 
 ## 0. Why a second pre-registration
 
@@ -30,18 +30,15 @@ registered here, before the test.
   (`baseline_params`, tuned 2026-10-09). The best baseline is chosen as in PREREG (highest pool mean QoE on
   the test), never per metric.
 
-## 2. Test data  [DECISION FOR THE OWNER: A or B]
+## 2. Test data
 
-**A (recommended): Lumos5G**, exactly as PREREG section 1 defines it: SIGCOMM'21 artifact at commit
+Lumos5G, exactly as PREREG section 1 defines it: SIGCOMM'21 artifact at commit
 `35aaf2857550c7f4c736fe9b01e894253a777e4e`, 660 windows from 272 recordings, sorted window list sha256
 `66ad394266ccb9fc0fd62c17bb6f9f02652d7645e8a48dcb6619932fda5e0a01`, scenarios by `common.assign_scenarios`
-(bandwidth only, fixed 2026-10-09). Never read by any model or report; 0 of 4 looks used under PREREG.
-Using it here spends it: the PREREG look budget ends with this run, and the Malaysian set stays in reserve.
-
-**B: the Malaysian reserve** (Mendeley 8vvn3k3hmz). Clean (only bandwidth statistics were computed on it,
-2026-10-08, `abr_v2/evidence/real10/v4/inspect/MALAYSIA_NOTES.md`), but only 40 windows in 9 cells and
-quantized throughput. It can support at most a pooled test; the per-scenario part below would be reported
-descriptively only.
+(bandwidth only, fixed 2026-10-09, `SPLITS.json`). Never read by any model or report; 0 of 4 looks used
+under PREREG. This run spends it: the PREREG look budget ends here, and the Malaysian set (Mendeley
+8vvn3k3hmz, 40 windows, only bandwidth statistics ever computed) stays in reserve. Before approval, only the
+artifact's file list and sizes were checked (296 files, 1.78 MB, no Git LFS), to confirm it can be fetched.
 
 ## 3. Endpoints and decision rule (one run, no second look)
 
@@ -69,11 +66,13 @@ stated as the reason, before the test is read; the per-scenario result is still 
 
 ## 4. Procedure
 
-1. Owner approves this draft. It becomes `PREREG2.md`; `PREREG2.lock` hashes it, the candidate file,
-   `common.py`, `sealed_eval.py` and `SPLITS.json`. Commit and push.
-2. The run is logged in `TEST_LOOKS.jsonl` (append-only) with the PREREG2 hash, committed and pushed
-   **before** the test data is fetched.
-3. Fetch the test data, verify its hashes, run `sealed_eval.py` once. It prints only gate output.
+1. `PREREG2.lock` hashes this file, the candidate file, `sealed_eval2.py`, and the PREREG-locked files
+   (`common.py`, `SPLITS.json`). Commit and push.
+2. `sealed_eval2.py log` records the run in `TEST_LOOKS.jsonl` (append-only) with the PREREG2 hash; it is
+   committed and pushed **before** the test data is fetched. `sealed_eval2.py run` refuses unless that log
+   entry is committed and pushed and every locked file matches.
+3. Fetch the test data (`fetch_test.sh`), verify the window-list hash, run `sealed_eval2.py run` once. It
+   prints only gate output (`common.gate` at alpha 0.05) and the primary decision.
 4. Report the primary result, the confirm run and every secondary number, pass or fail. No further
    candidate is tested on this data under any rule.
 
