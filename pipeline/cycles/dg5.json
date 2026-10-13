@@ -1,0 +1,6 @@
+{"tag": "dg5", "name": "c7_dagger6",
+ "description": "c2's controller (q_log_w 1, clean_z 2, low_sw_w 5, sw_w 2) with forecasters from a sixth DAgger round (bank: onpbig behaviours plus c2 to c6) on the 95 real10 TRAIN recordings; nets enlarged again (hidden 512, 40 epochs). 5 seeds x ensemble of 5.",
+ "base_candidate": "pipeline/candidates/c1_ow05_ff12.json",
+ "cfg": {"clean_z": 2.0, "low_sw_w": 5.0, "q_log_w": 1.0, "sw_w": 2.0},
+ "dagger": [{"candidate": "pipeline/candidates/c2_qlog_sw2.json"}, {"candidate": "pipeline/candidates/c3_dagger2.json"}, {"candidate": "pipeline/candidates/c4_dagger3.json"}, {"candidate": "pipeline/candidates/c5_dagger4.json"}, {"candidate": "pipeline/candidates/c6_dagger5.json"}],
+ "seeds": 5, "ensemble": 5, "first_seed": 500, "epochs": 40, "hidden": 512}
