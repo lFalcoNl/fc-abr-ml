@@ -1,0 +1,65 @@
+"""Unit tests for tune_controller.py (synthetic data only).
+
+    cd abr_v2 && python -m pytest ../pipeline/test_tune_controller.py -q
+"""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from metrics3 import DIRECTION, WIN_METRICS  # noqa: E402
+from tune_controller import SPACE, T_CAP, CrossEntropy, Param, objective  # noqa: E402
+
+
+def test_param_clip_respects_bounds_and_integers() -> None:
+    p, q = Param("a", 0.0, 1.0), Param("b", 0, 3, integer=True)
+    assert p.clip(-1.0) == 0.0 and p.clip(2.0) == 1.0 and p.clip(0.4) == 0.4
+    assert q.clip(2.6) == 3 and isinstance(q.clip(1.2), int) and q.clip(9) == 3
+
+
+def test_cross_entropy_finds_the_optimum_of_a_quadratic() -> None:
+    space = (Param("x", -5.0, 5.0), Param("y", -5.0, 5.0))
+    opt = CrossEntropy(space, {"x": 4.0, "y": -4.0}, seed=1)
+    for _ in range(25):
+        pts = opt.ask(16)
+        opt.tell([(s, -((s["x"] - 1.0) ** 2 + (s["y"] + 2.0) ** 2)) for s in pts])
+    best, _ = opt.best()
+    assert abs(best["x"] - 1.0) < 0.3 and abs(best["y"] + 2.0) < 0.3
+
+
+def test_state_round_trip_resumes_identically() -> None:
+    a = CrossEntropy(SPACE, {}, seed=3)
+    a.tell([(s, float(i)) for i, s in enumerate(a.ask(6))])
+    b = CrossEntropy(SPACE, {}, seed=99)
+    b.load(a.state())
+    assert a.ask(4) == b.ask(4)
+
+
+def _rows(shift: float, startup_shift: float = 0.0, n: int = 50, seed: int = 0):  # type: ignore[no-untyped-def]
+    rng = np.random.default_rng(seed)
+    base = [{m: float(rng.normal(5, 1)) for m in DIRECTION} for _ in range(n)]
+    ml = [{m: b[m] + DIRECTION[m] * shift + float(rng.normal(0, 0.1)) for m in DIRECTION} for b in base]
+    for r, b in zip(ml, base):
+        r["startup_s"] = b["startup_s"] + startup_shift
+    return ml, base
+
+
+def test_objective_caps_at_significance_and_ranks_better_settings_higher() -> None:
+    strong, base = _rows(1.0)
+    weak, _ = _rows(0.01)
+    s_strong, t = objective(strong, base)
+    s_weak, _ = objective(weak, base)
+    assert np.isclose(s_strong, T_CAP) and all(t[m] > T_CAP for m in WIN_METRICS)
+    assert s_strong > s_weak
+
+
+def test_objective_penalizes_only_a_clearly_worse_startup() -> None:
+    ml, base = _rows(1.0, startup_shift=0.0)
+    ok, _ = objective(ml, base)
+    ml_bad, _ = _rows(1.0, startup_shift=1.0)
+    bad, t = objective(ml_bad, base)
+    assert t["startup_s"] < -2.0 and bad < ok
