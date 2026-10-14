@@ -11,11 +11,12 @@ cycle.json:
    "cfg": {...},                                  # controller cfg overrides for the new candidate
    "dagger": [{"candidate": "...json", "cfg": {...}}],          # deployed controllers added as behaviours
    "seeds": 5, "ensemble": 5, "first_seed": 100, "epochs": 24, "hidden": 256,
-   "tau_w": [...], "s_w": [...]}                  # optional pinball weights per quantile / horizon (TAUS, CUM_GRID_S)
+   "tau_w": [...], "s_w": [...],                  # optional pinball weights per quantile / horizon (TAUS, CUM_GRID_S)
+   "puffer_train": 2000}                           # optional: add the first N Puffer TRAIN windows (PREREG3 hash order)
 
 Bank: the onpbig behaviours (RobustMPC, BOLA, EWMA, the rc_s0 on-policy controller) plus each "dagger"
-controller (its seed-0 spec with its cfg), run on the 95 real10 TRAIN recordings (PREREG section 1). No dev or
-test window is read. Every finished net is saved at once; a rerun skips nets already on disk (resumable).
+controller (its seed-0 spec with its cfg), run on the 95 real10 TRAIN recordings (PREREG section 1), plus Puffer TRAIN windows if asked
+(PREREG3). No dev or test window is read. Every finished net is saved at once; a rerun skips nets already on disk (resumable).
 """
 from __future__ import annotations
 
@@ -80,6 +81,9 @@ def main() -> None:
         import scripts_real10 as V1
         scen, splits = V1.load_split()
         train = [t for s in scen for t in splits[s["key"]]["train"]]
+        if int(c.get("puffer_train", 0)) > 0:          # PREREG3: a fixed sample of Puffer TRAIN windows
+            from puffer_train import load_sample
+            train = train + load_sample(int(c["puffer_train"]))
         dspecs = []
         for d in c.get("dagger", []):
             sp = load_json(PIPE.parent / d["candidate"])["seeds"][0]["spec"]
