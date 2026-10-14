@@ -1,7 +1,7 @@
 {
  "tag": "pf3",
  "name": "P6_pf3",
- "description": "Controller: P5's learned settings (tune_controller t1). Forecasters trained in-domain on the 95 real10 TRAIN recordings plus the first 8000 Puffer TRAIN windows (PREREG3 hash order); bank with the onpbig behaviours plus P5's controller as DAgger behaviour; hidden 384, 24 epochs; 5 seeds x ensemble of 5.",
+ "description": "Controller: P5's learned settings (tune_controller t1). Forecasters trained in-domain on the 95 real10 TRAIN recordings plus the first 8000 Puffer TRAIN windows (PREREG3 hash order); bank with the onpbig behaviours plus P5's controller as DAgger behaviour; hidden 384, 24 epochs; 5 seeds x ensemble of 5. Trained on a fixed seeded subsample of 1.2M of the bank's 2.0M situations (training cost).",
  "base_candidate": "pipeline/candidates/c1_ow05_ff12.json",
  "cfg": {
   "sw_w": 1.167449979139445,
@@ -26,5 +26,6 @@
  "first_seed": 1200,
  "epochs": 24,
  "hidden": 384,
- "puffer_train": 8000
+ "puffer_train": 8000,
+ "bank_max": 1200000
 }
