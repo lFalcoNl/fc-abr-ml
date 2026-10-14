@@ -1,0 +1,6 @@
+{"tag": "pf1", "name": "P2_pf1",
+ "description": "c9's controller settings (q_log_w 1, clean_z 2, low_sw_w 5, sw_w 2, v4 d18 recipe) with forecasters trained in-domain: the 95 real10 TRAIN recordings plus the first 1000 Puffer TRAIN windows (PREREG3 hash order), bank with the onpbig behaviours and c9 as DAgger behaviour; hidden 384, 32 epochs; 5 seeds x ensemble of 5.",
+ "base_candidate": "pipeline/candidates/c1_ow05_ff12.json",
+ "cfg": {"clean_z": 2.0, "low_sw_w": 5.0, "q_log_w": 1.0, "sw_w": 2.0},
+ "dagger": [{"candidate": "pipeline/candidates/c9_ens67.json"}],
+ "seeds": 5, "ensemble": 5, "first_seed": 1000, "epochs": 32, "hidden": 384, "puffer_train": 1000}
