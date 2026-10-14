@@ -44,3 +44,13 @@ def test_bc_flattening_matches_the_numpy_policy(tmp_path) -> None:  # type: igno
     layers = MLPShape((6, 8, 4)).unflatten(np.asarray(res["theta"]))
     pred = np.argmax(forward(layers, (x - np.asarray(res["mean"])) / np.asarray(res["scale"])), axis=1)
     assert res["val_accuracy"] > 0.85 and (pred == y).mean() > 0.85
+
+
+def test_es_state_resumes_from_the_live_file_or_the_committed_snapshot(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    import json
+    from train_policy import load_es_state
+    assert load_es_state(tmp_path) is None
+    (tmp_path / "es_checkpoint.json").write_text(json.dumps({"tag": "snapshot"}))
+    assert load_es_state(tmp_path) == {"tag": "snapshot"}
+    (tmp_path / "es_state.json").write_text(json.dumps({"tag": "live"}))
+    assert load_es_state(tmp_path) == {"tag": "live"}
