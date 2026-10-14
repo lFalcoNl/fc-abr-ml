@@ -12,7 +12,8 @@ cycle.json:
    "dagger": [{"candidate": "...json", "cfg": {...}}],          # deployed controllers added as behaviours
    "seeds": 5, "ensemble": 5, "first_seed": 100, "epochs": 24, "hidden": 256,
    "tau_w": [...], "s_w": [...],                  # optional pinball weights per quantile / horizon (TAUS, CUM_GRID_S)
-   "puffer_train": 2000}                           # optional: add the first N Puffer TRAIN windows (PREREG3 hash order)
+   "puffer_train": 2000,                           # optional: add the first N Puffer TRAIN windows (PREREG3 hash order)
+   "bank_max": 1200000}                            # optional: train on a fixed seeded subsample of the bank
 
 Bank: the onpbig behaviours (RobustMPC, BOLA, EWMA, the rc_s0 on-policy controller) plus each "dagger"
 controller (its seed-0 spec with its cfg), run on the 95 real10 TRAIN recordings (PREREG section 1), plus Puffer TRAIN windows if asked
@@ -99,6 +100,12 @@ def main() -> None:
             x = np.concatenate([p[0] for p in parts]).astype(np.float32)[:, :9]
             fut = np.concatenate([p[1] for p in parts]).astype(np.float32)
             np.savez(bank, x=x, fut=fut)
+        bank_max = int(c.get("bank_max", 0))
+        if bank_max and x.shape[0] > bank_max:      # a fixed, seeded subsample of the situations (training cost)
+            keep = np.sort(np.random.default_rng(int(hashlib.sha256(c["tag"].encode()).hexdigest()[:8], 16))
+                           .choice(x.shape[0], size=bank_max, replace=False))
+            x, fut = x[keep], fut[keep]
+            print(f"[cycle {c['tag']}] bank subsampled to {bank_max} situations", flush=True)
         print(f"[cycle {c['tag']}] {len(train)} train recordings, bank {x.shape[0]} situations, "
               f"{len(dspecs)} dagger behaviours, {time.time() - t0:.0f}s", flush=True)
         jobs = [(x, fut, s0 + i * ens + j, int(c.get("epochs", 24)), int(c.get("hidden", 256)), str(paths[i][j]),
