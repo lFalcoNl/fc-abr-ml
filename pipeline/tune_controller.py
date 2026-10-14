@@ -58,6 +58,9 @@ SPACE: tuple[Param, ...] = (
     Param("fast_free", 0.0, 1.5),
     Param("recover_buf", 0.0, 8.0),
     Param("up_hold", 0, 3, integer=True),
+    Param("hold_bonus", 0.0, 2.0),
+    Param("hold_rel", 0.0, 0.6),
+    Param("max_step", 1, 3, integer=True),
 )
 
 
