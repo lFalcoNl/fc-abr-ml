@@ -1,8 +1,8 @@
-# Pre-registration 3 (DRAFT, not in force until the project owner approves it)
+# Pre-registration 3
 
-Written 2026-10-13. No Puffer measurement has been read: only the bucket's file names and sizes and the
-CSV column headers were looked at, to write the rules below. On approval this becomes `PREREG3.md` and is
-hashed into `PREREG3.lock` before any Puffer data is downloaded.
+Written 2026-10-13, approved by the project owner (FalcoN) on 2026-10-14 as written. No Puffer measurement
+had been read: only the bucket's file names and sizes and the CSV column headers, to write the rules below.
+Hashed into `PREREG3.lock` with its code before any Puffer data is downloaded.
 
 ## 0. Why
 
@@ -84,8 +84,10 @@ Segment bitrate R in Mb/s, ladder 0.2 / 0.4 / 0.8 / 1.5 / 3 / 6 / 10 / 16 Mb/s, 
 
 ## 4. Procedure
 
-1. Owner approves; `PREREG3.md` and `PREREG3.lock` (this file, the metric code, the trace-builder code,
-   the runner) are committed and pushed. Only then are the train and dev days downloaded.
+1. `PREREG3.lock` hashes this file and its code: `puffer.py` (trace rule, splits), `metrics3.py` (the 14
+   metrics), `p3.py` (tuning, scoring, the gate `gate3`), `sealed_eval3.py` (the single test run) and
+   `test_p3.py` (their unit tests on synthetic data), plus the PREREG-locked `common.py`. Committed and
+   pushed; only then are the train and dev days downloaded.
 2. Development loop on Puffer train/dev only (the existing loop rules: hypothesis before each run, every
    result in `LEDGER.jsonl`, checkpoints pushed). The test days are not downloaded until step 3.
 3. When a candidate passes the dev gate: freeze it, log the run, commit and push, then download the test
