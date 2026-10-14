@@ -13,7 +13,8 @@ run.json:
    "es": {"offset": 8000, "windows": 200, "generations": 60, "pairs": 8, "sigma": 0.02, "lr": 0.02},
    "seeds": 5}
 
-Stages (each checkpointed under pipeline/dev_runs/p3/policy/<tag>/seed<k>/, so a rerun resumes):
+Stages (each checkpointed under pipeline/dev_runs/p3/policy/<tag>/seed<k>/, so a rerun resumes; the live ES
+state es_state.json stays local, and a periodic snapshot es_checkpoint.json is what gets committed):
 1. collect: the teacher controller runs on the imitation windows; at every decision the policy's own
    features and the teacher's rung are recorded.
 2. bc: feature normalisation is fitted, then the network is trained to imitate the teacher (cross-entropy).
@@ -196,13 +197,23 @@ class ES:
         self.rng.bit_generator.state = st["rng"]
 
 
+def load_es_state(out: Path) -> dict[str, Any] | None:
+    """The newest ES state of a seed directory: the live es_state.json, else the committed snapshot
+    es_checkpoint.json (what a fresh clone has), else None."""
+    for name in ("es_state.json", "es_checkpoint.json"):
+        f = out / name
+        if f.exists():
+            return json.loads(f.read_text())
+    return None
+
+
 def stage_es(ctx: dict[str, Any], wins: list[Any], bc: dict[str, Any], conf: dict[str, Any], seed: int, out: Path,
              workers: int) -> dict[str, Any]:
     f = out / "es_state.json"
     es = ES(np.asarray(bc["theta"]), float(conf.get("sigma", 0.02)), float(conf.get("lr", 0.02)), seed)
     base_rows = None
-    if f.exists():
-        st = json.loads(f.read_text())
+    st = load_es_state(out)
+    if st is not None:
         es.load(st["es"])
         base_rows = st["baseline_rows"]
     ctx = {**ctx, "mean": bc["mean"], "scale": bc["scale"]}
