@@ -218,7 +218,10 @@ PARTS = ("v1_val", "external", "v1_test", "irish4g")
 
 
 def policy(name: str, spec: dict[str, Any]) -> Any:
-    """v1 to v4 controller from a spec."""
+    """v1 to v4 controller from a spec (kind "mlp": the learned policy network of abr.policy.mlp_policy)."""
+    if spec.get("kind") == "mlp":
+        from abr.policy.mlp_policy import from_spec
+        return from_spec(name, spec, V2._predictor(spec), Config().ladder)
     if spec.get("kind") != "v4":
         return _V3_POLICY(name, spec)
     from abr.policy.riskctl4 import SessionConfig, SessionRiskMPC
