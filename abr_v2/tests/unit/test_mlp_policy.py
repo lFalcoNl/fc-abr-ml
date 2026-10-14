@@ -42,9 +42,15 @@ def test_shape_counts_and_unflatten_round_trip() -> None:
     assert np.array_equal(np.concatenate([w1.ravel(), b1, w2.ravel(), b2]), theta)
 
 
-def test_features_have_the_declared_size_and_none_before_a_measurement() -> None:
+def test_features_have_the_declared_size_and_use_the_initial_estimate_like_mpc() -> None:
     pol, _ = _policy()
-    assert pol.features(_state(hist=())) is None
+    no_estimate = State(buffer_s=0.0, last_rung=0, throughput_kbps=0.0, throughput_history_kbps=(), rtt_ms=45.0,
+                        lcb_kbps=0.0, playing=False)
+    assert pol.features(no_estimate) is None
+    first = State(buffer_s=0.0, last_rung=0, throughput_kbps=8000.0, throughput_history_kbps=(), rtt_ms=45.0,
+                  lcb_kbps=0.0, playing=False)
+    x0 = pol.features(first)
+    assert x0 is not None and np.isclose(x0[0], np.log(8.0))      # log level = the initial estimate, Mb/s
     x = pol.features(_state())
     assert x is not None and x.shape == (feature_dim(Config().ladder.n_rungs),) and np.all(np.isfinite(x))
 
@@ -52,7 +58,9 @@ def test_features_have_the_declared_size_and_none_before_a_measurement() -> None
 def test_decisions_are_deterministic_and_in_range() -> None:
     a, _ = _policy(seed=3)
     b, _ = _policy(seed=3)
-    assert a.decide(_state(hist=())) == 0
+    none = State(buffer_s=0.0, last_rung=0, throughput_kbps=0.0, throughput_history_kbps=(), rtt_ms=45.0,
+                 lcb_kbps=0.0, playing=False)
+    assert a.decide(none) == 0 and b.decide(none) == 0
     for _ in range(5):
         r = a.decide(_state())
         assert r == b.decide(_state()) and 0 <= r < Config().ladder.n_rungs

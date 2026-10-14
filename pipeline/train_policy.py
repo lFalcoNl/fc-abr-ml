@@ -6,7 +6,8 @@
 run.json:
   {"tag": "nn1", "name": "P9_nn1",
    "forecaster_candidate": "pipeline/candidates/P6_pf3.json",   # its seed-k ensemble is the policy's forecaster
-   "teacher_candidate": "pipeline/candidates/P6_pf3_tuned_t2.json",  # behaviour cloned in stage bc
+   "teacher_candidate": "pipeline/candidates/P6_pf3_tuned_t2.json",  # behaviour cloned in stage bc, or instead
+   "teacher_baseline": "mpc",                                     # a tuned baseline as the imitation teacher
    "hidden": 32,
    "collect": {"offset": 8400, "windows": 1000},                   # TRAIN hash positions for imitation data
    "bc": {"epochs": 30, "lr": 0.003},
@@ -65,7 +66,8 @@ def _collect_one(i: int) -> tuple[np.ndarray, np.ndarray]:
     from abr.eval.simulator import SimConfig, simulate
     from abr.policy.mlp_policy import MLPShape, NeuralABRPolicy, feature_dim
     cfg = Config()
-    teacher = V4.policy("teacher", _W["teacher_spec"])
+    teacher = (baseline_roster(_W["baseline_params"])[_W["teacher_baseline"]] if _W.get("teacher_baseline")
+               else V4.policy("teacher", _W["teacher_spec"]))
     d = feature_dim(cfg.ladder.n_rungs)
     probe = NeuralABRPolicy("probe", np.zeros(MLPShape((d, cfg.ladder.n_rungs)).n_params),
                             MLPShape((d, cfg.ladder.n_rungs)), _predictor(), cfg.ladder)
@@ -255,7 +257,9 @@ def main() -> None:
     lad = Config().ladder
     shape = (feature_dim(lad.n_rungs), int(conf.get("hidden", 32)), lad.n_rungs)
     fc = load_json(PIPE.parent / conf["forecaster_candidate"])
-    teacher = load_json(PIPE.parent / conf["teacher_candidate"])
+    tb = conf.get("teacher_baseline")                     # e.g. "mpc": imitate a tuned baseline instead
+    teacher = None if tb else load_json(PIPE.parent / conf["teacher_candidate"])
+    teacher_name = f"tuned {tb}" if tb else teacher["name"]
     params = load_json(PIPE / "dev_runs" / "p3" / "tune" / "baseline_params.json")["baseline_params"]
     cc, ec = conf["collect"], conf["es"]
     need = max(cc["offset"] + cc["windows"], ec["offset"] + ec["windows"])
@@ -266,7 +270,8 @@ def main() -> None:
         out = OUT / conf["tag"] / f"seed{k}"
         out.mkdir(parents=True, exist_ok=True)
         net = fc["seeds"][k]["spec"]["net"]
-        ctx = {"net": net, "teacher_spec": teacher["seeds"][k]["spec"], "baseline_params": params, "shape": list(shape)}
+        ctx = {"net": net, "teacher_spec": None if tb else teacher["seeds"][k]["spec"], "teacher_baseline": tb,
+               "baseline_params": params, "shape": list(shape)}
         x, y = stage_collect(ctx, w_bc, out, workers)
         bc = stage_bc(x, y, shape, conf.get("bc", {}), 1000 + k, out)
         res = stage_es(ctx, w_es, bc, ec, 2000 + k, out, workers)
@@ -279,7 +284,7 @@ def main() -> None:
                                "theta": res["theta"], "mean": bc["mean"], "scale": bc["scale"]}})
     cand = {"name": conf["name"],
             "description": (f"Learned policy network (abr.policy.mlp_policy, MLP {shape}) with forecaster ensembles of "
-                            f"{fc['name']}: imitation of {teacher['name']} on Puffer TRAIN positions {cc['offset']} to "
+                            f"{fc['name']}: imitation of {teacher_name} on Puffer TRAIN positions {cc['offset']} to "
                             f"{cc['offset'] + cc['windows'] - 1}, then evolution strategies on the PREREG3 goal objective "
                             f"vs tuned {BEST_BASELINE} on TRAIN positions {ec['offset']} to {ec['offset'] + ec['windows'] - 1}. "
                             f"One network per seed. Run config: pipeline/cycles/{conf['tag']}.json."),

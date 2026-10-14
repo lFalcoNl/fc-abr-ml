@@ -80,7 +80,7 @@ def forward(layers: list[tuple[NDArray[Any], NDArray[Any]]], x: NDArray[Any]) ->
 
 
 class NeuralABRPolicy:
-    """Argmax over the network's rung scores; rung 0 until a goodput has been measured."""
+    """Argmax over the network's rung scores; rung 0 only when no throughput estimate exists at all."""
 
     def __init__(self, name: str, theta: NDArray[Any], shape: MLPShape, predictor: CapacityPredictor,
                  ladder: LadderConfig, mean: NDArray[Any] | None = None, scale: NDArray[Any] | None = None) -> None:
@@ -106,8 +106,13 @@ class NeuralABRPolicy:
         self._seg = 0
 
     def features(self, state: State) -> NDArray[Any] | None:
-        """The decision's raw feature vector, or None before the first measured goodput."""
+        """The decision's raw feature vector, or None when no throughput estimate exists at all.
+
+        Before the first measured goodput the player's initial estimate (state.throughput_kbps) stands in as a
+        one-sample history, exactly as the MPC baselines do (RobustMPCPolicy._robust_throughput)."""
         hist = [x for x in state.throughput_history_kbps if x > 0]
+        if not hist and state.throughput_kbps > 0:
+            hist = [state.throughput_kbps]
         if not hist:
             return None
         feats, lvl = causal_features(hist, self._rtts, self.pred.use_rtt)
