@@ -1,0 +1,33 @@
+{
+ "tag": "nn6",
+ "name": "P15_nn7",
+ "forecaster_candidate": "pipeline/candidates/P6_pf3.json",
+ "teacher_baseline": "mpc",
+ "hidden": 32,
+ "features": "parity_dl",
+ "first_decision": "mpc",
+ "init_from": "pipeline/dev_runs/p3/policy/nn5/seed{k}",
+ "collect": {
+  "offset": 8400,
+  "windows": 1000
+ },
+ "bc": {
+  "epochs": 30,
+  "lr": 0.003
+ },
+ "es": {
+  "offset": 9400,
+  "windows": 3000,
+  "batch": 200,
+  "val_offset": 12400,
+  "val_windows": 400,
+  "val_every": 5,
+  "generations": 200,
+  "pairs": 8,
+  "sigma": 0.02,
+  "lr": 0.02,
+  "aggregate": "softmin",
+  "tau": 0.5
+ },
+ "seeds": 1
+}
