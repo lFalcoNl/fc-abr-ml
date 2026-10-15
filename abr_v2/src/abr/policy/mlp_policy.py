@@ -205,3 +205,25 @@ def from_spec(name: str, spec: dict[str, Any], predictor: CapacityPredictor, lad
     return NeuralABRPolicy(name, np.asarray(spec["theta"]), shape, predictor, ladder,
                            None if mean is None else np.asarray(mean), None if scale is None else np.asarray(scale),
                            spec.get("features", "full"), rule)
+
+
+class FirstDecisionDelegate:
+    """Any controller with its pre-measurement decision taken by a first rule (see the module docstring).
+
+    The wrapped controller is not called for that decision, so its per-session state starts at the first
+    decision that has a measurement."""
+
+    def __init__(self, inner: Any, first_rule: FirstRule) -> None:
+        self.inner, self.first_rule = inner, first_rule
+
+    @property
+    def name(self) -> str:
+        return str(self.inner.name)
+
+    def reset(self) -> None:
+        self.inner.reset()
+
+    def decide(self, state: State) -> int:
+        if not any(x > 0 for x in state.throughput_history_kbps):
+            return self.first_rule(state)
+        return int(self.inner.decide(state))

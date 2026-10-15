@@ -195,6 +195,8 @@ def main() -> None:
     ap.add_argument("--generations", type=int, default=6)
     ap.add_argument("--population", type=int, default=8)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--aggregate", choices=AGGREGATES, default="mean")
+    ap.add_argument("--tau", type=float, default=0.5)
     a = ap.parse_args()
 
     from puffer_train import load_sample
@@ -221,7 +223,7 @@ def main() -> None:
             g = len(opt.history)
             settings = opt.ask(a.population, include_mean=True)
             rows = evaluate(pool, len(wins), settings)
-            scored = [(s, objective(r, base_rows)[0]) for s, r in zip(settings, rows)]
+            scored = [(s, objective(r, base_rows, a.aggregate, a.tau)[0]) for s, r in zip(settings, rows)]
             best_rows.update({json.dumps(s, sort_keys=True): r for s, r in zip(settings, rows)})
             opt.tell(scored)
             b, v = opt.best()
@@ -233,12 +235,12 @@ def main() -> None:
     best, score = opt.best()
     key = json.dumps(best, sort_keys=True)
     rows_best = best_rows[key] if key in best_rows else evaluate_once(spec, wins, best, workers)
-    _, t = objective(rows_best, base_rows)
+    _, t = objective(rows_best, base_rows, a.aggregate, a.tau)
     tuned = copy.deepcopy(cand)
     tuned["name"] = f"{cand['name']}_tuned_{a.tag}"
     tuned["description"] = (cand["description"] + f" Controller settings learned by tune_controller.py ({a.tag}): "
                             f"cross-entropy search on {len(wins)} Puffer TRAIN windows (hash positions "
-                            f"{a.offset} to {a.offset + a.windows - 1}), objective score {score:+.3f}.")
+                            f"{a.offset} to {a.offset + a.windows - 1}), objective ({a.aggregate}) score {score:+.3f}.")
     for s in tuned["seeds"]:
         s["spec"]["cfg"].update(best)
     path = PIPE / "candidates" / f"{tuned['name']}.json"

@@ -1,0 +1,390 @@
+{
+ "name": "P16_p7par",
+ "description": "Controller: P5's learned settings (tune_controller t1). Forecasters trained in-domain on the 95 real10 TRAIN recordings plus the first 8000 Puffer TRAIN windows (PREREG3 hash order); bank with the onpbig behaviours plus P5's controller as DAgger behaviour; hidden 384, 24 epochs; 5 seeds x ensemble of 5. Trained on a fixed seeded subsample of 1.2M of the bank's 2.0M situations (training cost). Controller settings learned by tune_controller.py (t2): cross-entropy search on 400 Puffer TRAIN windows (hash positions 8000 to 8399), objective score +0.934. Information parity (PREREG3 audit): planned with nominal segment sizes (spec sizes nominal) and the pre-measurement decision by the tuned MPC baseline's planner (spec first_decision).",
+ "seeds": [
+  {
+   "forecaster_set": "pf3_0",
+   "checkpoints": {
+    "evidence/real10/models/pf3_s1200.pt": "a9bc98febea0384a751fba76117a5fb2cb34021df0f0f9f3335f74ae297ef024",
+    "evidence/real10/models/pf3_s1201.pt": "d506863a3d58fb1c183ba636d7c501295eb2b45f8ef69b9519e85dc9f901f2d4",
+    "evidence/real10/models/pf3_s1202.pt": "9b8858333088ee828fdf5e41c30b4dfda8e5739eec83c63d1917f567b989b265",
+    "evidence/real10/models/pf3_s1203.pt": "f07aa37456b93fea19a6dc66e874a03336e2a832d26f4b56bc5a98d30f946d25",
+    "evidence/real10/models/pf3_s1204.pt": "e1852705068b73ed60d000c87280b91b80d1b16f3d4bd10df6e07d15182e65e2"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/pf3_s1200.pt",
+     "evidence/real10/models/pf3_s1201.pt",
+     "evidence/real10/models/pf3_s1202.pt",
+     "evidence/real10/models/pf3_s1203.pt",
+     "evidence/real10/models/pf3_s1204.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 0.5001496926347274,
+     "startup_lowest": false,
+     "up_hold": 0,
+     "terminal_rel": 0.3171536360741067,
+     "clean_z": 5.436121934880396,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.801193058545635,
+     "fast_free": 1.5,
+     "fast_terminal_rel": 0.13214431505947277,
+     "recover_buf": 3.463720994625387,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 4.137505448909699,
+     "q_log_w": 1.4729342595097525,
+     "hold_bonus": 0.7809667219967761,
+     "hold_rel": 0.2704822183019652,
+     "max_step": 1
+    },
+    "kind": "v4",
+    "sizes": "nominal",
+    "first_decision": {
+     "rule": "mpc",
+     "horizon": 5,
+     "mu": 16.0
+    }
+   }
+  },
+  {
+   "forecaster_set": "pf3_1",
+   "checkpoints": {
+    "evidence/real10/models/pf3_s1205.pt": "fbf2bf2c230309617a5f1d8e2b123a5abafa1f9ab97cd7a306f018dcfc97ef55",
+    "evidence/real10/models/pf3_s1206.pt": "1a4aa7d9d71fa8cd573c102f415adc573f20016703f9b25a4c8728b2c7e4002a",
+    "evidence/real10/models/pf3_s1207.pt": "422d58a543af23424235d6bf06f60ca5ad36431c0a54daea53a9662b5f4ff4d1",
+    "evidence/real10/models/pf3_s1208.pt": "aaa6b896882e98da9cc3949d2d77d9803f20e566b7adf0221b27d45be2831f60",
+    "evidence/real10/models/pf3_s1209.pt": "db59bfff7cc7fdec504676b50761dd480cd4e6183bcb99f7bcf6d106feacb929"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/pf3_s1205.pt",
+     "evidence/real10/models/pf3_s1206.pt",
+     "evidence/real10/models/pf3_s1207.pt",
+     "evidence/real10/models/pf3_s1208.pt",
+     "evidence/real10/models/pf3_s1209.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 0.5001496926347274,
+     "startup_lowest": false,
+     "up_hold": 0,
+     "terminal_rel": 0.3171536360741067,
+     "clean_z": 5.436121934880396,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.801193058545635,
+     "fast_free": 1.5,
+     "fast_terminal_rel": 0.13214431505947277,
+     "recover_buf": 3.463720994625387,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 4.137505448909699,
+     "q_log_w": 1.4729342595097525,
+     "hold_bonus": 0.7809667219967761,
+     "hold_rel": 0.2704822183019652,
+     "max_step": 1
+    },
+    "kind": "v4",
+    "sizes": "nominal",
+    "first_decision": {
+     "rule": "mpc",
+     "horizon": 5,
+     "mu": 16.0
+    }
+   }
+  },
+  {
+   "forecaster_set": "pf3_2",
+   "checkpoints": {
+    "evidence/real10/models/pf3_s1210.pt": "0f650ebab8763f5ed3687b93c7c6bd0a8b12bb144ddbd9c90094677f1f48826f",
+    "evidence/real10/models/pf3_s1211.pt": "df253a280515900f5f4f93930142a19ce1455c10abd3cbd8cb8246f406941958",
+    "evidence/real10/models/pf3_s1212.pt": "e46955c4de55b03896668296cf3d29a27c6c84c1248d8c302fdbdd217b24cd07",
+    "evidence/real10/models/pf3_s1213.pt": "329e9db8860129f8723d67df5494e9365217f8d8a741f94869a334184a8227f4",
+    "evidence/real10/models/pf3_s1214.pt": "71de3732d099626e6ffda15320104964381b4a4575019dfd13dab64e6389452d"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/pf3_s1210.pt",
+     "evidence/real10/models/pf3_s1211.pt",
+     "evidence/real10/models/pf3_s1212.pt",
+     "evidence/real10/models/pf3_s1213.pt",
+     "evidence/real10/models/pf3_s1214.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 0.5001496926347274,
+     "startup_lowest": false,
+     "up_hold": 0,
+     "terminal_rel": 0.3171536360741067,
+     "clean_z": 5.436121934880396,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.801193058545635,
+     "fast_free": 1.5,
+     "fast_terminal_rel": 0.13214431505947277,
+     "recover_buf": 3.463720994625387,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 4.137505448909699,
+     "q_log_w": 1.4729342595097525,
+     "hold_bonus": 0.7809667219967761,
+     "hold_rel": 0.2704822183019652,
+     "max_step": 1
+    },
+    "kind": "v4",
+    "sizes": "nominal",
+    "first_decision": {
+     "rule": "mpc",
+     "horizon": 5,
+     "mu": 16.0
+    }
+   }
+  },
+  {
+   "forecaster_set": "pf3_3",
+   "checkpoints": {
+    "evidence/real10/models/pf3_s1215.pt": "6542f42d255df9ab808959d97e85589d6578a9a45b1458eea7962ced7d32323e",
+    "evidence/real10/models/pf3_s1216.pt": "d4b4199710d4b1a6d803ea8588d58a1312ec26f0b57d528b6881752d36e763f0",
+    "evidence/real10/models/pf3_s1217.pt": "ad6369ac36cdb76c9d45924cfffe1048c0e78b0a4c9033c810bc9a9b529c52bd",
+    "evidence/real10/models/pf3_s1218.pt": "a50525f054a861a23005d86fad48cf36f0470e09952be3a6f249109b77f2f7b2",
+    "evidence/real10/models/pf3_s1219.pt": "96f819fb1e8458dabf2dcc57ac686f770b58c5a0fb205d126752c0f6d3f6ac13"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/pf3_s1215.pt",
+     "evidence/real10/models/pf3_s1216.pt",
+     "evidence/real10/models/pf3_s1217.pt",
+     "evidence/real10/models/pf3_s1218.pt",
+     "evidence/real10/models/pf3_s1219.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 0.5001496926347274,
+     "startup_lowest": false,
+     "up_hold": 0,
+     "terminal_rel": 0.3171536360741067,
+     "clean_z": 5.436121934880396,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.801193058545635,
+     "fast_free": 1.5,
+     "fast_terminal_rel": 0.13214431505947277,
+     "recover_buf": 3.463720994625387,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 4.137505448909699,
+     "q_log_w": 1.4729342595097525,
+     "hold_bonus": 0.7809667219967761,
+     "hold_rel": 0.2704822183019652,
+     "max_step": 1
+    },
+    "kind": "v4",
+    "sizes": "nominal",
+    "first_decision": {
+     "rule": "mpc",
+     "horizon": 5,
+     "mu": 16.0
+    }
+   }
+  },
+  {
+   "forecaster_set": "pf3_4",
+   "checkpoints": {
+    "evidence/real10/models/pf3_s1220.pt": "c5e80ccd1c816dde2f77e77a461522a816c73d910322a1816e0d08465fc13b47",
+    "evidence/real10/models/pf3_s1221.pt": "dfa59135834a9fa798d75ec8199206628ebe1febf17b8d013dac0f6b00359fe6",
+    "evidence/real10/models/pf3_s1222.pt": "c6f68088dc24c6feca3ebd269bba814e02e0175d3e9435e13b11dac24b3b6d28",
+    "evidence/real10/models/pf3_s1223.pt": "776748ca6124af2927638130d944eb2ffede8a0d89d86322337f9521f63207c8",
+    "evidence/real10/models/pf3_s1224.pt": "8d1257eeab16467700ebf112af10f33fb246c11d64feb71c584117247fda0ea2"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/pf3_s1220.pt",
+     "evidence/real10/models/pf3_s1221.pt",
+     "evidence/real10/models/pf3_s1222.pt",
+     "evidence/real10/models/pf3_s1223.pt",
+     "evidence/real10/models/pf3_s1224.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 0.5001496926347274,
+     "startup_lowest": false,
+     "up_hold": 0,
+     "terminal_rel": 0.3171536360741067,
+     "clean_z": 5.436121934880396,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.801193058545635,
+     "fast_free": 1.5,
+     "fast_terminal_rel": 0.13214431505947277,
+     "recover_buf": 3.463720994625387,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 4.137505448909699,
+     "q_log_w": 1.4729342595097525,
+     "hold_bonus": 0.7809667219967761,
+     "hold_rel": 0.2704822183019652,
+     "max_step": 1
+    },
+    "kind": "v4",
+    "sizes": "nominal",
+    "first_decision": {
+     "rule": "mpc",
+     "horizon": 5,
+     "mu": 16.0
+    }
+   }
+  }
+ ],
+ "baseline_params": {
+  "bba0": {
+   "reservoir_s": 8.0
+  },
+  "bola": {
+   "buffer_target_s": 6.0
+  },
+  "dashjs_dynamic": {
+   "bola_target_s": 8.0
+  },
+  "dashjs_throughput": {
+   "safety": 0.9,
+   "window": 3
+  },
+  "festive": {
+   "p": 0.7
+  },
+  "hlsjs": {
+   "factor": 0.8,
+   "up_factor": 0.7
+  },
+  "mpc": {
+   "horizon": 8
+  },
+  "robustmpc": {
+   "horizon": 3
+  }
+ },
+ "commit": "FILL_AT_COMMIT"
+}
