@@ -63,7 +63,7 @@ def _gen(args):
     lad = cfg.ladder
     nominal = [r * lad.segment_duration_s for r in lad.bitrates_kbps]
     from abr.data.traces import Trace, TraceSample
-    z = np.load(puffer.CACHE / "windows_train.npz")
+    z = np.load(puffer.CACHE / "windows_train_first2000.npz")
     wins = {k: Trace(name=str(z["names"][k]), seed=0, samples=tuple(
         TraceSample(bandwidth_kbps=float(c), rtt_ms=float(r), queue_delay_ms=0.0, jitter_ms=0.0, packet_loss=0.0,
                     cross_traffic=0.0) for c, r in zip(z["cap"][k], z["rtt"][k]))) for k in idx}
