@@ -49,6 +49,14 @@ cuts rebuffering by about 2.7 s per session, enough for a significant pooled QoE
 scenarios that never reached significance on dev (L3, L4) do win on test. The ML is not shown to beat the
 best baseline under the registered criteria.
 
+Audit note (2026-10-15). A later read-only audit of the learned-policy pipeline (LEDGER, PREREG3 audit note)
+found that this repository's ML controllers, c9 included, planned with each segment's real (VBR) size from
+the encode manifest, while the baselines used nominal bitrates (MPC plans download times as bitrate times
+segment length); the simulator charges real sizes. A real player can read segment sizes from a manifest,
+but here only the ML used them, so part of c9's pooled QoE and rebuffering gains may come from that
+information rather than from forecasting. The PREREG2 primary endpoint failed either way. Under PREREG3,
+candidates from P12 on use a parity feature set that carries no such information.
+
 ## Before the override (report of 2026-10-12, kept as written)
 
 ## Frozen design

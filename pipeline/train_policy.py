@@ -11,8 +11,12 @@ run.json:
    "hidden": 32,
    "collect": {"offset": 8400, "windows": 1000},                   # TRAIN hash positions for imitation data
    "bc": {"epochs": 30, "lr": 0.003},
-   "es": {"offset": 8000, "windows": 200, "generations": 60, "pairs": 8, "sigma": 0.02, "lr": 0.02},
-   "seeds": 5}
+   "es": {"offset": 8000, "windows": 200, "generations": 60, "pairs": 8, "sigma": 0.02, "lr": 0.02,
+          "aggregate": "mean", "tau": 0.5},                        # tune_controller.aggregate of the capped t
+   "init_from": "pipeline/dev_runs/p3/policy/nn4/seed{k}",        # optional: start ES at that run's best theta
+   "features": "parity",                                          # mlp_policy feature set ("full" when absent)
+   "first_decision": "mpc",                                       # optional: delegate the pre-measurement decision
+   "seeds": 5}                                                    #   to the tuned MPC baseline's planner
 
 Stages (each checkpointed under pipeline/dev_runs/p3/policy/<tag>/seed<k>/, so a rerun resumes; the live ES
 state es_state.json stays local, and a periodic snapshot es_checkpoint.json is what gets committed):
@@ -59,18 +63,28 @@ def _predictor() -> Any:
     return _W["pred"]
 
 
+def _policy(theta: np.ndarray, shape: list[int], mean: Any, scale: Any) -> Any:
+    """The deployed policy for these weights: built by mlp_policy.from_spec from the same spec fields the
+    candidate file will carry, so training, scoring and deployment construct it identically."""
+    from abr.config import Config
+    from abr.policy.mlp_policy import from_spec
+    spec = {"shape": shape, "theta": theta, "mean": mean, "scale": scale, "features": _W.get("features", "full"),
+            "first_decision": _W.get("first_decision")}
+    return from_spec("ml", spec, _predictor(), Config().ladder)
+
+
 def _collect_one(i: int) -> tuple[np.ndarray, np.ndarray]:
-    """Teacher on window i; returns (features, teacher rungs) of every decision with a measurement."""
+    """Teacher on window i; returns (features, teacher rungs) of every decision the network would make."""
     import scripts_real10_v4 as V4
     from abr.config import Config
     from abr.eval.simulator import SimConfig, simulate
-    from abr.policy.mlp_policy import MLPShape, NeuralABRPolicy, feature_dim
+    from abr.policy.mlp_policy import MLPShape, feature_dim
     cfg = Config()
     teacher = (baseline_roster(_W["baseline_params"])[_W["teacher_baseline"]] if _W.get("teacher_baseline")
                else V4.policy("teacher", _W["teacher_spec"]))
-    d = feature_dim(cfg.ladder.n_rungs)
-    probe = NeuralABRPolicy("probe", np.zeros(MLPShape((d, cfg.ladder.n_rungs)).n_params),
-                            MLPShape((d, cfg.ladder.n_rungs)), _predictor(), cfg.ladder)
+    d = feature_dim(cfg.ladder.n_rungs, _W.get("features", "full"))
+    shape = [d, cfg.ladder.n_rungs]
+    probe = _policy(np.zeros(MLPShape(tuple(shape)).n_params), shape, None, None)
     xs, ys = [], []
 
     class _Tap:
@@ -81,9 +95,7 @@ def _collect_one(i: int) -> tuple[np.ndarray, np.ndarray]:
             probe.reset()
 
         def decide(self, state: Any) -> int:
-            probe._rtts.append(state.rtt_ms)
-            x = probe.features(state)
-            probe._seg += 1
+            x = probe.observe(state)               # the deployed policy's own per-decision stepping
             r = teacher.decide(state)
             if x is not None:
                 xs.append(x)
@@ -98,14 +110,12 @@ def _eval_one(job: tuple[int, np.ndarray | None]) -> dict[str, float]:
     """Metrics of window i under policy weights theta (None: the best baseline)."""
     from abr.config import Config
     from abr.eval.simulator import SimConfig, simulate
-    from abr.policy.mlp_policy import MLPShape, NeuralABRPolicy
     i, theta = job
     cfg = Config()
     if theta is None:
         pol = baseline_roster(_W["baseline_params"])[BEST_BASELINE]
     else:
-        pol = NeuralABRPolicy("ml", theta, MLPShape(tuple(_W["shape"])), _predictor(), cfg.ladder,
-                              np.asarray(_W["mean"]), np.asarray(_W["scale"]))
+        pol = _policy(theta, _W["shape"], _W["mean"], _W["scale"])
     return metrics14(simulate(pol, _W["wins"][i], cfg.ladder, SimConfig(policy=cfg.policy)))
 
 
@@ -200,13 +210,38 @@ class ES:
 
 
 def load_es_state(out: Path) -> dict[str, Any] | None:
-    """The newest ES state of a seed directory: the live es_state.json, else the committed snapshot
-    es_checkpoint.json (what a fresh clone has), else None."""
+    """The newest readable ES state of a seed directory: the live es_state.json, else the committed snapshot
+    es_checkpoint.json (what a fresh clone has), else None. An unreadable file is skipped with a warning."""
     for name in ("es_state.json", "es_checkpoint.json"):
         f = out / name
         if f.exists():
-            return json.loads(f.read_text())
+            try:
+                return json.loads(f.read_text())
+            except ValueError:
+                print(f"[policy] warning: {f} is unreadable, trying the next state file", flush=True)
     return None
+
+
+def write_atomic(path: Path, text: str) -> None:
+    """Write via a temporary file and an atomic rename, so a reader never sees a partial file."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def init_from(src: Path, shape: tuple[int, ...]) -> dict[str, Any]:
+    """A start for ES from another run's seed directory: its feature normalisation (bc.json) and the best
+    ES centre of its history (or its imitation weights when it has no ES state)."""
+    from abr.policy.mlp_policy import MLPShape
+    bc = json.loads((src / "bc.json").read_text())
+    st = load_es_state(src)
+    if st is not None and st["es"]["history"]:
+        best = max(st["es"]["history"], key=lambda h: h["centre"])
+        bc = {**bc, "theta": best["theta"], "init": {"from": str(src.relative_to(PIPE.parent)),
+                                                     "generation": best["generation"], "centre": best["centre"]}}
+    if len(bc["theta"]) != MLPShape(shape).n_params:
+        raise SystemExit(f"{src}: network size differs from shape {shape}")
+    return bc
 
 
 def stage_es(ctx: dict[str, Any], wins: list[Any], bc: dict[str, Any], conf: dict[str, Any], seed: int, out: Path,
@@ -230,16 +265,17 @@ def stage_es(ctx: dict[str, Any], wins: list[Any], bc: dict[str, Any], conf: dic
         if base_rows is None:
             base_rows = run(pool, [None])[0]
         gens, pairs = int(conf.get("generations", 60)), int(conf.get("pairs", 8))
+        agg, tau = conf.get("aggregate", "mean"), float(conf.get("tau", 0.5))
         while len(es.history) < gens:
             eps = es.ask(pairs)
             thetas = [es.theta.copy()] + [es.theta + es.sigma * e for e in eps] + [es.theta - es.sigma * e for e in eps]
             rows = run(pool, thetas)
-            score = [objective(r, base_rows)[0] for r in rows]
+            score = [objective(r, base_rows, agg, tau)[0] for r in rows]
             centre, fp, fm = score[0], np.array(score[1:1 + pairs]), np.array(score[1 + pairs:])
             es.history.append({"generation": len(es.history), "centre": centre, "best_perturbed": float(max(score[1:])),
                                "theta": es.theta.tolist()})
             es.tell(eps, fp, fm)
-            f.write_text(json.dumps({"es": es.state(), "baseline_rows": base_rows}))
+            write_atomic(f, json.dumps({"es": es.state(), "baseline_rows": base_rows}))
             print(f"[policy] es generation {len(es.history)}/{gens}: centre {centre:+.3f} best perturbed "
                   f"{max(score[1:]):+.3f}", flush=True)
     best = max(es.history, key=lambda h: h["centre"])
@@ -254,13 +290,19 @@ def main() -> None:
     from abr.config import Config
     from abr.policy.mlp_policy import MLPShape, feature_dim
     from puffer_train import load_sample
+    from common import MU
     lad = Config().ladder
-    shape = (feature_dim(lad.n_rungs), int(conf.get("hidden", 32)), lad.n_rungs)
+    fset = conf.get("features", "full")
+    shape = (feature_dim(lad.n_rungs, fset), int(conf.get("hidden", 32)), lad.n_rungs)
     fc = load_json(PIPE.parent / conf["forecaster_candidate"])
     tb = conf.get("teacher_baseline")                     # e.g. "mpc": imitate a tuned baseline instead
     teacher = None if tb else load_json(PIPE.parent / conf["teacher_candidate"])
     teacher_name = f"tuned {tb}" if tb else teacher["name"]
     params = load_json(PIPE / "dev_runs" / "p3" / "tune" / "baseline_params.json")["baseline_params"]
+    if conf.get("first_decision") not in (None, "mpc"):
+        raise SystemExit(f"unknown first_decision {conf['first_decision']!r}")
+    first = ({"rule": "mpc", "horizon": int(params["mpc"]["horizon"]), "mu": MU}
+             if conf.get("first_decision") == "mpc" else None)
     cc, ec = conf["collect"], conf["es"]
     need = max(cc["offset"] + cc["windows"], ec["offset"] + ec["windows"])
     sample = load_sample(need)
@@ -271,22 +313,31 @@ def main() -> None:
         out.mkdir(parents=True, exist_ok=True)
         net = fc["seeds"][k]["spec"]["net"]
         ctx = {"net": net, "teacher_spec": None if tb else teacher["seeds"][k]["spec"], "teacher_baseline": tb,
-               "baseline_params": params, "shape": list(shape)}
-        x, y = stage_collect(ctx, w_bc, out, workers)
-        bc = stage_bc(x, y, shape, conf.get("bc", {}), 1000 + k, out)
+               "baseline_params": params, "shape": list(shape), "features": fset, "first_decision": first}
+        if conf.get("init_from"):                         # continue from another run's best network
+            bc = init_from(PIPE.parent / conf["init_from"].format(k=k), shape)
+        else:
+            x, y = stage_collect(ctx, w_bc, out, workers)
+            bc = stage_bc(x, y, shape, conf.get("bc", {}), 1000 + k, out)
         res = stage_es(ctx, w_es, bc, ec, 2000 + k, out, workers)
         (out / "result.json").write_text(json.dumps({"score": res["score"], "generation": res["generation"],
-                                                     "bc_val_accuracy": bc["val_accuracy"]}, indent=1))
+                                                     "bc_val_accuracy": bc["val_accuracy"], "init": bc.get("init")},
+                                                    indent=1))
         print(f"[policy] seed {k}: best ES centre score {res['score']:+.3f} (generation {res['generation'] + 1})",
               flush=True)
         seeds.append({"forecaster_set": fc["seeds"][k]["forecaster_set"], "checkpoints": fc["seeds"][k]["checkpoints"],
                       "spec": {"kind": "mlp", "net": net, "use_rtt": False, "shape": list(shape),
-                               "theta": res["theta"], "mean": bc["mean"], "scale": bc["scale"]}})
+                               "theta": res["theta"], "mean": bc["mean"], "scale": bc["scale"],
+                               "features": fset, "first_decision": first}})
     cand = {"name": conf["name"],
             "description": (f"Learned policy network (abr.policy.mlp_policy, MLP {shape}) with forecaster ensembles of "
                             f"{fc['name']}: imitation of {teacher_name} on Puffer TRAIN positions {cc['offset']} to "
                             f"{cc['offset'] + cc['windows'] - 1}, then evolution strategies on the PREREG3 goal objective "
-                            f"vs tuned {BEST_BASELINE} on TRAIN positions {ec['offset']} to {ec['offset'] + ec['windows'] - 1}. "
+                            f"vs tuned {BEST_BASELINE} on TRAIN positions {ec['offset']} to {ec['offset'] + ec['windows'] - 1} "
+                            f"(aggregate {ec.get('aggregate', 'mean')}"
+                            f"{', ES started from ' + conf['init_from'] if conf.get('init_from') else ''}), "
+                            f"feature set {fset}"
+                            f"{', first decision by the MPC planner' if first else ''}. "
                             f"One network per seed. Run config: pipeline/cycles/{conf['tag']}.json."),
             "seeds": seeds, "baseline_params": fc["baseline_params"], "commit": "FILL_AT_COMMIT"}
     path = PIPE / "candidates" / f"{conf['name']}.json"

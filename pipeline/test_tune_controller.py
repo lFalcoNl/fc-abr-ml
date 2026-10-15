@@ -63,3 +63,16 @@ def test_objective_penalizes_only_a_clearly_worse_startup() -> None:
     ml_bad, _ = _rows(1.0, startup_shift=1.0)
     bad, t = objective(ml_bad, base)
     assert t["startup_s"] < -2.0 and bad < ok
+
+
+def test_softmin_lies_between_min_and_mean_and_favours_balanced_wins() -> None:
+    from tune_controller import aggregate
+    t = [3.0] * 12 + [-2.0]
+    sm = aggregate(t, "softmin", 0.5)
+    assert min(t) <= sm <= float(np.mean(t)) and sm < 0.0
+    assert np.isclose(aggregate([1.5] * 13, "softmin", 0.5), 1.5)
+    assert abs(aggregate(t, "softmin", 0.01) - min(t)) < 0.05
+    balanced = [1.0] * 13                        # every metric a modest win
+    assert aggregate(balanced, "softmin") > aggregate(t, "softmin")
+    assert aggregate(balanced, "mean") < aggregate(t, "mean")
+    assert np.isclose(aggregate([5.0] * 13, "softmin"), T_CAP)
