@@ -12,7 +12,9 @@ run.json:
    "collect": {"offset": 8400, "windows": 1000},                   # TRAIN hash positions for imitation data
    "bc": {"epochs": 30, "lr": 0.003},
    "es": {"offset": 8000, "windows": 200, "generations": 60, "pairs": 8, "sigma": 0.02, "lr": 0.02,
-          "aggregate": "mean", "tau": 0.5},                        # tune_controller.aggregate of the capped t
+          "aggregate": "mean", "tau": 0.5,                         # tune_controller.aggregate of the capped t
+          "batch": 0, "val_offset": 0, "val_windows": 0, "val_every": 5},  # minibatch ES with a held-out
+                                                                    #   validation set (see stage_es)
    "init_from": "pipeline/dev_runs/p3/policy/nn4/seed{k}",        # optional: start ES at that run's best theta
    "features": "parity",                                          # mlp_policy feature set ("full" when absent)
    "first_decision": "mpc",                                       # optional: delegate the pre-measurement decision
@@ -245,7 +247,15 @@ def init_from(src: Path, shape: tuple[int, ...]) -> dict[str, Any]:
 
 
 def stage_es(ctx: dict[str, Any], wins: list[Any], bc: dict[str, Any], conf: dict[str, Any], seed: int, out: Path,
-             workers: int) -> dict[str, Any]:
+             workers: int, val: list[Any] | None = None) -> dict[str, Any]:
+    """Evolution strategies on the goal objective vs the best baseline.
+
+    Fixed mode (conf "batch" absent or 0): every generation scores on all of `wins`, and the result is the
+    generation with the best centre score. Minibatch mode (conf "batch" > 0): `wins` is a pool, each generation
+    draws a fresh batch from it (one seeded draw per generation, the same windows for every perturbation), and
+    every "val_every" generations the centre is scored on the held-out `val` windows; the result is the
+    generation with the best validation score, so the choice is not fitted to the windows ES trained on.
+    """
     f = out / "es_state.json"
     es = ES(np.asarray(bc["theta"]), float(conf.get("sigma", 0.02)), float(conf.get("lr", 0.02)), seed)
     base_rows = None
@@ -254,32 +264,44 @@ def stage_es(ctx: dict[str, Any], wins: list[Any], bc: dict[str, Any], conf: dic
         es.load(st["es"])
         base_rows = st["baseline_rows"]
     ctx = {**ctx, "mean": bc["mean"], "scale": bc["scale"]}
-    n = len(wins)
+    val = val or []
+    allw = list(wins) + list(val)
+    n_pool = len(wins)
+    vidx = list(range(n_pool, len(allw)))
+    batch = int(conf.get("batch", 0))
+    val_every = int(conf.get("val_every", 5))
 
-    def run(pool: Any, thetas: list[np.ndarray | None]) -> list[list[dict]]:
-        jobs = [(i, th) for th in thetas for i in range(n)]
+    def run(pool: Any, thetas: list[np.ndarray | None], idx: list[int]) -> list[list[dict]]:
+        jobs = [(i, th) for th in thetas for i in idx]
         res = list(pool.map(_eval_one, jobs, chunksize=4))
-        return [res[k * n:(k + 1) * n] for k in range(len(thetas))]
+        return [res[k * len(idx):(k + 1) * len(idx)] for k in range(len(thetas))]
 
-    with ProcessPoolExecutor(workers, initializer=_init, initargs=(ctx, wins)) as pool:
+    with ProcessPoolExecutor(workers, initializer=_init, initargs=(ctx, allw)) as pool:
         if base_rows is None:
-            base_rows = run(pool, [None])[0]
+            base_rows = run(pool, [None], list(range(len(allw))))[0]
         gens, pairs = int(conf.get("generations", 60)), int(conf.get("pairs", 8))
         agg, tau = conf.get("aggregate", "mean"), float(conf.get("tau", 0.5))
         while len(es.history) < gens:
+            g = len(es.history)
+            idx = (sorted(np.random.default_rng([seed, g]).choice(n_pool, size=batch, replace=False).tolist())
+                   if 0 < batch < n_pool else list(range(n_pool)))
             eps = es.ask(pairs)
             thetas = [es.theta.copy()] + [es.theta + es.sigma * e for e in eps] + [es.theta - es.sigma * e for e in eps]
-            rows = run(pool, thetas)
-            score = [objective(r, base_rows, agg, tau)[0] for r in rows]
+            rows = run(pool, thetas, idx)
+            base = [base_rows[i] for i in idx]
+            score = [objective(r, base, agg, tau)[0] for r in rows]
             centre, fp, fm = score[0], np.array(score[1:1 + pairs]), np.array(score[1 + pairs:])
-            es.history.append({"generation": len(es.history), "centre": centre, "best_perturbed": float(max(score[1:])),
-                               "theta": es.theta.tolist()})
+            h = {"generation": g, "centre": centre, "best_perturbed": float(max(score[1:])), "theta": es.theta.tolist()}
+            if vidx and (g % val_every == val_every - 1 or g == gens - 1):
+                h["val"] = objective(run(pool, [es.theta.copy()], vidx)[0], [base_rows[i] for i in vidx], agg, tau)[0]
+            es.history.append(h)
             es.tell(eps, fp, fm)
             write_atomic(f, json.dumps({"es": es.state(), "baseline_rows": base_rows}))
-            print(f"[policy] es generation {len(es.history)}/{gens}: centre {centre:+.3f} best perturbed "
-                  f"{max(score[1:]):+.3f}", flush=True)
-    best = max(es.history, key=lambda h: h["centre"])
-    return {"theta": best["theta"], "score": best["centre"], "generation": best["generation"]}
+            print(f"[policy] es generation {g + 1}/{gens}: centre {centre:+.3f} best perturbed "
+                  f"{max(score[1:]):+.3f}" + (f" validation {h['val']:+.3f}" if "val" in h else ""), flush=True)
+    key = "val" if any("val" in h for h in es.history) else "centre"
+    best = max((h for h in es.history if key in h), key=lambda h: h[key])
+    return {"theta": best["theta"], "score": best[key], "generation": best["generation"], "selected_by": key}
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -304,7 +326,8 @@ def main() -> None:
     first = ({"rule": "mpc", "horizon": int(params["mpc"]["horizon"]), "mu": MU}
              if conf.get("first_decision") == "mpc" else None)
     cc, ec = conf["collect"], conf["es"]
-    need = max(cc["offset"] + cc["windows"], ec["offset"] + ec["windows"])
+    vo, vn = int(ec.get("val_offset", 0)), int(ec.get("val_windows", 0))
+    need = max(cc["offset"] + cc["windows"], ec["offset"] + ec["windows"], vo + vn)
     sample = load_sample(need)
     w_bc, w_es = sample[cc["offset"]:cc["offset"] + cc["windows"]], sample[ec["offset"]:ec["offset"] + ec["windows"]]
     seeds = []
@@ -319,11 +342,12 @@ def main() -> None:
         else:
             x, y = stage_collect(ctx, w_bc, out, workers)
             bc = stage_bc(x, y, shape, conf.get("bc", {}), 1000 + k, out)
-        res = stage_es(ctx, w_es, bc, ec, 2000 + k, out, workers)
+        res = stage_es(ctx, w_es, bc, ec, 2000 + k, out, workers, sample[vo:vo + vn] if vn else None)
         (out / "result.json").write_text(json.dumps({"score": res["score"], "generation": res["generation"],
-                                                     "bc_val_accuracy": bc["val_accuracy"], "init": bc.get("init")},
+                                                     "bc_val_accuracy": bc["val_accuracy"], "init": bc.get("init"),
+                                                     "selected_by": res["selected_by"]},
                                                     indent=1))
-        print(f"[policy] seed {k}: best ES centre score {res['score']:+.3f} (generation {res['generation'] + 1})",
+        print(f"[policy] seed {k}: best ES {res['selected_by']} score {res['score']:+.3f} (generation {res['generation'] + 1})",
               flush=True)
         seeds.append({"forecaster_set": fc["seeds"][k]["forecaster_set"], "checkpoints": fc["seeds"][k]["checkpoints"],
                       "spec": {"kind": "mlp", "net": net, "use_rtt": False, "shape": list(shape),
