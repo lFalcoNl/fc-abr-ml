@@ -82,3 +82,55 @@ def test_runs_a_full_session_in_the_simulator() -> None:
     tr = [t for _, t in list(hard_suite(DEV_SEEDS[:1]))[:1]][0]
     s = simulate(pol, tr, c.ladder, SimConfig(policy=c.policy))
     assert len(s.rungs) > 0 and all(0 <= r < c.ladder.n_rungs for r in s.rungs)
+
+
+def _parity_policy(theta=None, first_rule=None):  # type: ignore[no-untyped-def]
+    lad = Config().ladder
+    shape = MLPShape((feature_dim(lad.n_rungs, "parity"), 16, lad.n_rungs))
+    th = shape.init(np.random.default_rng(0)) if theta is None else theta
+    return NeuralABRPolicy("p", th, shape, _Flat(), lad, feature_set="parity", first_rule=first_rule), shape
+
+
+def test_parity_features_carry_no_segment_size_or_position() -> None:
+    lad = Config().ladder
+    assert feature_dim(lad.n_rungs, "parity") == feature_dim(lad.n_rungs) - lad.n_rungs - 1
+    pol, _ = _parity_policy()
+    x0 = pol.observe(_state())
+    for _ in range(20):                      # same state later in the session: identical input
+        x = pol.observe(_state())
+    assert x0 is not None and x is not None and np.array_equal(x0, x)
+    assert x.shape == (feature_dim(lad.n_rungs, "parity"),)
+
+
+def test_first_decision_is_delegated_until_a_download_is_measured() -> None:
+    lad = Config().ladder
+    shape = MLPShape((feature_dim(lad.n_rungs, "parity"), 16, lad.n_rungs))
+    theta = np.zeros(shape.n_params)
+    theta[-lad.n_rungs + 5] = 1.0            # the network alone would pick rung 5
+    calls = []
+    pol, _ = _parity_policy(theta, first_rule=lambda s: calls.append(s) or 2)
+    first = State(buffer_s=0.0, last_rung=0, throughput_kbps=8000.0, throughput_history_kbps=(), rtt_ms=45.0,
+                  lcb_kbps=0.0, playing=False)
+    assert pol.delegates(first) and pol.decide(first) == 2 and len(calls) == 1
+    assert not pol.delegates(_state()) and pol.decide(_state()) == 5 and len(calls) == 1
+
+
+def test_mpc_first_rule_matches_a_fresh_robust_mpc() -> None:
+    from abr.policy.classics import RobustMPCPolicy
+    from abr.policy.mlp_policy import mpc_first_rule
+    lad = Config().ladder
+    rule = mpc_first_rule(lad, 5, 16.0)
+    for c0 in (300.0, 3000.0, 30000.0, 90000.0):
+        st = State(buffer_s=0.0, last_rung=0, throughput_kbps=c0, throughput_history_kbps=(), rtt_ms=45.0,
+                   lcb_kbps=0.0, playing=False)
+        assert rule(st) == RobustMPCPolicy(lad, horizon=5, mu=16.0).decide(st)
+
+
+def test_spec_round_trip_builds_the_parity_policy() -> None:
+    from abr.policy.mlp_policy import from_spec
+    lad = Config().ladder
+    shape = MLPShape((feature_dim(lad.n_rungs, "parity"), 16, lad.n_rungs))
+    spec = {"shape": list(shape.sizes), "theta": list(np.zeros(shape.n_params)), "features": "parity",
+            "first_decision": {"rule": "mpc", "horizon": 5, "mu": 16.0}}
+    pol = from_spec("x", spec, _Flat(), lad)
+    assert pol.feature_set == "parity" and pol.first_rule is not None

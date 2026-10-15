@@ -6,17 +6,25 @@ evolution-strategies trainer in pipeline/train_policy.py relies on). The forward
 the forecaster (a training.capacity.QuantileCapacityNet ensemble behind a CapacityPredictor) is the
 only torch call per decision.
 
-Features (all causal; FEATURE_DIM values):
+Features (feature_dim values), feature set "parity":
 * log reference level (Mb/s) and the forecast's absolute log capacity at quantiles QS for horizons HS,
 * buffer level and the playing flag,
-* the last rung, one-hot,
-* each rung's next-segment size as a download time at the reference level (log seconds),
-* session progress.
+* the last rung, one-hot.
+Feature set "full" (the first networks, P9 to P11) adds each rung's REAL next-segment size as a download time
+at the reference level and the session progress. An audit found both to be information the MPC baseline does
+not use (it plans with nominal sizes and a horizon that never shrinks at the video end), so "parity" drops them:
+the network then sees nothing about the video or the session position that the baseline does not.
+
+First decision. Before any download has been measured, the simulator gives every controller the same initial
+bandwidth hint (state.throughput_kbps, the trace sample at t = 0, a simulator convention no real player has).
+With a first_rule (spec "first_decision") that decision is delegated to the baseline's own planner, so the
+hint leads both controllers to the same first rung and the network gains nothing from it.
 """
 
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -25,6 +33,7 @@ from numpy.typing import NDArray
 
 from abr.config import LadderConfig
 from abr.policy.base import State
+from abr.policy.classics import RobustMPCPolicy
 from abr.policy.lookahead import causal_features
 from abr.policy.riskctl import CUM_GRID_S, TAUS, CapacityPredictor
 
@@ -34,8 +43,14 @@ _QI = [int(np.argmin(np.abs(TAUS - q))) for q in QS]
 _HI = [int(np.argmin(np.abs(CUM_GRID_S - h))) for h in HS]
 
 
-def feature_dim(n_rungs: int) -> int:
-    return 1 + len(QS) * len(HS) + 2 + n_rungs + n_rungs + 1
+FEATURE_SETS = ("full", "parity")
+
+
+def feature_dim(n_rungs: int, feature_set: str = "full") -> int:
+    if feature_set not in FEATURE_SETS:
+        raise ValueError(f"unknown feature set {feature_set!r}")
+    base = 1 + len(QS) * len(HS) + 2 + n_rungs
+    return base + n_rungs + 1 if feature_set == "full" else base
 
 
 @dataclass(frozen=True)
@@ -79,12 +94,33 @@ def forward(layers: list[tuple[NDArray[Any], NDArray[Any]]], x: NDArray[Any]) ->
     return h
 
 
+FirstRule = Callable[[State], int]
+
+
+def mpc_first_rule(ladder: LadderConfig, horizon: int, mu: float) -> FirstRule:
+    """The MPC baseline's decision before any measurement: a fresh RobustMPC planner on the initial estimate.
+
+    With no measured goodput the robust discount is empty, so this is exactly the plain-MPC baseline's choice
+    (both plan on the one-sample harmonic mean of state.throughput_kbps)."""
+    mpc = RobustMPCPolicy(ladder, horizon=horizon, mu=mu)
+
+    def rule(state: State) -> int:
+        mpc.reset()
+        return mpc.decide(state)
+    return rule
+
+
 class NeuralABRPolicy:
     """Argmax over the network's rung scores; rung 0 only when no throughput estimate exists at all."""
 
     def __init__(self, name: str, theta: NDArray[Any], shape: MLPShape, predictor: CapacityPredictor,
-                 ladder: LadderConfig, mean: NDArray[Any] | None = None, scale: NDArray[Any] | None = None) -> None:
+                 ladder: LadderConfig, mean: NDArray[Any] | None = None, scale: NDArray[Any] | None = None,
+                 feature_set: str = "full", first_rule: FirstRule | None = None) -> None:
+        if shape.sizes[0] != feature_dim(ladder.n_rungs, feature_set):
+            raise ValueError(f"input size {shape.sizes[0]} does not match feature set {feature_set!r}")
         self._name = name
+        self.feature_set = feature_set
+        self.first_rule = first_rule
         self.shape = shape
         self.layers = shape.unflatten(np.asarray(theta, dtype=np.float64))
         self.pred = predictor
@@ -121,24 +157,45 @@ class NeuralABRPolicy:
         fc = [llvl + float(table[qi, hi]) for qi in _QI for hi in _HI]
         onehot = np.zeros(self.lad.n_rungs)
         onehot[state.last_rung] = 1.0
-        col = self._seg % self._sizes.shape[1]
-        dl = np.log(np.maximum(self._sizes[:, col], 1.0) / lvl)      # log seconds to fetch each rung at the level
-        prog = min(self._seg / 60.0, 1.0)
-        return np.concatenate([[llvl], fc, [state.buffer_s / 20.0, 1.0 if state.playing else 0.0],
-                               onehot, dl, [prog]])
+        x = [[llvl], fc, [state.buffer_s / 20.0, 1.0 if state.playing else 0.0], onehot]
+        if self.feature_set == "full":
+            col = self._seg % self._sizes.shape[1]
+            dl = np.log(np.maximum(self._sizes[:, col], 1.0) / lvl)  # log seconds to fetch each rung at the level
+            x += [dl, [min(self._seg / 60.0, 1.0)]]
+        return np.concatenate(x)
+
+    def delegates(self, state: State) -> bool:
+        """True when this decision goes to the first rule (one is set and nothing has been measured yet)."""
+        return self.first_rule is not None and not any(x > 0 for x in state.throughput_history_kbps)
+
+    def observe(self, state: State) -> NDArray[Any] | None:
+        """Advance the per-session state by one decision and return the network's input for it
+        (None when the network does not decide: delegated, or no estimate at all). decide() and the
+        imitation-data collector both step through here, so their features are the same by construction."""
+        self._rtts.append(state.rtt_ms)
+        x = None if self.delegates(state) else self.features(state)
+        self._seg += 1
+        return x
 
     def decide(self, state: State) -> int:
-        self._rtts.append(state.rtt_ms)
-        x = self.features(state)
-        self._seg += 1
+        x = self.observe(state)
         if x is None:
-            return 0
+            return self.first_rule(state) if self.delegates(state) else 0
         scores = forward(self.layers, (x - self.mean) / self.scale)
         return int(np.argmax(scores))
 
 
 def from_spec(name: str, spec: dict[str, Any], predictor: CapacityPredictor, ladder: LadderConfig) -> NeuralABRPolicy:
-    """Policy from a candidate spec {"kind": "neural", "shape": [...], "theta": [...], "mean", "scale", "net"}."""
+    """Policy from a candidate spec {"kind": "mlp", "shape": [...], "theta": [...], "mean", "scale", "net",
+    optional "features" ("full" when absent) and "first_decision" {"rule": "mpc", "horizon", "mu"}}."""
     shape = MLPShape(tuple(int(s) for s in spec["shape"]))
+    fd = spec.get("first_decision")
+    rule = None
+    if fd is not None:
+        if fd.get("rule") != "mpc":
+            raise ValueError(f"unknown first-decision rule {fd!r}")
+        rule = mpc_first_rule(ladder, int(fd["horizon"]), float(fd["mu"]))
+    mean, scale = spec.get("mean"), spec.get("scale")
     return NeuralABRPolicy(name, np.asarray(spec["theta"]), shape, predictor, ladder,
-                           np.asarray(spec["mean"]), np.asarray(spec["scale"]))
+                           None if mean is None else np.asarray(mean), None if scale is None else np.asarray(scale),
+                           spec.get("features", "full"), rule)

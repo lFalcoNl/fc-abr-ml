@@ -66,12 +66,33 @@ SPACE: tuple[Param, ...] = (
 
 # ----------------------------------------------------------------------------------------------- objective
 
-def objective(ml: list[dict[str, float]], base: list[dict[str, float]]) -> tuple[float, dict[str, float]]:
+AGGREGATES = ("mean", "softmin")
+
+
+def aggregate(t: list[float], agg: str = "mean", tau: float = 0.5) -> float:
+    """One score from the capped per-metric t-statistics.
+
+    "mean": every metric counts equally. "softmin": the smooth minimum -tau * log(mean(exp(-t / tau))),
+    which lies between min(t) and mean(t) and tends to min(t) as tau -> 0, so the weakest metrics dominate,
+    as in the PREREG3 gate, which needs a win on every metric. Computed stably around the minimum.
+    """
+    x = np.minimum(np.asarray(t, dtype=float), T_CAP)
+    if agg == "mean":
+        return float(x.mean())
+    if agg == "softmin":
+        lo = float(x.min())
+        return lo - tau * math.log(float(np.mean(np.exp(-(x - lo) / tau))))
+    raise ValueError(f"unknown aggregate {agg!r}")
+
+
+def objective(ml: list[dict[str, float]], base: list[dict[str, float]], agg: str = "mean",
+              tau: float = 0.5) -> tuple[float, dict[str, float]]:
     """Score one setting from per-window metrics of the ML and the baseline on the same windows.
 
     For each of the 13 PREREG3 win metrics, the paired t-statistic of the ML's advantage in the metric's
-    better direction, capped at T_CAP; the score is their mean (so the weakest metrics dominate and nothing
-    is gained past significance), minus a penalty when startup is clearly worse. Returns (score, t per metric).
+    better direction, capped at T_CAP (nothing is gained past significance); the score aggregates them
+    (aggregate(): their mean, or a smooth minimum), minus a penalty when startup is clearly worse.
+    Returns (score, t per metric).
     """
     n = len(ml)
     t: dict[str, float] = {}
@@ -80,7 +101,7 @@ def objective(ml: list[dict[str, float]], base: list[dict[str, float]]) -> tuple
         sd = float(d.std(ddof=1)) if n > 1 else 0.0
         t[m] = float(d.mean() / (sd / math.sqrt(n))) if sd > 1e-12 else (0.0 if abs(d.mean()) < 1e-12
                                                                           else math.copysign(10.0, d.mean()))
-    score = float(np.mean([min(t[m], T_CAP) for m in WIN_METRICS]))
+    score = aggregate([t[m] for m in WIN_METRICS], agg, tau)
     score -= max(0.0, STARTUP_T_FLOOR - t["startup_s"])
     return score, t
 
