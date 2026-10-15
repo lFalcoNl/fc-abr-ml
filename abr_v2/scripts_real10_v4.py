@@ -232,7 +232,17 @@ def policy(name: str, spec: dict[str, Any]) -> Any:
     for k in ("recourse_cells", "hold_cells"):
         if k in cfg:
             cfg[k] = tuple(cfg[k])
-    return SessionRiskMPC(V2._predictor(spec), Config().ladder, replace(SessionConfig(), **cfg), name=name)
+    lad = Config().ladder
+    if spec.get("sizes") == "nominal":             # information parity: plan with nominal sizes, as MPC does
+        lad = replace(lad, real_sizes=())
+    pol = SessionRiskMPC(V2._predictor(spec), lad, replace(SessionConfig(), **cfg), name=name)
+    fd = spec.get("first_decision")
+    if fd is not None:                             # the pre-measurement decision by MPC's own planner
+        from abr.policy.mlp_policy import FirstDecisionDelegate, mpc_first_rule
+        if fd.get("rule") != "mpc":
+            raise ValueError(f"unknown first-decision rule {fd!r}")
+        pol = FirstDecisionDelegate(pol, mpc_first_rule(Config().ladder, int(fd["horizon"]), float(fd["mu"])))
+    return pol
 
 
 _V3_POLICY = V3.policy

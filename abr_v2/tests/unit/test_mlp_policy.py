@@ -146,3 +146,23 @@ def test_parity_dl_uses_nominal_sizes_only() -> None:
     assert x0 is not None and x is not None and np.array_equal(x0, x)      # no per-segment size or position
     dl = x[-lad.n_rungs:]
     assert np.allclose(dl, np.log(np.asarray(lad.bitrates_kbps) * lad.segment_duration_s / 3000.0), atol=1e-6)
+
+
+def test_first_decision_delegate_wraps_any_controller() -> None:
+    from abr.policy.mlp_policy import FirstDecisionDelegate
+
+    class _Inner:
+        name = "inner"
+        calls = 0
+
+        def reset(self) -> None:
+            pass
+
+        def decide(self, state):  # type: ignore[no-untyped-def]
+            _Inner.calls += 1
+            return 6
+    d = FirstDecisionDelegate(_Inner(), lambda s: 1)
+    first = State(buffer_s=0.0, last_rung=0, throughput_kbps=8000.0, throughput_history_kbps=(), rtt_ms=45.0,
+                  lcb_kbps=0.0, playing=False)
+    assert d.decide(first) == 1 and _Inner.calls == 0
+    assert d.decide(_state()) == 6 and _Inner.calls == 1 and d.name == "inner"
