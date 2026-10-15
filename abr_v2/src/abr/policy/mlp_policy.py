@@ -14,6 +14,9 @@ Feature set "full" (the first networks, P9 to P11) adds each rung's REAL next-se
 at the reference level and the session progress. An audit found both to be information the MPC baseline does
 not use (it plans with nominal sizes and a horizon that never shrinks at the video end), so "parity" drops them:
 the network then sees nothing about the video or the session position that the baseline does not.
+Feature set "parity_dl" adds each rung's download time at the reference level computed from the NOMINAL
+segment size (bitrate times segment length), exactly what MPC plans with: scale-free inputs that keep the
+network's rung choice consistent on links far slower or faster than most training windows.
 
 First decision. Before any download has been measured, the simulator gives every controller the same initial
 bandwidth hint (state.throughput_kbps, the trace sample at t = 0, a simulator convention no real player has).
@@ -43,14 +46,14 @@ _QI = [int(np.argmin(np.abs(TAUS - q))) for q in QS]
 _HI = [int(np.argmin(np.abs(CUM_GRID_S - h))) for h in HS]
 
 
-FEATURE_SETS = ("full", "parity")
+FEATURE_SETS = ("full", "parity", "parity_dl")
 
 
 def feature_dim(n_rungs: int, feature_set: str = "full") -> int:
     if feature_set not in FEATURE_SETS:
         raise ValueError(f"unknown feature set {feature_set!r}")
     base = 1 + len(QS) * len(HS) + 2 + n_rungs
-    return base + n_rungs + 1 if feature_set == "full" else base
+    return {"full": base + n_rungs + 1, "parity": base, "parity_dl": base + n_rungs}[feature_set]
 
 
 @dataclass(frozen=True)
@@ -131,6 +134,7 @@ class NeuralABRPolicy:
         sizes = [list(r) for r in ladder.real_sizes] if ladder.real_sizes else \
             [[b * ladder.segment_duration_s] for b in ladder.bitrates_kbps]
         self._sizes = np.asarray(sizes, dtype=np.float64)          # (rungs, segments), kbit
+        self._nominal = np.asarray(ladder.bitrates_kbps, dtype=np.float64) * ladder.segment_duration_s
         self.reset()
 
     @property
@@ -162,6 +166,8 @@ class NeuralABRPolicy:
             col = self._seg % self._sizes.shape[1]
             dl = np.log(np.maximum(self._sizes[:, col], 1.0) / lvl)  # log seconds to fetch each rung at the level
             x += [dl, [min(self._seg / 60.0, 1.0)]]
+        elif self.feature_set == "parity_dl":                   # the same at NOMINAL sizes, as MPC plans
+            x += [np.log(self._nominal / lvl)]
         return np.concatenate(x)
 
     def delegates(self, state: State) -> bool:

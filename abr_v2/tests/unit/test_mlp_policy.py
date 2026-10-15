@@ -134,3 +134,15 @@ def test_spec_round_trip_builds_the_parity_policy() -> None:
             "first_decision": {"rule": "mpc", "horizon": 5, "mu": 16.0}}
     pol = from_spec("x", spec, _Flat(), lad)
     assert pol.feature_set == "parity" and pol.first_rule is not None
+
+
+def test_parity_dl_uses_nominal_sizes_only() -> None:
+    lad = Config().ladder
+    shape = MLPShape((feature_dim(lad.n_rungs, "parity_dl"), 16, lad.n_rungs))
+    pol = NeuralABRPolicy("d", shape.init(np.random.default_rng(0)), shape, _Flat(), lad, feature_set="parity_dl")
+    x0 = pol.observe(_state())
+    for _ in range(7):
+        x = pol.observe(_state())
+    assert x0 is not None and x is not None and np.array_equal(x0, x)      # no per-segment size or position
+    dl = x[-lad.n_rungs:]
+    assert np.allclose(dl, np.log(np.asarray(lad.bitrates_kbps) * lad.segment_duration_s / 3000.0), atol=1e-6)
