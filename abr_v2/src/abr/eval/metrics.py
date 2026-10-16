@@ -40,6 +40,10 @@ class Session:
     buffer_before_s: tuple[float, ...] = ()
     download_s: tuple[float, ...] = ()
     decide_s: tuple[float, ...] = ()
+    # explicit simulator edges (physics v4 reports them; PREREG4 section 3.4): seconds played past the end of
+    # the trace (the trace continues from its start) and downloads ended by the 600 s cap
+    wrapped_s: float = 0.0
+    capped_downloads: int = 0
 
     def __post_init__(self) -> None:
         if len(self.rungs) != len(self.rebuffer_s):

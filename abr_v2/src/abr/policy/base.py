@@ -31,6 +31,12 @@ class State:
     lcb_kbps: float                      # a lower-confidence bound on near-future goodput (for the certificate)
     features: F32Array | None = None     # (window, n_features) normalized model input, None for classics
     playing: bool = True                 # False during the startup fill (no drain, so no stall is possible)
+    # Physics v4 (PREREG4 section 3) only; empty under v3. Observed history aligned with
+    # throughput_history_kbps (size of each downloaded segment and its download time), and the real
+    # sizes of the next segments at every rung, sizes_ahead_kbit[j][rung] for j = 0 (the next one) .. 7.
+    size_history_kbit: tuple[float, ...] = ()
+    download_history_s: tuple[float, ...] = ()
+    sizes_ahead_kbit: tuple[tuple[float, ...], ...] = ()
 
 
 @runtime_checkable
