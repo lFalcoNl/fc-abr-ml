@@ -200,3 +200,38 @@ def test_dwell_guard_holds_up_switches_only() -> None:
     assert g2.decide(st(0, playing=False)) == 5 and g2.decide(st(5, playing=False)) == 6
     g3 = DwellGuard(_Seq([5, 6]), dwell=0)
     assert g3.decide(st(0)) == 5 and g3.decide(st(5)) == 6
+
+
+def test_osc_hold_only_acts_on_oscillating_sessions() -> None:
+    from abr.policy.mlp_policy import DwellGuard
+
+    class _Seq:
+        name = "seq"
+
+        def __init__(self, rungs):  # type: ignore[no-untyped-def]
+            self.rungs, self.i = list(rungs), 0
+
+        def reset(self) -> None:
+            self.i = 0
+
+        def decide(self, state):  # type: ignore[no-untyped-def]
+            r = self.rungs[self.i]
+            self.i += 1
+            return r
+
+    def st(last):  # type: ignore[no-untyped-def]
+        return State(buffer_s=8.0, last_rung=last, throughput_kbps=3000.0, throughput_history_kbps=(3000.0,),
+                     rtt_ms=45.0, lcb_kbps=2000.0, playing=True)
+
+    def play(rungs, osc):  # type: ignore[no-untyped-def]
+        g, last, out = DwellGuard(_Seq(rungs), dwell=0, osc_hold=osc), 2, []
+        for _ in rungs:
+            last = g.decide(st(last))
+            out.append(last)
+        return out
+    calm = [3, 3, 3, 4, 4, 4, 5]
+    assert play(calm, 3) == calm                                  # two changes in eight segments: untouched
+    flip = [3, 2, 3, 2, 3, 2, 3, 3, 3]
+    out = play(flip, 2)
+    assert out[:3] == [3, 2, 2] and sum(a != b for a, b in zip(out, out[1:])) < sum(a != b for a, b in zip(flip, flip[1:]))
+    assert play(flip, 0) == flip

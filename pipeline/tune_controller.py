@@ -63,8 +63,11 @@ SPACE: tuple[Param, ...] = (
     Param("max_step", 1, 3, integer=True),
     Param("few_switch", 0, 2, integer=True),
     Param("dwell", 0, 6, integer=True),           # spec-level: DwellGuard (mlp_policy), not a SessionConfig field
+    Param("osc_hold", 0, 6, integer=True),        # spec-level: DwellGuard oscillation hold
 )
 
+
+SPEC_LEVEL = ("dwell", "osc_hold")      # SPACE entries that live on the candidate spec, not in its cfg
 
 # ----------------------------------------------------------------------------------------------- objective
 
@@ -175,9 +178,9 @@ def _eval(job: tuple[int, dict[str, Any] | None]) -> dict[str, float]:
     if setting is None:
         pol = baseline_roster(sp["baseline_params"])[BEST_BASELINE]
     else:
-        cfg_part = {k: v for k, v in setting.items() if k != "dwell"}      # dwell is a spec-level setting
+        cfg_part = {k: v for k, v in setting.items() if k not in SPEC_LEVEL}     # the rest are spec-level
         pol = V4.policy("ml", {**sp["ml"], "cfg": {**sp["ml"]["cfg"], **cfg_part},
-                               "dwell": setting.get("dwell", sp["ml"].get("dwell", 0))})
+                               **{k: setting.get(k, sp["ml"].get(k, 0)) for k in SPEC_LEVEL}})
     cfg = Config()
     return metrics14(simulate(pol, _W["wins"][i], cfg.ladder, SimConfig(policy=cfg.policy)))
 
@@ -212,7 +215,7 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     st_path = out / "state.json"
 
-    start = {**cand["seeds"][0]["spec"]["cfg"], "dwell": cand["seeds"][0]["spec"].get("dwell", 0)}
+    start = {**cand["seeds"][0]["spec"]["cfg"], **{k: cand["seeds"][0]["spec"].get(k, 0) for k in SPEC_LEVEL}}
     opt = CrossEntropy(SPACE, start, a.seed)
     base_rows: list[dict] | None = None
     best_rows: dict[str, list[dict]] = {}          # rows of each setting scored in this process, by its JSON
@@ -247,9 +250,8 @@ def main() -> None:
                             f"cross-entropy search on {len(wins)} Puffer TRAIN windows (hash positions "
                             f"{a.offset} to {a.offset + a.windows - 1}), objective ({a.aggregate}) score {score:+.3f}.")
     for s in tuned["seeds"]:
-        s["spec"]["cfg"].update({k: v for k, v in best.items() if k != "dwell"})
-        if "dwell" in best:
-            s["spec"]["dwell"] = best["dwell"]
+        s["spec"]["cfg"].update({k: v for k, v in best.items() if k not in SPEC_LEVEL})
+        s["spec"].update({k: best[k] for k in SPEC_LEVEL if k in best})
     path = PIPE / "candidates" / f"{tuned['name']}.json"
     path.write_text(json.dumps(tuned, indent=1))
     (out / "result.json").write_text(json.dumps({"best": best, "score": score, "t_on_tuning_windows": t,

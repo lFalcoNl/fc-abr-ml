@@ -230,16 +230,24 @@ class FirstDecisionDelegate:
 
 
 class DwellGuard:
-    """Minimum dwell time on a rung: an up-switch during playback is held until `dwell` segments have passed
-    since the last rung change. Down-switches are never delayed (stall safety), and neither is the startup
-    climb. dwell = 0 changes nothing.
+    """Hysteresis on up-switches during playback; down-switches and the startup climb are never held.
 
-    Targets rung oscillation on volatile links, where a controller that tracks the forecast flips up and
-    down while a smoother baseline holds; the inner controller re-plans from the actual last rung each time."""
+    dwell > 0: an up-switch is held until `dwell` segments have passed since the last rung change.
+    osc_hold > 0: an up-switch is held while at least `osc_hold` of the last OSC_WINDOW decisions changed the
+    rung, which singles out sessions that are already oscillating and leaves calm ones untouched.
+    Both 0 changes nothing. Targets rung oscillation on volatile links, where a controller that tracks the
+    forecast flips up and down while a smoother baseline holds; the inner controller re-plans from the actual
+    last rung each time."""
 
-    def __init__(self, inner: Any, dwell: int) -> None:
-        self.inner, self.dwell = inner, int(dwell)
+    OSC_WINDOW = 8
+
+    def __init__(self, inner: Any, dwell: int, osc_hold: int = 0) -> None:
+        self.inner, self.dwell, self.osc_hold = inner, int(dwell), int(osc_hold)
+        self.reset_state()
+
+    def reset_state(self) -> None:
         self._since = self.dwell
+        self._changes: list[int] = []
 
     @property
     def name(self) -> str:
@@ -247,11 +255,15 @@ class DwellGuard:
 
     def reset(self) -> None:
         self.inner.reset()
-        self._since = self.dwell
+        self.reset_state()
 
     def decide(self, state: State) -> int:
         r = int(self.inner.decide(state))
-        if r > state.last_rung and state.playing and self._since < self.dwell:
-            r = state.last_rung
-        self._since = 0 if r != state.last_rung else self._since + 1
+        if r > state.last_rung and state.playing:
+            recent = sum(self._changes[-self.OSC_WINDOW:])
+            if self._since < self.dwell or (self.osc_hold > 0 and recent >= self.osc_hold):
+                r = state.last_rung
+        changed = r != state.last_rung
+        self._since = 0 if changed else self._since + 1
+        self._changes.append(int(changed))
         return r
