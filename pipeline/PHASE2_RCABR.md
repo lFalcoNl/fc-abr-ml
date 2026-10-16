@@ -74,3 +74,17 @@ Exactly as PREREG4 section 7:
 2. **Selection** is on dev-select: among the candidates that pass section 6 there, take the largest QoE difference vs B*. Ties go to fewer settings.
 3. **Gate:** one look on dev-confirm, logged first.
 4. **If no candidate passes on dev-select,** nothing goes to dev-confirm and nothing to test.
+
+## Amendment P2-1 (2026-10-16, before any dev-select ML score)
+
+**Problem.** With T_CAP = 3, nearly every setting reached the cap on every claim component against TTP-MPC on TUNE. Both the CEM run t1 and the ablation a1 were flat, so neither could select or ablate:
+- every a1 variant scored +3.000;
+- the "weakest" component reported was QoE only because of tie-breaking.
+
+**Diagnostic.** One uncapped computation of the start settings on ABLATE (TRAIN):
+- the weakest component is longest stall, t = 7.3;
+- QoE: 12.53 vs TTP-MPC 12.42;
+- rebuffer: 0.38 vs 0.71 s;
+- sessions stalled: 11.3% vs 17.3%.
+
+**Change.** The objective is the weakest **uncapped** t. Everything else is unchanged: TUNE and ABLATE slices, start point, CEM seed and budget, and the keep rule (reverting must lower the objective by ≥ 0.5). Re-run as t2 (CEM) and a2 (ablation). t1 and a1 stay committed as the flat runs.

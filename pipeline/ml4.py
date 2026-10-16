@@ -37,7 +37,7 @@ MODELS = PIPE / "p4_models"
 CANDS = PIPE / "candidates4"
 BANK, TUNE, ABLATE = range(6000), range(6000, 6800), range(6800, 8000)
 SEEDS = 5
-T_CAP = 3.0
+T_CAP = math.inf        # Amendment P2-1 (LEDGER4): the cap of 3 saturated (t1, a1 flat); uncapped weakest t
 KEEP_MARGIN = 0.5
 # the neutral ("off") value of every setting for the ablation; horizon's neutral is the plain-MPC default 5
 NEUTRAL: dict[str, Any] = {"alpha": None, "eta": 1e-9, "horizon": 5, "terminal_w": 0.0, "event_w": 0.0,
