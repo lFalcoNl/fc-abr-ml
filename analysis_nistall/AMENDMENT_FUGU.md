@@ -52,3 +52,10 @@ pooled linear QoE on the 1500 Puffer dev windows, like the other baselines. Noth
 * Reported whatever they show: all 13 metrics and startup, ML vs TTP-MPC with recording-clustered bootstrap
   marks, TTP-MPC vs every other baseline, and whether TTP-MPC becomes the best baseline by pooled linear QoE
   (then it replaces MPC as the comparator of the "QoE non-inferior, fewer stalls" claim).
+
+## Note added 2026-10-16, before the TTP was trained or any TTP-MPC score existed
+
+The audit of 2026-10-16 (`AUDIT_2026-10-16.md`, section 2.3) found that the simulator hands a policy the RTT of
+the second in which the next download starts, which on Puffer traces is the RTT measured during that download.
+TTP-MPC therefore uses the RTT of the last completed chunk (the previous decision's value) as its RTT input,
+in training (`fugu_train.py`) and in the policy (`ttp_mpc.py`). Nothing else changes.

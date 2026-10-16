@@ -111,6 +111,7 @@ class TTPMPCPolicy:
     def reset(self) -> None:
         self._sizes: list[float] = []
         self._min_rtt = float("inf")
+        self._prev_rtt: float | None = None
         self._first = True
 
     def _first_decision(self, state: State) -> int:
@@ -121,14 +122,18 @@ class TTPMPCPolicy:
         return int(mpc.decide(state))
 
     def decide(self, state: State) -> int:
-        self._min_rtt = min(self._min_rtt, state.rtt_ms)
+        # RTT of the last COMPLETED chunk: the simulator's current-second RTT is the one measured during the
+        # download about to start (audit 2026-10-16, section 2.3), so it is lagged one decision here
+        rtt, self._prev_rtt = self._prev_rtt, state.rtt_ms
+        if rtt is not None:
+            self._min_rtt = min(self._min_rtt, rtt)
         hist = [x for x in state.throughput_history_kbps if x > 0]
         if self._first or not hist or not self._sizes:
             self._first = False
             r = self._first_decision(state)
             self._sizes.append(self._nominal[r])
             return r
-        hf = history_features(hist, self._sizes, state.rtt_ms, self._min_rtt)
+        hf = history_features(hist, self._sizes, rtt if rtt is not None else state.rtt_ms, self._min_rtt)
         # transition probabilities P[step, rung, bin]
         x = np.stack([with_size(hf, s) for s in self._nominal])                           # (rungs, feat)
         P = np.stack([self._nets[i].probs(x) for i in range(self._h)])                     # (H, rungs, bins)
