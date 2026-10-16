@@ -37,13 +37,16 @@ class Recorder:
     def reset(self):
         if hasattr(self.inner, "reset"):
             self.inner.reset()
-        self.sizes, self.min_rtt, self.feats = [], float("inf"), []
+        self.sizes, self.min_rtt, self.feats, self.prev_rtt = [], float("inf"), [], None
 
     def decide(self, state):
         from abr.policy.ttp_mpc import history_features
-        self.min_rtt = min(self.min_rtt, state.rtt_ms)
+        rtt, self.prev_rtt = self.prev_rtt, state.rtt_ms        # last completed chunk's RTT, as TTPMPCPolicy
+        if rtt is not None:
+            self.min_rtt = min(self.min_rtt, rtt)
         hist = [x for x in state.throughput_history_kbps if x > 0]
-        self.feats.append(history_features(hist, self.sizes, state.rtt_ms, self.min_rtt) if hist and self.sizes else None)
+        self.feats.append(history_features(hist, self.sizes, rtt, self.min_rtt)
+                          if hist and self.sizes and rtt is not None else None)
         r = int(self.rng.integers(0, len(self.nominal))) if self.inner is None else int(self.inner.decide(state))
         self.sizes.append(self.nominal[r])
         return r
