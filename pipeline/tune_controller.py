@@ -93,12 +93,13 @@ def aggregate(t: list[float], agg: str = "mean", tau: float = 0.5) -> float:
 
 
 def objective(ml: list[dict[str, float]], base: list[dict[str, float]], agg: str = "mean",
-              tau: float = 0.5) -> tuple[float, dict[str, float]]:
+              tau: float = 0.5, qoe_bonus: float = 0.0) -> tuple[float, dict[str, float]]:
     """Score one setting from per-window metrics of the ML and the baseline on the same windows.
 
     For each of the 13 PREREG3 win metrics, the paired t-statistic of the ML's advantage in the metric's
     better direction, capped at T_CAP (nothing is gained past significance); the score aggregates them
-    (aggregate(): their mean, or a smooth minimum), minus a penalty when startup is clearly worse.
+    (aggregate(): their mean, or a smooth minimum), plus qoe_bonus times the UNCAPPED t of qoe_lin (so quality
+    beyond the significance cap still counts; 0: off), minus a penalty when startup is clearly worse.
     Returns (score, t per metric).
     """
     n = len(ml)
@@ -108,7 +109,7 @@ def objective(ml: list[dict[str, float]], base: list[dict[str, float]], agg: str
         sd = float(d.std(ddof=1)) if n > 1 else 0.0
         t[m] = float(d.mean() / (sd / math.sqrt(n))) if sd > 1e-12 else (0.0 if abs(d.mean()) < 1e-12
                                                                           else math.copysign(10.0, d.mean()))
-    score = aggregate([t[m] for m in WIN_METRICS], agg, tau)
+    score = aggregate([t[m] for m in WIN_METRICS], agg, tau) + qoe_bonus * t["qoe_lin"]
     score -= max(0.0, STARTUP_T_FLOOR - t["startup_s"])
     return score, t
 
@@ -206,6 +207,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--aggregate", choices=AGGREGATES, default="mean")
     ap.add_argument("--tau", type=float, default=0.5)
+    ap.add_argument("--qoe-bonus", type=float, default=0.0)
     a = ap.parse_args()
 
     from puffer_train import load_sample
@@ -234,7 +236,7 @@ def main() -> None:
             g = len(opt.history)
             settings = opt.ask(a.population, include_mean=True)
             rows = evaluate(pool, len(wins), settings)
-            scored = [(s, objective(r, base_rows, a.aggregate, a.tau)[0]) for s, r in zip(settings, rows)]
+            scored = [(s, objective(r, base_rows, a.aggregate, a.tau, a.qoe_bonus)[0]) for s, r in zip(settings, rows)]
             best_rows.update({json.dumps(s, sort_keys=True): r for s, r in zip(settings, rows)})
             opt.tell(scored)
             b, v = opt.best()
@@ -246,12 +248,12 @@ def main() -> None:
     best, score = opt.best()
     key = json.dumps(best, sort_keys=True)
     rows_best = best_rows[key] if key in best_rows else evaluate_once(spec, wins, best, workers)
-    _, t = objective(rows_best, base_rows, a.aggregate, a.tau)
+    _, t = objective(rows_best, base_rows, a.aggregate, a.tau, a.qoe_bonus)
     tuned = copy.deepcopy(cand)
     tuned["name"] = f"{cand['name']}_tuned_{a.tag}"
     tuned["description"] = (cand["description"] + f" Controller settings learned by tune_controller.py ({a.tag}): "
                             f"cross-entropy search on {len(wins)} Puffer TRAIN windows (hash positions "
-                            f"{a.offset} to {a.offset + a.windows - 1}), objective ({a.aggregate}) score {score:+.3f}.")
+                            f"{a.offset} to {a.offset + a.windows - 1}), objective ({a.aggregate}, qoe bonus {a.qoe_bonus}) score {score:+.3f}.")
     for s in tuned["seeds"]:
         s["spec"]["cfg"].update({k: v for k, v in best.items() if k not in SPEC_LEVEL})
         s["spec"].update({k: best[k] for k in SPEC_LEVEL if k in best})
