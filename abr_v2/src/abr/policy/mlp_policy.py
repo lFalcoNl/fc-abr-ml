@@ -236,14 +236,18 @@ class DwellGuard:
     osc_hold > 0: an up-switch is held while at least `osc_hold` of the last `osc_window` decisions (0: the
     default OSC_WINDOW) changed the rung, which singles out sessions that are already oscillating and leaves
     calm ones untouched.
-    Both 0 changes nothing. Targets rung oscillation on volatile links, where a controller that tracks the
+    safe_buf > 0: a one-rung down-switch is held while the buffer is at least `safe_buf` seconds: with that much
+    buffered, a small step down protects against nothing and only adds a rung change (it would otherwise
+    be followed by the step back up). Larger down-steps are never held.
+    All 0 changes nothing. Targets rung oscillation on volatile links, where a controller that tracks the
     forecast flips up and down while a smoother baseline holds; the inner controller re-plans from the actual
     last rung each time."""
 
     OSC_WINDOW = 8
 
-    def __init__(self, inner: Any, dwell: int, osc_hold: int = 0, osc_window: int = 0) -> None:
+    def __init__(self, inner: Any, dwell: int, osc_hold: int = 0, osc_window: int = 0, safe_buf: float = 0.0) -> None:
         self.inner, self.dwell, self.osc_hold = inner, int(dwell), int(osc_hold)
+        self.safe_buf = float(safe_buf)
         self.osc_window = int(osc_window) or self.OSC_WINDOW
         self.reset_state()
 
@@ -265,6 +269,8 @@ class DwellGuard:
             recent = sum(self._changes[-self.osc_window:])
             if self._since < self.dwell or (self.osc_hold > 0 and recent >= self.osc_hold):
                 r = state.last_rung
+        if (self.safe_buf > 0 and r == state.last_rung - 1 and state.playing and state.buffer_s >= self.safe_buf):
+            r = state.last_rung
         changed = r != state.last_rung
         self._since = 0 if changed else self._since + 1
         self._changes.append(int(changed))
