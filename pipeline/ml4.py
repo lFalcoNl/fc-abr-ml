@@ -173,9 +173,15 @@ def cmd_forecast(tag: str) -> None:
 
 
 # ------------------------------------------------------------------------------------- objective
-def comparators() -> tuple[list[str], dict[str, Any]]:
-    res = json.loads((OUT / "p0" / "baselines.json").read_text())
-    return res["comparator"]["near_best"], res["params"]
+def comparators(confirmatory: bool = False) -> tuple[list[str], dict[str, Any]]:
+    """The comparator set and baseline parameters: Phase 0 (no abandonment), or the confirmatory dev-select run
+    (physics v4 + A1, Amendment P4-1 primary comparator with its add-back)."""
+    if not confirmatory:
+        res = json.loads((OUT / "p0" / "baselines.json").read_text())
+        return res["comparator"]["near_best"], res["params"]
+    from p4 import primary_comparator
+    res = json.loads((OUT / "p0ab" / "baselines.json").read_text())
+    return primary_comparator(res["comparator"]["pooled_qoe_lin"])["near_best"], res["params"]
 
 
 def _score_job(job: tuple[int, dict[str, Any]]) -> dict[str, float]:
@@ -188,10 +194,11 @@ def _score_job(job: tuple[int, dict[str, Any]]) -> dict[str, float]:
     pos, spec = job
     w = puffer4.load("train", [pos])[0]
     pol = rcabr(spec["net"], spec["settings"], "ml") if spec["kind"] == "ml" else _behaviour(spec["name"], pos, spec)
-    return metrics4(simulate(pol, w, Config().ladder, sim_config(False)))
+    return metrics4(simulate(pol, w, Config().ladder, sim_config(bool(spec.get("abandon", False)))))
 
 
 def score_train(pos: list[int], spec: dict[str, Any], pool: Any) -> list[dict[str, float]]:
+    """Metrics of one policy spec on the given TRAIN positions."""
     return list(pool.map(_score_job, [(p, spec) for p in pos], chunksize=4))
 
 
@@ -312,6 +319,41 @@ def cmd_ablate(tag: str) -> None:
     (out / "ablation.json").write_text(json.dumps(res, indent=1))
 
 
+# ---------------------------------------------------------------------------------------- compare
+def cmd_compare(tag: str) -> None:
+    """Loop iterations: named setting variants on a TRAIN slice under the confirmatory physics and comparators.
+
+    Config: {"forecaster", "slice": "tune"|"ablate", "variants": {name: settings}, "reference": name}. Output:
+    every variant's objective (weakest uncapped t) and components, p4_runs/compare/<tag>/compare.json.
+    """
+    conf = _cfg(tag)
+    net = json.loads((MODELS / f"rc5_{conf['forecaster']}.json").read_text())["seeds"][0]["net"]
+    names, params = comparators(confirmatory=True)
+    pos = list({"tune": TUNE, "ablate": ABLATE}[conf["slice"]])
+    import puffer4
+    wnames = [str(x) for x in np.load(puffer4.CACHE / "windows4_train.npz")["names"][pos]]
+    out = OUT / "compare" / tag
+    out.mkdir(parents=True, exist_ok=True)
+    res: dict[str, Any] = {"comparators": names, "slice": conf["slice"], "variants": {}}
+    with ProcessPoolExecutor(int(os.environ.get("WORKERS", "4"))) as pool:
+        cache = out / "base_rows.json"
+        if cache.exists():
+            base = json.loads(cache.read_text())
+        else:
+            base = {b: score_train(pos, {"kind": "base", "name": b, "params": params, "abandon": True}, pool)
+                    for b in names}
+            cache.write_text(json.dumps(base))
+        for v, settings in conf["variants"].items():
+            rows = score_train(pos, {"kind": "ml", "net": net, "settings": settings, "abandon": True}, pool)
+            obj, comps = objective(rows, base, wnames)
+            res["variants"][v] = {"settings": settings, "objective": round(obj, 4),
+                                  "components": {c: round(x, 3) for c, x in comps.items()},
+                                  "means": {k: round(float(np.mean([m[k] for m in rows])), 4)
+                                            for k in ("qoe_lin", "rebuffer_s", "stalled", "startup_s")}}
+            print(f"[ml4 compare {tag}] {v}: objective {obj:+.3f} weakest {min(comps, key=comps.get)}", flush=True)
+    (out / "compare.json").write_text(json.dumps(res, indent=1))
+
+
 # ---------------------------------------------------------------------------- candidate + score
 def cmd_candidate(tag: str) -> None:
     conf = _cfg(tag)
@@ -344,7 +386,8 @@ def main() -> None:
     if cmd == "score":
         cmd_score(tag, "--abandon" in sys.argv)
         return
-    {"forecast": cmd_forecast, "tune": cmd_tune, "ablate": cmd_ablate, "candidate": cmd_candidate}[cmd](tag)
+    {"forecast": cmd_forecast, "tune": cmd_tune, "ablate": cmd_ablate, "candidate": cmd_candidate,
+     "compare": cmd_compare}[cmd](tag)
 
 
 if __name__ == "__main__":

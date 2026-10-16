@@ -53,6 +53,7 @@ class RCABRConfig:
     terminal_w: float = 0.0
     event_w: float = 0.0
     clean_z: float = math.inf
+    startup_lowest: bool = False      # loop iteration 2: the lowest rung until playback starts (as BOLA, Pensieve)
 
     def __post_init__(self) -> None:
         if not (0.0 < self.alpha < 0.5 and self.eta > 0 and 1 <= self.horizon <= 8 and self.terminal_w >= 0
@@ -127,6 +128,9 @@ class RCABR:
             raise ValueError("RC-ABR 5 runs on physics v4 states (observed history and manifest sizes)")
         self._observe(state)
         self._rtts.append(state.rtt_ms)
+        if self.cfg.startup_lowest and not state.playing:
+            self._pending = (state.buffer_s, state.playing)
+            return 0
         hist = [x for x in state.throughput_history_kbps if x > 0]
         feats, lvl = causal_features(hist, self._rtts, self._use_rtt)
         table = self._pred(feats, hist, lvl)                         # (len(TAUS), len(CUM_GRID_S)) log rel.
