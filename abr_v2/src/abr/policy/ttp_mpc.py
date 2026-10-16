@@ -27,6 +27,7 @@ from numpy.typing import NDArray
 
 from abr.config import LadderConfig
 from abr.policy.base import State
+from abr.policy.classics import RobustMPCPolicy
 
 PAST = 8
 H_MAX = 8
@@ -60,36 +61,45 @@ def history_features(tp_hist: list[float], size_hist: list[float], rtt_ms: float
 
 
 def with_size(hist_f: NDArray[Any], size_kbit: float) -> NDArray[Any]:
+    """The full TTP input: the history features plus the candidate chunk's log size."""
     return np.concatenate([hist_f, np.array([math.log(max(size_kbit, 1.0) / 1000.0)], dtype=np.float32)])
 
 
 @dataclass
 class TTPNet:
     """A numpy MLP: N_FEAT -> 64 -> 64 -> N_BINS, ReLU, softmax output; with input standardisation."""
+
     mu: NDArray[Any]
     sd: NDArray[Any]
     w: list[NDArray[Any]]
     b: list[NDArray[Any]]
 
     def probs(self, x: NDArray[Any]) -> NDArray[Any]:
+        """Transmission-time bin probabilities for each row of ``x``."""
         h = (x - self.mu) / self.sd
-        for i, (w, b) in enumerate(zip(self.w, self.b)):
+        for i, (w, b) in enumerate(zip(self.w, self.b, strict=True)):
             h = h @ w + b
             if i < len(self.w) - 1:
                 h = np.maximum(h, 0.0)
         h = h - h.max(axis=-1, keepdims=True)
         e = np.exp(h)
-        return e / e.sum(axis=-1, keepdims=True)
+        out: NDArray[Any] = e / e.sum(axis=-1, keepdims=True)
+        return out
 
 
 def load_ttp(path: str) -> list[TTPNet]:
     """A saved TTP set: one net per future step (npz with mu, sd, w{step}_{layer}, b{step}_{layer})."""
     z = np.load(path)
-    nets = []
-    for i in range(int(z["n_steps"])):
-        layers = int(z["n_layers"])
-        nets.append(TTPNet(z["mu"], z["sd"], [z[f"w{i}_{k}"] for k in range(layers)], [z[f"b{i}_{k}"] for k in range(layers)]))
-    return nets
+    layers = int(z["n_layers"])
+    return [TTPNet(z["mu"], z["sd"], [z[f"w{i}_{k}"] for k in range(layers)], [z[f"b{i}_{k}"] for k in range(layers)])
+            for i in range(int(z["n_steps"]))]
+
+
+class _PlainMPC(RobustMPCPolicy):
+    """MPC (Yin et al.) on the last measured goodput: the v3 pre-measurement rule of every controller."""
+
+    def _robust_throughput(self, state: State) -> float:
+        return max(state.throughput_kbps, 0.0)
 
 
 class TTPMPCPolicy:
@@ -97,71 +107,86 @@ class TTPMPCPolicy:
 
     def __init__(self, ladder: LadderConfig, nets: list[TTPNet], horizon: int = 5, mu: float = 16.0,
                  buffer_grid_s: float = 0.25, name: str = "ttp_mpc") -> None:
-        assert 1 <= horizon <= len(nets)
-        self._lad, self._nets, self._h, self._mu, self._grid, self._name = ladder, nets, int(horizon), float(mu), \
-            float(buffer_grid_s), name
+        """Plan ``horizon`` chunks ahead with the first ``horizon`` step predictors of ``nets``."""
+        if not 1 <= horizon <= len(nets):
+            raise ValueError(f"horizon {horizon} needs 1..{len(nets)} step predictors")
+        self._lad, self._nets, self._h, self._mu, self._grid, self._name = (
+            ladder, nets, int(horizon), float(mu), float(buffer_grid_s), name)
         self._nominal = [r * ladder.segment_duration_s for r in ladder.bitrates_kbps]      # kbit
         self._q = np.array([r / 1000.0 for r in ladder.bitrates_kbps])
         self.reset()
 
     @property
     def name(self) -> str:
+        """Controller name."""
         return self._name
 
     def reset(self) -> None:
+        """Clear the per-session history."""
         self._sizes: list[float] = []
         self._min_rtt = float("inf")
         self._prev_rtt: float | None = None
         self._first = True
 
-    def _first_decision(self, state: State) -> int:
-        """Plain MPC (Yin et al.) on the initial estimate, as every controller's pre-measurement rule."""
-        from abr.policy.classics import RobustMPCPolicy
-        mpc = RobustMPCPolicy(self._lad, horizon=self._h, mu=self._mu)
-        mpc._robust_throughput = lambda s: max(s.throughput_kbps, 0.0)         # type: ignore[method-assign]
-        return int(mpc.decide(state))
-
     def decide(self, state: State) -> int:
-        # RTT of the last COMPLETED chunk: the simulator's current-second RTT is the one measured during the
-        # download about to start (audit 2026-10-16, section 2.3), so it is lagged one decision here
+        """Pick the first rung of the best expected-QoE plan."""
+        if state.size_history_kbit:
+            return self._decide_v4(state)
+        # v3: RTT of the last COMPLETED chunk (the simulator's current-second RTT is the one measured during the
+        # download about to start: audit 2026-10-16, section 2.3), so it is lagged one decision here
         rtt, self._prev_rtt = self._prev_rtt, state.rtt_ms
         if rtt is not None:
             self._min_rtt = min(self._min_rtt, rtt)
         hist = [x for x in state.throughput_history_kbps if x > 0]
         if self._first or not hist or not self._sizes:
             self._first = False
-            r = self._first_decision(state)
+            r = int(_PlainMPC(self._lad, horizon=self._h, mu=self._mu).decide(state))
             self._sizes.append(self._nominal[r])
             return r
         hf = history_features(hist, self._sizes, rtt if rtt is not None else state.rtt_ms, self._min_rtt)
-        # transition probabilities P[step, rung, bin]
         x = np.stack([with_size(hf, s) for s in self._nominal])                           # (rungs, feat)
-        P = np.stack([self._nets[i].probs(x) for i in range(self._h)])                     # (H, rungs, bins)
-        r = self._plan(P, state.buffer_s, state.last_rung)
+        probs = np.stack([self._nets[i].probs(x) for i in range(self._h)])                 # (H, rungs, bins)
+        r = self._plan(probs, state.buffer_s, state.last_rung)
         self._sizes.append(self._nominal[r])
         return r
 
-    def _plan(self, P: NDArray[Any], buf0: float, last0: int) -> int:
+    def _decide_v4(self, state: State) -> int:
+        """Physics v4 (PREREG4 section 3): every input is measured and carried by the state.
+
+        The history is the state's (goodput, real size) per downloaded segment, the RTT is the last completed
+        download's, and planned step i is predicted for the manifest's real size of segment i at each rung (as
+        deployed Fugu plans with actual chunk sizes). The simulator fetches the first segment itself, so there
+        is no pre-measurement decision to delegate.
+        """
+        self._min_rtt = min(self._min_rtt, state.rtt_ms)
+        hf = history_features(list(state.throughput_history_kbps), list(state.size_history_kbit), state.rtt_ms,
+                              self._min_rtt)
+        ahead = state.sizes_ahead_kbit
+        probs = np.stack([self._nets[i].probs(np.stack([with_size(hf, s) for s in ahead[min(i, len(ahead) - 1)]]))
+                          for i in range(self._h)])                                         # (H, rungs, bins)
+        return self._plan(probs, state.buffer_s, state.last_rung)
+
+    def _plan(self, probs: NDArray[Any], buf0: float, last0: int) -> int:
+        """Backward induction over (step, buffer grid, last rung) maximising expected linear-QoE terms."""
         lad = self._lad
         seg, cap = lad.segment_duration_s, lad.buffer_cap_s
         grid = np.arange(0.0, cap + 1e-9, self._grid)                                       # (B,)
         nb, nr = len(grid), lad.n_rungs
-        # next-buffer index and stall for each (buffer, bin): independent of the rung
+        # stall and next-buffer index for each (buffer, bin): independent of the rung
         t = BIN_TIMES[None, :]
         stall = np.maximum(0.0, t - grid[:, None])                                          # (B, bins)
         nxt = np.minimum(cap, np.maximum(0.0, grid[:, None] - t) + seg)
         nxt_i = np.clip(np.rint(nxt / self._grid).astype(int), 0, nb - 1)                   # (B, bins)
-        V = np.zeros((nb, nr))                                                              # value after the horizon
-        best_first = None
+        value = np.zeros((nb, nr))            # value[b, last] after the horizon
+        sw = np.abs(self._q[None, :] - self._q[:, None])                                   # (last, r)
+        q_first = np.zeros(nr)
         for step in range(self._h - 1, -1, -1):
-            # Q[b, last, r] = sum_bins P[step, r, bin] * (q_r - mu*stall + V[nxt, r]) - |q_r - q_last|
-            exp_part = np.empty((nb, nr))
+            # q_val[b, last, r] = sum_bins p[step, r, bin] (q_r - mu stall + value[nxt, r]) - |q_r - q_last|
+            expected = np.empty((nb, nr))
             for r in range(nr):
-                exp_part[:, r] = (P[step, r][None, :] * (self._q[r] - self._mu * stall + V[nxt_i, r])).sum(axis=1)
-            sw = np.abs(self._q[None, :] - self._q[:, None])                               # (last, r)
-            Q = exp_part[:, None, :] - sw[None, :, :]                                       # (B, last, r)
-            V = Q.max(axis=2)
+                expected[:, r] = (probs[step, r][None, :] * (self._q[r] - self._mu * stall + value[nxt_i, r])).sum(1)
+            q_val = expected[:, None, :] - sw[None, :, :]                                   # (B, last, r)
+            value = q_val.max(axis=2)
             if step == 0:
-                b0 = int(np.clip(round(buf0 / self._grid), 0, nb - 1))
-                best_first = int(np.argmax(Q[b0, last0]))
-        return int(best_first)
+                q_first = q_val[int(np.clip(round(buf0 / self._grid), 0, nb - 1)), last0]
+        return int(np.argmax(q_first))

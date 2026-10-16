@@ -48,6 +48,9 @@ class PensieveTrainConfig:
     # still climbing (v11: best validation at the very last update). The tail trains it on to a
     # plateau without changing the canonical schedule; 0 reproduces every earlier model.
     tail_updates: int = 0
+    # simulator physics of the rollouts and of the validation selection ("v3" reproduces every earlier
+    # model; "v4" is PREREG4 section 3: forced lowest first chunk, state-derived inputs, real sizes)
+    physics: str = "v3"
 
 
 def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: PensieveTrainConfig,
@@ -60,9 +63,15 @@ def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: Pensieve
     actions: list[int] = []
     rewards: list[float] = []
     prev_q: float | None = None
-    for _ in range(n_segments_for(trace, ladder)):
+    v4 = cfg.physics == "v4"
+    for k in range(n_segments_for(trace, ladder)):
         sample = trace.samples[_index(trace, ps.t_s)]
-        state = build_state(ps, sample, 8, None)
+        if v4 and k == 0:
+            # the simulator's own first chunk (lowest rung): not an action, so not a training example
+            player_step(ps, trace, ladder, 0)
+            prev_q = ladder.bitrates_kbps[0] / 1000.0
+            continue
+        state = build_state(ps, sample, 8, None, cfg.physics, ladder)
         tensors = obs.tensors(state)
         with torch.no_grad():
             logits, _ = net(*tensors)
@@ -70,7 +79,8 @@ def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: Pensieve
         action = int(rng.choice(len(probs), p=probs / probs.sum()))
         was_playing = ps.playing
         step = player_step(ps, trace, ladder, action)
-        obs.update_after_download(action, step.measured_tp_kbps)
+        if not v4:
+            obs.update_after_download(action, step.measured_tp_kbps)
         q = ladder.bitrates_kbps[action] / 1000.0
         smooth = 0.0 if prev_q is None else abs(q - prev_q)
         wait = step.rebuffer_s + (step.download_time_s if cfg.price_startup and not was_playing else 0.0)
@@ -82,12 +92,12 @@ def _episode(net: PensieveNet, trace: Trace, ladder: LadderConfig, cfg: Pensieve
 
 
 def _greedy_val_qoe(net: PensieveNet, val_traces: list[Trace], ladder: LadderConfig, mu: float,
-                    extra_factory: Any = None) -> float:
+                    extra_factory: Any = None, physics: str = "v3") -> float:
     """Mean linear QoE of the greedy policy over the val suite (the selection metric)."""
     from abr.eval.simulator import SimConfig, simulate
 
     pol = PensievePolicy(net, ladder, extra_fn=extra_factory() if extra_factory else None)
-    sessions: list[Session] = [simulate(pol, tr, ladder, SimConfig()) for tr in val_traces]
+    sessions: list[Session] = [simulate(pol, tr, ladder, SimConfig(physics=physics)) for tr in val_traces]
     return aggregate_qoe(sessions, mu)
 
 
@@ -154,7 +164,7 @@ def train_pensieve(
         opt.step()
 
         if (update + 1) % cfg.eval_every == 0 or update == total - 1:
-            vq = _greedy_val_qoe(net, val_traces, ladder, cfg.mu, extra_factory)
+            vq = _greedy_val_qoe(net, val_traces, ladder, cfg.mu, extra_factory, cfg.physics)
             history.append((update + 1, float(entropy), vq))
             print(f"[pensieve seed{seed}] update {update + 1}/{total} "
                   f"entropy={float(entropy):.3f} val_qoe={vq:.3f}", flush=True)
