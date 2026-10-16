@@ -174,7 +174,12 @@ class FestivePolicy:
     when the target 0.85 x estimate is below the current rung. Final choice between the current and the
     reference rung by the score stability + alpha * efficiency, alpha = 12, where stability is 2^n with
     n the switches in the last 20 segments (plus one if switching), and efficiency is
-    |b / min(w, 0.85 * estimate) - 1| with w the rung the estimate supports.
+    |b / min(p * estimate, b_ref) - 1| with b_ref the reference rung (the paper's delayed update: the reference
+    rung is the efficiency target, so it scores 0 and staying put scores the relative gap to it).
+
+    Fixed 2026-10-16 (PREREG4 amendment P3-1): the efficiency denominator was the highest rung the estimate
+    supports instead of the reference rung, so from the bottom of the ladder a one-rung step up never paid for
+    its stability cost and FESTIVE stayed at the lowest rung on every fast link (dev QoE 0.39).
     """
 
     def __init__(self, ladder: LadderConfig, window: int = 20, p: float = 0.85, alpha: float = 12.0) -> None:
@@ -209,13 +214,13 @@ class FestivePolicy:
         elif cur + 1 < len(rates) and rates[cur + 1] <= target and self._stay >= cur + 1:
             ref = cur + 1
         if ref != cur:
-            w = rates[_highest_below(self._lad, target)]
+            w = min(target, float(rates[ref]))
             recent = self._rungs[-self._window:]
             n_sw = sum(1 for a, b in zip(recent, recent[1:], strict=False) if a != b)
 
             def score(b: int, switching: bool) -> float:
                 stab = 2.0 ** (n_sw + (1 if switching else 0))
-                eff = abs(rates[b] / max(min(w, target), 1e-9) - 1.0)
+                eff = abs(rates[b] / max(w, 1e-9) - 1.0)
                 return stab + self._alpha * eff
 
             if score(ref, True) >= score(cur, False):
