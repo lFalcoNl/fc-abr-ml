@@ -233,16 +233,18 @@ class DwellGuard:
     """Hysteresis on up-switches during playback; down-switches and the startup climb are never held.
 
     dwell > 0: an up-switch is held until `dwell` segments have passed since the last rung change.
-    osc_hold > 0: an up-switch is held while at least `osc_hold` of the last OSC_WINDOW decisions changed the
-    rung, which singles out sessions that are already oscillating and leaves calm ones untouched.
+    osc_hold > 0: an up-switch is held while at least `osc_hold` of the last `osc_window` decisions (0: the
+    default OSC_WINDOW) changed the rung, which singles out sessions that are already oscillating and leaves
+    calm ones untouched.
     Both 0 changes nothing. Targets rung oscillation on volatile links, where a controller that tracks the
     forecast flips up and down while a smoother baseline holds; the inner controller re-plans from the actual
     last rung each time."""
 
     OSC_WINDOW = 8
 
-    def __init__(self, inner: Any, dwell: int, osc_hold: int = 0) -> None:
+    def __init__(self, inner: Any, dwell: int, osc_hold: int = 0, osc_window: int = 0) -> None:
         self.inner, self.dwell, self.osc_hold = inner, int(dwell), int(osc_hold)
+        self.osc_window = int(osc_window) or self.OSC_WINDOW
         self.reset_state()
 
     def reset_state(self) -> None:
@@ -260,7 +262,7 @@ class DwellGuard:
     def decide(self, state: State) -> int:
         r = int(self.inner.decide(state))
         if r > state.last_rung and state.playing:
-            recent = sum(self._changes[-self.OSC_WINDOW:])
+            recent = sum(self._changes[-self.osc_window:])
             if self._since < self.dwell or (self.osc_hold > 0 and recent >= self.osc_hold):
                 r = state.last_rung
         changed = r != state.last_rung

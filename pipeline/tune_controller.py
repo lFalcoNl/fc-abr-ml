@@ -64,10 +64,11 @@ SPACE: tuple[Param, ...] = (
     Param("few_switch", 0, 2, integer=True),
     Param("dwell", 0, 6, integer=True),           # spec-level: DwellGuard (mlp_policy), not a SessionConfig field
     Param("osc_hold", 0, 6, integer=True),        # spec-level: DwellGuard oscillation hold
+    Param("osc_window", 4, 16, integer=True),     # spec-level: its lookback in decisions (8 when the spec has none)
 )
 
 
-SPEC_LEVEL = ("dwell", "osc_hold")      # SPACE entries that live on the candidate spec, not in its cfg
+SPEC_LEVEL = ("dwell", "osc_hold", "osc_window")      # SPACE entries that live on the candidate spec, not in its cfg
 
 # ----------------------------------------------------------------------------------------------- objective
 
@@ -215,7 +216,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     st_path = out / "state.json"
 
-    start = {**cand["seeds"][0]["spec"]["cfg"], **{k: cand["seeds"][0]["spec"].get(k, 0) for k in SPEC_LEVEL}}
+    sp0 = cand["seeds"][0]["spec"]
+    start = {**sp0["cfg"], **{k: sp0.get(k, 8 if k == "osc_window" else 0) for k in SPEC_LEVEL}}
     opt = CrossEntropy(SPACE, start, a.seed)
     base_rows: list[dict] | None = None
     best_rows: dict[str, list[dict]] = {}          # rows of each setting scored in this process, by its JSON

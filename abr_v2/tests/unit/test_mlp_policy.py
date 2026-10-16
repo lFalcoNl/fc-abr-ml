@@ -235,3 +235,9 @@ def test_osc_hold_only_acts_on_oscillating_sessions() -> None:
     out = play(flip, 2)
     assert out[:3] == [3, 2, 2] and sum(a != b for a, b in zip(out, out[1:])) < sum(a != b for a, b in zip(flip, flip[1:]))
     assert play(flip, 0) == flip
+
+
+def test_osc_window_sets_the_lookback() -> None:
+    from abr.policy.mlp_policy import DwellGuard
+    assert DwellGuard(object(), 0, 2).osc_window == DwellGuard.OSC_WINDOW
+    assert DwellGuard(object(), 0, 2, 5).osc_window == 5
