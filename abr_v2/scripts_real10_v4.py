@@ -222,6 +222,14 @@ def policy(name: str, spec: dict[str, Any]) -> Any:
     if spec.get("kind") == "mlp":
         from abr.policy.mlp_policy import from_spec
         return from_spec(name, spec, V2._predictor(spec), Config().ladder)
+    if spec.get("kind") == "fugu":                 # the Fugu-style competitor (abr.policy.fugu), weights from a JSON file
+        import json as _json
+        from abr.policy.fugu import TTP, FuguPolicy
+        from abr.policy.mlp_policy import mpc_first_rule
+        ttp = TTP.from_json(_json.loads((Path(__file__).resolve().parent.parent / spec["ttp"]).read_text()))
+        lad, fd = Config().ladder, spec["first_decision"]
+        return FuguPolicy(ttp, lad, mu=float(spec.get("mu", 16.0)), name=name,
+                          first_rule=mpc_first_rule(lad, int(fd["horizon"]), float(fd["mu"])))
     if spec.get("kind") != "v4":
         return _V3_POLICY(name, spec)
     from abr.policy.riskctl4 import SessionConfig, SessionRiskMPC
