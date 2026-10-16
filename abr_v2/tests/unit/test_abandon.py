@@ -40,3 +40,30 @@ def test_no_abandon_in_startup_or_at_lowest_rung() -> None:
 def test_slow_but_buffered_download_is_kept() -> None:
     tr = _trace([4000.0] * 120)                    # rung 4 (12 Mbit) takes ~3 s; buffer 14 s: no reason to abandon
     assert not fetch_a1(tr, 0.0, 4, SIZES, 0.05, 4.0, 14.0, True, True).abandoned
+
+
+def test_simulator_wires_a1_and_off_is_unchanged() -> None:
+    import pytest
+
+    from abr.config import LadderConfig
+    from abr.eval.simulator import SimConfig, simulate
+    from abr.policy.base import State
+
+    class Top:
+        name = "top"
+
+        def reset(self) -> None:
+            pass
+
+        def decide(self, state: State) -> int:
+            return 7
+
+    lad = LadderConfig()
+    tr = _trace([40000.0] * 60 + [1500.0] * 60 + [40000.0] * 120)
+    off = simulate(Top(), tr, lad, SimConfig(physics="v4"))
+    on = simulate(Top(), tr, lad, SimConfig(physics="v4", abandon=True))
+    assert off.abandons == 0 and on.abandons >= 1
+    assert sum(on.rebuffer_s) < sum(off.rebuffer_s)
+    assert min(on.rungs) < 7 == min(off.rungs[1:])
+    with pytest.raises(ValueError):
+        SimConfig(abandon=True)

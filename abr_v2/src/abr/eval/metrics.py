@@ -44,6 +44,7 @@ class Session:
     # the trace (the trace continues from its start) and downloads ended by the 600 s cap
     wrapped_s: float = 0.0
     capped_downloads: int = 0
+    abandons: int = 0             # downloads given up and refetched lower (abandonment rule A1)
 
     def __post_init__(self) -> None:
         if len(self.rungs) != len(self.rebuffer_s):

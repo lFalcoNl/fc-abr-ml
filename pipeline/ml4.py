@@ -330,18 +330,21 @@ def verify_candidate4(cand: dict[str, Any]) -> None:
             raise SystemExit(f"checkpoint {s['net']} does not match its declared sha256")
 
 
-def cmd_score(tag: str) -> None:
+def cmd_score(tag: str, abandon: bool = False) -> None:
     from p4 import _dev_select, run
     cand = json.loads((CANDS / f"{tag}.json").read_text())
     verify_candidate4(cand)
-    run(_dev_select(), {"kind": "ml", "candidate": cand}, OUT / f"ml_{tag}" / "ml.jsonl", False)
-    print(f"[ml4] scored {tag} on dev-select -> {OUT / f'ml_{tag}' / 'ml.jsonl'}", flush=True)
+    out = OUT / (f"ml_{tag}_ab" if abandon else f"ml_{tag}") / "ml.jsonl"
+    run(_dev_select(), {"kind": "ml", "candidate": cand}, out, abandon)
+    print(f"[ml4] scored {tag} on dev-select (abandon={abandon}) -> {out}", flush=True)
 
 
 def main() -> None:
     cmd, tag = sys.argv[1], sys.argv[2]
-    {"forecast": cmd_forecast, "tune": cmd_tune, "ablate": cmd_ablate, "candidate": cmd_candidate,
-     "score": cmd_score}[cmd](tag)
+    if cmd == "score":
+        cmd_score(tag, "--abandon" in sys.argv)
+        return
+    {"forecast": cmd_forecast, "tune": cmd_tune, "ablate": cmd_ablate, "candidate": cmd_candidate}[cmd](tag)
 
 
 if __name__ == "__main__":
