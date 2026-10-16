@@ -64,11 +64,12 @@ SPACE: tuple[Param, ...] = (
     Param("few_switch", 0, 2, integer=True),
     Param("dwell", 0, 6, integer=True),           # spec-level: DwellGuard (mlp_policy), not a SessionConfig field
     Param("osc_hold", 0, 6, integer=True),        # spec-level: DwellGuard oscillation hold
+    Param("safe_buf", 0.0, 30.0),                 # spec-level: DwellGuard buffer-safe hold of one-rung down-switches (s; 0 off)
     Param("osc_window", 4, 16, integer=True),     # spec-level: its lookback in decisions (8 when the spec has none)
 )
 
 
-SPEC_LEVEL = ("dwell", "osc_hold", "osc_window")      # SPACE entries that live on the candidate spec, not in its cfg
+SPEC_LEVEL = ("dwell", "osc_hold", "osc_window", "safe_buf")      # SPACE entries that live on the candidate spec, not in its cfg
 
 # ----------------------------------------------------------------------------------------------- objective
 

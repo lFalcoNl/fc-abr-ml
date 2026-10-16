@@ -241,3 +241,29 @@ def test_osc_window_sets_the_lookback() -> None:
     from abr.policy.mlp_policy import DwellGuard
     assert DwellGuard(object(), 0, 2).osc_window == DwellGuard.OSC_WINDOW
     assert DwellGuard(object(), 0, 2, 5).osc_window == 5
+
+
+def test_safe_buf_holds_only_small_down_steps_with_ample_buffer() -> None:
+    from abr.policy.mlp_policy import DwellGuard
+
+    class _One:
+        name = "one"
+
+        def __init__(self, r):  # type: ignore[no-untyped-def]
+            self.r = r
+
+        def reset(self) -> None:
+            pass
+
+        def decide(self, state):  # type: ignore[no-untyped-def]
+            return self.r
+
+    def st(last, buf, playing=True):  # type: ignore[no-untyped-def]
+        return State(buffer_s=buf, last_rung=last, throughput_kbps=3000.0, throughput_history_kbps=(3000.0,),
+                     rtt_ms=45.0, lcb_kbps=2000.0, playing=playing)
+    g = DwellGuard(_One(3), 0, safe_buf=12.0)
+    assert g.decide(st(4, 15.0)) == 4            # one step down, ample buffer: held
+    assert g.decide(st(4, 8.0)) == 3             # buffer below the threshold: allowed
+    assert DwellGuard(_One(2), 0, safe_buf=12.0).decide(st(4, 15.0)) == 2   # two steps down: never held
+    assert DwellGuard(_One(3), 0, safe_buf=0.0).decide(st(4, 15.0)) == 3    # off
+    assert DwellGuard(_One(3), 0, safe_buf=12.0).decide(st(4, 15.0, playing=False)) == 3
