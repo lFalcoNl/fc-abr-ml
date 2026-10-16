@@ -244,7 +244,7 @@ def policy(name: str, spec: dict[str, Any]) -> Any:
         pol = FirstDecisionDelegate(pol, mpc_first_rule(Config().ladder, int(fd["horizon"]), float(fd["mu"])))
     if int(spec.get("dwell", 0)) > 0 or int(spec.get("osc_hold", 0)) > 0:    # up-switch hysteresis (DwellGuard)
         from abr.policy.mlp_policy import DwellGuard
-        pol = DwellGuard(pol, int(spec.get("dwell", 0)), int(spec.get("osc_hold", 0)))
+        pol = DwellGuard(pol, int(spec.get("dwell", 0)), int(spec.get("osc_hold", 0)), int(spec.get("osc_window", 0)))
     return pol
 
 
