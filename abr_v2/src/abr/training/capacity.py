@@ -61,13 +61,19 @@ def cell_weights(tau_w: NDArray[Any] | None, s_w: NDArray[Any] | None) -> torch.
 def train_capacity(x: NDArray[Any], fut: NDArray[Any], epochs: int = 12, seed: int = 0, block: int = 2000,
                    val_frac: float = 0.1, log: Any = print,
                    hidden: int = 128, tau_w: NDArray[Any] | None = None,
-                   s_w: NDArray[Any] | None = None) -> tuple[QuantileCapacityNet, dict[str, Any]]:
-    """Fit the forecaster; returns the net at its best validation loss and a summary."""
+                   s_w: NDArray[Any] | None = None, groups: NDArray[Any] | None = None
+                   ) -> tuple[QuantileCapacityNet, dict[str, Any]]:
+    """Fit the forecaster; returns the net at its best validation loss and a summary.
+
+    ``groups`` (one id per situation, e.g. the trace window): validation holds out whole groups, so no
+    capacity future appears on both sides through different behaviour policies (audit 2026-10-16, P1.2).
+    Without it, contiguous blocks of ``block`` situations are held out (the legacy split).
+    """
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     y = capacity_targets(fut)
     n = len(x)
-    blocks = np.arange(n) // block
+    blocks = np.arange(n) // block if groups is None else np.unique(np.asarray(groups), return_inverse=True)[1]
     vb = rng.choice(blocks.max() + 1, size=max(1, int((blocks.max() + 1) * val_frac)), replace=False)
     is_val = np.isin(blocks, vb)
     xt, yt = torch.as_tensor(x[~is_val]), torch.as_tensor(y[~is_val])
