@@ -242,6 +242,9 @@ def policy(name: str, spec: dict[str, Any]) -> Any:
         if fd.get("rule") != "mpc":
             raise ValueError(f"unknown first-decision rule {fd!r}")
         pol = FirstDecisionDelegate(pol, mpc_first_rule(Config().ladder, int(fd["horizon"]), float(fd["mu"])))
+    if int(spec.get("dwell", 0)) > 0:               # minimum dwell on a rung before an up-switch
+        from abr.policy.mlp_policy import DwellGuard
+        pol = DwellGuard(pol, int(spec["dwell"]))
     return pol
 
 

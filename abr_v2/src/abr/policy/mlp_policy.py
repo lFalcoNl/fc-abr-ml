@@ -227,3 +227,31 @@ class FirstDecisionDelegate:
         if not any(x > 0 for x in state.throughput_history_kbps):
             return self.first_rule(state)
         return int(self.inner.decide(state))
+
+
+class DwellGuard:
+    """Minimum dwell time on a rung: an up-switch during playback is held until `dwell` segments have passed
+    since the last rung change. Down-switches are never delayed (stall safety), and neither is the startup
+    climb. dwell = 0 changes nothing.
+
+    Targets rung oscillation on volatile links, where a controller that tracks the forecast flips up and
+    down while a smoother baseline holds; the inner controller re-plans from the actual last rung each time."""
+
+    def __init__(self, inner: Any, dwell: int) -> None:
+        self.inner, self.dwell = inner, int(dwell)
+        self._since = self.dwell
+
+    @property
+    def name(self) -> str:
+        return str(self.inner.name)
+
+    def reset(self) -> None:
+        self.inner.reset()
+        self._since = self.dwell
+
+    def decide(self, state: State) -> int:
+        r = int(self.inner.decide(state))
+        if r > state.last_rung and state.playing and self._since < self.dwell:
+            r = state.last_rung
+        self._since = 0 if r != state.last_rung else self._since + 1
+        return r
