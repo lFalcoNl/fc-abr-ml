@@ -38,10 +38,14 @@ class SimConfig:
     # the policy sees the RTT of the last completed download, and State carries the observed size and
     # download-time history plus the real sizes of the next segments at every rung.
     physics: str = "v3"
+    # player abandonment rule A1 (PREREG4 section 3.6, abr.eval.abandon), identical for every controller; v4 only
+    abandon: bool = False
 
     def __post_init__(self) -> None:
         if self.physics not in PHYSICS:
             raise ValueError(f"physics must be one of {PHYSICS}, got {self.physics!r}")
+        if self.abandon and self.physics != "v4":
+            raise ValueError("abandonment rule A1 is defined for physics v4 only")
 
 
 PHYSICS = ("v3", "v4")
@@ -68,6 +72,7 @@ class PlayerState:
     dl_history: list[float] = field(default_factory=list)       # download time of each segment, s
     last_rtt_ms: float = -1.0                                   # RTT charged on the last download (< 0: none yet)
     capped_downloads: int = 0
+    abandons: int = 0
 
     def clone(self) -> PlayerState:
         """Independent deep copy (lists + LCB estimator) for branch-and-score lookaheads."""
@@ -84,6 +89,8 @@ class StepResult:
     sample: TraceSample
     bitrate_kbps: float
     download_time_s: float
+    rung: int = -1               # the rung delivered (differs from the requested one after an abandonment)
+    abandoned: bool = False
 
 
 def _download_time_s(trace: Trace, t_start_s: float, size_kbit: float, rtt_s: float) -> float:
@@ -135,7 +142,7 @@ def _sample_at(trace: Trace, t_s: float) -> TraceSample:
     return trace.samples[_index(trace, t_s)]
 
 
-def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) -> StepResult:
+def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int, abandon: bool = False) -> StepResult:
     """Apply one segment download at ``rung`` to ``ps`` in place; return the step's rebuffer and goodput.
 
     Physics (shared by the harness and the teacher): tick-accurate download, a startup-buffering phase that
@@ -158,12 +165,25 @@ def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) 
         size_kbit = row[ps.segment_index % len(row)]
     else:
         size_kbit = ladder.bitrates_kbps[rung] * seg_s
-    dl_s, capped = _download(trace, ps.t_s, size_kbit, sample.rtt_ms / 1000.0)
+    abandoned = False
+    if abandon:
+        # rule A1: the player may give up the request and refetch lower; dl_s is the whole fetch (wasted time
+        # included), the goodput is the delivered transfer's
+        from abr.eval.abandon import fetch_a1
+        row_sizes = [sizes_ahead(ps, ladder, 1)[0][r] for r in range(ladder.n_rungs)]
+        f = fetch_a1(trace, ps.t_s, rung, row_sizes, sample.rtt_ms / 1000.0, seg_s, ps.buffer_s, ps.playing,
+                     REAL_TIME_PLAYBACK)
+        rung, abandoned, capped, dl_s = f.rung, f.abandoned, f.capped, f.time_s
+        size_kbit = row_sizes[rung]
+        measured_tp = size_kbit / f.final_dl_s if f.final_dl_s > 1e-9 else sample.bandwidth_kbps
+        ps.abandons += int(abandoned)
+    else:
+        dl_s, capped = _download(trace, ps.t_s, size_kbit, sample.rtt_ms / 1000.0)
+        measured_tp = size_kbit / dl_s if dl_s > 1e-9 else sample.bandwidth_kbps
     ps.capped_downloads += int(capped)
     ps.last_rtt_ms = sample.rtt_ms
     ps.size_history.append(size_kbit)
     ps.dl_history.append(dl_s)
-    measured_tp = size_kbit / dl_s if dl_s > 1e-9 else sample.bandwidth_kbps
     ps.t_s += dl_s
 
     if not ps.playing:
@@ -185,7 +205,7 @@ def player_step(ps: PlayerState, trace: Trace, ladder: LadderConfig, rung: int) 
     ps.tp_history.append(measured_tp)
     ps.last_rung = rung
     ps.segment_index += 1
-    return StepResult(rebuffer, measured_tp, sample, float(ladder.bitrates_kbps[rung]), dl_s)
+    return StepResult(rebuffer, measured_tp, sample, float(ladder.bitrates_kbps[rung]), dl_s, rung, abandoned)
 
 
 def next_segment_size(ps: PlayerState, ladder: LadderConfig, rung: int) -> tuple[float, float]:
@@ -299,7 +319,8 @@ def simulate(
         buffers.append(ps.buffer_s)
         rung = max(0, min(ladder.n_rungs - 1, rung))
         was_playing = ps.playing
-        step = player_step(ps, trace, ladder, rung)
+        step = player_step(ps, trace, ladder, rung, cfg.abandon)
+        rung = step.rung
         if not was_playing:
             startup_s += step.download_time_s
         nsize, nratio = next_segment_size(ps, ladder, rung)
@@ -337,4 +358,5 @@ def simulate(
         decide_s=tuple(decide_times),
         wrapped_s=max(0.0, ps.t_s - trace.duration_s) if REAL_TIME_PLAYBACK else 0.0,
         capped_downloads=ps.capped_downloads,
+        abandons=ps.abandons,
     )

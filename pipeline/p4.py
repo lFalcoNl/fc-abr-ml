@@ -51,6 +51,7 @@ def metrics4(session: Any) -> dict[str, float]:
         raise ValueError(f"non-finite metrics {bad} for {session.scenario}")
     m["wrapped_s"] = float(session.wrapped_s)
     m["capped_downloads"] = float(session.capped_downloads)
+    m["abandons"] = float(session.abandons)
     return m
 
 
