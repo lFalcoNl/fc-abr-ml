@@ -22,11 +22,11 @@ import heapq
 import json
 import sys
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 import numpy as np
-
 from puffer import BUCKET, CACHE, GAP_S, SPLITS3, WINDOW_S, _order_key, chunks_of_day
 
 KEEP4 = {"train": 10000, "dev": 3000, "test": 3000}
@@ -92,7 +92,7 @@ def _stream_rows(url: str, tmp: Path) -> Iterator[dict[str, str]]:
             f.write(b)
     with open(tmp, "rb") as f:
         gz = f.read(2) == b"\x1f\x8b"
-    fh = gzip.open(tmp, "rt", newline="") if gz else open(tmp, "rt", newline="")
+    fh = gzip.open(tmp, "rt", newline="") if gz else open(tmp, newline="")
     rd = csv.reader(fh)
     head = next(rd)
     for row in rd:
