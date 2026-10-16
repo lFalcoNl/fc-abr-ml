@@ -8,6 +8,8 @@ the ML (AMENDMENT_FUGU.md). Dev only; never the test split.
 """
 from __future__ import annotations
 
+EXPLORATORY_BANNER = '> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.'
+
 import json
 import os
 import sys
@@ -104,12 +106,9 @@ B = 10000
 
 
 def _boot(d, cl):
-    ids = sorted(set(cl)); pos = {c: i for i, c in enumerate(ids)}
-    k = np.array([pos[c] for c in cl]); s = np.bincount(k, d, len(ids)); n = np.bincount(k, None, len(ids))
-    pick = np.random.default_rng(0).integers(0, len(ids), (B, len(ids)))
-    m = s[pick].sum(1) / n[pick].sum(1)
+    from abr.eval.clustered import replicate_means
+    m = replicate_means(d, cl, B, 0)
     return float(np.quantile(m, 0.025)), float(np.quantile(m, 0.975))
-
 
 METRICS = [("Quality", "qoe_lin", "linear QoE", 1), ("Quality", "qoe_log", "log QoE", 1), ("Quality", "qoe_hd", "HD QoE", 1),
            ("Quality", "p1203", "P.1203 MOS", 1), ("Quality", "top_share", "top-quality share", 1),
@@ -140,7 +139,7 @@ def report() -> None:
     qoe = {b: float(BV[b]["qoe_lin"].mean()) for b in bases}
     qoe["ttp_mpc"] = float(F["qoe_lin"].mean())
     best = max(qoe, key=qoe.get)
-    L = ["# TTP-MPC (simulator-faithful approximation of Fugu) on Puffer dev, 1500 windows\n",
+    L = [EXPLORATORY_BANNER + "\n\n" + "# TTP-MPC (simulator-faithful approximation of Fugu) on Puffer dev, 1500 windows\n",
          f"Horizon tuning (pooled linear QoE): {json.dumps({f'H{k}': round(v, 4) for k, v in tune.items()})}; chosen H = {h} "
          "(paper default 5). TTP trained on Puffer TRAIN only (analysis_nistall/fugu/ttp_s0_meta.json).\n",
          "Baselines by pooled linear QoE (higher better): " + ", ".join(f"{b} {v:.3f}" for b, v in sorted(qoe.items(), key=lambda x: -x[1]))

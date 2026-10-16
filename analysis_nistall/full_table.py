@@ -3,6 +3,7 @@
 dash.js Throughput (EWMA) on Puffer dev (1500 windows, committed rows). W/T/L by recording-clustered
 paired bootstrap (10,000), 95% CI of the difference in the metric's good direction. Startup: non-inferiority
 with margin max(10% of the baseline mean, 0.25 s) (PREREG3 metric 14)."""
+EXPLORATORY_BANNER = '> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.'
 import json
 from pathlib import Path
 import numpy as np
@@ -20,10 +21,8 @@ COLS = [("ML (P6)", None), ("tuned MPC", "mpc"), ("BOLA", "bola"), ("Pensieve v1
 B = 10000
 
 def boot(d, cl):
-    ids = sorted(set(cl)); pos = {c: i for i, c in enumerate(ids)}
-    k = np.array([pos[c] for c in cl]); s = np.bincount(k, d, len(ids)); n = np.bincount(k, None, len(ids))
-    pick = np.random.default_rng(0).integers(0, len(ids), (B, len(ids)))
-    m = s[pick].sum(1) / n[pick].sum(1)
+    from abr.eval.clustered import replicate_means
+    m = replicate_means(d, cl, B, 0)
     return np.quantile(m, 0.025), np.quantile(m, 0.975)
 
 def fmt(key, v):
@@ -38,7 +37,7 @@ def main():
     cl = [r["name"].split("#")[0] for r in rows]
     ml = {key: np.array([np.mean([r["m"][s][key] for s in seeds]) for r in rows]) for _, key, *_ in M}
     base = {b: {key: np.array([r["m"][b][key] for r in rows]) for _, key, *_ in M} for _, b in COLS if b}
-    L = ["# Puffer dev, 1500 windows (PREREG3 committed rows): ML = P6, 5-seed mean, PRE-PARITY\n",
+    L = [EXPLORATORY_BANNER + "\n\n" + "# Puffer dev, 1500 windows (PREREG3 committed rows): ML = P6, 5-seed mean, PRE-PARITY\n",
          "PRE-PARITY: P6 planned with each rung's REAL next-segment size; the baselines plan with nominal sizes "
          "(PREREG3 parity audit). These numbers are NOT claimable. Marks on baseline cells: the ML vs that "
          "baseline, 95% recording-clustered bootstrap CI of the difference in the good direction: W = ML "

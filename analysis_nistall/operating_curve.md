@@ -1,3 +1,5 @@
+> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.
+
 # QoE vs stalls, Puffer dev (1500 windows), committed rows
 
 | controller | qoe_lin | rebuffer_s | rebuffer_ratio | stall_count | longest_stall_s | stalled | bitrate_mbps |

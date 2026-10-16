@@ -1,3 +1,5 @@
+> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.
+
 # PREREG4 (DRAFT, not approved, nothing scored under it): "QoE non-inferior, significantly fewer stalls"
 
 Written 2026-10-16 at FalcoN's request, AFTER reading committed PREREG3 dev rows (analysis_nistall/

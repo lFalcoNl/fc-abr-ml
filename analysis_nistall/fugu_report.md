@@ -1,3 +1,5 @@
+> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.
+
 # TTP-MPC (simulator-faithful approximation of Fugu) on Puffer dev, 1500 windows
 
 Horizon tuning (pooled linear QoE): {"H5": 10.4207, "H3": 10.8118, "H8": 10.8903}; chosen H = 8 (paper default 5). TTP trained on Puffer TRAIN only (analysis_nistall/fugu/ttp_s0_meta.json).
