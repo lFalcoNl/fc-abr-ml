@@ -1,3 +1,5 @@
+> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.
+
 # Puffer dev, 1500 windows (PREREG3 committed rows): ML = P6, 5-seed mean, PRE-PARITY
 
 PRE-PARITY: P6 planned with each rung's REAL next-segment size; the baselines plan with nominal sizes (PREREG3 parity audit). These numbers are NOT claimable. Marks on baseline cells: the ML vs that baseline, 95% recording-clustered bootstrap CI of the difference in the good direction: W = ML significantly better, T = tie (CI spans 0), L = ML significantly worse; startup uses non-inferiority (NI = non-inferior, margin max(10%, 0.25 s)). ** = best value in the row.

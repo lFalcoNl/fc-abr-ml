@@ -6,16 +6,15 @@ mean over its 5 seeds per window; competitors: the best baseline by pooled linea
 Pensieve v12 / ctrl13. Recording-clustered paired bootstrap (10,000), 95% CI of the mean difference in the
 metric's GOOD direction (positive = candidate better). No new simulation; no test data.
 """
+EXPLORATORY_BANNER = '> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.'
 import json, sys
 from pathlib import Path
 import numpy as np
 
 B = 10000
 def boot(d, cl, seed=0):
-    ids = sorted(set(cl)); idx = {c: [i for i, x in enumerate(cl) if x == c] for c in ids}
-    s = np.array([d[idx[c]].sum() for c in ids]); n = np.array([len(idx[c]) for c in ids])
-    pick = np.random.default_rng(seed).integers(0, len(ids), (B, len(ids)))
-    m = s[pick].sum(1) / n[pick].sum(1)
+    from abr.eval.clustered import replicate_means
+    m = replicate_means(d, cl, B, seed)
     return float(d.mean()), float(np.quantile(m, 0.025)), float(np.quantile(m, 0.975))
 
 def table(rows, mkey, metrics, comps, label):
@@ -34,7 +33,7 @@ def table(rows, mkey, metrics, comps, label):
     return out
 
 def main():
-    out = ["# Reality check: QoE and stalls vs fair baselines (committed dev rows)\n",
+    out = [EXPLORATORY_BANNER + "\n\n" + "# Reality check: QoE and stalls vs fair baselines (committed dev rows)\n",
            "Cells: mean difference in the GOOD direction (positive = candidate better), 95% clustered-bootstrap CI; "
            "* = CI above 0 (better), (-) = CI below 0 (worse). Candidate = 5-seed mean.\n"]
     P3 = [("qoe_lin", 1), ("rebuffer_s", -1), ("rebuffer_ratio", -1), ("stall_count", -1), ("longest_stall_s", -1), ("stalled", -1)]

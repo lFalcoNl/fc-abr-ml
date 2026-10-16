@@ -1,3 +1,5 @@
+> **EXPLORATORY, NOT EVIDENCE.** PREREG3-era Puffer dev numbers: about 20 candidates were scored on these same 1500 dev windows (selection-biased), under physics v3 with the defects of AUDIT_2026-10-16.md (RTT counted twice, oracle first decision, near-future RTT, unequal size information). Superseded by PREREG4.
+
 # Reality check: QoE and stalls vs fair baselines (committed dev rows)
 
 Cells: mean difference in the GOOD direction (positive = candidate better), 95% clustered-bootstrap CI; * = CI above 0 (better), (-) = CI below 0 (worse). Candidate = 5-seed mean.
