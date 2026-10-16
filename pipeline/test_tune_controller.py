@@ -76,3 +76,14 @@ def test_softmin_lies_between_min_and_mean_and_favours_balanced_wins() -> None:
     assert aggregate(balanced, "softmin") > aggregate(t, "softmin")
     assert aggregate(balanced, "mean") < aggregate(t, "mean")
     assert np.isclose(aggregate([5.0] * 13, "softmin"), T_CAP)
+
+
+def test_qoe_bonus_rewards_quality_beyond_the_significance_cap() -> None:
+    strong, base = _rows(1.0)
+    stronger = [{**r, "qoe_lin": r["qoe_lin"] + 0.5} for r in strong]
+    s0, _ = objective(strong, base, "mean", 0.5, 0.0)
+    s1, _ = objective(stronger, base, "mean", 0.5, 0.0)
+    b0, _ = objective(strong, base, "mean", 0.5, 0.2)
+    b1, _ = objective(stronger, base, "mean", 0.5, 0.2)
+    assert np.isclose(s0, s1)                  # both capped: no difference without the bonus
+    assert b1 > b0 > s0                        # with the bonus, more quality scores higher
