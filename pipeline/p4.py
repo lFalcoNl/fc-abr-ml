@@ -36,6 +36,21 @@ STARTUP_NI = (0.10, 0.25)            # margin max(10% of B's mean, 0.25 s)
 GRIDS4: dict[str, dict[str, list[Any]]] = {**BASELINE_GRIDS, "ttp_mpc": {"horizon": [5, 3, 8]},
                                            "pensieve_puffer": {}}
 BASELINES4 = tuple(GRIDS4)
+# Amendment P4-1: the primary roster of the dev-confirm and test looks (the strongest three, including the two
+# hardest for the ML: TTP-MPC on QoE, BOLA on stalls). A dropped baseline returns to the primary comparator set
+# if its confirmatory dev-select QoE is above or within NEAR_BEST_SHARE of the best primary baseline's.
+PRIMARY = ("ttp_mpc", "pensieve_puffer", "bola")
+
+
+def primary_comparator(pooled_qoe: dict[str, float]) -> dict[str, Any]:
+    """B* and the near-best set among PRIMARY, plus any non-primary baseline that would soften the gate if dropped."""
+    best = max(PRIMARY, key=lambda b: pooled_qoe[b])
+    bar = pooled_qoe[best] - NEAR_BEST_SHARE * abs(pooled_qoe[best])
+    near = [b for b in PRIMARY if pooled_qoe[b] >= bar]
+    added_back = sorted(b for b in pooled_qoe if b not in PRIMARY and pooled_qoe[b] >= bar)
+    return {"best": max([best, *added_back], key=lambda b: pooled_qoe[b]),
+            "near_best": sorted(set(near) | set(added_back), key=lambda b: -pooled_qoe[b]),
+            "added_back": added_back, "primary": list(PRIMARY)}
 
 try:                                  # section 4: P.1203 must be available, never silently NaN
     import itu_p1203  # noqa: F401
@@ -88,10 +103,12 @@ def one_baseline(b: str, point: dict[str, Any]) -> Any:
     return baseline_roster({b: point} if point else None)[b]
 
 
-def roster4(params: dict[str, dict[str, Any]]) -> dict[str, Any]:
-    """Every PREREG4 baseline at its tuned grid point (default: the grid's first entry)."""
+def roster4(params: dict[str, dict[str, Any]], names: list[str] | None = None) -> dict[str, Any]:
+    """PREREG4 baselines (all, or ``names``) at their tuned grid points (default: the grid's first entry)."""
     pols = {}
     for b, grid in GRIDS4.items():
+        if names is not None and b not in names:
+            continue
         pt = {k: params.get(b, {}).get(k, g[0]) for k, g in grid.items()}
         for k, v in pt.items():
             if v not in grid[k]:
@@ -109,7 +126,7 @@ def build_policies(spec: dict[str, Any]) -> dict[str, Any]:
     | {"kind": "ml", "candidate"} (the ML builder is registered by the Phase 2 controller module).
     """
     if spec["kind"] == "roster":
-        return roster4(spec["params"])
+        return roster4(spec["params"], spec.get("names"))
     if spec["kind"] == "grid":
         b = spec["baseline"]
         return {f"{b}|{json.dumps(p, sort_keys=True)}": one_baseline(b, p) for p in spec["points"]}

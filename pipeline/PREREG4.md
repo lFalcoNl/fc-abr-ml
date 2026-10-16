@@ -153,3 +153,20 @@ A pass is a claim about Puffer fixed-broadband web video, in simulation.
 - No other controller's code changed. The five baselines already tuned under A1 were tuned with byte-identical code paths, so their rows are kept.
 
 The bug weakened a baseline; fixing it can only make the roster stronger. FESTIVE was never near the comparator.
+
+## Amendment P4-1 (2026-10-16, owner's request, before any dev-confirm or test scoring)
+
+**Primary roster: three baselines.** The owner asked for at most 3 primary competitors, chosen as the strongest and most representative and explicitly including the hardest for the ML:
+1. **TTP-MPC**, the simulator-faithful Fugu approximation: best by QoE, and Puffer's deployed state of the art.
+2. **Pensieve-Puffer:** the canonical learned-RL rival, retrained in-domain.
+3. **BOLA:** the classical buffer-based stall specialist, which beats the ML on every stall metric on dev-select.
+
+**Comparator rule, applied within the primary roster:**
+- B\* is the primary baseline with the highest pooled dev-select QoE under the confirmatory physics, plus the 2% near-best set.
+- **Anti-softening safeguard:** any of the 9 other baselines whose confirmatory dev-select QoE is above that bar, or within 2% of it, is added back to the primary comparator set and scored in the looks. Dropping a baseline can therefore never remove a QoE-competitive comparator from the gate.
+
+**The other 9 baselines** (MPC, RobustMPC, dash.js throughput, dash.js Dynamic, hls.js, BBA-0, FESTIVE, Pensieve v12, Pensieve ctrl13):
+- They are scored on dev-select under the confirmatory physics (the p0ab run) and reported as a clearly labelled secondary / appendix table.
+- They are not scored in the dev-confirm or test looks unless added back.
+
+**Section 6 is unchanged otherwise.** The claim is against the near-best set only. "Fewer stalls than BOLA" is not part of the claim, and is reported as a secondary result whatever it shows.
