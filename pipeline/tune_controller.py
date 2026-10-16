@@ -48,7 +48,7 @@ class Param:
 
 
 SPACE: tuple[Param, ...] = (
-    Param("sw_w", 0.3, 3.0),
+    Param("sw_w", 0.3, 6.0),
     Param("low_sw_w", 0.0, 8.0),
     Param("q_log_w", 0.0, 2.0),
     Param("clean_z", 1.0, 14.0),
@@ -58,9 +58,10 @@ SPACE: tuple[Param, ...] = (
     Param("fast_free", 0.0, 1.5),
     Param("recover_buf", 0.0, 8.0),
     Param("up_hold", 0, 3, integer=True),
-    Param("hold_bonus", 0.0, 2.0),
-    Param("hold_rel", 0.0, 0.6),
+    Param("hold_bonus", 0.0, 4.0),
+    Param("hold_rel", 0.0, 1.0),
     Param("max_step", 1, 3, integer=True),
+    Param("few_switch", 0, 2, integer=True),
 )
 
 
