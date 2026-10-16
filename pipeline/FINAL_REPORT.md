@@ -1,6 +1,61 @@
 # FC-ABR research loop: final report
 
-Status: **stopped, no win.** The frozen best candidate (c9) was tested once on the sealed Lumos5G set under
+## PREREG3 status (Puffer, 2026-10-16): dev gate met, not frozen, no test look taken
+
+Under PREREG3 (Puffer, 14 metrics, a significant win on all 13 plus startup non-inferiority, against the single
+best baseline, tuned MPC) the candidate `P21_pf4_sb8` (5 seeds) **passes the dev gate**, but it **cannot be
+frozen** under the strict reading of section 3, so the single sealed test run has **not** been made and no test
+data has been read. Every number is in `LEDGER.jsonl` and `dev_runs/p3/P20/{rows,gate}.json`.
+
+| metric (ML minus tuned MPC, better direction, 1500 dev windows, 5 seeds) | difference | 95% CI | adjusted p |
+|---|---|---|---|
+| QoE linear | +0.356 | 0.306 to 0.407 | 0.00013 |
+| QoE log | +0.039 | 0.031 to 0.047 | 0.00013 |
+| QoE HD | +0.090 | 0.059 to 0.121 | 0.00013 |
+| P.1203 | +0.065 | 0.055 to 0.075 | 0.00013 |
+| top-quality share | +0.0053 | 0.0028 to 0.0077 | 0.00065 |
+| rebuffer time, s | +0.901 | 0.752 to 1.055 | 0.00013 |
+| rebuffer ratio | +0.0042 | 0.0036 to 0.0049 | 0.00013 |
+| stall count | +0.446 | 0.383 to 0.511 | 0.00013 |
+| longest stall, s | +0.318 | 0.245 to 0.399 | 0.00013 |
+| stalled-session share | +0.027 | 0.013 to 0.040 | 0.00059 |
+| bitrate, Mb/s | +0.058 | 0.036 to 0.080 | 0.00013 |
+| switch count | +0.162 | 0.047 to 0.279 | 0.0109 |
+| mean switch size, Mb/s | +0.368 | 0.230 to 0.505 | 0.00013 |
+| startup, s (non-inferiority, margin 0.25) | +0.048 better | | passes |
+
+Why it is not frozen. Section 3 also requires a candidate to beat the previous best candidate on QoE linear
+(p < 0.05). Mean QoE linear: tuned MPC 10.669; P6 11.017; P17 11.045 (12 of 13 metrics, did not pass the gate);
+P19 11.030; P20 (P21_pf4_sb8) 11.025. Against P17 the difference is -0.020 (CI -0.044 to +0.002, p 0.93). The
+check was run against P6 for P17 and P19 and against P17 from P20 on (strict reading, recorded in the ledger
+before P20 was scored). The project owner was asked whether to read "previous best candidate" as the best
+gate-passing candidate; the answer was to keep the strict reading, and later that results must withstand review
+on all 5 seeds and publication. No amendment was made.
+
+What was tried to raise QoE above P17 without losing a metric, all negative: controller settings by
+cross-entropy search (T3 to T8; the final search found no setting better than its start in 96 samples);
+sharper forecasters (pf4: 12,000 train windows, DAgger on the deployed parity planner); channel RTT as a
+forecast input (R2 gain 0.002); planner settings never searched before (stall discount, horizon, tree branches,
+z cap: every one lowers QoE, alpha and eta have no effect in this mode); a decision-focused forecaster loss
+(earlier, c14: no change). The design sits at about +0.36 to +0.38 QoE over MPC.
+
+How the result was built, for review. The audit of 2026-10-15 (workflow wf_1f53ee79-2f7, 8 confirmed findings
+of 20) showed that the learned-policy and earlier planner candidates used the real next-segment sizes and the
+session progress, which the MPC baseline does not use, so P1 to P11 and the PREREG2 candidate c9 are excluded
+and the PREREG2 result carries a note. From P16 on, the planner plans with nominal sizes and its first
+decision (before any measurement) is MPC's own, so it gains nothing from the simulator's initial bandwidth
+hint. Switch control (the last metric to win) is two narrow hysteresis rules, an oscillation hold on up-switches
+(4 of the last 9 decisions) and a hold of one-rung down-switches while the buffer is at least 8 s (chosen on two
+held-out train slices). The learned policy network (NN1 to NN7) did not generalise: its best parity result was
+7 of 13 on one seed. `pipeline/preflight3.py` is run before every dev scoring and, for the sealed run, covers
+the P.1203 dependency, the working directory, the single confirm, and leftover partial files; it passes for
+P21_pf4_sb8.
+
+Open decision. Whether P21_pf4_sb8 may be frozen is the project owner's: it needs a logged amendment of the
+previous-best check (before any test data is read), or a new idea that raises QoE linear significantly above
+P17. The time cap is 2026-10-30.
+
+Earlier status (PREREG2, Lumos5G): **stopped, no win.** The frozen best candidate (c9) was tested once on the sealed Lumos5G set under
 PREREG2 and **failed its primary endpoint**: pooled QoE was a significant win over the best baseline, but
 P.1203 was a significant loss. The Lumos5G set is now spent. The Malaysian reserve (Mendeley 8vvn3k3hmz) is
 untouched and is the only remaining fresh data. Every number below comes from committed files
