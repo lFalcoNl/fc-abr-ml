@@ -80,12 +80,14 @@ def cmd_run(kind: str, tag: str) -> None:
     sys.path.insert(0, str(REPO / "abr_v2" / "src"))
     import puffer4
     from ml4 import verify_candidate4
-    from p4 import BASELINES4, OUT, claim, load_rows, run, summary
+    from p4 import OUT, claim, load_rows, primary_comparator, run, summary
     cand, h = _cand(tag)
     _check(kind, tag, h)
     verify_candidate4(cand)
     frozen = json.loads((OUT / "p0ab" / "baselines.json").read_text())
-    near, params = frozen["comparator"]["near_best"], frozen["params"]
+    comp = primary_comparator(frozen["comparator"]["pooled_qoe_lin"])        # Amendment P4-1
+    near, params = comp["near_best"], frozen["params"]
+    scored = sorted(set(comp["primary"]) | set(comp["added_back"]))
     if kind == "dev-confirm":
         wins = puffer4.load("dev", puffer4.DEV_CONFIRM)
     else:
@@ -93,15 +95,15 @@ def cmd_run(kind: str, tag: str) -> None:
             puffer4.build("test")
         wins = puffer4.load("test")
     out = OUT / f"{kind}_{tag}"
-    run(wins, {"kind": "roster", "params": params}, out / "baselines.jsonl", True)
+    run(wins, {"kind": "roster", "params": params, "names": scored}, out / "baselines.jsonl", True)
     run(wins, {"kind": "ml", "candidate": cand}, out / "ml.jsonl", True)
     rows = load_rows([out / "baselines.jsonl", out / "ml.jsonl"])
     res = {s: claim(rows, near, seed=s) for s in SEEDS[kind]}
     main_seed = SEEDS[kind][0]
     ml_keys = [f"ml_s{i}" for i in range(5)]
-    result = {"kind": kind, "candidate": tag, "n_windows": len(rows), "frozen_comparator": near,
+    result = {"kind": kind, "candidate": tag, "n_windows": len(rows), "frozen_comparator": comp,
               "claim": res[main_seed], "confirm_bootstrap_seed": {"seed": SEEDS[kind][1], "PASS": res[SEEDS[kind][1]]["PASS"]},
-              "summary": summary(rows, [*BASELINES4, *ml_keys])}
+              "summary": summary(rows, [*scored, *ml_keys])}
     (out / "result.json").write_text(json.dumps(result, indent=1))
     with LOOKS.open("a") as fh:
         fh.write(json.dumps({"prereg": "PREREG4", "event": "result", "kind": kind, "candidate": tag,
