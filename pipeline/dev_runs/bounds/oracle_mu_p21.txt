@@ -1,0 +1,9 @@
+150 dev windows (every 10th); oracle-forecast planner (P21_pf4_sb8 with the trace's true mean capacity as forecast), planner variants
+variant                       qoe_lin bitrate_mbp  rebuffer_s     stalled stall_count    switches switch_size       p1203
+{"mu": 16.0}                   10.557      12.497       3.190       0.113       0.473       3.633       7.154       4.110
+{"mu": 40.0}                   10.596      12.432       3.191       0.093       0.433       3.867       5.991       4.092
+{"mu": 100.0}                  10.637      12.368       3.165       0.080       0.413       3.807       6.727       4.078
+{"mu": 300.0}                  10.603      12.321       3.180       0.080       0.413       3.587       9.203       4.051
+{"mu": 100.0, "sw_w": 3.0}     10.521      12.146       3.142       0.107       0.420       2.480       6.377       4.028
+{"mu": 300.0, "sw_w": 3.0}     10.466      12.103       3.143       0.107       0.420       2.367       9.325       4.004
+first stall of the stalled sessions (oracle, mu 100): median segment 30 (not the first decision); 8% of sessions stall with or without the MPC first decision

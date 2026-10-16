@@ -78,6 +78,26 @@ streams at lower quality (dash.js throughput 11.9 and BOLA 11.1 Mb/s against the
 margin does not cover these: win-or-tie on every metric against every working competitor is not met, and the
 stall metrics are where it is furthest.
 
+Fugu-style competitor and the dominance question (dev, secondary; `fugu.py`, `train_fugu.py`, `score_fugu.py`,
+`bound_*.py`, `dev_runs/bounds/`). Fugu, Puffer's own algorithm, is reproduced as a learned transmission-time
+predictor plus a stochastic MPC with this study's QoE as the objective, nominal planned sizes and MPC's first
+decision (the real Fugu also reads TCP statistics, which the simulator does not carry). It scores QoE linear
+10.894, above every baseline of the locked set (MPC 10.669), so it would be the best baseline if it were in the
+gate; it is not, so the gate is unchanged and Fugu-style is reported only on dev (the locked test runner does not
+score it). The ML (11.025) against it: 8 wins (QoE linear +0.131, QoE log, rebuffer time, ratio, stall count,
+longest stall, switches, switch size), 3 ties (QoE HD, P.1203, stalled share), 2 losses (bitrate 12.46 against
+12.69 Mb/s, top-quality share).
+
+Can the ML significantly dominate all competitors on all 13 metrics? Not with this design, and bound checks say
+not with any causal one. The competitors sit at different corners: BOLA stalls least (3.7% of sessions on a
+held-out train slice), the dash.js throughput rule switches least (1.8 per session), MPC and Fugu-style stream
+the highest bitrate. A planner with the TRUE mean future capacity as its forecast still stalls in 8% of sessions
+(BOLA 7%) because a requested chunk cannot be abandoned when capacity collapses during its download, and still
+switches more than the throughput rule. The real ML at default settings reaches 13.2 Mb/s with 18% of sessions
+stalling; tilting it to safety (stall weight 100 to 300) reaches 4.0 to 6.8% stalling at 12.7 to 12.9 Mb/s, never
+below BOLA's stalls, and loses bitrate to MPC and the throughput rule as soon as the stalls fall. What is
+reachable: QoE linear, log and HD above every competitor, and win-or-tie on most of the remaining metrics.
+
 Open decision. Whether P21_pf4_sb8 may be frozen is the project owner's: it needs a logged amendment of the
 previous-best check (before any test data is read), or a new idea that raises QoE linear significantly above
 P17. The time cap is 2026-10-30.
