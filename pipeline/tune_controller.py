@@ -62,6 +62,7 @@ SPACE: tuple[Param, ...] = (
     Param("hold_rel", 0.0, 1.0),
     Param("max_step", 1, 3, integer=True),
     Param("few_switch", 0, 2, integer=True),
+    Param("dwell", 0, 6, integer=True),           # spec-level: DwellGuard (mlp_policy), not a SessionConfig field
 )
 
 
@@ -174,7 +175,9 @@ def _eval(job: tuple[int, dict[str, Any] | None]) -> dict[str, float]:
     if setting is None:
         pol = baseline_roster(sp["baseline_params"])[BEST_BASELINE]
     else:
-        pol = V4.policy("ml", {**sp["ml"], "cfg": {**sp["ml"]["cfg"], **setting}})
+        cfg_part = {k: v for k, v in setting.items() if k != "dwell"}      # dwell is a spec-level setting
+        pol = V4.policy("ml", {**sp["ml"], "cfg": {**sp["ml"]["cfg"], **cfg_part},
+                               "dwell": setting.get("dwell", sp["ml"].get("dwell", 0))})
     cfg = Config()
     return metrics14(simulate(pol, _W["wins"][i], cfg.ladder, SimConfig(policy=cfg.policy)))
 
@@ -209,7 +212,8 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     st_path = out / "state.json"
 
-    opt = CrossEntropy(SPACE, cand["seeds"][0]["spec"]["cfg"], a.seed)
+    start = {**cand["seeds"][0]["spec"]["cfg"], "dwell": cand["seeds"][0]["spec"].get("dwell", 0)}
+    opt = CrossEntropy(SPACE, start, a.seed)
     base_rows: list[dict] | None = None
     best_rows: dict[str, list[dict]] = {}          # rows of each setting scored in this process, by its JSON
     if st_path.exists():
@@ -243,7 +247,9 @@ def main() -> None:
                             f"cross-entropy search on {len(wins)} Puffer TRAIN windows (hash positions "
                             f"{a.offset} to {a.offset + a.windows - 1}), objective ({a.aggregate}) score {score:+.3f}.")
     for s in tuned["seeds"]:
-        s["spec"]["cfg"].update(best)
+        s["spec"]["cfg"].update({k: v for k, v in best.items() if k != "dwell"})
+        if "dwell" in best:
+            s["spec"]["dwell"] = best["dwell"]
     path = PIPE / "candidates" / f"{tuned['name']}.json"
     path.write_text(json.dumps(tuned, indent=1))
     (out / "result.json").write_text(json.dumps({"best": best, "score": score, "t_on_tuning_windows": t,
