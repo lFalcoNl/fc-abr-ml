@@ -139,3 +139,17 @@ As in PREREG section 10 and PREREG3 section 5:
 - every number from committed code and files.
 
 A pass is a claim about Puffer fixed-broadband web video, in simulation.
+
+## Amendment P3-1 (2026-10-16, during Phase 3, before FESTIVE's abandonment-tune result was read)
+
+**The bug.** FESTIVE's delayed-update efficiency term divided by the highest rung the estimate supports, not by the reference rung as in Jiang et al. (CoNEXT 2012). From the bottom of any ladder a one-rung step up then never paid for its stability cost. FESTIVE stayed at the lowest rung on every link faster than about 2 Mb/s:
+- dev-select QoE 0.39;
+- the same failure on the paper's own 0.35 to 3 Mb/s ladder.
+
+**The fix.** `realworld.FestivePolicy` uses the paper's min(p × estimate, b_ref). A regression test pins it.
+
+**What changes.**
+- FESTIVE is re-tuned on dev-select under the confirmatory physics: its partial abandonment-tune rows, made with the buggy code, are discarded.
+- No other controller's code changed. The five baselines already tuned under A1 were tuned with byte-identical code paths, so their rows are kept.
+
+The bug weakened a baseline; fixing it can only make the roster stronger. FESTIVE was never near the comparator.

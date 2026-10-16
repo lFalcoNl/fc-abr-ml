@@ -53,3 +53,18 @@ def test_festive_gradual_up_and_immediate_down() -> None:
     q = FestivePolicy(LAD)
     q.reset()
     assert q.decide(_st(10.0, 1, (5000.0,) * 5)) == 1     # rich link, but must stay 2 segments on level 1
+
+
+def test_festive_climbs_on_a_fast_link() -> None:
+    """Amendment P3-1: with the paper's efficiency target (the reference rung) FESTIVE leaves the lowest rung."""
+    from abr.config import LadderConfig
+    from abr.data.traces import Trace, TraceSample
+    from abr.eval.simulator import SimConfig, simulate
+    from abr.policy.realworld import FestivePolicy
+
+    lad = LadderConfig()
+    tr = Trace(name="c", seed=0, samples=tuple(TraceSample(bandwidth_kbps=20000.0, rtt_ms=40.0, queue_delay_ms=0.0,
+                                                           jitter_ms=0.0, packet_loss=0.0, cross_traffic=0.0)
+                                               for _ in range(240)))
+    s = simulate(FestivePolicy(lad), tr, lad, SimConfig(physics="v4"))
+    assert s.rungs[-1] == lad.n_rungs - 1 and sum(s.rebuffer_s) == 0.0
