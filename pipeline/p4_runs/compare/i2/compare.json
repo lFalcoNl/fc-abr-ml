@@ -1,0 +1,91 @@
+{
+ "comparators": [
+  "ttp_mpc",
+  "pensieve_puffer",
+  "mpc"
+ ],
+ "slice": "ablate",
+ "variants": {
+  "c1": {
+   "settings": {
+    "alpha": 0.005,
+    "eta": 1e-09,
+    "horizon": 5,
+    "terminal_w": 0.0,
+    "event_w": 0.0,
+    "clean_z": null
+   },
+   "objective": -1.5802,
+   "components": {
+    "ttp_mpc:qoe_lin": 15.72,
+    "ttp_mpc:rebuffer_s": 4.573,
+    "ttp_mpc:rebuffer_ratio": 4.602,
+    "ttp_mpc:stall_count": 7.18,
+    "ttp_mpc:longest_stall_s": 3.85,
+    "ttp_mpc:stalled": 7.008,
+    "ttp_mpc:startup_s": 35.958,
+    "pensieve_puffer:qoe_lin": 16.736,
+    "pensieve_puffer:rebuffer_s": 6.1,
+    "pensieve_puffer:rebuffer_ratio": 6.253,
+    "pensieve_puffer:stall_count": 6.279,
+    "pensieve_puffer:longest_stall_s": 6.096,
+    "pensieve_puffer:stalled": 8.106,
+    "pensieve_puffer:startup_s": -1.58,
+    "mpc:qoe_lin": 22.206,
+    "mpc:rebuffer_s": 5.735,
+    "mpc:rebuffer_ratio": 6.027,
+    "mpc:stall_count": 9.267,
+    "mpc:longest_stall_s": 5.847,
+    "mpc:stalled": 10.189,
+    "mpc:startup_s": 34.261
+   },
+   "means": {
+    "qoe_lin": 12.2934,
+    "rebuffer_s": 0.1377,
+    "stalled": 0.0367,
+    "startup_s": 0.7264
+   }
+  },
+  "c2": {
+   "settings": {
+    "alpha": 0.005,
+    "eta": 1e-09,
+    "horizon": 5,
+    "terminal_w": 0.0,
+    "event_w": 0.0,
+    "clean_z": null,
+    "startup_lowest": true
+   },
+   "objective": 3.8308,
+   "components": {
+    "ttp_mpc:qoe_lin": 19.916,
+    "ttp_mpc:rebuffer_s": 4.537,
+    "ttp_mpc:rebuffer_ratio": 4.623,
+    "ttp_mpc:stall_count": 7.252,
+    "ttp_mpc:longest_stall_s": 3.831,
+    "ttp_mpc:stalled": 7.227,
+    "ttp_mpc:startup_s": 45.267,
+    "pensieve_puffer:qoe_lin": 21.652,
+    "pensieve_puffer:rebuffer_s": 6.061,
+    "pensieve_puffer:rebuffer_ratio": 6.18,
+    "pensieve_puffer:stall_count": 6.256,
+    "pensieve_puffer:longest_stall_s": 5.478,
+    "pensieve_puffer:stalled": 8.103,
+    "pensieve_puffer:startup_s": 104.749,
+    "mpc:qoe_lin": 25.931,
+    "mpc:rebuffer_s": 5.518,
+    "mpc:rebuffer_ratio": 5.835,
+    "mpc:stall_count": 9.178,
+    "mpc:longest_stall_s": 5.506,
+    "mpc:stalled": 10.317,
+    "mpc:startup_s": 55.896
+   },
+   "means": {
+    "qoe_lin": 12.383,
+    "rebuffer_s": 0.1352,
+    "stalled": 0.0342,
+    "startup_s": 0.3488
+   }
+  }
+ }
+}
