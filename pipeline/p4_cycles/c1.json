@@ -1,0 +1,3 @@
+{"tag": "c1", "forecaster": "f1",
+ "settings": {"alpha": 0.005, "eta": 1e-9, "horizon": 5, "terminal_w": 0.0, "event_w": 0.0, "clean_z": null},
+ "description": "RC-ABR 5 after the a2 ablation (PHASE2_RCABR.md rule): no setting lowered the objective by >= 0.5 when reverted (eta -0.39, event_w -0.14, terminal_w +0.05, horizon 0, clean_z 0), so every setting is at its neutral value: risk level fixed at Z0 (the forecaster's 10% quantile), horizon 5, no terminal value, no onset cost, no clean-session cap. alpha (t2's 0.005) is kept but inert with eta neutral. Forecasters f1, 5 seeds. All-neutral on ABLATE (information): weakest t 7.15 vs 7.50 for t2's full set."}

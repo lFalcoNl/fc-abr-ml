@@ -223,7 +223,11 @@ class RobustMPCPolicy:
         cap = self._ladder.buffer_cap_s
         rates = self._ladder.bitrates_kbps
         n_r = self._ladder.n_rungs
-        dl = [rates[r] * seg / tp for r in range(n_r)]       # download time at the forecast
+        # download time at the forecast for each planned step: the manifest's real segment sizes when the
+        # state carries them (physics v4, as the reference MPC uses actual chunk sizes), else nominal
+        ahead = state.sizes_ahead_kbit
+        dl_at = [[(ahead[min(j, len(ahead) - 1)][r] if ahead else rates[r] * seg) / tp for r in range(n_r)]
+                 for j in range(self._horizon)]
         quality = [rates[r] / 1000.0 for r in range(n_r)]    # Mb/s, the QoE quality term
 
         memo: dict[tuple[int, int, int], float] = {}
@@ -238,6 +242,7 @@ class RobustMPCPolicy:
                 return hit
             buf = buf_q * self._grid
             best = -1e18
+            dl = dl_at[step]
             for r in range(n_r):
                 rebuf = max(0.0, dl[r] - buf)
                 nxt = min(cap, max(0.0, buf - dl[r]) + seg)
@@ -250,6 +255,7 @@ class RobustMPCPolicy:
 
         buf0 = int(round(state.buffer_s / self._grid))
         best_r, best_v = 0, -1e18
+        dl = dl_at[0]
         for r in range(n_r):
             rebuf = max(0.0, dl[r] - state.buffer_s)
             nxt = min(cap, max(0.0, state.buffer_s - dl[r]) + seg)

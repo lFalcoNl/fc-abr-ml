@@ -94,13 +94,24 @@ class PensieveObs:
         self._chunk += 1
 
     def tensors(self, state: State) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-        """The four normalized model inputs for the current decision."""
-        tp = list(self._tp)
-        dl = list(self._dl)
+        """The four normalized model inputs for the current decision.
+
+        Under physics v4 (the state carries the observed history) the inputs come from the state: measured
+        goodputs, the real download times, and the manifest's real next-chunk sizes (the published input).
+        The simulator fetched the first chunk, so the chunk count is the decisions so far plus one.
+        """
+        if state.size_history_kbit:
+            self._chunk += 1
+            tp = list(state.throughput_history_kbps)[-K_HIST:]
+            dl = list(state.download_history_s)[-K_HIST:]
+            sizes = [x / _SIZE_SCALE for x in state.sizes_ahead_kbit[0]]
+        else:
+            tp = list(self._tp)
+            dl = list(self._dl)
+            sizes = [self._ladder.bitrates_kbps[r] * self._ladder.segment_duration_s / _SIZE_SCALE
+                     for r in range(self._ladder.n_rungs)]
         tp = [0.0] * (K_HIST - len(tp)) + tp
         dl = [0.0] * (K_HIST - len(dl)) + dl
-        sizes = [self._ladder.bitrates_kbps[r] * self._ladder.segment_duration_s / _SIZE_SCALE
-                 for r in range(self._ladder.n_rungs)]
         remaining = max(0.0, 1.0 - self._chunk / _NOMINAL_CHUNKS)
         scalars = [state.buffer_s / _BUF_SCALE, remaining,
                    self._ladder.bitrates_kbps[state.last_rung] / _TP_SCALE]
@@ -163,7 +174,7 @@ class PensievePolicy:
     def decide(self, state: State) -> int:
         """Argmax action from the trained actor (no safety layer, as published)."""
         # fold in the outcome of the previous decision (its goodput arrives with this state)
-        if self._pending_rung is not None and state.throughput_history_kbps:
+        if self._pending_rung is not None and state.throughput_history_kbps and not state.size_history_kbit:
             self._obs.update_after_download(self._pending_rung, state.throughput_history_kbps[-1])
         with torch.no_grad():
             logits, _ = self._net(*self._obs.tensors(state))
