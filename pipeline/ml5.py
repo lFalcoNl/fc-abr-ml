@@ -18,6 +18,7 @@ window is read.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -110,6 +111,7 @@ def main() -> None:
     ap.add_argument("--windows", type=int, default=800)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--z0", default="4,5,6,7,8,9")
+    ap.add_argument("--variants", default="", help="JSON file: a list of dicts {z0?, <RCABRConfig setting>: value}; replaces --z0")
     a = ap.parse_args()
     import puffer4
     from common import REPO
@@ -117,23 +119,26 @@ def main() -> None:
     params = json.loads((OUT / "tune_ab" / "baseline_params.json").read_text())["baseline_params"]
     wins = puffer4.load("train", range(a.offset, a.offset + a.windows))
     d = OUT / "ml5" / a.tag
-    z0s = [float(x) for x in a.z0.split(",")]
+    variants = (json.loads(open(a.variants).read()) if a.variants else [{"z0": float(x)} for x in a.z0.split(",")])
+    label = lambda v: json.dumps(v, sort_keys=True)        # noqa: E731
     base_rows = run(wins, {"params": params, "policies": {b: "baseline" for b in COMPARATORS}}, d / "rows_baselines.jsonl")
     ml_rows = {}
-    for z in z0s:
-        spec = {"settings": cand["settings"], "net": cand["seeds"][a.seed]["net"], "z0": z}
-        ml_rows[z] = run(wins, {"params": params, "policies": {"ml": spec}}, d / f"rows_z{z}.jsonl")
+    for v in variants:
+        spec = {"settings": {**cand["settings"], **{k: x for k, x in v.items() if k != "z0"}},
+                "net": cand["seeds"][a.seed]["net"], "z0": v.get("z0", 5.0)}
+        ml_rows[label(v)] = run(wins, {"params": params, "policies": {"ml": spec}},
+                                d / f"rows_{hashlib.md5(label(v).encode()).hexdigest()[:10]}.jsonl")
     cl = [recording_of(r["name"]) for r in base_rows]
     res: dict[str, Any] = {"offset": a.offset, "windows": a.windows, "seed": a.seed, "variants": {}}
     print(f"TRAIN positions {a.offset}..{a.offset + a.windows - 1}, ML seed {a.seed}; t per component (>1.645 = significant), weakest in the last column")
-    for z in z0s:
+    for v in variants:
+        z = label(v)
         per = {b: components([r["m"]["ml"] for r in ml_rows[z]], [r["m"][b] for r in base_rows], cl) for b in COMPARATORS}
         weakest = min((v, b, k) for b, c in per.items() for k, v in c.items())
         mean = lambda m: float(np.mean([r["m"]["ml"][m] for r in ml_rows[z]]))      # noqa: E731
         res["variants"][str(z)] = {"components": per, "weakest": {"t": weakest[0], "comparator": weakest[1], "component": weakest[2]},
                                    "qoe": mean("qoe_lin"), "bitrate": mean("bitrate_mbps"), "stalled": mean("stalled")}
-        print(f"z0 {z:4.1f} (quantile {np.interp(z, range(15), [0.01,0.02,0.03,0.05,0.07,0.1,0.15,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9]):.2f}): "
-              f"QoE {mean('qoe_lin'):.3f} bitrate {mean('bitrate_mbps'):.2f} stalled {mean('stalled'):.3f} | "
+        print(f"{z:44s}: QoE {mean('qoe_lin'):.3f} bitrate {mean('bitrate_mbps'):.2f} stalled {mean('stalled'):.3f} | "
               f"vs ttp_mpc+rule qoe_t {per['ttp_mpc']['qoe_sup']:+.1f} stalled_t {per['ttp_mpc']['stalled_sup']:+.1f} rebuf_t {per['ttp_mpc']['rebuffer_s_sup']:+.1f} | "
               f"weakest {weakest[0]:+.2f} ({weakest[1]}, {weakest[2]})", flush=True)
     for b in COMPARATORS:
