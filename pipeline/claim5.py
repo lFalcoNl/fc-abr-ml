@@ -1,7 +1,8 @@
 """The PREREG5 claim: tests of the ML against each comparator, for the 5-seed mean and for each seed alone.
 
 Per comparator B and per unit u (the per-window mean of the ML's 5 seeds, and each seed on its own):
-  * QoE linear: mode "superior" -> mean(u - B) > 0; mode "NI" -> mean(u - B) > -0.02 x |mean B|;
+  * QoE linear: mode "superior" -> mean(u - B) > 0; mode "NI" -> mean(u - B) > -0.02 x |mean B|; the mode is one
+    string for every comparator or a dict comparator -> mode (a tiered claim);
   * each of the five stall metrics (rebuffer time excluding startup, rebuffer ratio, stall count, longest stall,
     stalled-session share): mean(B - u) > 0;
   * startup: non-inferior, mean(B - u) > -max(10% of mean B, 0.25 s).
@@ -42,8 +43,8 @@ def _tests(ml: dict[str, np.ndarray], b: dict[str, np.ndarray], cl: list[str], q
     return out
 
 
-def claim5(rows: list[dict[str, Any]], comparators: list[str], qoe_mode: str, seed: int, n_seeds: int = N_SEEDS
-           ) -> dict[str, Any]:
+def claim5(rows: list[dict[str, Any]], comparators: list[str], qoe_mode: str | dict[str, str], seed: int,
+           n_seeds: int = N_SEEDS) -> dict[str, Any]:
     """rows: one per window {"name", "m": {policy: metrics}} with ml_s0..ml_s{n-1} and every comparator."""
     cols = ("qoe_lin", "startup_s", *STALL)
     cl = [recording_of(r["name"]) for r in rows]
@@ -56,7 +57,8 @@ def claim5(rows: list[dict[str, Any]], comparators: list[str], qoe_mode: str, se
         r_u: dict[str, Any] = {}
         for ci, c in enumerate(comparators):
             b = {m: np.array([r["m"][c][m] for r in rows]) for m in cols}
-            tests = _tests(u, b, cl, qoe_mode, seed + 1000 * ui + 100 * ci)
+            mode = qoe_mode[c] if isinstance(qoe_mode, dict) else qoe_mode
+            tests = _tests(u, b, cl, mode, seed + 1000 * ui + 100 * ci)
             r_u[c] = {"tests": tests, "pass": all(t["pass"] for t in tests.values())}
         r_u["PASS"] = all(r_u[c]["pass"] for c in comparators)
         res["units"][uname] = r_u

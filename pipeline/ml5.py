@@ -194,6 +194,7 @@ def main() -> None:
     ap.add_argument("--offset", type=int, default=8000)
     ap.add_argument("--windows", type=int, default=800)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--forecaster", default="", help="p4_models/rc5_<tag>.json nets instead of c2's (e.g. f2)")
     ap.add_argument("--z0", default="4,5,6,7,8,9")
     ap.add_argument("--variants", default="", help="JSON file: a list of dicts {z0?, <RCABRConfig setting>: value}; replaces --z0")
     a = ap.parse_args()
@@ -208,14 +209,16 @@ def main() -> None:
     cand = json.loads((REPO / "pipeline/candidates4/c2.json").read_text())
     params = json.loads((OUT / "tune_ab" / "baseline_params.json").read_text())["baseline_params"]
     wins = puffer4.load("train", range(a.offset, a.offset + a.windows))
-    d = OUT / "ml5" / a.tag
+    d = OUT / "ml5" / (a.tag + (f"_{a.forecaster}" if a.forecaster else ""))
+    nets = ([x["net"] for x in json.loads((PIPE / "p4_models" / f"rc5_{a.forecaster}.json").read_text())["seeds"]]
+            if a.forecaster else [x["net"] for x in cand["seeds"]])
     variants = (json.loads(open(a.variants).read()) if a.variants else [{"z0": float(x)} for x in a.z0.split(",")])
     label = lambda v: json.dumps(v, sort_keys=True)        # noqa: E731
     base_rows = run(wins, {"params": params, "policies": {b: "baseline" for b in COMPARATORS}}, d / "rows_baselines.jsonl")
     ml_rows = {}
     for v in variants:
         spec = {"settings": {**cand["settings"], **{k: x for k, x in v.items() if k != "z0"}},
-                "net": cand["seeds"][a.seed]["net"], "z0": v.get("z0", 5.0)}
+                "net": nets[a.seed], "z0": v.get("z0", 5.0)}
         ml_rows[label(v)] = run(wins, {"params": params, "policies": {"ml": spec}},
                                 d / f"rows_{hashlib.md5(label(v).encode()).hexdigest()[:10]}.jsonl")
     cl = [recording_of(r["name"]) for r in base_rows]

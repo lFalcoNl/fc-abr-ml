@@ -1,0 +1,42 @@
+{
+ "name": "c2r",
+ "settings": {
+  "alpha": 0.005,
+  "eta": 1e-09,
+  "horizon": 5,
+  "terminal_w": 0.0,
+  "event_w": 0.0,
+  "clean_z": null,
+  "startup_lowest": true
+ },
+ "z0": 5.0,
+ "qoe_mode": {
+  "ttp_mpc": "NI",
+  "mpc": "superior",
+  "pensieve_puffer": "superior"
+ },
+ "forecaster": "f1",
+ "description": "PREREG5 candidate: PREREG4's frozen c2 unchanged (same f1 forecaster checkpoints, same settings, stall-safety quantile index z0 = 5, the value RCABR hard-codes), run through RCABR5, which reproduces RCABR exactly at z0 = 5 (unit test). No setting was tuned for PREREG5; the loop-iteration-3 sweeps on TRAIN (positions 8000 to 8799) found no setting that gives QoE superiority over the Fugu approximation with the startup rule.",
+ "seeds": [
+  {
+   "net": "pipeline/p4_models/rc5_f1_s0.pt",
+   "sha256": "d64aec933e35d8f1924fb7b3277c0fc90aa29a16f25a5be353a1d33d6a53441a"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s1.pt",
+   "sha256": "9942146eda1378a1bbe9bae5d114e57021bc57231d10abc7fb5e912891745478"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s2.pt",
+   "sha256": "36e00a852e099c0e98fb60f021c5059b263603eaef65da3ae52ed07059ed13fe"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s3.pt",
+   "sha256": "6833b26981d2ef736ebf4279f47204524b2028d6ddfc48757a8c770807e0f558"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s4.pt",
+   "sha256": "3d88365170c4083b2e6cfd8bfc7bcfed541aaa18a68f4e49e228b692e3ee2228"
+  }
+ ]
+}

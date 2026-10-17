@@ -48,3 +48,13 @@ def test_superiority_needs_a_gain_but_non_inferiority_tolerates_a_small_loss() -
 def test_a_comparator_that_stalls_less_fails_the_stall_tests() -> None:
     r = claim5(_rows(stall_gain=-0.3), ["B"], "NI", 1)
     assert not r["PASS"] and not r["units"]["mean"]["B"]["tests"]["stalled_sup"]["pass"]
+
+
+def test_a_tiered_claim_applies_each_comparators_own_qoe_mode() -> None:
+    rows = _rows(ml_gain=-0.05)
+    for r in rows:                                        # a second comparator the ML beats clearly on QoE
+        r["m"]["C"] = {**r["m"]["B"], "qoe_lin": r["m"]["B"]["qoe_lin"] - 1.0}
+    ok = claim5(rows, ["B", "C"], {"B": "NI", "C": "superior"}, 1)
+    assert ok["PASS"]
+    bad = claim5(rows, ["B", "C"], {"B": "superior", "C": "superior"}, 1)
+    assert not bad["PASS"] and bad["units"]["mean"]["C"]["pass"] and not bad["units"]["mean"]["B"]["pass"]
