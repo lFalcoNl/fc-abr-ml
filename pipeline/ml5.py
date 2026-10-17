@@ -23,12 +23,15 @@ import json
 import math
 import os
 from concurrent.futures import ProcessPoolExecutor
+from itertools import product
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from common import recording_of
-from p4 import OUT, metrics4, one_baseline, sim_config
+from claim5 import claim5
+from common import PIPE, REPO, recording_of
+from p4 import GRIDS4, OUT, _dev_select, metrics4, one_baseline, sim_config
 from startup_fairness import StartupLowest
 
 COMPARATORS = ("ttp_mpc", "mpc", "pensieve_puffer")      # the first two get the startup rule
@@ -59,14 +62,21 @@ def _init(wins: list[Any], work: dict[str, Any]) -> None:
     _S.update(wins=wins, work=work)
 
 
+def build_policy(name: str, kind: Any, params: dict[str, Any]) -> Any:
+    """kind: "baseline" (the comparator at the frozen params), {"baseline": b, "point": {...}} (a grid point), or an ML spec."""
+    if kind == "baseline":
+        return comparator_policy(name, params)
+    if "baseline" in kind:
+        return comparator_policy(kind["baseline"], {kind["baseline"]: kind["point"]})
+    return ml_policy(kind)
+
+
 def _one(i: int) -> dict[str, Any]:
     from abr.config import Config
     from abr.eval.simulator import simulate
     cfg, sc, w = Config(), sim_config(True), _S["wins"][i]
-    out = {}
-    for name, kind in _S["work"]["policies"].items():
-        pol = comparator_policy(name, _S["work"]["params"]) if kind == "baseline" else ml_policy(kind)
-        out[name] = metrics4(simulate(pol, w, cfg.ladder, sc))
+    out = {name: metrics4(simulate(build_policy(name, kind, _S["work"]["params"]), w, cfg.ladder, sc))
+           for name, kind in _S["work"]["policies"].items()}
     return {"name": w.name, "m": out}
 
 
@@ -113,18 +123,85 @@ def forecast(tag: str) -> None:
     ml4.cmd_forecast(tag)
 
 
+CANDS = PIPE / "candidates5"
+FROZEN = OUT / "p5" / "comparators.json"
+N_SEEDS = 5
+
+
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def seed_spec(cand: dict[str, Any], i: int) -> dict[str, Any]:
+    return {"settings": cand["settings"], "net": cand["seeds"][i]["net"], "z0": cand["z0"]}
+
+
+def verify_candidate5(cand: dict[str, Any]) -> None:
+    if len(cand["seeds"]) != N_SEEDS:
+        raise SystemExit(f"candidate has {len(cand['seeds'])} seeds, expected {N_SEEDS}")
+    for s in cand["seeds"]:
+        if _sha(REPO / s["net"]) != s["sha256"]:
+            raise SystemExit(f"checkpoint {s['net']} does not match its declared sha256")
+
+
+def cmd_candidate(tag: str) -> None:
+    """p5_cycles/<tag>.json {forecaster, settings, z0, qoe_mode, description} -> candidates5/<tag>.json (hashed nets)."""
+    conf = json.loads((PIPE / "p5_cycles" / f"{tag}.json").read_text())
+    fc = json.loads((PIPE / "p4_models" / f"rc5_{conf['forecaster']}.json").read_text())
+    cand = {"name": tag, "settings": conf["settings"], "z0": conf["z0"], "qoe_mode": conf["qoe_mode"],
+            "forecaster": conf["forecaster"], "description": conf.get("description", ""),
+            "seeds": [{"net": s["net"], "sha256": _sha(REPO / s["net"])} for s in fc["seeds"]]}
+    CANDS.mkdir(exist_ok=True)
+    (CANDS / f"{tag}.json").write_text(json.dumps(cand, indent=1))
+    print(json.dumps(cand, indent=1))
+
+
+def cmd_tune_comparators() -> None:
+    """Tune TTP-MPC and MPC (with the startup rule) over their grids on dev-select by pooled QoE; freeze the result."""
+    params = json.loads((OUT / "tune_ab" / "baseline_params.json").read_text())["baseline_params"]
+    wins, pooled, best = _dev_select(), {}, {}
+    for b in ("ttp_mpc", "mpc"):
+        pts = [dict(zip(GRIDS4[b], v, strict=True)) for v in product(*GRIDS4[b].values())]
+        pols = {f"{b}|{json.dumps(p, sort_keys=True)}": {"baseline": b, "point": p} for p in pts}
+        rows = run(wins, {"params": params, "policies": pols}, OUT / "p5" / f"tune_{b}.jsonl")
+        pooled[b] = {k: float(np.mean([r["m"][k]["qoe_lin"] for r in rows])) for k in pols}
+        best[b] = pts[int(np.argmax(list(pooled[b].values())))]
+    frozen = {"params": {**params, **best}, "pooled_qoe_lin": pooled, "note": "tuned once on dev-select with the startup rule applied"}
+    FROZEN.parent.mkdir(exist_ok=True)
+    FROZEN.write_text(json.dumps(frozen, indent=1))
+    print(json.dumps({"chosen": best, "pooled": pooled}, indent=1))
+
+
+def cmd_score(tag: str) -> None:
+    """The candidate's 5 seeds against the frozen comparators on dev-select: the PREREG5 claim, mean and each seed."""
+    cand = json.loads((CANDS / f"{tag}.json").read_text())
+    verify_candidate5(cand)
+    frozen = json.loads(FROZEN.read_text())
+    pols: dict[str, Any] = {b: "baseline" for b in COMPARATORS}
+    pols.update({f"ml_s{i}": seed_spec(cand, i) for i in range(N_SEEDS)})
+    out = OUT / "p5" / f"dev_select_{tag}"
+    rows = run(_dev_select(), {"params": frozen["params"], "policies": pols}, out / "rows.jsonl")
+    res = {s: claim5(rows, list(COMPARATORS), cand["qoe_mode"], seed=s) for s in (7000, 7001)}
+    (out / "result.json").write_text(json.dumps(res[7000], indent=1))
+    print(json.dumps({"qoe_mode": cand["qoe_mode"], "PASS": res[7000]["PASS"], "PASS_mean_only": res[7000]["PASS_mean_only"],
+                      "confirm_seed_PASS": res[7001]["PASS"]}))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["sweep", "forecast"])
-    ap.add_argument("tag")
+    ap.add_argument("cmd", choices=["sweep", "forecast", "candidate", "tune_comparators", "score"])
+    ap.add_argument("tag", nargs="?", default="")
     ap.add_argument("--offset", type=int, default=8000)
     ap.add_argument("--windows", type=int, default=800)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--z0", default="4,5,6,7,8,9")
     ap.add_argument("--variants", default="", help="JSON file: a list of dicts {z0?, <RCABRConfig setting>: value}; replaces --z0")
     a = ap.parse_args()
-    if a.cmd == "forecast":
-        forecast(a.tag)
+    if a.cmd in ("forecast", "candidate", "score"):
+        {"forecast": forecast, "candidate": cmd_candidate, "score": cmd_score}[a.cmd](a.tag)
+        return
+    if a.cmd == "tune_comparators":
+        cmd_tune_comparators()
         return
     import puffer4
     from common import REPO
