@@ -1,0 +1,5 @@
+{"tag": "c2r", "forecaster": "f1",
+ "settings": {"alpha": 0.005, "eta": 1e-9, "horizon": 5, "terminal_w": 0.0, "event_w": 0.0, "clean_z": null, "startup_lowest": true},
+ "z0": 5.0,
+ "qoe_mode": {"ttp_mpc": "NI", "mpc": "superior", "pensieve_puffer": "superior"},
+ "description": "PREREG5 candidate: PREREG4's frozen c2 unchanged (same f1 forecaster checkpoints, same settings, stall-safety quantile index z0 = 5, the value RCABR hard-codes), run through RCABR5, which reproduces RCABR exactly at z0 = 5 (unit test). No setting was tuned for PREREG5; the loop-iteration-3 sweeps on TRAIN (positions 8000 to 8799) found no setting that gives QoE superiority over the Fugu approximation with the startup rule."}
