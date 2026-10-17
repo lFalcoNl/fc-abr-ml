@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Loop iteration 3 (development on Puffer TRAIN only): strict dominance over comparators that get the same startup rule.
+
+    cd abr_v2 && python ../pipeline/ml5.py sweep <tag> [--offset 8000] [--windows 800] [--seed 0] [--z0 4,5,6,7,8]
+
+Why. Against TTP-MPC and MPC given the ML's startup rule, c2 stalls much less (4.5% of dev-select sessions against 8.3%
+and 16.7%) but streams about 0.2 Mb/s less than TTP-MPC and is 0.05 QoE below it, for every one of its 5 seeds
+(REVIEW_PREREG4.md). Its stall-safety quantile (z0 = 5, the 10% forecast quantile) is a constant that was never tuned.
+This sweeps it (abr.policy.rcabr5.RCABR5) on a TRAIN slice that PREREG4 never used (default positions 8000 to 8799;
+PREREG4 used 0 to 7999), under the confirmatory physics (physics v4 + abandonment A1).
+
+Objective (strict dominance, not non-inferiority). For every comparator B in {TTP-MPC + startup rule, MPC + startup rule,
+Pensieve-Puffer}, the cluster-robust t of ML minus B in the good direction for: QoE linear (superiority), the five stall
+metrics (superiority), startup (non-inferiority, margin max(10% of B, 0.25 s)); the weakest t over all of them. A
+setting dominates when that minimum exceeds 1.645. Output p4_runs/ml5/<tag>/{rows_*.jsonl, sweep.json}. No dev or test
+window is read.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+from concurrent.futures import ProcessPoolExecutor
+from typing import Any
+
+import numpy as np
+
+from common import recording_of
+from p4 import OUT, metrics4, one_baseline, sim_config
+from startup_fairness import StartupLowest
+
+COMPARATORS = ("ttp_mpc", "mpc", "pensieve_puffer")      # the first two get the startup rule
+STALL = ("rebuffer_s", "rebuffer_ratio", "stall_count", "longest_stall_s", "stalled")
+_S: dict[str, Any] = {}
+
+
+def comparator_policy(b: str, params: dict[str, Any]) -> Any:
+    pol = one_baseline(b, params.get(b, {}))
+    return StartupLowest(pol) if b in ("ttp_mpc", "mpc") else pol
+
+
+def ml_policy(spec: dict[str, Any]) -> Any:
+    from abr.config import Config
+    from abr.policy.rcabr import RCABRConfig
+    from abr.policy.rcabr5 import RCABR5
+    from abr.policy.riskctl import NetPredictor
+    from abr.training.capacity import load_capacity
+    from common import REPO
+    s = {k: (math.inf if (k == "clean_z" and v is None) else v) for k, v in spec["settings"].items()}
+    return RCABR5(NetPredictor(load_capacity(str(REPO / spec["net"]))[0], use_rtt=False), Config().ladder, RCABRConfig(**s),
+                  z0=spec["z0"], name=f"rcabr5_z{spec['z0']}")
+
+
+def _init(wins: list[Any], work: dict[str, Any]) -> None:
+    import torch
+    torch.set_num_threads(1)
+    _S.update(wins=wins, work=work)
+
+
+def _one(i: int) -> dict[str, Any]:
+    from abr.config import Config
+    from abr.eval.simulator import simulate
+    cfg, sc, w = Config(), sim_config(True), _S["wins"][i]
+    out = {}
+    for name, kind in _S["work"]["policies"].items():
+        pol = comparator_policy(name, _S["work"]["params"]) if kind == "baseline" else ml_policy(kind)
+        out[name] = metrics4(simulate(pol, w, cfg.ladder, sc))
+    return {"name": w.name, "m": out}
+
+
+def run(wins: list[Any], work: dict[str, Any], part) -> list[dict[str, Any]]:       # noqa: ANN001
+    done: dict[int, Any] = {}
+    if part.exists():
+        done = {json.loads(x)["i"]: json.loads(x)["row"] for x in part.read_text().splitlines() if x.strip()}
+    todo = [i for i in range(len(wins)) if i not in done]
+    if todo:
+        part.parent.mkdir(parents=True, exist_ok=True)
+        with ProcessPoolExecutor(int(os.environ.get("WORKERS", "4")), initializer=_init, initargs=(wins, work)) as ex, part.open("a") as fh:
+            for i, r in zip(todo, ex.map(_one, todo, chunksize=4), strict=True):
+                fh.write(json.dumps({"i": i, "row": r}) + "\n")
+                done[i] = r
+    return [done[i] for i in range(len(wins))]
+
+
+def cluster_t(d: np.ndarray, cl: list[str], boundary: float = 0.0) -> float:
+    """(mean(d) - boundary) / cluster-robust standard error of the mean."""
+    n = len(d)
+    ids = {c: k for k, c in enumerate(sorted(set(cl)))}
+    idx = np.array([ids[c] for c in cl])
+    s = np.bincount(idx, weights=d - d.mean())
+    se = math.sqrt(float(np.sum(s ** 2))) / n
+    return (float(d.mean()) - boundary) / se if se > 1e-12 else (math.inf if d.mean() > boundary else -math.inf)
+
+
+def components(ml: list[dict], base: list[dict], cl: list[str]) -> dict[str, float]:
+    g = lambda rows, m: np.array([r[m] for r in rows])      # noqa: E731
+    out = {"qoe_sup": cluster_t(g(ml, "qoe_lin") - g(base, "qoe_lin"), cl)}
+    for m in STALL:
+        out[m + "_sup"] = cluster_t(g(base, m) - g(ml, m), cl)
+    out["startup_NI"] = cluster_t(g(base, "startup_s") - g(ml, "startup_s"), cl, -max(0.1 * g(base, "startup_s").mean(), 0.25))
+    return out
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["sweep"])
+    ap.add_argument("tag")
+    ap.add_argument("--offset", type=int, default=8000)
+    ap.add_argument("--windows", type=int, default=800)
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--z0", default="4,5,6,7,8,9")
+    a = ap.parse_args()
+    import puffer4
+    from common import REPO
+    cand = json.loads((REPO / "pipeline/candidates4/c2.json").read_text())
+    params = json.loads((OUT / "tune_ab" / "baseline_params.json").read_text())["baseline_params"]
+    wins = puffer4.load("train", range(a.offset, a.offset + a.windows))
+    d = OUT / "ml5" / a.tag
+    z0s = [float(x) for x in a.z0.split(",")]
+    base_rows = run(wins, {"params": params, "policies": {b: "baseline" for b in COMPARATORS}}, d / "rows_baselines.jsonl")
+    ml_rows = {}
+    for z in z0s:
+        spec = {"settings": cand["settings"], "net": cand["seeds"][a.seed]["net"], "z0": z}
+        ml_rows[z] = run(wins, {"params": params, "policies": {"ml": spec}}, d / f"rows_z{z}.jsonl")
+    cl = [recording_of(r["name"]) for r in base_rows]
+    res: dict[str, Any] = {"offset": a.offset, "windows": a.windows, "seed": a.seed, "variants": {}}
+    print(f"TRAIN positions {a.offset}..{a.offset + a.windows - 1}, ML seed {a.seed}; t per component (>1.645 = significant), weakest in the last column")
+    for z in z0s:
+        per = {b: components([r["m"]["ml"] for r in ml_rows[z]], [r["m"][b] for r in base_rows], cl) for b in COMPARATORS}
+        weakest = min((v, b, k) for b, c in per.items() for k, v in c.items())
+        mean = lambda m: float(np.mean([r["m"]["ml"][m] for r in ml_rows[z]]))      # noqa: E731
+        res["variants"][str(z)] = {"components": per, "weakest": {"t": weakest[0], "comparator": weakest[1], "component": weakest[2]},
+                                   "qoe": mean("qoe_lin"), "bitrate": mean("bitrate_mbps"), "stalled": mean("stalled")}
+        print(f"z0 {z:4.1f} (quantile {np.interp(z, range(15), [0.01,0.02,0.03,0.05,0.07,0.1,0.15,0.2,0.3,0.4,0.5,0.6,0.7,0.8,0.9]):.2f}): "
+              f"QoE {mean('qoe_lin'):.3f} bitrate {mean('bitrate_mbps'):.2f} stalled {mean('stalled'):.3f} | "
+              f"vs ttp_mpc+rule qoe_t {per['ttp_mpc']['qoe_sup']:+.1f} stalled_t {per['ttp_mpc']['stalled_sup']:+.1f} rebuf_t {per['ttp_mpc']['rebuffer_s_sup']:+.1f} | "
+              f"weakest {weakest[0]:+.2f} ({weakest[1]}, {weakest[2]})", flush=True)
+    for b in COMPARATORS:
+        print(f"{b}: QoE {np.mean([r['m'][b]['qoe_lin'] for r in base_rows]):.3f} bitrate {np.mean([r['m'][b]['bitrate_mbps'] for r in base_rows]):.2f} stalled {np.mean([r['m'][b]['stalled'] for r in base_rows]):.3f}")
+    (d / "sweep.json").write_text(json.dumps(res, indent=1))
+
+
+if __name__ == "__main__":
+    main()
