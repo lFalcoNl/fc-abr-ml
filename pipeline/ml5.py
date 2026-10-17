@@ -103,9 +103,19 @@ def components(ml: list[dict], base: list[dict], cl: list[str]) -> dict[str, flo
     return out
 
 
+FORECAST_BANK = range(0, 8000)          # TRAIN positions for the forecaster situations; 8000 and above stay free for selection
+
+
+def forecast(tag: str) -> None:
+    """ml4.cmd_forecast with the bank widened to TRAIN positions 0..7999 (config: p4_cycles/<tag>.json). Train only."""
+    import ml4
+    ml4.BANK = FORECAST_BANK             # build_bank reads the module global at call time; workers inherit it by fork
+    ml4.cmd_forecast(tag)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["sweep"])
+    ap.add_argument("cmd", choices=["sweep", "forecast"])
     ap.add_argument("tag")
     ap.add_argument("--offset", type=int, default=8000)
     ap.add_argument("--windows", type=int, default=800)
@@ -113,6 +123,9 @@ def main() -> None:
     ap.add_argument("--z0", default="4,5,6,7,8,9")
     ap.add_argument("--variants", default="", help="JSON file: a list of dicts {z0?, <RCABRConfig setting>: value}; replaces --z0")
     a = ap.parse_args()
+    if a.cmd == "forecast":
+        forecast(a.tag)
+        return
     import puffer4
     from common import REPO
     cand = json.loads((REPO / "pipeline/candidates4/c2.json").read_text())
