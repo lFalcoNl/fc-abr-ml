@@ -55,7 +55,7 @@ def main() -> None:
     for c in COMPARATORS:
         cm = {m: np.array([base[n][c][m] for n in names]) for m in ["qoe_lin", "startup_s"] + STALL}
         print(f"{c:16s}" + " ".join(f"{cm[m].mean():10.4f}" for m in ["qoe_lin"] + STALL + ["startup_s"]))
-    print("\nML better than the comparator (positive = ML better), 95% CI, one-sided p; p floor is 1/10001")
+    print("\nML better than the comparator (positive = ML better), 90% interval (5th to 95th percentile), one-sided p; p floor is 1/10001")
     for c in COMPARATORS:
         cm = {m: np.array([base[n][c][m] for n in names]) for m in ["qoe_lin", "startup_s"] + STALL}
         for m in ["qoe_lin"] + STALL + ["startup_s"]:
