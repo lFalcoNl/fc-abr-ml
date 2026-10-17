@@ -1,0 +1,49 @@
+{
+ "params": {
+  "bba0": {
+   "reservoir_s": 5.0
+  },
+  "bola": {
+   "buffer_target_s": 6.0
+  },
+  "dashjs_dynamic": {
+   "bola_target_s": 8.0
+  },
+  "dashjs_throughput": {
+   "safety": 1.0,
+   "window": 3
+  },
+  "festive": {
+   "p": 0.95
+  },
+  "hlsjs": {
+   "factor": 0.95,
+   "up_factor": 0.9
+  },
+  "mpc": {
+   "horizon": 3
+  },
+  "pensieve_ctrl13": {},
+  "pensieve_puffer": {},
+  "pensieve_v12": {},
+  "robustmpc": {
+   "horizon": 3
+  },
+  "ttp_mpc": {
+   "horizon": 5
+  }
+ },
+ "pooled_qoe_lin": {
+  "ttp_mpc": {
+   "ttp_mpc|{\"horizon\": 5}": 11.577706660861338,
+   "ttp_mpc|{\"horizon\": 3}": 11.562431603670047,
+   "ttp_mpc|{\"horizon\": 8}": 11.534919378361083
+  },
+  "mpc": {
+   "mpc|{\"horizon\": 5}": 11.260461672361963,
+   "mpc|{\"horizon\": 3}": 11.34795355901111,
+   "mpc|{\"horizon\": 8}": 11.11796502764292
+  }
+ },
+ "note": "tuned once on dev-select with the startup rule applied"
+}
