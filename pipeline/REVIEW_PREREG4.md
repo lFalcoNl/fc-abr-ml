@@ -30,7 +30,7 @@ so they pay 1.1 to 1.5 s of startup against the ML's 0.38 s.
 Tuned settings as in the committed `tune_ab`. ML = c2, mean of 5 seeds. Startup is identical (0.4657 s) for the ML and the
 wrapped comparators.
 
-| comparator | QoE linear: ML minus it (95% CI) | rebuffer s | stalled share | other stall metrics |
+| comparator | QoE linear: ML minus it (90% interval) | rebuffer s | stalled share | other stall metrics |
 |---|---|---|---|---|
 | MPC | +0.351 [0.313, 0.390] | +0.204 | +0.113 | all significant |
 | **MPC + startup rule** | **+0.177 [0.155, 0.200]** | +0.232 | +0.122 | all significant |
