@@ -1,0 +1,134 @@
+{
+ "tuned": {
+  "alpha": 0.03,
+  "eta": 0.5,
+  "horizon": 5,
+  "terminal_w": 0.1,
+  "event_w": 2.0,
+  "clean_z": 7.0
+ },
+ "variants": {
+  "eta": {
+   "settings": {
+    "alpha": 0.03,
+    "eta": 1e-09,
+    "horizon": 5,
+    "terminal_w": 0.1,
+    "event_w": 2.0,
+    "clean_z": 7.0
+   },
+   "objective": 3.0,
+   "earns_place": false,
+   "components": {
+    "ttp_mpc:qoe_lin": 3.0,
+    "ttp_mpc:rebuffer_s": 3.0,
+    "ttp_mpc:rebuffer_ratio": 3.0,
+    "ttp_mpc:stall_count": 3.0,
+    "ttp_mpc:longest_stall_s": 3.0,
+    "ttp_mpc:stalled": 3.0,
+    "ttp_mpc:startup_s": 3.0
+   },
+   "mean_component_drop": 0.0
+  },
+  "horizon": {
+   "settings": {
+    "alpha": 0.03,
+    "eta": 0.5,
+    "horizon": 5,
+    "terminal_w": 0.1,
+    "event_w": 2.0,
+    "clean_z": 7.0
+   },
+   "objective": 3.0,
+   "earns_place": false,
+   "components": {
+    "ttp_mpc:qoe_lin": 3.0,
+    "ttp_mpc:rebuffer_s": 3.0,
+    "ttp_mpc:rebuffer_ratio": 3.0,
+    "ttp_mpc:stall_count": 3.0,
+    "ttp_mpc:longest_stall_s": 3.0,
+    "ttp_mpc:stalled": 3.0,
+    "ttp_mpc:startup_s": 3.0
+   },
+   "mean_component_drop": 0.0
+  },
+  "terminal_w": {
+   "settings": {
+    "alpha": 0.03,
+    "eta": 0.5,
+    "horizon": 5,
+    "terminal_w": 0.0,
+    "event_w": 2.0,
+    "clean_z": 7.0
+   },
+   "objective": 3.0,
+   "earns_place": false,
+   "components": {
+    "ttp_mpc:qoe_lin": 3.0,
+    "ttp_mpc:rebuffer_s": 3.0,
+    "ttp_mpc:rebuffer_ratio": 3.0,
+    "ttp_mpc:stall_count": 3.0,
+    "ttp_mpc:longest_stall_s": 3.0,
+    "ttp_mpc:stalled": 3.0,
+    "ttp_mpc:startup_s": 3.0
+   },
+   "mean_component_drop": 0.0
+  },
+  "event_w": {
+   "settings": {
+    "alpha": 0.03,
+    "eta": 0.5,
+    "horizon": 5,
+    "terminal_w": 0.1,
+    "event_w": 0.0,
+    "clean_z": 7.0
+   },
+   "objective": 3.0,
+   "earns_place": false,
+   "components": {
+    "ttp_mpc:qoe_lin": 3.0,
+    "ttp_mpc:rebuffer_s": 3.0,
+    "ttp_mpc:rebuffer_ratio": 3.0,
+    "ttp_mpc:stall_count": 3.0,
+    "ttp_mpc:longest_stall_s": 3.0,
+    "ttp_mpc:stalled": 3.0,
+    "ttp_mpc:startup_s": 3.0
+   },
+   "mean_component_drop": 0.0
+  },
+  "clean_z": {
+   "settings": {
+    "alpha": 0.03,
+    "eta": 0.5,
+    "horizon": 5,
+    "terminal_w": 0.1,
+    "event_w": 2.0,
+    "clean_z": Infinity
+   },
+   "objective": 3.0,
+   "earns_place": false,
+   "components": {
+    "ttp_mpc:qoe_lin": 3.0,
+    "ttp_mpc:rebuffer_s": 3.0,
+    "ttp_mpc:rebuffer_ratio": 3.0,
+    "ttp_mpc:stall_count": 3.0,
+    "ttp_mpc:longest_stall_s": 3.0,
+    "ttp_mpc:stalled": 3.0,
+    "ttp_mpc:startup_s": 3.0
+   },
+   "mean_component_drop": 0.0
+  }
+ },
+ "full": {
+  "objective": 3.0,
+  "components": {
+   "ttp_mpc:qoe_lin": 3.0,
+   "ttp_mpc:rebuffer_s": 3.0,
+   "ttp_mpc:rebuffer_ratio": 3.0,
+   "ttp_mpc:stall_count": 3.0,
+   "ttp_mpc:longest_stall_s": 3.0,
+   "ttp_mpc:stalled": 3.0,
+   "ttp_mpc:startup_s": 3.0
+  }
+ }
+}

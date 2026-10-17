@@ -1,0 +1,87 @@
+{
+ "tag": "f1",
+ "conf": {
+  "tag": "f1",
+  "description": "RC-ABR 5 forecasters: bank from the dev-select-tuned MPC, BOLA, BBA-0, TTP-MPC and a uniformly random behaviour on TRAIN 0..5999 (physics v4), then one DAgger round with the round-1 seed-0 controller at default settings; 5 seeds, hidden 256, 16 epochs, grouped (held-out window) validation, at most 1.5M situations per net",
+  "behaviours": [
+   "mpc",
+   "bola",
+   "bba0",
+   "ttp_mpc",
+   "random"
+  ],
+  "hidden": 256,
+  "epochs": 16,
+  "bank_max": 1500000,
+  "dagger": true
+ },
+ "round1": [
+  {
+   "seed": 0,
+   "net": "pipeline/p4_models/rc5_f1r1_s0.pt",
+   "sha256": "e202de49d73b5f23460b6bd98f70f12682fb2083c90f79cafab9e6422fdd9b03",
+   "val_pinball": 0.06041925400495529
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p4_models/rc5_f1r1_s1.pt",
+   "sha256": "66c5de6848ca4f873d848ada4983f9565c5b1160d3a127c42a07f76eb10687f8",
+   "val_pinball": 0.062082689255476
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p4_models/rc5_f1r1_s2.pt",
+   "sha256": "39e8e6e0d790d2980069a79a94c8835f32579d3f866283028055aab7b4f1a9d3",
+   "val_pinball": 0.06103767827153206
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p4_models/rc5_f1r1_s3.pt",
+   "sha256": "9afb44df372bd40b9b8c4e59d02a74724a8428a5ed225bbd6c7caea4645dce3d",
+   "val_pinball": 0.059661585837602615
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p4_models/rc5_f1r1_s4.pt",
+   "sha256": "81eaa14a5290dc641703661b75f77e2f2b277f7219983198c740e798cfee4908",
+   "val_pinball": 0.062108252197504044
+  }
+ ],
+ "seeds": [
+  {
+   "seed": 0,
+   "net": "pipeline/p4_models/rc5_f1_s0.pt",
+   "sha256": "d64aec933e35d8f1924fb7b3277c0fc90aa29a16f25a5be353a1d33d6a53441a",
+   "val_pinball": 0.05969860777258873
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p4_models/rc5_f1_s1.pt",
+   "sha256": "9942146eda1378a1bbe9bae5d114e57021bc57231d10abc7fb5e912891745478",
+   "val_pinball": 0.06130695343017578
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p4_models/rc5_f1_s2.pt",
+   "sha256": "36e00a852e099c0e98fb60f021c5059b263603eaef65da3ae52ed07059ed13fe",
+   "val_pinball": 0.060429446399211884
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p4_models/rc5_f1_s3.pt",
+   "sha256": "6833b26981d2ef736ebf4279f47204524b2028d6ddfc48757a8c770807e0f558",
+   "val_pinball": 0.05880885571241379
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p4_models/rc5_f1_s4.pt",
+   "sha256": "3d88365170c4083b2e6cfd8bfc7bcfed541aaa18a68f4e49e228b692e3ee2228",
+   "val_pinball": 0.06134256348013878
+  }
+ ],
+ "banks": {
+  "bank_f1_r1.npz": "4af133c3f56dc14fdbbc0298d7659ccfceb134cf4bad978e5371c2320cdfbfd5",
+  "bank_f1_r2.npz": "7999bb33a5326f40f68c721cdcf982ee61f37520f6451b03e1c4c845355afed5"
+ },
+ "seconds": 4870
+}

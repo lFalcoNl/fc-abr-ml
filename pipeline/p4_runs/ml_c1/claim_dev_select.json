@@ -1,0 +1,104 @@
+{
+ "comparator": {
+  "best": "ttp_mpc",
+  "near_best": [
+   "ttp_mpc"
+  ],
+  "pooled_qoe_lin": {
+   "dashjs_throughput": 11.181832289201164,
+   "bola": 10.923479570627663,
+   "dashjs_dynamic": 10.898732122254193,
+   "bba0": 10.108380473272778,
+   "hlsjs": 10.583298697834042,
+   "festive": 0.39176178382528654,
+   "robustmpc": 11.092555740544592,
+   "mpc": 11.369922644072659,
+   "pensieve_v12": 10.43898757576929,
+   "pensieve_ctrl13": 10.521669548088514,
+   "ttp_mpc": 11.627332184076712,
+   "pensieve_puffer": 11.10072695249544
+  }
+ },
+ "claim": {
+  "alpha": 0.05,
+  "against": {
+   "ttp_mpc": {
+    "pass": true,
+    "tests": {
+     "qoe_lin_NI": {
+      "mean_diff_good": 0.05926,
+      "boundary": -0.23255,
+      "ci95": [
+       0.02825,
+       0.08898
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_s_sup": {
+      "mean_diff_good": 0.16537,
+      "boundary": 0.0,
+      "ci95": [
+       0.0915,
+       0.23762
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_ratio_sup": {
+      "mean_diff_good": 0.00082,
+      "boundary": 0.0,
+      "ci95": [
+       0.00049,
+       0.00116
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stall_count_sup": {
+      "mean_diff_good": 0.12747,
+      "boundary": 0.0,
+      "ci95": [
+       0.09351,
+       0.16159
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "longest_stall_s_sup": {
+      "mean_diff_good": 0.11022,
+      "boundary": 0.0,
+      "ci95": [
+       0.06301,
+       0.15938
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stalled_sup": {
+      "mean_diff_good": 0.05467,
+      "boundary": 0.0,
+      "ci95": [
+       0.04088,
+       0.06888
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "startup_NI": {
+      "mean_diff_good": 0.75696,
+      "boundary": -0.25,
+      "ci95": [
+       0.68183,
+       0.82467
+      ],
+      "p": 0.0001,
+      "pass": true
+     }
+    }
+   }
+  },
+  "PASS": true
+ },
+ "note": "dev-select: exploratory and selection-biased; evidence only from dev-confirm / test (PREREG4 section 7)"
+}

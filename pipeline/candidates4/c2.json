@@ -1,0 +1,36 @@
+{
+ "name": "c2",
+ "settings": {
+  "alpha": 0.005,
+  "eta": 1e-09,
+  "horizon": 5,
+  "terminal_w": 0.0,
+  "event_w": 0.0,
+  "clean_z": null,
+  "startup_lowest": true
+ },
+ "forecaster": "f1",
+ "seeds": [
+  {
+   "net": "pipeline/p4_models/rc5_f1_s0.pt",
+   "sha256": "d64aec933e35d8f1924fb7b3277c0fc90aa29a16f25a5be353a1d33d6a53441a"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s1.pt",
+   "sha256": "9942146eda1378a1bbe9bae5d114e57021bc57231d10abc7fb5e912891745478"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s2.pt",
+   "sha256": "36e00a852e099c0e98fb60f021c5059b263603eaef65da3ae52ed07059ed13fe"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s3.pt",
+   "sha256": "6833b26981d2ef736ebf4279f47204524b2028d6ddfc48757a8c770807e0f558"
+  },
+  {
+   "net": "pipeline/p4_models/rc5_f1_s4.pt",
+   "sha256": "3d88365170c4083b2e6cfd8bfc7bcfed541aaa18a68f4e49e228b692e3ee2228"
+  }
+ ],
+ "description": "Loop iteration 2: c1 + startup_lowest (lowest rung until playback starts). Adopted by the i2 rule on TRAIN ABLATE under A1 vs the confirmatory comparators: objective +3.831 (c1 -1.580; gain 5.41 >= 0.5), every component t >= 3.83 > 1.645. Forecasters f1, 5 seeds."
+}

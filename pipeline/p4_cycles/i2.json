@@ -1,0 +1,5 @@
+{"tag": "i2", "forecaster": "f1", "slice": "ablate", "reference": "c1",
+ "variants": {
+   "c1": {"alpha": 0.005, "eta": 1e-9, "horizon": 5, "terminal_w": 0.0, "event_w": 0.0, "clean_z": null},
+   "c2": {"alpha": 0.005, "eta": 1e-9, "horizon": 5, "terminal_w": 0.0, "event_w": 0.0, "clean_z": null, "startup_lowest": true}},
+ "description": "Loop iteration 2 hypothesis (logged before any result): c1 failed the dev-select gate only on startup NI vs Pensieve-Puffer (0.91 vs 0.58 s) because it fetches a heavy second chunk during the startup fill. c2 = c1 + startup_lowest (lowest rung until playback starts, as BOLA/Pensieve effectively do). Evaluated on TRAIN ABLATE (6800..7999) under physics v4 + A1 against the confirmatory comparators (primary_comparator of p0ab: TTP-MPC, Pensieve-Puffer, MPC). ADOPT c2 iff objective(c2) - objective(c1) >= 0.5 (the PHASE2 keep margin) AND every claim component of c2 has t > 1.645 on ABLATE. Otherwise iteration 2 is not sent to dev-select."}

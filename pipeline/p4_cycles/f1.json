@@ -1,0 +1,4 @@
+{"tag": "f1",
+ "description": "RC-ABR 5 forecasters: bank from the dev-select-tuned MPC, BOLA, BBA-0, TTP-MPC and a uniformly random behaviour on TRAIN 0..5999 (physics v4), then one DAgger round with the round-1 seed-0 controller at default settings; 5 seeds, hidden 256, 16 epochs, grouped (held-out window) validation, at most 1.5M situations per net",
+ "behaviours": ["mpc", "bola", "bba0", "ttp_mpc", "random"],
+ "hidden": 256, "epochs": 16, "bank_max": 1500000, "dagger": true}
