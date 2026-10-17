@@ -1,0 +1,5 @@
+{"tag": "f2",
+ "description": "Loop iteration 3 forecasters: bank from MPC, BOLA, BBA-0, TTP-MPC and a uniformly random behaviour on TRAIN 0..7999 (33% more windows than f1, which used 0..5999), then DAgger rounds with the round-1 seed-0 controller at the c2 settings; 5 seeds, hidden 384, 20 epochs, grouped (held-out window) validation, at most 2.5M situations per net. TRAIN positions 8000 and above are left for setting selection.",
+ "behaviours": ["mpc", "bola", "bba0", "ttp_mpc", "random"],
+ "hidden": 384, "epochs": 20, "bank_max": 2500000, "dagger": true,
+ "dagger_settings": {"alpha": 0.005, "eta": 1e-9, "horizon": 5, "terminal_w": 0.0, "event_w": 0.0, "clean_z": null, "startup_lowest": true}}
