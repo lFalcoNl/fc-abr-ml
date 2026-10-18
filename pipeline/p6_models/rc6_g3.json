@@ -1,0 +1,77 @@
+{
+ "tag": "g3",
+ "conf": {
+  "tag": "g3",
+  "description": "RC-ABR 6 forecasters g3: g1 features (no session context), forecast horizons extended to 48 s (LONG_GRID_S) so the DP can plan up to 12 segments; same behaviours, data (TRAIN 0..5999) and budget as g1; DAgger round with the round-1 seed-0 controller using the DP planner at the selected settings (horizon 8, rho 0.9, risk 0.1, stall weight 24)",
+  "behaviours": [
+   "mpc",
+   "bola",
+   "bba0",
+   "ttp_mpc",
+   "random"
+  ],
+  "hidden": 256,
+  "epochs": 16,
+  "bank_max": 1500000,
+  "dagger": true,
+  "context": false,
+  "grid": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   8,
+   12,
+   16,
+   24,
+   32,
+   40,
+   48
+  ],
+  "dagger_planner": "dp",
+  "dagger_settings": {
+   "horizon": 8,
+   "persistence": 0.9,
+   "risk_tau": 0.1,
+   "stall_weight": 24.0
+  }
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "net": "pipeline/p6_models/rc6_g3_s0.pt",
+   "sha256": "7da27da4b528eceb0de7cd73f536fb9d95bbb332d12a08347e11ac8d28e18b32",
+   "val_pinball": 0.04766993969678879
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p6_models/rc6_g3_s1.pt",
+   "sha256": "7e96e333fa55894eb1d981e8a3ad8b0dd64e393cd0d84ae86d40cce4c0412dba",
+   "val_pinball": 0.049012262374162674
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p6_models/rc6_g3_s2.pt",
+   "sha256": "edac9db5c0081b6e603def93dcaa90bba5ca78194a8e1fd78f59a2fdaae9a089",
+   "val_pinball": 0.048275843262672424
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p6_models/rc6_g3_s3.pt",
+   "sha256": "23ca4bf4637c9442bad65aac8f8040ffc54effec28db61d1ba52556677937ee6",
+   "val_pinball": 0.04679787531495094
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p6_models/rc6_g3_s4.pt",
+   "sha256": "bcd73219a6e305b61bdb8e91f561aa7ce7b7684dc58de7e0a685e29bb665abef",
+   "val_pinball": 0.04921001195907593
+  }
+ ],
+ "banks": {
+  "bank6_g3_r1.npz": "03771ec0c2f5ab0451641408839a608bf0767b9d9ca7b2f5c8322ecbf1a0d6c7",
+  "bank6_g3_r2.npz": "7e9e72eb7dcd1ab924bd7197327e86a994226b4fbc24c9d7bc14fe7ff4605987"
+ },
+ "seconds": 1886
+}
