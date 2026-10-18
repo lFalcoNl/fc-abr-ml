@@ -53,8 +53,9 @@ def verify_candidate6(cand: dict[str, Any]) -> None:
     if len(cand["seeds"]) != N_SEEDS:
         raise SystemExit(f"candidate has {len(cand['seeds'])} seeds, expected {N_SEEDS}")
     for s in cand["seeds"]:
-        if _sha(REPO / s["net"]) != s["sha256"]:
-            raise SystemExit(f"checkpoint {s['net']} does not match its declared sha256")
+        for key, sha in (("net", "sha256"), ("ttp_net", "ttp_sha256")):
+            if key in s and _sha(REPO / s[key]) != s[sha]:
+                raise SystemExit(f"checkpoint {s[key]} does not match its declared sha256")
 
 
 def cmd_log(kind: str, tag: str) -> None:
@@ -101,7 +102,8 @@ def cmd_run(kind: str, tag: str) -> None:
     n = len(puffer6.load(kind))
     comps = list(cand["comparators"])
     pols: dict[str, Any] = {c: "comparator" for c in comps}
-    pols.update({f"ml_s{i}": {"net_path": s["net"], **cand["settings"]} for i, s in enumerate(cand["seeds"])})
+    pols.update({f"ml_s{i}": {"net_path": s["net"], **cand["settings"], **({"ttp_net": s["ttp_net"]} if "ttp_net" in s else {})}
+                 for i, s in enumerate(cand["seeds"])})
     out = PIPE / "p6_runs" / f"{kind}_{tag}"
     rows = ml6.play(kind, list(range(n)), pols, out / "rows.jsonl")
     mode = {c: "superior" for c in comps}

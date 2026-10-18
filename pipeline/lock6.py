@@ -21,7 +21,8 @@ REPO = Path(__file__).resolve().parent.parent
 LOCK = REPO / "pipeline" / "PREREG6.lock"
 LEDGER = REPO / "pipeline" / "LEDGER6.jsonl"
 NEW = ["pipeline/PREREG6.md", "pipeline/lock6.py", "pipeline/gate6.py", "pipeline/ml6.py", "pipeline/puffer6.py",
-       "pipeline/ttp6_train.py", "pipeline/test_gate6.py", "abr_v2/src/abr/policy/rcabr6.py",
+       "pipeline/ttp6_train.py", "pipeline/ml6_ttp.py", "pipeline/claim6.py", "pipeline/test_claim6.py",
+       "pipeline/test_gate6.py", "abr_v2/src/abr/policy/rcabr6.py",
        "abr_v2/src/abr/training/capacity6.py", "abr_v2/tests/unit/test_rcabr6.py"]
 DROP = {"pipeline/PREREG5.md", "pipeline/lock5.py", "pipeline/gate5.py", "pipeline/test_gate5.py"}
 
