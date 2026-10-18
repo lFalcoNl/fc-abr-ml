@@ -77,3 +77,21 @@ def test_segment_rates_of_a_flat_forecast_are_flat() -> None:
     pol = RCABR6(_flat(1.0), LAD, RCABR6Config(planner="dp"))
     rates = np.full((len(TAUS6), len(CUM_GRID_S)), 5000.0)
     assert np.allclose(pol.segment_rates(rates), 5000.0)
+
+
+def test_history_accumulates_the_whole_session() -> None:
+    from abr.policy.rcabr6 import History
+    h = History()
+    for k in range(12):
+        st = _state(n_hist=min(k + 1, 10), rtt_ms=30.0 + k)
+        sizes, dls, rtts = h.observe(st)
+    assert len(sizes) == len(dls) == len(rtts) == 12
+    assert rtts[0] == 30.0 and rtts[-1] == 41.0
+
+
+def test_context_features_extend_the_vector() -> None:
+    from abr.policy.rcabr6 import N_CONTEXT
+    f, _ = features6([1000.0] * 20, [0.1] * 19 + [1.0], [0.0] * 20, context=True)
+    assert f.shape == (N_FEAT6 + N_CONTEXT,)
+    assert f[-2] == pytest.approx(0.0)          # the newest download is a dip: 0 segments since it
+    assert f[-3] == pytest.approx(1 / 20)       # one dip in 20 downloads
