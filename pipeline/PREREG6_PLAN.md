@@ -23,7 +23,7 @@ comparator**:
 |---|---|---|---|
 | train | 2022-01-01 to 14 | positions 0..7999 | every learned component (forecasters, DAgger) |
 | train-select | 2022-01-01 to 14 | positions 8000..9999 | development decisions on TRAIN (any number of reads) |
-| dev-select-6 | 2022-02-01 to 07 (never used by any study) | first 1500 | comparator tuning, candidate selection (any number of reads) |
+| dev-select-6 | 2022-02-15 to 21 (never used by any study) | first 1500 | comparator tuning, candidate selection (any number of reads) |
 | dev-confirm-6 | 2022-11-01 to 07 (never used) | first 1500 | one look per candidate, at most 2 candidates |
 | test-6 | 2023-01-01 to 07 (never used) | first 3000 | the single sealed run |
 
@@ -44,3 +44,10 @@ Days already spent and never used again for decisions:
   more training data than PREREG4's, TTP-MPC's predictor is retrained on the same data.
 - Every iteration is logged in `LEDGER.jsonl` and pushed.
 - Time cap: 2026-12-31. If dominance is not reached on dev-select-6 by then, report honestly and stop.
+
+## Amendment A1 (2026-10-18, before any PREREG6 window was read)
+
+dev-select-6 moved from 2022-02-01..07 to 2022-02-15..21. The first build found every day of the original week
+empty: the Puffer files are 76 to 1337 bytes, an outage. No window existed, so nothing was read. The new week was
+chosen by file size only (all seven days non-empty). The builder now refuses an empty day. dev-confirm-6
+(2022-11-01..07) and test-6 (2023-01-01..07) were checked the same way (file sizes only) and are complete.
