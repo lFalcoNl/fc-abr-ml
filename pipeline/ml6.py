@@ -40,7 +40,6 @@ BANK6 = range(0, 6000)
 SELECT6 = range(8000, 10000)
 N_SEEDS = 5
 COMPARATORS = ("ttp_mpc", "mpc", "pensieve_puffer")
-STRICT = {c: "superior" for c in COMPARATORS}
 FUTURE_S = 64
 _S: dict[str, Any] = {}
 
@@ -90,7 +89,7 @@ def comparator(name: str, params: dict[str, Any], point: dict[str, Any] | None =
         from abr.config import Config
         from abr.policy.ttp_mpc import TTPMPCPolicy, load_ttp
         from startup_fairness import StartupLowest
-        h = int((point or params["ttp_mpc6"])["horizon"])
+        h = int((point or params.get("ttp_mpc6", params["ttp_mpc"]))["horizon"])
         return StartupLowest(TTPMPCPolicy(Config().ladder, load_ttp(str(MODELS / "ttp6_s0.npz")), horizon=h,
                                           name="ttp_mpc6"))
     return comparator_policy(name, {name: point} if point is not None else params)
@@ -121,9 +120,14 @@ def _bank_part(job: tuple[list[int], list[str], dict[str, Any]]) -> dict[str, np
     from abr.training.rcabr_train import rollout_v4
     pos, names, extra = job
     context = bool(extra.get("context", False))
+    if extra.get("split", "train") == "train6":
+        import puffer6
+        windows = puffer6.load("train6", pos)
+    else:
+        windows = puffer4.load("train", pos)
     lad = Config().ladder
     xs, fs, gs = [], [], []
-    for p, tr in zip(pos, puffer4.load("train", pos), strict=True):
+    for p, tr in zip(pos, windows, strict=True):
         bw = np.asarray([s.bandwidth_kbps for s in tr.samples], dtype=np.float32)
         n = len(bw)
         for name in names:
@@ -141,10 +145,18 @@ def _bank_part(job: tuple[list[int], list[str], dict[str, Any]]) -> dict[str, np
     return {"x": np.stack(xs), "fut": np.stack(fs).astype(np.float32), "group": np.asarray(gs, dtype=np.int64)}
 
 
-def build_bank(names: list[str], extra: dict[str, Any], path: Path) -> None:
+def bank_positions(ranges: list[list[int]] | None) -> list[int]:
+    """TRAIN positions of a bank (default BANK6); TRAIN-select (SELECT6) is never allowed in."""
+    pos = list(BANK6) if ranges is None else [p for lo, hi in ranges for p in range(lo, hi)]
+    if set(pos) & set(SELECT6):
+        raise SystemExit("a forecaster bank may not contain TRAIN-select positions")
+    return pos
+
+
+def build_bank(names: list[str], extra: dict[str, Any], path: Path, ranges: list[list[int]] | None = None) -> None:
     if path.exists():
         return
-    pos = list(BANK6)
+    pos = bank_positions(ranges)
     parts = [pos[i::_workers() * 8] for i in range(_workers() * 8)]
     with ProcessPoolExecutor(_workers()) as ex:
         res = list(ex.map(_bank_part, [(p, names, extra) for p in parts]))
@@ -178,7 +190,8 @@ def cmd_forecast(tag: str) -> None:
     t0 = time.time()
     b1 = MODELS / f"bank6_{tag}_r1.npz"
     ctx = bool(conf.get("context", False))
-    build_bank(conf["behaviours"], {"params": params, "context": ctx}, b1)
+    split = conf.get("bank_split", "train")
+    build_bank(conf["behaviours"], {"params": params, "context": ctx, "split": split}, b1, conf.get("bank_ranges"))
     print(f"[ml6 {tag}] bank round 1 ready ({time.time() - t0:.0f}s)", flush=True)
     banks = [str(b1)]
     with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
@@ -186,7 +199,8 @@ def cmd_forecast(tag: str) -> None:
     if conf.get("dagger", True):
         b2 = MODELS / f"bank6_{tag}_r2.npz"
         build_bank(["rcabr6"], {"net": seeds[0]["net"], "context": ctx, "planner": conf.get("dagger_planner", "paths"),
-                                "dagger_settings": conf.get("dagger_settings", {})}, b2)
+                                "dagger_settings": conf.get("dagger_settings", {}), "split": split}, b2,
+                   conf.get("dagger_ranges", conf.get("bank_ranges")))
         banks.append(str(b2))
         with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
             seeds = list(ex.map(_train_seed, [(k, tag, conf, banks) for k in range(N_SEEDS)]))
@@ -256,7 +270,10 @@ def cmd_evaluate(a: argparse.Namespace) -> None:
     cache = RUNS / "comparators" / f"{a.split}_{lo}_{hi}.jsonl"           # PREREG5 settings (TRAIN-select)
     if a.split != "train":
         cache = RUNS / "comparators" / f"{a.split}_{lo}_{hi}_{ph}.jsonl"   # keyed by the re-tuned settings
-    base = play(a.split, positions, {c: "comparator" for c in COMPARATORS}, cache)
+    comps = a.comparators.split(",")
+    if comps != list(COMPARATORS):
+        cache = cache.with_name(cache.stem + "_" + "-".join(comps) + ".jsonl")
+    base = play(a.split, positions, {c: "comparator" for c in comps}, cache)
     if a.tag == "c2r":                                   # PREREG5's frozen controller, for reference
         seeds = [{"seed": k} for k in range(a.seeds)]
         run = f"{a.split}_{lo}_{hi}"
@@ -270,15 +287,15 @@ def cmd_evaluate(a: argparse.Namespace) -> None:
                                       "stall_weight": a.stall_weight} for s in seeds}
     ml = play(a.split, positions, specs, RUNS / a.tag / run / "rows.jsonl")
     rows = [{"name": b["name"], "m": {**b["m"], **m["m"]}} for b, m in zip(base, ml, strict=True)]
-    res = claim5(rows, list(COMPARATORS), STRICT, seed=7600, n_seeds=len(seeds))
+    res = claim5(rows, comps, {c: "superior" for c in comps}, seed=7600, n_seeds=len(seeds))
     (RUNS / a.tag / run / "result.json").write_text(json.dumps(res, indent=1))
     keys = ("qoe_lin", "rebuffer_s", "stalled", "longest_stall_s", "startup_s", "bitrate_mbps", "switches")
     unit = {k: np.mean([[r["m"][f"ml_s{s['seed']}"][k] for s in seeds] for r in rows]) for k in keys}
     print(f"{a.tag} {run}: n={len(rows)}  PASS={res['PASS']}  mean-only PASS={res['PASS_mean_only']}")
     print("  ML 5-seed mean   " + "  ".join(f"{k} {unit[k]:.4f}" for k in keys))
-    for c in COMPARATORS:
+    for c in comps:
         print(f"  {c:16s} " + "  ".join(f"{k} {np.mean([r['m'][c][k] for r in rows]):.4f}" for k in keys))
-    for c in COMPARATORS:
+    for c in comps:
         t = res["units"]["mean"][c]["tests"]
         print(f"  vs {c:16s} " + "  ".join(f"{k}:{v['mean_diff_good']:+.4f}{'' if v['pass'] else '(FAIL p=' + format(v['p'], '.3f') + ')'}"
                                            for k, v in t.items()))
@@ -316,6 +333,8 @@ def main() -> None:
     ap.add_argument("--planner", choices=["paths", "dp"], default="paths")
     ap.add_argument("--persistence", type=float, default=0.0)
     ap.add_argument("--stall-weight", type=float, default=16.0)
+    ap.add_argument("--comparators", default=",".join(COMPARATORS),
+                    help="comma-separated; ttp_mpc6 = TTP-MPC with the data-parity predictor (ttp6_train.py)")
     a = ap.parse_args()
     {"forecast": lambda: cmd_forecast(a.tag), "evaluate": lambda: cmd_evaluate(a), "tune": cmd_tune}[a.cmd]()
 

@@ -2,13 +2,16 @@
 """Fresh Puffer splits for PREREG6 (PREREG6_PLAN.md section 2), built with the PREREG4 trace rule.
 
     cd abr_v2 && python ../pipeline/puffer6.py build dev6      # dev-select-6: development may read it freely
+    cd abr_v2 && python ../pipeline/puffer6.py build train6    # 30000 TRAIN windows (superset of PREREG4's 10000)
     cd abr_v2 && python ../pipeline/puffer6.py build train4    # PREREG4's TRAIN windows, low-memory rebuild
 
 The splits:
 - dev6 (dev-select-6): 2022-02-15 to 21, the first 1500 windows in hash order (2022-02-01 to 07 is a Puffer
   outage: empty files);
 - confirm6 (dev-confirm-6): 2022-11-01 to 07, the first 1500;
-- test6: 2023-01-01 to 07, the first 3000.
+- test6: 2023-01-01 to 07, the first 3000;
+- train6: TRAIN's days (2022-01-01 to 14), the first 30000 windows in hash order. Positions 0..9999 are PREREG4's
+  TRAIN windows (same days, rule and order); 8000..9999 stay the TRAIN-select range and are never trained on.
 
 confirm6 and test6 are built only by the PREREG6 gate, after their look is logged and committed. The command line
 refuses them. The trace rule, windowing, hash order and RTT filling are puffer4's locked functions. The days are
@@ -29,12 +32,15 @@ from puffer import _order_key, chunks_of_day
 from puffer4 import BUCKET, CACHE, _stream_rows, session_windows4
 
 FIRST_DAY = {"dev6": dt.date(2022, 2, 15), "confirm6": dt.date(2022, 11, 1), "test6": dt.date(2023, 1, 1)}
-KEEP6 = {"dev6": 1500, "confirm6": 1500, "test6": 3000}
-OPEN = ("dev6",)                  # the only split the command line (development) may build or load
+KEEP6 = {"dev6": 1500, "confirm6": 1500, "test6": 3000, "train6": 30000}
+OPEN = ("dev6", "train6")                  # the only split the command line (development) may build or load
 SEALED_OK = False                 # set only by gate6.py, after its checks, to build and load confirm6 / test6
 
 
 def days(split: str) -> list[str]:
+    if split == "train6":                     # TRAIN's days (2022-01-01..14), as puffer.SPLITS3["train"]
+        from puffer import SPLITS3
+        return list(SPLITS3["train"])
     d0 = FIRST_DAY[split]
     return [f"{d0 + dt.timedelta(days=k):%Y-%m-%d}T11_{d0 + dt.timedelta(days=k + 1):%Y-%m-%d}T11" for k in range(7)]
 
