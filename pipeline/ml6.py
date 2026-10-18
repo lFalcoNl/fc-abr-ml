@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""PREREG6 development of RC-ABR 6 (pipeline/PREREG6_PLAN.md). Reads TRAIN, and later dev-select-6, never more.
+
+    cd abr_v2 && python ../pipeline/ml6.py forecast <tag>            # bank on TRAIN 0..5999, 5 seeds, one DAgger round
+    cd abr_v2 && python ../pipeline/ml6.py evaluate <tag> [--positions 8000:8600] [--risk-tau 0.1] [--horizon 5]
+                                                          [--seeds 5]
+
+``forecast`` reads pipeline/p6_cycles/<tag>.json {behaviours, hidden, epochs, bank_max, dagger} and writes
+pipeline/p6_models/rc6_<tag>_s{0..4}.pt plus rc6_<tag>.json (seeds, sha256, held-out pinball).
+``evaluate`` plays the tag's seeds and the three comparators (PREREG5's frozen settings until PREREG6 re-tunes
+them on dev-select-6) on TRAIN-select windows (hash positions 8000..9999). It writes
+p6_runs/<tag>/<run>/{rows.jsonl, result.json} and prints the strict-dominance claim (QoE superior, five stall
+metrics superior, startup non-inferior, against every comparator).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import sys
+import time
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+PIPE = Path(__file__).resolve().parent
+REPO = PIPE.parent
+sys.path.insert(0, str(PIPE))
+sys.path.insert(0, str(REPO / "abr_v2" / "src"))
+
+MODELS = PIPE / "p6_models"
+RUNS = PIPE / "p6_runs"
+CYCLES = PIPE / "p6_cycles"
+BANK6 = range(0, 6000)
+SELECT6 = range(8000, 10000)
+N_SEEDS = 5
+COMPARATORS = ("ttp_mpc", "mpc", "pensieve_puffer")
+STRICT = {c: "superior" for c in COMPARATORS}
+FUTURE_S = 64
+_S: dict[str, Any] = {}
+
+
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _workers() -> int:
+    return int(os.environ.get("WORKERS", "4"))
+
+
+# ------------------------------------------------------------------------------------------- policies
+def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, name: str = "rcabr6") -> Any:
+    from abr.config import Config
+    from abr.policy.rcabr6 import RCABR6, RCABR6Config
+    from abr.training.capacity6 import as_forecaster, load
+    net, _ = load(str(REPO / net_path))
+    return RCABR6(as_forecaster(net), Config().ladder, RCABR6Config(horizon=horizon, risk_tau=risk_tau), name=name)
+
+
+def comparator(name: str) -> Any:
+    from ml5 import FROZEN, comparator_policy
+    return comparator_policy(name, json.loads(FROZEN.read_text())["params"])
+
+
+def behaviour(name: str, k: int, extra: dict[str, Any]) -> Any:
+    if name == "rcabr6":
+        return ml_policy(extra["net"], name="rcabr6_behaviour")
+    from ml4 import _behaviour
+    return _behaviour(name, k, extra)
+
+
+# ------------------------------------------------------------------------------------------ forecaster
+def _bank_part(job: tuple[list[int], list[str], dict[str, Any]]) -> dict[str, np.ndarray]:
+    import torch
+    torch.set_num_threads(1)
+    import puffer4
+    from abr.config import REAL_TIME_PLAYBACK, Config
+    from abr.policy.rcabr6 import History, features6
+    from abr.training.rcabr_train import rollout_v4
+    pos, names, extra = job
+    lad = Config().ladder
+    xs, fs, gs = [], [], []
+    for p, tr in zip(pos, puffer4.load("train", pos), strict=True):
+        bw = np.asarray([s.bandwidth_kbps for s in tr.samples], dtype=np.float32)
+        n = len(bw)
+        for name in names:
+            hist = History()
+
+            def record(ps: Any, state: Any, hist: History = hist, bw: np.ndarray = bw, n: int = n, p: int = p) -> None:
+                f, lvl = features6(*hist.observe(state))
+                idx = np.arange(int(ps.t_s), int(ps.t_s) + FUTURE_S)
+                idx = idx % n if REAL_TIME_PLAYBACK else np.minimum(idx, n - 1)
+                xs.append(f)
+                fs.append(bw[idx] / lvl)
+                gs.append(p)
+
+            rollout_v4(behaviour(name, p, extra), tr, lad, on_decision=record)
+    return {"x": np.stack(xs), "fut": np.stack(fs).astype(np.float32), "group": np.asarray(gs, dtype=np.int64)}
+
+
+def build_bank(names: list[str], extra: dict[str, Any], path: Path) -> None:
+    if path.exists():
+        return
+    pos = list(BANK6)
+    parts = [pos[i::_workers() * 8] for i in range(_workers() * 8)]
+    with ProcessPoolExecutor(_workers()) as ex:
+        res = list(ex.map(_bank_part, [(p, names, extra) for p in parts]))
+    np.savez(path, **{k: np.concatenate([r[k] for r in res]) for k in ("x", "fut", "group")})
+
+
+def _train_seed(job: tuple[int, str, dict[str, Any], list[str]]) -> dict[str, Any]:
+    import torch
+    torch.set_num_threads(1)
+    from abr.training.capacity6 import save, train
+    k, tag, conf, banks = job
+    zs = [np.load(b) for b in banks]
+    x, fut, grp = (np.concatenate([z[key] for z in zs]) for key in ("x", "fut", "group"))
+    rng = np.random.default_rng(1000 + k)
+    if len(x) > conf["bank_max"]:
+        keep = np.sort(rng.choice(len(x), size=conf["bank_max"], replace=False))
+        x, fut, grp = x[keep], fut[keep], grp[keep]
+    net, meta = train(x, fut, grp, seed=1000 + k, hidden=conf["hidden"], epochs=conf["epochs"],
+                      log=lambda s: print(f"[ml6 {tag} s{k}] {s}", flush=True))
+    out = MODELS / f"rc6_{tag}_s{k}.pt"
+    save(str(out), net, {**meta, "seed": 1000 + k, "banks": [Path(b).name for b in banks]})
+    return {"seed": k, "net": str(out.relative_to(REPO)), "sha256": _sha(out), "val_pinball": meta["val_pinball"]}
+
+
+def cmd_forecast(tag: str) -> None:
+    conf = json.loads((CYCLES / f"{tag}.json").read_text())
+    MODELS.mkdir(parents=True, exist_ok=True)
+    params = json.loads((PIPE / "p4_runs" / "tune" / "baseline_params.json").read_text())["baseline_params"]
+    t0 = time.time()
+    b1 = MODELS / f"bank6_{tag}_r1.npz"
+    build_bank(conf["behaviours"], {"params": params}, b1)
+    print(f"[ml6 {tag}] bank round 1 ready ({time.time() - t0:.0f}s)", flush=True)
+    banks = [str(b1)]
+    with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
+        seeds = list(ex.map(_train_seed, [(k, f"{tag}r1", conf, banks) for k in range(N_SEEDS)]))
+    if conf.get("dagger", True):
+        b2 = MODELS / f"bank6_{tag}_r2.npz"
+        build_bank(["rcabr6"], {"net": seeds[0]["net"]}, b2)
+        banks.append(str(b2))
+        with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
+            seeds = list(ex.map(_train_seed, [(k, tag, conf, banks) for k in range(N_SEEDS)]))
+    (MODELS / f"rc6_{tag}.json").write_text(json.dumps(
+        {"tag": tag, "conf": conf, "seeds": seeds, "banks": {Path(b).name: _sha(Path(b)) for b in banks},
+         "seconds": round(time.time() - t0)}, indent=1))
+    print(f"[ml6 {tag}] forecasters done ({time.time() - t0:.0f}s)", flush=True)
+
+
+# ------------------------------------------------------------------------------------------ evaluation
+def _init(split: str, positions: list[int], pols: dict[str, Any]) -> None:
+    import torch
+    torch.set_num_threads(1)
+    import puffer4
+    _S.update(wins=puffer4.load(split, positions), pols=pols)
+
+
+def _one(i: int) -> dict[str, Any]:
+    from abr.config import Config
+    from abr.eval.simulator import simulate
+    from p4 import metrics4, sim_config
+    w, cfg, sc = _S["wins"][i], Config(), sim_config(True)
+    m = {}
+    for name, spec in _S["pols"].items():
+        pol = comparator(name) if spec == "comparator" else ml_policy(**spec)
+        m[name] = metrics4(simulate(pol, w, cfg.ladder, sc))
+    return {"name": w.name, "m": m}
+
+
+def play(split: str, positions: list[int], pols: dict[str, Any], path: Path) -> list[dict[str, Any]]:
+    """Rows {"name", "m": {policy: metrics}} for every window, resumable from ``path``."""
+    done: dict[int, Any] = {}
+    if path.exists():
+        done = {e["i"]: e["row"] for e in (json.loads(x) for x in path.read_text().splitlines() if x.strip())}
+    todo = [i for i in range(len(positions)) if i not in done]
+    if todo:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with ProcessPoolExecutor(_workers(), initializer=_init, initargs=(split, positions, pols)) as ex, \
+                path.open("a") as fh:
+            for i, r in zip(todo, ex.map(_one, todo, chunksize=4), strict=True):
+                fh.write(json.dumps({"i": i, "row": r}) + "\n")
+                done[i] = r
+    return [done[i] for i in range(len(positions))]
+
+
+def cmd_evaluate(a: argparse.Namespace) -> None:
+    from claim5 import claim5
+    lo, hi = (int(x) for x in a.positions.split(":"))
+    positions = list(range(lo, hi))
+    if not set(positions) <= set(SELECT6):
+        raise SystemExit(f"evaluate reads only TRAIN-select positions {SELECT6.start}..{SELECT6.stop - 1}")
+    seeds = json.loads((MODELS / f"rc6_{a.tag}.json").read_text())["seeds"][:a.seeds]
+    base = play("train", positions, {c: "comparator" for c in COMPARATORS},
+                RUNS / "comparators" / f"train_{lo}_{hi}.jsonl")
+    run = f"train_{lo}_{hi}_h{a.horizon}_r{a.risk_tau}"
+    ml = play("train", positions, {f"ml_s{s['seed']}": {"net_path": s["net"], "horizon": a.horizon, "risk_tau": a.risk_tau}
+                                   for s in seeds}, RUNS / a.tag / run / "rows.jsonl")
+    rows = [{"name": b["name"], "m": {**b["m"], **m["m"]}} for b, m in zip(base, ml, strict=True)]
+    res = claim5(rows, list(COMPARATORS), STRICT, seed=7600, n_seeds=len(seeds))
+    (RUNS / a.tag / run / "result.json").write_text(json.dumps(res, indent=1))
+    keys = ("qoe_lin", "rebuffer_s", "stalled", "longest_stall_s", "startup_s", "bitrate_mbps", "switches")
+    unit = {k: np.mean([[r["m"][f"ml_s{s['seed']}"][k] for s in seeds] for r in rows]) for k in keys}
+    print(f"{a.tag} {run}: n={len(rows)}  PASS={res['PASS']}  mean-only PASS={res['PASS_mean_only']}")
+    print("  ML 5-seed mean   " + "  ".join(f"{k} {unit[k]:.4f}" for k in keys))
+    for c in COMPARATORS:
+        print(f"  {c:16s} " + "  ".join(f"{k} {np.mean([r['m'][c][k] for r in rows]):.4f}" for k in keys))
+    for c in COMPARATORS:
+        t = res["units"]["mean"][c]["tests"]
+        print(f"  vs {c:16s} " + "  ".join(f"{k}:{v['mean_diff_good']:+.4f}{'' if v['pass'] else '(FAIL p=' + format(v['p'], '.3f') + ')'}"
+                                           for k, v in t.items()))
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["forecast", "evaluate"])
+    ap.add_argument("tag")
+    ap.add_argument("--positions", default="8000:8600")
+    ap.add_argument("--horizon", type=int, default=5)
+    ap.add_argument("--risk-tau", type=float, default=0.10)
+    ap.add_argument("--seeds", type=int, default=N_SEEDS)
+    a = ap.parse_args()
+    cmd_forecast(a.tag) if a.cmd == "forecast" else cmd_evaluate(a)
+
+
+if __name__ == "__main__":
+    main()

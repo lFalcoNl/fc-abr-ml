@@ -1,0 +1,198 @@
+"""RC-ABR 6: a quantile capacity forecaster inside a chance-constrained MPC (clean rewrite for PREREG6).
+
+Decision at every segment:
+
+1. **Observe.** From the state's own history (sizes, download times and the RTT of each past download), compute
+   the transfer goodput of each past segment: size / max(download time - RTT, 0.5 x download time). The RTT
+   overhead that depresses small segments' raw goodput is removed. This uses the same observations TTP-MPC
+   already uses (past sizes, download times and RTT).
+2. **Forecast.** A quantile MLP (``abr.training.capacity6``) maps the causal features (``features6``) to
+   the quantiles ``TAUS6`` of the mean link capacity over the next ``CUM_GRID_S`` seconds, relative to a
+   reference level (the median of the last 8 transfer goodputs).
+3. **Plan.** For every rung sequence over ``horizon`` segments, it rolls out download times on each
+   quantile's capacity curve, using the manifest's real segment sizes and the last RTT. Among sequences that do
+   not stall on the ``risk_tau`` quantile curve, it plays the first rung of the one with the highest expected
+   linear QoE. If every sequence stalls there, it picks among those with the least stall.
+
+Differences from RC-ABR 5 (``abr.policy.rcabr``), found by the PREREG6 code review (``pipeline/PREREG6_REVIEW.md``):
+- **Inputs.** The forecaster sees RTT-corrected goodputs, the sizes of past segments and the RTT. RC-ABR 5 saw
+  raw goodputs only, so it could not tell a slow link from a small segment.
+- **Quantile grid.** It reaches 0.99. RC-ABR 5's grid stopped at 0.9, and the expectation put the top 15% of
+  probability on the 0.9 quantile, which biased expected QoE downwards.
+- **Removed settings.** The online risk update, terminal value, stall-onset cost and clean-session cap had no
+  effect in RC-ABR 5's ablation and are gone.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
+
+from abr.config import REAL_TIME_PLAYBACK, LadderConfig
+from abr.policy.base import State
+
+TAUS6 = np.asarray([0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99])
+CUM_GRID_S = np.asarray([1, 2, 3, 4, 6, 8, 12, 16, 24, 32], dtype=np.float64)
+N_PAST = 8                # past segments in the feature vector
+TRANSFER_FLOOR = 0.5      # the transfer takes at least half the download time (as the trace builder assumes)
+MU = 16.0                 # the metric's rebuffering weight
+MAX_STEP = 2              # rungs a planned sequence may move per segment
+N_FEAT6 = 2 * N_PAST + 5
+
+Forecaster = Callable[[NDArray[Any]], NDArray[Any]]       # features -> (len(TAUS6), len(CUM_GRID_S)) log rel. capacity
+
+
+def transfer_goodputs(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list[float]) -> list[float]:
+    """kbit/s of each past segment's transfer, with the request round trip removed (aligned lists)."""
+    out = []
+    for size, dl, rtt in zip(sizes_kbit, dls_s, rtts_ms, strict=True):
+        transfer = max(dl - rtt / 1000.0, TRANSFER_FLOOR * dl, 1e-3)
+        out.append(size / transfer)
+    return out
+
+
+def features6(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list[float]) -> tuple[NDArray[Any], float]:
+    """Causal feature vector of one decision and its reference level (kbit/s).
+
+    Per past segment (newest last, zero-padded): log transfer goodput relative to the level, and log size in
+    Mbit. Then log level (Mb/s), the spread of the last 5 log ratios, the RTT of the last download and the
+    session's minimum RTT (both /100 ms), and the history length / N_PAST.
+    """
+    gp = transfer_goodputs(sizes_kbit, dls_s, rtts_ms)
+    recent = sorted(gp[-8:])
+    lvl = max(recent[len(recent) // 2] if recent else 1000.0, 50.0)
+    lr = [math.log(max(g, 1.0) / lvl) for g in gp[-N_PAST:]]
+    ls = [math.log(max(s, 1.0) / 1000.0) for s in sizes_kbit[-N_PAST:]]
+    pad = N_PAST - len(lr)
+    lr, ls = [0.0] * pad + lr, [0.0] * pad + ls
+    spread = float(np.std(lr[-5:])) if len(gp) >= 2 else 0.0
+    rtt_now = rtts_ms[-1] if rtts_ms else 50.0
+    rtt_min = min(rtts_ms) if rtts_ms else 50.0
+    tail = [math.log(lvl / 1000.0), spread, rtt_now / 100.0, rtt_min / 100.0, min(len(gp), N_PAST) / N_PAST]
+    return np.asarray(lr + ls + tail, dtype=np.float32), lvl
+
+
+class History:
+    """The per-session record of past downloads that ``features6`` needs (the RTT of each download)."""
+
+    def __init__(self) -> None:
+        self.rtts_ms: list[float] = []
+
+    def observe(self, state: State) -> tuple[list[float], list[float], list[float]]:
+        """Append this decision's RTT (that of the last completed download); return aligned sizes, times, RTTs."""
+        self.rtts_ms.append(state.rtt_ms)
+        sizes, dls = list(state.size_history_kbit), list(state.download_history_s)
+        n = min(len(sizes), len(dls), len(self.rtts_ms))
+        return sizes[-n:] if n else [], dls[-n:] if n else [], self.rtts_ms[-n:] if n else []
+
+
+def scenario_weights(taus: NDArray[Any] = TAUS6) -> NDArray[Any]:
+    """Probability mass of each quantile scenario (midpoint rule; the tails go to the extreme quantiles)."""
+    edges = np.concatenate([[0.0], (taus[1:] + taus[:-1]) / 2, [1.0]])
+    return np.diff(edges)
+
+
+def sequences(n_rungs: int, horizon: int) -> NDArray[Any]:
+    """Every rung sequence of ``horizon`` segments whose steps change by at most MAX_STEP rungs."""
+    seqs = [[r] for r in range(n_rungs)]
+    for _ in range(horizon - 1):
+        seqs = [s + [r] for s in seqs for r in range(n_rungs) if abs(r - s[-1]) <= MAX_STEP]
+    return np.asarray(seqs, dtype=np.int64)
+
+
+@dataclass(frozen=True)
+class RCABR6Config:
+    """Planning horizon (segments), the stall-safety quantile, and the startup rule."""
+
+    horizon: int = 5
+    risk_tau: float = 0.10
+    startup_lowest: bool = True
+
+    def __post_init__(self) -> None:
+        if not (1 <= self.horizon <= 8 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]):
+            raise ValueError(f"invalid RCABR6Config {self}")
+
+
+class RCABR6:
+    """Forecaster -> chance-constrained MPC (physics v4 states only)."""
+
+    def __init__(self, forecaster: Forecaster, ladder: LadderConfig, cfg: RCABR6Config = RCABR6Config(),
+                 name: str = "rcabr6") -> None:
+        self._fc, self._lad, self.cfg, self._name = forecaster, ladder, cfg, name
+        self._q = np.asarray(ladder.bitrates_kbps, dtype=np.float64) / 1000.0
+        self._seqs = sequences(ladder.n_rungs, cfg.horizon)
+        self._w = scenario_weights()
+        self._risk_idx = float(np.interp(cfg.risk_tau, TAUS6, np.arange(len(TAUS6))))
+        self.reset()
+
+    @property
+    def name(self) -> str:
+        """Controller name."""
+        return self._name
+
+    def reset(self) -> None:
+        """Start a new session."""
+        self._hist = History()
+
+    def decide(self, state: State) -> int:
+        """Choose the rung of the next segment."""
+        if not state.size_history_kbit or not state.sizes_ahead_kbit:
+            raise ValueError("RC-ABR 6 runs on physics v4 states (observed history and manifest sizes)")
+        sizes, dls, rtts = self._hist.observe(state)
+        if self.cfg.startup_lowest and not state.playing:
+            return 0
+        feats, lvl = features6(sizes, dls, rtts)
+        table = np.sort(self._fc(feats), axis=0)                       # (taus, horizons) log relative capacity
+        lo = int(math.floor(self._risk_idx))
+        hi = min(lo + 1, len(TAUS6) - 1)
+        frac = self._risk_idx - lo
+        safe_row = (1 - frac) * table[lo] + frac * table[hi]
+        ahead = np.asarray(state.sizes_ahead_kbit, dtype=np.float64)   # (k, rungs)
+        ev = np.zeros(len(self._seqs))
+        for w, row in zip(self._w, table, strict=True):
+            val, _ = self._rollout(np.exp(row) * lvl, state, ahead)
+            ev += w * val
+        _, stall = self._rollout(np.exp(safe_row) * lvl, state, ahead)
+        ok = stall <= stall.min() + 1e-9
+        return int(self._seqs[int(np.argmax(np.where(ok, ev, -np.inf))), 0])
+
+    def _rollout(self, mean_rate: NDArray[Any], state: State, sizes: NDArray[Any]) -> tuple[NDArray[Any], NDArray[Any]]:
+        """(linear QoE value, total stall s) of every sequence on the capacity curve s -> s x mean_rate(s)."""
+        lad = self._lad
+        s_grid = np.concatenate([[0.0], CUM_GRID_S])
+        c_grid = np.concatenate([[0.0], np.maximum.accumulate(CUM_GRID_S * mean_rate)])
+        tail = max(float(mean_rate[-1]), 1.0)
+        cg = c_grid + np.arange(len(c_grid)) * 1e-6                     # strictly increasing for the inverse
+
+        def capacity(t: NDArray[Any]) -> NDArray[Any]:
+            return np.where(t > s_grid[-1], c_grid[-1] + (t - s_grid[-1]) * tail, np.interp(t, s_grid, c_grid))
+
+        def time_at(c: NDArray[Any]) -> NDArray[Any]:
+            return np.where(c > cg[-1], s_grid[-1] + (c - cg[-1]) / tail, np.interp(c, cg, s_grid))
+
+        seqs, seg, rtt = self._seqs, lad.segment_duration_s, state.rtt_ms / 1000.0
+        n = len(seqs)
+        t, buf = np.zeros(n), np.full(n, state.buffer_s)
+        playing = np.full(n, state.playing)
+        last_q = np.full(n, self._q[state.last_rung])
+        val, tot_stall = np.zeros(n), np.zeros(n)
+        for h in range(self.cfg.horizon):
+            r = seqs[:, h]
+            size = sizes[min(h, len(sizes) - 1), r]
+            if REAL_TIME_PLAYBACK:
+                wait = np.where(playing, np.maximum(0.0, buf + seg - lad.buffer_cap_s), 0.0)
+                t, buf = t + wait, buf - wait
+            dl = time_at(capacity(t + rtt) + size) - t
+            stall = np.where(playing, np.maximum(0.0, dl - buf), dl)          # the startup wait is priced too
+            tot_stall += np.where(playing, stall, 0.0)
+            buf = np.minimum(np.where(playing, np.maximum(0.0, buf - dl) + seg, buf + seg), lad.buffer_cap_s)
+            playing = playing | (buf >= lad.startup_buffer_s)
+            q = self._q[r]
+            val += q - MU * stall - np.abs(q - last_q)
+            last_q, t = q, t + dl
+        return val, tot_stall
