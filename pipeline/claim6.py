@@ -64,3 +64,15 @@ def claim6(rows: list[dict[str, Any]], spec: dict[str, dict[str, Any]], seed: in
     res["PASS"] = all(u["PASS"] for u in res["units"].values())
     res["PASS_mean_only"] = res["units"]["mean"]["PASS"]
     return res
+
+
+# PREREG6's registered claim (PREREG6.md section 3), fixed from the dev-select-6 evidence before any look.
+_DURATION_NI = {"rebuffer_s": ("NI", 0.10, 0.05), "rebuffer_ratio": ("NI", 0.10, 0.0), "longest_stall_s": ("NI", 0.10, 0.05)}
+_FREQUENCY_SUP = {"stall_count": "sup", "stalled": "sup"}
+_STARTUP_NI = {"startup_s": ("NI", 0.10, 0.25)}
+PREREG6_SPEC: dict[str, dict[str, Any]] = {
+    "ttp_mpc": {"qoe_lin": ("NI", 0.02, 0.0), **_FREQUENCY_SUP, **_DURATION_NI, **_STARTUP_NI},
+    "ttp_mpc6": {"qoe_lin": "sup", **_FREQUENCY_SUP, **_DURATION_NI, **_STARTUP_NI},
+    "mpc": dict(STRICT),
+    "pensieve_puffer": dict(STRICT),
+}

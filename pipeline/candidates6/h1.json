@@ -1,0 +1,50 @@
+{
+ "name": "h1",
+ "forecaster": "g4",
+ "settings": {
+  "horizon": 12,
+  "risk_tau": 0.1,
+  "planner": "dp",
+  "persistence": 0.0,
+  "stall_weight": 16.0,
+  "ttp_mix": 0.5
+ },
+ "comparators": [
+  "ttp_mpc",
+  "ttp_mpc6",
+  "mpc",
+  "pensieve_puffer"
+ ],
+ "seeds": [
+  {
+   "net": "pipeline/p6_models/rc6_g4_s0.pt",
+   "sha256": "444fb8a1e08ac2c8a80e328d209856769e999221a0b1cc71a302843fbcaefcc9",
+   "ttp_net": "pipeline/p6_models/ml_ttp_s1.npz",
+   "ttp_sha256": "a55ee9fc956c733145a42353ce9c6844066bf081f69655af5e95d7cbca010b3a"
+  },
+  {
+   "net": "pipeline/p6_models/rc6_g4_s1.pt",
+   "sha256": "0c8f3db584c6937cd8845cd4034b0fe804cfa30f200c35bc8e9d39c58cf30aae",
+   "ttp_net": "pipeline/p6_models/ml_ttp_s2.npz",
+   "ttp_sha256": "69927c88624f11c9529235df525e43a0c4bd08625773b1d770c6720ce7c9a5d2"
+  },
+  {
+   "net": "pipeline/p6_models/rc6_g4_s2.pt",
+   "sha256": "b1cb5d2389aa9b93d78e0784f1464ed4630ab3b27cc93f42da31f6b60de0cf99",
+   "ttp_net": "pipeline/p6_models/ml_ttp_s3.npz",
+   "ttp_sha256": "169126c5045184fc9f2c2944783b646453f7406bd2e75b20644789a159eb6776"
+  },
+  {
+   "net": "pipeline/p6_models/rc6_g4_s3.pt",
+   "sha256": "519df6163d9810ae42ad1c0f6c7c86fdaf77ec8d5922642a00340c4a959a3ace",
+   "ttp_net": "pipeline/p6_models/ml_ttp_s4.npz",
+   "ttp_sha256": "860abc0a46ae7e3af509bf02d1ade819f953f697224dd6dd10e61bb1a547b2d2"
+  },
+  {
+   "net": "pipeline/p6_models/rc6_g4_s4.pt",
+   "sha256": "7d49ac428facecbf465275df862903415d294846de0953a67a656d419793a83f",
+   "ttp_net": "pipeline/p6_models/ml_ttp_s5.npz",
+   "ttp_sha256": "4c220c6ccacfed942f4aac48a7d142e9a80e0944d9a4f789822d267bdca95437"
+  }
+ ]
+}
