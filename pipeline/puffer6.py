@@ -30,7 +30,8 @@ from puffer4 import BUCKET, CACHE, _stream_rows, session_windows4
 
 FIRST_DAY = {"dev6": dt.date(2022, 2, 15), "confirm6": dt.date(2022, 11, 1), "test6": dt.date(2023, 1, 1)}
 KEEP6 = {"dev6": 1500, "confirm6": 1500, "test6": 3000}
-OPEN = ("dev6",)                  # the only split the command line (development) may build
+OPEN = ("dev6",)                  # the only split the command line (development) may build or load
+SEALED_OK = False                 # set only by gate6.py, after its checks, to build and load confirm6 / test6
 
 
 def days(split: str) -> list[str]:
@@ -40,6 +41,8 @@ def days(split: str) -> list[str]:
 
 def build(split: str) -> Path:
     """Stream the split's 7 days and keep the first KEEP6[split] windows in hash order."""
+    if split not in OPEN and not SEALED_OK:
+        raise SystemExit(f"{split} is sealed: only gate6.py may build it")
     keep = KEEP6[split]
     tmpdir = CACHE / "_stream6"
     tmpdir.mkdir(parents=True, exist_ok=True)
@@ -116,6 +119,8 @@ def build_train4() -> Path:
 
 def load(split: str, positions: range | list[int] | None = None) -> list[Any]:
     """The split's windows as abr Trace objects (optionally only the given hash-order positions)."""
+    if split not in OPEN and not SEALED_OK:
+        raise SystemExit(f"{split} is sealed: only gate6.py may read it")
     from abr.data.traces import Trace, TraceSample
     z = np.load(CACHE / f"windows6_{split}.npz")
     idx = list(positions) if positions is not None else range(len(z["names"]))
