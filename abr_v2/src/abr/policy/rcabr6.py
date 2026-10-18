@@ -160,11 +160,12 @@ class RCABR6Config:
     persistence: float = 0.0
     context: bool = False
     stall_weight: float = MU          # the planner's price of a second of stall (the metric's own is MU = 16)
+    ttp_mix: float = 0.0              # dp: weight of the transmission-time predictor in the per-segment mixture
 
     def __post_init__(self) -> None:
         if not (1 <= self.horizon <= 16 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
                 and self.planner in ("paths", "dp") and self.buffer_grid_s > 0 and 0.0 <= self.persistence < 1.0
-                and self.stall_weight >= 0.0):
+                and self.stall_weight >= 0.0 and 0.0 <= self.ttp_mix <= 1.0):
             raise ValueError(f"invalid RCABR6Config {self}")
 
 
@@ -172,9 +173,16 @@ class RCABR6:
     """Forecaster -> chance-constrained MPC (physics v4 states only)."""
 
     def __init__(self, forecaster: Forecaster, ladder: LadderConfig, cfg: RCABR6Config = RCABR6Config(),
-                 name: str = "rcabr6", grid: NDArray[Any] = CUM_GRID_S) -> None:
-        """``grid``: the horizons (s) of the forecaster's output columns (a property of the checkpoint)."""
-        self._fc, self._lad, self.cfg, self._name = forecaster, ladder, cfg, name
+                 name: str = "rcabr6", grid: NDArray[Any] = CUM_GRID_S, ttp_nets: list[Any] | None = None) -> None:
+        """``grid``: the horizons (s) of the forecaster's output columns (a property of the checkpoint).
+
+        ``ttp_nets``: an optional transmission-time predictor (abr.policy.ttp_mpc.TTPNet per future step). With
+        cfg.ttp_mix > 0 the DP's per-segment download-time distribution is the mixture of the capacity forecast's
+        (weight 1 - ttp_mix) and this predictor's (weight ttp_mix): an ensemble of the two learned models.
+        """
+        if cfg.ttp_mix > 0 and not ttp_nets:
+            raise ValueError("ttp_mix > 0 needs ttp_nets")
+        self._fc, self._lad, self.cfg, self._name, self._ttp = forecaster, ladder, cfg, name, ttp_nets
         self._grid = np.asarray(grid, dtype=np.float64)
         self._q = np.asarray(ladder.bitrates_kbps, dtype=np.float64) / 1000.0
         # the chance constraint enumerates rung sequences, which grows as 5^h: the DP planner checks it over at most
@@ -212,7 +220,8 @@ class RCABR6:
         if self.cfg.planner == "dp":
             allowed = np.zeros(self._lad.n_rungs, dtype=bool)
             allowed[np.unique(self._seqs[ok, 0])] = True
-            q_first = self._dp(np.exp(table) * lvl, state, ahead)
+            q_first = (self._dp_mix(np.exp(table) * lvl, state, ahead, rtts) if self.cfg.ttp_mix > 0
+                       else self._dp(np.exp(table) * lvl, state, ahead))
             return int(np.argmax(np.where(allowed, q_first, -np.inf)))
         ev = np.zeros(len(self._seqs))
         for w, row in zip(self._w, table, strict=True):
@@ -237,6 +246,46 @@ class RCABR6:
             c = np.where(ends > grid[-1], cum[-1] + (ends - grid[-1]) * tail, np.interp(ends, grid, cum))
             out[qi] = np.maximum(np.diff(c) / seg, 1.0)
         return out
+
+    def _dp_mix(self, rates: NDArray[Any], state: State, sizes: NDArray[Any], rtts: list[float]) -> NDArray[Any]:
+        """Expected linear QoE of each first rung under the mixture model (independent segments).
+
+        Segment h's download time at rung r is drawn from a mixture: with weight 1 - ttp_mix, the capacity
+        forecast's quantile atoms (rtt + size / segment rate, quantile weights); with weight ttp_mix, the
+        transmission-time predictor's bins for that segment's real size. Backward induction over (buffer grid,
+        last rung) as in ``_dp`` with persistence 0.
+        """
+        from abr.policy.ttp_mpc import BIN_TIMES, history_features, with_size
+        lad, cfg = self._lad, self.cfg
+        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, cfg.stall_weight
+        grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
+        nb, nr = len(grid), lad.n_rungs
+        step_rates = self.segment_rates(rates)                                  # (taus, horizon)
+        rtt = state.rtt_ms / 1000.0
+        hf = history_features(list(state.throughput_history_kbps), list(state.size_history_kbit), state.rtt_ms,
+                              min(rtts) if rtts else state.rtt_ms)
+        start = np.minimum(grid, cap - seg) if REAL_TIME_PLAYBACK else grid
+        sw = np.abs(self._q[None, :] - self._q[:, None])
+        value = np.zeros((nb, nr))
+        b0 = int(np.clip(round(state.buffer_s / cfg.buffer_grid_s), 0, nb - 1))
+        assert self._ttp is not None
+        for h in range(cfg.horizon - 1, -1, -1):
+            size = sizes[min(h, len(sizes) - 1)]
+            net = self._ttp[min(h, len(self._ttp) - 1)]
+            p_ttp = net.probs(np.stack([with_size(hf, sz) for sz in size]))    # (rungs, bins)
+            expected = np.empty((nb, nr))
+            for r in range(nr):
+                times = np.concatenate([rtt + size[r] / step_rates[:, h], BIN_TIMES])           # (atoms,)
+                probs = np.concatenate([(1.0 - cfg.ttp_mix) * self._w, cfg.ttp_mix * p_ttp[r]])
+                stall = np.maximum(0.0, times[None, :] - start[:, None])                        # (B, atoms)
+                nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - times[None, :]) + seg)
+                ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
+                expected[:, r] = ((self._q[r] - mu * stall + value[ni, r]) * probs[None, :]).sum(axis=1)
+            q_val = expected[:, None, :] - sw[None, :, :]
+            value = q_val.max(axis=2)
+            if h == 0:
+                return np.asarray(q_val[b0, state.last_rung])
+        raise AssertionError("horizon >= 1")
 
     def _dp(self, rates: NDArray[Any], state: State, sizes: NDArray[Any]) -> NDArray[Any]:
         """Expected linear QoE of each first rung, by backward induction over (buffer grid, last rung)."""
