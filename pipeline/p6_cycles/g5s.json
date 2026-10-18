@@ -1,0 +1,13 @@
+{
+ "tag": "g5s",
+ "description": "screening forecasters g5s: g3's design with forecast horizons to 64 s (planning up to 16 segments) on the 6000-window bank (TRAIN 0..5999), to test whether a 16-segment DP enlarges the margin before a 28000-window run; DAgger with the DP planner at horizon 12, rho 0.9, risk 0.1, stall weight 32",
+ "behaviours": ["mpc", "bola", "bba0", "ttp_mpc", "random"],
+ "hidden": 256,
+ "epochs": 16,
+ "bank_max": 1500000,
+ "dagger": true,
+ "context": false,
+ "grid": [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 48, 56, 64],
+ "dagger_planner": "dp",
+ "dagger_settings": {"horizon": 12, "persistence": 0.9, "risk_tau": 0.1, "stall_weight": 32.0}
+}

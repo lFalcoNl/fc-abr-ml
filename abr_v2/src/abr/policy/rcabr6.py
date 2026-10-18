@@ -162,7 +162,7 @@ class RCABR6Config:
     stall_weight: float = MU          # the planner's price of a second of stall (the metric's own is MU = 16)
 
     def __post_init__(self) -> None:
-        if not (1 <= self.horizon <= 12 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
+        if not (1 <= self.horizon <= 16 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
                 and self.planner in ("paths", "dp") and self.buffer_grid_s > 0 and 0.0 <= self.persistence < 1.0
                 and self.stall_weight >= 0.0):
             raise ValueError(f"invalid RCABR6Config {self}")
