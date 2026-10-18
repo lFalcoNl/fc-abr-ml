@@ -107,14 +107,28 @@ def sequences(n_rungs: int, horizon: int) -> NDArray[Any]:
 
 @dataclass(frozen=True)
 class RCABR6Config:
-    """Planning horizon (segments), the stall-safety quantile, and the startup rule."""
+    """Planning horizon (segments), the stall-safety quantile, the startup rule and the planner.
+
+    planner "paths": the best expected-QoE rung sequence among those that do not stall on the risk_tau curve,
+    with every forecast quantile held for the whole horizon. planner "dp": the first rung of an exact stochastic
+    dynamic program over (buffer level, last rung), with each segment's capacity drawn from the forecast's
+    per-segment quantiles. It is restricted to first rungs that have a stall-free sequence on the risk_tau curve
+    (the same chance constraint). With ``persistence`` rho > 0 the link's quantile is a Markov chain: it stays
+    the same from one segment to the next with probability rho and is otherwise redrawn from the forecast. The
+    plan is closed-loop: each download reveals the quantile, and the next rung is chosen knowing it.
+    rho = 0 is independent draws per segment.
+    """
 
     horizon: int = 5
     risk_tau: float = 0.10
     startup_lowest: bool = True
+    planner: str = "paths"
+    buffer_grid_s: float = 0.25
+    persistence: float = 0.0
 
     def __post_init__(self) -> None:
-        if not (1 <= self.horizon <= 8 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]):
+        if not (1 <= self.horizon <= 8 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
+                and self.planner in ("paths", "dp") and self.buffer_grid_s > 0 and 0.0 <= self.persistence < 1.0):
             raise ValueError(f"invalid RCABR6Config {self}")
 
 
@@ -153,13 +167,69 @@ class RCABR6:
         frac = self._risk_idx - lo
         safe_row = (1 - frac) * table[lo] + frac * table[hi]
         ahead = np.asarray(state.sizes_ahead_kbit, dtype=np.float64)   # (k, rungs)
+        _, stall = self._rollout(np.exp(safe_row) * lvl, state, ahead)
+        ok = stall <= stall.min() + 1e-9
+        if self.cfg.planner == "dp":
+            allowed = np.zeros(self._lad.n_rungs, dtype=bool)
+            allowed[np.unique(self._seqs[ok, 0])] = True
+            q_first = self._dp(np.exp(table) * lvl, state, ahead)
+            return int(np.argmax(np.where(allowed, q_first, -np.inf)))
         ev = np.zeros(len(self._seqs))
         for w, row in zip(self._w, table, strict=True):
             val, _ = self._rollout(np.exp(row) * lvl, state, ahead)
             ev += w * val
-        _, stall = self._rollout(np.exp(safe_row) * lvl, state, ahead)
-        ok = stall <= stall.min() + 1e-9
         return int(self._seqs[int(np.argmax(np.where(ok, ev, -np.inf))), 0])
+
+    def segment_rates(self, rates: NDArray[Any]) -> NDArray[Any]:
+        """(taus, horizon) capacity quantiles of each planned segment's download interval, kbit/s.
+
+        rates[q, j] is the q-quantile of the mean capacity over [0, CUM_GRID_S[j]). Segment i is taken to occupy
+        [i x seg, (i + 1) x seg). Its mean capacity at quantile q is the difference of the cumulative capacities
+        at the two ends (the quantile curve read as a path), floored at 1 kbit/s.
+        """
+        seg = self._lad.segment_duration_s
+        ends = seg * np.arange(self.cfg.horizon + 1)
+        grid = np.concatenate([[0.0], CUM_GRID_S])
+        out = np.empty((len(TAUS6), self.cfg.horizon))
+        for qi, row in enumerate(rates):
+            cum = np.concatenate([[0.0], np.maximum.accumulate(CUM_GRID_S * row)])
+            tail = max(float(row[-1]), 1.0)
+            c = np.where(ends > grid[-1], cum[-1] + (ends - grid[-1]) * tail, np.interp(ends, grid, cum))
+            out[qi] = np.maximum(np.diff(c) / seg, 1.0)
+        return out
+
+    def _dp(self, rates: NDArray[Any], state: State, sizes: NDArray[Any]) -> NDArray[Any]:
+        """Expected linear QoE of each first rung, by backward induction over (buffer grid, last rung)."""
+        lad, cfg = self._lad, self.cfg
+        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, MU
+        grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
+        nb, nr = len(grid), lad.n_rungs
+        step_rates = self.segment_rates(rates)                                  # (taus, horizon)
+        rtt = state.rtt_ms / 1000.0
+        # the real-time wait at a full buffer happens before the download starts
+        start = np.minimum(grid, cap - seg) if REAL_TIME_PLAYBACK else grid    # (B,)
+        sw = np.abs(self._q[None, :] - self._q[:, None])                       # (last, r)
+        nq = len(TAUS6)
+        # trans[p, q]: probability of quantile q at a segment given quantile p at the previous one
+        trans = cfg.persistence * np.eye(nq) + (1.0 - cfg.persistence) * self._w[None, :]
+        value = np.zeros((nb, nr, nq))                  # value[b, last, quantile of the last segment] after the horizon
+        b0 = int(np.clip(round(state.buffer_s / cfg.buffer_grid_s), 0, nb - 1))
+        for h in range(cfg.horizon - 1, -1, -1):
+            size = sizes[min(h, len(sizes) - 1)]                                # (rungs,)
+            dl = rtt + size[None, :] / step_rates[:, h][:, None]                # (taus, rungs)
+            expected = np.empty((nb, nr, nq))                                   # [b, r, previous quantile]
+            for r in range(nr):
+                stall = np.maximum(0.0, dl[None, :, r] - start[:, None])        # (B, taus)
+                nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - dl[None, :, r]) + seg)
+                ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
+                inner = self._q[r] - mu * stall + value[ni, r, np.arange(nq)[None, :]]   # (B, taus)
+                expected[:, r, :] = inner @ trans.T
+            q_val = expected[:, None, :, :] - sw[None, :, :, None]              # (B, last, r, previous quantile)
+            value = q_val.max(axis=2)                                           # (B, last, previous quantile)
+            if h == 0:
+                # before the first download the quantile is unknown: the forecast's marginal
+                return np.asarray(((expected[b0] @ self._w[:, None])[:, 0]) - sw[state.last_rung])
+        raise AssertionError("horizon >= 1")
 
     def _rollout(self, mean_rate: NDArray[Any], state: State, sizes: NDArray[Any]) -> tuple[NDArray[Any], NDArray[Any]]:
         """(linear QoE value, total stall s) of every sequence on the capacity curve s -> s x mean_rate(s)."""
