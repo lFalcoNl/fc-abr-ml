@@ -266,6 +266,11 @@ def play(split: str, positions: list[int], pols: dict[str, Any], path: Path) -> 
     return [done[i] for i in range(len(positions))]
 
 
+def ttp_net_of(a: argparse.Namespace, seed: int) -> str:
+    """The transmission-time network of ML seed ``seed``: "own" = the ML's own set (ml6_ttp.py), else a path."""
+    return f"pipeline/p6_models/ml_ttp_s{seed + 1}.npz" if a.ttp_net == "own" else a.ttp_net
+
+
 def cmd_evaluate(a: argparse.Namespace) -> None:
     from claim5 import claim5
     lo, hi = (int(x) for x in a.positions.split(":"))
@@ -293,7 +298,9 @@ def cmd_evaluate(a: argparse.Namespace) -> None:
         specs = {f"ml_s{s['seed']}": {"net_path": s["net"], "horizon": a.horizon, "risk_tau": a.risk_tau,
                                       "planner": a.planner, "persistence": a.persistence,
                                       "stall_weight": a.stall_weight, "ttp_mix": a.ttp_mix,
-                                      "ttp_net": a.ttp_net} for s in seeds}
+                                      "ttp_net": ttp_net_of(a, s["seed"])} for s in seeds}
+        if a.ttp_mix and a.ttp_net == "own":
+            run += "_own"
     ml = play(a.split, positions, specs, RUNS / a.tag / run / "rows.jsonl")
     rows = [{"name": b["name"], "m": {**b["m"], **m["m"]}} for b, m in zip(base, ml, strict=True)]
     res = claim5(rows, comps, {c: "superior" for c in comps}, seed=7600, n_seeds=len(seeds))
@@ -338,9 +345,11 @@ def cmd_candidate(a: argparse.Namespace) -> None:
     fc = json.loads((MODELS / f"rc6_{a.tag}.json").read_text())
     cand = {"name": a.name, "forecaster": a.tag,
             "settings": {"horizon": a.horizon, "risk_tau": a.risk_tau, "planner": a.planner,
-                         "persistence": a.persistence, "stall_weight": a.stall_weight},
+                         "persistence": a.persistence, "stall_weight": a.stall_weight, "ttp_mix": a.ttp_mix},
             "comparators": a.comparators.split(","),
-            "seeds": [{"net": s["net"], "sha256": _sha(REPO / s["net"])} for s in fc["seeds"]]}
+            "seeds": [{"net": s["net"], "sha256": _sha(REPO / s["net"]),
+                       **({"ttp_net": ttp_net_of(a, s["seed"]), "ttp_sha256": _sha(REPO / ttp_net_of(a, s["seed"]))}
+                          if a.ttp_mix else {})} for s in fc["seeds"]]}
     CANDS.mkdir(exist_ok=True)
     (CANDS / f"{a.name}.json").write_text(json.dumps(cand, indent=1))
     print(json.dumps(cand, indent=1))
@@ -359,7 +368,7 @@ def main() -> None:
     ap.add_argument("--persistence", type=float, default=0.0)
     ap.add_argument("--stall-weight", type=float, default=16.0)
     ap.add_argument("--ttp-mix", type=float, default=0.0)
-    ap.add_argument("--ttp-net", default="pipeline/p6_models/ttp6_s0.npz")
+    ap.add_argument("--ttp-net", default="own", help='"own": ML seed k uses ml_ttp_s{k+1}.npz (ml6_ttp.py); or a path')
     ap.add_argument("--name", default="", help="candidate: the name of candidates6/<name>.json")
     ap.add_argument("--comparators", default=",".join(COMPARATORS),
                     help="comma-separated; ttp_mpc6 = TTP-MPC with the data-parity predictor (ttp6_train.py)")
