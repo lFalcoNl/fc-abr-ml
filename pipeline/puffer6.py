@@ -2,6 +2,7 @@
 """Fresh Puffer splits for PREREG6 (PREREG6_PLAN.md section 2), built with the PREREG4 trace rule.
 
     cd abr_v2 && python ../pipeline/puffer6.py build dev6      # dev-select-6: development may read it freely
+    cd abr_v2 && python ../pipeline/puffer6.py build train4    # PREREG4's TRAIN windows, low-memory rebuild
 
 The splits:
 - dev6 (dev-select-6): 2022-02-15 to 21, the first 1500 windows in hash order (2022-02-01 to 07 is a Puffer
@@ -73,6 +74,46 @@ def build(split: str) -> Path:
     return out
 
 
+def build_train4() -> Path:
+    """Rebuild PREREG4's TRAIN windows (windows4_train.npz) with streamed rows, in about 5 GB instead of 14 GB.
+
+    Same days (puffer.SPLITS3["train"]), trace rule (puffer4.session_windows4), hash order and size (the first
+    10000) as puffer4.build("train"). Only the memory use differs: the acked rows are streamed into
+    chunks_of_day, not first collected in a list. The windows seen are checked against PREREG4's record (429737).
+    """
+    from puffer import SPLITS3
+    from puffer4 import KEEP4
+    keep, heap, total = KEEP4["train"], [], 0
+    tmpdir = CACHE / "_stream6"
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    for day in SPLITS3["train"]:
+        ts, ta = tmpdir / "sent_train", tmpdir / "acked_train"
+        ch = chunks_of_day(_stream_rows(f"{BUCKET}/{day}/video_sent_{day}.csv", ts),
+                           _stream_rows(f"{BUCKET}/{day}/video_acked_{day}.csv", ta))
+        for sid, c in ch.items():
+            for nm, cap, rtt, filled in session_windows4(sid, c):
+                total += 1
+                item = (tuple(-ord(x) for x in _order_key(nm)), nm, cap.astype(np.float32), rtt.astype(np.float32), filled)
+                if len(heap) < keep:
+                    heapq.heappush(heap, item)
+                elif item[0] > heap[0][0]:
+                    heapq.heapreplace(heap, item)
+        del ch
+        for p in (ts, ta):
+            p.unlink(missing_ok=True)
+        print(f"[puffer6 train4] {day}: {total} windows seen, keeping {len(heap)}", flush=True)
+    record = json.loads((CACHE / "windows4_train.json").read_text())
+    if total != record["seen"]:
+        raise SystemExit(f"saw {total} windows, PREREG4 recorded {record['seen']}: refusing")
+    kept = sorted(heap, key=lambda it: _order_key(it[1]))
+    out = CACHE / "windows4_train.npz"
+    np.savez_compressed(out, names=np.array([k[1] for k in kept]), cap=np.array([k[2] for k in kept], dtype=np.float64),
+                        rtt=np.array([k[3] for k in kept], dtype=np.float64), rtt_filled_s=np.array([k[4] for k in kept]),
+                        total_windows=np.array(total))
+    print(f"[puffer6 train4] wrote {out}: first {len(kept)} of {total} windows in hash order", flush=True)
+    return out
+
+
 def load(split: str, positions: range | list[int] | None = None) -> list[Any]:
     """The split's windows as abr Trace objects (optionally only the given hash-order positions)."""
     from abr.data.traces import Trace, TraceSample
@@ -87,5 +128,7 @@ def load(split: str, positions: range | list[int] | None = None) -> list[Any]:
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "build" and sys.argv[2] in OPEN:
         build(sys.argv[2])
+    elif sys.argv[1:] == ["build", "train4"]:
+        build_train4()
     else:
         raise SystemExit(__doc__)
