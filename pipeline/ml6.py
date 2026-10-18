@@ -194,7 +194,8 @@ def cmd_forecast(tag: str) -> None:
     build_bank(conf["behaviours"], {"params": params, "context": ctx, "split": split}, b1, conf.get("bank_ranges"))
     print(f"[ml6 {tag}] bank round 1 ready ({time.time() - t0:.0f}s)", flush=True)
     banks = [str(b1)]
-    with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
+    train_workers = int(conf.get("train_workers", min(_workers(), N_SEEDS)))     # each loads the whole bank
+    with ProcessPoolExecutor(train_workers) as ex:
         seeds = list(ex.map(_train_seed, [(k, f"{tag}r1", conf, banks) for k in range(N_SEEDS)]))
     if conf.get("dagger", True):
         b2 = MODELS / f"bank6_{tag}_r2.npz"
@@ -202,7 +203,7 @@ def cmd_forecast(tag: str) -> None:
                                 "dagger_settings": conf.get("dagger_settings", {}), "split": split}, b2,
                    conf.get("dagger_ranges", conf.get("bank_ranges")))
         banks.append(str(b2))
-        with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
+        with ProcessPoolExecutor(train_workers) as ex:
             seeds = list(ex.map(_train_seed, [(k, tag, conf, banks) for k in range(N_SEEDS)]))
     (MODELS / f"rc6_{tag}.json").write_text(json.dumps(
         {"tag": tag, "conf": conf, "seeds": seeds, "banks": {Path(b).name: _sha(Path(b)) for b in banks},
