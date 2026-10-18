@@ -43,6 +43,7 @@ TRANSFER_FLOOR = 0.5      # the transfer takes at least half the download time (
 MU = 16.0                 # the metric's rebuffering weight
 MAX_STEP = 2              # rungs a planned sequence may move per segment
 N_FEAT6 = 2 * N_PAST + 5
+N_CONTEXT = 7             # session-context features (``context=True``)
 
 Forecaster = Callable[[NDArray[Any]], NDArray[Any]]       # features -> (len(TAUS6), len(CUM_GRID_S)) log rel. capacity
 
@@ -56,12 +57,20 @@ def transfer_goodputs(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list
     return out
 
 
-def features6(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list[float]) -> tuple[NDArray[Any], float]:
+def features6(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list[float],
+              context: bool = False) -> tuple[NDArray[Any], float]:
     """Causal feature vector of one decision and its reference level (kbit/s).
 
     Per past segment (newest last, zero-padded): log transfer goodput relative to the level, and log size in
     Mbit. Then log level (Mb/s), the spread of the last 5 log ratios, the RTT of the last download and the
     session's minimum RTT (both /100 ms), and the history length / N_PAST.
+
+    With ``context``, seven session-context features over every download of the session so far are appended:
+    - the 10%, 50% and 90% quantiles of the log goodput ratio to the level;
+    - the standard deviation of the log goodputs;
+    - the share of downloads below half the level;
+    - segments since the last such dip, divided by 16 and capped at 1;
+    - the session's download count, divided by 64 and capped at 1.
     """
     gp = transfer_goodputs(sizes_kbit, dls_s, rtts_ms)
     recent = sorted(gp[-8:])
@@ -74,21 +83,43 @@ def features6(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list[float])
     rtt_now = rtts_ms[-1] if rtts_ms else 50.0
     rtt_min = min(rtts_ms) if rtts_ms else 50.0
     tail = [math.log(lvl / 1000.0), spread, rtt_now / 100.0, rtt_min / 100.0, min(len(gp), N_PAST) / N_PAST]
+    if context:
+        tail += session_context(gp, lvl)
     return np.asarray(lr + ls + tail, dtype=np.float32), lvl
 
 
+def session_context(gp: list[float], lvl: float) -> list[float]:
+    """The N_CONTEXT session-level features of ``features6`` (zeros before the first download)."""
+    if not gp:
+        return [0.0] * N_CONTEXT
+    lg = np.log(np.maximum(np.asarray(gp), 1.0) / lvl)
+    dips = np.flatnonzero(np.asarray(gp) < 0.5 * lvl)
+    since = (len(gp) - 1 - dips[-1]) if len(dips) else len(gp)
+    q10, q50, q90 = np.quantile(lg, [0.1, 0.5, 0.9])
+    return [float(q10), float(q50), float(q90), float(np.std(lg)), float(len(dips) / len(gp)),
+            min(since / 16.0, 1.0), min(len(gp) / 64.0, 1.0)]
+
+
 class History:
-    """The per-session record of past downloads that ``features6`` needs (the RTT of each download)."""
+    """Every download of the session so far (size, time, RTT), for ``features6``.
+
+    The state carries only the last few downloads, so the history is accumulated here. Every decision follows
+    exactly one new download, whose size and time are the newest entries of the state's history and whose RTT is
+    the state's (that of the last completed download).
+    """
 
     def __init__(self) -> None:
+        self.sizes_kbit: list[float] = []
+        self.dls_s: list[float] = []
         self.rtts_ms: list[float] = []
 
     def observe(self, state: State) -> tuple[list[float], list[float], list[float]]:
-        """Append this decision's RTT (that of the last completed download); return aligned sizes, times, RTTs."""
-        self.rtts_ms.append(state.rtt_ms)
-        sizes, dls = list(state.size_history_kbit), list(state.download_history_s)
-        n = min(len(sizes), len(dls), len(self.rtts_ms))
-        return sizes[-n:] if n else [], dls[-n:] if n else [], self.rtts_ms[-n:] if n else []
+        """Record the download that preceded this decision; return the session's aligned sizes, times, RTTs."""
+        if state.size_history_kbit and state.download_history_s:
+            self.sizes_kbit.append(state.size_history_kbit[-1])
+            self.dls_s.append(state.download_history_s[-1])
+            self.rtts_ms.append(state.rtt_ms)
+        return self.sizes_kbit, self.dls_s, self.rtts_ms
 
 
 def scenario_weights(taus: NDArray[Any] = TAUS6) -> NDArray[Any]:
@@ -125,6 +156,7 @@ class RCABR6Config:
     planner: str = "paths"
     buffer_grid_s: float = 0.25
     persistence: float = 0.0
+    context: bool = False
 
     def __post_init__(self) -> None:
         if not (1 <= self.horizon <= 8 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
@@ -160,7 +192,7 @@ class RCABR6:
         sizes, dls, rtts = self._hist.observe(state)
         if self.cfg.startup_lowest and not state.playing:
             return 0
-        feats, lvl = features6(sizes, dls, rtts)
+        feats, lvl = features6(sizes, dls, rtts, self.cfg.context)
         table = np.sort(self._fc(feats), axis=0)                       # (taus, horizons) log relative capacity
         lo = int(math.floor(self._risk_idx))
         hi = min(lo + 1, len(TAUS6) - 1)

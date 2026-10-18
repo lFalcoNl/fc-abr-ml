@@ -56,12 +56,12 @@ def _workers() -> int:
 def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, planner: str = "paths",
               persistence: float = 0.0, name: str = "rcabr6") -> Any:
     from abr.config import Config
-    from abr.policy.rcabr6 import RCABR6, RCABR6Config
+    from abr.policy.rcabr6 import N_CONTEXT, N_FEAT6, RCABR6, RCABR6Config
     from abr.training.capacity6 import as_forecaster, load
     net, _ = load(str(REPO / net_path))
-    return RCABR6(as_forecaster(net), Config().ladder, RCABR6Config(horizon=horizon, risk_tau=risk_tau, planner=planner,
-                                                                      persistence=persistence),
-                  name=name)
+    context = net.d_in == N_FEAT6 + N_CONTEXT          # the checkpoint's input width fixes its feature set
+    cfg = RCABR6Config(horizon=horizon, risk_tau=risk_tau, planner=planner, persistence=persistence, context=context)
+    return RCABR6(as_forecaster(net), Config().ladder, cfg, name=name)
 
 
 def comparator(name: str) -> Any:
@@ -78,7 +78,7 @@ def reference(seed: int) -> Any:
 
 def behaviour(name: str, k: int, extra: dict[str, Any]) -> Any:
     if name == "rcabr6":
-        return ml_policy(extra["net"], name="rcabr6_behaviour")
+        return ml_policy(extra["net"], planner=extra.get("planner", "paths"), name="rcabr6_behaviour")
     from ml4 import _behaviour
     return _behaviour(name, k, extra)
 
@@ -92,6 +92,7 @@ def _bank_part(job: tuple[list[int], list[str], dict[str, Any]]) -> dict[str, np
     from abr.policy.rcabr6 import History, features6
     from abr.training.rcabr_train import rollout_v4
     pos, names, extra = job
+    context = bool(extra.get("context", False))
     lad = Config().ladder
     xs, fs, gs = [], [], []
     for p, tr in zip(pos, puffer4.load("train", pos), strict=True):
@@ -101,7 +102,7 @@ def _bank_part(job: tuple[list[int], list[str], dict[str, Any]]) -> dict[str, np
             hist = History()
 
             def record(ps: Any, state: Any, hist: History = hist, bw: np.ndarray = bw, n: int = n, p: int = p) -> None:
-                f, lvl = features6(*hist.observe(state))
+                f, lvl = features6(*hist.observe(state), context=context)
                 idx = np.arange(int(ps.t_s), int(ps.t_s) + FUTURE_S)
                 idx = idx % n if REAL_TIME_PLAYBACK else np.minimum(idx, n - 1)
                 xs.append(f)
@@ -146,14 +147,16 @@ def cmd_forecast(tag: str) -> None:
     params = json.loads((PIPE / "p4_runs" / "tune" / "baseline_params.json").read_text())["baseline_params"]
     t0 = time.time()
     b1 = MODELS / f"bank6_{tag}_r1.npz"
-    build_bank(conf["behaviours"], {"params": params}, b1)
+    ctx = bool(conf.get("context", False))
+    build_bank(conf["behaviours"], {"params": params, "context": ctx}, b1)
     print(f"[ml6 {tag}] bank round 1 ready ({time.time() - t0:.0f}s)", flush=True)
     banks = [str(b1)]
     with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
         seeds = list(ex.map(_train_seed, [(k, f"{tag}r1", conf, banks) for k in range(N_SEEDS)]))
     if conf.get("dagger", True):
         b2 = MODELS / f"bank6_{tag}_r2.npz"
-        build_bank(["rcabr6"], {"net": seeds[0]["net"]}, b2)
+        build_bank(["rcabr6"], {"net": seeds[0]["net"], "context": ctx,
+                                "planner": conf.get("dagger_planner", "paths")}, b2)
         banks.append(str(b2))
         with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
             seeds = list(ex.map(_train_seed, [(k, tag, conf, banks) for k in range(N_SEEDS)]))
