@@ -1,0 +1,95 @@
+{
+ "tag": "g4",
+ "conf": {
+  "tag": "g4",
+  "description": "RC-ABR 6 forecasters g4: g3's design (g1 features, horizons to 48 s) trained on 28000 TRAIN windows (train6 positions 0..7999 and 10000..29999; TRAIN-select 8000..9999 excluded) instead of 6000, bank_max 4M situations; DAgger round on positions 0..7999 with the round-1 seed-0 controller at DP horizon 12, rho 0.9, risk 0.1, stall weight 32",
+  "behaviours": [
+   "mpc",
+   "bola",
+   "bba0",
+   "ttp_mpc",
+   "random"
+  ],
+  "hidden": 256,
+  "epochs": 16,
+  "bank_max": 4000000,
+  "dagger": true,
+  "context": false,
+  "grid": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   8,
+   12,
+   16,
+   24,
+   32,
+   40,
+   48
+  ],
+  "bank_split": "train6",
+  "bank_ranges": [
+   [
+    0,
+    8000
+   ],
+   [
+    10000,
+    30000
+   ]
+  ],
+  "dagger_ranges": [
+   [
+    0,
+    8000
+   ]
+  ],
+  "dagger_planner": "dp",
+  "dagger_settings": {
+   "horizon": 12,
+   "persistence": 0.9,
+   "risk_tau": 0.1,
+   "stall_weight": 32.0
+  },
+  "train_workers": 2
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "net": "pipeline/p6_models/rc6_g4_s0.pt",
+   "sha256": "444fb8a1e08ac2c8a80e328d209856769e999221a0b1cc71a302843fbcaefcc9",
+   "val_pinball": 0.047404464334249496
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p6_models/rc6_g4_s1.pt",
+   "sha256": "0c8f3db584c6937cd8845cd4034b0fe804cfa30f200c35bc8e9d39c58cf30aae",
+   "val_pinball": 0.047461073845624924
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p6_models/rc6_g4_s2.pt",
+   "sha256": "b1cb5d2389aa9b93d78e0784f1464ed4630ab3b27cc93f42da31f6b60de0cf99",
+   "val_pinball": 0.04777397960424423
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p6_models/rc6_g4_s3.pt",
+   "sha256": "519df6163d9810ae42ad1c0f6c7c86fdaf77ec8d5922642a00340c4a959a3ace",
+   "val_pinball": 0.04702797159552574
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p6_models/rc6_g4_s4.pt",
+   "sha256": "7d49ac428facecbf465275df862903415d294846de0953a67a656d419793a83f",
+   "val_pinball": 0.04704658314585686
+  }
+ ],
+ "banks": {
+  "bank6_g4_r1.npz": "0df7598b66360d5c462c2007482d0b31bc834784891be21dd15e0e3ca3fd2dcd",
+  "bank6_g4_r2.npz": "01dd3f51a6d11a99dd4d269bed2aee78593e81ff6d20e73d399d9160b4b76e09"
+ },
+ "seconds": 10368
+}
