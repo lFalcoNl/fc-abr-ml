@@ -3,6 +3,7 @@
 
     cd abr_v2 && python ../pipeline/ml6.py forecast <tag>            # bank on TRAIN 0..5999, 5 seeds, one DAgger round
     cd abr_v2 && python ../pipeline/ml6.py tune                      # comparator horizons on dev-select-6, frozen
+    cd abr_v2 && python ../pipeline/ml6.py candidate <tag> --name <name> [settings, --comparators ...]
     cd abr_v2 && python ../pipeline/ml6.py evaluate <tag> [--split train|dev6] [--positions 8000:8600] [--risk-tau 0.1] [--horizon 5]
                                                           [--seeds 5]
     (tag "c2r" plays PREREG5's frozen RC-ABR 5 on the same windows, for attribution)
@@ -322,9 +323,25 @@ def cmd_tune() -> None:
     print(json.dumps({"chosen": {b: pols[k]["point"] for b, k in best.items()}, "pooled": pooled}, indent=1))
 
 
+CANDS = PIPE / "candidates6"
+
+
+def cmd_candidate(a: argparse.Namespace) -> None:
+    """candidates6/<name>.json: the forecaster tag's 5 checkpoints (sha256), the controller settings, the comparators."""
+    fc = json.loads((MODELS / f"rc6_{a.tag}.json").read_text())
+    cand = {"name": a.name, "forecaster": a.tag,
+            "settings": {"horizon": a.horizon, "risk_tau": a.risk_tau, "planner": a.planner,
+                         "persistence": a.persistence, "stall_weight": a.stall_weight},
+            "comparators": a.comparators.split(","),
+            "seeds": [{"net": s["net"], "sha256": _sha(REPO / s["net"])} for s in fc["seeds"]]}
+    CANDS.mkdir(exist_ok=True)
+    (CANDS / f"{a.name}.json").write_text(json.dumps(cand, indent=1))
+    print(json.dumps(cand, indent=1))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["forecast", "evaluate", "tune"])
+    ap.add_argument("cmd", choices=["forecast", "evaluate", "tune", "candidate"])
     ap.add_argument("tag", nargs="?", default="")
     ap.add_argument("--split", choices=["train", "dev6"], default="train")
     ap.add_argument("--positions", default="8000:8600")
@@ -334,10 +351,12 @@ def main() -> None:
     ap.add_argument("--planner", choices=["paths", "dp"], default="paths")
     ap.add_argument("--persistence", type=float, default=0.0)
     ap.add_argument("--stall-weight", type=float, default=16.0)
+    ap.add_argument("--name", default="", help="candidate: the name of candidates6/<name>.json")
     ap.add_argument("--comparators", default=",".join(COMPARATORS),
                     help="comma-separated; ttp_mpc6 = TTP-MPC with the data-parity predictor (ttp6_train.py)")
     a = ap.parse_args()
-    {"forecast": lambda: cmd_forecast(a.tag), "evaluate": lambda: cmd_evaluate(a), "tune": cmd_tune}[a.cmd]()
+    {"forecast": lambda: cmd_forecast(a.tag), "evaluate": lambda: cmd_evaluate(a), "tune": cmd_tune,
+     "candidate": lambda: cmd_candidate(a)}[a.cmd]()
 
 
 if __name__ == "__main__":
