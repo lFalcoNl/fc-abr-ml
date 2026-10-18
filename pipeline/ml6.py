@@ -2,6 +2,7 @@
 """PREREG6 development of RC-ABR 6 (pipeline/PREREG6_PLAN.md). Reads TRAIN, and later dev-select-6, never more.
 
     cd abr_v2 && python ../pipeline/ml6.py forecast <tag>            # bank on TRAIN 0..5999, 5 seeds, one DAgger round
+    cd abr_v2 && python ../pipeline/ml6.py tune                      # comparator horizons on dev-select-6, frozen
     cd abr_v2 && python ../pipeline/ml6.py evaluate <tag> [--split train|dev6] [--positions 8000:8600] [--risk-tau 0.1] [--horizon 5]
                                                           [--seeds 5]
     (tag "c2r" plays PREREG5's frozen RC-ABR 5 on the same windows, for attribution)
@@ -65,18 +66,34 @@ def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, planner: 
     return RCABR6(as_forecaster(net), Config().ladder, cfg, name=name)
 
 
-def comparator(name: str) -> Any:
-    """A comparator at PREREG5's frozen settings. "ttp_mpc6" is TTP-MPC with its predictor retrained on the same
-    TRAIN windows as the RC-ABR 6 forecaster (ttp6_train.py); same planner, horizon and startup rule."""
-    from ml5 import FROZEN, comparator_policy
-    params = json.loads(FROZEN.read_text())["params"]
+FROZEN6 = RUNS / "comparators6.json"
+
+
+def comparator_params(split: str) -> dict[str, Any]:
+    """Comparator settings: re-tuned on dev-select-6 (``tune``) for dev6 and later splits, PREREG5's for TRAIN."""
+    from ml5 import FROZEN
+    if split != "train":
+        if not FROZEN6.exists():
+            raise SystemExit("comparators are not tuned on dev-select-6 yet: run ml6.py tune first")
+        return json.loads(FROZEN6.read_text())["params"]
+    return json.loads(FROZEN.read_text())["params"]
+
+
+def comparator(name: str, params: dict[str, Any], point: dict[str, Any] | None = None) -> Any:
+    """A comparator (TTP-MPC and MPC with the startup rule; Pensieve-Puffer unchanged) at ``params`` or ``point``.
+
+    "ttp_mpc6" is TTP-MPC with its predictor retrained on the same TRAIN windows as the RC-ABR 6 forecaster
+    (ttp6_train.py): same planner and startup rule.
+    """
+    from ml5 import comparator_policy
     if name == "ttp_mpc6":
         from abr.config import Config
         from abr.policy.ttp_mpc import TTPMPCPolicy, load_ttp
         from startup_fairness import StartupLowest
-        nets = load_ttp(str(MODELS / "ttp6_s0.npz"))
-        return StartupLowest(TTPMPCPolicy(Config().ladder, nets, horizon=params["ttp_mpc"]["horizon"], name="ttp_mpc6"))
-    return comparator_policy(name, params)
+        h = int((point or params["ttp_mpc6"])["horizon"])
+        return StartupLowest(TTPMPCPolicy(Config().ladder, load_ttp(str(MODELS / "ttp6_s0.npz")), horizon=h,
+                                          name="ttp_mpc6"))
+    return comparator_policy(name, {name: point} if point is not None else params)
 
 
 def reference(seed: int) -> Any:
@@ -186,7 +203,8 @@ def _init(split: str, positions: list[int], pols: dict[str, Any]) -> None:
     else:
         import puffer6
         wins = puffer6.load(split, positions)
-    _S.update(wins=wins, pols=pols)
+    _S.update(wins=wins, pols=pols, params=comparator_params(split) if any(
+        isinstance(v, str) or (isinstance(v, dict) and "point" in v) for v in pols.values()) else {})
 
 
 def _one(i: int) -> dict[str, Any]:
@@ -196,7 +214,14 @@ def _one(i: int) -> dict[str, Any]:
     w, cfg, sc = _S["wins"][i], Config(), sim_config(True)
     m = {}
     for name, spec in _S["pols"].items():
-        pol = comparator(name) if spec == "comparator" else reference(spec) if isinstance(spec, int) else ml_policy(**spec)
+        if spec == "comparator":
+            pol = comparator(name, _S["params"])
+        elif isinstance(spec, dict) and "point" in spec:
+            pol = comparator(spec["base"], _S["params"], spec["point"])
+        elif isinstance(spec, int):
+            pol = reference(spec)
+        else:
+            pol = ml_policy(**spec)
         m[name] = metrics4(simulate(pol, w, cfg.ladder, sc))
     return {"name": w.name, "m": m}
 
@@ -224,8 +249,11 @@ def cmd_evaluate(a: argparse.Namespace) -> None:
     allowed = {"train": SELECT6, "dev6": range(0, 1500)}[a.split]
     if not set(positions) <= set(allowed):
         raise SystemExit(f"evaluate on {a.split} reads only positions {allowed.start}..{allowed.stop - 1}")
-    base = play(a.split, positions, {c: "comparator" for c in COMPARATORS},
-                RUNS / "comparators" / f"{a.split}_{lo}_{hi}.jsonl")
+    ph = hashlib.sha256(json.dumps(comparator_params(a.split), sort_keys=True).encode()).hexdigest()[:8]
+    cache = RUNS / "comparators" / f"{a.split}_{lo}_{hi}.jsonl"           # PREREG5 settings (TRAIN-select)
+    if a.split != "train":
+        cache = RUNS / "comparators" / f"{a.split}_{lo}_{hi}_{ph}.jsonl"   # keyed by the re-tuned settings
+    base = play(a.split, positions, {c: "comparator" for c in COMPARATORS}, cache)
     if a.tag == "c2r":                                   # PREREG5's frozen controller, for reference
         seeds = [{"seed": k} for k in range(a.seeds)]
         run = f"{a.split}_{lo}_{hi}"
@@ -253,10 +281,30 @@ def cmd_evaluate(a: argparse.Namespace) -> None:
                                            for k, v in t.items()))
 
 
+def cmd_tune() -> None:
+    """Tune the planning horizon of TTP-MPC, TTP-MPC (ttp6 predictor) and MPC, each with the startup rule, on
+    dev-select-6 over the PREREG4/5 grid {5, 3, 8} by pooled linear QoE; freeze the result in comparators6.json."""
+    from ml5 import FROZEN
+    base = json.loads(FROZEN.read_text())["params"]
+    positions = list(range(1500))
+    pols = {f"{b}|h{h}": {"base": b, "point": {"horizon": h}} for b in ("ttp_mpc", "ttp_mpc6", "mpc") for h in (5, 3, 8)}
+    FROZEN6.parent.mkdir(parents=True, exist_ok=True)
+    if not FROZEN6.exists():                      # _init needs a params file; the grid points override it
+        FROZEN6.write_text(json.dumps({"params": {**base, "ttp_mpc6": base["ttp_mpc"]}, "note": "placeholder"}))
+    rows = play("dev6", positions, pols, RUNS / "tune6" / "rows.jsonl")
+    pooled = {k: float(np.mean([r["m"][k]["qoe_lin"] for r in rows])) for k in pols}
+    best = {b: max((k for k in pols if k.startswith(b + "|")), key=lambda k: pooled[k]) for b in ("ttp_mpc", "ttp_mpc6", "mpc")}
+    params = {**base, **{b: pols[k]["point"] for b, k in best.items()}}
+    FROZEN6.write_text(json.dumps({"params": params, "pooled_qoe_lin": pooled,
+                                   "note": "TTP-MPC, TTP-MPC (ttp6) and MPC horizons tuned once on dev-select-6 "
+                                           "(positions 0..1499) with the startup rule, by pooled linear QoE"}, indent=1))
+    print(json.dumps({"chosen": {b: pols[k]["point"] for b, k in best.items()}, "pooled": pooled}, indent=1))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["forecast", "evaluate"])
-    ap.add_argument("tag")
+    ap.add_argument("cmd", choices=["forecast", "evaluate", "tune"])
+    ap.add_argument("tag", nargs="?", default="")
     ap.add_argument("--split", choices=["train", "dev6"], default="train")
     ap.add_argument("--positions", default="8000:8600")
     ap.add_argument("--horizon", type=int, default=5)
@@ -266,7 +314,7 @@ def main() -> None:
     ap.add_argument("--persistence", type=float, default=0.0)
     ap.add_argument("--stall-weight", type=float, default=16.0)
     a = ap.parse_args()
-    cmd_forecast(a.tag) if a.cmd == "forecast" else cmd_evaluate(a)
+    {"forecast": lambda: cmd_forecast(a.tag), "evaluate": lambda: cmd_evaluate(a), "tune": cmd_tune}[a.cmd]()
 
 
 if __name__ == "__main__":
