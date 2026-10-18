@@ -4,7 +4,8 @@
     cd abr_v2 && python ../pipeline/puffer6.py build dev6      # dev-select-6: development may read it freely
 
 The splits:
-- dev6 (dev-select-6): 2022-02-01 to 07, the first 1500 windows in hash order;
+- dev6 (dev-select-6): 2022-02-15 to 21, the first 1500 windows in hash order (2022-02-01 to 07 is a Puffer
+  outage: empty files);
 - confirm6 (dev-confirm-6): 2022-11-01 to 07, the first 1500;
 - test6: 2023-01-01 to 07, the first 3000.
 
@@ -26,7 +27,7 @@ import numpy as np
 from puffer import _order_key, chunks_of_day
 from puffer4 import BUCKET, CACHE, _stream_rows, session_windows4
 
-FIRST_DAY = {"dev6": dt.date(2022, 2, 1), "confirm6": dt.date(2022, 11, 1), "test6": dt.date(2023, 1, 1)}
+FIRST_DAY = {"dev6": dt.date(2022, 2, 15), "confirm6": dt.date(2022, 11, 1), "test6": dt.date(2023, 1, 1)}
 KEEP6 = {"dev6": 1500, "confirm6": 1500, "test6": 3000}
 OPEN = ("dev6",)                  # the only split the command line (development) may build
 
@@ -55,6 +56,8 @@ def build(split: str) -> Path:
                     heapq.heappush(heap, item)
                 elif item[0] > heap[0][0]:
                     heapq.heapreplace(heap, item)
+        if not ch:
+            raise SystemExit(f"{day}: no chunks (an empty day file, e.g. a Puffer outage); refusing to build {split}")
         del ch
         for p in (ts, ta):
             p.unlink(missing_ok=True)
