@@ -63,7 +63,7 @@ def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, planner: 
     context = net.d_in == N_FEAT6 + N_CONTEXT          # the checkpoint's input width fixes its feature set
     cfg = RCABR6Config(horizon=horizon, risk_tau=risk_tau, planner=planner, persistence=persistence, context=context,
                        stall_weight=stall_weight)
-    return RCABR6(as_forecaster(net), Config().ladder, cfg, name=name)
+    return RCABR6(as_forecaster(net), Config().ladder, cfg, name=name, grid=net.grid)
 
 
 FROZEN6 = RUNS / "comparators6.json"
@@ -105,7 +105,8 @@ def reference(seed: int) -> Any:
 
 def behaviour(name: str, k: int, extra: dict[str, Any]) -> Any:
     if name == "rcabr6":
-        return ml_policy(extra["net"], planner=extra.get("planner", "paths"), name="rcabr6_behaviour")
+        return ml_policy(extra["net"], planner=extra.get("planner", "paths"), name="rcabr6_behaviour",
+                         **extra.get("dagger_settings", {}))
     from ml4 import _behaviour
     return _behaviour(name, k, extra)
 
@@ -161,8 +162,10 @@ def _train_seed(job: tuple[int, str, dict[str, Any], list[str]]) -> dict[str, An
     if len(x) > conf["bank_max"]:
         keep = np.sort(rng.choice(len(x), size=conf["bank_max"], replace=False))
         x, fut, grp = x[keep], fut[keep], grp[keep]
+    from abr.policy.rcabr6 import CUM_GRID_S
+    grid = np.asarray(conf.get("grid", CUM_GRID_S), dtype=np.float64)
     net, meta = train(x, fut, grp, seed=1000 + k, hidden=conf["hidden"], epochs=conf["epochs"],
-                      log=lambda s: print(f"[ml6 {tag} s{k}] {s}", flush=True))
+                      log=lambda s: print(f"[ml6 {tag} s{k}] {s}", flush=True), grid=grid)
     out = MODELS / f"rc6_{tag}_s{k}.pt"
     save(str(out), net, {**meta, "seed": 1000 + k, "banks": [Path(b).name for b in banks]})
     return {"seed": k, "net": str(out.relative_to(REPO)), "sha256": _sha(out), "val_pinball": meta["val_pinball"]}
@@ -182,8 +185,8 @@ def cmd_forecast(tag: str) -> None:
         seeds = list(ex.map(_train_seed, [(k, f"{tag}r1", conf, banks) for k in range(N_SEEDS)]))
     if conf.get("dagger", True):
         b2 = MODELS / f"bank6_{tag}_r2.npz"
-        build_bank(["rcabr6"], {"net": seeds[0]["net"], "context": ctx,
-                                "planner": conf.get("dagger_planner", "paths")}, b2)
+        build_bank(["rcabr6"], {"net": seeds[0]["net"], "context": ctx, "planner": conf.get("dagger_planner", "paths"),
+                                "dagger_settings": conf.get("dagger_settings", {})}, b2)
         banks.append(str(b2))
         with ProcessPoolExecutor(min(_workers(), N_SEEDS)) as ex:
             seeds = list(ex.map(_train_seed, [(k, tag, conf, banks) for k in range(N_SEEDS)]))

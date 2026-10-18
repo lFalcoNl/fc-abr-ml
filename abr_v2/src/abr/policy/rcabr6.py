@@ -37,7 +37,8 @@ from abr.config import REAL_TIME_PLAYBACK, LadderConfig
 from abr.policy.base import State
 
 TAUS6 = np.asarray([0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99])
-CUM_GRID_S = np.asarray([1, 2, 3, 4, 6, 8, 12, 16, 24, 32], dtype=np.float64)
+CUM_GRID_S = np.asarray([1, 2, 3, 4, 6, 8, 12, 16, 24, 32], dtype=np.float64)          # the default forecast horizons
+LONG_GRID_S = np.asarray([1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 48], dtype=np.float64)  # for planning up to 12 segments
 N_PAST = 8                # past segments in the feature vector
 TRANSFER_FLOOR = 0.5      # the transfer takes at least half the download time (as the trace builder assumes)
 MU = 16.0                 # the metric's rebuffering weight
@@ -46,7 +47,7 @@ FILTER_HORIZON = 5        # segments over which the DP planner's chance constrai
 N_FEAT6 = 2 * N_PAST + 5
 N_CONTEXT = 7             # session-context features (``context=True``)
 
-Forecaster = Callable[[NDArray[Any]], NDArray[Any]]       # features -> (len(TAUS6), len(CUM_GRID_S)) log rel. capacity
+Forecaster = Callable[[NDArray[Any]], NDArray[Any]]       # features -> (len(TAUS6), len(grid)) log rel. capacity
 
 
 def transfer_goodputs(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list[float]) -> list[float]:
@@ -161,7 +162,7 @@ class RCABR6Config:
     stall_weight: float = MU          # the planner's price of a second of stall (the metric's own is MU = 16)
 
     def __post_init__(self) -> None:
-        if not (1 <= self.horizon <= 8 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
+        if not (1 <= self.horizon <= 12 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
                 and self.planner in ("paths", "dp") and self.buffer_grid_s > 0 and 0.0 <= self.persistence < 1.0
                 and self.stall_weight >= 0.0):
             raise ValueError(f"invalid RCABR6Config {self}")
@@ -171,8 +172,10 @@ class RCABR6:
     """Forecaster -> chance-constrained MPC (physics v4 states only)."""
 
     def __init__(self, forecaster: Forecaster, ladder: LadderConfig, cfg: RCABR6Config = RCABR6Config(),
-                 name: str = "rcabr6") -> None:
+                 name: str = "rcabr6", grid: NDArray[Any] = CUM_GRID_S) -> None:
+        """``grid``: the horizons (s) of the forecaster's output columns (a property of the checkpoint)."""
         self._fc, self._lad, self.cfg, self._name = forecaster, ladder, cfg, name
+        self._grid = np.asarray(grid, dtype=np.float64)
         self._q = np.asarray(ladder.bitrates_kbps, dtype=np.float64) / 1000.0
         # the chance constraint enumerates rung sequences, which grows as 5^h: the DP planner checks it over at most
         # FILTER_HORIZON segments and plans its value over the full horizon
@@ -220,16 +223,16 @@ class RCABR6:
     def segment_rates(self, rates: NDArray[Any]) -> NDArray[Any]:
         """(taus, horizon) capacity quantiles of each planned segment's download interval, kbit/s.
 
-        rates[q, j] is the q-quantile of the mean capacity over [0, CUM_GRID_S[j]). Segment i is taken to occupy
+        rates[q, j] is the q-quantile of the mean capacity over [0, grid[j]). Segment i is taken to occupy
         [i x seg, (i + 1) x seg). Its mean capacity at quantile q is the difference of the cumulative capacities
         at the two ends (the quantile curve read as a path), floored at 1 kbit/s.
         """
         seg = self._lad.segment_duration_s
         ends = seg * np.arange(self.cfg.horizon + 1)
-        grid = np.concatenate([[0.0], CUM_GRID_S])
+        grid = np.concatenate([[0.0], self._grid])
         out = np.empty((len(TAUS6), self.cfg.horizon))
         for qi, row in enumerate(rates):
-            cum = np.concatenate([[0.0], np.maximum.accumulate(CUM_GRID_S * row)])
+            cum = np.concatenate([[0.0], np.maximum.accumulate(self._grid * row)])
             tail = max(float(row[-1]), 1.0)
             c = np.where(ends > grid[-1], cum[-1] + (ends - grid[-1]) * tail, np.interp(ends, grid, cum))
             out[qi] = np.maximum(np.diff(c) / seg, 1.0)
@@ -271,8 +274,8 @@ class RCABR6:
     def _rollout(self, mean_rate: NDArray[Any], state: State, sizes: NDArray[Any]) -> tuple[NDArray[Any], NDArray[Any]]:
         """(linear QoE value, total stall s) of every sequence on the capacity curve s -> s x mean_rate(s)."""
         lad = self._lad
-        s_grid = np.concatenate([[0.0], CUM_GRID_S])
-        c_grid = np.concatenate([[0.0], np.maximum.accumulate(CUM_GRID_S * mean_rate)])
+        s_grid = np.concatenate([[0.0], self._grid])
+        c_grid = np.concatenate([[0.0], np.maximum.accumulate(self._grid * mean_rate)])
         tail = max(float(mean_rate[-1]), 1.0)
         cg = c_grid + np.arange(len(c_grid)) * 1e-6                     # strictly increasing for the inverse
 

@@ -1,0 +1,13 @@
+{
+ "tag": "g3",
+ "description": "RC-ABR 6 forecasters g3: g1 features (no session context), forecast horizons extended to 48 s (LONG_GRID_S) so the DP can plan up to 12 segments; same behaviours, data (TRAIN 0..5999) and budget as g1; DAgger round with the round-1 seed-0 controller using the DP planner at the selected settings (horizon 8, rho 0.9, risk 0.1, stall weight 24)",
+ "behaviours": ["mpc", "bola", "bba0", "ttp_mpc", "random"],
+ "hidden": 256,
+ "epochs": 16,
+ "bank_max": 1500000,
+ "dagger": true,
+ "context": false,
+ "grid": [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 48],
+ "dagger_planner": "dp",
+ "dagger_settings": {"horizon": 8, "persistence": 0.9, "risk_tau": 0.1, "stall_weight": 24.0}
+}
