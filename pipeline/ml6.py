@@ -2,8 +2,9 @@
 """PREREG6 development of RC-ABR 6 (pipeline/PREREG6_PLAN.md). Reads TRAIN, and later dev-select-6, never more.
 
     cd abr_v2 && python ../pipeline/ml6.py forecast <tag>            # bank on TRAIN 0..5999, 5 seeds, one DAgger round
-    cd abr_v2 && python ../pipeline/ml6.py evaluate <tag> [--positions 8000:8600] [--risk-tau 0.1] [--horizon 5]
+    cd abr_v2 && python ../pipeline/ml6.py evaluate <tag> [--split train|dev6] [--positions 8000:8600] [--risk-tau 0.1] [--horizon 5]
                                                           [--seeds 5]
+    (tag "c2r" plays PREREG5's frozen RC-ABR 5 on the same windows, for attribution)
 
 ``forecast`` reads pipeline/p6_cycles/<tag>.json {behaviours, hidden, epochs, bank_max, dagger} and writes
 pipeline/p6_models/rc6_<tag>_s{0..4}.pt plus rc6_<tag>.json (seeds, sha256, held-out pinball).
@@ -63,6 +64,13 @@ def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, name: str
 def comparator(name: str) -> Any:
     from ml5 import FROZEN, comparator_policy
     return comparator_policy(name, json.loads(FROZEN.read_text())["params"])
+
+
+def reference(seed: int) -> Any:
+    """Seed ``seed`` of PREREG5's frozen RC-ABR 5 (candidates5/c2r.json), for attribution on the same windows."""
+    from ml5 import ml_policy as ml5_policy
+    from ml5 import seed_spec
+    return ml5_policy(seed_spec(json.loads((PIPE / "candidates5" / "c2r.json").read_text()), seed))
 
 
 def behaviour(name: str, k: int, extra: dict[str, Any]) -> Any:
@@ -156,8 +164,13 @@ def cmd_forecast(tag: str) -> None:
 def _init(split: str, positions: list[int], pols: dict[str, Any]) -> None:
     import torch
     torch.set_num_threads(1)
-    import puffer4
-    _S.update(wins=puffer4.load(split, positions), pols=pols)
+    if split == "train":
+        import puffer4
+        wins = puffer4.load("train", positions)
+    else:
+        import puffer6
+        wins = puffer6.load(split, positions)
+    _S.update(wins=wins, pols=pols)
 
 
 def _one(i: int) -> dict[str, Any]:
@@ -167,7 +180,7 @@ def _one(i: int) -> dict[str, Any]:
     w, cfg, sc = _S["wins"][i], Config(), sim_config(True)
     m = {}
     for name, spec in _S["pols"].items():
-        pol = comparator(name) if spec == "comparator" else ml_policy(**spec)
+        pol = comparator(name) if spec == "comparator" else reference(spec) if isinstance(spec, int) else ml_policy(**spec)
         m[name] = metrics4(simulate(pol, w, cfg.ladder, sc))
     return {"name": w.name, "m": m}
 
@@ -192,14 +205,20 @@ def cmd_evaluate(a: argparse.Namespace) -> None:
     from claim5 import claim5
     lo, hi = (int(x) for x in a.positions.split(":"))
     positions = list(range(lo, hi))
-    if not set(positions) <= set(SELECT6):
-        raise SystemExit(f"evaluate reads only TRAIN-select positions {SELECT6.start}..{SELECT6.stop - 1}")
-    seeds = json.loads((MODELS / f"rc6_{a.tag}.json").read_text())["seeds"][:a.seeds]
-    base = play("train", positions, {c: "comparator" for c in COMPARATORS},
-                RUNS / "comparators" / f"train_{lo}_{hi}.jsonl")
-    run = f"train_{lo}_{hi}_h{a.horizon}_r{a.risk_tau}"
-    ml = play("train", positions, {f"ml_s{s['seed']}": {"net_path": s["net"], "horizon": a.horizon, "risk_tau": a.risk_tau}
-                                   for s in seeds}, RUNS / a.tag / run / "rows.jsonl")
+    allowed = {"train": SELECT6, "dev6": range(0, 1500)}[a.split]
+    if not set(positions) <= set(allowed):
+        raise SystemExit(f"evaluate on {a.split} reads only positions {allowed.start}..{allowed.stop - 1}")
+    base = play(a.split, positions, {c: "comparator" for c in COMPARATORS},
+                RUNS / "comparators" / f"{a.split}_{lo}_{hi}.jsonl")
+    if a.tag == "c2r":                                   # PREREG5's frozen controller, for reference
+        seeds = [{"seed": k} for k in range(a.seeds)]
+        run = f"{a.split}_{lo}_{hi}"
+        specs: dict[str, Any] = {f"ml_s{k}": k for k in range(a.seeds)}
+    else:
+        seeds = json.loads((MODELS / f"rc6_{a.tag}.json").read_text())["seeds"][:a.seeds]
+        run = f"{a.split}_{lo}_{hi}_h{a.horizon}_r{a.risk_tau}"
+        specs = {f"ml_s{s['seed']}": {"net_path": s["net"], "horizon": a.horizon, "risk_tau": a.risk_tau} for s in seeds}
+    ml = play(a.split, positions, specs, RUNS / a.tag / run / "rows.jsonl")
     rows = [{"name": b["name"], "m": {**b["m"], **m["m"]}} for b, m in zip(base, ml, strict=True)]
     res = claim5(rows, list(COMPARATORS), STRICT, seed=7600, n_seeds=len(seeds))
     (RUNS / a.tag / run / "result.json").write_text(json.dumps(res, indent=1))
@@ -219,6 +238,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["forecast", "evaluate"])
     ap.add_argument("tag")
+    ap.add_argument("--split", choices=["train", "dev6"], default="train")
     ap.add_argument("--positions", default="8000:8600")
     ap.add_argument("--horizon", type=int, default=5)
     ap.add_argument("--risk-tau", type=float, default=0.10)
