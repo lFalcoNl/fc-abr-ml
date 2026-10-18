@@ -42,6 +42,7 @@ N_PAST = 8                # past segments in the feature vector
 TRANSFER_FLOOR = 0.5      # the transfer takes at least half the download time (as the trace builder assumes)
 MU = 16.0                 # the metric's rebuffering weight
 MAX_STEP = 2              # rungs a planned sequence may move per segment
+FILTER_HORIZON = 5        # segments over which the DP planner's chance constraint is checked
 N_FEAT6 = 2 * N_PAST + 5
 N_CONTEXT = 7             # session-context features (``context=True``)
 
@@ -171,7 +172,9 @@ class RCABR6:
                  name: str = "rcabr6") -> None:
         self._fc, self._lad, self.cfg, self._name = forecaster, ladder, cfg, name
         self._q = np.asarray(ladder.bitrates_kbps, dtype=np.float64) / 1000.0
-        self._seqs = sequences(ladder.n_rungs, cfg.horizon)
+        # the chance constraint enumerates rung sequences, which grows as 5^h: the DP planner checks it over at most
+        # FILTER_HORIZON segments and plans its value over the full horizon
+        self._seqs = sequences(ladder.n_rungs, cfg.horizon if cfg.planner == "paths" else min(cfg.horizon, FILTER_HORIZON))
         self._w = scenario_weights()
         self._risk_idx = float(np.interp(cfg.risk_tau, TAUS6, np.arange(len(TAUS6))))
         self.reset()
@@ -283,7 +286,7 @@ class RCABR6:
         playing = np.full(n, state.playing)
         last_q = np.full(n, self._q[state.last_rung])
         val, tot_stall = np.zeros(n), np.zeros(n)
-        for h in range(self.cfg.horizon):
+        for h in range(seqs.shape[1]):
             r = seqs[:, h]
             size = sizes[min(h, len(sizes) - 1), r]
             if REAL_TIME_PLAYBACK:
