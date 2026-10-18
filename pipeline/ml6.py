@@ -53,12 +53,15 @@ def _workers() -> int:
 
 
 # ------------------------------------------------------------------------------------------- policies
-def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, name: str = "rcabr6") -> Any:
+def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, planner: str = "paths",
+              persistence: float = 0.0, name: str = "rcabr6") -> Any:
     from abr.config import Config
     from abr.policy.rcabr6 import RCABR6, RCABR6Config
     from abr.training.capacity6 import as_forecaster, load
     net, _ = load(str(REPO / net_path))
-    return RCABR6(as_forecaster(net), Config().ladder, RCABR6Config(horizon=horizon, risk_tau=risk_tau), name=name)
+    return RCABR6(as_forecaster(net), Config().ladder, RCABR6Config(horizon=horizon, risk_tau=risk_tau, planner=planner,
+                                                                      persistence=persistence),
+                  name=name)
 
 
 def comparator(name: str) -> Any:
@@ -216,8 +219,10 @@ def cmd_evaluate(a: argparse.Namespace) -> None:
         specs: dict[str, Any] = {f"ml_s{k}": k for k in range(a.seeds)}
     else:
         seeds = json.loads((MODELS / f"rc6_{a.tag}.json").read_text())["seeds"][:a.seeds]
-        run = f"{a.split}_{lo}_{hi}_h{a.horizon}_r{a.risk_tau}"
-        specs = {f"ml_s{s['seed']}": {"net_path": s["net"], "horizon": a.horizon, "risk_tau": a.risk_tau} for s in seeds}
+        run = (f"{a.split}_{lo}_{hi}_h{a.horizon}_r{a.risk_tau}" + ("" if a.planner == "paths" else f"_{a.planner}")
+               + (f"_p{a.persistence}" if a.persistence else ""))
+        specs = {f"ml_s{s['seed']}": {"net_path": s["net"], "horizon": a.horizon, "risk_tau": a.risk_tau,
+                                      "planner": a.planner, "persistence": a.persistence} for s in seeds}
     ml = play(a.split, positions, specs, RUNS / a.tag / run / "rows.jsonl")
     rows = [{"name": b["name"], "m": {**b["m"], **m["m"]}} for b, m in zip(base, ml, strict=True)]
     res = claim5(rows, list(COMPARATORS), STRICT, seed=7600, n_seeds=len(seeds))
@@ -243,6 +248,8 @@ def main() -> None:
     ap.add_argument("--horizon", type=int, default=5)
     ap.add_argument("--risk-tau", type=float, default=0.10)
     ap.add_argument("--seeds", type=int, default=N_SEEDS)
+    ap.add_argument("--planner", choices=["paths", "dp"], default="paths")
+    ap.add_argument("--persistence", type=float, default=0.0)
     a = ap.parse_args()
     cmd_forecast(a.tag) if a.cmd == "forecast" else cmd_evaluate(a)
 

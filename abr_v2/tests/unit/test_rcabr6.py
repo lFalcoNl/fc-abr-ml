@@ -49,15 +49,17 @@ def test_scenario_weights_cover_the_whole_distribution() -> None:
     assert w[-1] < 0.02            # the top quantile (0.99) carries only the upper 1.5%, not 15% as in RC-ABR 5
 
 
-def test_lowest_rung_during_startup() -> None:
-    pol = RCABR6(_flat(100.0), LAD)
+@pytest.mark.parametrize("planner", ["paths", "dp"])
+def test_lowest_rung_during_startup(planner: str) -> None:
+    pol = RCABR6(_flat(100.0), LAD, RCABR6Config(planner=planner))
     pol.reset()
     assert pol.decide(_state(playing=False)) == 0
 
 
-def test_rung_follows_the_forecast() -> None:
-    hi = RCABR6(_flat(50.0), LAD)       # capacity far above every rung
-    lo = RCABR6(_flat(0.02), LAD)       # capacity far below the second rung
+@pytest.mark.parametrize("planner", ["paths", "dp"])
+def test_rung_follows_the_forecast(planner: str) -> None:
+    hi = RCABR6(_flat(50.0), LAD, RCABR6Config(planner=planner))       # capacity far above every rung
+    lo = RCABR6(_flat(0.02), LAD, RCABR6Config(planner=planner))       # capacity far below the second rung
     hi.reset()
     lo.reset()
     assert hi.decide(_state()) == LAD.n_rungs - 1      # MAX_STEP limits steps within a plan, not the first jump
@@ -69,3 +71,9 @@ def test_config_validation() -> None:
         RCABR6Config(risk_tau=0.0)
     with pytest.raises(ValueError):
         RCABR6Config(horizon=0)
+
+
+def test_segment_rates_of_a_flat_forecast_are_flat() -> None:
+    pol = RCABR6(_flat(1.0), LAD, RCABR6Config(planner="dp"))
+    rates = np.full((len(TAUS6), len(CUM_GRID_S)), 5000.0)
+    assert np.allclose(pol.segment_rates(rates), 5000.0)

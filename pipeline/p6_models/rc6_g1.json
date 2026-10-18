@@ -1,0 +1,55 @@
+{
+ "tag": "g1",
+ "conf": {
+  "tag": "g1",
+  "description": "RC-ABR 6 forecasters: features6 (RTT-corrected goodputs, past sizes, RTT, min RTT) and TAUS6 (to 0.99); bank from the PREREG4 train-tuned MPC, BOLA, BBA-0, TTP-MPC and a random behaviour on TRAIN 0..5999, then one DAgger round with the round-1 seed-0 RC-ABR 6; 5 seeds, hidden 256, 16 epochs, held-out-window validation, at most 1.5M situations per net (the same data and budget as PREREG4's f1)",
+  "behaviours": [
+   "mpc",
+   "bola",
+   "bba0",
+   "ttp_mpc",
+   "random"
+  ],
+  "hidden": 256,
+  "epochs": 16,
+  "bank_max": 1500000,
+  "dagger": true
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "net": "pipeline/p6_models/rc6_g1_s0.pt",
+   "sha256": "fb8123f3788e5dbc2aeab0449ae61d996e2dfddf625d2d0ee87142ff8d75aabb",
+   "val_pinball": 0.047522351145744324
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p6_models/rc6_g1_s1.pt",
+   "sha256": "cb524af67cb2b6a47b554747fc87bdeea6f86da26852f71babfc568d999aa690",
+   "val_pinball": 0.04884616285562515
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p6_models/rc6_g1_s2.pt",
+   "sha256": "e4fafb52d4478151b0c827303c616e8f3d3ecbaf8b3f7a4cc2b809cf08d60c7f",
+   "val_pinball": 0.048153139650821686
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p6_models/rc6_g1_s3.pt",
+   "sha256": "af2b853e215d9a50ef1b18c821b08e0f22f25a618c28ebfb87b9066f14d5958e",
+   "val_pinball": 0.04680415615439415
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p6_models/rc6_g1_s4.pt",
+   "sha256": "1b3bc54f98d710559df26efaf25c64b52a0bb6f8f5b9ba222cc239ad438a3a39",
+   "val_pinball": 0.04908034950494766
+  }
+ ],
+ "banks": {
+  "bank6_g1_r1.npz": "e6075bfeeab202387976733a5ed878c55ae000e89344a90455b654fc23008539",
+  "bank6_g1_r2.npz": "903225708e26483edbc9674cf3ac72de217f717862753f2f0722dc41bd10cfb1"
+ },
+ "seconds": 2288
+}
