@@ -12,8 +12,8 @@
 - for test6, a confirm6 PASS of the same candidate exists and no PREREG6 test6 result exists yet.
 
 This is the only code that builds the confirm6 and test6 windows (puffer6.build). Comparators run at the settings
-frozen on dev-select-6 (p6_runs/comparators6.json). The claim is claim5 with QoE superior against every
-comparator (strict dominance), for the 5-seed mean and each seed alone.
+frozen on dev-select-6 (p6_runs/comparators6.json). The claim is claim6.PREREG6_SPEC (PREREG6.md section 3), for
+the 5-seed mean and each seed alone.
 """
 from __future__ import annotations
 
@@ -89,7 +89,7 @@ def cmd_run(kind: str, tag: str) -> None:
     sys.path.insert(0, str(REPO / "abr_v2" / "src"))
     import ml6
     import puffer6
-    from claim5 import claim5
+    from claim6 import PREREG6_SPEC, claim6
     from puffer4 import CACHE
     cand, h = _cand(tag)
     if subprocess.run([sys.executable, str(PIPE / "lock6.py"), "check"]).returncode != 0:
@@ -101,13 +101,14 @@ def cmd_run(kind: str, tag: str) -> None:
         puffer6.build(kind)
     n = len(puffer6.load(kind))
     comps = list(cand["comparators"])
+    if comps != list(PREREG6_SPEC):
+        raise SystemExit(f"candidate comparators {comps} differ from the registered {list(PREREG6_SPEC)}")
     pols: dict[str, Any] = {c: "comparator" for c in comps}
     pols.update({f"ml_s{i}": {"net_path": s["net"], **cand["settings"], **({"ttp_net": s["ttp_net"]} if "ttp_net" in s else {})}
                  for i, s in enumerate(cand["seeds"])})
     out = PIPE / "p6_runs" / f"{kind}_{tag}"
     rows = ml6.play(kind, list(range(n)), pols, out / "rows.jsonl")
-    mode = {c: "superior" for c in comps}
-    res = {s: claim5(rows, comps, mode, seed=s) for s in SEEDS[kind]}
+    res = {s: claim6(rows, PREREG6_SPEC, seed=s) for s in SEEDS[kind]}
     main_seed, conf_seed = SEEDS[kind]
     (out / "result.json").write_text(json.dumps({"kind": kind, "candidate": tag, "n_windows": len(rows),
                                                  "claim": res[main_seed], "confirm_PASS": res[conf_seed]["PASS"]}, indent=1))
