@@ -65,8 +65,17 @@ def ml_policy(net_path: str, horizon: int = 5, risk_tau: float = 0.10, planner: 
 
 
 def comparator(name: str) -> Any:
+    """A comparator at PREREG5's frozen settings. "ttp_mpc6" is TTP-MPC with its predictor retrained on the same
+    TRAIN windows as the RC-ABR 6 forecaster (ttp6_train.py); same planner, horizon and startup rule."""
     from ml5 import FROZEN, comparator_policy
-    return comparator_policy(name, json.loads(FROZEN.read_text())["params"])
+    params = json.loads(FROZEN.read_text())["params"]
+    if name == "ttp_mpc6":
+        from abr.config import Config
+        from abr.policy.ttp_mpc import TTPMPCPolicy, load_ttp
+        from startup_fairness import StartupLowest
+        nets = load_ttp(str(MODELS / "ttp6_s0.npz"))
+        return StartupLowest(TTPMPCPolicy(Config().ladder, nets, horizon=params["ttp_mpc"]["horizon"], name="ttp_mpc6"))
+    return comparator_policy(name, params)
 
 
 def reference(seed: int) -> Any:
