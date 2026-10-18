@@ -188,3 +188,13 @@ Two-sided 95% interval of the recording-clustered paired bootstrap (10,000 resam
 | MPC (+startup rule) | switches | -1.3068 | [-1.4232, -1.1979] |
 | Pensieve-Puffer | bitrate_mbps | +0.0941 | [+0.0721, +0.1168] |
 | Pensieve-Puffer | switches | -1.1945 | [-1.2963, -1.0972] |
+
+## Descriptive (not registered): where the QoE difference comes from (5-seed mean minus comparator)
+
+Linear QoE per window = mean bitrate - 16 x (rebuffer + startup) / 49 - switches x mean switch size / 49 (49 segments; `residual` is what these terms leave unexplained).
+
+| comparator | QoE diff | quality (bitrate) | rebuffering | startup | smoothness | residual |
+|---|---|---|---|---|---|---|
+| TTP-MPC (+startup rule) | -0.0625 | -0.1590 | +0.0124 | +0.0000 | +0.0841 | -0.0000 |
+| MPC (+startup rule) | +0.1494 | +0.0385 | +0.0342 | +0.0000 | +0.0767 | +0.0000 |
+| Pensieve-Puffer | +0.2643 | +0.0941 | +0.0826 | +0.0356 | +0.0519 | +0.0000 |
