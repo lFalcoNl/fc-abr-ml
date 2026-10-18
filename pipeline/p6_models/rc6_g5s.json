@@ -1,0 +1,79 @@
+{
+ "tag": "g5s",
+ "conf": {
+  "tag": "g5s",
+  "description": "screening forecasters g5s: g3's design with forecast horizons to 64 s (planning up to 16 segments) on the 6000-window bank (TRAIN 0..5999), to test whether a 16-segment DP enlarges the margin before a 28000-window run; DAgger with the DP planner at horizon 12, rho 0.9, risk 0.1, stall weight 32",
+  "behaviours": [
+   "mpc",
+   "bola",
+   "bba0",
+   "ttp_mpc",
+   "random"
+  ],
+  "hidden": 256,
+  "epochs": 16,
+  "bank_max": 1500000,
+  "dagger": true,
+  "context": false,
+  "grid": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   8,
+   12,
+   16,
+   24,
+   32,
+   40,
+   48,
+   56,
+   64
+  ],
+  "dagger_planner": "dp",
+  "dagger_settings": {
+   "horizon": 12,
+   "persistence": 0.9,
+   "risk_tau": 0.1,
+   "stall_weight": 32.0
+  }
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "net": "pipeline/p6_models/rc6_g5s_s0.pt",
+   "sha256": "3eae4db84a215ef6028ec5d9ac01a5f85678b2fd9a022fb96c569ad51a21d000",
+   "val_pinball": 0.047844067215919495
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p6_models/rc6_g5s_s1.pt",
+   "sha256": "5a9f930bb4969f08dd3d2855025faeb7610ab3f35d1a421af7211bc9da4655ea",
+   "val_pinball": 0.04922722652554512
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p6_models/rc6_g5s_s2.pt",
+   "sha256": "93e155476114372d544622d3d6dff9e592b001cc52e19d4c7a86986d11eaeb96",
+   "val_pinball": 0.048599451780319214
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p6_models/rc6_g5s_s3.pt",
+   "sha256": "70f4246070a5160488d3606f9ba99ebf783470cb1430f71c93cc63b5047f4271",
+   "val_pinball": 0.046871524304151535
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p6_models/rc6_g5s_s4.pt",
+   "sha256": "9755dbeb1e212c3eb31990c75fe579579e9cb6423bfaf2bbaac532c4acbbf997",
+   "val_pinball": 0.049503032118082047
+  }
+ ],
+ "banks": {
+  "bank6_g5s_r1.npz": "03771ec0c2f5ab0451641408839a608bf0767b9d9ca7b2f5c8322ecbf1a0d6c7",
+  "bank6_g5s_r2.npz": "dbaca6f7372bcb0510ebe1372e4b4704b1cb95e39eea519651cc60878fd53fea"
+ },
+ "seconds": 2195
+}
