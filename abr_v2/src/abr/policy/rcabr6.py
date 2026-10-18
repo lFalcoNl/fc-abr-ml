@@ -158,10 +158,12 @@ class RCABR6Config:
     buffer_grid_s: float = 0.25
     persistence: float = 0.0
     context: bool = False
+    stall_weight: float = MU          # the planner's price of a second of stall (the metric's own is MU = 16)
 
     def __post_init__(self) -> None:
         if not (1 <= self.horizon <= 8 and TAUS6[0] <= self.risk_tau <= TAUS6[-1]
-                and self.planner in ("paths", "dp") and self.buffer_grid_s > 0 and 0.0 <= self.persistence < 1.0):
+                and self.planner in ("paths", "dp") and self.buffer_grid_s > 0 and 0.0 <= self.persistence < 1.0
+                and self.stall_weight >= 0.0):
             raise ValueError(f"invalid RCABR6Config {self}")
 
 
@@ -236,7 +238,7 @@ class RCABR6:
     def _dp(self, rates: NDArray[Any], state: State, sizes: NDArray[Any]) -> NDArray[Any]:
         """Expected linear QoE of each first rung, by backward induction over (buffer grid, last rung)."""
         lad, cfg = self._lad, self.cfg
-        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, MU
+        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, cfg.stall_weight
         grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
         nb, nr = len(grid), lad.n_rungs
         step_rates = self.segment_rates(rates)                                  # (taus, horizon)
@@ -298,6 +300,6 @@ class RCABR6:
             buf = np.minimum(np.where(playing, np.maximum(0.0, buf - dl) + seg, buf + seg), lad.buffer_cap_s)
             playing = playing | (buf >= lad.startup_buffer_s)
             q = self._q[r]
-            val += q - MU * stall - np.abs(q - last_q)
+            val += q - self.cfg.stall_weight * stall - np.abs(q - last_q)
             last_q, t = q, t + dl
         return val, tot_stall
