@@ -19,6 +19,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "pipeline"))
+sys.path.insert(0, str(HERE.parent / "abr_v2" / "src"))
 
 from play import play  # noqa: E402
 
