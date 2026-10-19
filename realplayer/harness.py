@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import socket
 import subprocess
 import sys
 import threading
@@ -58,6 +59,7 @@ class Lane:
         self.server_addr, self.host_addr = f"10.77.{n}.1", f"10.77.{n}.2"
         self.media_url = f"http://{self.server_addr}:8800/media"
         self.decide_port = 8700 + n
+        self.control_path = f"/tmp/rp_lane{n}.sock"
         self.server: subprocess.Popen[bytes] | None = None
         self.decisions: DecisionService | None = None
 
@@ -74,15 +76,23 @@ class Lane:
         for dev, pre in ((self.host_dev, []), (self.ns_dev, ["ip", "netns", "exec", self.ns])):
             sh(*pre, "ethtool", "-K", dev, "tso", "off", "gso", "off", "gro", "off")
         sh("ip", "netns", "exec", self.ns, "sysctl", "-q", "-w", f"net.ipv4.tcp_wmem=4096 {SNDBUF_B} {SNDBUF_B}")
+        # static neighbours: ARP must not cross the shaped link (a starved ARP reply in an outage second made the
+        # host declare the server unreachable)
+        mac_host = Path(f"/sys/class/net/{self.host_dev}/address").read_text().strip()
+        mac_ns = subprocess.run(["ip", "netns", "exec", self.ns, "cat", f"/sys/class/net/{self.ns_dev}/address"],
+                                capture_output=True, text=True, check=True).stdout.strip()
+        sh("ip", "neigh", "replace", self.server_addr, "lladdr", mac_ns, "dev", self.host_dev, "nud", "permanent")
+        sh("ip", "netns", "exec", self.ns, "ip", "neigh", "replace", self.host_addr, "lladdr", mac_host, "dev",
+           self.ns_dev, "nud", "permanent")
         self.server = subprocess.Popen(["ip", "netns", "exec", self.ns, sys.executable, str(HERE / "server.py"),
                                         "--dev", self.ns_dev, "--addr", self.server_addr, "--peer", self.host_addr,
-                                        "--media", str(MEDIA)])
+                                        "--media", str(MEDIA), "--control", self.control_path])
         self.decisions = DecisionService(self.decide_port)
         for _ in range(100):
             try:
                 self.control("end", {})
                 return
-            except OSError:
+            except OSError:              # the socket is not there yet
                 time.sleep(0.1)
         raise RuntimeError("segment server did not start")
 
@@ -98,11 +108,14 @@ class Lane:
         sh("ip", "link", "del", self.host_dev, check=False)
 
     def control(self, what: str, body: dict[str, Any]) -> dict[str, Any]:
-        import urllib.request
-        req = urllib.request.Request(f"http://{self.server_addr}:8800/control/{what}", data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.loads(r.read())
+        """One command on the server's Unix control socket (never the shaped link)."""
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(30)
+            s.connect(self.control_path)
+            with s.makefile("rw") as f:
+                f.write(json.dumps({"cmd": what, **body}) + "\n")
+                f.flush()
+                return json.loads(f.readline())
 
 
 # ------------------------------------------------------------------------------------- decision service
