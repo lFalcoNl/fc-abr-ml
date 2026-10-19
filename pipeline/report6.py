@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Markdown tables for a finished PREREG6 look, from its committed outputs only (never the trace windows).
+"""Markdown tables for a finished PREREG6 or PREREG7 look, from its committed outputs only (never the trace windows).
 
     cd abr_v2 && python ../pipeline/report6.py <confirm6|test6> [h1] > ../pipeline/p6_runs/<kind>_h1/TABLES.md
+    cd abr_v2 && python ../pipeline/report6.py test7 [h1] > ../pipeline/p7_runs/test7_h1/TABLES.md
 
-Reads pipeline/p6_runs/<kind>_<tag>/result.json (written by gate6.py) and rows.jsonl. Prints:
-  1. the registered tests (claim6.PREREG6_SPEC) for the 5-seed mean and each seed, against every comparator:
+Reads pipeline/p{6,7}_runs/<kind>_<tag>/result.json (written by gate6.py or gate7.py) and rows.jsonl. Prints:
+  1. the registered tests (claim6.PREREG6_SPEC, or claim7's primary and secondary claims) for the 5-seed mean and
+     each seed, against every comparator:
      test type, mean difference in the good direction, boundary, 95% interval, one-sided p, PASS/FAIL;
   2. descriptive means of every policy (QoE, the five stall metrics, startup, bitrate, switches);
   3. descriptive, not registered: the QoE difference split into quality, rebuffering, startup and smoothness.
@@ -72,16 +74,23 @@ def descriptive(rows: list[dict], comps: list[str]) -> list[str]:
 def main() -> None:
     kind = sys.argv[1]
     tag = sys.argv[2] if len(sys.argv) > 2 else "h1"
-    d = PIPE / "p6_runs" / f"{kind}_{tag}"
+    prereg = "PREREG7" if kind == "test7" else "PREREG6"
+    d = PIPE / ("p7_runs" if prereg == "PREREG7" else "p6_runs") / f"{kind}_{tag}"
     res = json.loads((d / "result.json").read_text())
     claim = res["claim"]
     rows = [json.loads(x)["row"] for x in (d / "rows.jsonl").read_text().splitlines() if x.strip()]
-    lines = [f"# PREREG6 {kind}: {tag}\n",
+    source = "claim7.PRIMARY (PREREG7.md)" if prereg == "PREREG7" else "claim6.PREREG6_SPEC (PREREG6.md section 3)"
+    lines = [f"# {prereg} {kind}: {tag}\n",
              f"Windows: {claim['n_windows']}, recordings (clusters): {claim['n_recordings']}, bootstrap seed "
-             f"{claim['bootstrap_seed']}. Claim: claim6.PREREG6_SPEC (PREREG6.md section 3).\n",
+             f"{claim['bootstrap_seed']}. Claim: {source}.\n",
              f"**Overall PASS (every unit, comparator and test): {claim['PASS']}.** 5-seed mean only: "
              f"{claim['PASS_mean_only']}. Confirm bootstrap seed PASS: {res['confirm_PASS']}."]
-    lines += ["\n## Registered tests"] + registered(claim) + descriptive(rows, list(claim["spec"]))
+    lines += ["\n## Registered tests"] + registered(claim)
+    if "secondary" in claim:
+        sec = claim["secondary"]
+        lines += [f"\n## Secondary claim (claim7.SECONDARY, bootstrap seed {sec['bootstrap_seed']}): "
+                  f"{'PASS' if sec['PASS'] else 'FAIL'} (5-seed mean only: {sec['PASS_mean_only']})"] + registered(sec)
+    lines += descriptive(rows, list(claim["spec"]))
     print("\n".join(lines))
 
 
