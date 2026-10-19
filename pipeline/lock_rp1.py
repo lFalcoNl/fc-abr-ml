@@ -23,7 +23,8 @@ LEDGER = REPO / "pipeline" / "LEDGER_RP1.jsonl"
 MEDIA = REPO / "realplayer" / "media"
 NEW = ["pipeline/PREREG_RP1.md", "pipeline/lock_rp1.py", "pipeline/gate_rp1.py", "pipeline/claim_rp1.py",
        "pipeline/test_gate_rp1.py", "realplayer/control.py", "realplayer/harness.py", "realplayer/server.py",
-       "realplayer/player.html", "realplayer/play.py", "realplayer/media.py", "realplayer/tests/test_control_parity.py"]
+       "realplayer/session.py", "realplayer/decider.py", "realplayer/player.html", "realplayer/play.py",
+       "realplayer/media.py", "realplayer/tests/test_control_parity.py"]
 
 
 def files() -> list[str]:

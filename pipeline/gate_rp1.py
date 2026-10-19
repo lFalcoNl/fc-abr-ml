@@ -2,7 +2,7 @@
 """RP1 gate: the single sealed real-player look of the frozen PREREG6 candidate h1 against TTP-MPC (PREREG_RP1.md).
 
     python pipeline/gate_rp1.py log                  # append the look to TEST_LOOKS.jsonl, commit and push it
-    cd abr_v2 && python ../pipeline/gate_rp1.py run [--lanes 3]   # resumable: rerun the same command after a break
+    cd abr_v2 && python ../pipeline/gate_rp1.py run [--lanes 6]   # resumable: rerun the same command after a break
 
 ``run`` refuses unless:
 - RP1.lock, PREREG7.lock and PREREG6.lock match (the controllers, comparator settings and harness are frozen);
@@ -31,7 +31,7 @@ REPO = PIPE.parent
 LOOKS = PIPE / "TEST_LOOKS.jsonl"
 KIND = "rp1"
 FIRST_DAY = dt.date(2023, 8, 1)
-N_WINDOWS = 400
+N_WINDOWS = 600
 SEEDS = (9700, 9701)
 ORDER_SEED = 9702
 H1_SHA256 = "d6d5cb102fdf5464f4bee729769e4522f352e0cbbadccaac49c76e694f1867d0"
@@ -110,7 +110,7 @@ def cmd_run(lanes: int) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["log", "run"])
-    ap.add_argument("--lanes", type=int, default=3)
+    ap.add_argument("--lanes", type=int, default=6)
     a = ap.parse_args()
     cmd_log() if a.cmd == "log" else cmd_run(a.lanes)
 

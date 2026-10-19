@@ -9,11 +9,11 @@ player code.
 - **Simulation:** PREREG7 (2023-03-01..07, 3000 sealed windows) passed its primary claim on both bootstrap seeds,
   for the 5-seed mean and every seed. h1 is strictly better than TTP-MPC, MPC and Pensieve-Puffer on linear QoE
   and all five stall metrics. The effect against TTP-MPC is small:
-  - QoE +0.027;
+  - QoE +0.027 (12.867 vs 12.840);
   - stalled sessions 3.6% vs 6.1%;
   - stalls per session 0.071 vs 0.116.
 - **Audit:** the legacy browser testbed was unfit (`PLAYER_AUDIT.md`, findings P1 to P7). It is replaced by
-  `realplayer/`, built and checked before this freeze.
+  `realplayer/`, built and checked before this freeze (section 2).
 - **What a real player can confirm:** at these effect sizes, QoE superiority over TTP-MPC needs about 600 windows
   and superiority on every stall duration about 3000. Real-time sessions cannot reach that here. RP1 therefore
   tests the part of the result a feasible real-player run can power: **fewer stalls than Fugu, with no loss of QoE,
@@ -22,29 +22,41 @@ player code.
 
 ## 1. Harness (`realplayer/`, locked)
 
-**Network.** Each lane is its own network namespace with a veth pair, offloads off.
-- The server-to-client direction is shaped by a token bucket (tbf). Its rate follows the trace's capacity of
-  second i from t = i, on an absolute schedule:
-  - t = 0 is the session's first segment request;
-  - the rate is set so TCP payload goodput equals the capacity (x 1514/1448);
-  - a 1-byte kick runs the queue after every change;
-  - there is no floor (1 kbit/s during a zero second) and no other factor.
-- The server's TCP send buffer is capped at 64 kB, which bounds the queue.
-- ARP and control traffic never cross the shaped link.
-- The segment server waits the trace's RTT, timed from each request's arrival, then sends with `sendfile`.
+**Network: mahimahi** (`mm-delay` + `mm-link`, built from source), the trace-driven emulator of the ABR literature.
+- The one-way delay is half the window's median RTT, so every packet sees a real round trip.
+- The downlink delivers trace second s as evenly spaced 1500-byte delivery opportunities, so the TCP payload
+  goodput of second s is the trace's capacity:
+  - a zero-capacity second delivers nothing (no floor, no token debt);
+  - the window repeats past its end, as the simulator wraps.
+- The uplink is 200 Mbit/s. The downlink queue is drop-tail, holding 0.5 s at the window's median capacity
+  (64 kB to 4 MB).
+- 20 unshaped seconds come first, for start-up. The player sends its first media request at exactly that offset,
+  so trace second 0 is the first request.
+- Server TCP is the host's (BBR).
 
 **Media.** 8 rungs (0.2 to 16 Mb/s), each 60 segments of 4.004 s:
-- real VP9 in fragmented MP4, resolution ladder 180p to 1080p;
+- real VP9 in fragmented MP4, 320x180 for every rung;
 - every segment padded with an ISO-BMFF `free` box to exactly the simulator's segment size;
 - built by `media.py`; the bytes are locked as one digest.
 
-**Player.** Headless Chromium (fresh context per session) plays through Media Source Extensions, with:
+The uniform small resolution is deliberate: the testbed decodes in software on 4 shared vCPUs, where a 1080p
+session took 55% of the machine and starved the network timing. Viewers decode in hardware, so that load would be
+an artefact, and one that penalises high-rung controllers.
+
+**Player.** Headless Chromium launched as a plain process per session (fresh profile, no automation protocol)
+plays through Media Source Extensions, with:
 - buffer cap 15 s and startup at 6 s buffered;
 - the first segment at the lowest rung;
 - abandonment rule A1 (dash.js defaults).
 
-**Decisions.** The exact Python controllers (`control.MeasuredSession`), fed with the browser's measurements and
-the simulator's own state bookkeeping.
+It downloads every byte but appends only the media part of each segment, before the `free` padding.
+
+**Decisions.** The exact Python controllers (`control.MeasuredSession`, run by one long-lived `decider.py` per
+lane), fed with the browser's measurements and the simulator's own state bookkeeping. They are reached over a
+Unix socket from an in-shell proxy, never through the emulated link.
+
+**Server.** A plain static server on the host. It holds the media parts in memory and sends padding zeros from
+one buffer; the bytes on the wire equal the files' bytes (checked at start).
 
 **Metrics.** The simulator's `metrics4`, from the player's log:
 - rung and download time per segment, as measured;
@@ -56,18 +68,26 @@ the simulator's own state bookkeeping.
 
 1. **Decision parity.** Fed the simulator's measurements, all 9 controllers reproduce the simulator's decisions on
    TRAIN-select windows (`realplayer/tests/test_control_parity.py`).
-2. **Shaping accuracy.** Payload goodput is within 1% of the target from 1.5 to 100 Mbit/s, and 5% fast at
-   300 kbit/s (a small optimistic bias for every controller).
-3. **Outage behaviour.** A transfer across a 1-s outage finishes in 1.74 s against the simulator's 1.75 s.
-4. **Synthetic sessions.** On constant traces, real and simulated download times agree (median ratio within 1%)
-   and rung sequences match the simulator closely. The three lanes run concurrently and agree with each other.
-5. **Dev pilot.** A pilot on 30 dev-select-6 windows ran end to end (`realplayer/runs/pilot.log`).
+2. **Link accuracy.** Through the full browser pipeline (`harness.py sanity`, `realplayer/runs/sanity_mm.*`):
+   - median download time within 0.3% of the simulator's at 6 and 25 Mbit/s and on step and outage traces;
+   - no hiccups;
+   - 5-8% machine CPU per session;
+   - rung sequences close to the simulator's.
+3. **Dev pilot.** 30 dev-select-6 windows, ML against TTP-MPC, 3 lanes (`realplayer/runs/pilot*`):
+   - end to end with no errors;
+   - 0.017 browser hiccups per session, 15% machine CPU per session;
+   - real QoE close to simulated (ML 12.54 real vs 12.55 sim, TTP-MPC 12.36 vs 12.65);
+   - the real player is noisier: paired per-window SD of QoE 0.91 (0.34 simulated) and of the stalled share
+     0.25 (0.18 simulated);
+   - at n = 30 the differences mean nothing (ML 3 stalled sessions, TTP-MPC 1), and the pilot decides nothing.
 
-Defects the checks found and fixed (all before any sealed data):
-- htb token debt and lost queue wake-ups after rate changes;
+Defects found and fixed on the way, all before any sealed data:
+- the kernel shapers (tbf wedges after rate changes, htb token debt, no netem), hence mahimahi;
 - starved ARP replies;
-- TCP collapse on a short queue with a near-zero path RTT;
-- browser micro-hiccups miscounted as stalls.
+- TCP collapse with a near-zero path RTT;
+- browser hiccups miscounted as stalls;
+- decode load and DevTools instrumentation starving the CPU;
+- the VM's cold memory: media and Chromium are staged in RAM, decision workers stay loaded.
 
 ## 3. Claim (`claim_rp1.py`)
 
@@ -80,7 +100,7 @@ Defects the checks found and fixed (all before any sealed data):
 **Secondary** (reported, decides nothing):
 - strict superiority on QoE and all five stall metrics;
 - the same claim scored in the simulator on the same windows (sim-to-real agreement);
-- browser hiccups per session.
+- browser hiccups and machine CPU per session.
 
 **Statistics:**
 - one-sided recording-clustered paired bootstrap, 10,000 resamples, alpha 0.05;
@@ -92,7 +112,7 @@ The ML is candidate h1, with seed i mod 5 playing window i (all five seeds, one 
 ## 4. Data and run
 
 **Windows.**
-- Puffer 2023-08-01 to 07: the first N_WINDOWS = 400 windows in hash order, built with PREREG4's trace rule,
+- Puffer 2023-08-01 to 07: the first N_WINDOWS = 600 windows in hash order, built with PREREG4's trace rule,
   windowing and RTT filling (`puffer6.build`).
 - The week was chosen by file size only (every day non-empty). No study has read it.
 - Only `gate_rp1.py` builds or reads it.
@@ -100,21 +120,26 @@ The ML is candidate h1, with seed i mod 5 playing window i (all five seeds, one 
 **Order.** Each window plays the ML and TTP-MPC back to back on one lane, in an order drawn from seed 9702.
 
 **Execution.**
-- Lanes run in parallel, and nothing else runs on the machine during the run.
+- 6 parallel lanes (the dev pilot ran 3 lanes at 13-19% machine CPU, no hiccups); nothing else runs on the
+  machine during the run.
 - The run is resumable: rows are appended per window, and a completed window is never replayed. If the container
   restarts, the same command continues.
 - A session that fails (a browser or harness error) stops the run. It is then resumed, and the failed window
   plays again from scratch, with both policies. Failures are reported.
 
-**Power.** The paired standard deviation is estimated from dev-select-6 simulation:
-- 0.21 for the stalled share, against an effect of 0.026 to 0.029, which gives about 80% power at N = 400;
-- the non-inferiority tests are well powered;
-- overall power is roughly 60 to 75%. A failure is therefore weak evidence against the effect, and RP1 says so.
+**Power.**
+- The paired SD of the stalled share is 0.25 in the real-player pilot (0.21 in dev-select-6 simulation).
+- Against the simulated effect of 0.026 to 0.029, a one-sided test at N = 600 has roughly 70% power, and the stall
+  count is similar.
+- The non-inferiority tests are well powered (QoE margin 0.25 against a paired SD of 0.9).
+- Overall power is roughly 50 to 70%. A failure is therefore weak evidence against the effect, and RP1 says so.
+- Run time: about 15 hours.
 
 ## 5. Procedure
 
 1. This file, the harness, the claim, the gate and `RP1.lock` are committed and pushed.
 2. The look is logged in `TEST_LOOKS.jsonl`, committed and pushed, then run once.
 3. The result is reported whatever it says. A failure is not rescued: no re-run, no new windows, no harness change.
-4. A pass is a claim about this emulated network (trace-driven capacity and RTT, real TCP, real browser and media
-   pipeline) on Puffer fixed-broadband traces. It is not a claim about the open Internet.
+4. A pass is a claim about this emulated network (mahimahi with trace capacity and the window's median RTT, real
+   TCP, real browser and media pipeline) on Puffer fixed-broadband traces. It is not a claim about the open
+   Internet.
