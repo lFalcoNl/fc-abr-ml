@@ -9,7 +9,8 @@ One lane is one isolated testbed:
   capped at 64 kB;
 - a decision service on 127.0.0.1:{8700 + n} (host loopback, never shaped) that serves the player page and runs
   the controller of the current session (``control.MeasuredSession``);
-- headless Chromium (Playwright) with a fresh browser context per session, so no cache or connection survives.
+- headless Chromium launched as a plain process per session (fresh profile directory, no automation protocol: the
+  page reports to the decision service by itself), so no cache, connection or instrumentation survives or interferes.
 
 ``run_session`` plays one trace with one controller and returns the player's log; ``to_session`` turns that
 log into the simulator's ``Session``, scored by the same ``metrics4`` as every simulated result:
@@ -125,7 +126,8 @@ def manifest() -> dict[str, Any]:
     m = json.loads((MEDIA / "manifest.json").read_text())
     return {"codec": m["codec"], "n_rungs": lad.n_rungs, "segment_duration_s": lad.segment_duration_s,
             "buffer_cap_s": lad.buffer_cap_s, "startup_buffer_s": lad.startup_buffer_s,
-            "sizes_kbit": [list(map(float, row)) for row in lad.real_sizes]}
+            "sizes_kbit": [list(map(float, row)) for row in lad.real_sizes],
+            "media_bytes": [[b - p for b, p in zip(sz, pad)] for sz, pad in zip(m["sizes_bytes"], m["padding_bytes"])]}
 
 
 class DecisionService:
@@ -186,30 +188,60 @@ class DecisionService:
 
 
 # ------------------------------------------------------------------------------------------------ session
+CHROME_FLAGS = ["--headless", "--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--mute-audio",
+                "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
+                "--disable-component-update", "--disable-sync", "--disable-extensions", "--disable-default-apps",
+                "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
+                "--disable-backgrounding-occluded-windows", "--disable-dev-shm-usage"]
+
+
 def chromium() -> str:
     return sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux/chrome"))[-1]
 
 
-def run_session(lane: Lane, browser: Any, sid: str, policy_name: str, bw_kbps: list[float], rtt_ms: list[float],
+def cpu_times() -> tuple[int, int]:
+    """(busy, total) jiffies of the whole machine, from /proc/stat."""
+    v = [int(x) for x in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:]]
+    idle = v[3] + v[4]                                   # idle + iowait
+    return sum(v) - idle, sum(v)
+
+
+def cpu_busy(a: tuple[int, int], b: tuple[int, int]) -> float:
+    """Machine CPU utilisation between two cpu_times() readings (0..1)."""
+    return (b[0] - a[0]) / max(1, b[1] - a[1])
+
+
+def run_session(lane: Lane, sid: str, policy_name: str, bw_kbps: list[float], rtt_ms: list[float],
                 n_segments: int) -> dict[str, Any]:
     """Play ``n_segments`` over the trace with the controller ``policy_name``; the player log plus the server's."""
+    import shutil
+    import tempfile
     assert lane.decisions is not None
+    cpu0 = cpu_times()
     done = lane.decisions.open(sid, policy_name)
     lane.control("arm", {"id": sid, "bw_kbps": bw_kbps, "rtt_ms": rtt_ms})
-    ctx = browser.new_context()
-    page = ctx.new_page()
+    profile = tempfile.mkdtemp(prefix="rp_profile_")
+    url = f"http://127.0.0.1:{lane.decide_port}/player?sid={sid}&n={n_segments}&media={lane.media_url}"
+    proc = subprocess.Popen([chromium(), *CHROME_FLAGS, f"--user-data-dir={profile}", url],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        page.goto(f"http://127.0.0.1:{lane.decide_port}/player?sid={sid}&n={n_segments}&media={lane.media_url}")
         if not done.wait(SESSION_TIMEOUT_S):
             raise TimeoutError(f"session {sid} did not finish")
     finally:
-        ctx.close()
+        proc.terminate()
+        try:
+            proc.wait(10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+        shutil.rmtree(profile, ignore_errors=True)
         server_log = lane.control("end", {})
     res = dict(lane.decisions.sessions.pop(sid)["result"])
     if "error" in res:
         raise RuntimeError(f"player error in {sid}: {res['error']}")
     res["server"] = server_log
     res["policy"] = policy_name
+    res["cpu_busy"] = cpu_busy(cpu0, cpu_times())
     return res
 
 
@@ -235,14 +267,12 @@ def to_session(res: dict[str, Any], name: str) -> Any:
 
 
 # ------------------------------------------------------------------------------------------------- sanity
-def sanity(lane_n: int, out: Path) -> None:
+def sanity(lane_n: int, out: Path, only: list[tuple[str, ...]] | None = None) -> None:
     """Synthetic traces (no Puffer data): constant capacities and a step trace, every controller once each.
 
     Writes ``out`` (JSON lines): per session the player log, the server log and, per segment, the simulator's
     download time for the same request (``_download`` from the request's wall offset with the RTT applied).
     """
-    from playwright.sync_api import sync_playwright
-
     from abr.eval.simulator import _download
     from abr.data.traces import Trace, TraceSample
     traces = {"const_1500": [1500.0] * 300, "const_6000": [6000.0] * 300, "const_25000": [25000.0] * 300,
@@ -251,13 +281,14 @@ def sanity(lane_n: int, out: Path) -> None:
     lane = Lane(lane_n)
     lane.up()
     try:
-        with sync_playwright() as p, out.open("w") as fh:
-            browser = p.chromium.launch(executable_path=chromium(), args=["--autoplay-policy=no-user-gesture-required"])
+        with out.open("w") as fh:
             for tname, bw in traces.items():
                 rtt = [40.0] * len(bw)
                 tr = Trace(tname, 0, tuple(TraceSample(b, r, 0, 0, 0, 0) for b, r in zip(bw, rtt)))
                 for pol in ("ml_s0", "ttp_mpc", "mpc", "pensieve_puffer"):
-                    res = run_session(lane, browser, f"{tname}-{pol}", pol, bw, rtt, 49)
+                    if only and (tname, pol) not in only:
+                        continue
+                    res = run_session(lane, f"{tname}-{pol}", pol, bw, rtt, 49)
                     for e in res["log"]:
                         if not e["abandoned"]:
                             e["sim_final_s"] = _download(tr, e["end_t"] - e["final_s"], e["bytes"] * 8 / 1000.0, 0.040)[0]
@@ -266,8 +297,7 @@ def sanity(lane_n: int, out: Path) -> None:
                     r = [e["final_s"] / e["sim_final_s"] for e in res["log"] if "sim_final_s" in e and e["sim_final_s"] > 1.0]
                     print(f"{tname} {pol}: rungs {''.join(str(e['rung']) for e in res['log'])} stalls "
                           f"{len(stalls_of(res))} (hiccups {len(res['stalls']) - len(stalls_of(res))}) startup {res['startup_s']:.2f}s real/sim dl (>1 s) median "
-                          f"{sorted(r)[len(r) // 2] if r else float('nan'):.3f}", flush=True)
-            browser.close()
+                          f"{sorted(r)[len(r) // 2] if r else float('nan'):.3f} cpu {res['cpu_busy']:.2f}", flush=True)
     finally:
         lane.down()
 
@@ -276,10 +306,11 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["sanity"])
     ap.add_argument("--lane", type=int, default=0)
+    ap.add_argument("--only", default="", help="comma-separated trace:policy pairs to run instead of all")
     ap.add_argument("--out", default=str(HERE / "runs" / "sanity.jsonl"))
     a = ap.parse_args()
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    sanity(a.lane, Path(a.out))
+    sanity(a.lane, Path(a.out), [tuple(x.split(":")) for x in a.only.split(",") if x])
 
 
 if __name__ == "__main__":

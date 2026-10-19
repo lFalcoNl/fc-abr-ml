@@ -173,6 +173,16 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
 
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """A client closing its connection (a browser context ending, an abandoned request) is not an error."""
+        import sys
+        if not isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
+            super().handle_error(request, client_address)
+
+
 def control_loop(srv: Any, path: str) -> None:
     """Serve the JSON-lines control socket: arm a session, or end it and return its logs."""
     if os.path.exists(path):
@@ -206,8 +216,7 @@ def main() -> None:
     ap.add_argument("--media", required=True)
     ap.add_argument("--control", required=True, help="Unix socket path of the control channel")
     a = ap.parse_args()
-    srv = ThreadingHTTPServer((a.addr, a.port), Handler)
-    srv.daemon_threads = True
+    srv = Server((a.addr, a.port), Handler)
     srv.media = Path(a.media)
     srv.shaper = Shaper(a.dev, a.peer)
     srv.session = None

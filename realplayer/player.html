@@ -5,7 +5,7 @@
 <title>FC-ABR real player</title>
 </head>
 <body>
-<video id="v" muted playsinline style="width:640px"></video>
+<video id="v" muted playsinline style="width:160px"></video>
 <pre id="log"></pre>
 <script>
 // Minimal Media Source Extensions player of the real-player harness (realplayer/README.md).
@@ -71,18 +71,17 @@ async function request(rung, k, a1) {
   try {
     const res = await fetch(`${MEDIA}/r${rung}/seg${k}.m4s?sid=${SID}`, {signal: ctl.signal, cache: "no-store"});
     ttfb = now() - sent;
-    const reader = res.body.getReader(), parts = [];
+    // Every byte is downloaded and counted; only the media part (before the trailing `free` padding box, which
+    // every MP4 parser skips) is kept and appended, so the browser does not copy and parse megabytes of padding.
+    const keep = cfg.media_bytes[rung][k], buf = new Uint8Array(keep), reader = res.body.getReader();
     for (;;) {
       const {done, value} = await reader.read();
       if (done) break;
-      parts.push(value);
+      if (got < keep) buf.set(value.subarray(0, keep - got), got);
       got += value.length;
     }
     clearTimeout(timer);
-    const buf = new Uint8Array(got);
-    let o = 0;
-    for (const p of parts) { buf.set(p, o); o += p.length; }
-    return {buf, sent, end: now(), ttfb, abandon: null};
+    return {buf, bytes: got, sent, end: now(), ttfb, abandon: null};
   } catch (e) {
     clearTimeout(timer);
     if (abandon) return {buf: null, sent, end: now(), ttfb, abandon};
@@ -131,7 +130,7 @@ async function main() {
     }
     if (r !== initRung) { await append(inits[r]); initRung = r; }
     await append(x.buf);
-    last = {rung: r, bytes: x.buf.length, fetch_s: x.end - first, final_s: x.end - x.sent, ttfb_s: x.ttfb,
+    last = {rung: r, bytes: x.bytes, fetch_s: x.end - first, final_s: x.end - x.sent, ttfb_s: x.ttfb,
             abandoned: abandoned !== null};
     log.push({k, decided: d.rung, ...last, abandoned_info: abandoned, buffer_before_s: buffer, decide_s: decideS,
               request_t: first - t0, end_t: x.end - t0});

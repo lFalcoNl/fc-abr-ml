@@ -46,6 +46,9 @@ def main() -> None:
         d = {s: np.array([r[s]["ml"][m] - r[s]["ttp_mpc"][m] for r in rows]) for s in ("real", "sim")}
         print(f"  {m}: real {d['real'].mean():+.4f} ({d['real'].std():.3f})  sim {d['sim'].mean():+.4f} ({d['sim'].std():.3f})")
     print("hiccups per session:", np.mean([v for r in rows for v in r["hiccups"].values()]))
+    cpu = [v for r in rows for v in r.get("cpu_busy", {}).values()]
+    if cpu:
+        print(f"machine CPU per session: mean {np.mean(cpu):.2f}, max {np.max(cpu):.2f}")
 
 
 if __name__ == "__main__":

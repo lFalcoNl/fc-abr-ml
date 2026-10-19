@@ -14,7 +14,7 @@ import random
 from pathlib import Path
 from typing import Any
 
-from harness import Lane, chromium, run_session, stalls_of, to_session
+from harness import Lane, run_session, stalls_of, to_session
 
 
 def _sim_metrics(policy: str, bw: list[float], rtt: list[float], name: str) -> dict[str, float]:
@@ -29,27 +29,24 @@ def _sim_metrics(policy: str, bw: list[float], rtt: list[float], name: str) -> d
 
 def _lane_worker(n: int, jobs: Any, results: Any) -> None:
     import torch
-    from playwright.sync_api import sync_playwright
 
     from p4 import metrics4
     torch.set_num_threads(1)
     lane = Lane(n)
     lane.up()
     try:
-        with sync_playwright() as p:
-            browser = p.chromium.launch(executable_path=chromium(), args=["--autoplay-policy=no-user-gesture-required"])
-            while (job := jobs.get()) is not None:
-                out: dict[str, Any] = {"i": job["i"], "name": job["name"], "lane": n, "order": job["order"],
-                                       "real": {}, "sim": {}, "hiccups": {}, "logs": {}}
-                for slot, pol in job["order"]:
-                    res = run_session(lane, browser, f"w{job['i']}-{slot}", pol, job["bw"], job["rtt"], job["n_segments"])
-                    res["bw_kbps"] = job["bw"]
-                    out["real"][slot] = metrics4(to_session(res, job["name"]))
-                    out["sim"][slot] = _sim_metrics(pol, job["bw"], job["rtt"], job["name"])
-                    out["hiccups"][slot] = len(res["stalls"]) - len(stalls_of(res))
-                    out["logs"][slot] = {k: res[k] for k in ("log", "stalls", "startup_s", "t_end", "dropped", "server")}
-                results.put(out)
-            browser.close()
+        while (job := jobs.get()) is not None:
+            out: dict[str, Any] = {"i": job["i"], "name": job["name"], "lane": n, "order": job["order"],
+                                   "real": {}, "sim": {}, "hiccups": {}, "cpu_busy": {}, "logs": {}}
+            for slot, pol in job["order"]:
+                res = run_session(lane, f"w{job['i']}-{slot}", pol, job["bw"], job["rtt"], job["n_segments"])
+                res["bw_kbps"] = job["bw"]
+                out["real"][slot] = metrics4(to_session(res, job["name"]))
+                out["sim"][slot] = _sim_metrics(pol, job["bw"], job["rtt"], job["name"])
+                out["hiccups"][slot] = len(res["stalls"]) - len(stalls_of(res))
+                out["cpu_busy"][slot] = res["cpu_busy"]
+                out["logs"][slot] = {k: res[k] for k in ("log", "stalls", "startup_s", "t_end", "dropped", "server")}
+            results.put(out)
     finally:
         lane.down()
 
