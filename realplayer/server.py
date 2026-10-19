@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Segment server and link shaper of the real-player harness. Runs inside the server network namespace.
 
-    ip netns exec rpsrv0 python realplayer/server.py --dev rps0 --addr 10.77.0.1 --peer 10.77.0.2 --media realplayer/media
+    ip netns exec rpsrv0 python realplayer/server.py --dev rps0 --addr 10.77.0.1 --peer 10.77.0.2 --media realplayer/media \
+        --control /tmp/rp_lane0.sock
 
 The browser (host namespace) reaches this server only through a veth pair; the server-to-client direction of
 the pair (egress of ``--dev``) is shaped by a token bucket (tbf; the container's kernel has no fq_codel or netem). The namespace's TCP send buffer is capped at 64 kB (``harness.Lane``),
@@ -10,13 +11,14 @@ path RTT and a short queue make TCP collapse at low rates, and a long queue woul
 request's data. The tbf rate counts Ethernet frames, so it is set to capacity x 1514/1448: the TCP payload
 goodput then equals the trace's capacity, which is what Puffer's delivery rate measures. For one session at a time:
 
-- ``POST /control/arm`` {"id", "bw_kbps": [...], "rtt_ms": [...]} loads a trace (one sample per second). The link
+- control is a JSON-lines Unix socket (``--control``), never the shaped link:
+- ``{"cmd": "arm", "id", "bw_kbps": [...], "rtt_ms": [...]}`` loads a trace (one sample per second). The link
   is unshaped until the session's first media-segment request, which starts the trace clock (t = 0).
 - From then on the tbf rate is set to the trace's capacity of second i at t = i (absolute schedule), with no floor
   except a minimum of 1 kbit/s during a zero-capacity second (tc cannot set zero), and no other factor.
 - Every media-segment request waits the trace's RTT at its arrival time before the response is sent (physics v4
   charges the RTT once per request).
-- ``POST /control/end`` stops shaping and returns the applied schedule (second, wall offset, rate) and the
+- ``{"cmd": "end"}`` stops shaping and returns the applied schedule (second, wall offset, rate) and the
   request log (segment, arrival offset, RTT applied, bytes sent, whether the client hung up).
 
 Init segments and the control endpoints are never delayed. Every response carries Cache-Control: no-store.
@@ -25,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import socket
 import subprocess
@@ -135,21 +138,6 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def do_POST(self) -> None:
-        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", "0"))) or b"{}")
-        srv = self.server
-        if self.path == "/control/arm":
-            srv.shaper.stop()
-            srv.session = Session(str(body["id"]), [float(x) for x in body["bw_kbps"]], [float(x) for x in body["rtt_ms"]])
-            self._json({"armed": srv.session.id})
-        elif self.path == "/control/end":
-            srv.shaper.stop()
-            s = srv.session
-            srv.session = None
-            self._json({"id": s.id if s else None, "applied": srv.shaper.applied, "requests": s.requests if s else []})
-        else:
-            self._json({"error": "not found"}, 404)
-
     def do_GET(self) -> None:
         arrival = time.monotonic()
         path = self.path.split("?")[0]
@@ -185,6 +173,30 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = True
 
 
+def control_loop(srv: Any, path: str) -> None:
+    """Serve the JSON-lines control socket: arm a session, or end it and return its logs."""
+    if os.path.exists(path):
+        os.unlink(path)
+    ls = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    ls.bind(path)
+    ls.listen(4)
+    while True:
+        conn, _ = ls.accept()
+        with conn, conn.makefile("rw") as f:
+            body = json.loads(f.readline())
+            if body["cmd"] == "arm":
+                srv.shaper.stop()
+                srv.session = Session(str(body["id"]), [float(x) for x in body["bw_kbps"]],
+                                      [float(x) for x in body["rtt_ms"]])
+                out: dict[str, Any] = {"armed": srv.session.id}
+            else:                                                   # end
+                srv.shaper.stop()
+                s, srv.session = srv.session, None
+                out = {"id": s.id if s else None, "applied": srv.shaper.applied, "requests": s.requests if s else []}
+            f.write(json.dumps(out) + "\n")
+            f.flush()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dev", required=True)
@@ -192,12 +204,14 @@ def main() -> None:
     ap.add_argument("--peer", required=True, help="the client's address (where the queue kicks are sent)")
     ap.add_argument("--port", type=int, default=8800)
     ap.add_argument("--media", required=True)
+    ap.add_argument("--control", required=True, help="Unix socket path of the control channel")
     a = ap.parse_args()
     srv = ThreadingHTTPServer((a.addr, a.port), Handler)
     srv.daemon_threads = True
     srv.media = Path(a.media)
     srv.shaper = Shaper(a.dev, a.peer)
     srv.session = None
+    threading.Thread(target=control_loop, args=(srv, a.control), daemon=True).start()
     print(f"serving {a.media} on {a.addr}:{a.port}, shaping {a.dev}", flush=True)
     srv.serve_forever()
 
