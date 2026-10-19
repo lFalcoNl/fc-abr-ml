@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
 """Segment server and link shaper of the real-player harness. Runs inside the server network namespace.
 
-    ip netns exec rpsrv python realplayer/server.py --dev rps0 --addr 10.77.0.1 --port 8800 --media realplayer/media
+    ip netns exec rpsrv0 python realplayer/server.py --dev rps0 --addr 10.77.0.1 --peer 10.77.0.2 --media realplayer/media
 
 The browser (host namespace) reaches this server only through a veth pair; the server-to-client direction of
-the pair (egress of ``--dev``) is shaped by an htb class with a drop-tail FIFO leaf (pfifo, 1000 packets; the
-container's kernel has no fq_codel or netem). The namespace's TCP send buffer is capped at 64 kB (``harness.Lane``),
+the pair (egress of ``--dev``) is shaped by a token bucket (tbf; the container's kernel has no fq_codel or netem). The namespace's TCP send buffer is capped at 64 kB (``harness.Lane``),
 which bounds the data in flight, so the bottleneck queue never holds more than ~64 kB: without it, a near-zero
 path RTT and a short queue make TCP collapse at low rates, and a long queue would hold seconds of an abandoned
-request's data. The htb rate counts Ethernet frames, so it is set to capacity x 1514/1448: the TCP payload
+request's data. The tbf rate counts Ethernet frames, so it is set to capacity x 1514/1448: the TCP payload
 goodput then equals the trace's capacity, which is what Puffer's delivery rate measures. For one session at a time:
 
 - ``POST /control/arm`` {"id", "bw_kbps": [...], "rtt_ms": [...]} loads a trace (one sample per second). The link
   is unshaped until the session's first media-segment request, which starts the trace clock (t = 0).
-- From then on the htb rate is set to the trace's capacity of second i at t = i (absolute schedule), with no floor
-  except htb's minimum of 1 kbit/s during a zero-capacity second, and no other factor.
+- From then on the tbf rate is set to the trace's capacity of second i at t = i (absolute schedule), with no floor
+  except a minimum of 1 kbit/s during a zero-capacity second (tc cannot set zero), and no other factor.
 - Every media-segment request waits the trace's RTT at its arrival time before the response is sent (physics v4
   charges the RTT once per request).
 - ``POST /control/end`` stops shaping and returns the applied schedule (second, wall offset, rate) and the
@@ -27,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import socket
 import subprocess
 import threading
 import time
@@ -36,35 +36,45 @@ from typing import Any
 
 SEG = re.compile(r"^/media/r(\d+)/seg(\d+)\.m4s$")
 INIT = re.compile(r"^/media/r(\d+)/init\.mp4$")
-MIN_RATE_KBIT = 1               # htb cannot be set to zero
+MIN_RATE_KBIT = 1               # tc cannot set a zero rate
+KICK_PORT = 9                   # discard
 UNSHAPED_KBIT = 10_000_000      # 10 Gbit/s outside sessions
-CHUNK = 64 * 1024
+QUEUE_LIMIT_B = 2_000_000       # tbf queue; the 64 kB send buffer keeps the real backlog far below it
 FRAME_OVERHEAD = 1514 / 1448    # Ethernet frame bytes per TCP payload byte (MSS 1448 with timestamps)
 
 
 class Shaper:
-    """The htb class rate on ``dev`` (root 1:, class 1:1, pfifo leaf), changed on an absolute 1 s schedule."""
+    """A token bucket (tbf) at the root of ``dev`` whose rate follows the trace on an absolute 1 s schedule.
 
-    def __init__(self, dev: str) -> None:
+    tbf, not htb: htb carries the token debt of a packet sent at a very low rate (one packet costs 12 s at 1 kbit/s)
+    across a rate change; tbf never sends into debt, and ``tc qdisc change`` refills its bucket. Both lose the
+    pending wake-up on a change, hence the kick in ``set`` (without it a one-second outage froze a transfer for
+    six seconds after the capacity came back).
+    """
+
+    def __init__(self, dev: str, peer: str) -> None:
         self.dev = dev
-        self._tc("qdisc", "replace", "dev", dev, "root", "handle", "1:", "htb", "default", "1")
-        self._tc("class", "replace", "dev", dev, "parent", "1:", "classid", "1:1", *self._rate(UNSHAPED_KBIT))
-        self._tc("qdisc", "replace", "dev", dev, "parent", "1:1", "handle", "10:", "pfifo", "limit", "1000")
+        self._tc("qdisc", "replace", "dev", dev, "root", "handle", "1:", *self._tbf(UNSHAPED_KBIT))
+        self._kick_to = (peer, KICK_PORT)
+        self._kick = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self.applied: list[tuple[int, float, int]] = []
 
     @staticmethod
-    def _rate(kbit: int) -> list[str]:
-        burst = max(3000, int(kbit * 1000 / 8 * 0.005))          # 5 ms of traffic, at least two full packets
-        return ["htb", "rate", f"{kbit}kbit", "ceil", f"{kbit}kbit", "burst", str(burst), "cburst", str(burst),
-                "quantum", "1514"]
+    def _tbf(kbit: int) -> list[str]:
+        burst = max(3028, int(kbit * 1000 / 8 * 0.005))          # 5 ms of traffic, at least two full frames
+        return ["tbf", "rate", f"{kbit}kbit", "burst", str(burst), "limit", str(QUEUE_LIMIT_B)]
 
     def _tc(self, *args: str) -> None:
         subprocess.run(["tc", *args], check=True)
 
     def set(self, kbit: int) -> None:
-        self._tc("class", "change", "dev", self.dev, "parent", "1:", "classid", "1:1", *self._rate(kbit))
+        self._tc("qdisc", "change", "dev", self.dev, "root", "handle", "1:", *self._tbf(kbit))
+        # A rate change drops the qdisc's pending wake-up, so packets queued during a low-rate second would wait for
+        # the next enqueue (a TCP retransmission, seconds later in backoff) instead of leaving at the new rate.
+        # One 1-byte datagram to the discard port makes the kernel run the queue now.
+        self._kick.sendto(b"k", self._kick_to)
 
     def start(self, bw_kbps: list[float], t0: float) -> None:
         self.stop()
@@ -141,33 +151,34 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "not found"}, 404)
 
     def do_GET(self) -> None:
+        arrival = time.monotonic()
         path = self.path.split("?")[0]
         m_seg, m_init = SEG.match(path), INIT.match(path)
         if not (m_seg or m_init):
             self._json({"error": "not found"}, 404)
             return
         f = self.server.media / path[len("/media/"):]
-        data = f.read_bytes()
+        size = f.stat().st_size
         rec: dict[str, Any] | None = None
         s = self.server.session
         if m_seg and s is not None:
-            now = time.monotonic()
             with s.lock:
                 if s.t0 is None:                              # the session's first segment request: t = 0
-                    s.t0 = now
+                    s.t0 = arrival
                     self.server.shaper.start(s.bw, s.t0)
-            t = now - s.t0
+            t = arrival - s.t0
             rtt = s.rtt[int(t) % len(s.rtt)] / 1000.0
             rec = {"rung": int(m_seg.group(1)), "seg": int(m_seg.group(2)), "t": t, "rtt_s": rtt, "bytes": 0,
                    "hung_up": False}
             s.requests.append(rec)
-            time.sleep(rtt)
-        self._head(200, len(data), "video/mp4")
+            time.sleep(max(0.0, arrival + rtt - time.monotonic()))     # the RTT counts from the request's arrival
+        self._head(200, size, "video/mp4")
         try:
-            for i in range(0, len(data), CHUNK):
-                self.wfile.write(data[i:i + CHUNK])
-                if rec is not None:
-                    rec["bytes"] = i + len(data[i:i + CHUNK])
+            self.wfile.flush()
+            with f.open("rb") as fh:
+                sent = self.connection.sendfile(fh)                     # zero-copy: no Python in the data path
+            if rec is not None:
+                rec["bytes"] = sent
         except (BrokenPipeError, ConnectionResetError):
             if rec is not None:
                 rec["hung_up"] = True
@@ -178,13 +189,14 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--dev", required=True)
     ap.add_argument("--addr", required=True)
+    ap.add_argument("--peer", required=True, help="the client's address (where the queue kicks are sent)")
     ap.add_argument("--port", type=int, default=8800)
     ap.add_argument("--media", required=True)
     a = ap.parse_args()
     srv = ThreadingHTTPServer((a.addr, a.port), Handler)
     srv.daemon_threads = True
     srv.media = Path(a.media)
-    srv.shaper = Shaper(a.dev)
+    srv.shaper = Shaper(a.dev, a.peer)
     srv.session = None
     print(f"serving {a.media} on {a.addr}:{a.port}, shaping {a.dev}", flush=True)
     srv.serve_forever()
