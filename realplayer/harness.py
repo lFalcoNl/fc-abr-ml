@@ -5,7 +5,7 @@
 
 One lane is one isolated testbed:
 - a network namespace ``rpsrv{n}`` holding the segment server and the shaper (``server.py``), joined to the host
-  by a veth pair (host 10.77.{n}.2, server 10.77.{n}.1), offloads off so htb sees real packets, TCP send buffer
+  by a veth pair (host 10.77.{n}.2, server 10.77.{n}.1), offloads off so the shaper sees real packets, TCP send buffer
   capped at 64 kB;
 - a decision service on 127.0.0.1:{8700 + n} (host loopback, never shaped) that serves the player page and runs
   the controller of the current session (``control.MeasuredSession``);
@@ -75,7 +75,8 @@ class Lane:
             sh(*pre, "ethtool", "-K", dev, "tso", "off", "gso", "off", "gro", "off")
         sh("ip", "netns", "exec", self.ns, "sysctl", "-q", "-w", f"net.ipv4.tcp_wmem=4096 {SNDBUF_B} {SNDBUF_B}")
         self.server = subprocess.Popen(["ip", "netns", "exec", self.ns, sys.executable, str(HERE / "server.py"),
-                                        "--dev", self.ns_dev, "--addr", self.server_addr, "--media", str(MEDIA)])
+                                        "--dev", self.ns_dev, "--addr", self.server_addr, "--peer", self.host_addr,
+                                        "--media", str(MEDIA)])
         self.decisions = DecisionService(self.decide_port)
         for _ in range(100):
             try:
