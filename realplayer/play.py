@@ -1,7 +1,8 @@
 """Play trace windows in the real player across parallel lanes; one JSON row per window, resumable.
 
 A job is one window: every policy of the job plays it once, in a per-window order drawn from a fixed seed, on one
-lane (so the policies of a window share a lane and run back to back). A row holds, per policy, the metrics4 of the
+lane (so the policies of a window share a lane and run back to back). A lane is a process with its own decision
+worker; every session is its own mahimahi shell (``harness.run_session``); one segment server serves all lanes. A row holds, per policy, the metrics4 of the
 real session, the metrics4 of the same policy on the same window in the simulator, and the player's log (gzip
 JSON lines file). Rows already present in the output are skipped, so an interrupted run resumes where it stopped.
 """
@@ -14,7 +15,7 @@ import random
 from pathlib import Path
 from typing import Any
 
-from harness import Lane, run_session, stalls_of, to_session
+from harness import Decider, SegmentServer, run_session, stage, stalls_of, to_session
 
 
 def _sim_metrics(policy: str, bw: list[float], rtt: list[float], name: str) -> dict[str, float]:
@@ -32,23 +33,22 @@ def _lane_worker(n: int, jobs: Any, results: Any) -> None:
 
     from p4 import metrics4
     torch.set_num_threads(1)
-    lane = Lane(n)
-    lane.up()
+    decider = Decider(n)
     try:
         while (job := jobs.get()) is not None:
             out: dict[str, Any] = {"i": job["i"], "name": job["name"], "lane": n, "order": job["order"],
                                    "real": {}, "sim": {}, "hiccups": {}, "cpu_busy": {}, "logs": {}}
             for slot, pol in job["order"]:
-                res = run_session(lane, f"w{job['i']}-{slot}", pol, job["bw"], job["rtt"], job["n_segments"])
+                res = run_session(decider, f"w{job['i']}-{slot}", pol, job["bw"], job["rtt"], job["n_segments"])
                 res["bw_kbps"] = job["bw"]
                 out["real"][slot] = metrics4(to_session(res, job["name"]))
                 out["sim"][slot] = _sim_metrics(pol, job["bw"], job["rtt"], job["name"])
                 out["hiccups"][slot] = len(res["stalls"]) - len(stalls_of(res))
                 out["cpu_busy"][slot] = res["cpu_busy"]
-                out["logs"][slot] = {k: res[k] for k in ("log", "stalls", "startup_s", "t_end", "dropped", "server")}
+                out["logs"][slot] = {k: res[k] for k in ("log", "stalls", "startup_s", "t_end", "dropped", "server", "link")}
             results.put(out)
     finally:
-        lane.down()
+        decider.close()
 
 
 def _next_result(results: Any, lanes: list[Any]) -> dict[str, Any]:
@@ -75,6 +75,8 @@ def play(windows: list[Any], slots: dict[str, Any], n_lanes: int, out: Path, ord
         done = {r["i"]: r for r in (json.loads(x) for x in out.read_text().splitlines() if x.strip())}
     todo = [i for i in range(len(windows)) if i not in done]
     if todo:
+        stage()
+        server = SegmentServer()
         ctx = mp.get_context("spawn")
         jobs, results = ctx.Queue(), ctx.Queue()
         for i in todo:
@@ -103,6 +105,8 @@ def play(windows: list[Any], slots: dict[str, Any], n_lanes: int, out: Path, ord
                     f"{r['real'][s]['rebuffer_s']:.2f} (sim {r['sim'][s]['rebuffer_s']:.2f})" for s in r["real"]), flush=True)
         for proc in lanes:
             proc.join()
+        server.close()
+        for proc in lanes:
             if proc.exitcode != 0:
                 raise RuntimeError(f"lane process exited with {proc.exitcode}")
     return [done[i] for i in range(len(windows))]

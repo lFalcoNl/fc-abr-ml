@@ -1,19 +1,33 @@
 #!/usr/bin/env python3
-"""Real-player harness: Chromium plays real VP9 media over a shaped Linux link, the exact Python controllers decide.
+"""Real-player harness: Chromium plays real VP9 media over a mahimahi-emulated link, the exact Python controllers decide.
 
-    python realplayer/harness.py sanity [--lane 0]          # synthetic traces only: shaping and physics parity
+    python realplayer/harness.py sanity [--only trace:policy,...]     # synthetic traces only
 
-One lane is one isolated testbed:
-- a network namespace ``rpsrv{n}`` holding the segment server and the shaper (``server.py``), joined to the host
-  by a veth pair (host 10.77.{n}.2, server 10.77.{n}.1), offloads off so the shaper sees real packets, TCP send buffer
-  capped at 64 kB;
-- a decision service on 127.0.0.1:{8700 + n} (host loopback, never shaped) that serves the player page and runs
-  the controller of the current session (``control.MeasuredSession``);
-- headless Chromium launched as a plain process per session (fresh profile directory, no automation protocol: the
-  page reports to the decision service by itself), so no cache, connection or instrumentation survives or interferes.
+The network is mahimahi (Netravali et al., USENIX ATC 2015), the trace-driven emulator of the ABR literature:
+- ``mm-delay D`` adds a one-way propagation delay of D ms in each direction: D is half the window's median RTT, so
+  every packet (handshakes, requests, data, ACKs) sees a real round-trip time on the path;
+- ``mm-link UPLINK DOWNLINK`` delivers the downlink at the trace's capacity: second s of the window becomes evenly spaced delivery
+  opportunities of one 1500-byte packet (one TCP payload of 1448 bytes), so the TCP goodput of second s is the
+  trace's capacity, and a zero-capacity second delivers nothing (no floor, no token debt). The uplink is
+  200 Mbit/s. The downlink queue is drop-tail, half a second at the window's median capacity (64 kB to 4 MB);
+- the trace starts with WARMUP_S seconds at 200 Mbit/s, during which the player loads and fetches its init
+  segments; its first media request is sent at exactly WARMUP_S after the link started, so trace second 0 is
+  the first request, as in the simulator. The window then repeats (the simulator wraps a session that outlasts
+  its trace in the same way).
 
-``run_session`` plays one trace with one controller and returns the player's log; ``to_session`` turns that
-log into the simulator's ``Session``, scored by the same ``metrics4`` as every simulated result:
+Inside the emulated link (one mahimahi shell per session, run as the unprivileged user ``rp`` as mahimahi
+requires), ``session.py`` serves the player page on the shell's own loopback (never through the link), forwards
+the player's decision requests to the lane's long-lived decision worker (``decider.py``, the exact controllers,
+torch loaded once) over a Unix socket, and runs headless Chromium as a plain process with a fresh profile (no
+automation protocol). The segment server (``server.py``) runs on the host.
+
+This VM's memory goes cold within ~20 s of idleness and faults back at 25-40 MB/s (a cold torch import takes
+40 s), so everything on the timing path is kept small and hot: the media and Chromium are staged in RAM
+(``/dev/shm/rp``), the server holds only the media parts and sends the padding from one zero buffer, and the
+decision workers stay loaded for the whole run.
+
+``to_session`` turns the player's log into the simulator's ``Session``, scored by the same ``metrics4`` as every
+simulated result:
 - rung, download time and buffer per segment as measured;
 - a stall is a "waiting" -> "playing" interval that began with less than STALL_BUFFER_S of video buffered (the
   buffer ran dry, as in Puffer and the simulator); a "waiting" with more buffered is a browser hiccup, kept in the
@@ -24,103 +38,87 @@ log into the simulator's ``Session``, scored by the same ``metrics4`` as every s
 from __future__ import annotations
 
 import argparse
-import glob
 import json
-import socket
+import os
+import shutil
+import statistics
 import subprocess
 import sys
-import threading
+import tempfile
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import urllib.request
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from control import Download, MeasuredSession, make_policy  # noqa: E402
-
 MEDIA = HERE / "media"
+RAM = Path("/dev/shm/rp")
+SERVER_PORT = 8800
 SESSION_TIMEOUT_S = 1200.0
-STALL_BUFFER_S = 0.2           # a "waiting" event is a stall only when less than this was buffered
-SNDBUF_B = 65536                # server TCP send buffer cap: bounds the bottleneck queue (server.py)
+STALL_BUFFER_S = 0.2            # a "waiting" event is a stall only when less than this was buffered
+WARMUP_S = 20                   # unshaped seconds before the first media request (shell, proxy and Chromium start-up)
+UPLINK_KBPS = 200_000
+WARMUP_KBPS = 200_000
+PACKET_PAYLOAD_B = 1448         # TCP payload of one 1500-byte delivery opportunity
+QUEUE_S, QUEUE_MIN_B, QUEUE_MAX_B = 0.5, 64_000, 4_000_000
+REPEATS = 3                     # the window repeats after its end, like the simulator's wrap
+USER = "rp"                     # mahimahi refuses to run as root
 
 
-def sh(*args: str, check: bool = True) -> None:
-    subprocess.run(list(args), check=check, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL if not check else None)
+# ------------------------------------------------------------------------------------------- link traces
+def opportunities(kbps_per_second: list[float]) -> list[int]:
+    """mahimahi delivery-opportunity timestamps (ms) for per-second capacities: evenly spaced within each second."""
+    out: list[int] = []
+    carry = 0.0
+    for s, kbps in enumerate(kbps_per_second):
+        exact = kbps * 1000 / 8 / PACKET_PAYLOAD_B + carry       # packets this second, fractional part carried
+        n = int(exact)
+        carry = exact - n
+        out += [s * 1000 + int((j + 0.5) * 1000 / n) for j in range(n)]
+    return out
 
 
-# ------------------------------------------------------------------------------------------------- lane
-class Lane:
-    """Namespace, veth pair, segment server and decision service of lane ``n``."""
-
-    def __init__(self, n: int) -> None:
-        self.n = n
-        self.ns, self.host_dev, self.ns_dev = f"rpsrv{n}", f"rph{n}", f"rps{n}"
-        self.server_addr, self.host_addr = f"10.77.{n}.1", f"10.77.{n}.2"
-        self.media_url = f"http://{self.server_addr}:8800/media"
-        self.decide_port = 8700 + n
-        self.control_path = f"/tmp/rp_lane{n}.sock"
-        self.server: subprocess.Popen[bytes] | None = None
-        self.decisions: DecisionService | None = None
-
-    def up(self) -> None:
-        self.down()
-        sh("ip", "netns", "add", self.ns)
-        sh("ip", "link", "add", self.host_dev, "type", "veth", "peer", "name", self.ns_dev)
-        sh("ip", "link", "set", self.ns_dev, "netns", self.ns)
-        sh("ip", "addr", "add", f"{self.host_addr}/24", "dev", self.host_dev)
-        sh("ip", "netns", "exec", self.ns, "ip", "addr", "add", f"{self.server_addr}/24", "dev", self.ns_dev)
-        sh("ip", "link", "set", self.host_dev, "up")
-        sh("ip", "netns", "exec", self.ns, "ip", "link", "set", self.ns_dev, "up")
-        sh("ip", "netns", "exec", self.ns, "ip", "link", "set", "lo", "up")
-        for dev, pre in ((self.host_dev, []), (self.ns_dev, ["ip", "netns", "exec", self.ns])):
-            sh(*pre, "ethtool", "-K", dev, "tso", "off", "gso", "off", "gro", "off")
-        sh("ip", "netns", "exec", self.ns, "sysctl", "-q", "-w", f"net.ipv4.tcp_wmem=4096 {SNDBUF_B} {SNDBUF_B}")
-        # static neighbours: ARP must not cross the shaped link (a starved ARP reply in an outage second made the
-        # host declare the server unreachable)
-        mac_host = Path(f"/sys/class/net/{self.host_dev}/address").read_text().strip()
-        mac_ns = subprocess.run(["ip", "netns", "exec", self.ns, "cat", f"/sys/class/net/{self.ns_dev}/address"],
-                                capture_output=True, text=True, check=True).stdout.strip()
-        sh("ip", "neigh", "replace", self.server_addr, "lladdr", mac_ns, "dev", self.host_dev, "nud", "permanent")
-        sh("ip", "netns", "exec", self.ns, "ip", "neigh", "replace", self.host_addr, "lladdr", mac_host, "dev",
-           self.ns_dev, "nud", "permanent")
-        self.server = subprocess.Popen(["ip", "netns", "exec", self.ns, sys.executable, str(HERE / "server.py"),
-                                        "--dev", self.ns_dev, "--addr", self.server_addr, "--peer", self.host_addr,
-                                        "--media", str(MEDIA), "--control", self.control_path])
-        self.decisions = DecisionService(self.decide_port)
-        for _ in range(100):
-            try:
-                self.control("end", {})
-                return
-            except OSError:              # the socket is not there yet
-                time.sleep(0.1)
-        raise RuntimeError("segment server did not start")
-
-    def down(self) -> None:
-        if self.server is not None:
-            self.server.terminate()
-            self.server.wait()
-            self.server = None
-        if self.decisions is not None:
-            self.decisions.close()
-            self.decisions = None
-        sh("ip", "netns", "del", self.ns, check=False)
-        sh("ip", "link", "del", self.host_dev, check=False)
-
-    def control(self, what: str, body: dict[str, Any]) -> dict[str, Any]:
-        """One command on the server's Unix control socket (never the shaped link)."""
-        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
-            s.settimeout(30)
-            s.connect(self.control_path)
-            with s.makefile("rw") as f:
-                f.write(json.dumps({"cmd": what, **body}) + "\n")
-                f.flush()
-                return json.loads(f.readline())
+def write_traces(bw_kbps: list[float], d: Path) -> tuple[Path, Path]:
+    down, up = d / "down.tr", d / "up.tr"
+    sched = opportunities([WARMUP_KBPS] * WARMUP_S + list(bw_kbps) * REPEATS)
+    down.write_text("".join(f"{max(1, t)}\n" for t in sched))
+    up.write_text("".join(f"{max(1, t)}\n" for t in opportunities([UPLINK_KBPS])))
+    return down, up
 
 
-# ------------------------------------------------------------------------------------- decision service
+def link_params(bw_kbps: list[float], rtt_ms: list[float]) -> tuple[int, int]:
+    """(one-way delay ms, downlink queue bytes) of a window."""
+    delay = max(1, int(round(statistics.median(rtt_ms) / 2)))
+    queue = int(min(QUEUE_MAX_B, max(QUEUE_MIN_B, statistics.median(bw_kbps) * 1000 / 8 * QUEUE_S)))
+    return delay, queue
+
+
+# --------------------------------------------------------------------------------------------- RAM staging
+def chrome() -> Path:
+    return RAM / "chromium" / "chrome-linux" / "chrome"
+
+
+def stage() -> None:
+    """Media, Chromium and the player manifest in RAM, the media checked byte for byte against the repository's."""
+    import filecmp
+    import glob
+    RAM.mkdir(parents=True, exist_ok=True)
+    if not (RAM / "media").exists():
+        shutil.copytree(MEDIA, RAM / "media")
+    if not chrome().exists():
+        shutil.copytree(sorted(glob.glob("/opt/pw-browsers/chromium-*"))[-1], RAM / "chromium")
+    names = sorted(str(p.relative_to(MEDIA)) for p in MEDIA.rglob("*") if p.is_file())
+    match, bad, err = filecmp.cmpfiles(MEDIA, RAM / "media", names, shallow=False)
+    if bad or err:
+        raise SystemExit(f"RAM media differ from {MEDIA}: {bad + err}")
+    (RAM / "manifest.json").write_text(json.dumps(manifest()))
+    subprocess.run(["chmod", "-R", "a+rX", str(RAM)], check=True)
+
+
 def manifest() -> dict[str, Any]:
+    """What the player needs: ladder, buffer rules, segment sizes (kbit, as the simulator) and media-part bytes."""
     from abr.config import Config
     lad = Config().ladder
     m = json.loads((MEDIA / "manifest.json").read_text())
@@ -130,75 +128,48 @@ def manifest() -> dict[str, Any]:
             "media_bytes": [[b - p for b, p in zip(sz, pad)] for sz, pad in zip(m["sizes_bytes"], m["padding_bytes"])]}
 
 
-class DecisionService:
-    """The player page, the manifest and the controller of the session in progress, on host loopback."""
+# ----------------------------------------------------------------------------------- server and deciders
+class Decider:
+    """``decider.py`` of lane ``n`` on its Unix socket, loaded once for the run."""
 
-    def __init__(self, port: int) -> None:
-        self.sessions: dict[str, dict[str, Any]] = {}
-        self.lock = threading.Lock()
-        page, man = (HERE / "player.html").read_bytes(), json.dumps(manifest()).encode()
-        svc = self
-
-        class H(BaseHTTPRequestHandler):
-            protocol_version = "HTTP/1.1"
-
-            def log_message(self, *_: Any) -> None:
-                pass
-
-            def _send(self, body: bytes, ctype: str) -> None:
-                self.send_response(200)
-                self.send_header("Content-Type", ctype)
-                self.send_header("Content-Length", str(len(body)))
-                self.send_header("Cache-Control", "no-store")
-                self.end_headers()
-                self.wfile.write(body)
-
-            def do_GET(self) -> None:
-                path = self.path.split("?")[0]
-                self._send(*((page, "text/html") if path == "/player" else (man, "application/json")))
-
-            def do_POST(self) -> None:
-                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                s = svc.sessions[body["sid"]]
-                if self.path == "/decide":
-                    with svc.lock:
-                        if body.get("last"):
-                            x = body["last"]
-                            s["ms"].record(Download(int(x["rung"]), x["bytes"] * 8 / 1000.0, float(x["fetch_s"]),
-                                                    float(x["final_s"]), float(x["ttfb_s"]) * 1000.0, bool(x["abandoned"])))
-                        rung = s["ms"].decide(float(body["buffer_s"]), bool(body["playing"]))
-                    self._send(json.dumps({"rung": rung}).encode(), "application/json")
-                else:                                                           # /done
-                    s["result"] = body
-                    s["done"].set()
-                    self._send(b"{}", "application/json")
-
-        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), H)
-        self.httpd.daemon_threads = True
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-
-    def open(self, sid: str, policy_name: str) -> threading.Event:
-        ev = threading.Event()
-        self.sessions[sid] = {"ms": MeasuredSession(make_policy(policy_name)), "done": ev, "result": None}
-        return ev
+    def __init__(self, n: int) -> None:
+        self.socket = f"/tmp/rp_decider{n}.sock"
+        self.proc = subprocess.Popen([sys.executable, str(HERE / "decider.py"), "--socket", self.socket],
+                                     stdout=subprocess.PIPE, text=True)
+        assert self.proc.stdout is not None
+        if self.proc.stdout.readline().strip() != "ready":
+            raise RuntimeError(f"decider {n} did not start")
 
     def close(self) -> None:
-        self.httpd.shutdown()
-        self.httpd.server_close()
+        self.proc.terminate()
+        self.proc.wait()
+
+
+class SegmentServer:
+    """``server.py`` on the host for the whole run, serving the RAM-staged media."""
+
+    def __init__(self) -> None:
+        self.proc = subprocess.Popen([sys.executable, str(HERE / "server.py"), "--media", str(RAM / "media"),
+                                      "--port", str(SERVER_PORT)], stdout=subprocess.DEVNULL)
+        for _ in range(3000):
+            try:
+                self.log("_")
+                return
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError("segment server did not start")
+
+    @staticmethod
+    def log(sid: str) -> list[dict[str, Any]]:
+        with urllib.request.urlopen(f"http://127.0.0.1:{SERVER_PORT}/log?sid={sid}", timeout=30) as r:
+            return json.loads(r.read())
+
+    def close(self) -> None:
+        self.proc.terminate()
+        self.proc.wait()
 
 
 # ------------------------------------------------------------------------------------------------ session
-CHROME_FLAGS = ["--headless", "--no-sandbox", "--autoplay-policy=no-user-gesture-required", "--mute-audio",
-                "--no-first-run", "--no-default-browser-check", "--disable-background-networking",
-                "--disable-component-update", "--disable-sync", "--disable-extensions", "--disable-default-apps",
-                "--disable-background-timer-throttling", "--disable-renderer-backgrounding",
-                "--disable-backgrounding-occluded-windows", "--disable-dev-shm-usage"]
-
-
-def chromium() -> str:
-    return sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux/chrome"))[-1]
-
-
 def cpu_times() -> tuple[int, int]:
     """(busy, total) jiffies of the whole machine, from /proc/stat."""
     v = [int(x) for x in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:]]
@@ -211,37 +182,32 @@ def cpu_busy(a: tuple[int, int], b: tuple[int, int]) -> float:
     return (b[0] - a[0]) / max(1, b[1] - a[1])
 
 
-def run_session(lane: Lane, sid: str, policy_name: str, bw_kbps: list[float], rtt_ms: list[float],
+def run_session(decider: Decider, sid: str, policy_name: str, bw_kbps: list[float], rtt_ms: list[float],
                 n_segments: int) -> dict[str, Any]:
-    """Play ``n_segments`` over the trace with the controller ``policy_name``; the player log plus the server's."""
-    import shutil
-    import tempfile
-    assert lane.decisions is not None
-    cpu0 = cpu_times()
-    done = lane.decisions.open(sid, policy_name)
-    lane.control("arm", {"id": sid, "bw_kbps": bw_kbps, "rtt_ms": rtt_ms})
-    profile = tempfile.mkdtemp(prefix="rp_profile_")
-    url = f"http://127.0.0.1:{lane.decide_port}/player?sid={sid}&n={n_segments}&media={lane.media_url}"
-    proc = subprocess.Popen([chromium(), *CHROME_FLAGS, f"--user-data-dir={profile}", url],
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    """Play ``n_segments`` over the window with the controller ``policy_name``; the player's log and the server's."""
+    work = Path(tempfile.mkdtemp(prefix=f"rp_{sid}_"))
+    os.chmod(work, 0o777)
     try:
-        if not done.wait(SESSION_TIMEOUT_S):
-            raise TimeoutError(f"session {sid} did not finish")
+        down, up = write_traces(bw_kbps, work)
+        delay, queue = link_params(bw_kbps, rtt_ms)
+        out = work / "result.json"
+        cpu0 = cpu_times()
+        start_at = time.time() + WARMUP_S                 # mm-link's clock starts with the shell, right below
+        cmd = ["runuser", "-u", USER, "--", "mm-delay", str(delay), "mm-link", str(up), str(down),
+               "--downlink-queue=droptail", f"--downlink-queue-args=bytes={queue}", "--",
+               sys.executable, "-I", "-S", str(HERE / "session.py"), "--sid", sid, "--policy", policy_name,
+               "--n", str(n_segments), "--start-at", f"{start_at:.3f}", "--decider", decider.socket,
+               "--manifest", str(RAM / "manifest.json"), "--chrome", str(chrome()), "--out", str(out)]
+        proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=SESSION_TIMEOUT_S)
+        if not out.exists():
+            raise RuntimeError(f"session {sid} produced no result (exit {proc.returncode}): {proc.stderr[-2000:]}")
+        res = json.loads(out.read_text())
     finally:
-        proc.terminate()
-        try:
-            proc.wait(10)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-        shutil.rmtree(profile, ignore_errors=True)
-        server_log = lane.control("end", {})
-    res = dict(lane.decisions.sessions.pop(sid)["result"])
+        shutil.rmtree(work, ignore_errors=True)
     if "error" in res:
         raise RuntimeError(f"player error in {sid}: {res['error']}")
-    res["server"] = server_log
-    res["policy"] = policy_name
-    res["cpu_busy"] = cpu_busy(cpu0, cpu_times())
+    res.update(server=SegmentServer.log(sid), policy=policy_name, cpu_busy=cpu_busy(cpu0, cpu_times()),
+               link={"delay_ms": delay, "queue_bytes": queue})
     return res
 
 
@@ -267,28 +233,30 @@ def to_session(res: dict[str, Any], name: str) -> Any:
 
 
 # ------------------------------------------------------------------------------------------------- sanity
-def sanity(lane_n: int, out: Path, only: list[tuple[str, ...]] | None = None) -> None:
-    """Synthetic traces (no Puffer data): constant capacities and a step trace, every controller once each.
+SANITY_TRACES = {"const_1500": [1500.0] * 300, "const_6000": [6000.0] * 300, "const_25000": [25000.0] * 300,
+                 "step_8000_800": ([8000.0] * 60 + [800.0] * 60) * 3,
+                 "outage_6000": ([6000.0] * 50 + [0.0] * 6 + [300.0] * 10) * 5}
+
+
+def sanity(out: Path, only: list[tuple[str, ...]] | None = None) -> None:
+    """Synthetic traces (no Puffer data), every controller once each, with the simulator's download time per segment.
 
     Writes ``out`` (JSON lines): per session the player log, the server log and, per segment, the simulator's
-    download time for the same request (``_download`` from the request's wall offset with the RTT applied).
+    download time for the same request (``_download`` from the request's wall offset with the path RTT).
     """
-    from abr.eval.simulator import _download
     from abr.data.traces import Trace, TraceSample
-    traces = {"const_1500": [1500.0] * 300, "const_6000": [6000.0] * 300, "const_25000": [25000.0] * 300,
-              "step_8000_800": ([8000.0] * 60 + [800.0] * 60) * 3,
-              "outage_6000": ([6000.0] * 50 + [0.0] * 6 + [300.0] * 10) * 5}
-    lane = Lane(lane_n)
-    lane.up()
+    from abr.eval.simulator import _download
+    stage()
+    server, decider = SegmentServer(), Decider(0)
     try:
         with out.open("w") as fh:
-            for tname, bw in traces.items():
+            for tname, bw in SANITY_TRACES.items():
                 rtt = [40.0] * len(bw)
                 tr = Trace(tname, 0, tuple(TraceSample(b, r, 0, 0, 0, 0) for b, r in zip(bw, rtt)))
                 for pol in ("ml_s0", "ttp_mpc", "mpc", "pensieve_puffer"):
                     if only and (tname, pol) not in only:
                         continue
-                    res = run_session(lane, f"{tname}-{pol}", pol, bw, rtt, 49)
+                    res = run_session(decider, f"{tname}-{pol}", pol, bw, rtt, 49)
                     for e in res["log"]:
                         if not e["abandoned"]:
                             e["sim_final_s"] = _download(tr, e["end_t"] - e["final_s"], e["bytes"] * 8 / 1000.0, 0.040)[0]
@@ -296,21 +264,22 @@ def sanity(lane_n: int, out: Path, only: list[tuple[str, ...]] | None = None) ->
                     fh.flush()
                     r = [e["final_s"] / e["sim_final_s"] for e in res["log"] if "sim_final_s" in e and e["sim_final_s"] > 1.0]
                     print(f"{tname} {pol}: rungs {''.join(str(e['rung']) for e in res['log'])} stalls "
-                          f"{len(stalls_of(res))} (hiccups {len(res['stalls']) - len(stalls_of(res))}) startup {res['startup_s']:.2f}s real/sim dl (>1 s) median "
+                          f"{len(stalls_of(res))} (hiccups {len(res['stalls']) - len(stalls_of(res))}) startup "
+                          f"{res['startup_s']:.2f}s real/sim dl (>1 s) median "
                           f"{sorted(r)[len(r) // 2] if r else float('nan'):.3f} cpu {res['cpu_busy']:.2f}", flush=True)
     finally:
-        lane.down()
+        server.close()
+        decider.close()
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=["sanity"])
-    ap.add_argument("--lane", type=int, default=0)
     ap.add_argument("--only", default="", help="comma-separated trace:policy pairs to run instead of all")
     ap.add_argument("--out", default=str(HERE / "runs" / "sanity.jsonl"))
     a = ap.parse_args()
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    sanity(a.lane, Path(a.out), [tuple(x.split(":")) for x in a.only.split(",") if x])
+    sanity(Path(a.out), [tuple(x.split(":")) for x in a.only.split(",") if x])
 
 
 if __name__ == "__main__":

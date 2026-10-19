@@ -1,119 +1,92 @@
 #!/usr/bin/env python3
-"""Segment server and link shaper of the real-player harness. Runs inside the server network namespace.
+"""Segment server of the real-player harness: a plain static HTTP/1.1 server on the host.
 
-    ip netns exec rpsrv0 python realplayer/server.py --dev rps0 --addr 10.77.0.1 --peer 10.77.0.2 --media realplayer/media \
-        --control /tmp/rp_lane0.sock
+    python realplayer/server.py --media realplayer/media [--port 8800]
 
-The browser (host namespace) reaches this server only through a veth pair; the server-to-client direction of
-the pair (egress of ``--dev``) is shaped by a token bucket (tbf; the container's kernel has no fq_codel or netem). The namespace's TCP send buffer is capped at 64 kB (``harness.Lane``),
-which bounds the data in flight, so the bottleneck queue never holds more than ~64 kB: without it, a near-zero
-path RTT and a short queue make TCP collapse at low rates, and a long queue would hold seconds of an abandoned
-request's data. The tbf rate counts Ethernet frames, so it is set to capacity x 1514/1448: the TCP payload
-goodput then equals the trace's capacity, which is what Puffer's delivery rate measures. For one session at a time:
+The network between it and the player is emulated by mahimahi (``harness.py``): the player and its decision
+service run inside ``mm-delay`` + ``mm-link`` shells and reach this server at the shell's ``$MAHIMAHI_BASE``
+address, through the trace-driven link. The server itself adds nothing: no shaping, no waiting.
 
-- control is a JSON-lines Unix socket (``--control``), never the shaped link:
-- ``{"cmd": "arm", "id", "bw_kbps": [...], "rtt_ms": [...]}`` loads a trace (one sample per second). The link
-  is unshaped until the session's first media-segment request, which starts the trace clock (t = 0).
-- From then on the tbf rate is set to the trace's capacity of second i at t = i (absolute schedule), with no floor
-  except a minimum of 1 kbit/s during a zero-capacity second (tc cannot set zero), and no other factor.
-- Every media-segment request waits the trace's RTT at its arrival time before the response is sent (physics v4
-  charges the RTT once per request).
-- ``{"cmd": "end"}`` stops shaping and returns the applied schedule (second, wall offset, rate) and the
-  request log (segment, arrival offset, RTT applied, bytes sent, whether the client hung up).
-
-Init segments and the control endpoints are never delayed. Every response carries Cache-Control: no-store.
+Every segment file is the encoded media followed by one ISO-BMFF ``free`` box of padding (``media.py``). The
+server holds only the media part and the box header in memory and sends the padding's zeros from one shared
+buffer: the bytes on the wire are exactly the file's (checked at start), while the working set is ~70 MB instead
+of 1.2 GB. A thread keeps it resident (``WARM_EVERY_S``): this VM's memory goes cold within ~20 s of idleness and
+faults back at 25-40 MB/s, which delayed responses by seconds when segments were read from files. Responses
+carry ``Cache-Control: no-store``, and keeps a per-session request log (the ``sid`` query
+parameter): arrival time, rung, segment, bytes sent and whether the client hung up. ``GET /log?sid=...``
+returns and forgets a session's log; it is called from the host, never through the emulated link.
 """
 from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
-import socket
-import subprocess
+import struct
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 SEG = re.compile(r"^/media/r(\d+)/seg(\d+)\.m4s$")
 INIT = re.compile(r"^/media/r(\d+)/init\.mp4$")
-MIN_RATE_KBIT = 1               # tc cannot set a zero rate
-KICK_PORT = 9                   # discard
-UNSHAPED_KBIT = 10_000_000      # 10 Gbit/s outside sessions
-QUEUE_LIMIT_B = 2_000_000       # tbf queue; the 64 kB send buffer keeps the real backlog far below it
-FRAME_OVERHEAD = 1514 / 1448    # Ethernet frame bytes per TCP payload byte (MSS 1448 with timestamps)
 
 
-class Shaper:
-    """A token bucket (tbf) at the root of ``dev`` whose rate follows the trace on an absolute 1 s schedule.
-
-    tbf, not htb: htb carries the token debt of a packet sent at a very low rate (one packet costs 12 s at 1 kbit/s)
-    across a rate change; tbf never sends into debt, and ``tc qdisc change`` refills its bucket. Both lose the
-    pending wake-up on a change, hence the kick in ``set`` (without it a one-second outage froze a transfer for
-    six seconds after the capacity came back).
-    """
-
-    def __init__(self, dev: str, peer: str) -> None:
-        self.dev = dev
-        self._tc("qdisc", "replace", "dev", dev, "root", "handle", "1:", *self._tbf(UNSHAPED_KBIT))
-        self._kick_to = (peer, KICK_PORT)
-        self._kick = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        self._stop = threading.Event()
-        self._thread: threading.Thread | None = None
-        self.applied: list[tuple[int, float, int]] = []
-
-    @staticmethod
-    def _tbf(kbit: int) -> list[str]:
-        burst = max(3028, int(kbit * 1000 / 8 * 0.005))          # 5 ms of traffic, at least two full frames
-        return ["tbf", "rate", f"{kbit}kbit", "burst", str(burst), "limit", str(QUEUE_LIMIT_B)]
-
-    def _tc(self, *args: str) -> None:
-        subprocess.run(["tc", *args], check=True)
-
-    def set(self, kbit: int) -> None:
-        self._tc("qdisc", "change", "dev", self.dev, "root", "handle", "1:", *self._tbf(kbit))
-        # A rate change drops the qdisc's pending wake-up, so packets queued during a low-rate second would wait for
-        # the next enqueue (a TCP retransmission, seconds later in backoff) instead of leaving at the new rate.
-        # One 1-byte datagram to the discard port makes the kernel run the queue now.
-        self._kick.sendto(b"k", self._kick_to)
-
-    def start(self, bw_kbps: list[float], t0: float) -> None:
-        self.stop()
-        self.applied = []
-        self._stop.clear()
-        self._thread = threading.Thread(target=self._run, args=(bw_kbps, t0), daemon=True)
-        self._thread.start()
-
-    def _run(self, bw: list[float], t0: float) -> None:
-        i = 0
-        while not self._stop.is_set():
-            kbit = max(MIN_RATE_KBIT, int(round(bw[i % len(bw)] * FRAME_OVERHEAD)))   # wraps like the simulator
-            self.set(kbit)
-            self.applied.append((i, time.monotonic() - t0, kbit))
-            i += 1
-            self._stop.wait(max(0.0, t0 + i - time.monotonic()))
-
-    def stop(self) -> None:
-        self._stop.set()
-        if self._thread is not None:
-            self._thread.join()
-            self._thread = None
-        self.set(UNSHAPED_KBIT)
+WARM_EVERY_S = 3.0
 
 
-class Session:
-    def __init__(self, sid: str, bw: list[float], rtt: list[float]) -> None:
-        self.id, self.bw, self.rtt = sid, bw, rtt
-        self.t0: float | None = None
-        self.requests: list[dict[str, Any]] = []
+def load_media(media: Path) -> tuple[dict[str, bytes], dict[str, int], bytes]:
+    """{published path: media part incl. the free-box header}, {path: zero bytes after it}, the shared zeros."""
+    heads: dict[str, bytes] = {}
+    pads: dict[str, int] = {}
+    for f in sorted(media.rglob("*.m4s")) + sorted(media.rglob("init.mp4")):
+        data = f.read_bytes()
+        rel = "/media/" + str(f.relative_to(media))
+        if f.suffix == ".m4s":
+            n = len(data)
+            i = 0                                         # walk the top-level boxes to the trailing free box
+            while i < n:
+                size = struct.unpack(">I", data[i:i + 4])[0]
+                if data[i + 4:i + 8] == b"free" and i + size == n:
+                    break
+                i += size
+            if i >= n or data[i + 8:].count(0) != n - i - 8:
+                raise SystemExit(f"{rel}: no trailing all-zero free box")
+            heads[rel], pads[rel] = data[:i + 8], n - i - 8
+        else:
+            heads[rel], pads[rel] = data, 0
+    return heads, pads, bytes(max(pads.values()))
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(self, addr: tuple[str, int], media: Path) -> None:
+        super().__init__(addr, Handler)
+        self.heads, self.pads, self.zeros = load_media(media)
+        self.logs: dict[str, list[dict[str, Any]]] = {}
         self.lock = threading.Lock()
+        threading.Thread(target=self._keep_warm, daemon=True).start()
+
+    def _keep_warm(self) -> None:
+        while True:
+            for b in self.heads.values():
+                b.count(1)
+            self.zeros.count(1)
+            time.sleep(WARM_EVERY_S)
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """A client closing its connection (a browser ending, an abandoned request) is not an error."""
+        if not isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
+            super().handle_error(request, client_address)
 
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
-    server: Any
+    server: Server
 
     def log_message(self, *_: Any) -> None:
         pass
@@ -131,97 +104,49 @@ class Handler(BaseHTTPRequestHandler):
         self._head(code, len(body), "application/json")
         self.wfile.write(body)
 
-    def do_OPTIONS(self) -> None:
-        self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "*")
-        self.send_header("Content-Length", "0")
-        self.end_headers()
-
     def do_GET(self) -> None:
-        arrival = time.monotonic()
-        path = self.path.split("?")[0]
-        m_seg, m_init = SEG.match(path), INIT.match(path)
+        arrival = time.time()
+        u = urlparse(self.path)
+        sid = parse_qs(u.query).get("sid", [""])[0]
+        if u.path == "/log":
+            with self.server.lock:
+                self._json(self.server.logs.pop(sid, []))
+            return
+        m_seg, m_init = SEG.match(u.path), INIT.match(u.path)
         if not (m_seg or m_init):
             self._json({"error": "not found"}, 404)
             return
-        f = self.server.media / path[len("/media/"):]
-        size = f.stat().st_size
+        head, pad = self.server.heads.get(u.path), self.server.pads.get(u.path, 0)
+        if head is None:
+            self._json({"error": "not found"}, 404)
+            return
         rec: dict[str, Any] | None = None
-        s = self.server.session
-        if m_seg and s is not None:
-            with s.lock:
-                if s.t0 is None:                              # the session's first segment request: t = 0
-                    s.t0 = arrival
-                    self.server.shaper.start(s.bw, s.t0)
-            t = arrival - s.t0
-            rtt = s.rtt[int(t) % len(s.rtt)] / 1000.0
-            rec = {"rung": int(m_seg.group(1)), "seg": int(m_seg.group(2)), "t": t, "rtt_s": rtt, "bytes": 0,
+        if m_seg and sid:
+            rec = {"rung": int(m_seg.group(1)), "seg": int(m_seg.group(2)), "arrival": arrival, "bytes": 0,
                    "hung_up": False}
-            s.requests.append(rec)
-            time.sleep(max(0.0, arrival + rtt - time.monotonic()))     # the RTT counts from the request's arrival
-        self._head(200, size, "video/mp4")
+            with self.server.lock:
+                self.server.logs.setdefault(sid, []).append(rec)
+        self._head(200, len(head) + pad, "video/mp4")
         try:
             self.wfile.flush()
-            with f.open("rb") as fh:
-                sent = self.connection.sendfile(fh)                     # zero-copy: no Python in the data path
+            self.connection.sendall(head)
+            if pad:
+                self.connection.sendall(memoryview(self.server.zeros)[:pad])
             if rec is not None:
-                rec["bytes"] = sent
+                rec["bytes"] = len(head) + pad
         except (BrokenPipeError, ConnectionResetError):
             if rec is not None:
                 rec["hung_up"] = True
             self.close_connection = True
 
 
-class Server(ThreadingHTTPServer):
-    daemon_threads = True
-
-    def handle_error(self, request: Any, client_address: Any) -> None:
-        """A client closing its connection (a browser context ending, an abandoned request) is not an error."""
-        import sys
-        if not isinstance(sys.exc_info()[1], (ConnectionResetError, BrokenPipeError)):
-            super().handle_error(request, client_address)
-
-
-def control_loop(srv: Any, path: str) -> None:
-    """Serve the JSON-lines control socket: arm a session, or end it and return its logs."""
-    if os.path.exists(path):
-        os.unlink(path)
-    ls = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    ls.bind(path)
-    ls.listen(4)
-    while True:
-        conn, _ = ls.accept()
-        with conn, conn.makefile("rw") as f:
-            body = json.loads(f.readline())
-            if body["cmd"] == "arm":
-                srv.shaper.stop()
-                srv.session = Session(str(body["id"]), [float(x) for x in body["bw_kbps"]],
-                                      [float(x) for x in body["rtt_ms"]])
-                out: dict[str, Any] = {"armed": srv.session.id}
-            else:                                                   # end
-                srv.shaper.stop()
-                s, srv.session = srv.session, None
-                out = {"id": s.id if s else None, "applied": srv.shaper.applied, "requests": s.requests if s else []}
-            f.write(json.dumps(out) + "\n")
-            f.flush()
-
-
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dev", required=True)
-    ap.add_argument("--addr", required=True)
-    ap.add_argument("--peer", required=True, help="the client's address (where the queue kicks are sent)")
-    ap.add_argument("--port", type=int, default=8800)
     ap.add_argument("--media", required=True)
-    ap.add_argument("--control", required=True, help="Unix socket path of the control channel")
+    ap.add_argument("--port", type=int, default=8800)
     a = ap.parse_args()
-    srv = Server((a.addr, a.port), Handler)
-    srv.media = Path(a.media)
-    srv.shaper = Shaper(a.dev, a.peer)
-    srv.session = None
-    threading.Thread(target=control_loop, args=(srv, a.control), daemon=True).start()
-    print(f"serving {a.media} on {a.addr}:{a.port}, shaping {a.dev}", flush=True)
+    srv = Server(("0.0.0.0", a.port), Path(a.media))
+    print(f"serving {a.media} on port {a.port}", flush=True)
     srv.serve_forever()
 
 
