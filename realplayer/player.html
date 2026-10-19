@@ -19,7 +19,7 @@
 //   element's "waiting" -> "playing", with the buffer level when it began), and posts the whole log when the last
 //   segment is appended.
 const q = new URLSearchParams(location.search);
-const SID = q.get("sid"), MEDIA = q.get("media"), N = +q.get("n");
+const SID = q.get("sid"), MEDIA = q.get("media"), N = +q.get("n"), START_AT = +q.get("start_at");
 const ABANDON_MULTIPLIER = 1.8, SAFETY = 0.9, MIN_ELAPSED_S = 1.0;
 const v = document.getElementById("v");
 const now = () => performance.now() / 1000;
@@ -120,7 +120,12 @@ async function main() {
     const buffer = bufferS(), dStart = now();
     const d = await post("/decide", {sid: SID, k, buffer_s: buffer, playing, last});
     const decideS = now() - dStart;
-    if (t0 === null) t0 = now();
+    if (t0 === null) {                                         // the first media request starts trace second 0
+      const wait = START_AT / 1000 - Date.now() / 1000;
+      if (wait < 0) throw new Error(`late start: ${(-wait).toFixed(2)} s after the trace began`);
+      await sleep(wait);
+      t0 = now();
+    }
     let r = d.rung, x = await request(r, k, r > 0), abandoned = null;
     const first = x.sent;
     if (x.abandon) {
