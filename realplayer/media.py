@@ -5,9 +5,8 @@
 
 For every ladder rung r (abr.config ladder: 0.2..16 Mb/s) and segment k (60 segments of 4.004 s), it writes a
 fragmented-MP4 media segment whose size in bytes is exactly the simulator's ladder.real_sizes[r][k] (kbit x 125):
-- a 240 s synthetic clip (ffmpeg testsrc2 at 29.97 fps, keyframe every 120 frames = every segment, at the rung's
-  resolution in RESOLUTION) is encoded once per rung with libvpx-vp9 at constant bitrate, 60% of the rung's mean,
-  into one fragmented MP4 with
+- a 240 s synthetic clip (ffmpeg testsrc2, 320x180 at 29.97 fps, keyframe every 120 frames = every segment) is
+  encoded once per rung with libvpx-vp9 at constant bitrate, 60% of the rung's mean but at most 500 kbit/s, into one fragmented MP4 with
   one fragment per keyframe; the file is split into the init segment (ftyp + moov) and one media segment per
   fragment (moof + mdat), so every segment comes in under its target size. VP9, not H.264: the open-source
   Chromium of the harness has no H.264 decoder;
@@ -15,7 +14,11 @@ fragmented-MP4 media segment whose size in bytes is exactly the simulator's ladd
   Media Source Extensions skip.
 
 So the controllers see the same sizes in the real player as in simulation, and the browser decodes and plays real
-video. It writes <out>/r{rung}/init.mp4, <out>/r{rung}/seg{k}.m4s and <out>/manifest.json (sizes in bytes,
+video. Every rung has the same small resolution and an encoder bitrate of at most 500 kbit/s on purpose: the harness
+decodes VP9 in software on 4 shared vCPUs, where one 1080p session took 55% of the machine and its decoding
+starved the network timing (stalls, downloads 22% slower than the link). Viewers decode in hardware, so that load
+is a testbed artefact, and one that would penalise whichever controller picks high rungs. Bytes on the wire are
+unchanged by this choice; only the decode work is. It writes <out>/r{rung}/init.mp4, <out>/r{rung}/seg{k}.m4s and <out>/manifest.json (sizes in bytes,
 codec string, segment duration). Run it once; the output is deterministic up to the ffmpeg version, which is
 recorded.
 """
@@ -35,9 +38,9 @@ sys.path.insert(0, str(ROOT / "abr_v2" / "src"))
 
 FPS = "30000/1001"
 GOP = 120                       # 120 frames at 29.97 fps = 4.004 s = one segment
-RESOLUTION = {200: "320x180", 400: "480x270", 800: "640x360", 1500: "854x480", 3000: "1280x720", 6000: "1280x720",
-              10000: "1920x1080", 16000: "1920x1080"}
-TARGET = 0.60                   # encoder bitrate / rung bitrate; the rest of every segment is padding
+SIZE = "320x180"                # every rung: decode cost small and equal across rungs (see the module docstring)
+TARGET = 0.60                   # encoder bitrate / rung bitrate, at most ENCODE_CAP_KBPS; the rest is padding
+ENCODE_CAP_KBPS = 500
 CODEC = "vp09.00.31.08"         # VP9 profile 0, level 3.1, 8 bit
 
 
@@ -64,10 +67,10 @@ def boxes(data: bytes) -> list[tuple[bytes, bytes]]:
 
 def encode_rung(kbps: int, duration_s: float, workdir: Path) -> tuple[bytes, list[bytes]]:
     """Encode the clip at TARGET x ``kbps``; return (init segment, [media segment per fragment])."""
-    target = int(TARGET * kbps)
+    target = int(min(TARGET * kbps, ENCODE_CAP_KBPS))
     out = workdir / "rung.mp4"
     subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
-                    f"testsrc2=size={RESOLUTION[kbps]}:rate={FPS}:duration={duration_s}", "-an", "-c:v", "libvpx-vp9",
+                    f"testsrc2=size={SIZE}:rate={FPS}:duration={duration_s}", "-an", "-c:v", "libvpx-vp9",
                     "-deadline", "realtime", "-cpu-used", "8", "-row-mt", "1", "-pix_fmt", "yuv420p",
                     "-b:v", f"{target}k", "-minrate", f"{target}k", "-maxrate", f"{target}k", "-g", str(GOP),
                     "-keyint_min", str(GOP), "-movflags", "frag_keyframe+empty_moov+default_base_moof",
@@ -102,7 +105,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         dur = n_seg * lad.segment_duration_s
         manifest = {"codec": CODEC, "segment_duration_s": lad.segment_duration_s, "n_segments": n_seg,
-                    "bitrates_kbps": list(lad.bitrates_kbps), "resolutions": [RESOLUTION[b] for b in lad.bitrates_kbps],
+                    "bitrates_kbps": list(lad.bitrates_kbps), "resolution": SIZE, "encode_kbps": [int(min(TARGET * b, ENCODE_CAP_KBPS)) for b in lad.bitrates_kbps],
                     "sizes_bytes": sizes,
                     "ffmpeg": subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0],
                     "padding_bytes": []}
