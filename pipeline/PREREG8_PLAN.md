@@ -1,0 +1,37 @@
+# PREREG8 plan: audit, dev-only development to full dominance, then a 5-seed confirmation and sealed test
+
+Written 2026-10-20 before any PREREG8 window was read. It executes `CLOUD_AUDIT_WIN_PROMPT.md` (parts A, B, C).
+
+## Weeks (chosen by file size only, every day non-empty; no study has read them)
+
+| split | days | windows | use |
+|---|---|---|---|
+| train6 | 2022-01-01..14 | positions 0..7999, 10000..29999 | training (all learned models) |
+| trainsel | 2022-01-01..14 | positions 8000..9999 | development selection |
+| dev6 | 2022-02-15..21 | first 1500 | Part B development (already read in PREREG6 development) |
+| devcheck | 2022-07-01..07 | first 1500 | Part B: a candidate must also improve here |
+| confirm8 | 2023-10-01..07 | first 1500 | Part C: one look, sealed (gate8.py only) |
+| test8 | 2024-01-01..07 | first 3000 | Part C: one run, sealed (gate8.py only), after a confirm8 pass |
+
+Spent and never reused: 2022-03, 2022-04, 2022-06, 2022-09, 2022-11, 2023-01, 2023-03, 2023-08. Reserved for a real-player
+RP2: 2023-09.
+
+## Part B target (dev data only)
+
+For the ML's 5-seed mean and for each of its 5 seeds alone, against every comparator (each comparator with 5 seeds is
+paired seed for seed and by its 5-seed mean):
+- superior on linear QoE and on the five stall metrics (rebuffer time, rebuffer ratio, stall count, stalled share,
+  longest stall);
+- non-inferior on startup (margin max(10%, 0.25 s)) and bitrate (2% of the comparator's mean);
+- one-sided recording-clustered paired bootstrap, 10,000 resamples, alpha 0.05, on the 1500 dev6 windows; a candidate
+  counts only if it also improves on devcheck (`ml8.py target`).
+
+Comparators (audit-corrected, retrained under rule A1, 5 seeds each where learned, tuned on dev6 with an equal
+budget): TTP-MPC (Fugu approximation, PREREG4 data size), TTP-MPC6 (the same with the ML's 28000 training
+windows), MPC, RobustMPC, BOLA, Pensieve-Puffer.
+
+## Rules
+
+- Never read confirm8 or test8 before Part C, never rerun a sealed look, never change a claim after a result.
+- Every iteration is logged in LEDGER.jsonl with its dev numbers and kept or reverted, and committed.
+- Part B stops at the target or after 20 iterations without a new best; then Part C does not run.
