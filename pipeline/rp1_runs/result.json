@@ -1,0 +1,814 @@
+{
+ "kind": "rp1",
+ "candidate": "h1",
+ "n_windows": 600,
+ "claim": {
+  "spec": {
+   "ttp_mpc": {
+    "qoe_lin": [
+     "NI",
+     0.02,
+     0.0
+    ],
+    "stall_count": "sup",
+    "stalled": "sup",
+    "rebuffer_s": [
+     "NI",
+     0.1,
+     0.05
+    ],
+    "rebuffer_ratio": [
+     "NI",
+     0.1,
+     0.0
+    ],
+    "longest_stall_s": [
+     "NI",
+     0.1,
+     0.05
+    ],
+    "startup_s": [
+     "NI",
+     0.1,
+     0.25
+    ]
+   }
+  },
+  "bootstrap_seed": 9700,
+  "n_windows": 600,
+  "n_recordings": 548,
+  "units": {
+   "mean": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "test": "NI",
+       "mean_diff_good": 0.0671737142857106,
+       "boundary": -0.2602246949659864,
+       "ci95": [
+        0.031830489239588686,
+        0.10413984441366085
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "test": "sup",
+       "mean_diff_good": 0.021666666666666667,
+       "boundary": 0.0,
+       "ci95": [
+        0.0,
+        0.04391891891891892
+       ],
+       "p": 0.027497250274972504,
+       "pass": true
+      },
+      "stalled": {
+       "test": "sup",
+       "mean_diff_good": 0.016666666666666666,
+       "boundary": 0.0,
+       "ci95": [
+        0.001641968828232254,
+        0.03262642740619902
+       ],
+       "p": 0.023497650234976502,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "test": "NI",
+       "mean_diff_good": -0.004366500000005331,
+       "boundary": -0.05,
+       "ci95": [
+        -0.04006977561432434,
+        0.027553405524124833
+       ],
+       "p": 0.007399260073992601,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "test": "NI",
+       "mean_diff_good": -2.0033096461786817e-05,
+       "boundary": -4.44699372583494e-05,
+       "ci95": [
+        -0.00020357870488618707,
+        0.00014262661535512365
+       ],
+       "p": 0.36676332366763326,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "test": "NI",
+       "mean_diff_good": -0.0022729999999965677,
+       "boundary": -0.05,
+       "ci95": [
+        -0.03286813056682029,
+        0.02493661760229628
+       ],
+       "p": 0.0014998500149985001,
+       "pass": true
+      },
+      "startup_s": {
+       "test": "NI",
+       "mean_diff_good": -0.007934833333339402,
+       "boundary": -0.25,
+       "ci95": [
+        -0.018974090484875396,
+        0.0027374717845705192
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "PASS": false
+   },
+   "ml_s0": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "test": "NI",
+       "mean_diff_good": 0.0671737142857106,
+       "boundary": -0.2602246949659864,
+       "ci95": [
+        0.032039020120652364,
+        0.10410311619635919
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "test": "sup",
+       "mean_diff_good": 0.021666666666666667,
+       "boundary": 0.0,
+       "ci95": [
+        0.0,
+        0.04399454294018763
+       ],
+       "p": 0.0263973602639736,
+       "pass": true
+      },
+      "stalled": {
+       "test": "sup",
+       "mean_diff_good": 0.016666666666666666,
+       "boundary": 0.0,
+       "ci95": [
+        0.001644736842105263,
+        0.033003300330033
+       ],
+       "p": 0.0235976402359764,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "test": "NI",
+       "mean_diff_good": -0.004366500000005331,
+       "boundary": -0.05,
+       "ci95": [
+        -0.04055782029951123,
+        0.02744441974484257
+       ],
+       "p": 0.007799220077992201,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "test": "NI",
+       "mean_diff_good": -2.0033096461786817e-05,
+       "boundary": -4.44699372583494e-05,
+       "ci95": [
+        -0.0002022601697802487,
+        0.00014299692485839828
+       ],
+       "p": 0.37006299370062995,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "test": "NI",
+       "mean_diff_good": -0.0022729999999965677,
+       "boundary": -0.05,
+       "ci95": [
+        -0.03301735460297397,
+        0.024807058237266914
+       ],
+       "p": 0.0016998300169983002,
+       "pass": true
+      },
+      "startup_s": {
+       "test": "NI",
+       "mean_diff_good": -0.007934833333339402,
+       "boundary": -0.25,
+       "ci95": [
+        -0.01906244625854721,
+        0.0030063852953727565
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "PASS": false
+   }
+  },
+  "PASS": false,
+  "PASS_mean_only": false,
+  "secondary": {
+   "spec": {
+    "ttp_mpc": {
+     "qoe_lin": "sup",
+     "rebuffer_s": "sup",
+     "rebuffer_ratio": "sup",
+     "stall_count": "sup",
+     "longest_stall_s": "sup",
+     "stalled": "sup",
+     "startup_s": [
+      "NI",
+      0.1,
+      0.25
+     ]
+    }
+   },
+   "bootstrap_seed": 59700,
+   "n_windows": 600,
+   "n_recordings": 548,
+   "units": {
+    "mean": {
+     "ttp_mpc": {
+      "tests": {
+       "qoe_lin": {
+        "test": "sup",
+        "mean_diff_good": 0.0671737142857106,
+        "boundary": 0.0,
+        "ci95": [
+         0.03220811132209841,
+         0.10464764981993432
+        ],
+        "p": 0.00029997000299970003,
+        "pass": true
+       },
+       "rebuffer_s": {
+        "test": "sup",
+        "mean_diff_good": -0.004366500000005331,
+        "boundary": 0.0,
+        "ci95": [
+         -0.04036093057457633,
+         0.027023755335302314
+        ],
+        "p": 0.5906409359064093,
+        "pass": false
+       },
+       "rebuffer_ratio": {
+        "test": "sup",
+        "mean_diff_good": -2.0033096461786817e-05,
+        "boundary": 0.0,
+        "ci95": [
+         -0.0002016345970551209,
+         0.00014153915147097385
+        ],
+        "p": 0.5729427057294271,
+        "pass": false
+       },
+       "stall_count": {
+        "test": "sup",
+        "mean_diff_good": 0.021666666666666667,
+        "boundary": 0.0,
+        "ci95": [
+         0.0,
+         0.04384485666104553
+        ],
+        "p": 0.028497150284971504,
+        "pass": true
+       },
+       "longest_stall_s": {
+        "test": "sup",
+        "mean_diff_good": -0.0022729999999965677,
+        "boundary": 0.0,
+        "ci95": [
+         -0.0333512500801164,
+         0.02481783861994824
+        ],
+        "p": 0.5383461653834617,
+        "pass": false
+       },
+       "stalled": {
+        "test": "sup",
+        "mean_diff_good": 0.016666666666666666,
+        "boundary": 0.0,
+        "ci95": [
+         0.0016501650165016502,
+         0.033003300330033
+        ],
+        "p": 0.021397860213978603,
+        "pass": true
+       },
+       "startup_s": {
+        "test": "NI",
+        "mean_diff_good": -0.007934833333339402,
+        "boundary": -0.25,
+        "ci95": [
+         -0.019045881540095247,
+         0.002903035835535507
+        ],
+        "p": 9.999000099990002e-05,
+        "pass": true
+       }
+      },
+      "pass": false
+     },
+     "PASS": false
+    },
+    "ml_s0": {
+     "ttp_mpc": {
+      "tests": {
+       "qoe_lin": {
+        "test": "sup",
+        "mean_diff_good": 0.0671737142857106,
+        "boundary": 0.0,
+        "ci95": [
+         0.03202722307977583,
+         0.10445202016076838
+        ],
+        "p": 0.00029997000299970003,
+        "pass": true
+       },
+       "rebuffer_s": {
+        "test": "sup",
+        "mean_diff_good": -0.004366500000005331,
+        "boundary": 0.0,
+        "ci95": [
+         -0.04089507409007267,
+         0.02698960300189037
+        ],
+        "p": 0.5878412158784122,
+        "pass": false
+       },
+       "rebuffer_ratio": {
+        "test": "sup",
+        "mean_diff_good": -2.0033096461786817e-05,
+        "boundary": 0.0,
+        "ci95": [
+         -0.0002013517450019756,
+         0.00013857798646618307
+        ],
+        "p": 0.5726427357264273,
+        "pass": false
+       },
+       "stall_count": {
+        "test": "sup",
+        "mean_diff_good": 0.021666666666666667,
+        "boundary": 0.0,
+        "ci95": [
+         0.0,
+         0.04384485666104553
+        ],
+        "p": 0.0268973102689731,
+        "pass": true
+       },
+       "longest_stall_s": {
+        "test": "sup",
+        "mean_diff_good": -0.0022729999999965677,
+        "boundary": 0.0,
+        "ci95": [
+         -0.03361279915973519,
+         0.025272844418566972
+        ],
+        "p": 0.5468453154684532,
+        "pass": false
+       },
+       "stalled": {
+        "test": "sup",
+        "mean_diff_good": 0.016666666666666666,
+        "boundary": 0.0,
+        "ci95": [
+         0.0,
+         0.033113955608272086
+        ],
+        "p": 0.025597440255974404,
+        "pass": true
+       },
+       "startup_s": {
+        "test": "NI",
+        "mean_diff_good": -0.007934833333339402,
+        "boundary": -0.25,
+        "ci95": [
+         -0.018840027761761604,
+         0.0031444778055200384
+        ],
+        "p": 9.999000099990002e-05,
+        "pass": true
+       }
+      },
+      "pass": false
+     },
+     "PASS": false
+    }
+   },
+   "PASS": false,
+   "PASS_mean_only": false
+  }
+ },
+ "confirm_PASS": false,
+ "same_windows_simulated": {
+  "spec": {
+   "ttp_mpc": {
+    "qoe_lin": [
+     "NI",
+     0.02,
+     0.0
+    ],
+    "stall_count": "sup",
+    "stalled": "sup",
+    "rebuffer_s": [
+     "NI",
+     0.1,
+     0.05
+    ],
+    "rebuffer_ratio": [
+     "NI",
+     0.1,
+     0.0
+    ],
+    "longest_stall_s": [
+     "NI",
+     0.1,
+     0.05
+    ],
+    "startup_s": [
+     "NI",
+     0.1,
+     0.25
+    ]
+   }
+  },
+  "bootstrap_seed": 9700,
+  "n_windows": 600,
+  "n_recordings": 548,
+  "units": {
+   "mean": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "test": "NI",
+       "mean_diff_good": 0.016910416980568204,
+       "boundary": -0.26768153328538924,
+       "ci95": [
+        -0.0014261087871044046,
+        0.034906750079289506
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "test": "sup",
+       "mean_diff_good": 0.04666666666666667,
+       "boundary": 0.0,
+       "ci95": [
+        0.020134228187919462,
+        0.07679786824194165
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "test": "sup",
+       "mean_diff_good": 0.023333333333333334,
+       "boundary": 0.0,
+       "ci95": [
+        0.006711409395973154,
+        0.040268456375838924
+       ],
+       "p": 0.0024997500249975004,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "test": "NI",
+       "mean_diff_good": 0.03374648533632348,
+       "boundary": -0.05,
+       "ci95": [
+        0.009664267512261567,
+        0.06458473771423474
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "test": "NI",
+       "mean_diff_good": 0.0001695847942124136,
+       "boundary": -3.20293779987154e-05,
+       "ci95": [
+        4.5953773280375895e-05,
+        0.00032121692686145535
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "test": "NI",
+       "mean_diff_good": 0.027282017893478384,
+       "boundary": -0.05,
+       "ci95": [
+        0.005486286666990568,
+        0.05566734714300866
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "test": "NI",
+       "mean_diff_good": 0.0,
+       "boundary": -0.25,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "PASS": true
+   },
+   "ml_s0": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "test": "NI",
+       "mean_diff_good": 0.016910416980568204,
+       "boundary": -0.26768153328538924,
+       "ci95": [
+        -0.001441691622214831,
+        0.03556500320655306
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "test": "sup",
+       "mean_diff_good": 0.04666666666666667,
+       "boundary": 0.0,
+       "ci95": [
+        0.019966722129783693,
+        0.07550335570469799
+       ],
+       "p": 0.00039996000399960006,
+       "pass": true
+      },
+      "stalled": {
+       "test": "sup",
+       "mean_diff_good": 0.023333333333333334,
+       "boundary": 0.0,
+       "ci95": [
+        0.006779661016949152,
+        0.040068452995795645
+       ],
+       "p": 0.0035996400359964,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "test": "NI",
+       "mean_diff_good": 0.03374648533632348,
+       "boundary": -0.05,
+       "ci95": [
+        0.00914498477498542,
+        0.06421882804298301
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "test": "NI",
+       "mean_diff_good": 0.0001695847942124136,
+       "boundary": -3.20293779987154e-05,
+       "ci95": [
+        4.716699456722481e-05,
+        0.0003215706553600081
+       ],
+       "p": 0.00029997000299970003,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "test": "NI",
+       "mean_diff_good": 0.027282017893478384,
+       "boundary": -0.05,
+       "ci95": [
+        0.005507978884145066,
+        0.054746194167532826
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "test": "NI",
+       "mean_diff_good": 0.0,
+       "boundary": -0.25,
+       "ci95": [
+        0.0,
+        0.0
+       ],
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "PASS": true
+   }
+  },
+  "PASS": true,
+  "PASS_mean_only": true,
+  "secondary": {
+   "spec": {
+    "ttp_mpc": {
+     "qoe_lin": "sup",
+     "rebuffer_s": "sup",
+     "rebuffer_ratio": "sup",
+     "stall_count": "sup",
+     "longest_stall_s": "sup",
+     "stalled": "sup",
+     "startup_s": [
+      "NI",
+      0.1,
+      0.25
+     ]
+    }
+   },
+   "bootstrap_seed": 59700,
+   "n_windows": 600,
+   "n_recordings": 548,
+   "units": {
+    "mean": {
+     "ttp_mpc": {
+      "tests": {
+       "qoe_lin": {
+        "test": "sup",
+        "mean_diff_good": 0.016910416980568204,
+        "boundary": 0.0,
+        "ci95": [
+         -0.0014682696245654281,
+         0.035303126347606704
+        ],
+        "p": 0.035596440355964404,
+        "pass": true
+       },
+       "rebuffer_s": {
+        "test": "sup",
+        "mean_diff_good": 0.03374648533632348,
+        "boundary": 0.0,
+        "ci95": [
+         0.009689181045273684,
+         0.06409521608632486
+        ],
+        "p": 0.0015998400159984002,
+        "pass": true
+       },
+       "rebuffer_ratio": {
+        "test": "sup",
+        "mean_diff_good": 0.0001695847942124136,
+        "boundary": 0.0,
+        "ci95": [
+         5.0965253274057594e-05,
+         0.00032048793225267463
+        ],
+        "p": 0.0015998400159984002,
+        "pass": true
+       },
+       "stall_count": {
+        "test": "sup",
+        "mean_diff_good": 0.04666666666666667,
+        "boundary": 0.0,
+        "ci95": [
+         0.019966722129783693,
+         0.07614213197969544
+        ],
+        "p": 0.00019998000199980003,
+        "pass": true
+       },
+       "longest_stall_s": {
+        "test": "sup",
+        "mean_diff_good": 0.027282017893478384,
+        "boundary": 0.0,
+        "ci95": [
+         0.005285754959075711,
+         0.055128914846499816
+        ],
+        "p": 0.0044995500449955,
+        "pass": true
+       },
+       "stalled": {
+        "test": "sup",
+        "mean_diff_good": 0.023333333333333334,
+        "boundary": 0.0,
+        "ci95": [
+         0.0067226890756302525,
+         0.04033783210253796
+        ],
+        "p": 0.0034996500349965005,
+        "pass": true
+       },
+       "startup_s": {
+        "test": "NI",
+        "mean_diff_good": 0.0,
+        "boundary": -0.25,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "p": 9.999000099990002e-05,
+        "pass": true
+       }
+      },
+      "pass": true
+     },
+     "PASS": true
+    },
+    "ml_s0": {
+     "ttp_mpc": {
+      "tests": {
+       "qoe_lin": {
+        "test": "sup",
+        "mean_diff_good": 0.016910416980568204,
+        "boundary": 0.0,
+        "ci95": [
+         -0.0014303528679361045,
+         0.03499516677588166
+        ],
+        "p": 0.03469653034696531,
+        "pass": true
+       },
+       "rebuffer_s": {
+        "test": "sup",
+        "mean_diff_good": 0.03374648533632348,
+        "boundary": 0.0,
+        "ci95": [
+         0.00953439639691595,
+         0.06422839513161295
+        ],
+        "p": 0.0013998600139986002,
+        "pass": true
+       },
+       "rebuffer_ratio": {
+        "test": "sup",
+        "mean_diff_good": 0.0001695847942124136,
+        "boundary": 0.0,
+        "ci95": [
+         4.9091754484536955e-05,
+         0.0003228611915036237
+        ],
+        "p": 0.0013998600139986002,
+        "pass": true
+       },
+       "stall_count": {
+        "test": "sup",
+        "mean_diff_good": 0.04666666666666667,
+        "boundary": 0.0,
+        "ci95": [
+         0.019834710743801654,
+         0.07705515834204575
+        ],
+        "p": 9.999000099990002e-05,
+        "pass": true
+       },
+       "longest_stall_s": {
+        "test": "sup",
+        "mean_diff_good": 0.027282017893478384,
+        "boundary": 0.0,
+        "ci95": [
+         0.0055357493861090835,
+         0.05632285484817437
+        ],
+        "p": 0.0034996500349965005,
+        "pass": true
+       },
+       "stalled": {
+        "test": "sup",
+        "mean_diff_good": 0.023333333333333334,
+        "boundary": 0.0,
+        "ci95": [
+         0.00667779632721202,
+         0.040336134453781515
+        ],
+        "p": 0.0026997300269973002,
+        "pass": true
+       },
+       "startup_s": {
+        "test": "NI",
+        "mean_diff_good": 0.0,
+        "boundary": -0.25,
+        "ci95": [
+         0.0,
+         0.0
+        ],
+        "p": 9.999000099990002e-05,
+        "pass": true
+       }
+      },
+      "pass": true
+     },
+     "PASS": true
+    }
+   },
+   "PASS": true,
+   "PASS_mean_only": true
+  }
+ }
+}
