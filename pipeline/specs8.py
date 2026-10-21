@@ -4,7 +4,8 @@
     python pipeline/specs8.py comparators                    # -> p8_specs/comparators8_final.json
     python pipeline/specs8.py ml <name> <ml spec json>       # -> p8_specs/ml_<name>.json (ml_s0..ml_s4)
 
-The comparators: TTP-MPC (fugu-recipe predictor seeds 0..4), TTP-MPC6 (parity-recipe seeds 0..4), MPC, RobustMPC,
+The comparators: TTP-MPC (fugu-recipe predictor sets 0..4), TTP-MPC6 (parity-recipe sets 0..4), each in the label
+variant chosen by tuning (A1 or no-A1, Amendment 1), MPC, RobustMPC,
 BOLA at the settings frozen by ``tune8.py freeze`` (p8_runs/comparators8.json), and Pensieve-Puffer seeds 0..4.
 An ML spec is a roster8 spec whose "seeds" list gives each seed's {"net_path", "ttp_net"}; the rest are settings.
 """
@@ -16,16 +17,15 @@ from pathlib import Path
 
 PIPE = Path(__file__).resolve().parent
 SPECS = PIPE / "p8_specs"
-NETS = {"ttp_mpc": "pipeline/p8_models/ttp8_fugu_s{k}.npz", "ttp_mpc6": "pipeline/p8_models/ttp8_parity_s{k}.npz"}
 
 
 def comparators() -> dict[str, dict]:
     chosen = json.loads((PIPE / "p8_runs" / "comparators8.json").read_text())["chosen"]
     out: dict[str, dict] = {}
     for name, c in chosen.items():
-        if name in NETS:
+        if "net" in c["spec"]:                       # tuned with seed 0's predictor: seed k uses set k of the same recipe
             for k in range(5):
-                out[f"{name}_s{k}"] = {**c["spec"], "net": NETS[name].format(k=k)}
+                out[f"{name}_s{k}"] = {**c["spec"], "net": c["spec"]["net"].replace("_s0.npz", f"_s{k}.npz")}
         else:
             out[name] = c["spec"]
     for k in range(5):
