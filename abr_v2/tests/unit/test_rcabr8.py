@@ -1,0 +1,60 @@
+"""RC-ABR 8 (PREREG8 Part B): without its new settings it plans exactly as RC-ABR 6; the open bin's price moves."""
+from __future__ import annotations
+
+import numpy as np
+
+from abr.config import Config
+from abr.policy.base import State
+from abr.policy.rcabr6 import TAUS6, RCABR6, RCABR6Config
+from abr.policy.rcabr8 import RCABR8
+from abr.policy.ttp_mpc import N_BINS, N_FEAT, TTPNet
+
+LAD = Config().ladder
+NR = LAD.n_rungs
+GRID = np.asarray([1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 48], dtype=np.float64)
+
+
+def _nets(last_bin_logit: float) -> list[TTPNet]:
+    """Predictors that put most mass on the open last bin for every input."""
+    w = [np.zeros((N_FEAT, 4), np.float32), np.zeros((4, N_BINS), np.float32)]
+    b = [np.zeros(4, np.float32), np.zeros(N_BINS, np.float32)]
+    b[1][-1] = last_bin_logit
+    return [TTPNet(np.zeros(N_FEAT, np.float32), np.ones(N_FEAT, np.float32), w, b) for _ in range(3)]
+
+
+def _fc(feats: np.ndarray) -> np.ndarray:
+    return np.tile(np.log(np.linspace(0.5, 1.5, len(TAUS6)))[:, None], (1, len(GRID)))
+
+
+def _state(buffer_s: float) -> State:
+    ahead = tuple(tuple(r * LAD.segment_duration_s for r in LAD.bitrates_kbps) for _ in range(8))
+    return State(buffer_s=buffer_s, last_rung=4, throughput_kbps=8000.0, throughput_history_kbps=(8000.0,) * 5,
+                 rtt_ms=40.0, lcb_kbps=0.0, playing=True, size_history_kbit=(24000.0,) * 5,
+                 download_history_s=(3.0,) * 5, sizes_ahead_kbit=ahead)
+
+
+def _q(pol: RCABR6, st: State) -> np.ndarray:
+    pol.reset()
+    pol.decide(st)
+    rates = np.exp(np.sort(_fc(np.zeros(1)), axis=0)) * 8000.0
+    return pol._dp_mix(rates, st, np.asarray(st.sizes_ahead_kbit), [40.0] * 5)
+
+
+CFG = RCABR6Config(horizon=3, planner="dp", ttp_mix=0.5)
+
+
+def test_without_tail_rcabr8_plans_as_rcabr6() -> None:
+    st = _state(9.0)
+    nets = _nets(3.0)
+    a = _q(RCABR6(_fc, LAD, CFG, grid=GRID, ttp_nets=nets), st)
+    b = _q(RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets), st)
+    assert np.allclose(a, b)
+
+
+def test_tail_prices_the_open_bin_at_its_mean() -> None:
+    """With most predicted mass on the >= 10 s bin, a 20 s tail costs more than the 11 s default, in every rung."""
+    st = _state(9.0)
+    nets = _nets(6.0)
+    a = _q(RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets), st)
+    b = _q(RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets, tail_s=20.0), st)
+    assert np.all(b < a - 1.0)
