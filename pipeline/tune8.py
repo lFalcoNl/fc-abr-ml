@@ -51,9 +51,28 @@ def grid() -> dict[str, dict]:
     return specs
 
 
+# grid points scored in separate run files as variants were added (each under 100 MB for the repository)
+EXTRA = ("tune8n", "tune8p", "tune8q", "tune8r", "tune8s", "tune8t")
+
+
+def rows_scored(specs: dict[str, dict]) -> list[dict]:
+    """Every grid point's dev6 rows: the extra run files merged with the main one, the rest played (resumable)."""
+    done: dict[int, dict] = {}
+    for run in EXTRA:
+        path = ml8.RUNS / run / "dev6_0_1500.jsonl"
+        if path.exists():
+            for e in (json.loads(x) for x in path.read_text().splitlines() if x.strip()):
+                done.setdefault(e["i"], {"name": e["row"]["name"], "m": {}})["m"].update(e["row"]["m"])
+    rest = {k: v for k, v in specs.items() if any(k not in done.get(i, {"m": {}})["m"] for i in range(1500))}
+    main_rows = ml8.play("dev6", list(range(1500)), rest, ml8.RUNS / "tune8" / "dev6_0_1500.jsonl") if rest else []
+    for i, r in enumerate(main_rows):
+        done.setdefault(i, {"name": r["name"], "m": {}})["m"].update({k: r["m"][k] for k in rest})
+    return [done[i] for i in range(1500)]
+
+
 def main() -> None:
     specs = grid()
-    rows = ml8.play("dev6", list(range(1500)), specs, ml8.RUNS / "tune8" / "dev6_0_1500.jsonl")
+    rows = rows_scored(specs)
     if sys.argv[1:] == ["freeze"]:
         pooled = {k: float(np.mean([r["m"][k]["qoe_lin"] for r in rows])) for k in specs}
         chosen = {}
