@@ -35,3 +35,12 @@ windows), MPC, RobustMPC, BOLA, Pensieve-Puffer.
 - Never read confirm8 or test8 before Part C, never rerun a sealed look, never change a claim after a result.
 - Every iteration is logged in LEDGER.jsonl with its dev numbers and kept or reverted, and committed.
 - Part B stops at the target or after 20 iterations without a new best; then Part C does not run.
+
+## Amendment 1 (2026-10-21, before any ML-vs-final-comparator result): comparator strength
+
+Tuning showed TTP-MPC with its A1-retrained predictor (fugu recipe, seed 0) at a lower best dev QoE (12.207, h8 mu32)
+than the audit-fixed planner with PREREG4's predictor (12.288 at h5 mu16, a different TRAIN set). To make sure the
+retraining does not weaken a comparator, the TTP predictors are also trained without rule A1 in the rollouts (recipes
+fugu_noa1 and parity_noa1, otherwise identical, 5 sets each) and tuned on the same grid; TTP-MPC and TTP-MPC6 each
+use the variant (A1 or no-A1 labels) and setting with the higher pooled dev6 QoE. This can only make the Part B
+target harder for the ML.

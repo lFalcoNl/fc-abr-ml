@@ -15,7 +15,11 @@ Changed (audit 2026-10-20):
 Recipes (train6 positions; TRAIN-select 8000..9999 is never used):
 - "fugu": PREREG4's data size, positions 0..1699 train and 1700..1999 validate (TTP-MPC);
 - "parity": the ML forecaster's 28000 bank positions 0..7999 and 10000..29999, last 10% validate (TTP-MPC6 and,
-  with their own sets, the ML's hybrid predictor).
+  with their own sets, the ML's hybrid predictor);
+- "fugu_noa1", "parity_noa1": the same without rule A1 in the rollouts (PREREG4-7's labels), to check that the
+  A1 labels do not weaken the comparators: each comparator uses the variant with the higher tuned dev QoE.
+The "train_n"/"val_n" of files written before 2026-10-21 03:30 UTC are sums of example indices (a reporting bug),
+not counts; the networks are unaffected.
 Writes pipeline/p8_models/ttp8_<recipe>_s<k>.npz and ttp8_<recipe>.json. The examples are generated once per recipe
 and cached (ttp8_<recipe>_examples.npz).
 """
@@ -42,7 +46,10 @@ sys.path.insert(0, str(REPO / "analysis_nistall"))
 OUT = PIPE / "p8_models"
 TAIL_FROM_S = 10.0                       # the open last bin starts at (N_BINS - 1) x BIN_S
 RECIPES = {"fugu": ([(0, 1700)], [(1700, 2000)]),
-           "parity": ([(0, 8000), (10000, 27200)], [(27200, 30000)])}
+           "parity": ([(0, 8000), (10000, 27200)], [(27200, 30000)]),
+           "fugu_noa1": ([(0, 1700)], [(1700, 2000)]),
+           "parity_noa1": ([(0, 8000), (10000, 27200)], [(27200, 30000)])}
+NO_A1 = ("fugu_noa1", "parity_noa1")     # rollouts without rule A1, as PREREG4-7 trained (comparator-strength check)
 
 
 class Recorder:
@@ -67,7 +74,7 @@ class Recorder:
         return r
 
 
-def _gen(pos: list[int]) -> dict[str, np.ndarray]:
+def _gen(job: tuple[list[int], bool]) -> dict[str, np.ndarray]:
     import torch
     torch.set_num_threads(1)
     import puffer6
@@ -77,7 +84,8 @@ def _gen(pos: list[int]) -> dict[str, np.ndarray]:
     from abr.policy.ttp_mpc import H_MAX, bin_of, with_size
     from common import mpc_policy
     from p4 import sim_config
-    lad, sc = Config().ladder, sim_config(True)                                  # physics v4 with rule A1
+    pos, a1 = job
+    lad, sc = Config().ladder, sim_config(a1)                                    # physics v4, with rule A1 unless noa1
     xs, ys, ts, steps = [], [], [], []
     for p, w in zip(pos, puffer6.load("train6", pos), strict=True):
         for b, inner in enumerate((mpc_policy(lad, 5), BBA0Policy(lad), None)):
@@ -108,7 +116,7 @@ def examples(recipe: str, part: int, workers: int) -> dict[str, np.ndarray]:
             raise SystemExit("TRAIN-select positions 8000..9999 may not be trained on")
         parts = [pos[i::workers * 8] for i in range(workers * 8)]
         with ProcessPoolExecutor(workers) as ex:
-            res = list(ex.map(_gen, parts))
+            res = list(ex.map(_gen, [(q, recipe not in NO_A1) for q in parts]))
         d.mkdir(parents=True, exist_ok=True)
         for k in ("x", "y", "t", "step"):
             np.save(d / f"{k}.npy", np.concatenate([r[k] for r in res]))
@@ -133,7 +141,7 @@ def _train_set(job: tuple[str, int, dict[str, Any]]) -> dict[str, Any]:
                                  np.asarray(va["y"][b]), norm["mu"], norm["sd"], 100 * k + i, lambda s: None)
         for layer in range(3):
             save[f"w{i - 1}_{layer}"], save[f"b{i - 1}_{layer}"] = w[layer], bias[layer]
-        meta[f"step{i}"] = {"val_ce": round(ce, 4), "train_n": int(a.sum()), "val_n": int(b.sum())}
+        meta[f"step{i}"] = {"val_ce": round(ce, 4), "train_n": len(a), "val_n": len(b)}
     out = OUT / f"ttp8_{recipe}_s{k}.npz"
     np.savez(out, **save)
     return {"set": k, "file": str(out.relative_to(REPO)), "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), **meta}
@@ -166,7 +174,8 @@ def main() -> None:
     meta_path = OUT / f"ttp8_{a.recipe}.json"
     old = json.loads(meta_path.read_text())["sets"] if meta_path.exists() else []
     keep = [s for s in old if s["set"] not in sets]
-    meta_path.write_text(json.dumps({"recipe": a.recipe, "positions": RECIPES[a.recipe], "physics": "v4 + A1",
+    meta_path.write_text(json.dumps({"recipe": a.recipe, "positions": RECIPES[a.recipe],
+                                     "physics": "v4" if a.recipe in NO_A1 else "v4 + A1",
                                      "tail_s": float(norm["tail_s"]), "tail_share": float(len(tail) / len(t)),
                                      "sets": sorted(keep + res, key=lambda s: s["set"])}, indent=1))
     print(f"[ttp8 {a.recipe}] sets {sets} done, tail_s {float(norm['tail_s']):.2f} ({time.time() - t0:.0f} s)", flush=True)
