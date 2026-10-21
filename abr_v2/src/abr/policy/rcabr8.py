@@ -5,6 +5,11 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
 * ``tail_s``: the open last bin of the ML's own transmission-time predictor (>= 10 s) is priced at its
   conditional mean in that predictor's training data, as audit finding A2 does for TTP-MPC. RC-ABR 6 priced
   it at 11 s.
+* ``max_risk``: a per-download chance constraint. The model's own probability that the next download outlasts the
+  buffer it starts with (the DP's first-segment distribution: capacity quantile atoms with weight 1 - ttp_mix and
+  the TTP bins with weight ttp_mix) must not exceed ``max_risk``; the lowest rung is always allowed. RC-ABR 6's
+  constraint holds one quantile curve (risk_tau >= 0.01) over a path, which leaves per-download risks of 1-9% that
+  the stall weight then accepts (pipeline/stalls8.py on dev-select-6).
 """
 from __future__ import annotations
 
@@ -15,18 +20,66 @@ from numpy.typing import NDArray
 
 from abr.config import REAL_TIME_PLAYBACK
 from abr.policy.base import State
-from abr.policy.rcabr6 import RCABR6
+from abr.policy.rcabr6 import TAUS6, RCABR6, features6
 
 
 class RCABR8(RCABR6):
     """RC-ABR 6 with the Part B settings above."""
 
-    def __init__(self, *args: Any, tail_s: float | None = None, **kw: Any) -> None:
+    def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, **kw: Any) -> None:
         super().__init__(*args, **kw)
         from abr.policy.ttp_mpc import BIN_TIMES
         self._times = BIN_TIMES.copy()
         if tail_s is not None:
             self._times[-1] = float(tail_s)
+        if not 0.0 < max_risk <= 1.0:
+            raise ValueError("max_risk must be in (0, 1]")
+        self.max_risk = max_risk
+
+    def first_risk(self, table: NDArray[Any], lvl: float, state: State, rtts: list[float]) -> NDArray[Any]:
+        """Per rung: the model's probability that the next download outlasts its start buffer."""
+        lad, cfg = self._lad, self.cfg
+        start = min(state.buffer_s, lad.buffer_cap_s - lad.segment_duration_s) if REAL_TIME_PLAYBACK else state.buffer_s
+        size = np.asarray(state.sizes_ahead_kbit[0], dtype=np.float64)
+        rates = self.segment_rates(np.exp(table) * lvl)[:, 0]
+        dl = state.rtt_ms / 1000.0 + size[None, :] / rates[:, None]                  # (taus, rungs)
+        p = (self._w[:, None] * (dl > start)).sum(axis=0)
+        if cfg.ttp_mix > 0:
+            from abr.policy.ttp_mpc import history_features, with_size
+            assert self._ttp is not None
+            hf = history_features(list(state.throughput_history_kbps), list(state.size_history_kbit), state.rtt_ms,
+                                  min(rtts) if rtts else state.rtt_ms)
+            pt = self._ttp[0].probs(np.stack([with_size(hf, sz) for sz in size]))
+            p = (1.0 - cfg.ttp_mix) * p + cfg.ttp_mix * (pt * (self._times[None, :] > start)).sum(axis=1)
+        return p
+
+    def decide(self, state: State) -> int:
+        """``RCABR6.decide`` (DP planner) with the per-download chance constraint."""
+        if self.cfg.planner != "dp":
+            return super().decide(state)
+        if not state.size_history_kbit or not state.sizes_ahead_kbit:
+            raise ValueError("RC-ABR 8 runs on physics v4 states (observed history and manifest sizes)")
+        sizes, dls, rtts = self._hist.observe(state)
+        if self.cfg.startup_lowest and not state.playing:
+            return 0
+        feats, lvl = features6(sizes, dls, rtts, self.cfg.context)
+        self._lvl = lvl
+        table = np.sort(self._fc(feats), axis=0)
+        lo = int(np.floor(self._risk_idx))
+        hi = min(lo + 1, len(TAUS6) - 1)
+        frac = self._risk_idx - lo
+        safe_row = (1 - frac) * table[lo] + frac * table[hi]
+        ahead = np.asarray(state.sizes_ahead_kbit, dtype=np.float64)
+        _, stall = self._rollout(np.exp(safe_row) * lvl, state, ahead)
+        ok = stall <= stall.min() + 1e-9
+        allowed = np.zeros(self._lad.n_rungs, dtype=bool)
+        allowed[np.unique(self._seqs[ok, 0])] = True
+        if self.max_risk < 1.0 and state.playing:
+            allowed &= self.first_risk(table, lvl, state, rtts) <= self.max_risk
+            allowed[0] = True
+        q_first = (self._dp_mix(np.exp(table) * lvl, state, ahead, rtts) if self.cfg.ttp_mix > 0
+                   else self._dp(np.exp(table) * lvl, state, ahead))
+        return int(np.argmax(np.where(allowed, q_first, -np.inf)))
 
     def _dp_mix(self, rates: NDArray[Any], state: State, sizes: NDArray[Any], rtts: list[float]) -> NDArray[Any]:
         """``RCABR6._dp_mix`` with the TTP atoms at ``self._times``."""
