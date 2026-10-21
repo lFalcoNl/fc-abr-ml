@@ -37,7 +37,7 @@ def ml8_policy(net_path: str, horizon: int = 12, risk_tau: float = 0.10, planner
     """RC-ABR 8 (``abr.policy.rcabr8``): ml6.ml_policy's construction, the TTP's open bin at its ``tail_s``."""
     from abr.config import Config
     from abr.policy.rcabr6 import N_CONTEXT, N_FEAT6, RCABR6Config
-    from abr.policy.rcabr8 import RCABR8
+    from abr.policy.rcabr8 import N_FEAT8, RCABR8
     from abr.training.capacity6 import as_forecaster, load
     net, _ = load(str(REPO / net_path))
     cfg = RCABR6Config(horizon=horizon, risk_tau=risk_tau, planner=planner, persistence=persistence,
@@ -47,7 +47,7 @@ def ml8_policy(net_path: str, horizon: int = 12, risk_tau: float = 0.10, planner
         from abr.policy.ttp_mpc import load_ttp
         ttp, tail = load_ttp(str(REPO / ttp_net)), load_tail(ttp_net)
     return RCABR8(as_forecaster(net), Config().ladder, cfg, name=name, grid=net.grid, ttp_nets=ttp, tail_s=tail,
-                  max_risk=max_risk)
+                  max_risk=max_risk, rtt_history=net.d_in == N_FEAT8)
 
 
 def build(spec: dict[str, Any]) -> Any:

@@ -10,6 +10,9 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
   the TTP bins with weight ttp_mix) must not exceed ``max_risk``; the lowest rung is always allowed. RC-ABR 6's
   constraint holds one quantile curve (risk_tau >= 0.01) over a path, which leaves per-download risks of 1-9% that
   the stall weight then accepts (pipeline/stalls8.py on dev-select-6).
+* ``rtt_history``: the forecaster's input adds the RTT of the last ``N_RTT`` downloads (log RTT over the session's
+  minimum, zero-padded) to features6 with the session context (``features8``); the checkpoint's input width
+  selects it. RTT is observed by every controller (TTP-MPC's predictor sees the last RTT and the minimum).
 """
 from __future__ import annotations
 
@@ -20,14 +23,34 @@ from numpy.typing import NDArray
 
 from abr.config import REAL_TIME_PLAYBACK
 from abr.policy.base import State
-from abr.policy.rcabr6 import TAUS6, RCABR6, features6
+from abr.policy.rcabr6 import N_CONTEXT, N_FEAT6, TAUS6, RCABR6, features6
+
+N_RTT = 8
+N_FEAT8 = N_FEAT6 + N_CONTEXT + N_RTT
+
+
+def rtt_history(rtts_ms: list[float]) -> list[float]:
+    """log(RTT / session minimum RTT) of the last N_RTT downloads, newest last, zero-padded."""
+    lo = max(min(rtts_ms), 1.0) if rtts_ms else 1.0
+    h = [float(np.log(max(r, 1.0) / lo)) for r in rtts_ms[-N_RTT:]]
+    return [0.0] * (N_RTT - len(h)) + h
+
+
+def features8(sizes_kbit: list[float], dls_s: list[float], rtts_ms: list[float]) -> tuple[NDArray[Any], float]:
+    """features6 with the session context, then the RTT history."""
+    f, lvl = features6(sizes_kbit, dls_s, rtts_ms, context=True)
+    return np.concatenate([f, np.asarray(rtt_history(rtts_ms), dtype=np.float32)]), lvl
 
 
 class RCABR8(RCABR6):
     """RC-ABR 6 with the Part B settings above."""
 
-    def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, **kw: Any) -> None:
+    def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
+                 **kw: Any) -> None:
         super().__init__(*args, **kw)
+        if rtt_history and self.cfg.planner != "dp":
+            raise ValueError("features8 is wired into the DP planner only")
+        self.rtt_history = rtt_history
         from abr.policy.ttp_mpc import BIN_TIMES
         self._times = BIN_TIMES.copy()
         if tail_s is not None:
@@ -67,7 +90,7 @@ class RCABR8(RCABR6):
         sizes, dls, rtts = self._hist.observe(state)
         if self.cfg.startup_lowest and not state.playing:
             return None
-        feats, lvl = features6(sizes, dls, rtts, self.cfg.context)
+        feats, lvl = features8(sizes, dls, rtts) if self.rtt_history else features6(sizes, dls, rtts, self.cfg.context)
         self._lvl = lvl
         table = np.sort(self._fc(feats), axis=0)
         lo = int(np.floor(self._risk_idx))
