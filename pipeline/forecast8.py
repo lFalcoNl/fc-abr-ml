@@ -5,7 +5,8 @@
     cd abr_v2 && python ../pipeline/forecast8.py <tag>         # reads pipeline/p8_cycles/<tag>.json
 
 The cycle file: {"behaviours": {label: roster8 spec or {"kind": "random"}}, "hidden", "epochs", "bank_max", "grid",
-"bank_ranges", "dagger": {"ranges", "settings"} or null, "train_workers"}. The DAgger round rolls out the round-1
+"bank_ranges", "dagger": {"ranges", "settings"} or null, "train_workers", "features": "f6" (default) or "f8"}.
+"f8" is ``abr.policy.rcabr8.features8`` (session context and RTT history); its DAgger round runs RC-ABR 8. The DAgger round rolls out the round-1
 seed-0 forecaster inside RC-ABR 6 with "settings". Writes pipeline/p8_models/rc8_<tag>_s{0..4}.pt and rc8_<tag>.json.
 TRAIN-select (train6 positions 8000..9999) is never in a bank.
 """
@@ -57,13 +58,15 @@ def _behaviour(label: str, spec: dict[str, Any], window: int) -> Any:
     return roster8.build(spec)
 
 
-def _bank_part(job: tuple[list[int], dict[str, Any]]) -> dict[str, np.ndarray]:
+def _bank_part(job: tuple[list[int], dict[str, Any], str]) -> dict[str, np.ndarray]:
     import torch
     torch.set_num_threads(1)
     import puffer6
     from abr.config import REAL_TIME_PLAYBACK, Config
     from abr.policy.rcabr6 import History, features6
-    pos, behaviours = job
+    from abr.policy.rcabr8 import features8
+    pos, behaviours, fset = job
+    feat = features8 if fset == "f8" else features6
     lad = Config().ladder
     xs, fs, gs = [], [], []
     for p, tr in zip(pos, puffer6.load("train6", pos), strict=True):
@@ -73,7 +76,7 @@ def _bank_part(job: tuple[list[int], dict[str, Any]]) -> dict[str, np.ndarray]:
             hist = History()
 
             def record(ps: Any, state: Any, hist: History = hist, bw: np.ndarray = bw, n: int = n, p: int = p) -> None:
-                f, lvl = features6(*hist.observe(state))
+                f, lvl = feat(*hist.observe(state))
                 idx = np.arange(int(ps.t_s), int(ps.t_s) + FUTURE_S)
                 idx = idx % n if REAL_TIME_PLAYBACK else np.minimum(idx, n - 1)
                 xs.append(f)
@@ -84,7 +87,7 @@ def _bank_part(job: tuple[list[int], dict[str, Any]]) -> dict[str, np.ndarray]:
     return {"x": np.stack(xs), "fut": np.stack(fs).astype(np.float32), "group": np.asarray(gs, dtype=np.int64)}
 
 
-def build_bank(behaviours: dict[str, Any], ranges: list[list[int]], path: Path) -> None:
+def build_bank(behaviours: dict[str, Any], ranges: list[list[int]], path: Path, fset: str = "f6") -> None:
     if path.exists():
         return
     pos = [p for lo, hi in ranges for p in range(lo, hi)]
@@ -93,7 +96,7 @@ def build_bank(behaviours: dict[str, Any], ranges: list[list[int]], path: Path) 
     workers = int(os.environ.get("WORKERS", "4"))
     parts = [pos[i::workers * 8] for i in range(workers * 8)]
     with ProcessPoolExecutor(workers) as ex:
-        res = list(ex.map(_bank_part, [(p, behaviours) for p in parts]))
+        res = list(ex.map(_bank_part, [(p, behaviours, fset) for p in parts]))
     np.savez(path, **{k: np.concatenate([r[k] for r in res]) for k in ("x", "fut", "group")})
 
 
@@ -123,7 +126,8 @@ def main() -> None:
     MODELS.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     b1 = MODELS / f"bank8_{tag}_r1.npz"
-    build_bank(conf["behaviours"], conf["bank_ranges"], b1)
+    fset = conf.get("features", "f6")
+    build_bank(conf["behaviours"], conf["bank_ranges"], b1, fset)
     print(f"[forecast8 {tag}] bank round 1 ready ({time.time() - t0:.0f}s)", flush=True)
     banks = [str(b1)]
     workers = int(conf.get("train_workers", 2))
@@ -131,9 +135,9 @@ def main() -> None:
         seeds = list(ex.map(_train_seed, [(k, f"{tag}r1", conf, banks) for k in range(N_SEEDS)]))
     if conf.get("dagger"):
         d = conf["dagger"]
-        ml = {"kind": "ml6", "net_path": seeds[0]["net"], **d["settings"]}
+        ml = {"kind": "ml8" if fset == "f8" else "ml6", "net_path": seeds[0]["net"], **d["settings"]}
         b2 = MODELS / f"bank8_{tag}_r2.npz"
-        build_bank({"dagger": ml}, d["ranges"], b2)
+        build_bank({"dagger": ml}, d["ranges"], b2, fset)
         banks.append(str(b2))
         with ProcessPoolExecutor(workers) as ex:
             seeds = list(ex.map(_train_seed, [(k, tag, conf, banks) for k in range(N_SEEDS)]))
