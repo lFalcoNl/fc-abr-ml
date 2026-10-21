@@ -1,155 +1,207 @@
-# PREREG8 Part B report: the ML did not reach the target on dev data; Part C was not run
+# PREREG8 Part B report: the ML did not reach the target on dev data, so Part C was not run
 
-Written 2026-10-21 for `CLOUD_AUDIT_WIN_PROMPT.md` part B. Every number here is on open development data:
-- dev6 (2022-02-15..21, 1500 windows);
-- devcheck (2022-07-01..07, 1500 windows, the second week a candidate must also improve on);
-- TRAIN (train6 positions).
+Written 2026-10-22 for `CLOUD_AUDIT_WIN_PROMPT.md` part B. All numbers come from open development data:
+- **dev6:** 2022-02-15..21, 1500 windows.
+- **devcheck:** 2022-07-01..07, 1500 windows; a candidate must also improve here.
+- **TRAIN:** train6 positions.
 
-confirm8 (2023-10) and test8 (2024-01) were never read: `puffer8.SEALED_OK` was never set, and no gate8 exists.
-The iteration ledger is `pipeline/LEDGER.jsonl` (entries `P8-B-*`). The runs are in `pipeline/p8_runs`.
+confirm8 (2023-10) and test8 (2024-01) were never read. `puffer8.SEALED_OK` was never set, and no gate8 exists.
+
+Every iteration is in `pipeline/LEDGER.jsonl` (entries `P8-B-*`), and every run is in `pipeline/p8_runs`.
 
 ## 1. Outcome
 
-**Part B stopped by its rule: 20 iterations without a new best. The target was not reached, so Part C (pre-registration,
-confirm8, test8) was not run.**
+**Part B stopped by its rule: 20 iterations without a new best. The target was not reached, so Part C
+(pre-registration, confirm8, test8) was not run.**
 
-The target is superiority on QoE and the five stall metrics over every comparator, for the 5-seed mean and for every
-seed. It fails because no ML variant was both:
-- above TTP-MPC on QoE, and
-- below BOLA, RobustMPC and the tuned TTP-MPC6 on stalls.
+The target asks for superiority over every comparator on QoE and on the five stall metrics, for the 5-seed mean and
+for every seed. The six comparators are:
+- TTP-MPC and TTP-MPC6;
+- MPC and RobustMPC;
+- BOLA;
+- Pensieve-Puffer.
 
-On both weeks the ML trades between those two groups of comparators; it does not dominate both.
+No ML variant was both:
+- above TTP-MPC (and TTP-MPC6) on QoE, and
+- below BOLA and RobustMPC on stalls.
 
-Best counts (tests passed of 288; `ml8.target`):
+Every variant sits on a frontier between those two groups. Moving along it only trades one group's tests for the
+other's.
 
-| candidate | dev6 | devcheck |
-|---|---|---|
-| h1 (PREREG6's frozen ML, the baseline) | 182 | 199 |
-| B9 (the ML's own transmission-time predictor retrained under rule A1, weight 0.75) | 191 | 184 |
-| B15 (B9 with the g8c forecasters: session context, A1 rollouts, DAgger) | 191 | 191 |
+### Progress measure: tests passed of 288 (`ml8.target`)
 
-A new best had to exceed the best count on dev6 and also improve on devcheck. B9 and B15 gain on dev6 but lose on
-devcheck. The baseline remains the best.
+| candidate | what | dev6 | devcheck |
+|---|---|---|---|
+| h1 | PREREG6's frozen ML (baseline) | 182 | 199 |
+| B9 | ML's own transmission-time predictor retrained under rule A1 (weight 0.75), open bin priced | 191 | 184 |
+| B15 | B9 with the g8c forecasters (session context, A1 rollouts, DAgger) | 191 | 191 |
+| B18 | B15 at stall weight 24 | 189 | 208 |
+| B23 | B18 at stall weight 32 | 186 | 213 |
+| B31 | B18 at stall weight 48, horizon 8 | 196 | 215 |
+| **B36** | **B18 at stall weight 96 (best)** | **216** | **216** |
 
-ITERATION_TABLE_PLACEHOLDER
+A new best had to exceed the best dev6 count and also improve on devcheck. That rule was recorded at the baseline,
+before these results. B18, B31 and B36 were new bests; B9, B15, B21 and B23 were not.
+
+**B36's 216 is a ceiling.** In every unit, on both weeks, B36 passes everything except 12 tests:
+- QoE vs TTP-MPC;
+- QoE vs TTP-MPC6;
+- the five stall metrics vs RobustMPC;
+- the five stall metrics vs BOLA.
+
+The 20 iterations after B36 (B37-B56) never passed more than these at seed level:
+- stall weights 128-768;
+- horizon 8/16;
+- risk 0.05/0.2;
+- the stall classifier;
+- per-download risk caps;
+- an event cost;
+- the A1-aware planner;
+- other predictor mixes and forecasters.
+
+At stall weight 768, for example, dev6's stalled share drops below RobustMPC's and BOLA's. But QoE then falls below
+MPC's, and bitrate non-inferiority vs TTP-MPC fails, so the count goes down.
+
+The safest variant, B56, uses the no-A1 predictors as the ML's own. On devcheck it beats BOLA's stalls: 1.87% stalled
+against 2.2%, and 0.376 s rebuffer against 0.388. But its QoE (12.36) is far below TTP-MPC's (12.74), and on dev6 it
+falls below MPC's.
+
+### 5-seed means, dev6 (devcheck)
+
+| | QoE | rebuffer s | stall count | longest stall s | stalled share |
+|---|---|---|---|---|---|
+| TTP-MPC | 12.288 (12.744) | 0.689 (0.449) | 0.213 (0.181) | 0.167 (0.113) | 8.7% (5.1%) |
+| TTP-MPC6 | 12.280 (12.730) | 0.635 (0.428) | 0.153 (0.149) | 0.128 (0.108) | 5.2% (3.9%) |
+| RobustMPC | 11.412 (11.893) | 0.588 (0.390) | 0.121 (0.129) | 0.086 (0.074) | 2.7% (2.7%) |
+| BOLA | 11.461 (11.941) | 0.570 (0.388) | 0.119 (0.123) | 0.071 (0.075) | 2.4% (2.2%) |
+| h1 | 12.274 (12.740) | 0.658 (0.415) | 0.157 (0.138) | 0.145 (0.096) | 5.2% (3.3%) |
+| B18 | 12.289 (12.751) | 0.651 (0.412) | 0.159 (0.140) | 0.139 (0.094) | 5.4% (3.4%) |
+| B36 | 12.245 (12.710) | 0.609 (0.401) | 0.134 (0.130) | 0.103 (0.088) | 3.6% (2.7%) |
+| floor: lowest rung always | -0.103 | 0.526 | 0.094 | 0.030 | 0.40% |
 
 ## 2. The comparator roster (frozen before any ML-vs-roster result)
 
-Each comparator was tuned on dev6 by pooled linear QoE over an equal grid (A3):
+Each comparator was tuned on dev6 by pooled linear QoE over an equal grid (audit finding A3):
 - MPC, RobustMPC and the TTP-MPC variants: horizon {3, 5, 8} x stall weight {16, 24, 32} x startup {lowest, own};
-- BOLA: buffer target {6..15} x startup.
+- BOLA: buffer target {6, 8, 10, 12, 15} x startup.
 
-PREREG8_PLAN Amendments 1 and 2 were written after tuning showed that the audit's retraining under rule A1 weakened
-TTP-MPC and Pensieve, and before any ML-vs-roster number. They let every variant compete and keep the strongest:
+Tuning showed that the audit's retraining under rule A1 (finding A4) weakened TTP-MPC and Pensieve. PREREG8_PLAN
+Amendments 1 and 2 were then written, before any ML-vs-roster number. They let every variant compete and keep the
+strongest:
 - the A1-label predictors;
-- no-A1 predictors from the same recipe;
+- no-A1 predictors from the same recipes;
 - the PREREG4/6 checkpoints.
 
-This can only make the target harder.
+This can only make the target harder (see the audit addendum in `AUDIT_2026-10-20.md`).
 
-| comparator | chosen variant and setting | dev6 QoE | alternatives (dev6 QoE) |
+| comparator | chosen | dev6 QoE | other variants (best tuned dev6 QoE) |
 |---|---|---|---|
 | TTP-MPC | PREREG4 predictor, h5 mu16 | 12.288 | no-A1 recipe 12.272, A1 recipe 12.207 |
 | TTP-MPC6 | PREREG6 predictor, h5 mu24 | 12.280 | no-A1 parity 12.253, A1 parity 12.172 |
 | MPC | h3 mu32 | 12.039 | |
 | RobustMPC | h3 mu16 | 11.412 | |
 | BOLA | buffer target 6 s | 11.461 | |
-| Pensieve-Puffer | PREREG4 checkpoint | 11.825 | 5 retrained seeds 11.10-11.42 |
-
-| dev6 (devcheck) | QoE | rebuffer s | stall count | longest stall s | stalled share |
-|---|---|---|---|---|---|
-| TTP-MPC | 12.288 (12.744) | 0.689 (0.449) | 0.213 (0.181) | 0.167 (0.113) | 8.7% (5.1%) |
-| TTP-MPC6 | 12.280 (12.730) | 0.635 (0.428) | 0.153 (0.149) | 0.128 (0.108) | 5.2% (3.9%) |
-| RobustMPC | 11.412 (11.893) | 0.588 (0.390) | 0.121 (0.129) | 0.086 (0.074) | 2.7% (2.7%) |
-| BOLA | 11.461 (11.941) | 0.570 (0.388) | 0.119 (0.123) | 0.071 (0.075) | 2.4% (2.2%) |
-| h1, 5-seed mean | 12.274 (12.740) | 0.658 (0.415) | 0.157 (0.138) | 0.145 (0.096) | 5.2% (3.3%) |
-| lowest rung always (floor) | -0.103 | 0.526 | 0.094 | 0.030 | 0.40% |
+| Pensieve-Puffer | PREREG4 checkpoint | 11.825 | retrained seeds 11.10-11.42 |
 
 ## 3. Blocking comparators and metrics
 
-Best candidate B15, 5-seed mean:
-- **TTP-MPC on QoE.** +0.006 (dev6, p 0.17) and +0.008 (devcheck, p 0.08): not significant.
-- **TTP-MPC6 on all five stall metrics, on both weeks.** For example, rebuffer is 0.019 s worse on dev6.
-- **RobustMPC and BOLA on all five stall metrics, on both weeks.** On dev6 the stalled share is 3.0 and 3.4 points
-  worse, and rebuffer 0.07 and 0.08 s worse.
+With the best candidate (B36) and the most balanced one (B18), the 5-seed means fail these tests:
 
-MPC and Pensieve-Puffer are beaten on every test.
+| comparator | B18 (dev6 / devcheck) | B36 (dev6 / devcheck) |
+|---|---|---|
+| TTP-MPC, QoE | +0.001 / +0.007, not significant | -0.043 / -0.034 |
+| TTP-MPC6, QoE | passes | -0.035 / -0.020 |
+| TTP-MPC6, stall metrics | fail on dev6 | pass |
+| RobustMPC, every stall metric | fails on both weeks | fails on both weeks |
+| BOLA, every stall metric | fails on both weeks | fails on both weeks |
+
+For B36 against RobustMPC on devcheck, the stalled share is 0.07 points better and rebuffer 0.011 s worse; neither
+difference is significant.
+
+MPC and Pensieve-Puffer are beaten on every test by every candidate.
 
 ## 4. Why: bound analysis
 
-### Planner knobs move along a steep frontier
+### Planner settings move along a steep frontier
 
-The h1 seed-0 forecaster on dev6, varying the stall weight 16 to 128 and the risk quantile 0.1 down to 0.02, moves
-QoE from 12.277 to 12.184. The stalled share falls from 5.3% to 3.1% and then saturates (`P8-B-frontier`).
+From stall weight 16 to 768, the 5-seed or seed-0 points run from (QoE 12.29, 5.4% stalled) to (11.98, 2.1%) on
+dev6 (`P8-B-frontier`, B18-B44).
 
-A hard per-download risk cap of 0.3% (B1) reaches 2.5% stalled at QoE 11.788. That is still above BOLA's 2.4%, at a
-cost of 0.49 QoE.
-
-No setting gets near BOLA's or RobustMPC's stall levels while keeping TTP-MPC's QoE.
+TTP-MPC sits at (12.29, 8.7%), BOLA at (11.46, 2.4%), RobustMPC at (11.41, 2.7%). The target needs a point above
+TTP-MPC's QoE and below BOLA's stalls at the same time. The frontier passes far from it:
+- at TTP-MPC's QoE the ML stalls in about twice BOLA's share of windows;
+- at BOLA's stall share the ML has given up about 0.3 QoE.
 
 ### The traces allow far fewer stalls
 
-The lowest rung played always stalls in 6 of 1500 dev6 windows (0.4%). These are outages no rung survives. BOLA stalls
-in 36 windows, the ML in about 80.
+Always playing the lowest rung stalls in only 6 of 1500 dev6 windows (0.4%): outages no rung survives. The ML's
+avoidable stalls are mostly sudden capacity collapses during a high-rung download, rescued late by the abandonment
+rule (`pipeline/stalls8.py`).
 
-The ML's avoidable stalls are mostly sudden capacity collapses during a high-rung download, rescued late by the
-abandonment rule (`pipeline/stalls8.py`). Of h1 seed 0's 240 stalls, 143 are on the lowest rung in outage windows.
+### What a perfect predictor would buy
 
-### What a perfect predictor would buy (`pipeline/oracle8.py`, a bound, never a candidate)
+`pipeline/oracle8.py` is a bound, never a candidate. It gives h1 seed 0 an oracle that replays the next download on
+the true trace and skips stalling rungs. The result:
+- QoE 12.321;
+- stalled 0.47%;
+- longest stall 0.032;
+- all 40 seed-level tests of the then roster passed.
 
-h1 seed 0 with an oracle that replays the next download on the true trace and skips stalling rungs:
-- QoE 12.321, stalled 0.47% (the floor is 0.40%), longest stall 0.032;
-- it passes all 40 seed-level tests of the provisional roster.
-
-So the planner could meet the target with a perfect next-download stall predictor. The target is not ruled out by
-the traces or by the planner. It is ruled out by how well a stall can be predicted from what a player observes.
+So the target is not ruled out by the traces or by the planner. It is ruled out by how well a stall can be
+predicted.
 
 ### How good the predictor would have to be
 
-Imperfect oracle: a stalling rung is flagged with probability R, a safe one with probability F.
+Imperfect oracle: a stalling rung is flagged with probability R, a safe rung with probability F.
+- R 0.9, F 2%: QoE 12.046, so 0.24 below TTP-MPC.
+- R 0.78, F 5%: QoE 11.628.
 
-| R | F | QoE | stalled | seed-level tests |
-|---|---|---|---|---|
-| 0.9 | 2% | 12.046 | 1.1% | 38 of 40 (fails QoE vs TTP-MPC by 0.24) |
-| 0.78 | 5% | 11.628 | 1.8% | 32 of 40 |
+Stalls occur in about 0.3% of decisions. Each false flag costs a full rung (the ladder steps by 3-6 Mb/s) and two
+switches.
 
-Stalls occur in about 0.3% of decisions. Each false flag costs a full rung (the ladder steps by 3-6 Mb/s) plus two
-switches. So the predictor needs high recall at a false-flag rate well below 2%.
+### How good the predictors are (held-out)
 
-### How good the predictors are
+- **The ML's own implied risk** (dev6, chosen rungs above the lowest): AUC 0.894. Recall is 2%, 5% and 29% at false-flag
+  rates of 0.1%, 0.5% and 2%.
+- **A dedicated stall classifier** (`pipeline/stallnet8.py`, counterfactual per-rung labels under A1, held-out TRAIN
+  recordings): AUC 0.983. Recall is 17%, 40% and 70% at the same rates.
+- **Collapse prediction:** AUC 0.89-0.95.
+- **Richer causal inputs:** session context improved the forecast by 2.5%; RTT history did not help.
 
-On held-out TRAIN recordings:
-- **The ML's implied stall risk** (dev6, chosen rungs above the lowest): AUC 0.894. Recall is 2% at a 0.1% false-flag
-  rate, 5% at 0.5%, and 29% at 2%.
-- **A dedicated classifier** trained with counterfactual per-rung labels under rule A1 (`pipeline/stallnet8.py`): AUC
-  0.983. Recall is 17%, 40% and 70% at the same rates.
-- **Collapse prediction** (mean capacity over 4-12 s below 0.3 x level): AUC 0.89-0.95.
-- **Richer causal inputs:** session context helped the forecast by 2.5% in pinball loss; the RTT history did not.
-
-Even the dedicated classifier is far from what the oracle bound needs. Used as a constraint (B16, B17), it moves
-along the same frontier.
+Used as a planner constraint, the classifier moves along the same frontier (B16, B17, B24, B29, B38, B46, B47).
 
 ### Reading
 
-With per-segment observations (sizes, download times, RTTs), sudden collapses are not predictable sharply enough.
-An ML that matches TTP-MPC's QoE stalls about twice as often as BOLA or RobustMPC. One that stalls as rarely gives up
-0.5 QoE or more.
+From per-segment observations (sizes, download times, RTTs), collapses cannot be predicted sharply enough. The ML
+can either match TTP-MPC's QoE and stall about twice as often as BOLA or RobustMPC, or stall as rarely as they do and
+give up about 0.3 QoE. It cannot do both.
 
-Dominating both groups would take information that this simulator's state does not carry, such as in-download
-progress or transport signals. Puffer's TTP uses those, but they are not in these traces.
+Dominating both groups would need information the simulator's state does not carry, such as in-download progress or
+transport signals. Puffer's TTP uses those, but they are not in these traces.
 
-## 5. What changed in the code (all in new modules; locked files untouched)
+## 5. Code (all new modules; locked files untouched)
 
-- `abr/policy/rcabr8.py`: RC-ABR 8, with the open TTP bin priced at its training mean (`tail_s`), a per-download
-  chance constraint (`max_risk`), an A1-aware DP (`a1_plan`), a stall-event cost, a stall-classifier constraint, and
-  features8 inputs. All are settings; with none set it decides exactly as RC-ABR 6 (unit tests).
-- `pipeline/forecast8.py` (g8c forecasters), `ttp8_train.py` (A1 and no-A1 recipes), `stallnet8.py`, `stalls8.py`,
-  `oracle8.py`, `featval8.py`, `tune8.py`, `specs8.py`, `iter8.py`, `screen8.py`.
+- **`abr/policy/rcabr8.py` (RC-ABR 8).** It decides exactly as RC-ABR 6 when none of its new settings are set (unit tests
+  `tests/unit/test_rcabr8.py`). The settings:
+  - the open TTP bin priced at its training mean (`tail_s`);
+  - a per-download risk cap (`max_risk`);
+  - an A1-aware DP (`a1_plan`);
+  - a stall-event cost;
+  - a stall-classifier constraint;
+  - features8 inputs.
+- **The pipeline scripts:**
+  - `pipeline/forecast8.py`: the g8c forecasters, resumable;
+  - `ttp8_train.py`: A1 and no-A1 recipes;
+  - `stallnet8.py`, `stalls8.py`, `oracle8.py`, `featval8.py`;
+  - `tune8.py`, `specs8.py`, `iter8.py`, `screen8.py`.
+- **Models:** `pipeline/p8_models` (forecasters, predictors, classifiers, Pensieve seeds).
+- **Runs:** `pipeline/p8_runs`.
 
 ## 6. Housekeeping
 
-- A first launch of the no-A1 parity training ran from the wrong directory and wrote a one-line error log to
-  `/ttp8_parity_noa1.log` at the filesystem root. It is harmless; deleting it was blocked by a safety check. The job
-  was relaunched correctly.
-- The merged tuning file would exceed GitHub's 100 MB limit. `tune8.py` reads the per-variant run files instead,
-  and the freeze is identical.
+- A first launch of the no-A1 parity training ran from the wrong directory and left a one-line error log at
+  `/ttp8_parity_noa1.log` (filesystem root). A safety check blocked deleting it; it is harmless.
+- The merged tuning file would exceed GitHub's 100 MB limit, so `tune8.py` reads the per-variant run files instead.
+  The freeze is identical.
+- The `train_n`/`val_n` counts in `ttp8_fugu.json` and `ttp8_parity.json` (sets 0-4) are sums of indices (a
+  reporting bug, fixed for later files); the networks are unaffected.
