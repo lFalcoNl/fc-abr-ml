@@ -133,3 +133,19 @@ def test_collapse_hazard_costs_long_transfers_more() -> None:
     v0, v1 = plain._dp_mix(rates, st, ahead, [40.0] * 5), hazard._dp_mix(rates, st, ahead, [40.0] * 5)
     drop = v0 - v1
     assert np.all(drop >= -1e-9) and drop[-1] > drop[0] + 1.0
+
+
+def test_stall_weight_after_switches_on_an_observed_stall() -> None:
+    """The weight stays until a download outlasts the buffer it started with, then switches for the session."""
+    pol = RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=_nets(1.0), stall_weight_after=500.0)
+    pol.reset()
+    pol.decide(_state(9.0))                              # requested at a 9 s start buffer
+    assert pol._mu_now == CFG.stall_weight
+    ahead = _state(9.0).sizes_ahead_kbit
+    stalled = State(buffer_s=4.0, last_rung=4, throughput_kbps=2000.0, throughput_history_kbps=(8000.0,) * 5 + (2000.0,),
+                    rtt_ms=40.0, lcb_kbps=0.0, playing=True, size_history_kbit=(24000.0,) * 6,
+                    download_history_s=(3.0,) * 5 + (12.0,), sizes_ahead_kbit=ahead)
+    pol.decide(stalled)                                  # the last download took 12 s > 9 s
+    assert pol._mu_now == 500.0
+    pol.reset()
+    assert pol._mu_now == CFG.stall_weight
