@@ -149,3 +149,14 @@ def test_stall_weight_after_switches_on_an_observed_stall() -> None:
     assert pol._mu_now == 500.0
     pol.reset()
     assert pol._mu_now == CFG.stall_weight
+
+
+def test_max_dl_ratio_forbids_rungs_the_link_cannot_sustain() -> None:
+    """Median forecast 8 Mb/s: the 10 and 16 Mb/s rungs take longer than a segment, so a 0.9 cap forbids them."""
+    cfg = RCABR6Config(horizon=3, planner="dp", risk_tau=0.99)
+    pol = RCABR8(_fc, LAD, cfg, grid=GRID, max_dl_ratio=0.9)
+    pol.reset()
+    sc = pol.scores(_state(11.0))
+    assert sc is not None
+    q = np.asarray(LAD.bitrates_kbps)
+    assert np.all(np.isinf(sc[q > 8000])) and np.all(np.isfinite(sc[q <= 6000]))
