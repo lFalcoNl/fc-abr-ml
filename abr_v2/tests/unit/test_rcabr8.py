@@ -117,3 +117,19 @@ def test_a1_plan_prices_an_abandoned_download_as_a_refetch() -> None:
         pol.decide(st)
     v_plain, v_a1 = plain._dp_mix(rates, st, ahead, [40.0] * 5), a1._dp_a1(rates, st, ahead, [40.0] * 5)
     assert v_a1[-1] > v_plain[-1] + 1.0
+
+
+def test_collapse_hazard_costs_long_transfers_more() -> None:
+    """The collapse branch lowers every rung's value, the top rung (longest transfer) by more than the lowest."""
+    nets = _nets(-5.0)
+    st = _state(9.0)
+    plain = RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets)
+    hazard = RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets, collapse_rate=0.05, collapse_frac=0.25)
+    rates = np.exp(np.sort(_fc(np.zeros(1)), axis=0)) * 8000.0
+    ahead = np.asarray(st.sizes_ahead_kbit)
+    for pol in (plain, hazard):
+        pol.reset()
+        pol.decide(st)
+    v0, v1 = plain._dp_mix(rates, st, ahead, [40.0] * 5), hazard._dp_mix(rates, st, ahead, [40.0] * 5)
+    drop = v0 - v1
+    assert np.all(drop >= -1e-9) and drop[-1] > drop[0] + 1.0
