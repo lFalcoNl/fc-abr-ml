@@ -10,6 +10,11 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
   the TTP bins with weight ttp_mix) must not exceed ``max_risk``; the lowest rung is always allowed. RC-ABR 6's
   constraint holds one quantile curve (risk_tau >= 0.01) over a path, which leaves per-download risks of 1-9% that
   the stall weight then accepts (pipeline/stalls8.py on dev-select-6).
+* ``a1_plan``: the DP plans under the player's abandonment rule A1 (``abr.eval.abandon``), which every controller
+  runs under. Each download-time atom is read as a constant-rate transfer: when it outlasts both 1.8 segments and the
+  start buffer (above the lowest rung), the player abandons it after one second and refetches the highest rung that
+  fits the remaining buffer at 0.9 x the observed rate; the DP then values the delivered rung, its fetch time and the
+  next state with the delivered rung as the last one. RC-ABR 6 priced such downloads as if they ran to the end.
 * ``rtt_history``: the forecaster's input adds the RTT of the last ``N_RTT`` downloads (log RTT over the session's
   minimum, zero-padded) to features6 with the session context (``features8``); the checkpoint's input width
   selects it. RTT is observed by every controller (TTP-MPC's predictor sees the last RTT and the minimum).
@@ -46,8 +51,9 @@ class RCABR8(RCABR6):
     """RC-ABR 6 with the Part B settings above."""
 
     def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
-                 **kw: Any) -> None:
+                 a1_plan: bool = False, **kw: Any) -> None:
         super().__init__(*args, **kw)
+        self.a1_plan = a1_plan
         if rtt_history and self.cfg.planner != "dp":
             raise ValueError("features8 is wired into the DP planner only")
         self.rtt_history = rtt_history
@@ -105,9 +111,68 @@ class RCABR8(RCABR6):
         if self.max_risk < 1.0 and state.playing:
             allowed &= self.first_risk(table, lvl, state, rtts) <= self.max_risk
             allowed[0] = True
-        q_first = (self._dp_mix(np.exp(table) * lvl, state, ahead, rtts) if self.cfg.ttp_mix > 0
-                   else self._dp(np.exp(table) * lvl, state, ahead))
+        if self.a1_plan:
+            q_first = self._dp_a1(np.exp(table) * lvl, state, ahead, rtts)
+        else:
+            q_first = (self._dp_mix(np.exp(table) * lvl, state, ahead, rtts) if self.cfg.ttp_mix > 0
+                       else self._dp(np.exp(table) * lvl, state, ahead))
         return np.where(allowed, q_first, -np.inf)
+
+    def _dp_a1(self, rates: NDArray[Any], state: State, sizes: NDArray[Any], rtts: list[float]) -> NDArray[Any]:
+        """Expected linear QoE of each first rung under the mixture model (as ``_dp_mix``; capacity atoms only when
+        ttp_mix = 0) with rule A1 applied to every atom. State (buffer grid, last delivered rung)."""
+        from abr.eval.abandon import ABANDON_MULTIPLIER, MIN_ELAPSED_S, SAFETY
+        from abr.policy.ttp_mpc import history_features, with_size
+        lad, cfg = self._lad, self.cfg
+        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, cfg.stall_weight
+        grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
+        nb, nr = len(grid), lad.n_rungs
+        step_rates = self.segment_rates(rates)
+        rtt = state.rtt_ms / 1000.0
+        start = np.minimum(grid, cap - seg) if REAL_TIME_PLAYBACK else grid             # (B,)
+        hf = None
+        if cfg.ttp_mix > 0:
+            hf = history_features(list(state.throughput_history_kbps), list(state.size_history_kbit), state.rtt_ms,
+                                  min(rtts) if rtts else state.rtt_ms)
+        q = self._q
+        value = np.zeros((nb, nr))                                                        # [buffer, last delivered]
+        b0 = int(np.clip(round(state.buffer_s / cfg.buffer_grid_s), 0, nb - 1))
+        for h in range(cfg.horizon - 1, -1, -1):
+            size = sizes[min(h, len(sizes) - 1)]
+            p_ttp = None
+            if hf is not None:
+                assert self._ttp is not None
+                net = self._ttp[min(h, len(self._ttp) - 1)]
+                p_ttp = net.probs(np.stack([with_size(hf, sz) for sz in size]))
+            expected = np.empty((nb, nr, nr))                                             # [buffer, last, requested]
+            for r in range(nr):
+                rate = step_rates[:, h]
+                times, probs = rtt + size[r] / rate, (1.0 - cfg.ttp_mix) * self._w
+                if p_ttp is not None:
+                    t_ttp = self._times
+                    times = np.concatenate([times, t_ttp])
+                    rate = np.concatenate([rate, size[r] / np.maximum(t_ttp - rtt, 0.05)])
+                    probs = np.concatenate([probs, cfg.ttp_mix * p_ttp[r]])
+                t = np.broadcast_to(times[None, :], (nb, len(times)))
+                deliv = np.full(t.shape, r)
+                if r > 0:
+                    ab = (times[None, :] > ABANDON_MULTIPLIER * seg) & (times[None, :] > start[:, None])
+                    room = (start - MIN_ELAPSED_S)[:, None]
+                    new = np.zeros(t.shape, dtype=int)
+                    for d in range(1, r):
+                        new = np.where(size[d] / (SAFETY * rate[None, :]) <= room, d, new)
+                    t = np.where(ab, MIN_ELAPSED_S + rtt + size[new] / rate[None, :], t)
+                    deliv = np.where(ab, new, deliv)
+                stall = np.maximum(0.0, t - start[:, None])
+                nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - t) + seg)
+                ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
+                base = q[deliv] - mu * stall + value[ni, deliv]                           # (B, atoms)
+                for last in range(nr):
+                    expected[:, last, r] = ((base - np.abs(q[deliv] - q[last])) * probs[None, :]).sum(axis=1)
+            if h == 0:
+                return np.asarray(expected[b0, state.last_rung])
+            value = expected.max(axis=2)
+        raise AssertionError("horizon >= 1")
 
     def _dp_mix(self, rates: NDArray[Any], state: State, sizes: NDArray[Any], rtts: list[float]) -> NDArray[Any]:
         """``RCABR6._dp_mix`` with the TTP atoms at ``self._times``."""

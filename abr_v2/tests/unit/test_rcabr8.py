@@ -80,3 +80,40 @@ def test_max_risk_caps_the_rung_by_the_first_download_risk() -> None:
     r_free, r = free.decide(st), capped.decide(st)
     p = capped.first_risk(np.sort(_fc(np.zeros(1)), axis=0), capped._lvl, st, [40.0] * 5)
     assert p[r_free] > 0.01 and p[r] <= 0.01 and r < r_free
+
+
+def test_a1_plan_equals_the_plain_dp_when_nothing_would_be_abandoned() -> None:
+    """Fast link (capacity atoms 4-12 Mb/s x 4, every download < 7.2 s) and TTP mass on short bins: same values."""
+    nets = _nets(-20.0)
+    nets_short = []
+    for n in nets:
+        b1 = n.b[1].copy()
+        b1[:] = -20.0
+        b1[2] = 5.0                                     # all TTP mass on the 1.0-1.5 s bin
+        nets_short.append(TTPNet(n.mu, n.sd, n.w, [n.b[0], b1]))
+    st = _state(9.0)
+    fast = lambda feats: _fc(feats) + np.log(4.0)       # noqa: E731
+    plain = RCABR8(fast, LAD, CFG, grid=GRID, ttp_nets=nets_short)
+    a1 = RCABR8(fast, LAD, CFG, grid=GRID, ttp_nets=nets_short, a1_plan=True)
+    rates = np.exp(np.sort(fast(np.zeros(1)), axis=0)) * 8000.0
+    ahead = np.asarray(st.sizes_ahead_kbit)
+    for pol in (plain, a1):
+        pol.reset()
+        pol.decide(st)
+    assert np.allclose(plain._dp_mix(rates, st, ahead, [40.0] * 5), a1._dp_a1(rates, st, ahead, [40.0] * 5))
+
+
+def test_a1_plan_prices_an_abandoned_download_as_a_refetch() -> None:
+    """With TTP mass on the open bin, the top rung's stall under A1 is a refetch, not a 20 s download: valued higher.
+    (Every first rung's value moves, because the later segments of the plan are priced under A1 too.)"""
+    nets = _nets(8.0)
+    st = _state(9.0)
+    plain = RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets, tail_s=20.0)
+    a1 = RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets, tail_s=20.0, a1_plan=True)
+    rates = np.exp(np.sort(_fc(np.zeros(1)), axis=0)) * 8000.0
+    ahead = np.asarray(st.sizes_ahead_kbit)
+    for pol in (plain, a1):
+        pol.reset()
+        pol.decide(st)
+    v_plain, v_a1 = plain._dp_mix(rates, st, ahead, [40.0] * 5), a1._dp_a1(rates, st, ahead, [40.0] * 5)
+    assert v_a1[-1] > v_plain[-1] + 1.0
