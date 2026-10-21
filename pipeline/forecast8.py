@@ -131,9 +131,15 @@ def main() -> None:
     build_bank(conf["behaviours"], conf["bank_ranges"], b1, fset)
     print(f"[forecast8 {tag}] bank round 1 ready ({time.time() - t0:.0f}s)", flush=True)
     banks = [str(b1)]
-    workers = int(conf.get("train_workers", 2))
-    with ProcessPoolExecutor(workers) as ex:
-        seeds = list(ex.map(_train_seed, [(k, f"{tag}r1", conf, banks) for k in range(N_SEEDS)]))
+    # TRAIN_WORKERS overrides the cycle's value (each training process holds a full copy of the banks)
+    workers = int(os.environ.get("TRAIN_WORKERS", conf.get("train_workers", 2)))
+    r1 = [MODELS / f"rc8_{tag}r1_s{k}.pt" for k in range(N_SEEDS)]
+    if all(f.exists() for f in r1):                  # resume: round 1 already trained
+        seeds = [{"seed": k, "net": str(f.relative_to(REPO)), "sha256": hashlib.sha256(f.read_bytes()).hexdigest()}
+                 for k, f in enumerate(r1)]
+    else:
+        with ProcessPoolExecutor(workers) as ex:
+            seeds = list(ex.map(_train_seed, [(k, f"{tag}r1", conf, banks) for k in range(N_SEEDS)]))
     if conf.get("dagger"):
         d = conf["dagger"]
         ml = {"kind": "ml8" if fset == "f8" else "ml6", "net_path": seeds[0]["net"], **d["settings"]}
