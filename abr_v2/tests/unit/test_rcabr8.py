@@ -58,3 +58,25 @@ def test_tail_prices_the_open_bin_at_its_mean() -> None:
     a = _q(RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets), st)
     b = _q(RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets, tail_s=20.0), st)
     assert np.all(b < a - 1.0)
+
+
+def test_without_max_risk_rcabr8_decides_as_rcabr6() -> None:
+    nets = _nets(1.0)
+    a, b = RCABR6(_fc, LAD, CFG, grid=GRID, ttp_nets=nets), RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=nets)
+    for buf in (2.0, 5.0, 8.0, 11.0, 14.0):
+        a.reset()
+        b.reset()
+        assert a.decide(_state(buf)) == b.decide(_state(buf))
+
+
+def test_max_risk_caps_the_rung_by_the_first_download_risk() -> None:
+    """At a 5 s buffer the 16 Mb/s rung (64 Mbit at 4-12 Mb/s) is likely to outlast the buffer: capped below it."""
+    st = _state(5.0)
+    cfg = RCABR6Config(horizon=3, planner="dp", risk_tau=0.99)
+    free = RCABR8(_fc, LAD, cfg, grid=GRID)
+    capped = RCABR8(_fc, LAD, cfg, grid=GRID, max_risk=0.01)
+    free.reset()
+    capped.reset()
+    r_free, r = free.decide(st), capped.decide(st)
+    p = capped.first_risk(np.sort(_fc(np.zeros(1)), axis=0), capped._lvl, st, [40.0] * 5)
+    assert p[r_free] > 0.01 and p[r] <= 0.01 and r < r_free
