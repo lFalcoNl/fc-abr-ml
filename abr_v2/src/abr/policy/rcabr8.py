@@ -27,6 +27,10 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
   over horizons; sudden collapses during one download are rarer than its lowest quantile, and their cost grows
   with the download's exposure time (pipeline/stalls8.py: on dev6 the ML's avoidable stalls are collapses during
   long mid-capacity downloads).
+* ``stall_weight_after``: session-level caution. Once the session has stalled (observed by the player: a download
+  outlasted the buffer it started with), the DP prices a second of stall at ``stall_weight_after`` instead of
+  ``stall_weight`` for the rest of the session. Sessions that stall once are far likelier to stall again (outage and
+  collapse sessions); the other sessions are unaffected.
 * ``rtt_history``: the forecaster's input adds the RTT of the last ``N_RTT`` downloads (log RTT over the session's
   minimum, zero-padded) to features6 with the session context (``features8``); the checkpoint's input width
   selects it. RTT is observed by every controller (TTP-MPC's predictor sees the last RTT and the minimum).
@@ -64,7 +68,9 @@ class RCABR8(RCABR6):
 
     def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
                  a1_plan: bool = False, stall_event: float = 0.0, stall_net: Any = None, stall_cap: float = 1.0,
-                 collapse_rate: float = 0.0, collapse_frac: float = 0.25, **kw: Any) -> None:
+                 collapse_rate: float = 0.0, collapse_frac: float = 0.25, stall_weight_after: float | None = None,
+                 **kw: Any) -> None:
+        self.stall_weight_after = stall_weight_after
         super().__init__(*args, **kw)
         if collapse_rate < 0.0 or not 0.0 < collapse_frac <= 1.0:
             raise ValueError("collapse_rate >= 0 and 0 < collapse_frac <= 1")
@@ -99,6 +105,12 @@ class RCABR8(RCABR6):
             p = (1.0 - cfg.ttp_mix) * p + cfg.ttp_mix * (pt * (self._times[None, :] > start)).sum(axis=1)
         return p
 
+    def reset(self) -> None:
+        """Start a new session (and its stall memory)."""
+        super().reset()
+        self._mu_now = self.cfg.stall_weight
+        self._req_start: float | None = None
+
     def decide(self, state: State) -> int:
         """``RCABR6.decide`` (DP planner) with the per-download chance constraint."""
         if self.cfg.planner != "dp":
@@ -111,6 +123,11 @@ class RCABR8(RCABR6):
         if not state.size_history_kbit or not state.sizes_ahead_kbit:
             raise ValueError("RC-ABR 8 runs on physics v4 states (observed history and manifest sizes)")
         sizes, dls, rtts = self._hist.observe(state)
+        if self._req_start is not None and dls and dls[-1] > self._req_start + 1e-6 and self.stall_weight_after:
+            self._mu_now = self.stall_weight_after                       # the previous download stalled
+        lad = self._lad
+        self._req_start = ((min(state.buffer_s, lad.buffer_cap_s - lad.segment_duration_s) if REAL_TIME_PLAYBACK
+                            else state.buffer_s) if state.playing else None)
         if self.cfg.startup_lowest and not state.playing:
             return None
         feats, lvl = features8(sizes, dls, rtts) if self.rtt_history else features6(sizes, dls, rtts, self.cfg.context)
@@ -144,7 +161,7 @@ class RCABR8(RCABR6):
         from abr.eval.abandon import ABANDON_MULTIPLIER, MIN_ELAPSED_S, SAFETY
         from abr.policy.ttp_mpc import history_features, with_size
         lad, cfg = self._lad, self.cfg
-        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, cfg.stall_weight
+        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, self._mu_now
         grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
         nb, nr = len(grid), lad.n_rungs
         step_rates = self.segment_rates(rates)
@@ -198,7 +215,7 @@ class RCABR8(RCABR6):
         """``RCABR6._dp_mix`` with the TTP atoms at ``self._times``."""
         from abr.policy.ttp_mpc import history_features, with_size
         lad, cfg = self._lad, self.cfg
-        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, cfg.stall_weight
+        seg, cap, mu = lad.segment_duration_s, lad.buffer_cap_s, self._mu_now
         grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
         nb, nr = len(grid), lad.n_rungs
         step_rates = self.segment_rates(rates)
