@@ -1,0 +1,15 @@
+{
+ "description": "RC-ABR forecasters g8: g4's design (features6, horizons to 48 s, 256 hidden, 16 epochs, 28000 TRAIN windows, one DAgger round) with every rollout under rule A1 (audit A4) and the audit-corrected comparators as behaviour policies",
+ "behaviours": {
+  "ttp_mpc": {"kind": "ttp_mpc8", "net": "pipeline/p8_models/ttp8_fugu_s0.npz", "horizon": 5, "mu": 16.0, "startup": "lowest"},
+  "mpc": {"kind": "mpc8", "horizon": 3, "mu": 16.0, "startup": "lowest"},
+  "bola": {"kind": "bola", "buffer_target_s": 6.0, "startup": "own"},
+  "robustmpc": {"kind": "robustmpc8", "horizon": 3, "mu": 16.0, "startup": "lowest"},
+  "random": {"kind": "random"}
+ },
+ "hidden": 256, "epochs": 16, "bank_max": 4000000,
+ "grid": [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 48],
+ "bank_ranges": [[0, 8000], [10000, 30000]],
+ "dagger": {"ranges": [[0, 8000]], "settings": {"planner": "dp", "horizon": 12, "persistence": 0.9, "risk_tau": 0.1, "stall_weight": 32.0}},
+ "train_workers": 2
+}
