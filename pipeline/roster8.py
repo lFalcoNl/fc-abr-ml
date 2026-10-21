@@ -2,6 +2,7 @@
 
 A spec is {"kind": ..., settings...}; the kinds:
 - "ml6": RC-ABR 6 from ml6.ml_policy (settings: net_path, ttp_net, horizon, risk_tau, planner, stall_weight, ...);
+- "ml8": RC-ABR 8 (``abr.policy.rcabr8``), the same settings;
 - "ttp_mpc8": the Fugu approximation with the audit's fixes (``abr.policy.comparators8.TTPMPC8``); settings
   ``net`` (a TTP .npz, its ``tail_s`` read when present), ``horizon``, ``mu``;
 - "mpc8", "robustmpc8": MPC and RobustMPC with the audit's fixes (``horizon``, ``mu``);
@@ -30,6 +31,24 @@ def load_tail(path: str) -> float | None:
     return float(z["tail_s"]) if "tail_s" in z else None
 
 
+def ml8_policy(net_path: str, horizon: int = 12, risk_tau: float = 0.10, planner: str = "dp",
+               persistence: float = 0.0, stall_weight: float = 16.0, ttp_mix: float = 0.0, ttp_net: str = "",
+               name: str = "rcabr8") -> Any:
+    """RC-ABR 8 (``abr.policy.rcabr8``): ml6.ml_policy's construction, the TTP's open bin at its ``tail_s``."""
+    from abr.config import Config
+    from abr.policy.rcabr6 import N_CONTEXT, N_FEAT6, RCABR6Config
+    from abr.policy.rcabr8 import RCABR8
+    from abr.training.capacity6 import as_forecaster, load
+    net, _ = load(str(REPO / net_path))
+    cfg = RCABR6Config(horizon=horizon, risk_tau=risk_tau, planner=planner, persistence=persistence,
+                       context=net.d_in == N_FEAT6 + N_CONTEXT, stall_weight=stall_weight, ttp_mix=ttp_mix)
+    ttp, tail = None, None
+    if ttp_mix > 0:
+        from abr.policy.ttp_mpc import load_ttp
+        ttp, tail = load_ttp(str(REPO / ttp_net)), load_tail(ttp_net)
+    return RCABR8(as_forecaster(net), Config().ladder, cfg, name=name, grid=net.grid, ttp_nets=ttp, tail_s=tail)
+
+
 def build(spec: dict[str, Any]) -> Any:
     from abr.config import Config
     lad = Config().ladder
@@ -37,6 +56,8 @@ def build(spec: dict[str, Any]) -> Any:
     if kind == "ml6":
         import ml6
         return ml6.ml_policy(**{k: v for k, v in spec.items() if k != "kind"})
+    if kind == "ml8":
+        return ml8_policy(**{k: v for k, v in spec.items() if k != "kind"})
     if kind == "fixed":
         class Fixed:
             name = f"fixed{spec['rung']}"
