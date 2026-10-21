@@ -15,6 +15,9 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
   start buffer (above the lowest rung), the player abandons it after one second and refetches the highest rung that
   fits the remaining buffer at 0.9 x the observed rate; the DP then values the delivered rung, its fetch time and the
   next state with the delivered rung as the last one. RC-ABR 6 priced such downloads as if they ran to the end.
+* ``stall_event``: a cost per stall event in the planner's objective, on top of ``stall_weight`` per second. The
+  stall metrics count events (stall count, stalled share) as well as seconds; short stalls after an abandonment
+  cost little per second but count fully as events.
 * ``rtt_history``: the forecaster's input adds the RTT of the last ``N_RTT`` downloads (log RTT over the session's
   minimum, zero-padded) to features6 with the session context (``features8``); the checkpoint's input width
   selects it. RTT is observed by every controller (TTP-MPC's predictor sees the last RTT and the minimum).
@@ -51,9 +54,9 @@ class RCABR8(RCABR6):
     """RC-ABR 6 with the Part B settings above."""
 
     def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
-                 a1_plan: bool = False, **kw: Any) -> None:
+                 a1_plan: bool = False, stall_event: float = 0.0, **kw: Any) -> None:
         super().__init__(*args, **kw)
-        self.a1_plan = a1_plan
+        self.a1_plan, self.stall_event = a1_plan, stall_event
         if rtt_history and self.cfg.planner != "dp":
             raise ValueError("features8 is wired into the DP planner only")
         self.rtt_history = rtt_history
@@ -166,7 +169,7 @@ class RCABR8(RCABR6):
                 stall = np.maximum(0.0, t - start[:, None])
                 nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - t) + seg)
                 ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
-                base = q[deliv] - mu * stall + value[ni, deliv]                           # (B, atoms)
+                base = q[deliv] - mu * stall - self.stall_event * (stall > 1e-6) + value[ni, deliv]   # (B, atoms)
                 for last in range(nr):
                     expected[:, last, r] = ((base - np.abs(q[deliv] - q[last])) * probs[None, :]).sum(axis=1)
             if h == 0:
@@ -201,7 +204,8 @@ class RCABR8(RCABR6):
                 stall = np.maximum(0.0, times[None, :] - start[:, None])
                 nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - times[None, :]) + seg)
                 ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
-                expected[:, r] = ((self._q[r] - mu * stall + value[ni, r]) * probs[None, :]).sum(axis=1)
+                expected[:, r] = ((self._q[r] - mu * stall - self.stall_event * (stall > 1e-6) + value[ni, r])
+                                  * probs[None, :]).sum(axis=1)
             q_val = expected[:, None, :] - sw[None, :, :]
             value = q_val.max(axis=2)
             if h == 0:
