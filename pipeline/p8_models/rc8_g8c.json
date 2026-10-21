@@ -1,0 +1,116 @@
+{
+ "tag": "g8c",
+ "conf": {
+  "description": "RC-ABR forecasters g8c: g4's design (horizons to 48 s, 256 hidden, 16 epochs, 28000 TRAIN windows, one DAgger round) with the session-context inputs (features6 context=True: held-out pinball 0.0472 vs 0.0484 in pipeline/featval8.py; the RTT history added nothing), every rollout under rule A1 (audit A4), the audit-corrected comparators as behaviour policies",
+  "behaviours": {
+   "ttp_mpc": {
+    "kind": "ttp_mpc8",
+    "net": "pipeline/p8_models/ttp8_fugu_s0.npz",
+    "horizon": 5,
+    "mu": 16.0,
+    "startup": "lowest"
+   },
+   "mpc": {
+    "kind": "mpc8",
+    "horizon": 3,
+    "mu": 16.0,
+    "startup": "lowest"
+   },
+   "bola": {
+    "kind": "bola",
+    "buffer_target_s": 6.0,
+    "startup": "own"
+   },
+   "robustmpc": {
+    "kind": "robustmpc8",
+    "horizon": 3,
+    "mu": 16.0,
+    "startup": "lowest"
+   },
+   "random": {
+    "kind": "random"
+   }
+  },
+  "hidden": 256,
+  "epochs": 16,
+  "bank_max": 4000000,
+  "grid": [
+   1,
+   2,
+   3,
+   4,
+   6,
+   8,
+   12,
+   16,
+   24,
+   32,
+   40,
+   48
+  ],
+  "bank_ranges": [
+   [
+    0,
+    8000
+   ],
+   [
+    10000,
+    30000
+   ]
+  ],
+  "dagger": {
+   "ranges": [
+    [
+     0,
+     8000
+    ]
+   ],
+   "settings": {
+    "planner": "dp",
+    "horizon": 12,
+    "persistence": 0.9,
+    "risk_tau": 0.1,
+    "stall_weight": 32.0
+   }
+  },
+  "train_workers": 2,
+  "features": "f6ctx"
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "net": "pipeline/p8_models/rc8_g8c_s0.pt",
+   "sha256": "8c0ea8685a0e18a305cf787171f95e63df723d388b68d3a96c5fb7e5cfd771d6",
+   "val_pinball": 0.04611077904701233
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p8_models/rc8_g8c_s1.pt",
+   "sha256": "82817bbbc148e5e04d51210de0bff6dd4b02a68c7b93f03cf311ae30653b659f",
+   "val_pinball": 0.046342622488737106
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p8_models/rc8_g8c_s2.pt",
+   "sha256": "f981a25fd5a962f97b0ae87222b2cd8419b51d0fbd6110ac6007d20642a64867",
+   "val_pinball": 0.046781834214925766
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p8_models/rc8_g8c_s3.pt",
+   "sha256": "2c1815f33f834eba7b3255ced560f40e649b2dc54a15d6cf656effca2492c594",
+   "val_pinball": 0.04603252187371254
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p8_models/rc8_g8c_s4.pt",
+   "sha256": "2e021cc7b8618536584032e71018ce978d070703bc97bf4020a3d3b8b25d5111",
+   "val_pinball": 0.04594254866242409
+  }
+ ],
+ "seconds": 2933,
+ "banks": {
+  "bank8_g8c_r1.npz": "7111dfdb112efd9a5bde96cf757ffa6e98e6f919dd7209ba6f8c9e905d7eb22b",
+  "bank8_g8c_r2.npz": "315513569b62f0e5875033936a5faf09484f62c6c98aa62c2d068f60c153707f"
+ }
+}
