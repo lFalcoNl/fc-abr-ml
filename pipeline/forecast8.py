@@ -5,8 +5,9 @@
     cd abr_v2 && python ../pipeline/forecast8.py <tag>         # reads pipeline/p8_cycles/<tag>.json
 
 The cycle file: {"behaviours": {label: roster8 spec or {"kind": "random"}}, "hidden", "epochs", "bank_max", "grid",
-"bank_ranges", "dagger": {"ranges", "settings"} or null, "train_workers", "features": "f6" (default) or "f8"}.
-"f8" is ``abr.policy.rcabr8.features8`` (session context and RTT history); its DAgger round runs RC-ABR 8. The DAgger round rolls out the round-1
+"bank_ranges", "dagger": {"ranges", "settings"} or null, "train_workers", "features": "f6" (default), "f6ctx"
+(features6 with the session context) or "f8" (``abr.policy.rcabr8.features8``: context and RTT history; its DAgger
+round runs RC-ABR 8). The DAgger round rolls out the round-1
 seed-0 forecaster inside RC-ABR 6 with "settings". Writes pipeline/p8_models/rc8_<tag>_s{0..4}.pt and rc8_<tag>.json.
 TRAIN-select (train6 positions 8000..9999) is never in a bank.
 """
@@ -66,7 +67,7 @@ def _bank_part(job: tuple[list[int], dict[str, Any], str]) -> dict[str, np.ndarr
     from abr.policy.rcabr6 import History, features6
     from abr.policy.rcabr8 import features8
     pos, behaviours, fset = job
-    feat = features8 if fset == "f8" else features6
+    feat = {"f6": features6, "f6ctx": lambda *h: features6(*h, context=True), "f8": features8}[fset]
     lad = Config().ladder
     xs, fs, gs = [], [], []
     for p, tr in zip(pos, puffer6.load("train6", pos), strict=True):
