@@ -19,7 +19,7 @@ PIPE = Path(__file__).resolve().parent
 SPECS = PIPE / "p8_specs"
 
 
-P4_SINGLE = ("pipeline/p4_models/ttp4_s0.npz",)
+P4_SINGLE = ("pipeline/p4_models/ttp4_s0.npz", "pipeline/p6_models/ttp6_s0.npz")   # single earlier checkpoints
 PENSIEVE_P4 = "pipeline/p4_models/pensieve_puffer_s42.pt"
 
 
