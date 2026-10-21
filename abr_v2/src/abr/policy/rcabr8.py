@@ -18,6 +18,9 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
 * ``stall_event``: a cost per stall event in the planner's objective, on top of ``stall_weight`` per second. The
   stall metrics count events (stall count, stalled share) as well as seconds; short stalls after an abandonment
   cost little per second but count fully as events.
+* ``stall_net`` / ``stall_cap``: a dedicated next-download stall classifier (``pipeline/stallnet8.py``, trained on
+  TRAIN with counterfactual per-rung labels under rule A1) forbids every rung whose predicted stall probability
+  exceeds ``stall_cap`` (the lowest rung is always allowed).
 * ``rtt_history``: the forecaster's input adds the RTT of the last ``N_RTT`` downloads (log RTT over the session's
   minimum, zero-padded) to features6 with the session context (``features8``); the checkpoint's input width
   selects it. RTT is observed by every controller (TTP-MPC's predictor sees the last RTT and the minimum).
@@ -54,9 +57,11 @@ class RCABR8(RCABR6):
     """RC-ABR 6 with the Part B settings above."""
 
     def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
-                 a1_plan: bool = False, stall_event: float = 0.0, **kw: Any) -> None:
+                 a1_plan: bool = False, stall_event: float = 0.0, stall_net: Any = None, stall_cap: float = 1.0,
+                 **kw: Any) -> None:
         super().__init__(*args, **kw)
         self.a1_plan, self.stall_event = a1_plan, stall_event
+        self.stall_net, self.stall_cap = stall_net, stall_cap
         if rtt_history and self.cfg.planner != "dp":
             raise ValueError("features8 is wired into the DP planner only")
         self.rtt_history = rtt_history
@@ -113,6 +118,9 @@ class RCABR8(RCABR6):
         allowed[np.unique(self._seqs[ok, 0])] = True
         if self.max_risk < 1.0 and state.playing:
             allowed &= self.first_risk(table, lvl, state, rtts) <= self.max_risk
+            allowed[0] = True
+        if self.stall_net is not None and state.playing:
+            allowed &= self.stall_net(sizes, dls, rtts, state) <= self.stall_cap
             allowed[0] = True
         if self.a1_plan:
             q_first = self._dp_a1(np.exp(table) * lvl, state, ahead, rtts)
