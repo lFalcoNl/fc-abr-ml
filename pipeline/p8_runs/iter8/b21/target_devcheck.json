@@ -1,0 +1,1658 @@
+{
+ "n_windows": 1500,
+ "units": {
+  "mean": {
+   "comparators": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.015392663167865495,
+       "p": 0.0059994000599940004,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.024750864284921258,
+       "p": 0.0018998100189981002,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0001084398745432953,
+       "p": 0.0020997900209979003,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.03186666666666667,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.01436262815649862,
+       "p": 0.0096990300969903,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.013066666666666667,
+       "p": 0.0004999500049995,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": -1.5450603759366763e-18,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": -0.00885442176870859,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "ttp_mpc6": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.0293981491833634,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.003880165207383623,
+       "p": 0.39016098390160986,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": 3.9696096165963004e-05,
+       "p": 0.24047595240475952,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.00013333333333333301,
+       "p": 0.5216478352164784,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": 0.009581048799649314,
+       "p": 0.12208779122087791,
+       "pass": false
+      },
+      "stalled": {
+       "diff": 0.0003999999999999999,
+       "p": 0.47365263473652636,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": -1.5450603759366763e-18,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.014534693877549907,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.29094754079629626,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.08357101035532306,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0004026526939173157,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.11053333333333334,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.04913372811383676,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.05039999999999999,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": -1.5450603759366763e-18,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.2658285714285705,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "robustmpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8666938933214806,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.03486411836963317,
+       "p": 0.9993000699930007,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00015059665515603415,
+       "p": 0.9994000599940006,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.019466666666666667,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.023906765783229877,
+       "p": 0.999000099990001,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.010933333333333333,
+       "p": 0.999000099990001,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": -1.5450603759366763e-18,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 1.0304598639455775,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "bola": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.818222721257825,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.036198749481245414,
+       "p": 1.0,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00015762714569376402,
+       "p": 1.0,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.025466666666666665,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.023692448393943265,
+       "p": 1.0,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.016266666666666665,
+       "p": 1.0,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": -1.5450603759366763e-18,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.9615251700680264,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "pensieve_puffer": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.41205424755698977,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.2939921071658332,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0014388313485019033,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.38386666666666663,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.07065160397918212,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.04973333333333333,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.11241402597745002,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.31205578231292325,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": false
+  },
+  "s0": {
+   "comparators": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.01800756399895523,
+       "p": 0.0053994600539946005,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.034543998080133635,
+       "p": 0.0012998700129987,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.00013489938801831657,
+       "p": 0.0011998800119988001,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.037333333333333336,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.014695347938606261,
+       "p": 0.018198180181981802,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.016,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": -0.008715646258503384,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "ttp_mpc6": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.032013050014453134,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.013673299002596001,
+       "p": 0.13018698130186981,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": 6.615560964098428e-05,
+       "p": 0.1304869513048695,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": 0.005333333333333333,
+       "p": 0.1957804219578042,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": 0.009913768581756955,
+       "p": 0.1436856314368563,
+       "pass": false
+      },
+      "stalled": {
+       "diff": 0.0033333333333333335,
+       "p": 0.23837616238376164,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.014673469387755114,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.293562441627386,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.09336414415053544,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.00042911220739233686,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.116,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.049466447895944406,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.05333333333333334,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.2659673469387758,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "robustmpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8693087941525703,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.025070984574420786,
+       "p": 0.994000599940006,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.0001241371416810129,
+       "p": 0.9943005699430058,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.014,
+       "p": 0.999000099990001,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.023574046001122236,
+       "p": 0.9975002499750025,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.008,
+       "p": 0.9904009599040096,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 1.0305986394557825,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "bola": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8208376220889148,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.02640561568603303,
+       "p": 0.9994000599940006,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00013116763221874276,
+       "p": 0.9994000599940006,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.02,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.023359728611835627,
+       "p": 0.9995000499950005,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.013333333333333334,
+       "p": 1.0,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.9616639455782315,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "pensieve_puffer": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.41466914838807944,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.3037852409610456,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0014652908619769243,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.3893333333333333,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.07098432376128974,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.05266666666666667,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.11241402597745002,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.3121945578231285,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": false
+  },
+  "s1": {
+   "comparators": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.013715102914590447,
+       "p": 0.0124987501249875,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.013760836009266508,
+       "p": 0.0575942405759424,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": 6.981135417723115e-05,
+       "p": 0.053594640535946404,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": 0.028,
+       "p": 0.0027997200279972004,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.009722581192235576,
+       "p": 0.07889211078892111,
+       "pass": false
+      },
+      "stalled": {
+       "diff": 0.012,
+       "p": 0.0044995500449955,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": -0.009374149659863927,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "ttp_mpc6": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.027720588930088354,
+       "p": 0.00039996000399960006,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.00710986306827113,
+       "p": 0.6634336566343366,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": 1.0675757998988647e-06,
+       "p": 0.5024497550244975,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.004,
+       "p": 0.7546245375462454,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": 0.00494100183538627,
+       "p": 0.28617138286171384,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.0006666666666666666,
+       "p": 0.6076392360763924,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.01401496598639457,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.2892699805430212,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.07258098207966832,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0003640241735512514,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.10666666666666667,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.044493681149573715,
+       "p": 0.00019998000199980003,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.04933333333333333,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.26530884353741524,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "robustmpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8650163330682055,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.045854146645287926,
+       "p": 0.9998000199980002,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00018922517552209833,
+       "p": 0.9998000199980002,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.023333333333333334,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.028546812747492923,
+       "p": 0.9997000299970003,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.012,
+       "p": 0.999000099990001,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 1.0299401360544218,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "bola": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8165451610045499,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.04718877775690016,
+       "p": 1.0,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00019625566605982817,
+       "p": 1.0,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.029333333333333333,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.02833249535820631,
+       "p": 1.0,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.017333333333333333,
+       "p": 1.0,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.9610054421768711,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "pensieve_puffer": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.41037668730371474,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.2830020788901785,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.001400202828135839,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.38,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.06601155701491906,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.048666666666666664,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.11241402597745002,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.31153605442176796,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": false
+  },
+  "s2": {
+   "comparators": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.01793341799880539,
+       "p": 0.006299370062993701,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.029791925954674767,
+       "p": 0.009299070092990702,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0001099214722000645,
+       "p": 0.0103989601039896,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.03333333333333333,
+       "p": 0.00039996000399960006,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.012074606381274406,
+       "p": 0.0524947505249475,
+       "pass": false
+      },
+      "stalled": {
+       "diff": 0.012666666666666666,
+       "p": 0.0013998600139986002,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": -0.003896598639455767,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "ttp_mpc6": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.0319389040143033,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.008921226877137133,
+       "p": 0.21347865213478653,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": 4.11776938227322e-05,
+       "p": 0.2221777822217778,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": 0.0013333333333333333,
+       "p": 0.4330566943305669,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": 0.007293027024425101,
+       "p": 0.18438156184381563,
+       "pass": false
+      },
+      "stalled": {
+       "diff": 0.0,
+       "p": 0.5417458254174583,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.01949251700680273,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.29348829562723616,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.08861207202507657,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0004041342915740848,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.112,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.046845706338612556,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.05,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.2707863945578234,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "robustmpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8692346481524205,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.02982305669987966,
+       "p": 0.9979002099790021,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00014911505749926496,
+       "p": 0.9982001799820018,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.018,
+       "p": 0.9996000399960004,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.02619478755845409,
+       "p": 0.9989001099890011,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.011333333333333334,
+       "p": 0.9985001499850015,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 1.0354176870748302,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "bola": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.820763476088765,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.031157687811491898,
+       "p": 1.0,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00015614554803699483,
+       "p": 1.0,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.024,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.02598047016916748,
+       "p": 1.0,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.016666666666666666,
+       "p": 1.0,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.9664829931972791,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "pensieve_puffer": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.4145950023879297,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.2990331688355867,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0014403129461586725,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.38533333333333336,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.06836358220395788,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.04933333333333333,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.11241402597745002,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.3170136054421761,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": false
+  },
+  "s3": {
+   "comparators": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.011098574837594558,
+       "p": 0.036896310368963105,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.021893552106799972,
+       "p": 0.0027997200279972004,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.00011005316733123312,
+       "p": 0.0023997600239976003,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.03,
+       "p": 0.0007999200079992001,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.018061133500580022,
+       "p": 0.0017998200179982,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.011333333333333334,
+       "p": 0.0044995500449955,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": -0.01586938775510203,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "ttp_mpc6": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.02510406085309247,
+       "p": 0.0010998900109989002,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.0010228530292623384,
+       "p": 0.46045395460453953,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": 4.130938895390083e-05,
+       "p": 0.23767623237676233,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.002,
+       "p": 0.6471352864713529,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": 0.013279554143730719,
+       "p": 0.05069493050694931,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.0013333333333333333,
+       "p": 0.666033396660334,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.007519727891156465,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.2866534524660253,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.08071369817720178,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0004042659867052534,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.10866666666666666,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.05283223345791816,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.048666666666666664,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.25881360544217713,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "robustmpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8623998049912097,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.03772143054775445,
+       "p": 0.9991000899910009,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00014898336236809635,
+       "p": 0.9991000899910009,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.021333333333333333,
+       "p": 0.9998000199980002,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.020208260439148477,
+       "p": 0.9942005799420058,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.012666666666666666,
+       "p": 0.9995000499950005,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 1.0234448979591841,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "bola": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.813928632927554,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.03905606165936669,
+       "p": 1.0,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.0001560138529058262,
+       "p": 1.0,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.027333333333333334,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.019993943049861865,
+       "p": 0.9996000399960004,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.018,
+       "p": 1.0,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.9545102040816331,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "pensieve_puffer": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.40776015922671877,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.29113479498771194,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0014404446412898408,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.382,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.07435010932326351,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.048,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.11241402597745002,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.30504081632652985,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": false
+  },
+  "s4": {
+   "comparators": {
+    "ttp_mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.016208656089381705,
+       "p": 0.006199380061993801,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.023764009273731405,
+       "p": 0.0032996700329967,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.00011751399098963138,
+       "p": 0.0035996400359964,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.030666666666666665,
+       "p": 0.0006999300069993001,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.01725947176979684,
+       "p": 0.007099290070992901,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.013333333333333334,
+       "p": 0.0012998700129987,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": -0.006416326530612229,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "ttp_mpc6": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.030214142104879615,
+       "p": 0.00029997000299970003,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.002893310196193765,
+       "p": 0.42445755424457554,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": 4.877021261229907e-05,
+       "p": 0.22427757224277572,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.0013333333333333333,
+       "p": 0.6048395160483951,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": 0.012477892412947535,
+       "p": 0.09149085091490851,
+       "pass": false
+      },
+      "stalled": {
+       "diff": 0.0006666666666666666,
+       "p": 0.4811518848115188,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.01697278911564627,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "mpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.29176353371781244,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.08258415534413321,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0004117268103636517,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.10933333333333334,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.05203057172713499,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.050666666666666665,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.26826666666666693,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    },
+    "robustmpc": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8675098862429969,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.03585097338082303,
+       "p": 0.9973002699730027,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.0001415225387096981,
+       "p": 0.9974002599740026,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.020666666666666667,
+       "p": 0.9999000099990001,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.021009922169931656,
+       "p": 0.9964003599640036,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.010666666666666666,
+       "p": 0.9986001399860014,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 1.0328979591836736,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "bola": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.8190387141793414,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": -0.03718560449243527,
+       "p": 1.0,
+       "pass": false
+      },
+      "rebuffer_ratio": {
+       "diff": -0.00014855302924742796,
+       "p": 1.0,
+       "pass": false
+      },
+      "stall_count": {
+       "diff": -0.02666666666666667,
+       "p": 1.0,
+       "pass": false
+      },
+      "longest_stall_s": {
+       "diff": -0.02079560478064505,
+       "p": 0.9997000299970003,
+       "pass": false
+      },
+      "stalled": {
+       "diff": -0.016,
+       "p": 1.0,
+       "pass": false
+      },
+      "startup_s": {
+       "diff": 0.0,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.9639632653061229,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": false
+    },
+    "pensieve_puffer": {
+     "tests": {
+      "qoe_lin": {
+       "diff": 0.41287024047850596,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_s": {
+       "diff": 0.29300525215464335,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "rebuffer_ratio": {
+       "diff": 0.0014479054649482392,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stall_count": {
+       "diff": 0.38266666666666665,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "longest_stall_s": {
+       "diff": 0.07354844759248033,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "stalled": {
+       "diff": 0.05,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "startup_s": {
+       "diff": 0.11241402597745002,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      },
+      "bitrate_mbps": {
+       "diff": 0.3144938775510196,
+       "p": 9.999000099990002e-05,
+       "pass": true
+      }
+     },
+     "pass": true
+    }
+   },
+   "pass": false
+  }
+ },
+ "PASS": false,
+ "passed": 194,
+ "of": 288
+}
