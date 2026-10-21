@@ -2,6 +2,7 @@
 """A dedicated next-download stall classifier for RC-ABR 8 (Part B lever), trained on TRAIN only.
 
     cd abr_v2 && python ../pipeline/stallnet8.py bank  [--n 6000] [--workers 2]   # p8_models/stallbank8.npz
+    cd abr_v2 && python ../pipeline/stallnet8.py bank --lo 3000 --n 8000 --tag b # p8_models/stallbank8b.npz (adds)
     cd abr_v2 && python ../pipeline/stallnet8.py train [--seeds 0,1,2,3,4]        # p8_models/stall8_s{k}.pt
     cd abr_v2 && python ../pipeline/stallnet8.py eval                             # held-out discrimination
 
@@ -118,18 +119,27 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=6000)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--seeds", default="0,1,2,3,4")
+    ap.add_argument("--lo", type=int, default=0)
+    ap.add_argument("--tag", default="", help="'b': the 8000-window bank (positions 0..7999), models stall8b_s<k>")
+    ap.add_argument("--epochs", type=int, default=6)
     a = ap.parse_args()
+    bank = MODELS / f"stallbank8{a.tag}.npz"
+    prefix = f"stall8{a.tag}"
     if a.cmd == "bank":
         if a.n > 8000:
             raise SystemExit("positions 8000..9999 are TRAIN-select")
-        pos = list(range(a.n))
+        pos = list(range(a.lo, a.n))
         parts = [pos[i::a.workers * 8] for i in range(a.workers * 8)]
         with ProcessPoolExecutor(a.workers) as ex:
             res = list(ex.map(_bank_part, parts))
-        np.savez(BANK, **{k: np.concatenate([r[k] for r in res]) for k in ("x", "y", "group")})
+        new = {k: np.concatenate([r[k] for r in res]) for k in ("x", "y", "group")}
+        if a.lo > 0:                                    # extend the first bank (positions 0..lo-1)
+            old = np.load(BANK)
+            new = {k: np.concatenate([old[k], new[k]]) for k in ("x", "y", "group")}
+        np.savez(bank, **new)
         return
     import torch
-    z = np.load(BANK)
+    z = np.load(bank)
     x, y, g = z["x"], z["y"].astype(bool), z["group"]
     val = g % 10 == 0
     if a.cmd == "train":
@@ -142,7 +152,7 @@ def main() -> None:
             opt = torch.optim.Adam(net.parameters(), 1e-3)
             xt = torch.as_tensor((x[~val] - mu) / sd)
             yt = torch.as_tensor(y[~val].astype(np.float32))
-            for _ in range(6):
+            for _ in range(a.epochs):
                 perm = torch.randperm(len(xt))
                 for i in range(0, len(xt), 4096):
                     b = perm[i:i + 4096]
@@ -150,12 +160,12 @@ def main() -> None:
                     opt.zero_grad()
                     loss.backward()
                     opt.step()
-            torch.save({"state": net.state_dict(), "mu": mu, "sd": sd, "seed": 2000 + k}, MODELS / f"stall8_s{k}.pt")
+            torch.save({"state": net.state_dict(), "mu": mu, "sd": sd, "seed": 2000 + k}, MODELS / f"{prefix}_s{k}.pt")
             print(f"[stallnet8] seed {k} trained", flush=True)
         return
     rung = np.rint(x[:, -2] * 7).astype(int)
     for k in (int(s) for s in a.seeds.split(",")):
-        p = StallNet(str(MODELS / f"stall8_s{k}.pt")).prob(x[val])
+        p = StallNet(str(MODELS / f"{prefix}_s{k}.pt")).prob(x[val])
         yv, rv = y[val], rung[val]
         m = rv > 0
         neg = np.sort(p[m & ~yv])[::-1]
