@@ -57,11 +57,16 @@ class RCABR8(RCABR6):
         """``RCABR6.decide`` (DP planner) with the per-download chance constraint."""
         if self.cfg.planner != "dp":
             return super().decide(state)
+        scores = self.scores(state)
+        return 0 if scores is None else int(np.argmax(scores))
+
+    def scores(self, state: State) -> NDArray[Any] | None:
+        """Per rung: the DP value of the first rung, -inf where a constraint forbids it (None: the startup rule)."""
         if not state.size_history_kbit or not state.sizes_ahead_kbit:
             raise ValueError("RC-ABR 8 runs on physics v4 states (observed history and manifest sizes)")
         sizes, dls, rtts = self._hist.observe(state)
         if self.cfg.startup_lowest and not state.playing:
-            return 0
+            return None
         feats, lvl = features6(sizes, dls, rtts, self.cfg.context)
         self._lvl = lvl
         table = np.sort(self._fc(feats), axis=0)
@@ -79,7 +84,7 @@ class RCABR8(RCABR6):
             allowed[0] = True
         q_first = (self._dp_mix(np.exp(table) * lvl, state, ahead, rtts) if self.cfg.ttp_mix > 0
                    else self._dp(np.exp(table) * lvl, state, ahead))
-        return int(np.argmax(np.where(allowed, q_first, -np.inf)))
+        return np.where(allowed, q_first, -np.inf)
 
     def _dp_mix(self, rates: NDArray[Any], state: State, sizes: NDArray[Any], rtts: list[float]) -> NDArray[Any]:
         """``RCABR6._dp_mix`` with the TTP atoms at ``self._times``."""
