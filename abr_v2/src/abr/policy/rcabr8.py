@@ -21,6 +21,12 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
 * ``stall_net`` / ``stall_cap``: a dedicated next-download stall classifier (``pipeline/stallnet8.py``, trained on
   TRAIN with counterfactual per-rung labels under rule A1) forbids every rung whose predicted stall probability
   exceeds ``stall_cap`` (the lowest rung is always allowed).
+* ``collapse_rate`` / ``collapse_frac``: a capacity-collapse hazard. Every capacity atom of the DP gets a collapse
+  branch: with probability 1 - exp(-collapse_rate x transfer time) the link drops to collapse_frac x the atom's rate
+  halfway through the transfer, which then finishes at that rate. The quantile forecaster predicts mean capacity
+  over horizons; sudden collapses during one download are rarer than its lowest quantile, and their cost grows
+  with the download's exposure time (pipeline/stalls8.py: on dev6 the ML's avoidable stalls are collapses during
+  long mid-capacity downloads).
 * ``rtt_history``: the forecaster's input adds the RTT of the last ``N_RTT`` downloads (log RTT over the session's
   minimum, zero-padded) to features6 with the session context (``features8``); the checkpoint's input width
   selects it. RTT is observed by every controller (TTP-MPC's predictor sees the last RTT and the minimum).
@@ -58,8 +64,11 @@ class RCABR8(RCABR6):
 
     def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
                  a1_plan: bool = False, stall_event: float = 0.0, stall_net: Any = None, stall_cap: float = 1.0,
-                 **kw: Any) -> None:
+                 collapse_rate: float = 0.0, collapse_frac: float = 0.25, **kw: Any) -> None:
         super().__init__(*args, **kw)
+        if collapse_rate < 0.0 or not 0.0 < collapse_frac <= 1.0:
+            raise ValueError("collapse_rate >= 0 and 0 < collapse_frac <= 1")
+        self.collapse_rate, self.collapse_frac = collapse_rate, collapse_frac
         self.a1_plan, self.stall_event = a1_plan, stall_event
         self.stall_net, self.stall_cap = stall_net, stall_cap
         if rtt_history and self.cfg.planner != "dp":
@@ -207,8 +216,15 @@ class RCABR8(RCABR6):
             p_ttp = net.probs(np.stack([with_size(hf, sz) for sz in size]))
             expected = np.empty((nb, nr))
             for r in range(nr):
-                times = np.concatenate([rtt + size[r] / step_rates[:, h], self._times])
-                probs = np.concatenate([(1.0 - cfg.ttp_mix) * self._w, cfg.ttp_mix * p_ttp[r]])
+                transfer = size[r] / step_rates[:, h]
+                cap_w = (1.0 - cfg.ttp_mix) * self._w
+                times = np.concatenate([rtt + transfer, self._times])
+                probs = np.concatenate([cap_w, cfg.ttp_mix * p_ttp[r]])
+                if self.collapse_rate > 0:
+                    p_c = 1.0 - np.exp(-self.collapse_rate * transfer)
+                    t_c = rtt + transfer * (0.5 + 0.5 / self.collapse_frac)
+                    probs = np.concatenate([cap_w * (1.0 - p_c), cfg.ttp_mix * p_ttp[r], cap_w * p_c])
+                    times = np.concatenate([rtt + transfer, self._times, t_c])
                 stall = np.maximum(0.0, times[None, :] - start[:, None])
                 nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - times[None, :]) + seg)
                 ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
