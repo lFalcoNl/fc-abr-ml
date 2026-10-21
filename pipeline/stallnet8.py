@@ -90,7 +90,7 @@ class StallNet:
 
     def __init__(self, path: str) -> None:
         import torch
-        d = torch.load(path, map_location="cpu")
+        d = torch.load(path, map_location="cpu", weights_only=False)        # our own checkpoint (numpy mu/sd)
         self.mu, self.sd = d["mu"], d["sd"]
         self.w = [d["state"][f"{i}.weight"].numpy() for i in (0, 2, 4)]
         self.b = [d["state"][f"{i}.bias"].numpy() for i in (0, 2, 4)]
