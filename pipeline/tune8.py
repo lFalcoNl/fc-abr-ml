@@ -6,7 +6,8 @@
 
 Grids:
 - TTP-MPC (fugu recipe), TTP-MPC6 (parity recipe), MPC and RobustMPC: horizon {3, 5, 8} x planning stall weight
-  {16, 24, 32} x startup {lowest, own};
+  {16, 24, 32} x startup {lowest, own}; TTP-MPC and TTP-MPC6 each also with the predictor trained without rule A1
+  (PREREG8_PLAN Amendment 1), the variant and setting with the higher pooled QoE chosen;
 - BOLA: buffer target {6, 8, 10, 12, 15} s x startup {lowest, own};
 - Pensieve-Puffer: no settings (each seed keeps its validation-selected checkpoint).
 The learned comparators are tuned with their seed-0 networks; the chosen setting then applies to all 5 seeds.
@@ -25,13 +26,16 @@ sys.path.insert(0, str(PIPE))
 
 import ml8  # noqa: E402
 
-NETS = {"ttp_mpc": "pipeline/p8_models/ttp8_fugu_s0.npz", "ttp_mpc6": "pipeline/p8_models/ttp8_parity_s0.npz"}
+NETS = {"ttp_mpc": "pipeline/p8_models/ttp8_fugu_s0.npz", "ttp_mpc6": "pipeline/p8_models/ttp8_parity_s0.npz",
+        "ttp_mpc_noa1": "pipeline/p8_models/ttp8_fugu_noa1_s0.npz",
+        "ttp_mpc6_noa1": "pipeline/p8_models/ttp8_parity_noa1_s0.npz"}
+VARIANTS = {"ttp_mpc": ("ttp_mpc", "ttp_mpc_noa1"), "ttp_mpc6": ("ttp_mpc6", "ttp_mpc6_noa1")}   # Amendment 1
 OUT = ml8.RUNS / "comparators8.json"
 
 
 def grid() -> dict[str, dict]:
     specs: dict[str, dict] = {}
-    for name, (h, mu, st) in product(("ttp_mpc", "ttp_mpc6", "mpc", "robustmpc"),
+    for name, (h, mu, st) in product(("ttp_mpc", "ttp_mpc6", "ttp_mpc_noa1", "ttp_mpc6_noa1", "mpc", "robustmpc"),
                                      product((3, 5, 8), (16.0, 24.0, 32.0), ("lowest", "own"))):
         spec = {"kind": "ttp_mpc8", "net": NETS[name]} if name in NETS else {"kind": f"{name}8"}
         specs[f"{name}|h{h}|mu{mu:g}|{st}"] = {**spec, "horizon": h, "mu": mu, "startup": st}
@@ -47,7 +51,7 @@ def main() -> None:
         pooled = {k: float(np.mean([r["m"][k]["qoe_lin"] for r in rows])) for k in specs}
         chosen = {}
         for name in ("ttp_mpc", "ttp_mpc6", "mpc", "robustmpc", "bola"):
-            best = max((k for k in specs if k.split("|")[0] == name), key=lambda k: pooled[k])
+            best = max((k for k in specs if k.split("|")[0] in VARIANTS.get(name, (name,))), key=lambda k: pooled[k])
             chosen[name] = {"label": best, "spec": specs[best], "pooled_qoe_lin": pooled[best]}
         OUT.write_text(json.dumps({"chosen": chosen, "pooled_qoe_lin": pooled,
                                    "rule": "max pooled linear QoE on dev-select-6 positions 0..1499"}, indent=1))
