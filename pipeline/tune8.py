@@ -30,16 +30,16 @@ import ml8  # noqa: E402
 NETS = {"ttp_mpc": "pipeline/p8_models/ttp8_fugu_s0.npz", "ttp_mpc6": "pipeline/p8_models/ttp8_parity_s0.npz",
         "ttp_mpc_noa1": "pipeline/p8_models/ttp8_fugu_noa1_s0.npz",
         "ttp_mpc6_noa1": "pipeline/p8_models/ttp8_parity_noa1_s0.npz",
-        "ttp_mpc_p4": "pipeline/p4_models/ttp4_s0.npz"}
+        "ttp_mpc_p4": "pipeline/p4_models/ttp4_s0.npz", "ttp_mpc6_p6": "pipeline/p6_models/ttp6_s0.npz"}
 # Amendments 1 and 2: each TTP comparator is its best label variant (A1, no-A1, PREREG4's single predictor)
-VARIANTS = {"ttp_mpc": ("ttp_mpc", "ttp_mpc_noa1", "ttp_mpc_p4"), "ttp_mpc6": ("ttp_mpc6", "ttp_mpc6_noa1")}
+VARIANTS = {"ttp_mpc": ("ttp_mpc", "ttp_mpc_noa1", "ttp_mpc_p4"), "ttp_mpc6": ("ttp_mpc6", "ttp_mpc6_noa1", "ttp_mpc6_p6")}
 OUT = ml8.RUNS / "comparators8.json"
 
 
 def grid() -> dict[str, dict]:
     specs: dict[str, dict] = {}
-    for name, (h, mu, st) in product(("ttp_mpc", "ttp_mpc6", "ttp_mpc_noa1", "ttp_mpc6_noa1", "ttp_mpc_p4", "mpc",
-                                      "robustmpc"),
+    for name, (h, mu, st) in product(("ttp_mpc", "ttp_mpc6", "ttp_mpc_noa1", "ttp_mpc6_noa1", "ttp_mpc_p4",
+                                      "ttp_mpc6_p6", "mpc", "robustmpc"),
                                      product((3, 5, 8), (16.0, 24.0, 32.0), ("lowest", "own"))):
         spec = {"kind": "ttp_mpc8", "net": NETS[name]} if name in NETS else {"kind": f"{name}8"}
         specs[f"{name}|h{h}|mu{mu:g}|{st}"] = {**spec, "horizon": h, "mu": mu, "startup": st}

@@ -53,3 +53,5 @@ the same harness). So PREREG4's own checkpoints compete as further variants: TTP
 Each comparator is the variant with the highest pooled dev6 QoE (a 5-seed variant by its 5-seed mean); a winning
 PREREG4 checkpoint is a single-seed comparator, against which every ML seed is tested. Again this can only make the
 target harder.
+For the same reason TTP-MPC6's variants include PREREG6's own TTP-MPC6 predictor (p6_models/ttp6_s0.npz, the parity
+data without rule A1), tuned on the same grid (added 2026-10-21, still before any ML-vs-final-comparator result).
