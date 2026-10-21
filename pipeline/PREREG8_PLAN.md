@@ -44,3 +44,12 @@ retraining does not weaken a comparator, the TTP predictors are also trained wit
 fugu_noa1 and parity_noa1, otherwise identical, 5 sets each) and tuned on the same grid; TTP-MPC and TTP-MPC6 each
 use the variant (A1 or no-A1 labels) and setting with the higher pooled dev6 QoE. This can only make the Part B
 target harder for the ML.
+
+## Amendment 2 (2026-10-21, before any ML-vs-final-comparator result): PREREG4 checkpoints compete
+
+The A1-retrained Pensieve-Puffer seeds (11.10-11.42 dev6 QoE) are also weaker than PREREG4's checkpoint (11.825 with
+the same harness). So PREREG4's own checkpoints compete as further variants: TTP-MPC's PREREG4 predictor
+(p4_models/ttp4_s0.npz) on the same tuning grid, and PREREG4's Pensieve-Puffer (p4_models/pensieve_puffer_s42.pt).
+Each comparator is the variant with the highest pooled dev6 QoE (a 5-seed variant by its 5-seed mean); a winning
+PREREG4 checkpoint is a single-seed comparator, against which every ML seed is tested. Again this can only make the
+target harder.
