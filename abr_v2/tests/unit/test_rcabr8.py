@@ -160,3 +160,17 @@ def test_max_dl_ratio_forbids_rungs_the_link_cannot_sustain() -> None:
     assert sc is not None
     q = np.asarray(LAD.bitrates_kbps)
     assert np.all(np.isinf(sc[q > 8000])) and np.all(np.isfinite(sc[q <= 6000]))
+
+
+def test_buffer_ratio_shrinks_the_segment_at_a_low_buffer() -> None:
+    """At a 5 s buffer a 0.35 ratio allows median downloads up to 1.75 s: the 6 Mb/s rung (3 s at 8 Mb/s) is
+    forbidden; at a full buffer (11 s, up to 3.85 s) it is allowed."""
+    cfg = RCABR6Config(horizon=3, planner="dp", risk_tau=0.99)
+    pol = RCABR8(_fc, LAD, cfg, grid=GRID, buffer_ratio=0.35)
+    q = np.asarray(LAD.bitrates_kbps)
+    pol.reset()
+    low = pol.scores(_state(5.0))
+    pol.reset()
+    full = pol.scores(_state(14.0))
+    assert low is not None and full is not None
+    assert np.isinf(low[q == 6000][0]) and np.isfinite(full[q == 6000][0])
