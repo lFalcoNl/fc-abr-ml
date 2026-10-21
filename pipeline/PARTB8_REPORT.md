@@ -205,3 +205,42 @@ transport signals. Puffer's TTP uses those, but they are not in these traces.
   The freeze is identical.
 - The `train_n`/`val_n` counts in `ttp8_fugu.json` and `ttp8_parity.json` (sets 0-4) are sums of indices (a
   reporting bug, fixed for later files); the networks are unaffected.
+
+## 7. Follow-up goal (after the Part B stop): beat BOLA on stalls without losing QoE to it
+
+Asked after Part B ended. The goal: the ML beats BOLA on QoE and on all five stall metrics, for the 5-seed mean and for
+each seed, on dev6 and devcheck. It was developed on the same open data; nothing sealed was read, and any sealed
+claim would need a new pre-registration. Ledger: `P8-BOLA-*`. Scorer: `pipeline/bola8.py`.
+
+**Why it was hard.** About 20 of BOLA's 33-36 stalled windows are stalls the ML shares to the hundredth of a second.
+Both players request a large segment from a full buffer at the same instant, the link collapses, and the player's
+abandonment rule decides the outcome for both. So the comparison is decided by a few windows. Planner settings,
+a collapse hazard and session caution alone only reached parity.
+
+**What worked.** The candidate bk1 adds three things to B36:
+- a dedicated next-download stall classifier as a veto (cap 0.002);
+- a no-drain cap (median forecast download at most one segment);
+- session caution once the session has stalled: stall weight 1000 and classifier cap 0.0005.
+
+| bk1, 5-seed mean vs BOLA | QoE | rebuffer | rebuffer ratio | stall count | longest stall | stalled share |
+|---|---|---|---|---|---|---|
+| dev6 | +1.4% | +2.1% | +4.3% | +10.4% | +16.9% | +40.0% |
+| devcheck | +1.4% | +6.1% | +9.3% | +5.2% | +29.2% | +26.7% |
+
+All twelve tests are significant (p <= 0.007). Positive means the ML is better.
+
+**Per seed, 7 of 10 seed-week units pass.** The three that miss do so without significance:
+- dev6 seed 2: rebuffer and longest stall;
+- devcheck seeds 0 and 2: stall count and stalled share (p 0.06-0.19).
+
+Variants tried for the per-seed requirement:
+- bk4, bn3: safer, but QoE is no longer significantly above BOLA;
+- bq1: collapse-triggered caution, also too safe;
+- bq2: cap 0.00175, 4 of 10 seed units;
+- the 8000-window classifier (bn1-bn4).
+
+**Cost.** bk1's QoE (11.60 dev6, 12.09 devcheck) is now:
+- below TTP-MPC (-5.4%), TTP-MPC6 (-5.4%), MPC (-3.5%) and Pensieve-Puffer (-1.7%) on dev6;
+- similar on devcheck.
+
+In exchange, bk1 beats every comparator on every stall metric, and RobustMPC on all six.
