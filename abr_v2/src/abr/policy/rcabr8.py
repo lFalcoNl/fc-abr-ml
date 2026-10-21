@@ -31,7 +31,9 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
   outlasted the buffer it started with), the DP prices a second of stall at ``stall_weight_after`` instead of
   ``stall_weight`` for the rest of the session. Sessions that stall once are far likelier to stall again (outage and
   collapse sessions); the other sessions are unaffected. ``stall_cap_after`` likewise replaces ``stall_cap`` (the
-  stall classifier's cap) once the session has stalled.
+  stall classifier's cap) once the session has stalled. With ``caution_on_collapse`` = f > 0 the same caution
+  also starts after an observed collapse: a download whose transfer goodput fell below f x the median of the
+  previous eight (no stall needed).
 * ``max_dl_ratio``: a no-drain cap. Rungs whose median forecast download time exceeds ``max_dl_ratio`` segment
   durations are forbidden (the lowest rung is always allowed): the ML may not spend its buffer on a rung the link
   is not forecast to sustain, which is when a collapse during the download costs a stall.
@@ -73,7 +75,9 @@ class RCABR8(RCABR6):
     def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
                  a1_plan: bool = False, stall_event: float = 0.0, stall_net: Any = None, stall_cap: float = 1.0,
                  collapse_rate: float = 0.0, collapse_frac: float = 0.25, stall_weight_after: float | None = None,
-                 max_dl_ratio: float = 0.0, stall_cap_after: float | None = None, **kw: Any) -> None:
+                 max_dl_ratio: float = 0.0, stall_cap_after: float | None = None, caution_on_collapse: float = 0.0,
+                 **kw: Any) -> None:
+        self.caution_on_collapse = caution_on_collapse
         self.stall_weight_after, self.max_dl_ratio = stall_weight_after, max_dl_ratio
         self.stall_cap_after = stall_cap_after
         super().__init__(*args, **kw)
@@ -129,8 +133,14 @@ class RCABR8(RCABR6):
         if not state.size_history_kbit or not state.sizes_ahead_kbit:
             raise ValueError("RC-ABR 8 runs on physics v4 states (observed history and manifest sizes)")
         sizes, dls, rtts = self._hist.observe(state)
-        if self._req_start is not None and dls and dls[-1] > self._req_start + 1e-6:
-            self._stalled = True                                         # the previous download stalled
+        collapsed = False
+        if self.caution_on_collapse > 0 and len(dls) >= 3:
+            from abr.policy.rcabr6 import transfer_goodputs
+            gp = transfer_goodputs(sizes, dls, rtts)
+            prev = sorted(gp[-9:-1])
+            collapsed = gp[-1] < self.caution_on_collapse * prev[len(prev) // 2]
+        if (self._req_start is not None and dls and dls[-1] > self._req_start + 1e-6) or collapsed:
+            self._stalled = True                                         # the previous download stalled or collapsed
             if self.stall_weight_after:
                 self._mu_now = self.stall_weight_after
         lad = self._lad
