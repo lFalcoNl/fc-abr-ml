@@ -31,6 +31,9 @@ RC-ABR 6 stays unchanged because sealed results were scored with it. Changes her
   outlasted the buffer it started with), the DP prices a second of stall at ``stall_weight_after`` instead of
   ``stall_weight`` for the rest of the session. Sessions that stall once are far likelier to stall again (outage and
   collapse sessions); the other sessions are unaffected.
+* ``max_dl_ratio``: a no-drain cap. Rungs whose median forecast download time exceeds ``max_dl_ratio`` segment
+  durations are forbidden (the lowest rung is always allowed): the ML may not spend its buffer on a rung the link
+  is not forecast to sustain, which is when a collapse during the download costs a stall.
 * ``rtt_history``: the forecaster's input adds the RTT of the last ``N_RTT`` downloads (log RTT over the session's
   minimum, zero-padded) to features6 with the session context (``features8``); the checkpoint's input width
   selects it. RTT is observed by every controller (TTP-MPC's predictor sees the last RTT and the minimum).
@@ -69,8 +72,8 @@ class RCABR8(RCABR6):
     def __init__(self, *args: Any, tail_s: float | None = None, max_risk: float = 1.0, rtt_history: bool = False,
                  a1_plan: bool = False, stall_event: float = 0.0, stall_net: Any = None, stall_cap: float = 1.0,
                  collapse_rate: float = 0.0, collapse_frac: float = 0.25, stall_weight_after: float | None = None,
-                 **kw: Any) -> None:
-        self.stall_weight_after = stall_weight_after
+                 max_dl_ratio: float = 0.0, **kw: Any) -> None:
+        self.stall_weight_after, self.max_dl_ratio = stall_weight_after, max_dl_ratio
         super().__init__(*args, **kw)
         if collapse_rate < 0.0 or not 0.0 < collapse_frac <= 1.0:
             raise ValueError("collapse_rate >= 0 and 0 < collapse_frac <= 1")
@@ -147,6 +150,11 @@ class RCABR8(RCABR6):
             allowed[0] = True
         if self.stall_net is not None and state.playing:
             allowed &= self.stall_net(sizes, dls, rtts, state) <= self.stall_cap
+            allowed[0] = True
+        if self.max_dl_ratio > 0 and state.playing:
+            median_rate = self.segment_rates(np.exp(table) * lvl)[len(TAUS6) // 2, 0]
+            dl_med = state.rtt_ms / 1000.0 + ahead[0] / median_rate
+            allowed &= dl_med <= self.max_dl_ratio * self._lad.segment_duration_s
             allowed[0] = True
         if self.a1_plan:
             q_first = self._dp_a1(np.exp(table) * lvl, state, ahead, rtts)
