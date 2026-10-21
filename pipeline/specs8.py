@@ -19,17 +19,24 @@ PIPE = Path(__file__).resolve().parent
 SPECS = PIPE / "p8_specs"
 
 
+P4_SINGLE = ("pipeline/p4_models/ttp4_s0.npz",)
+PENSIEVE_P4 = "pipeline/p4_models/pensieve_puffer_s42.pt"
+
+
 def comparators() -> dict[str, dict]:
-    chosen = json.loads((PIPE / "p8_runs" / "comparators8.json").read_text())["chosen"]
+    frozen = json.loads((PIPE / "p8_runs" / "comparators8.json").read_text())
     out: dict[str, dict] = {}
-    for name, c in chosen.items():
-        if "net" in c["spec"]:                       # tuned with seed 0's predictor: seed k uses set k of the same recipe
+    for name, c in frozen["chosen"].items():
+        if "net" in c["spec"] and c["spec"]["net"] not in P4_SINGLE:   # seed k uses set k of the tuned recipe
             for k in range(5):
                 out[f"{name}_s{k}"] = {**c["spec"], "net": c["spec"]["net"].replace("_s0.npz", f"_s{k}.npz")}
         else:
             out[name] = c["spec"]
-    for k in range(5):
-        out[f"pensieve_puffer_s{k}"] = {"kind": "pensieve", "net": f"pipeline/p8_models/pensieve8_s{k}.pt"}
+    if frozen.get("pensieve") == "p4":                                  # Amendment 2
+        out["pensieve_puffer"] = {"kind": "pensieve", "net": PENSIEVE_P4}
+    else:
+        for k in range(5):
+            out[f"pensieve_puffer_s{k}"] = {"kind": "pensieve", "net": f"pipeline/p8_models/pensieve8_s{k}.pt"}
     return out
 
 
