@@ -7,6 +7,7 @@ A spec is {"kind": ..., settings...}; the kinds:
 - "mpc8", "robustmpc8": MPC and RobustMPC with the audit's fixes (``horizon``, ``mu``);
 - "bola": BOLA as deployed in dash.js (``buffer_target_s``);
 - "pensieve": a Pensieve checkpoint (``net``);
+- "fixed": always rung ``rung`` (a bound: the lowest rung has the smallest segments and the fullest buffer);
 - "prereg6": a PREREG6 comparator exactly as frozen (``name``: ttp_mpc, ttp_mpc6, mpc or pensieve_puffer), for
   before/after comparisons.
 Every kind except "ml6" and "pensieve" takes ``startup``: "lowest" (the lowest rung until playback starts, the
@@ -36,6 +37,16 @@ def build(spec: dict[str, Any]) -> Any:
     if kind == "ml6":
         import ml6
         return ml6.ml_policy(**{k: v for k, v in spec.items() if k != "kind"})
+    if kind == "fixed":
+        class Fixed:
+            name = f"fixed{spec['rung']}"
+
+            def reset(self) -> None:
+                pass
+
+            def decide(self, state: Any) -> int:
+                return int(spec["rung"])
+        return Fixed()
     if kind == "prereg6":
         import ml6
         return ml6.comparator(spec["name"], ml6.comparator_params("dev6"))
