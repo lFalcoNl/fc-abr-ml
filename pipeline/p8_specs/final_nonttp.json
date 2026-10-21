@@ -1,0 +1,39 @@
+{
+ "mpc": {
+  "kind": "mpc8",
+  "horizon": 3,
+  "mu": 32.0,
+  "startup": "lowest"
+ },
+ "robustmpc": {
+  "kind": "robustmpc8",
+  "horizon": 3,
+  "mu": 16.0,
+  "startup": "lowest"
+ },
+ "bola": {
+  "kind": "bola",
+  "buffer_target_s": 6.0,
+  "startup": "lowest"
+ },
+ "pensieve_puffer_s0": {
+  "kind": "pensieve",
+  "net": "pipeline/p8_models/pensieve8_s0.pt"
+ },
+ "pensieve_puffer_s1": {
+  "kind": "pensieve",
+  "net": "pipeline/p8_models/pensieve8_s1.pt"
+ },
+ "pensieve_puffer_s2": {
+  "kind": "pensieve",
+  "net": "pipeline/p8_models/pensieve8_s2.pt"
+ },
+ "pensieve_puffer_s3": {
+  "kind": "pensieve",
+  "net": "pipeline/p8_models/pensieve8_s3.pt"
+ },
+ "pensieve_puffer_s4": {
+  "kind": "pensieve",
+  "net": "pipeline/p8_models/pensieve8_s4.pt"
+ }
+}
