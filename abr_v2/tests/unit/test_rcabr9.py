@@ -141,3 +141,23 @@ def test_a_cautious_start_uses_the_cautious_settings_for_the_first_decisions_onl
             assert np.array_equal(b, c) and careful._cautious
         else:
             assert np.array_equal(a, b) and not careful._cautious
+
+
+def test_a_higher_switch_weight_prices_moving_away_from_the_last_rung() -> None:
+    """With a one-segment plan, weight 2 lowers each rung's score by exactly its change from the last rung.
+
+    Weight 1 is the metric's own price (the default, as RC-ABR 8).
+    """
+    _, w1 = _pair(RCABR9Config(horizon=1, stall_cap=1.0, stall_cap_after=1.0, max_dl_ratio=100.0))
+    _, w2 = _pair(RCABR9Config(horizon=1, stall_cap=1.0, stall_cap_after=1.0, max_dl_ratio=100.0, switch_weight=2.0))
+    st = SESSION[2]
+    for pol in (w1, w2):
+        pol.reset()
+        for s in SESSION[:2]:
+            pol.decide(s)
+    a, b = w1.scores(st), w2.scores(st)
+    assert a is not None and b is not None
+    q = np.asarray(LAD.bitrates_kbps) / 1000.0
+    moved = np.abs(q - q[st.last_rung])
+    ok = np.isfinite(a) & np.isfinite(b)
+    assert np.allclose((a - b)[ok], moved[ok])
