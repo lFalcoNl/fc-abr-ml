@@ -41,14 +41,21 @@ def parse_rule(text: str) -> tuple[str, tuple[float, ...]]:
 
 
 def build(spec: dict[str, Any]) -> Any:
-    """roster8.build, with the spec's optional "abandon" (rule name, args) attached as the policy's fetch rule."""
+    """roster8.build, with the spec's optional "abandon" (rule name, args) attached as the policy's fetch rule.
+
+    The rule "learned" takes the threshold as its argument and the seed's trigger network from "abandon_net".
+    """
     import roster8
 
-    from abr.eval.abandon9 import RULES
+    from abr.eval.abandon9 import RULES, fetch_learned
+    from abr.policy.stallnet import StallNet
     spec = dict(spec)
-    rule = spec.pop("abandon", None)
+    rule, net = spec.pop("abandon", None), spec.pop("abandon_net", None)
     pol = roster8.build(spec)
-    pol.fetch_rule = RULES[rule[0]](*rule[1]) if rule else None
+    if rule and rule[0] == "learned":
+        pol.fetch_rule = fetch_learned(pol, StallNet(str(PIPE.parent / net)), *rule[1])
+    else:
+        pol.fetch_rule = RULES[rule[0]](*rule[1]) if rule else None
     return pol
 
 
@@ -109,7 +116,11 @@ def main() -> None:
     spec = json.loads(Path(a.spec).read_text())
     ml = specs8.ml(spec)
     if a.abandon:
-        ml = {k: {**v, "abandon": parse_rule(a.abandon)} for k, v in ml.items()}
+        rule = parse_rule(a.abandon)
+        ml = {k: {**v, "abandon": rule} for k, v in ml.items()}
+        if rule[0] == "learned":                            # seed k's own trigger network
+            ml = {k: {**v, "abandon_net": f"pipeline/p9_models/abandon9_s{k.rsplit('_s', 1)[1]}.pt"}
+                  for k, v in ml.items()}
     if a.cmd == "screen":
         ml = {f"ml_s{a.seed}": ml[f"ml_s{a.seed}"]}
     comps = specs8.comparators()
