@@ -64,6 +64,27 @@ def parse_rule(text: str) -> tuple[str, tuple[float, ...]]:
     return name, tuple(float(a) for a in args.split(",") if a)
 
 
+class Tracked:
+    """A comparator with the session's download history recorded, as the learned trigger reads it (ablation)."""
+
+    def __init__(self, inner: Any) -> None:
+        from abr.policy.rcabr6 import History
+        self._inner, self._History = inner, History
+        self._hist = History()
+
+    @property
+    def name(self) -> str:
+        return str(self._inner.name)
+
+    def reset(self) -> None:
+        self._inner.reset()
+        self._hist = self._History()
+
+    def decide(self, state: Any) -> int:
+        self._hist.observe(state)
+        return int(self._inner.decide(state))
+
+
 def build(spec: dict[str, Any]) -> Any:
     """roster8.build, with the spec's optional "abandon" (rule name, args) attached as the policy's fetch rule.
 
@@ -76,6 +97,8 @@ def build(spec: dict[str, Any]) -> Any:
     spec = dict(spec)
     rule, net = spec.pop("abandon", None), spec.pop("abandon_net", None)
     pol = roster8.build(spec)
+    if rule and rule[0] == "learned" and not hasattr(pol, "_hist"):
+        pol = Tracked(pol)                       # a comparator given the ML's trigger (ablation): track its history
     if rule and rule[0] == "learned":
         pol.fetch_rule = fetch_learned(pol, StallNet(str(PIPE.parent / net)), *rule[1])
     else:
@@ -130,14 +153,24 @@ def count(t: dict[str, Any]) -> tuple[int, int]:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["screen", "full"])
+    ap.add_argument("cmd", choices=["screen", "full", "ablation"])
     ap.add_argument("name")
-    ap.add_argument("--spec", required=True)
+    ap.add_argument("--spec", default="")
     ap.add_argument("--split", default="dev6", choices=(*ml8.OPEN_SPLITS, *SPENT))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--abandon", default="")
     ap.add_argument("--net-tag", default="", help="the learned trigger's version: p9_models/abandon9<tag>_s<k>.pt")
     a = ap.parse_args()
+    if a.cmd == "ablation":                          # the comparators with the ML's trigger (network of seed 0)
+        rule = parse_rule(a.abandon)
+        comps = {f"{k}_trig": {**v, "abandon": rule, "abandon_net": f"pipeline/p9_models/abandon9{a.net_tag}_s0.pt"}
+                 for k, v in specs8.comparators().items()}
+        rows = play(a.split, list(range(N_WIN[a.split])), comps, RUNS / a.name / f"{a.split}_0_{N_WIN[a.split]}.jsonl")
+        for k in comps:
+            m = {x: float(np.mean([r["m"][k][x] for r in rows]))
+                 for x in ("qoe_lin", "rebuffer_s", "stall_count", "longest_stall_s", "stalled", "bitrate_mbps")}
+            print(f"[r9 {a.name} {a.split} {k}] " + " ".join(f"{x} {v:.4f}" for x, v in m.items()), flush=True)
+        return
     spec = json.loads(Path(a.spec).read_text())
     ml = specs8.ml(spec)
     if a.abandon:
