@@ -38,8 +38,21 @@ SPENT = {"confirm8": "PREREG8C", "test8": "PREREG8D"}          # sealed week -> 
 _S: dict[str, Any] = {}
 
 
+SEALED: dict[str, tuple[Any, int]] = {}                      # filled only by gate9.py, after its checks
+
+
 def windows(split: str, positions: list[int]) -> list[Any]:
-    """ml8.windows, plus the spent sealed weeks (refused unless their look's result is committed)."""
+    """ml8.windows, plus the spent sealed weeks (refused unless their look's result is committed) and the sealed
+    weeks a gate has opened (``SEALED``: split -> (first day, windows kept))."""
+    if split in SEALED:
+        import puffer6
+        puffer6.FIRST_DAY[split], puffer6.KEEP6[split] = SEALED[split]
+        prev = puffer6.SEALED_OK
+        puffer6.SEALED_OK = True
+        try:
+            return puffer6.load(split, positions)
+        finally:
+            puffer6.SEALED_OK = prev
     if split not in SPENT:
         return ml8.windows(split, positions)
     import subprocess
