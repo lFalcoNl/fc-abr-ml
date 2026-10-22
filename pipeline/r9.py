@@ -9,7 +9,9 @@ named rule of ``abandon9.RULES`` (the comparators keep rule A1, the player's). `
 it against the frozen comparators (the 48 Part B tests of that seed, ml8.target on the seed replicated); ``full``
 plays all 5 seeds and scores the Part B target (288 tests). Rows go to p9_runs/<name>/<split>_0_1500.jsonl
 (resumable); the comparators' rows are PREREG8's (p8_runs/final8), played under rule A1 with the same code.
-Development splits only (ml8.OPEN_SPLITS; dev6, devcheck, trainsel).
+Development splits only: ml8.OPEN_SPLITS (dev6, devcheck, trainsel) and the spent sealed weeks (confirm8, test8),
+which are opened only after their single pre-registered look is committed in TEST_LOOKS.jsonl; their comparator rows
+are the looks' own (p8_runs/sealed8).
 """
 from __future__ import annotations
 
@@ -31,8 +33,30 @@ import ml8  # noqa: E402
 import specs8  # noqa: E402
 
 RUNS = PIPE / "p9_runs"
-N_WIN = 1500
+N_WIN = {"dev6": 1500, "devcheck": 1500, "trainsel": 1500, "confirm8": 1500, "test8": 3000}
+SPENT = {"confirm8": "PREREG8C", "test8": "PREREG8D"}          # sealed week -> the pre-registration that read it
 _S: dict[str, Any] = {}
+
+
+def windows(split: str, positions: list[int]) -> list[Any]:
+    """ml8.windows, plus the spent sealed weeks (refused unless their look's result is committed)."""
+    if split not in SPENT:
+        return ml8.windows(split, positions)
+    import subprocess
+    looks = subprocess.run(["git", "-C", str(PIPE.parent), "show", "HEAD:pipeline/TEST_LOOKS.jsonl"],
+                           capture_output=True, text=True, check=True).stdout
+    if not any(e.get("prereg") == SPENT[split] and e.get("event") == "result" and e.get("kind") == split
+               for e in (json.loads(x) for x in looks.splitlines() if x.strip())):
+        raise SystemExit(f"{split} is not spent: its pre-registered look has no committed result")
+    import puffer8
+    puffer8.SEALED_OK = True
+    return puffer8.load(split, positions)
+
+
+def base_rows_path(split: str) -> Path:
+    """The frozen comparators' rows of a split (PREREG8's runs, or the spent look's own rows)."""
+    return ml8.RUNS / "sealed8" / f"{split}_rows.jsonl" if split in SPENT else \
+        ml8.RUNS / "final8" / f"{split}_0_{N_WIN[split]}.jsonl"
 
 
 def parse_rule(text: str) -> tuple[str, tuple[float, ...]]:
@@ -62,7 +86,7 @@ def build(spec: dict[str, Any]) -> Any:
 def _init(split: str, positions: list[int], specs: dict[str, Any]) -> None:
     import torch
     torch.set_num_threads(1)
-    _S.update(wins=ml8.windows(split, positions), pols={k: build(v) for k, v in specs.items()})
+    _S.update(wins=windows(split, positions), pols={k: build(v) for k, v in specs.items()})
 
 
 def _one(i: int) -> dict[str, Any]:
@@ -109,7 +133,7 @@ def main() -> None:
     ap.add_argument("cmd", choices=["screen", "full"])
     ap.add_argument("name")
     ap.add_argument("--spec", required=True)
-    ap.add_argument("--split", default="dev6", choices=ml8.OPEN_SPLITS)
+    ap.add_argument("--split", default="dev6", choices=(*ml8.OPEN_SPLITS, *SPENT))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--abandon", default="")
     a = ap.parse_args()
@@ -124,9 +148,9 @@ def main() -> None:
     if a.cmd == "screen":
         ml = {f"ml_s{a.seed}": ml[f"ml_s{a.seed}"]}
     comps = specs8.comparators()
-    pos = list(range(N_WIN))
-    cand = play(a.split, pos, ml, RUNS / a.name / f"{a.split}_0_{N_WIN}.jsonl")
-    base = ml8.play(a.split, pos, comps, ml8.RUNS / "final8" / f"{a.split}_0_{N_WIN}.jsonl")
+    pos = list(range(N_WIN[a.split]))
+    cand = play(a.split, pos, ml, RUNS / a.name / f"{a.split}_0_{len(pos)}.jsonl")
+    base = ml8.play(a.split, pos, {}, base_rows_path(a.split))       # cached rows only: nothing is replayed
     seeds = [a.seed] if a.cmd == "screen" else list(range(ml8.N_SEEDS))
     labs = {k: (f"ml_s{a.seed}" if a.cmd == "screen" else f"ml_s{k}") for k in range(ml8.N_SEEDS)}
     rows = [{"name": b["name"], "m": {**{k: b["m"][k] for k in comps}, **{f"ml_s{k}": c["m"][labs[k]] for k in labs}}}
