@@ -331,3 +331,55 @@ bcal's own dev numbers came after dev-guided choices, so they are likely optimis
 - **After 60 s the ML wins:** 27 s less than BOLA on dev6 and 30-42 s less on devcheck.
 - The pattern: the ML jumps to 6-16 Mb/s rungs at segments 3-5 with 7-12 s of buffer. A collapse then forces an
   abandonment whose refetch is still a high rung. BOLA ramps up and has a fuller buffer when it gets there.
+
+### 8d. The dev loop to claim8c
+
+Each iteration was logged before its result (`P8-C-it*`):
+
+| iteration | change | TRAIN-select gate | dev result (of 384) |
+|---|---|---|---|
+| 1 | cautious session start (first 4 decisions with the after-stall settings) | - | 360 (reverted) |
+| 2 | planner switching weight 1.5 | failed (identical frontier) | not run |
+| 3 | **price the classified stall probability instead of vetoing on it** | passed (rebuffer -3%, longest -17%, stalled -13% at equal QoE) | **384** |
+
+**Why iteration 3 works.** A hard classifier cap flickers: a rung's probability crosses the cap, the controller is
+forced down, then comes back up. Switches rose from 4.4 without a classifier to 7.2 at the strictest cap, and in
+linear QoE switching cost the ML ~0.33 against BOLA's ~0.20. Pricing the probability makes small changes move the
+score only a little, so they cannot outweigh the switching cost. The QoE saved is then spent on safety by the
+equal-QoE calibration.
+
+**The frozen candidate.** bsp9 (per-seed prices 5140-8911) passed claim8c on both dev weeks, 192 of 192 each. It also
+set a new best on Part B's original target, 240 of 288 on each week (previous best 216). It was frozen as
+`p8_specs/final8c.json`.
+
+### 8e. Part C (PREREG8C): confirm8 FAIL, test8 still sealed
+
+The pre-registration (`pipeline/PREREG8C.md`, lock `80906814814e`) was committed and pushed before the look.
+`gate8.py run confirm8` ran once on Puffer 2023-10-01..07, the first 1500 of 410,493 windows.
+
+**Result: FAIL, 165 of 192 tests** (the second bootstrap seed also fails). Under the pre-registration, test8
+(2024-01) stays sealed and Part C ends here.
+
+| unit | misses |
+|---|---|
+| 5-seed mean | RobustMPC: rebuffer, ratio, longest (ML better by 24-28%, p 0.22) |
+| seeds 0, 1, 3 | RobustMPC: rebuffer, ratio, longest (better by 23-45%, p 0.13-0.23); stall count and stalled share (better by 46-50%, p 0.058) |
+| seed 2 | RobustMPC: rebuffer, ratio, longest (better by 43-49%, p 0.12) |
+| seed 4 | RobustMPC: rebuffer, ratio, longest (**worse** by 6-8%), stall count and stalled (better, p 0.13); BOLA: longest stall (better by 28%, p 0.19) |
+
+**What passed:**
+- **BOLA:** the 5-seed mean beats it on QoE (+1.6%) and on all five stall metrics (+50% to +55%, p <= 0.002); four of
+  five seeds pass all six.
+- **TTP-MPC, TTP-MPC6, MPC, Pensieve-Puffer:** every unit beats them on every stall metric (78-98% fewer stalls).
+- **RobustMPC:** the ML's QoE is higher (+2.2%).
+
+**Descriptive QoE:** the ML 12.92, against TTP-MPC 13.46, TTP-MPC6 13.47, MPC 13.21, Pensieve 13.11, BOLA 12.72 and
+RobustMPC 12.65.
+
+**Reading.**
+- **Stalls were rare that week for the low-stall controllers**, so the per-seed tests against RobustMPC had little
+  power: the differences lean the ML's way except for seed 4, but they are not significant.
+- **RobustMPC was the binding comparator.** The claim's RobustMPC tests, added to the user's BOLA goal when the claim
+  was written, are what failed.
+- **Nothing here can be changed after the look.** Any further attempt would need a new pre-registration, and only
+  test8 remains unread.
