@@ -225,13 +225,17 @@ def session_context(policy: Any) -> tuple[NDArray[Any], float, float]:
     return ctx, lvl, (h.rtts_ms[-1] if h.rtts_ms else 50.0)
 
 
-def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0) -> FetchRule:
+def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0, margin_s: float = 0.5) -> FetchRule:
     """Abandon to the lowest rung when the learned trigger's probability exceeds ``threshold``.
 
     ``fallback`` 1: where the trigger stays silent, rule A1's own test and refetch still apply; 2: A1's test with the
     lowest-rung refetch; 3: a steady-rate check with the lowest-rung refetch (from the second check on, when the last
     two seconds' rates are within 20% of each other and finishing at the last second's rate would stall by more than
-    0.5 s); 0: no fallback.
+    ``margin_s``, default 0.5 s); 4: a guarded projection with the lowest-rung refetch: when the last two seconds'
+    rates agree within 20%, abandon if finishing at the last second's rate would stall more than refetching the lowest
+    rung at that rate (after the request's RTT) by over ``margin_s``; and every abandonment, the trigger's included,
+    must be useful: bytes have arrived and the rest of the download takes longer at that rate than the refetch; 0: no
+    fallback.
     """
     def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
              buffer_s: float, playing: bool, wrap: bool) -> Fetch:
@@ -254,9 +258,18 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
             projected = sizes[rung] / est if est > 1e-9 else float("inf")
             a1_fires = fallback in (1, 2) and projected > abandon.ABANDON_MULTIPLIER * seg_s and \
                 projected - k > buffer_s - k
-            if fallback == 3 and len(rates) >= 2 and min(rates[-2:]) >= 0.8 * max(rates[-2:]) > 0.0:
-                a1_fires = (sizes[rung] - got) / rates[-1] - (buffer_s - k) > 0.5
-            if float(net.prob(x[None, :])[0]) > threshold or a1_fires:
+            steady = len(rates) >= 2 and min(rates[-2:]) >= 0.8 * max(rates[-2:]) > 0.0
+            if fallback == 3 and steady:
+                a1_fires = (sizes[rung] - got) / rates[-1] - (buffer_s - k) > margin_s
+            if fallback == 4:
+                rate = rates[-1] if rates[-1] > 0.0 else got / k
+                if got <= 0.0 or sizes[rung] - got <= sizes[0] + rate * rtt_s:      # abandoning cannot help
+                    k += 1.0
+                    continue
+                if steady:
+                    left = buffer_s - k
+                    a1_fires = (sizes[rung] - got) / rate - left > max(0.0, rtt_s + sizes[0] / rate - left) + margin_s
+            if a1_fires or float(net.prob(x[None, :])[0]) > threshold:
                 t1, new = t0 + k, 0
                 if a1_fires and fallback == 1:                  # A1's own refetch
                     for r in range(rung - 1, 0, -1):
