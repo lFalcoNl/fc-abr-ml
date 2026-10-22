@@ -15,14 +15,23 @@ Rules:
 * ``fetch_fit(multiplier, factor, margin_s)``: A1's test with the given multiplier; the refetch is the highest lower
   rung that arrives within the buffer left minus ``margin_s`` at ``factor`` x the slower of the average and the last
   second's rate, else the lowest.
+* ``fetch_learned(policy, net, threshold)``: a learned trigger. At every whole second of a download it scores
+  ``progress_features`` with a classifier of "continuing this download will stall" (``pipeline/abandonnet9.py``,
+  trained on TRAIN with counterfactual labels) and abandons to the lowest rung when the probability exceeds
+  ``threshold``. The policy supplies the session's download history (its ``_hist``).
 * ``fetch_recent(multiplier, margin_s)``: the test projects the remaining bytes at the last second's rate instead of
   the average since the request, keeping ``margin_s`` of buffer in reserve; the refetch is the highest lower rung that
   arrives within the buffer left at 0.9 x the last second's rate, else the lowest.
 """
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
+from typing import Any
+
+import numpy as np
+from numpy.typing import NDArray
 
 from abr.data.traces import Trace
 from abr.eval import abandon
@@ -160,6 +169,60 @@ def fetch_oracle_trigger(factor: float = 0.5, margin_s: float = 1.0) -> FetchRul
         t1 = t0 + k
         end2, _, capped2 = _deliver(trace, t1, sizes[new], rtt_s, wrap)
         return Fetch(new, end2 - t0, end2 - t1, True, k, capped2)
+    return rule
+
+
+N_PROGRESS = 11                     # progress features before the session context
+
+
+def progress_features(k: float, got: float, prev: float, size: float, buffer_s: float, seg_s: float, rung: int,
+                      n_rungs: int, ctx: NDArray[Any], lvl: float, rtt_ms: float) -> NDArray[np.float32]:
+    """Inputs of the learned trigger at second ``k`` of a download (every one observed by then).
+
+    The elapsed time, the start buffer and the buffer left (/10 s), the segment's size relative to the level, the rung,
+    the share delivered, the average and the last second's rate relative to the level (log), the projected stall at
+    each of those rates (s, clipped to +-30, /10), the last RTT (/100 ms); then features6 with the session context.
+    """
+    avg = got / k
+    recent = got - prev if k > MIN_ELAPSED_S else avg
+    left = buffer_s - k
+
+    def stall_at(rate: float) -> float:
+        return max(-30.0, min(30.0, (size - got) / max(rate, 1e-3) - left)) / 10.0
+
+    head = [k / 10.0, buffer_s / 10.0, left / 10.0, math.log(max(size, 1.0) / (lvl * seg_s)), rung / (n_rungs - 1),
+            got / size, math.log(max(avg, 1.0) / lvl), math.log(max(recent, 1.0) / lvl), stall_at(avg),
+            stall_at(recent), rtt_ms / 100.0]
+    return np.concatenate([np.asarray(head, dtype=np.float32), np.asarray(ctx, dtype=np.float32)])
+
+
+def session_context(policy: Any) -> tuple[NDArray[Any], float, float]:
+    """(features6 with context, level, last RTT ms) of the policy's session history at this download."""
+    from abr.policy.rcabr6 import features6
+    h = policy._hist
+    ctx, lvl = features6(h.sizes_kbit, h.dls_s, h.rtts_ms, context=True)
+    return ctx, lvl, (h.rtts_ms[-1] if h.rtts_ms else 50.0)
+
+
+def fetch_learned(policy: Any, net: Any, threshold: float) -> FetchRule:
+    """Abandon to the lowest rung when the learned trigger's probability exceeds ``threshold``."""
+    def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
+             buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+        end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+        if rung == 0 or not playing:
+            return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+        ctx, lvl, rtt_ms = session_context(policy)
+        k, prev = MIN_ELAPSED_S, 0.0
+        while t0 + k < end:
+            _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
+            x = progress_features(k, got, prev, sizes[rung], buffer_s, seg_s, rung, len(sizes), ctx, lvl, rtt_ms)
+            prev = got
+            if float(net.prob(x[None, :])[0]) > threshold:
+                t1 = t0 + k
+                end2, _, capped2 = _deliver(trace, t1, sizes[0], rtt_s, wrap)
+                return Fetch(0, end2 - t0, end2 - t1, True, k, capped2)
+            k += 1.0
+        return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
     return rule
 
 
