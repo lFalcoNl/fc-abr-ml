@@ -124,3 +124,20 @@ def test_startup_plays_the_lowest_rung() -> None:
 def test_invalid_settings_are_refused(bad: dict[str, float]) -> None:
     with pytest.raises(ValueError):
         RCABR9Config(**bad)
+
+
+def test_a_cautious_start_uses_the_cautious_settings_for_the_first_decisions_only() -> None:
+    """With cautious_start = 2 the first two playback decisions score as after a stall, the third as normal."""
+    base = RCABR9Config(horizon=5, stall_cap=0.3, stall_cap_after=0.05)
+    _, plain = _pair(base)
+    _, careful = _pair(RCABR9Config(horizon=5, stall_cap=0.3, stall_cap_after=0.05, cautious_start=2))
+    _, stalled = _pair(RCABR9Config(horizon=5, stall_cap=0.05, stall_cap_after=0.05, stall_weight=1000.0))
+    for pol in (plain, careful, stalled):
+        pol.reset()
+    for k, st in enumerate(SESSION[:3]):
+        a, b, c = plain.scores(st), careful.scores(st), stalled.scores(st)
+        assert a is not None and b is not None and c is not None
+        if k < 2:
+            assert np.array_equal(b, c) and careful._cautious
+        else:
+            assert np.array_equal(a, b) and not careful._cautious

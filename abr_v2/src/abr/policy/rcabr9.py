@@ -7,8 +7,10 @@ candidate uses and decides exactly as RC-ABR 8 does with them (``tests/unit/test
 Decision at every segment (physics v4 states; the lowest rung until playback starts):
 
 1. **Observe.** Record the download that preceded the decision (``rcabr6.History``). If it outlasted the buffer it
-   started with, the session has stalled: from then on a stall second costs ``stall_weight_after`` instead of
-   ``stall_weight`` and the stall classifier's cap is ``stall_cap_after`` instead of ``stall_cap``.
+   started with, the session has stalled: from then on the controller is cautious, a stall second costing
+   ``stall_weight_after`` instead of ``stall_weight`` and the stall classifier's cap being ``stall_cap_after`` instead
+   of ``stall_cap``. It is also cautious for the first ``cautious_start`` decisions of playback, while the buffer is
+   still low and the session's history short.
 2. **Forecast.** The quantile forecaster (``abr.training.capacity6``) maps ``features6`` with the session context to
    the quantiles ``TAUS6`` of the mean link capacity over each of its horizons, relative to the reference level.
 3. **Filter.** A rung above the lowest is allowed only if
@@ -67,11 +69,13 @@ class RCABR9Config:
     stall_cap_after: float = 0.0005
     max_dl_ratio: float = 1.0         # highest median download time allowed, in segment durations
     buffer_grid_s: float = 0.25       # the DP's buffer resolution
+    cautious_start: int = 0           # playback decisions at the start of a session made with the cautious settings
 
     def __post_init__(self) -> None:
         if not (1 <= self.horizon <= 16 and TAUS6[0] <= self.risk_tau <= TAUS6[-1] and 0.0 < self.ttp_mix <= 1.0
                 and 0.0 <= self.stall_weight <= self.stall_weight_after and 0.0 <= self.stall_cap_after
-                <= self.stall_cap <= 1.0 and self.max_dl_ratio > 0.0 and self.buffer_grid_s > 0.0):
+                <= self.stall_cap <= 1.0 and self.max_dl_ratio > 0.0 and self.buffer_grid_s > 0.0
+                and self.cautious_start >= 0):
             raise ValueError(f"invalid RCABR9Config {self}")
 
 
@@ -105,6 +109,8 @@ class RCABR9:
         """Start a new session."""
         self._hist = History()
         self._stalled = False
+        self._cautious = False
+        self._n_playing = 0                          # playback decisions so far
         self._start_s: float | None = None          # the buffer the last download started with (None: startup)
 
     def decide(self, state: State) -> int:
@@ -122,13 +128,15 @@ class RCABR9:
         self._start_s = self._start(state.buffer_s) if state.playing else None
         if not state.playing:
             return None
+        self._n_playing += 1
+        self._cautious = self._stalled or self._n_playing <= self.cfg.cautious_start
         feats, lvl = features6(sizes, dls, rtts, context=True)
         table = np.sort(self._fc(feats), axis=0)                       # (taus, horizons) log relative capacity
         rates = np.exp(table) * lvl
         step_rates = self._segment_rates(rates)                        # (taus, horizon) per planned segment
         ahead = np.asarray(state.sizes_ahead_kbit, dtype=np.float64)   # (segments, rungs) manifest sizes
         allowed = self._chance_ok(table, lvl, state, ahead)
-        cap = self.cfg.stall_cap_after if self._stalled else self.cfg.stall_cap
+        cap = self.cfg.stall_cap_after if self._cautious else self.cfg.stall_cap
         allowed &= self._clf.prob(stall_inputs(sizes, dls, rtts, state.buffer_s, ahead, self._lad)) <= cap
         median_dl = state.rtt_ms / 1000.0 + ahead[0] / step_rates[MEDIAN, 0]
         allowed &= median_dl <= self.cfg.max_dl_ratio * self._lad.segment_duration_s
@@ -199,7 +207,7 @@ class RCABR9:
         """Expected linear QoE of each first rung: backward induction over (buffer grid, last rung)."""
         lad, cfg = self._lad, self.cfg
         seg, cap = lad.segment_duration_s, lad.buffer_cap_s
-        mu = cfg.stall_weight_after if self._stalled else cfg.stall_weight
+        mu = cfg.stall_weight_after if self._cautious else cfg.stall_weight
         grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
         nb, nr = len(grid), lad.n_rungs
         start = np.minimum(grid, cap - seg) if REAL_TIME_PLAYBACK else grid          # (B,)
