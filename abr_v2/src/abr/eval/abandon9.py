@@ -196,6 +196,27 @@ def progress_features(k: float, got: float, prev: float, size: float, buffer_s: 
     return np.concatenate([np.asarray(head, dtype=np.float32), np.asarray(ctx, dtype=np.float32)])
 
 
+N_RATES = 6                         # per-second rates of the download in progress_features2
+
+
+def progress_features2(k: float, got: float, rates: Sequence[float], size: float, low_size: float, buffer_s: float,
+                       seg_s: float, rung: int, n_rungs: int, ctx: NDArray[Any], lvl: float, rtt_ms: float
+                       ) -> NDArray[np.float32]:
+    """``progress_features`` (with the last second's rate from ``rates``) and 8 more inputs.
+
+    The kbit delivered in each of the first N_RATES seconds of the download relative to the level (log; 0 for the
+    seconds not yet reached), the slowest second so far (log, relative), and the time the lowest rung would take at the
+    last second's rate minus the buffer left (s, clipped to +-30, /10).
+    """
+    prev = got - rates[-1] if len(rates) > 1 else 0.0
+    base = progress_features(k, got, prev, size, buffer_s, seg_s, rung, n_rungs, ctx, lvl, rtt_ms)
+    per_s = [math.log(max(r, 1.0) / lvl) for r in rates[:N_RATES]] + [0.0] * max(0, N_RATES - len(rates))
+    slowest = math.log(max(min(rates), 1.0) / lvl)
+    low = max(-30.0, min(30.0, low_size / max(rates[-1], 1e-3) - (buffer_s - k))) / 10.0
+    extra = np.asarray(per_s + [slowest, low], dtype=np.float32)
+    return np.concatenate([base[:N_PROGRESS], extra, base[N_PROGRESS:]])
+
+
 def session_context(policy: Any) -> tuple[NDArray[Any], float, float]:
     """(features6 with context, level, last RTT ms) of the policy's session history at this download."""
     from abr.policy.rcabr6 import features6
@@ -204,23 +225,41 @@ def session_context(policy: Any) -> tuple[NDArray[Any], float, float]:
     return ctx, lvl, (h.rtts_ms[-1] if h.rtts_ms else 50.0)
 
 
-def fetch_learned(policy: Any, net: Any, threshold: float) -> FetchRule:
-    """Abandon to the lowest rung when the learned trigger's probability exceeds ``threshold``."""
+def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0) -> FetchRule:
+    """Abandon to the lowest rung when the learned trigger's probability exceeds ``threshold``.
+
+    ``fallback`` 1: where the trigger stays silent, rule A1's own test and refetch still apply; 2: A1's test with the
+    lowest-rung refetch; 0: no fallback.
+    """
     def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
              buffer_s: float, playing: bool, wrap: bool) -> Fetch:
         end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
         if rung == 0 or not playing:
             return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
         ctx, lvl, rtt_ms = session_context(policy)
-        k, prev = MIN_ELAPSED_S, 0.0
+        v2 = len(net.mu) > N_PROGRESS + len(ctx)                 # the input width says which features
+        k, prev, rates = MIN_ELAPSED_S, 0.0, []
         while t0 + k < end:
             _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
-            x = progress_features(k, got, prev, sizes[rung], buffer_s, seg_s, rung, len(sizes), ctx, lvl, rtt_ms)
+            rates.append(got - prev)
+            if v2:
+                x = progress_features2(k, got, rates, sizes[rung], sizes[0], buffer_s, seg_s, rung, len(sizes), ctx,
+                                       lvl, rtt_ms)
+            else:
+                x = progress_features(k, got, prev, sizes[rung], buffer_s, seg_s, rung, len(sizes), ctx, lvl, rtt_ms)
             prev = got
-            if float(net.prob(x[None, :])[0]) > threshold:
-                t1 = t0 + k
-                end2, _, capped2 = _deliver(trace, t1, sizes[0], rtt_s, wrap)
-                return Fetch(0, end2 - t0, end2 - t1, True, k, capped2)
+            est = got / k
+            projected = sizes[rung] / est if est > 1e-9 else float("inf")
+            a1_fires = fallback > 0 and projected > abandon.ABANDON_MULTIPLIER * seg_s and projected - k > buffer_s - k
+            if float(net.prob(x[None, :])[0]) > threshold or a1_fires:
+                t1, new = t0 + k, 0
+                if a1_fires and fallback == 1:                  # A1's own refetch
+                    for r in range(rung - 1, 0, -1):
+                        if est > 1e-9 and sizes[r] / (SAFETY * est) <= max(0.0, buffer_s - k):
+                            new = r
+                            break
+                end2, _, capped2 = _deliver(trace, t1, sizes[new], rtt_s, wrap)
+                return Fetch(new, end2 - t0, end2 - t1, True, k, capped2)
             k += 1.0
         return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
     return rule
