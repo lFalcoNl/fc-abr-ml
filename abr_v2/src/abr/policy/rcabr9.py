@@ -16,7 +16,8 @@ Decision at every segment (physics v4 states; the lowest rung until playback sta
 3. **Filter.** A rung above the lowest is allowed only if
    - some rung sequence that starts with it does not stall on the ``risk_tau`` quantile curve over the next
      ``FILTER_HORIZON`` segments, or stalls least if every sequence stalls there (RC-ABR 6's chance constraint);
-   - the stall classifier (``abr.policy.stallnet``) gives fetching it next a stall probability of at most the cap;
+   - the stall classifier (``abr.policy.stallnet``) gives fetching it next a stall probability of at most the cap
+     (with ``stall_price`` > 0 that probability is also priced: the rung's value drops by ``stall_price`` times it);
    - its median forecast download time is at most ``max_dl_ratio`` segment durations (it does not drain the buffer).
 4. **Plan.** The expected linear QoE of each first rung, by backward induction over (buffer, last rung) for
    ``horizon`` segments. A segment's download time is a mixture: the capacity forecast's quantile atoms (weight
@@ -72,12 +73,13 @@ class RCABR9Config:
     buffer_grid_s: float = 0.25       # the DP's buffer resolution
     cautious_start: int = 0           # playback decisions at the start of a session made with the cautious settings
     switch_weight: float = 1.0        # the planner's price of a bitrate change, in units of the metric's own price
+    stall_price: float = 0.0          # subtracted from a rung's value per unit of its classified stall probability
 
     def __post_init__(self) -> None:
         if not (1 <= self.horizon <= 16 and TAUS6[0] <= self.risk_tau <= TAUS6[-1] and 0.0 < self.ttp_mix <= 1.0
                 and 0.0 <= self.stall_weight <= self.stall_weight_after and 0.0 <= self.stall_cap_after
                 <= self.stall_cap <= 1.0 and self.max_dl_ratio > 0.0 and self.buffer_grid_s > 0.0
-                and self.cautious_start >= 0 and self.switch_weight >= 0.0):
+                and self.cautious_start >= 0 and self.switch_weight >= 0.0 and self.stall_price >= 0.0):
             raise ValueError(f"invalid RCABR9Config {self}")
 
 
@@ -139,11 +141,15 @@ class RCABR9:
         ahead = np.asarray(state.sizes_ahead_kbit, dtype=np.float64)   # (segments, rungs) manifest sizes
         allowed = self._chance_ok(table, lvl, state, ahead)
         cap = self.cfg.stall_cap_after if self._cautious else self.cfg.stall_cap
-        allowed &= self._clf.prob(stall_inputs(sizes, dls, rtts, state.buffer_s, ahead, self._lad)) <= cap
+        p_stall = self._clf.prob(stall_inputs(sizes, dls, rtts, state.buffer_s, ahead, self._lad))
+        allowed &= p_stall <= cap
         median_dl = state.rtt_ms / 1000.0 + ahead[0] / step_rates[MEDIAN, 0]
         allowed &= median_dl <= self.cfg.max_dl_ratio * self._lad.segment_duration_s
         allowed[0] = True
-        return np.where(allowed, self._plan(step_rates, state, ahead, rtts), -np.inf)
+        value = self._plan(step_rates, state, ahead, rtts)
+        if self.cfg.stall_price:
+            value = value - self.cfg.stall_price * p_stall
+        return np.where(allowed, value, -np.inf)
 
     def _start(self, buffer_s: float) -> float:
         """The buffer a download requested now starts with (after the real-time wait at a full buffer)."""

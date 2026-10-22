@@ -161,3 +161,19 @@ def test_a_higher_switch_weight_prices_moving_away_from_the_last_rung() -> None:
     moved = np.abs(q - q[st.last_rung])
     ok = np.isfinite(a) & np.isfinite(b)
     assert np.allclose((a - b)[ok], moved[ok])
+
+
+def test_a_stall_price_lowers_each_rung_by_its_priced_stall_probability() -> None:
+    """With no cap (1.0), a price k subtracts k x the classifier's probability from each rung's score."""
+    cfg = RCABR9Config(horizon=5, stall_cap=1.0, stall_cap_after=1.0, max_dl_ratio=100.0)
+    _, free = _pair(cfg)
+    _, priced = _pair(RCABR9Config(horizon=5, stall_cap=1.0, stall_cap_after=1.0, max_dl_ratio=100.0, stall_price=50.0))
+    for pol in (free, priced):
+        pol.reset()
+    st = SESSION[0]
+    a, b = free.scores(st), priced.scores(st)
+    assert a is not None and b is not None
+    sizes, dls, rtts = free._hist.sizes_kbit, free._hist.dls_s, free._hist.rtts_ms
+    p = FakeStallNet().prob(stall_inputs(sizes, dls, rtts, st.buffer_s, st.sizes_ahead_kbit, LAD))
+    ok = np.isfinite(a)
+    assert np.allclose(a[ok] - b[ok], 50.0 * p[ok]) and p.max() > p.min()
