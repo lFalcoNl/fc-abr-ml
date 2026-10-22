@@ -268,3 +268,66 @@ Variants tried for the every-seed requirement:
 - the 8000-window classifier: no gain at matched QoE.
 
 Seed 1's QoE margin (+0.5-0.6%) leaves no room to make every seed safer.
+
+## 8. RC-ABR 9, a larger stall classifier, and the Part C claim (2026-10-22)
+
+### 8a. RC-ABR 9: the final candidate written out alone
+
+`abr_v2/src/abr/policy/rcabr9.py` keeps only what the final candidate uses:
+- RC-ABR 8's 14 settings become 8 (`RCABR9Config`, defaults = bk1);
+- one DP planner (capacity atoms + the transmission-time predictor's bins, open bin at `tail_s`) instead of three;
+- the three filters (chance constraint, stall-classifier cap, no-drain) applied in one place;
+- session caution after an observed stall.
+
+The classifier's inference code moved into the package (`abr.policy.stallnet`), so the controller no longer
+imports a pipeline script. RC-ABR 8 stays as the record of the Part B iterations. It now refuses `a1_plan` with
+`collapse_rate`, a combination whose collapse branch the A1 planner silently ignored (no spec ever combined them).
+
+**Equivalence.**
+- Unit tests: scores are bit-identical to RC-ABR 8 over a session with a stall, under three settings
+  (`tests/unit/test_rcabr9.py`).
+- Real windows: `pipeline/rcabr9_check.py` replayed bcal on every dev6 and devcheck window with all 5 seeds. All
+  **15,000 window-seed runs** were identical in every metric.
+
+### 8b. The stall classifier on all 28,000 TRAIN windows
+
+`pipeline/stallnet9.py` uses stallnet8's recipe unchanged; only the data grow. The bank is stored per decision
+(~0.8 GB instead of ~6 GB). Held-out decisions are positions p % 10 == 0, the same for every classifier
+(`p8_runs/stallnet9_eval.txt`):
+
+| classifier | windows | AUC (rungs > 0) | recall at 0.1% / 0.5% / 2% false flags |
+|---|---|---|---|
+| stall8 | 3,000 | 0.983 | 0.23-0.26 / 0.43-0.45 / 0.72-0.73 |
+| stall8b | 8,000 | 0.985 | 0.28-0.29 / 0.47-0.48 / 0.75-0.76 |
+| stall9 | 28,000 | 0.987 | 0.31-0.32 / 0.51 / 0.77-0.78 |
+
+More data helps, with diminishing returns.
+
+### 8c. The Part C claim (claim8c) and the candidates on dev data
+
+The claim (`pipeline/claim8c.py`, ledger `P8-C-claim-rule`) holds for the 5-seed mean and for each seed alone:
+- fewer stalls than every comparator on all five stall metrics;
+- higher QoE than BOLA and RobustMPC, the two comparators that stall least.
+
+That is 192 one-sided tests per week, and all of them must pass.
+
+The new classifiers were each calibrated per seed on TRAIN-select to bcal's QoE and run once on both weeks:
+
+| candidate | classifier | dev6 | devcheck | of 384 | BOLA seed-week units |
+|---|---|---|---|---|---|
+| bcal | stall8 | 189 | 190 | 379 | 8 of 10 |
+| bc8b | stall8b | 174 | 186 | 360 | 4 of 10 |
+| bc9 | stall9 | 175 | 190 | 365 | 4 of 10 |
+
+The better classifiers did **not** do better on the claim at matched QoE. On dev6 every unit of bc8b and bc9 loses
+BOLA's rebuffer time, rebuffer ratio and longest stall (n.s.). The rule therefore kept bcal as the final version.
+bcal's own dev numbers came after dev-guided choices, so they are likely optimistic.
+
+**Where the stall time goes** (bcal against BOLA, simulated timelines of every stalled dev window):
+- About 800 of the ~830 rebuffer seconds on dev6 are outage stalls that every controller suffers alike (one window
+  alone is 211.5 s for everyone). The ML's edge over BOLA is a few seconds on that total.
+- **Requests made in the first 15 s of a session lose that edge:** dev6 seed 2 stalls 11.8 s there against BOLA's
+  2.3 s, and seed 4 9.0 s. On devcheck, seeds 1-4 stall 3.8 s there against BOLA's 0.
+- **After 60 s the ML wins:** 27 s less than BOLA on dev6 and 30-42 s less on devcheck.
+- The pattern: the ML jumps to 6-16 Mb/s rungs at segments 3-5 with 7-12 s of buffer. A collapse then forces an
+  abandonment whose refetch is still a high rung. BOLA ramps up and has a fuller buffer when it gets there.
