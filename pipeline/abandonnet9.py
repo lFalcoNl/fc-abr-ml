@@ -4,6 +4,8 @@
     cd abr_v2 && python ../pipeline/abandonnet9.py bank [--n 8000] [--workers 4]  # p9_models/abandonbank9/*.npz
     cd abr_v2 && python ../pipeline/abandonnet9.py train [--seeds 0,1,2,3,4]      # p9_models/abandon9_s{k}.pt
     cd abr_v2 && python ../pipeline/abandonnet9.py eval                           # held-out, per check and per download
+    ... --tag b: abandon9.progress_features2 on every TRAIN window outside TRAIN-select (positions 0..7999 and
+    10000..29999), bank p9_models/abandonbank9b, models abandon9b_s{k}.pt
 
 Bank: train6 positions 0..n-1 (n <= 8000: never TRAIN-select). Window p is played by the high-QoE planner fb_p0
 (RC-ABR 9, B18's settings) with its seed p % 5, under the player's rule A1. At every whole second of every playing
@@ -29,12 +31,11 @@ PIPE = Path(__file__).resolve().parent
 sys.path.insert(0, str(PIPE))
 sys.path.insert(0, str(PIPE.parent / "abr_v2" / "src"))
 MODELS = PIPE / "p9_models"
-BANK = MODELS / "abandonbank9"
 PART = 250
 PLANNER = PIPE / "p8_specs" / "fb_p0.json"
 
 
-def _bank(lo_hi: tuple[int, int]) -> str:
+def _bank(job: tuple[int, int, str]) -> str:
     import torch
     torch.set_num_threads(1)
     import puffer6
@@ -44,10 +45,10 @@ def _bank(lo_hi: tuple[int, int]) -> str:
 
     from abr.config import Config
     from abr.eval.abandon import fetch_a1
-    from abr.eval.abandon9 import _deliver, progress_features, session_context, use
+    from abr.eval.abandon9 import _deliver, progress_features, progress_features2, session_context, use
     from abr.eval.simulator import simulate
-    lo, hi = lo_hi
-    path = BANK / f"part_{lo:05d}.npz"
+    lo, hi, tag = job
+    path = MODELS / f"abandonbank9{tag}" / f"part_{lo:05d}.npz"
     lad, sc = Config().ladder, sim_config(True)
     specs = specs8.ml(json.loads(PLANNER.read_text()))
     pols = {k: r9.build(specs[f"ml_s{k}"]) for k in range(5)}
@@ -70,11 +71,16 @@ def _bank(lo_hi: tuple[int, int]) -> str:
             stall = max(0.0, end - t0 - buffer_s)
             ctx, lvl, rtt_ms = session_context(pol)
             last = f.wasted_s if f.abandoned else end - t0
-            k, prev = 1.0, 0.0
+            k, prev, rates = 1.0, 0.0, []
             while t0 + k < end and k <= last + 1e-9:
                 _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
-                xs.append(progress_features(k, got, prev, sizes[rung], buffer_s, seg_s, rung, len(sizes), ctx, lvl,
-                                            rtt_ms))
+                rates.append(got - prev)
+                if tag:
+                    xs.append(progress_features2(k, got, rates, sizes[rung], sizes[0], buffer_s, seg_s, rung,
+                                                 len(sizes), ctx, lvl, rtt_ms))
+                else:
+                    xs.append(progress_features(k, got, prev, sizes[rung], buffer_s, seg_s, rung, len(sizes), ctx,
+                                                lvl, rtt_ms))
                 e2, _, _ = _deliver(trace, t0 + k, sizes[0], rtt_s, wrap)
                 cont.append(stall)
                 low.append(max(0.0, e2 - t0 - buffer_s))
@@ -93,8 +99,8 @@ def _bank(lo_hi: tuple[int, int]) -> str:
     return path.name
 
 
-def load_bank() -> dict[str, np.ndarray]:
-    zs = [np.load(p) for p in sorted(BANK.glob("part_*.npz"))]
+def load_bank(tag: str = "") -> dict[str, np.ndarray]:
+    zs = [np.load(p) for p in sorted((MODELS / f"abandonbank9{tag}").glob("part_*.npz"))]
     if not zs:
         raise SystemExit("no bank parts; run the bank command")
     return {k: np.concatenate([z[k] for z in zs]) for k in ("x", "stall_cont", "stall_low", "group", "dl")}
@@ -108,12 +114,16 @@ def main() -> None:
     ap.add_argument("--seeds", default="0,1,2,3,4")
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--threads", type=int, default=3)
+    ap.add_argument("--tag", default="", help="'b': progress_features2 on every TRAIN window outside TRAIN-select")
     a = ap.parse_args()
+    bank = MODELS / f"abandonbank9{a.tag}"
     if a.cmd == "bank":
-        if a.n > 8000:
+        if a.n > 8000 and not a.tag:
             raise SystemExit("positions 8000..9999 are TRAIN-select")
-        BANK.mkdir(parents=True, exist_ok=True)
-        todo = [(lo, min(lo + PART, a.n)) for lo in range(0, a.n, PART) if not (BANK / f"part_{lo:05d}.npz").exists()]
+        bank.mkdir(parents=True, exist_ok=True)
+        ranges = [range(0, 8000), range(10000, 30000)] if a.tag else [range(0, a.n)]
+        todo = [(lo, min(lo + PART, r.stop), a.tag) for r in ranges for lo in range(r.start, r.stop, PART)
+                if not (bank / f"part_{lo:05d}.npz").exists()]
         with ProcessPoolExecutor(a.workers) as ex:
             for name in ex.map(_bank, todo):
                 print(f"[abandonnet9] {name}", flush=True)
@@ -122,7 +132,7 @@ def main() -> None:
     from stallnet8 import auc
 
     from abr.policy.stallnet import StallNet
-    b = load_bank()
+    b = load_bank(a.tag)
     y = b["stall_cont"] > 1e-6
     val = b["group"] % 10 == 0
     if a.cmd == "train":
@@ -145,7 +155,8 @@ def main() -> None:
                     loss.backward()
                     opt.step()
             MODELS.mkdir(parents=True, exist_ok=True)
-            torch.save({"state": net.state_dict(), "mu": mu, "sd": sd, "seed": 3000 + k}, MODELS / f"abandon9_s{k}.pt")
+            torch.save({"state": net.state_dict(), "mu": mu, "sd": sd, "seed": 3000 + k},
+                       MODELS / f"abandon9{a.tag}_s{k}.pt")
             print(f"[abandonnet9] seed {k} trained", flush=True)
         return
     xv, yv, gv, dv = b["x"][val], y[val], b["group"][val], b["dl"][val]
@@ -156,7 +167,7 @@ def main() -> None:
     print(f"held-out: {len(xv)} checks, {len(first)} downloads above the lowest rung in {n_win} windows; "
           f"{stalls} of them stall if continued ({stalls / n_win:.3f} a window)")
     for k in (int(s) for s in a.seeds.split(",")):
-        p = StallNet(str(MODELS / f"abandon9_s{k}.pt")).prob(xv)
+        p = StallNet(str(MODELS / f"abandon9{a.tag}_s{k}.pt")).prob(xv)
         print(f"seed {k}: per-check AUC {auc(p, yv):.4f}")
         for th in (0.1, 0.2, 0.3, 0.5, 0.7):
             flagged = np.zeros(len(first), bool)
