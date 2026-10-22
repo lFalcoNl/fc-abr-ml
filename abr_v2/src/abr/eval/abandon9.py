@@ -12,6 +12,9 @@ Rules:
 * ``fetch_low(multiplier)``: A1's test with the given multiplier, refetching the lowest rung. A1 refetches the highest
   rung that fits the buffer left at 0.9 x the download's average rate so far, which a collapse in the middle of the
   download overstates.
+* ``fetch_fit(multiplier, factor, margin_s)``: A1's test with the given multiplier; the refetch is the highest lower
+  rung that arrives within the buffer left minus ``margin_s`` at ``factor`` x the slower of the average and the last
+  second's rate, else the lowest.
 * ``fetch_recent(multiplier, margin_s)``: the test projects the remaining bytes at the last second's rate instead of
   the average since the request, keeping ``margin_s`` of buffer in reserve; the refetch is the highest lower rung that
   arrives within the buffer left at 0.9 x the last second's rate, else the lowest.
@@ -107,4 +110,34 @@ def fetch_recent(multiplier: float = 1.0, margin_s: float = 1.0) -> FetchRule:
     return rule
 
 
-RULES: dict[str, Callable[..., FetchRule]] = {"oracle": lambda: fetch_oracle, "low": fetch_low, "recent": fetch_recent}
+def fetch_fit(multiplier: float = 1.0, factor: float = 0.5, margin_s: float = 1.0) -> FetchRule:
+    """A1's test with ``multiplier``; refetch the highest rung that fits at a conservative rate."""
+    def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
+             buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+        end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+        if rung == 0 or not playing:
+            return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+        k, prev = MIN_ELAPSED_S, 0.0
+        while t0 + k < end:
+            _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
+            est = got / k
+            recent = got - prev if k > MIN_ELAPSED_S else est
+            prev = got
+            projected = sizes[rung] / est if est > 1e-9 else float("inf")
+            left = buffer_s - k
+            if projected > multiplier * seg_s and projected - k > left:
+                t1, new = t0 + k, 0
+                rate = factor * min(est, recent)
+                for r in range(rung - 1, 0, -1):
+                    if rate > 1e-9 and sizes[r] / rate <= left - margin_s:
+                        new = r
+                        break
+                end2, _, capped2 = _deliver(trace, t1, sizes[new], rtt_s, wrap)
+                return Fetch(new, end2 - t0, end2 - t1, True, k, capped2)
+            k += 1.0
+        return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+    return rule
+
+
+RULES: dict[str, Callable[..., FetchRule]] = {"oracle": lambda: fetch_oracle, "low": fetch_low, "fit": fetch_fit,
+                                              "recent": fetch_recent}
