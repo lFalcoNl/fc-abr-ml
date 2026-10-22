@@ -90,6 +90,7 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--seeds", default="0,1,2,3,4")
     ap.add_argument("--epochs", type=int, default=8)
+    ap.add_argument("--threads", type=int, default=3)
     a = ap.parse_args()
     if a.cmd == "bank":
         BANK.mkdir(parents=True, exist_ok=True)
@@ -123,13 +124,13 @@ def main() -> None:
         x -= mu
         x /= sd
         xt = torch.from_numpy(x)
-        torch.set_num_threads(4)
+        torch.set_num_threads(a.threads)
         for k in (int(s) for s in a.seeds.split(",")):
             torch.manual_seed(2000 + k)
             net = torch.nn.Sequential(torch.nn.Linear(x.shape[1], 128), torch.nn.ReLU(), torch.nn.Linear(128, 128),
                                       torch.nn.ReLU(), torch.nn.Linear(128, 1))
             opt = torch.optim.Adam(net.parameters(), 1e-3)
-            for _ in range(a.epochs):
+            for ep in range(a.epochs):
                 perm = torch.randperm(len(xt))
                 for i in range(0, len(xt), 4096):
                     idx = perm[i:i + 4096]
@@ -137,6 +138,7 @@ def main() -> None:
                     opt.zero_grad()
                     loss.backward()
                     opt.step()
+                print(f"[stallnet9] seed {k} epoch {ep + 1} of {a.epochs}", flush=True)
             torch.save({"state": net.state_dict(), "mu": mu, "sd": sd, "seed": 2000 + k}, MODELS / f"stall9_s{k}.pt")
             print(f"[stallnet9] seed {k} trained", flush=True)
         return
