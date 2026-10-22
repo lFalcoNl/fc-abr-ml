@@ -88,6 +88,8 @@ class RCABR8(RCABR6):
         super().__init__(*args, **kw)
         if collapse_rate < 0.0 or not 0.0 < collapse_frac <= 1.0:
             raise ValueError("collapse_rate >= 0 and 0 < collapse_frac <= 1")
+        if a1_plan and collapse_rate > 0.0:
+            raise ValueError("the collapse branch is in _dp_mix only; a1_plan would ignore collapse_rate")
         self.collapse_rate, self.collapse_frac = collapse_rate, collapse_frac
         self.a1_plan, self.stall_event = a1_plan, stall_event
         self.stall_net, self.stall_cap = stall_net, stall_cap

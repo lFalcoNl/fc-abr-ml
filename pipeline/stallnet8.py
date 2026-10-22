@@ -10,8 +10,9 @@ Bank: behaviour rollouts (audit-fixed MPC, BOLA, random rungs; physics v4 with r
 0..n-1 (n <= 8000, never TRAIN-select). At every playing decision, for EVERY rung, the label is whether fetching that
 rung next would stall, computed by replaying the next download on the training trace from an exact copy of the
 player state (rule A1 included): a counterfactual label for each action, available because this is training data.
-Input: features6 with the session context, the start buffer (after the full-buffer wait), the rung's real size
-relative to the reference level (log), the rung index / 7 and the last RTT. Every input is causal.
+Input (``abr.policy.stallnet.stall_inputs``): features6 with the session context, the start buffer (after the
+full-buffer wait), the rung's real size relative to the reference level (log), the rung index / 7 and the last RTT.
+Every input is causal.
 
 The classifier is a 128-128 MLP with a logistic output, trained per seed on positions p % 10 != 0 and evaluated on
 p % 10 == 0 (held-out recordings positions).
@@ -19,11 +20,9 @@ p % 10 == 0 (held-out recordings positions).
 from __future__ import annotations
 
 import argparse
-import math
 import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 
@@ -31,26 +30,13 @@ PIPE = Path(__file__).resolve().parent
 REPO = PIPE.parent
 sys.path.insert(0, str(PIPE))
 sys.path.insert(0, str(REPO / "abr_v2" / "src"))
+from abr.policy.stallnet import StallNet, stall_inputs as inputs  # noqa: E402  (moved to the package)
+
 MODELS = PIPE / "p8_models"
 BANK = MODELS / "stallbank8.npz"
 BEHAVIOURS = {"mpc": {"kind": "mpc8", "horizon": 3, "mu": 16.0}, "bola": {"kind": "bola", "buffer_target_s": 6.0},
               "ttp_mpc": {"kind": "ttp_mpc8", "net": "pipeline/p4_models/ttp4_s0.npz", "horizon": 5, "mu": 16.0},
               "random": {"kind": "random"}}
-
-
-def inputs(sizes: list[float], dls: list[float], rtts: list[float], buffer_s: float, ahead: Any, ladder: Any
-           ) -> np.ndarray:
-    """(rungs, d) classifier inputs of one decision (features shared, then the rung-specific part)."""
-    from abr.config import REAL_TIME_PLAYBACK
-    from abr.policy.rcabr6 import features6
-    f, lvl = features6(sizes, dls, rtts, context=True)
-    start = min(buffer_s, ladder.buffer_cap_s - ladder.segment_duration_s) if REAL_TIME_PLAYBACK else buffer_s
-    rows = []
-    for r in range(ladder.n_rungs):
-        sz = float(ahead[0][r])
-        rows.append(np.concatenate([f, [start / 10.0, math.log(max(sz, 1.0) / (lvl * ladder.segment_duration_s)),
-                                         r / (ladder.n_rungs - 1), (rtts[-1] if rtts else 50.0) / 100.0]]))
-    return np.asarray(rows, dtype=np.float32)
 
 
 def _bank_part(pos: list[int]) -> dict[str, np.ndarray]:
@@ -84,25 +70,6 @@ def _bank_part(pos: list[int]) -> dict[str, np.ndarray]:
                     rung = max(0, min(lad.n_rungs - 1, int(pol.decide(state))))
                 player_step(ps, tr, lad, rung, abandon=True)
     return {"x": np.concatenate(xs), "y": np.concatenate(ys), "group": np.concatenate(gs)}
-
-
-class StallNet:
-    """Numpy forward of the trained classifier (standardised inputs -> 2 ReLU layers -> logit)."""
-
-    def __init__(self, path: str) -> None:
-        import torch
-        d = torch.load(path, map_location="cpu", weights_only=False)        # our own checkpoint (numpy mu/sd)
-        self.mu, self.sd = d["mu"], d["sd"]
-        self.w = [d["state"][f"{i}.weight"].numpy() for i in (0, 2, 4)]
-        self.b = [d["state"][f"{i}.bias"].numpy() for i in (0, 2, 4)]
-
-    def prob(self, x: np.ndarray) -> np.ndarray:
-        h = (x - self.mu) / self.sd
-        for i in range(3):
-            h = h @ self.w[i].T + self.b[i]
-            if i < 2:
-                h = np.maximum(h, 0.0)
-        return 1.0 / (1.0 + np.exp(-h[:, 0]))
 
 
 def auc(s: np.ndarray, y: np.ndarray) -> float:
