@@ -57,7 +57,8 @@ def main() -> None:
                     diffs.append({"split": split, "i": i, "label": lab,
                                   "metrics": {m: [r["m"][lab][m], c["m"][lab][m]] for m in r["m"][lab]
                                               if r["m"][lab][m] != c["m"][lab][m]}})
-    (out_dir / "check.json").write_text(json.dumps({"spec": a.spec, "runs_compared": n, "differences": diffs}, indent=1))
+    report = {"spec": a.spec, "runs_compared": n, "differences": diffs}
+    (out_dir / "check.json").write_text(json.dumps(report, indent=1))
     print(f"[rcabr9_check {a.run}] {n} window-seed runs compared, {len(diffs)} differ")
 
 
