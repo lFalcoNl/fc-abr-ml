@@ -229,7 +229,9 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
     """Abandon to the lowest rung when the learned trigger's probability exceeds ``threshold``.
 
     ``fallback`` 1: where the trigger stays silent, rule A1's own test and refetch still apply; 2: A1's test with the
-    lowest-rung refetch; 0: no fallback.
+    lowest-rung refetch; 3: a steady-rate check with the lowest-rung refetch (from the second check on, when the last
+    two seconds' rates are within 20% of each other and finishing at the last second's rate would stall by more than
+    0.5 s); 0: no fallback.
     """
     def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
              buffer_s: float, playing: bool, wrap: bool) -> Fetch:
@@ -250,7 +252,10 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
             prev = got
             est = got / k
             projected = sizes[rung] / est if est > 1e-9 else float("inf")
-            a1_fires = fallback > 0 and projected > abandon.ABANDON_MULTIPLIER * seg_s and projected - k > buffer_s - k
+            a1_fires = fallback in (1, 2) and projected > abandon.ABANDON_MULTIPLIER * seg_s and \
+                projected - k > buffer_s - k
+            if fallback == 3 and len(rates) >= 2 and min(rates[-2:]) >= 0.8 * max(rates[-2:]) > 0.0:
+                a1_fires = (sizes[rung] - got) / rates[-1] - (buffer_s - k) > 0.5
             if float(net.prob(x[None, :])[0]) > threshold or a1_fires:
                 t1, new = t0 + k, 0
                 if a1_fires and fallback == 1:                  # A1's own refetch
