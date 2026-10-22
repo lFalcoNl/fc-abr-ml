@@ -151,9 +151,58 @@ def count(t: dict[str, Any]) -> tuple[int, int]:
     return sum(tests), len(tests)
 
 
+CAL_N = 1000                                     # TRAIN-select positions 0..999 (train6 8000..8999)
+
+
+def calibrate(a: Any) -> None:
+    """cal: the family at every stall price of the grid, and the comparators, on TRAIN-select (resumable);
+    calfit: each seed's price where its TRAIN-select QoE crosses TTP-MPC's plus ``margin`` (linear in log price,
+    clamped to the grid), written to p8_specs/<out> with the spec's other settings. No dev data is read."""
+    pos = list(range(CAL_N))
+    comps = specs8.comparators()
+    base = play("trainsel", pos, comps, RUNS / "comps_trainsel" / f"trainsel_0_{CAL_N}.jsonl")
+    target = float(np.mean([r["m"]["ttp_mpc"]["qoe_lin"] for r in base])) + a.margin
+    prices = [float(x) for x in a.prices.split(",")]
+    spec = json.loads(Path(a.spec).read_text())
+    rule = parse_rule(a.abandon)
+    qoe: dict[float, list[float]] = {}
+    for pr in prices:
+        ml = {}
+        for k, v in specs8.ml(json.loads(json.dumps(spec))).items():
+            ml[k] = {**v, "stall_price": pr, "abandon": rule,
+                     "abandon_net": f"pipeline/p9_models/abandon9{a.net_tag}_s{k.rsplit('_s', 1)[1]}.pt"}
+        rows = play("trainsel", pos, ml, RUNS / f"{a.name}{pr:g}" / f"trainsel_0_{CAL_N}.jsonl")
+        qoe[pr] = [float(np.mean([r["m"][f"ml_s{k}"]["qoe_lin"] for r in rows])) for k in range(ml8.N_SEEDS)]
+        print(f"[r9 cal {a.name}] price {pr:g}: TRAIN-select QoE by seed " + " ".join(f"{q:.4f}" for q in qoe[pr]),
+              flush=True)
+    if a.cmd == "cal":
+        return
+    xs = [float(np.log(pr)) for pr in prices]
+    chosen = []
+    for k in range(ml8.N_SEEDS):
+        ys = [qoe[pr][k] for pr in prices]
+        pr_k = prices[0] if target >= ys[0] else prices[-1]          # QoE falls as the price rises
+        for j in range(len(prices) - 1):
+            if min(ys[j], ys[j + 1]) <= target <= max(ys[j], ys[j + 1]) and ys[j] != ys[j + 1]:
+                t = (target - ys[j]) / (ys[j + 1] - ys[j])
+                pr_k = float(np.exp(xs[j] + t * (xs[j + 1] - xs[j])))
+                break
+        chosen.append(round(pr_k, 1))
+    print(f"[r9 calfit {a.name}] TTP-MPC TRAIN-select QoE {target - a.margin:.4f}, target {target:.4f}; "
+          f"prices by seed {chosen}", flush=True)
+    for k, sd in enumerate(spec["seeds"]):
+        sd["stall_price"] = chosen[k]
+    (PIPE / "p8_specs" / a.out).write_text(json.dumps(spec, indent=1))
+    (RUNS / f"calfit_{a.name}.json").write_text(json.dumps({"target": target, "margin": a.margin, "prices": chosen,
+                                                            "table": {str(k): v for k, v in qoe.items()}}, indent=1))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["screen", "full", "ablation"])
+    ap.add_argument("cmd", choices=["screen", "full", "ablation", "cal", "calfit"])
+    ap.add_argument("--prices", default="100,250,500,750,1000")
+    ap.add_argument("--margin", type=float, default=0.05, help="calfit: TRAIN-select QoE target above TTP-MPC's")
+    ap.add_argument("--out", default="")
     ap.add_argument("name")
     ap.add_argument("--spec", default="")
     ap.add_argument("--split", default="dev6", choices=(*ml8.OPEN_SPLITS, *SPENT))
@@ -161,6 +210,9 @@ def main() -> None:
     ap.add_argument("--abandon", default="")
     ap.add_argument("--net-tag", default="", help="the learned trigger's version: p9_models/abandon9<tag>_s<k>.pt")
     a = ap.parse_args()
+    if a.cmd in ("cal", "calfit"):
+        calibrate(a)
+        return
     if a.cmd == "ablation":                          # the comparators with the ML's trigger (network of seed 0)
         rule = parse_rule(a.abandon)
         comps = {f"{k}_trig": {**v, "abandon": rule, "abandon_net": f"pipeline/p9_models/abandon9{a.net_tag}_s0.pt"}
