@@ -174,3 +174,9 @@ def test_buffer_ratio_shrinks_the_segment_at_a_low_buffer() -> None:
     full = pol.scores(_state(14.0))
     assert low is not None and full is not None
     assert np.isinf(low[q == 6000][0]) and np.isfinite(full[q == 6000][0])
+
+
+def test_a1_plan_refuses_the_collapse_branch_it_would_ignore() -> None:
+    import pytest
+    with pytest.raises(ValueError):
+        RCABR8(_fc, LAD, CFG, grid=GRID, ttp_nets=_nets(1.0), a1_plan=True, collapse_rate=0.05)

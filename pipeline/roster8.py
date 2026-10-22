@@ -3,6 +3,8 @@
 A spec is {"kind": ..., settings...}; the kinds:
 - "ml6": RC-ABR 6 from ml6.ml_policy (settings: net_path, ttp_net, horizon, risk_tau, planner, stall_weight, ...);
 - "ml8": RC-ABR 8 (``abr.policy.rcabr8``), the same settings;
+- "ml9": RC-ABR 9 (``abr.policy.rcabr9``), the final candidate alone: ``net_path``, ``ttp_net``, ``stall_net`` and the
+  fields of ``RCABR9Config``;
 - "ttp_mpc8": the Fugu approximation with the audit's fixes (``abr.policy.comparators8.TTPMPC8``); settings
   ``net`` (a TTP .npz, its ``tail_s`` read when present), ``horizon``, ``mu``;
 - "mpc8", "robustmpc8": MPC and RobustMPC with the audit's fixes (``horizon``, ``mu``);
@@ -51,11 +53,11 @@ def ml8_policy(net_path: str, horizon: int = 12, risk_tau: float = 0.10, planner
         ttp, tail = load_ttp(str(REPO / ttp_net)), load_tail(ttp_net)
     sn = None
     if stall_net:
-        from stallnet8 import StallNet, inputs
+        from abr.policy.stallnet import StallNet, stall_inputs
         clf, lad = StallNet(str(REPO / stall_net)), Config().ladder
 
         def sn(sizes: Any, dls: Any, rtts: Any, state: Any) -> Any:
-            return clf.prob(inputs(sizes, dls, rtts, state.buffer_s, state.sizes_ahead_kbit, lad))
+            return clf.prob(stall_inputs(sizes, dls, rtts, state.buffer_s, state.sizes_ahead_kbit, lad))
     return RCABR8(as_forecaster(net), Config().ladder, cfg, name=name, grid=net.grid, ttp_nets=ttp, tail_s=tail,
                   max_risk=max_risk, rtt_history=net.d_in == N_FEAT8, a1_plan=a1_plan,
                   stall_event=stall_event, stall_net=sn, stall_cap=stall_cap, collapse_rate=collapse_rate,
@@ -73,6 +75,11 @@ def build(spec: dict[str, Any]) -> Any:
         return ml6.ml_policy(**{k: v for k, v in spec.items() if k != "kind"})
     if kind == "ml8":
         return ml8_policy(**{k: v for k, v in spec.items() if k != "kind"})
+    if kind == "ml9":
+        from abr.policy.rcabr9 import RCABR9Config, load_rcabr9
+        cfg = {k: v for k, v in spec.items() if k not in ("kind", "net_path", "ttp_net", "stall_net")}
+        return load_rcabr9(str(REPO / spec["net_path"]), str(REPO / spec["ttp_net"]), str(REPO / spec["stall_net"]),
+                           RCABR9Config(**cfg))
     if kind == "fixed":
         class Fixed:
             name = f"fixed{spec['rung']}"
