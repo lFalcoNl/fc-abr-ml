@@ -383,3 +383,52 @@ RobustMPC 12.65.
   was written, are what failed.
 - **Nothing here can be changed after the look.** Any further attempt would need a new pre-registration, and only
   test8 remains unread.
+
+### 8f. PREREG8D: test8 FAIL under the narrower claim
+
+After confirm8's FAIL the user chose to spend the last unread week, test8 (Puffer 2024-01-01..07, 3000 windows), on a
+new pre-registration (`pipeline/PREREG8D.md`, lock `64b30062de41`).
+- **Candidate:** the same frozen final8c.
+- **Claim (claim8d, 137 tests), written after seeing confirm8 and disclosed as such:**
+  - every unit stalls less than TTP-MPC, TTP-MPC6, MPC and Pensieve on all five metrics;
+  - every unit has higher QoE than BOLA and RobustMPC;
+  - the 5-seed mean also stalls less than BOLA on all five metrics.
+- **Already-read weeks:** dev6, devcheck and confirm8 all scored 137/137 under it.
+
+**Result: FAIL, 133 of 137 tests** (the second bootstrap seed also fails). Every test of every single seed passed.
+The four misses are the 5-seed mean's stall tests against BOLA:
+
+| 5-seed mean vs BOLA | ML better by | p |
+|---|---|---|
+| rebuffer time | +4.4% | 0.365 |
+| rebuffer ratio | +4.7% | 0.367 |
+| longest stall | +0.5% | 0.475 |
+| stalled share | +21.9% | 0.061 |
+| stall count (passed) | +13.5% | 0.034 |
+| QoE (passed) | +1.7% | < 0.001 |
+
+Stalls were rare that week for the low-stall controllers. The ML rebuffered 0.024 s a window against BOLA's 0.025,
+and stalled in 0.5% of windows against 0.7%. With so few events, the differences point the ML's way but are far from
+significant.
+
+**What held:**
+- **High-QoE comparators:** every unit stalls less than TTP-MPC, TTP-MPC6, MPC and Pensieve on every metric, 57-96%
+  fewer, p < 0.001.
+- **Low-stall comparators:** every unit has higher QoE than BOLA (+1.7%) and RobustMPC (+1.9%), p < 0.001.
+
+**Descriptive QoE:** the ML 12.90, against TTP-MPC 13.44, TTP-MPC6 13.44, MPC 13.20, Pensieve 13.11, BOLA 12.68 and
+RobustMPC 12.65.
+
+### 8g. Where PREREG8 ends
+
+Both sealed weeks are spent, and the candidate's pre-registered claims failed on both:
+- claim8c on confirm8, 165 of 192;
+- claim8d on test8, 133 of 137.
+
+**What the evidence supports**, consistent on dev6, devcheck, confirm8 and test8 but not as a passed pre-registered
+claim:
+- the ML stalls far less than the high-QoE controllers (TTP-MPC, TTP-MPC6, MPC, Pensieve) and gives up 1.5-6% QoE
+  to them;
+- it has 1-2% higher QoE than the low-stall controllers (BOLA, RobustMPC);
+- it stalls about as little as BOLA and RobustMPC. Its edge over them is significant in weeks with many stalls (dev)
+  and not in weeks with few (confirm8, test8).
