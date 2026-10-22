@@ -12,19 +12,22 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 RUNS = Path(__file__).resolve().parent / "p8_runs" / "iter8"
 METRICS = ("qoe_lin", "rebuffer_s", "stall_count", "longest_stall_s", "stalled", "bitrate_mbps", "switches")
 
 
-def table(prefix: str, caps: list[float]) -> dict[float, list[dict[str, float]]]:
+def table(prefix: str, caps: list[float], key: str = "stall_cap") -> dict[float, list[dict[str, float]]]:
+    from cal9 import run_name
     out = {}
     for cap in caps:
         d: dict[int, dict] = {}
-        for line in (RUNS / f"{prefix}{int(round(cap * 100000))}" / "trainsel_0_1000.jsonl").read_text().splitlines():
+        for line in (RUNS / run_name(prefix, cap, key) / "trainsel_0_1000.jsonl").read_text().splitlines():
             if line.strip():
                 e = json.loads(line)
                 d.setdefault(e["i"], {}).update(e["row"]["m"])
@@ -49,10 +52,11 @@ def main() -> None:
     ap.add_argument("families", nargs="+")
     ap.add_argument("--caps", default="0.0007,0.001,0.0013,0.00175,0.0023,0.003")
     ap.add_argument("--target", type=float, default=11.7993)
+    ap.add_argument("--key", default="stall_cap")
     a = ap.parse_args()
     caps = [float(c) for c in a.caps.split(",")]
     for fam in a.families:
-        t = table(fam, caps)
+        t = table(fam, caps, a.key)
         rows = [at_target(t, k, a.target) for k in range(5)]
         mean = {m: float(np.mean([r[m] for r in rows])) for m in (*METRICS, "cap")}
         print(f"{fam:6s} at QoE {a.target}: " + " ".join(f"{m} {mean[m]:.4f}" for m in (*METRICS[1:], "cap")))
