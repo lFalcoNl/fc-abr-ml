@@ -244,3 +244,27 @@ Variants tried for the per-seed requirement:
 - similar on devcheck.
 
 In exchange, bk1 beats every comparator on every stall metric, and RobustMPC on all six.
+
+### 7b. Every seed against BOLA
+
+To make every seed win, each seed's stall-classifier cap was calibrated on TRAIN-select (train6 8000..8999; no dev
+data). The rule: equal QoE for every seed, at the 5-seed mean of a common cap (`pipeline/seedcal8.py`, ledger
+`P8-BOLA-seedcal-rule`). The calibrated candidate bcal (caps 0.00162, 0.00195, 0.00119, 0.00218, 0.00193) was run
+once with all 5 seeds on both weeks.
+
+| bcal vs BOLA | seed 0 | seed 1 | seed 2 | seed 3 | seed 4 | 5-seed mean |
+|---|---|---|---|---|---|---|
+| dev6 | all six won | all six won | misses rebuffer, longest (n.s.) | all six won | all six won | all six won |
+| devcheck | all six won | all six won | all six won | misses stall count, stalled (n.s.) | all six won | all six won |
+
+8 of 10 seed-week units pass. The two misses lean the ML's way but are not significant (p 0.09-0.19):
+- **Seed 2 on dev6** loses mainly two windows, w1331 and w11. Both are sudden collapses (14 to 1.9 Mb/s and 9.1 to
+  1.3 Mb/s) that its classifier rated 0.08% and 0.05% likely.
+- **Seed 3 on devcheck** has the loosest calibrated cap.
+
+Variants tried for the every-seed requirement:
+- a buffer-relative exposure cap (bcb, recalibrated): 5 of 10;
+- collapse-triggered caution: QoE no longer significant;
+- the 8000-window classifier: no gain at matched QoE.
+
+Seed 1's QoE margin (+0.5-0.6%) leaves no room to make every seed safer.
