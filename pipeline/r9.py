@@ -136,6 +136,7 @@ def main() -> None:
     ap.add_argument("--split", default="dev6", choices=(*ml8.OPEN_SPLITS, *SPENT))
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--abandon", default="")
+    ap.add_argument("--net-tag", default="", help="the learned trigger's version: p9_models/abandon9<tag>_s<k>.pt")
     a = ap.parse_args()
     spec = json.loads(Path(a.spec).read_text())
     ml = specs8.ml(spec)
@@ -143,7 +144,7 @@ def main() -> None:
         rule = parse_rule(a.abandon)
         ml = {k: {**v, "abandon": rule} for k, v in ml.items()}
         if rule[0] == "learned":                            # seed k's own trigger network
-            ml = {k: {**v, "abandon_net": f"pipeline/p9_models/abandon9_s{k.rsplit('_s', 1)[1]}.pt"}
+            ml = {k: {**v, "abandon_net": f"pipeline/p9_models/abandon9{a.net_tag}_s{k.rsplit('_s', 1)[1]}.pt"}
                   for k, v in ml.items()}
     if a.cmd == "screen":
         ml = {f"ml_s{a.seed}": ml[f"ml_s{a.seed}"]}
