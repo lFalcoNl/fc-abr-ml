@@ -1,0 +1,110 @@
+"""The controller's own abandonment rule (research step R9): alternatives to the player's rule A1.
+
+The player (``abr.eval.simulator.player_step``, locked) fetches every segment through ``abandon.fetch_a1``. A
+controller that watches its own downloads may replace that rule for its own sessions: ``use(rule)`` swaps the fetch
+the player calls for the duration of a ``with`` block, and leaves rule A1 in place for every other controller.
+Every rule has fetch_a1's signature and returns its ``Fetch``.
+
+Rules:
+* ``fetch_oracle``: a clairvoyant bound, never a candidate. It knows the trace. If continuing the download would
+  stall, it abandons at the first check (1 s) and refetches the highest lower rung that arrives within the buffer
+  left (the lowest rung if none does, unless continuing stalls less).
+* ``fetch_low(multiplier)``: A1's test with the given multiplier, refetching the lowest rung. A1 refetches the highest
+  rung that fits the buffer left at 0.9 x the download's average rate so far, which a collapse in the middle of the
+  download overstates.
+* ``fetch_recent(multiplier, margin_s)``: the test projects the remaining bytes at the last second's rate instead of
+  the average since the request, keeping ``margin_s`` of buffer in reserve; the refetch is the highest lower rung that
+  arrives within the buffer left at 0.9 x the last second's rate, else the lowest.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable, Iterator, Sequence
+from contextlib import contextmanager
+
+from abr.data.traces import Trace
+from abr.eval import abandon
+from abr.eval.abandon import MIN_ELAPSED_S, SAFETY, Fetch, _deliver
+
+FetchRule = Callable[[Trace, float, int, Sequence[float], float, float, float, bool, bool], Fetch]
+
+
+@contextmanager
+def use(rule: FetchRule | None) -> Iterator[None]:
+    """Fetch every segment with ``rule`` inside the block (None: rule A1, unchanged)."""
+    if rule is None:
+        yield
+        return
+    old = abandon.fetch_a1
+    abandon.fetch_a1 = rule                     # player_step imports it at call time
+    try:
+        yield
+    finally:
+        abandon.fetch_a1 = old
+
+
+def fetch_oracle(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
+                 buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+    """Clairvoyant abandonment (a bound): abandon at 1 s exactly when continuing would stall."""
+    end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+    if rung == 0 or not playing or end - t0 <= buffer_s:
+        return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+    t1 = t0 + MIN_ELAPSED_S
+    left = buffer_s - MIN_ELAPSED_S
+    for r in range(rung - 1, -1, -1):
+        e2, _, c2 = _deliver(trace, t1, sizes[r], rtt_s, wrap)
+        if e2 - t1 <= left or r == 0:
+            if r == 0 and e2 - t1 > left and e2 >= end:
+                break                                           # continuing stalls less than the refetch
+            return Fetch(r, e2 - t0, e2 - t1, True, MIN_ELAPSED_S, c2)
+    return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+
+
+def fetch_low(multiplier: float = abandon.ABANDON_MULTIPLIER) -> FetchRule:
+    """A1's test (projected time > multiplier x segment and beyond the buffer left), refetching the lowest rung."""
+    def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
+             buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+        end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+        if rung == 0 or not playing:
+            return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+        k = MIN_ELAPSED_S
+        while t0 + k < end:
+            _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
+            est = got / k
+            projected = sizes[rung] / est if est > 1e-9 else float("inf")
+            if projected > multiplier * seg_s and projected - k > buffer_s - k:
+                t1 = t0 + k
+                end2, _, capped2 = _deliver(trace, t1, sizes[0], rtt_s, wrap)
+                return Fetch(0, end2 - t0, end2 - t1, True, k, capped2)
+            k += 1.0
+        return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+    return rule
+
+
+def fetch_recent(multiplier: float = 1.0, margin_s: float = 1.0) -> FetchRule:
+    """Abandon when the remaining bytes at the last second's rate would outlast the buffer left minus a margin."""
+    def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
+             buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+        end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+        if rung == 0 or not playing:
+            return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+        k, prev = MIN_ELAPSED_S, 0.0
+        while t0 + k < end:
+            _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
+            recent = got - prev if k > MIN_ELAPSED_S else got / k        # kbit in the last second
+            prev = got
+            remaining_s = (sizes[rung] - got) / recent if recent > 1e-9 else float("inf")
+            left = buffer_s - k
+            if k + remaining_s > multiplier * seg_s and remaining_s > left - margin_s:
+                t1, new = t0 + k, 0
+                for r in range(rung - 1, 0, -1):
+                    if recent > 1e-9 and sizes[r] / (SAFETY * recent) <= max(0.0, left):
+                        new = r
+                        break
+                end2, _, capped2 = _deliver(trace, t1, sizes[new], rtt_s, wrap)
+                return Fetch(new, end2 - t0, end2 - t1, True, k, capped2)
+            k += 1.0
+        return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+    return rule
+
+
+RULES: dict[str, Callable[..., FetchRule]] = {"oracle": lambda: fetch_oracle, "low": fetch_low, "recent": fetch_recent}
