@@ -139,5 +139,29 @@ def fetch_fit(multiplier: float = 1.0, factor: float = 0.5, margin_s: float = 1.
     return rule
 
 
+def fetch_oracle_trigger(factor: float = 0.5, margin_s: float = 1.0) -> FetchRule:
+    """A bound on triggers: a clairvoyant trigger with a realistic refetch.
+
+    It abandons at 1 s exactly when continuing would stall, then refetches as ``fetch_fit`` does, from the first
+    second's observed rate only.
+    """
+    def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
+             buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+        end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+        if rung == 0 or not playing or end - t0 <= buffer_s:
+            return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+        k = MIN_ELAPSED_S
+        _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
+        left, rate, new = buffer_s - k, factor * got / k, 0
+        for r in range(rung - 1, 0, -1):
+            if rate > 1e-9 and sizes[r] / rate <= left - margin_s:
+                new = r
+                break
+        t1 = t0 + k
+        end2, _, capped2 = _deliver(trace, t1, sizes[new], rtt_s, wrap)
+        return Fetch(new, end2 - t0, end2 - t1, True, k, capped2)
+    return rule
+
+
 RULES: dict[str, Callable[..., FetchRule]] = {"oracle": lambda: fetch_oracle, "low": fetch_low, "fit": fetch_fit,
-                                              "recent": fetch_recent}
+                                              "recent": fetch_recent, "otrig": fetch_oracle_trigger}
