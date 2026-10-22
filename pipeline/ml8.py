@@ -48,6 +48,9 @@ def windows(split: str, positions: list[int]) -> list[Any]:
     if split == "trainsel":
         import puffer6
         return puffer6.load("train6", [8000 + p for p in positions])
+    if split in ("confirm8", "test8"):                  # sealed: puffer8 refuses unless gate8 has opened it
+        import puffer8
+        return puffer8.load(split, positions)
     raise SystemExit(f"ml8 reads only open splits {OPEN_SPLITS}, not {split!r}")
 
 
