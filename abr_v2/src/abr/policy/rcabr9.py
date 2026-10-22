@@ -21,8 +21,9 @@ Decision at every segment (physics v4 states; the lowest rung until playback sta
 4. **Plan.** The expected linear QoE of each first rung, by backward induction over (buffer, last rung) for
    ``horizon`` segments. A segment's download time is a mixture: the capacity forecast's quantile atoms (weight
    1 - ``ttp_mix``) and the transmission-time predictor's bins for the segment's real size (weight ``ttp_mix``), its
-   open last bin (>= 10 s) priced at ``tail_s``, the mean of that bin in the predictor's training data. The allowed
-   rung of highest value is played.
+   open last bin (>= 10 s) priced at ``tail_s``, the mean of that bin in the predictor's training data. A bitrate
+   change costs ``switch_weight`` times its size (1: the metric's own price). The allowed rung of highest value is
+   played.
 
 The planner models the real-time wait: with a full buffer the player waits until one more segment fits under the
 cap, so every download starts with at most cap - segment of buffer.
@@ -70,12 +71,13 @@ class RCABR9Config:
     max_dl_ratio: float = 1.0         # highest median download time allowed, in segment durations
     buffer_grid_s: float = 0.25       # the DP's buffer resolution
     cautious_start: int = 0           # playback decisions at the start of a session made with the cautious settings
+    switch_weight: float = 1.0        # the planner's price of a bitrate change, in units of the metric's own price
 
     def __post_init__(self) -> None:
         if not (1 <= self.horizon <= 16 and TAUS6[0] <= self.risk_tau <= TAUS6[-1] and 0.0 < self.ttp_mix <= 1.0
                 and 0.0 <= self.stall_weight <= self.stall_weight_after and 0.0 <= self.stall_cap_after
                 <= self.stall_cap <= 1.0 and self.max_dl_ratio > 0.0 and self.buffer_grid_s > 0.0
-                and self.cautious_start >= 0):
+                and self.cautious_start >= 0 and self.switch_weight >= 0.0):
             raise ValueError(f"invalid RCABR9Config {self}")
 
 
@@ -214,7 +216,7 @@ class RCABR9:
         rtt = state.rtt_ms / 1000.0
         hf = history_features(list(state.throughput_history_kbps), list(state.size_history_kbit), state.rtt_ms,
                               min(rtts) if rtts else state.rtt_ms)
-        switch = np.abs(self._q[None, :] - self._q[:, None])                          # (last, next)
+        switch = cfg.switch_weight * np.abs(self._q[None, :] - self._q[:, None])     # (last, next)
         b0 = int(np.clip(round(state.buffer_s / cfg.buffer_grid_s), 0, nb - 1))
         value = np.zeros((nb, nr))                                                     # after the horizon
         for h in range(cfg.horizon - 1, -1, -1):
