@@ -525,6 +525,25 @@ P(abandoning helps) is 0.0055.
 ### 9e. An on-policy trigger (r9d)
 
 The trigger was trained on the downloads of a different planner (fb_p0) under rule A1. r9d retrains it on the
-candidate's own downloads, played with its own rule (`abandonnet9.py --tag c`).
+candidate's own downloads, played with its own rule (`abandonnet9.py --tag c`). The bank covers 27,775 TRAIN windows
+outside TRAIN-select, played by r9c's seed p % 5.
+
+**Held-out (on-policy) evaluation.** The held-out set is 2775 windows, with 0.093 stalling downloads a window.
+
+| trigger | per-check AUC | at 0.2: stalling downloads caught | false alarms a window |
+|---|---|---|---|
+| b (trained on fb_p0 under A1) | 0.944-0.948 | 0.71-0.81 | 0.15-0.24 |
+| c (on-policy) | 0.953-0.955 | 0.65-0.76 | 0.12-0.18 |
+
+**Screens (seed 1 at r9c's price):**
+
+| rule | dev6 QoE | dev6 tests | confirm8 QoE | confirm8 tests |
+|---|---|---|---|---|
+| g5, trigger b at 0.2 | 12.305 | (QoE tie) | 13.486 | 43/48 |
+| trigger c at 0.2 | 12.335 | 48/48 | 13.511 | 45/48 |
+| trigger c at 0.18 | 12.329 | 48/48 | 13.504 | 45/48 |
+
+Trigger c at 0.2 raises QoE (+0.03 on dev6, +0.024 on confirm8) and stalls less on confirm8. Candidate r9d is trigger
+c at 0.2, with prices recalibrated.
 
 R9D_RESULTS
