@@ -75,14 +75,16 @@ independently trained seeds, each with its own four networks:
 - switching priced at the metric's own weight;
 - the lowest rung until playback starts.
 
-**Abandonment rule** (`abr_v2/src/abr/eval/abandon9.py`, `fetch_learned`, threshold 0.2, fallback 3). At each whole
-second of a download above the lowest rung, while playing:
-1. the seed's trigger network (`abandon9b_s{k}.pt`: 128-128 MLP on 47 progress and session features) gives
-   P(continuing this download stalls);
-2. the download is abandoned if that probability exceeds 0.2;
-3. it is also abandoned when the last two seconds' rates agree within 20% and, at the latest rate, the rest of the
-   download would outlast the buffer by more than 0.5 s (the steady-rate check);
-4. an abandoned download is refetched at the lowest rung, after the bytes already wasted.
+**Abandonment rule** (`abr_v2/src/abr/eval/abandon9.py`, `fetch_learned` with threshold 0.2, fallback 5, margin 0).
+At each whole second of a download above the lowest rung, while playing:
+1. **No abandonment unless it can help.** Bytes must have arrived, and the rest of the download must take longer than
+   refetching the lowest rung after the request's RTT. Both are measured at the last second's rate, counted from the
+   first byte.
+2. **Trigger.** The seed's trigger network (`abandon9b_s{k}.pt`: a 128-128 MLP on 47 progress and session features)
+   gives P(continuing this download stalls). The download is abandoned if that exceeds 0.2.
+3. **Steady-rate check.** The download is also abandoned when the last two seconds' rates agree within 20% and, at the
+   latest rate, continuing would stall longer than refetching the lowest rung would.
+4. **Refetch.** An abandoned download is refetched at the lowest rung, after the time already spent.
 
 **Training and calibration:**
 - Every network was trained on TRAIN only.
