@@ -634,4 +634,34 @@ largest p is 0.007, for seed 4's rebuffer time against BOLA.
 | BOLA | 12.388 | 0.078 | 0.049 | 0.038 | 1.67% | 12.98 |
 | Pensieve-Puffer | 12.819 | 0.316 | 0.341 | 0.121 | 7.27% | 13.63 |
 
-PREREG9_TEST9
+**test9 (Puffer 2024-06-01..07, 3000 windows): PASS, 288 of 288** (the second bootstrap seed also passes). The
+largest p is 0.003, for seed 0's stalled share against BOLA.
+
+| controller | QoE | rebuffer s | stall count | longest stall s | stalled windows | bitrate Mb/s |
+|---|---|---|---|---|---|---|
+| ML seeds 0-4 | 13.345-13.354 | 0.012-0.014 | 0.014-0.015 | 0.005-0.007 | 0.30-0.43% | 13.94-13.95 |
+| TTP-MPC | 13.312 | 0.078 | 0.065 | 0.064 | 4.23% | 13.98 |
+| TTP-MPC6 | 13.306 | 0.053 | 0.037 | 0.041 | 2.20% | 13.96 |
+| MPC | 13.082 | 0.108 | 0.131 | 0.079 | 6.87% | 13.74 |
+| RobustMPC | 12.523 | 0.026 | 0.023 | 0.018 | 1.17% | 13.05 |
+| BOLA | 12.615 | 0.027 | 0.021 | 0.019 | 0.97% | 13.16 |
+| Pensieve-Puffer | 12.911 | 0.250 | 0.274 | 0.101 | 6.07% | 13.66 |
+
+**PREREG9 PASSES:** both pre-registered looks pass Part B's full target, 288 of 288 tests each.
+- **What the ML does better:** for its 5-seed mean and for every seed, it has higher QoE than all six comparators. It
+  stalls less than every comparator on all five stall metrics (rebuffer time, ratio, count, longest stall, share of
+  windows).
+- **What it does not lose:** startup and bitrate are non-inferior to every comparator.
+
+**What the result means, and its limits:**
+- **Simulation only.** The result is in the trace-driven simulator (physics v4, PREREG4's trace rule), not in a real
+  player.
+- **The ML is a system.** It is RC-ABR 10 together with its own abandonment rule. The comparators run under dash.js's
+  rule A1, their standard player. The ablation below gives the comparators the ML's trigger.
+- **How the candidate was found.** It was chosen after many logged iterations on four development weeks, two of them
+  spent sealed weeks. The two sealed weeks were drawn at random after the candidate was frozen and were read once each,
+  so they are the evidence; the development numbers are not.
+- **Earlier results stand.** PREREG8C (confirm8) and PREREG8D (test8) failed, and those failures are part of the
+  record.
+
+ABLATION_RESULTS
