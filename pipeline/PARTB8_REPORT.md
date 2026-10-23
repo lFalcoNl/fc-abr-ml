@@ -503,6 +503,28 @@ The fixes:
   but stalled more: 42 and 38 of 48 on confirm8 seed 1. A higher refetch leaves less buffer, and the stalls appear
   later in the session. g5 was kept.
 
-### 9d. Candidate r9c
+### 9d. Candidate r9c: g5 with recalibrated prices
 
-R9C_RESULTS
+Under g5, each seed's stall price was recalibrated on TRAIN-select to TTP-MPC's QoE there plus 0.05: [287.1, 1.0,
+210.6, 130.6, 1.0]. Seeds 1 and 4 fall short of the target at every price.
+
+| week | tests | note |
+|---|---|---|
+| devcheck | 288/288 | |
+| dev6 | 284/288 | every stall test passes; seeds 1, 3 and 4 tie TTP-MPC on QoE (+0.012 to +0.020, p 0.06-0.19) |
+| confirm8, test8 | stopped | r9c already failed dev6 |
+
+**Where the QoE goes (dev6).** The ML's rebuffering is near the floor: 0.53 s a window against TTP-MPC's 0.69, worth
++0.017 QoE. Its bitrate is lower, 13.17-13.21 Mb/s against 13.26. A clairvoyant trigger needs 0.18 abandonments a
+window. The learned one makes 0.37-0.56, and each needless abandonment to the lowest rung costs about 0.28 QoE in its
+window. **The trigger's precision is what limits QoE.**
+
+A trigger trained on whether abandoning *helps* would barely differ: per check, P(continuing stalls) is 0.0056 and
+P(abandoning helps) is 0.0055.
+
+### 9e. An on-policy trigger (r9d)
+
+The trigger was trained on the downloads of a different planner (fb_p0) under rule A1. r9d retrains it on the
+candidate's own downloads, played with its own rule (`abandonnet9.py --tag c`).
+
+R9D_RESULTS
