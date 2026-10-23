@@ -69,8 +69,11 @@ are locked together (`pipeline/lock9.py`, `PREREG9.lock`) before the first look 
 
 | look | days | windows | read |
 |---|---|---|---|
-| confirm9 | DRAW_CONFIRM9 | the first 1500 in hash order | once, by `gate9.py run confirm9` |
-| test9 | DRAW_TEST9 | the first 3000 in hash order | once, by `gate9.py run test9`, only after a confirm9 PASS |
+| confirm9 | Puffer 2023-05-01..07 | the first 1500 in hash order | once, by `gate9.py run confirm9` |
+| test9 | Puffer 2024-06-01..07 | the first 3000 in hash order | once, by `gate9.py run test9`, only after a confirm9 PASS |
+
+The draw (run after this protocol and the frozen candidate were committed) gave confirm9 = 2023-05 and test9 = 2024-06,
+the first two months of its shuffled order; no month was skipped as incomplete.
 
 The windows are built with PREREG4's trace rule (`puffer4`, `puffer6.build`, `puffer8`), exactly as every earlier
 sealed week. `pipeline/p9_runs/draw9.json` records the shuffled order and any month skipped as incomplete.
