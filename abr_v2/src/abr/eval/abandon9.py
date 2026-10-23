@@ -239,9 +239,10 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
     with the last second's rate measured over the time since the first byte (the request's RTT), not the whole second;
     0: no fallback.
 
-    ``fit_factor`` > 0 (fallback 5 only): the refetch is the highest lower rung that arrives, after the RTT, within the
-    buffer left minus ``fit_margin_s`` at ``fit_factor`` x the slower of the last second's rate and the average rate
-    since the first byte; the lowest rung if none does.
+    ``fit_factor`` > 0 (fallbacks 5 and 6): the refetch is the highest lower rung that arrives, after the RTT, within
+    the buffer left minus ``fit_margin_s`` at ``fit_factor`` x a rate: for 5 the slower of the last second's rate and
+    the average since the first byte, for 6 (otherwise as 5) the slowest second of the download since the first byte;
+    the lowest rung if none does.
     """
     def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
              buffer_s: float, playing: bool, wrap: bool) -> Fetch:
@@ -250,7 +251,7 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
             return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
         ctx, lvl, rtt_ms = session_context(policy)
         v2 = len(net.mu) > N_PROGRESS + len(ctx)                 # the input width says which features
-        k, prev, rates = MIN_ELAPSED_S, 0.0, []
+        k, prev, rates, slowest = MIN_ELAPSED_S, 0.0, [], float("inf")
         while t0 + k < end:
             _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
             rates.append(got - prev)
@@ -267,10 +268,11 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
             steady = len(rates) >= 2 and min(rates[-2:]) >= 0.8 * max(rates[-2:]) > 0.0
             if fallback == 3 and steady:
                 a1_fires = (sizes[rung] - got) / rates[-1] - (buffer_s - k) > margin_s
-            if fallback in (4, 5):
+            if fallback in (4, 5, 6):
                 rate = rates[-1] if rates[-1] > 0.0 else got / k
-                if fallback == 5:
+                if fallback in (5, 6):
                     rate = rates[-1] / max(1e-3, min(1.0, k - rtt_s))                # since the first byte
+                    slowest = min(slowest, rate) if got > 0.0 else slowest
                 if got <= 0.0 or sizes[rung] - got <= sizes[0] + rate * rtt_s:      # abandoning cannot help
                     k += 1.0
                     continue
@@ -284,8 +286,8 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
                         if est > 1e-9 and sizes[r] / (SAFETY * est) <= max(0.0, buffer_s - k):
                             new = r
                             break
-                if fit_factor > 0.0 and fallback == 5:
-                    slow = fit_factor * min(rate, got / max(1e-3, k - rtt_s))
+                if fit_factor > 0.0 and fallback in (5, 6):
+                    slow = fit_factor * (slowest if fallback == 6 else min(rate, got / max(1e-3, k - rtt_s)))
                     for r in range(rung - 1, 0, -1):
                         if slow > 0.0 and rtt_s + sizes[r] / slow <= buffer_s - k - fit_margin_s:
                             new = r
