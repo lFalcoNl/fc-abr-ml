@@ -554,7 +554,8 @@ c at 0.2, with prices recalibrated.
 | r9e | margin +0.08 | 1.0, 100.1, 156.0, 1.0, 118.1 | **288** | stopped | stopped | stopped |
 | r9f | + RC-ABR 10's low-rung cap (ratio 1.0) | 1.0, 102.9, 168.6, 1.0, 122.7 | **288** | **288** | 277 | **288** |
 | r9g | cap ratio 0.75, margin +0.065 | 1.0, 181.3, 275.9, 1.0, 194.4 | 287 | **288** | **288** | **288** |
-| r9h | per-seed trigger thresholds | R9H_PRICES | R9H_D6 | R9H_DC | R9H_C8 | R9H_T8 |
+| r9h | per-seed trigger thresholds | 175.3, 181.3, 258.5, 65.5, 176.6 | 287 | **288** | **288** | stopped |
+| **r9i** | r9h with margin +0.075 | 90.5, 95.0, 129.4, 7.9, 111.0 | **288** | **288** | **288** | **288** |
 
 **r9d.**
 - **dev6:** three seeds tie TTP-MPC on QoE (+0.017 to +0.020). The +0.05 margin on TRAIN-select becomes only about
@@ -595,4 +596,29 @@ alarms at 0.2 on TRAIN's held-out windows: 0.183 a window, against 0.124-0.165 f
 **r9h** gives each seed the trigger threshold whose held-out false-alarm rate is closest to the median at 0.2 (0.135):
 [0.24, 0.20, 0.19, 0.22, 0.19]. Each seed then catches 66-71% of the downloads that would stall.
 
-R9H_NOTES
+**r9h** lowers seed 0's abandonments (0.41 a window on dev6, against 0.51), but the calibration turns that gain into
+a higher stall price (175 against 1). Seed 0's dev6 QoE therefore stays where it was (+0.021, p 0.053), and the miss
+remains. Its confirm8 stall tests have slack (largest p 0.011).
+
+**r9i** raises the margin to +0.075, with prices read off r9h's own TRAIN-select table. It **wins all four
+development weeks, 288/288 each**:
+
+| week | largest p | QoE: ML (TTP-MPC) | stalled windows: ML (BOLA) |
+|---|---|---|---|
+| dev6 | 0.009 | 12.319-12.326 (12.288) | 0.87-0.93% (2.40%) |
+| devcheck | 0.001 | 12.787-12.804 (12.744) | 0.47-0.60% (2.2%) |
+| confirm8 | 0.034 | 13.498-13.513 (13.462) | 0.13-0.27% (0.67%) |
+| test8 | 0.009 | 13.482-13.489 (13.444) | 0.07-0.20% (0.70%) |
+
+These weeks were read in many logged iterations, so the numbers are optimistic. r9i is PREREG9's candidate.
+
+### 9g. PREREG9: one confirmation look and one sealed test
+
+- **Protocol:** `pipeline/PREREG9.md`. The candidate (`p9_specs/final9.json`) and the protocol were committed before
+  the weeks were drawn.
+- **The draw:** `draw9.py` shuffled the never-read months of 2022-2024 with seed 20261022, reading file sizes only.
+  It gave **confirm9 = Puffer 2023-05-01..07** (1500 windows) and **test9 = Puffer 2024-06-01..07** (3000 windows).
+- **Lock:** `PREREG9.lock` (fb82e43c40ab) covers 108 files.
+- **Claim:** Part B's full target, 288 tests a look (bootstrap seed 9900). test9 runs only after a confirm9 PASS.
+
+PREREG9_RESULTS
