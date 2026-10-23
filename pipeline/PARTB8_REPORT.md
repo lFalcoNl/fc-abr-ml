@@ -621,4 +621,17 @@ These weeks were read in many logged iterations, so the numbers are optimistic. 
 - **Lock:** `PREREG9.lock` (fb82e43c40ab) covers 108 files.
 - **Claim:** Part B's full target, 288 tests a look (bootstrap seed 9900). test9 runs only after a confirm9 PASS.
 
-PREREG9_RESULTS
+**confirm9 (Puffer 2023-05-01..07, 1500 windows): PASS, 288 of 288** (the second bootstrap seed also passes). The
+largest p is 0.007, for seed 4's rebuffer time against BOLA.
+
+| controller | QoE | rebuffer s | stall count | longest stall s | stalled windows | bitrate Mb/s |
+|---|---|---|---|---|---|---|
+| ML seeds 0-4 | 13.273-13.284 | 0.042-0.050 | 0.034-0.036 | 0.006-0.011 | 0.40-0.53% | 13.93-13.94 |
+| TTP-MPC | 13.240 | 0.142 | 0.095 | 0.092 | 5.13% | 13.98 |
+| TTP-MPC6 | 13.233 | 0.108 | 0.076 | 0.067 | 4.00% | 13.96 |
+| MPC | 12.958 | 0.225 | 0.207 | 0.131 | 9.47% | 13.70 |
+| RobustMPC | 12.336 | 0.088 | 0.055 | 0.046 | 2.00% | 12.90 |
+| BOLA | 12.388 | 0.078 | 0.049 | 0.038 | 1.67% | 12.98 |
+| Pensieve-Puffer | 12.819 | 0.316 | 0.341 | 0.121 | 7.27% | 13.63 |
+
+PREREG9_TEST9
