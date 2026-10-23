@@ -5,7 +5,7 @@
     python pipeline/lock9.py check              # exit 1 if any locked file differs (gate9 calls it)
 
 PREREG8D's locked set is included unchanged (simulator, rule A1, metrics, statistics, comparators and their
-checkpoints, RC-ABR 9, the stall classifier). PREREG9 adds its protocol and gate, the research step's runner and
+checkpoints, RC-ABR 9, the stall classifier). PREREG9 adds its protocol, the draw of its weeks and its gate, the research step's runner and
 abandonment rules (r9.py, abr.eval.abandon9) with their tests, the frozen candidate and every checkpoint it loads.
 """
 from __future__ import annotations
@@ -23,8 +23,8 @@ LOCK = REPO / "pipeline" / "PREREG9.lock"
 LEDGER = REPO / "pipeline" / "LEDGER.jsonl"
 CANDIDATE = "pipeline/p9_specs/final9.json"
 NEW = ["pipeline/PREREG9.md", "pipeline/PREREG8D.lock", "pipeline/lock9.py", "pipeline/gate9.py",
-       "pipeline/test_gate9.py", "pipeline/r9.py", "pipeline/abandonnet9.py", "abr_v2/src/abr/eval/abandon9.py",
-       "abr_v2/tests/unit/test_abandon9.py", CANDIDATE]
+       "pipeline/test_gate9.py", "pipeline/draw9.py", "pipeline/p9_runs/draw9.json", "pipeline/r9.py",
+       "pipeline/abandonnet9.py", "abr_v2/src/abr/eval/abandon9.py", "abr_v2/tests/unit/test_abandon9.py", CANDIDATE]
 
 
 def models() -> list[str]:
