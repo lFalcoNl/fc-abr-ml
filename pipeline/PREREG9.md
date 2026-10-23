@@ -28,10 +28,18 @@ are locked together (`pipeline/lock9.py`, `PREREG9.lock`) before the first look 
   4. **r9a**, 5 seeds: dev6 283/288, devcheck 288/288, confirm8 232/288, test8 241/288. The confirm8/test8 misses
      were stall ties against BOLA and RobustMPC: ~1 s stalls from top-rung downloads on steady slow links, which the
      trigger did not catch;
-  5. a steady-rate check (the trigger's fallback 3) and a per-seed stall price calibrated on TRAIN-select only
-     (`R9-calfit-rule`): **r9b**, this candidate.
-- **r9b on the four development weeks** (Part B's target, 288 tests a week): dev6 288/288, devcheck 288/288, confirm8
-  R9B_CONFIRM8, test8 R9B_TEST8. Every number on these weeks is optimistic: they were read in many logged
+  5. **r9b**: a steady-rate check, plus a per-seed stall price calibrated on TRAIN-select only (`R9-calfit-rule`).
+     dev6 288/288, devcheck 288/288, confirm8 266/288, test8 286/288. The misses were stall tests against RobustMPC
+     and BOLA (a few stalled windows each) and one outage window;
+  6. **g4-g7**: fixes to the rule's faults, found by replaying the stalled windows. Every abandonment must be useful:
+     bytes have arrived, and the rest takes longer than the lowest-rung refetch, at the rate measured since the first
+     byte. Higher refetches were tried and rejected because they stall more;
+  7. **r9c** (g5, prices recalibrated): devcheck 288/288, dev6 284/288 (QoE ties with TTP-MPC). Needless abandonments
+     cost the QoE margin;
+  8. **r9d**, this candidate: the trigger retrained on the candidate's own downloads (on-policy bank c, AUC
+     0.953-0.955 against 0.944-0.948), prices recalibrated.
+- **r9d on the four development weeks** (Part B's target, 288 tests a week): dev6 R9D_DEV6, devcheck R9D_DEVCHECK,
+  confirm8 R9D_CONFIRM8, test8 R9D_TEST8. Every number on these weeks is optimistic: they were read in many logged
   iterations.
 - **The claim below is Part B's original target**, unchanged since PREREG8_PLAN (2026-10-20) and fixed before R9
   began. It is not fitted to any R9 result.
@@ -53,7 +61,7 @@ are locked together (`pipeline/lock9.py`, `PREREG9.lock`) before the first look 
 The windows are built with PREREG4's trace rule (`puffer4`, `puffer6.build`, `puffer8`), exactly as every earlier
 sealed week. `pipeline/p9_runs/draw9.json` records the shuffled order and any month skipped as incomplete.
 
-## 3. Candidate (frozen: `pipeline/p9_specs/final9.json`; dev name r9b)
+## 3. Candidate (frozen: `pipeline/p9_specs/final9.json`; dev name r9d)
 
 RC-ABR 9 (`abr_v2/src/abr/policy/rcabr9.py`): a quantile capacity forecaster and a transmission-time predictor feed a
 stochastic DP over (buffer, last rung). A stall classifier prices each rung's stall probability. There are 5
@@ -61,11 +69,11 @@ independently trained seeds, each with its own four networks:
 
 | seed | forecaster | transmission-time predictor | stall classifier | abandonment trigger | stall price |
 |---|---|---|---|---|---|
-| 0 | rc8_g8c_s0.pt | ttp8_parity_s5.npz | stall9_s0.pt | abandon9b_s0.pt | 314.7 |
-| 1 | rc8_g8c_s1.pt | ttp8_parity_s6.npz | stall9_s1.pt | abandon9b_s1.pt | 50.9 |
-| 2 | rc8_g8c_s2.pt | ttp8_parity_s7.npz | stall9_s2.pt | abandon9b_s2.pt | 244.2 |
-| 3 | rc8_g8c_s3.pt | ttp8_parity_s8.npz | stall9_s3.pt | abandon9b_s3.pt | 149.8 |
-| 4 | rc8_g8c_s4.pt | ttp8_parity_s9.npz | stall9_s4.pt | abandon9b_s4.pt | 1.0 |
+| 0 | rc8_g8c_s0.pt | ttp8_parity_s5.npz | stall9_s0.pt | abandon9c_s0.pt | 147.0 |
+| 1 | rc8_g8c_s1.pt | ttp8_parity_s6.npz | stall9_s1.pt | abandon9c_s1.pt | 336.8 |
+| 2 | rc8_g8c_s2.pt | ttp8_parity_s7.npz | stall9_s2.pt | abandon9c_s2.pt | 411.7 |
+| 3 | rc8_g8c_s3.pt | ttp8_parity_s8.npz | stall9_s3.pt | abandon9c_s3.pt | 132.9 |
+| 4 | rc8_g8c_s4.pt | ttp8_parity_s9.npz | stall9_s4.pt | abandon9c_s4.pt | 345.3 |
 
 **Planner settings common to every seed:**
 - horizon 12, chance constraint on the 10% capacity quantile;
@@ -80,7 +88,7 @@ At each whole second of a download above the lowest rung, while playing:
 1. **No abandonment unless it can help.** Bytes must have arrived, and the rest of the download must take longer than
    refetching the lowest rung after the request's RTT. Both are measured at the last second's rate, counted from the
    first byte.
-2. **Trigger.** The seed's trigger network (`abandon9b_s{k}.pt`: a 128-128 MLP on 47 progress and session features)
+2. **Trigger.** The seed's trigger network (`abandon9c_s{k}.pt`: a 128-128 MLP on 47 progress and session features)
    gives P(continuing this download stalls). The download is abandoned if that exceeds 0.2.
 3. **Steady-rate check.** The download is also abandoned when the last two seconds' rates agree within 20% and, at the
    latest rate, continuing would stall longer than refetching the lowest rung would.
@@ -88,9 +96,12 @@ At each whole second of a download above the lowest rung, while playing:
 
 **Training and calibration:**
 - Every network was trained on TRAIN only.
-- Each seed's stall price was calibrated on TRAIN-select 0..999 so that its pooled QoE there equals TTP-MPC's
-  TRAIN-select QoE (12.4786) + 0.05. This was interpolated in log price over {1, 25, 50, 100, 250, 500}. Seed 4 falls
-  short of the target at every price and was clamped at 1.0.
+- **The trigger networks** (`abandonnet9.py --tag c`) were trained on an on-policy bank: every TRAIN window outside
+  TRAIN-select, played by candidate r9c's seed p % 5 with its own rule. At every second of every download above the
+  lowest rung the bank records the progress features and the exact counterfactual label, whether continuing stalls.
+  Seeds 3000+k, 8 epochs.
+- **Stall prices:** each seed's price was calibrated on TRAIN-select 0..999 so that its pooled QoE there equals
+  TTP-MPC's TRAIN-select QoE (12.4786) + 0.05. It was interpolated in log price over {1, 25, 50, 100, 250, 500, 1000}.
 
 ## 4. Comparators (frozen in Part B: `pipeline/p8_runs/comparators8.json`)
 
