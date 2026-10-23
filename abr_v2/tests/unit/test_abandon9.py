@@ -5,9 +5,10 @@ from abr.config import LadderConfig
 from abr.data.traces import Trace, TraceSample
 from abr.eval import abandon
 from abr.eval.abandon import fetch_a1
-from abr.eval.abandon9 import fetch_low, fetch_oracle, fetch_recent, use
+from abr.eval.abandon9 import fetch_learned, fetch_low, fetch_oracle, fetch_recent, use
 from abr.eval.simulator import SimConfig, simulate
 from abr.policy.base import State
+from abr.policy.rcabr6 import History
 
 
 def _trace(bw: list[float]) -> Trace:
@@ -73,3 +74,50 @@ def test_fetch_recent_reacts_to_a_collapse_the_average_rate_hides() -> None:
     a1 = fetch_a1(tr, 0.0, 7, SIZES, 0.05, 4.0, 6.0, True, True)
     rec = fetch_recent(1.0, 1.0)(tr, 0.0, 7, SIZES, 0.05, 4.0, 6.0, True, True)
     assert rec.abandoned and (not a1.abandoned or rec.wasted_s < a1.wasted_s or rec.time_s < a1.time_s)
+
+
+class Session:
+    """A policy stub: the learned rule reads only the session's download history."""
+
+    def __init__(self) -> None:
+        self._hist = History()
+        self._hist.sizes_kbit, self._hist.dls_s, self._hist.rtts_ms = [6000.0] * 4, [1.0] * 4, [50.0] * 4
+
+
+class Always:
+    """A trigger network stub that always (p=1) or never (p=0) fires; its width selects progress_features2."""
+
+    mu = [0.0] * 100
+
+    def __init__(self, p: float) -> None:
+        self.p = p
+
+    def prob(self, x):  # type: ignore[no-untyped-def]
+        return [self.p] * len(x)
+
+
+def test_the_guard_waits_for_the_first_byte() -> None:
+    """With a 3.5 s RTT a refetch pays the RTT again: fallback 5 abandons only once bytes arrive (4 s), not at 1 s."""
+    tr = _trace([2000.0] * 120)
+    bare = fetch_learned(Session(), Always(1.0), 0.2)(tr, 0.0, 7, SIZES, 3.5, 4.0, 3.0, True, True)
+    guarded = fetch_learned(Session(), Always(1.0), 0.2, 5, 0.0)(tr, 0.0, 7, SIZES, 3.5, 4.0, 3.0, True, True)
+    assert bare.abandoned and bare.wasted_s == 1.0
+    assert guarded.abandoned and guarded.wasted_s == 4.0
+
+
+def test_the_guard_finishes_a_download_with_less_left_than_the_lowest_rung() -> None:
+    tr = _trace([1000.0] * 120)                    # rung 1: 1600 kbit; 950 arrive in the first second, 650 are left
+    bare = fetch_learned(Session(), Always(1.0), 0.2)(tr, 0.0, 1, SIZES, 0.05, 4.0, 1.0, True, True)
+    guarded = fetch_learned(Session(), Always(1.0), 0.2, 5, 0.0)(tr, 0.0, 1, SIZES, 0.05, 4.0, 1.0, True, True)
+    assert bare.abandoned and not guarded.abandoned and guarded.rung == 1
+
+
+def test_the_fit_refetch_takes_the_highest_rung_that_fits_the_buffer() -> None:
+    """8 Mb/s, 10 s of buffer: abandoning rung 7 at 1 s, half the rate leaves room for rung 5 (6 s) but not 6 (10 s)."""
+    dl = (_trace([8000.0] * 120), 0.0, 7, SIZES, 0.05, 4.0, 10.0, True, True)
+    low = fetch_learned(Session(), Always(1.0), 0.2, 5, 0.0)(*dl)
+    fit = fetch_learned(Session(), Always(1.0), 0.2, 5, 0.0, 0.5, 1.0)(*dl)
+    assert low.abandoned and low.rung == 0
+    assert fit.abandoned and fit.rung == 5 and fit.wasted_s == 1.0
+    silent = fetch_learned(Session(), Always(0.0), 0.2, 5, 0.0, 0.5, 1.0)(*dl)
+    assert not silent.abandoned                    # 64 Mbit at 8 Mb/s: 8 s, within the 10 s buffer
