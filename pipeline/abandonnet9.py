@@ -6,6 +6,8 @@
     cd abr_v2 && python ../pipeline/abandonnet9.py eval                           # held-out, per check and per download
     ... --tag b: abandon9.progress_features2 on every TRAIN window outside TRAIN-select (positions 0..7999 and
     10000..29999), bank p9_models/abandonbank9b, models abandon9b_s{k}.pt
+    ... --tag c: as b, on-policy: window p is played by candidate r9c's seed p % 5 with its own abandonment rule
+    (p8_specs/cand_r9c.json, trigger abandon9b, fallback 5), bank p9_models/abandonbank9c, models abandon9c_s{k}.pt
 
 Bank: train6 positions 0..n-1 (n <= 8000: never TRAIN-select). Window p is played by the high-QoE planner fb_p0
 (RC-ABR 9, B18's settings) with its seed p % 5, under the player's rule A1. At every whole second of every playing
@@ -33,6 +35,7 @@ sys.path.insert(0, str(PIPE.parent / "abr_v2" / "src"))
 MODELS = PIPE / "p9_models"
 PART = 250
 PLANNER = PIPE / "p8_specs" / "fb_p0.json"
+ON_POLICY = {"c": (PIPE / "p8_specs" / "cand_r9c.json", ("learned", (0.2, 5, 0)), "b")}   # tag: (spec, rule, net tag)
 
 
 def _bank(job: tuple[int, int, str]) -> str:
@@ -50,7 +53,12 @@ def _bank(job: tuple[int, int, str]) -> str:
     lo, hi, tag = job
     path = MODELS / f"abandonbank9{tag}" / f"part_{lo:05d}.npz"
     lad, sc = Config().ladder, sim_config(True)
-    specs = specs8.ml(json.loads(PLANNER.read_text()))
+    if tag in ON_POLICY:                         # the candidate itself, with its own abandonment rule
+        spec, rule0, net_tag = ON_POLICY[tag]
+        specs = {k: {**v, "abandon": rule0, "abandon_net": f"pipeline/p9_models/abandon9{net_tag}_s{k.rsplit('_s', 1)[1]}.pt"}
+                 for k, v in specs8.ml(json.loads(spec.read_text())).items()}
+    else:
+        specs = specs8.ml(json.loads(PLANNER.read_text()))
     pols = {k: r9.build(specs[f"ml_s{k}"]) for k in range(5)}
     xs: list[Any] = []
     cont: list[float] = []
@@ -63,7 +71,7 @@ def _bank(job: tuple[int, int, str]) -> str:
 
         def rule(trace: Any, t0: float, rung: int, sizes: Any, rtt_s: float, seg_s: float, buffer_s: float,
                  playing: bool, wrap: bool, pol: Any = pol, p: int = p, n_dl: list[int] = n_dl) -> Any:
-            f = fetch_a1(trace, t0, rung, sizes, rtt_s, seg_s, buffer_s, playing, wrap)
+            f = (pol.fetch_rule or fetch_a1)(trace, t0, rung, sizes, rtt_s, seg_s, buffer_s, playing, wrap)
             n_dl[0] += 1
             if rung == 0 or not playing:
                 return f
