@@ -9,6 +9,9 @@
     ... --tag c: as b, on-policy: window p is played by candidate r9c's seed p % 5 with its own abandonment rule
     (p8_specs/cand_r9c.json, trigger abandon9b, fallback 5), bank p9_models/abandonbank9c, models abandon9c_s{k}.pt
 
+Labels: "continuing stalls" (default), or with ``--label helps`` "abandoning to the lowest rung stalls less than
+continuing" (the bank's two counterfactuals; models abandon9<tag>h_s<k>.pt).
+
 Bank: train6 positions 0..n-1 (n <= 8000: never TRAIN-select). Window p is played by the high-QoE planner fb_p0
 (RC-ABR 9, B18's settings) with its seed p % 5, under the player's rule A1. At every whole second of every playing
 download above the lowest rung, up to the end or to A1's abandonment, the bank records ``abandon9.progress_features``
@@ -16,7 +19,7 @@ and two counterfactual outcomes replayed on the training trace: the stall of con
 the stall of abandoning there to the lowest rung. Labels are exact because this is training data.
 
 The classifier is stallnet8's 128-128 MLP with a logistic output (``abr.policy.stallnet.StallNet`` loads it), trained
-per seed on positions p % 10 != 0 and evaluated on p % 10 == 0, with the label "continuing stalls".
+per seed on positions p % 10 != 0 and evaluated on p % 10 == 0.
 """
 from __future__ import annotations
 
@@ -55,7 +58,7 @@ def _bank(job: tuple[int, int, str]) -> str:
     lad, sc = Config().ladder, sim_config(True)
     if tag in ON_POLICY:                         # the candidate itself, with its own abandonment rule
         spec, rule0, net_tag = ON_POLICY[tag]
-        specs = {k: {**v, "abandon": rule0, "abandon_net": f"pipeline/p9_models/abandon9{net_tag}_s{k.rsplit('_s', 1)[1]}.pt"}
+        specs = {k: {**v, "abandon": rule0, "abandon_net": f"pipeline/p9_models/abandon9{net_tag}_s{k[-1]}.pt"}
                  for k, v in specs8.ml(json.loads(spec.read_text())).items()}
     else:
         specs = specs8.ml(json.loads(PLANNER.read_text()))
@@ -123,6 +126,8 @@ def main() -> None:
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--threads", type=int, default=3)
     ap.add_argument("--tag", default="", help="'b': progress_features2 on every TRAIN window outside TRAIN-select")
+    ap.add_argument("--label", default="stall", choices=["stall", "helps"],
+                    help="'helps': abandoning to the lowest rung stalls less than continuing (models abandon9<tag>h_s<k>)")
     a = ap.parse_args()
     bank = MODELS / f"abandonbank9{a.tag}"
     if a.cmd == "bank":
@@ -141,7 +146,8 @@ def main() -> None:
 
     from abr.policy.stallnet import StallNet
     b = load_bank(a.tag)
-    y = b["stall_cont"] > 1e-6
+    y = b["stall_cont"] > (b["stall_low"] + 1e-6 if a.label == "helps" else 1e-6)
+    name = a.tag + ("h" if a.label == "helps" else "")
     val = b["group"] % 10 == 0
     if a.cmd == "train":
         x = b["x"][~val]
@@ -164,7 +170,7 @@ def main() -> None:
                     opt.step()
             MODELS.mkdir(parents=True, exist_ok=True)
             torch.save({"state": net.state_dict(), "mu": mu, "sd": sd, "seed": 3000 + k},
-                       MODELS / f"abandon9{a.tag}_s{k}.pt")
+                       MODELS / f"abandon9{name}_s{k}.pt")
             print(f"[abandonnet9] seed {k} trained", flush=True)
         return
     xv, yv, gv, dv = b["x"][val], y[val], b["group"][val], b["dl"][val]
@@ -175,7 +181,7 @@ def main() -> None:
     print(f"held-out: {len(xv)} checks, {len(first)} downloads above the lowest rung in {n_win} windows; "
           f"{stalls} of them stall if continued ({stalls / n_win:.3f} a window)")
     for k in (int(s) for s in a.seeds.split(",")):
-        p = StallNet(str(MODELS / f"abandon9{a.tag}_s{k}.pt")).prob(xv)
+        p = StallNet(str(MODELS / f"abandon9{name}_s{k}.pt")).prob(xv)
         print(f"seed {k}: per-check AUC {auc(p, yv):.4f}")
         for th in (0.1, 0.2, 0.3, 0.5, 0.7):
             flagged = np.zeros(len(first), bool)
