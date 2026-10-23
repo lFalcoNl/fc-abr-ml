@@ -553,7 +553,8 @@ c at 0.2, with prices recalibrated.
 | r9d | trigger c, margin +0.05 | 147.0, 336.8, 411.7, 132.9, 345.3 | 285 | **288** | **288** | 286 |
 | r9e | margin +0.08 | 1.0, 100.1, 156.0, 1.0, 118.1 | **288** | stopped | stopped | stopped |
 | r9f | + RC-ABR 10's low-rung cap (ratio 1.0) | 1.0, 102.9, 168.6, 1.0, 122.7 | **288** | **288** | 277 | **288** |
-| r9g | cap ratio 0.75, margin +0.065 | R9G_PRICES | R9G_D6 | R9G_DC | R9G_C8 | R9G_T8 |
+| r9g | cap ratio 0.75, margin +0.065 | 1.0, 181.3, 275.9, 1.0, 194.4 | 287 | **288** | **288** | **288** |
+| r9h | per-seed trigger thresholds | R9H_PRICES | R9H_D6 | R9H_DC | R9H_C8 | R9H_T8 |
 
 **r9d.**
 - **dev6:** three seeds tie TTP-MPC on QoE (+0.017 to +0.020). The +0.05 margin on TRAIN-select becomes only about
@@ -587,4 +588,11 @@ more likely, so its other weeks were stopped in favour of r9f.
 **r9g** requires headroom on the low rungs: a median forecast download of at most 0.75 segment durations. In replays,
 both outage windows then match every comparator. Its margin of +0.065 lies midway between r9d's and r9f's.
 
-R9G_NOTES
+**r9g** misses one test of 1152: seed 0's dev6 QoE against TTP-MPC (+0.022, p 0.052). Seed 0 cannot reach the
+calibration target at any price, and it abandons most (0.51 a window on dev6). Its trigger network makes the most false
+alarms at 0.2 on TRAIN's held-out windows: 0.183 a window, against 0.124-0.165 for the others.
+
+**r9h** gives each seed the trigger threshold whose held-out false-alarm rate is closest to the median at 0.2 (0.135):
+[0.24, 0.20, 0.19, 0.22, 0.19]. Each seed then catches 66-71% of the downloads that would stall.
+
+R9H_NOTES
