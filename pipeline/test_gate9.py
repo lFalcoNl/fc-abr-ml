@@ -45,3 +45,21 @@ def test_only_the_two_registered_weeks() -> None:
     assert set(WEEKS) == {"confirm9", "test9"}
     with pytest.raises(SystemExit):
         check_looks([L("logged", "test8")], "test8", H)
+
+
+def test_the_gate_builds_the_candidate_as_the_development_runner_does(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """gate9.candidate_specs (final9.json's "abandon" block) gives every seed the spec r9.py's CLI gives it."""
+    import json
+
+    import gate9
+    import r9
+    import specs8
+    spec = json.loads((Path(__file__).parent / "p8_specs" / "cand_r9b.json").read_text())
+    nets = [f"pipeline/p9_models/abandon9b_s{k}.pt" for k in range(5)]
+    path = tmp_path / "final9.json"
+    path.write_text(json.dumps({**spec, "abandon": {"rule": "learned", "args": [0.2, 5, 0], "nets": nets}}))
+    monkeypatch.setattr(gate9, "CANDIDATE", path)
+    rule = r9.parse_rule("learned:0.2,5,0")
+    want = {k: {**v, "abandon": rule, "abandon_net": nets[int(k.rsplit("_s", 1)[1])]}
+            for k, v in specs8.ml(json.loads(json.dumps(spec))).items()}
+    assert gate9.candidate_specs() == want
