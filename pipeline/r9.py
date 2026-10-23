@@ -99,7 +99,8 @@ class Tracked:
 
 
 def build(spec: dict[str, Any]) -> Any:
-    """roster8.build, with the spec's optional "abandon" (rule name, args) attached as the policy's fetch rule.
+    """roster8.build (or RC-ABR 10 for kind "ml10"), with the spec's optional "abandon" (rule name, args) attached as
+    the policy's fetch rule.
 
     The rule "learned" takes the threshold as its argument and the seed's trigger network from "abandon_net".
     """
@@ -109,7 +110,15 @@ def build(spec: dict[str, Any]) -> Any:
     from abr.policy.stallnet import StallNet
     spec = dict(spec)
     rule, net = spec.pop("abandon", None), spec.pop("abandon_net", None)
-    pol = roster8.build(spec)
+    if spec.get("kind") == "ml10":               # RC-ABR 9 + the low-rung no-drain cap (abr.policy.rcabr10)
+        from abr.policy.rcabr9 import RCABR9Config
+        from abr.policy.rcabr10 import load_rcabr10
+        low = {k: spec.pop(k) for k in ("low_kbps", "low_dl_ratio") if k in spec}
+        cfg = {k: v for k, v in spec.items() if k not in ("kind", "net_path", "ttp_net", "stall_net")}
+        pol = load_rcabr10(str(PIPE.parent / spec["net_path"]), str(PIPE.parent / spec["ttp_net"]),
+                           str(PIPE.parent / spec["stall_net"]), RCABR9Config(**cfg), **low)
+    else:
+        pol = roster8.build(spec)
     if rule and rule[0] == "learned" and not hasattr(pol, "_hist"):
         pol = Tracked(pol)                       # a comparator given the ML's trigger (ablation): track its history
     if rule and rule[0] == "learned":
