@@ -664,4 +664,26 @@ largest p is 0.003, for seed 0's stalled share against BOLA.
 - **Earlier results stand.** PREREG8C (confirm8) and PREREG8D (test8) failed, and those failures are part of the
   record.
 
-ABLATION_RESULTS
+**Disclosed ablation (dev6, descriptive): the comparators given the ML's trigger.** Each comparator gets seed 0's
+trigger (threshold 0.24) and the rest of the ML's abandonment rule in place of A1:
+
+| dev6 | QoE | rebuffer s | stall count | longest stall s | stalled windows |
+|---|---|---|---|---|---|
+| ML (r9i, seeds 0-4) | 12.319-12.326 | 0.534-0.537 | 0.099-0.102 | 0.036-0.038 | 0.87-0.93% |
+| TTP-MPC + trigger | 12.297 | 0.543 | 0.111 | 0.045 | 2.00% |
+| TTP-MPC6 + trigger | 12.310 | 0.536 | 0.102 | 0.038 | 1.07% |
+| MPC + trigger | 12.026 | 0.557 | 0.123 | 0.054 | 2.67% |
+| RobustMPC + trigger | 11.359 | 0.533 | 0.096 | 0.035 | 0.47% |
+| BOLA + trigger | 11.470 | 0.537 | 0.097 | 0.038 | 0.53% |
+| Pensieve-Puffer + trigger | 11.870 | 0.547 | 0.115 | 0.051 | 2.40% |
+
+**Against these comparators, r9i passes 193 of 288 tests on dev6.**
+- RobustMPC and BOLA with the trigger stall less than the ML. They keep their low QoE.
+- TTP-MPC6 with the trigger ties the ML on every stall metric and comes within 0.01 of it on QoE.
+
+**So most of PREREG9's win comes from the abandonment rule**, the use of in-download progress information, rather
+than from the planner. The fair statement of the result is:
+- the ML system (planner and its abandonment rule) beats the six comparators as they run in dash.js's player;
+- a comparator given the same learned abandonment rule closes most of the gap.
+
+The ML keeps the highest QoE of all controllers, with or without the trigger on the comparators.
