@@ -128,6 +128,7 @@ def main() -> None:
     ap.add_argument("--tag", default="", help="'b': progress_features2 on every TRAIN window outside TRAIN-select")
     ap.add_argument("--label", default="stall", choices=["stall", "helps"],
                     help="'helps': abandoning to the lowest rung stalls less than continuing (models abandon9<tag>h_s<k>)")
+    ap.add_argument("--models", default=None, help="eval: score these models (abandon9<models>_s<k>) on this tag's bank")
     a = ap.parse_args()
     bank = MODELS / f"abandonbank9{a.tag}"
     if a.cmd == "bank":
@@ -181,7 +182,7 @@ def main() -> None:
     print(f"held-out: {len(xv)} checks, {len(first)} downloads above the lowest rung in {n_win} windows; "
           f"{stalls} of them stall if continued ({stalls / n_win:.3f} a window)")
     for k in (int(s) for s in a.seeds.split(",")):
-        p = StallNet(str(MODELS / f"abandon9{name}_s{k}.pt")).prob(xv)
+        p = StallNet(str(MODELS / f"abandon9{name if a.models is None else a.models}_s{k}.pt")).prob(xv)
         print(f"seed {k}: per-check AUC {auc(p, yv):.4f}")
         for th in (0.1, 0.2, 0.3, 0.5, 0.7):
             flagged = np.zeros(len(first), bool)
