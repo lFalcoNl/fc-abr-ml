@@ -102,7 +102,8 @@ def build(spec: dict[str, Any]) -> Any:
     """roster8.build (or RC-ABR 10 for kind "ml10"), with the spec's optional "abandon" (rule name, args) attached as
     the policy's fetch rule.
 
-    The rule "learned" takes the threshold as its argument and the seed's trigger network from "abandon_net".
+    The rule "learned" takes the threshold as its argument and the seed's trigger network from "abandon_net"; a seed's
+    "abandon_threshold" replaces the rule's threshold.
     """
     import roster8
 
@@ -110,6 +111,9 @@ def build(spec: dict[str, Any]) -> Any:
     from abr.policy.stallnet import StallNet
     spec = dict(spec)
     rule, net = spec.pop("abandon", None), spec.pop("abandon_net", None)
+    threshold = spec.pop("abandon_threshold", None)          # a seed's own trigger threshold (the rule's first argument)
+    if rule and rule[0] == "learned" and threshold is not None:
+        rule = (rule[0], (float(threshold), *rule[1][1:]))
     if spec.get("kind") == "ml10":               # RC-ABR 9 + the low-rung no-drain cap (abr.policy.rcabr10)
         from abr.policy.rcabr9 import RCABR9Config
         from abr.policy.rcabr10 import load_rcabr10
