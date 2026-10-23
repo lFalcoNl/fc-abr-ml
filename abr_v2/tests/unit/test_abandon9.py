@@ -121,3 +121,24 @@ def test_the_fit_refetch_takes_the_highest_rung_that_fits_the_buffer() -> None:
     assert fit.abandoned and fit.rung == 5 and fit.wasted_s == 1.0
     silent = fetch_learned(Session(), Always(0.0), 0.2, 5, 0.0, 0.5, 1.0)(*dl)
     assert not silent.abandoned                    # 64 Mbit at 8 Mb/s: 8 s, within the 10 s buffer
+
+
+class Third(Always):
+    """Fires at its third check."""
+
+    def __init__(self) -> None:
+        super().__init__(0.0)
+        self.n = 0
+
+    def prob(self, x):  # type: ignore[no-untyped-def]
+        self.n += 1
+        return [1.0 if self.n == 3 else 0.0] * len(x)
+
+
+def test_fallback_6_sizes_the_refetch_by_the_slowest_second() -> None:
+    """1 Mb/s, then 8 Mb/s: at the third check 5 refetches rung 4 (the average), 6 rung 1 (the slow first second)."""
+    dl = (_trace([1000.0] + [8000.0] * 120), 0.0, 7, SIZES, 0.05, 4.0, 10.0, True, True)
+    avg = fetch_learned(Session(), Third(), 0.2, 5, 0.0, 0.5, 1.0)(*dl)
+    slow = fetch_learned(Session(), Third(), 0.2, 6, 0.0, 0.5, 1.0)(*dl)
+    assert avg.abandoned and avg.wasted_s == 3.0 and avg.rung == 4
+    assert slow.abandoned and slow.wasted_s == 3.0 and slow.rung == 1
