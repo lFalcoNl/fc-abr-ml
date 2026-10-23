@@ -432,3 +432,77 @@ claim:
 - it has 1-2% higher QoE than the low-stall controllers (BOLA, RobustMPC);
 - it stalls about as little as BOLA and RobustMPC. Its edge over them is significant in weeks with many stalls (dev)
   and not in weeks with few (confirm8, test8).
+
+## 9. Research step R9: the controller's own abandonment rule (2026-10-22/23)
+
+**Why.** The frontier map (`P8-E-frontier`) showed that no setting of RC-ABR 9's planner has both TTP-MPC's QoE and
+BOLA's stall rate. Once a download is under way the planner cannot react to a collapse of the link. The player's rule
+A1 (dash.js AbandonRequestsRule) abandons late, and it refetches the highest rung that fits the average rate so far,
+which overstates a collapse. R9 (`R9-plan`, logged before any of its results) gives the controller its own rule. It
+watches each download second by second, as dash.js's rule does. The comparators keep A1, their standard player.
+
+**Data roles.**
+- TRAIN (train6 0..7999 and 10000..29999) trains the networks.
+- TRAIN-select (8000..8999) calibrates.
+- Four weeks are development data: dev6, devcheck, confirm8 and test8. confirm8 and test8 are spent sealed weeks;
+  `r9.py` opens them only after checking their committed looks.
+- Every iteration's rule was logged before its result (`LEDGER.jsonl`, R9-*).
+
+**Code (all new; no locked file changed).**
+- `abr_v2/src/abr/eval/abandon9.py`: the rules and the scoped swap of the player's fetch, `use(rule)`. The swap
+  applies to the ML's sessions only; the comparators run the locked A1 code.
+- `pipeline/abandonnet9.py`: the learned trigger's bank and training.
+- `pipeline/r9.py`: the runner, with screen, full, ablation and calibration commands.
+
+### 9a. From a bound to a learned trigger (dev6, seed 0, 48 Part B tests)
+
+| step | rule | QoE (TTP-MPC 12.288) | stalled (BOLA 2.40%) | tests |
+|---|---|---|---|---|
+| A1 | the player's rule (the high-QoE planner fb_p0, which every row uses) | | | 31/48 |
+| bound | clairvoyant: abandons exactly the downloads that would stall | 12.502 | 0.40% | 48/48 |
+| rules | A1's test, lowest-rung refetch | 12.138 | 1.73% | 45/48 |
+| learned v1 | P(continuing stalls) > 0.2, lowest-rung refetch | 12.347 | 2.6% | 44/48 |
+| learned v2 + price 500 | per-second rates and lowest-rung feasibility as inputs (AUC 0.962-0.965 held out) | 12.336 | 1.00% | 48/48 |
+
+**What the bound shows.** In-download information is enough to win everything. The realistic rules lose QoE to
+false alarms: each abandonment to the lowest rung costs a bitrate drop and two switches.
+
+### 9b. Candidates r9a and r9b on the four development weeks (5 seeds, 288 tests a week)
+
+| candidate | dev6 | devcheck | confirm8 | test8 |
+|---|---|---|---|---|
+| r9a: learned v2 at 0.2, price 500 | 283 | 288 | 232 | 241 |
+| r9b: + steady-rate check, per-seed prices calibrated on TRAIN-select | **288** | **288** | 266 | 286 |
+
+- **r9a** stalled on 2023-24's steady slow links. It took ~1 s stalls after top-rung requests, which neither the
+  classifier nor the trigger (both trained on January 2022) flagged. The always-lowest floor showed those stalls were
+  avoidable: stalled share 0.03% on test8 and 0.07% on confirm8.
+- **r9b** adds a steady-rate check and calibrates each seed's stall price on TRAIN-select to TTP-MPC's QoE there plus
+  0.05. It won both 2022 weeks outright.
+  - On confirm8 it missed only stall tests against RobustMPC and BOLA. It stalled in 4-6 of 1500 windows; they stalled
+    in 10 each.
+  - On test8 it missed only seed 3's rebuffer time against RobustMPC and BOLA (p 0.07 and 0.06). That came from one
+    outage window, in which an abandonment with less left to download than a whole lowest-rung segment drained the
+    buffer.
+
+### 9c. Fixing the rule's faults (g4-g7; screens on the failing seeds)
+
+Replays of the stalled windows showed three faults:
+- **Near-complete downloads:** the rule abandoned downloads 73-94% done, and the lowest-rung refetch then stalled
+  where finishing would not have.
+- **RTT spikes:** under a 4 s RTT it abandoned before the first byte, so the refetch paid the RTT again.
+- **Knife-edge downloads:** steady downloads projected ~0.1 s short passed the check's 0.5 s margin.
+
+The fixes:
+- **Fallback 5 (g4, g5)** requires every abandonment to be useful: bytes have arrived, and the rest of the download
+  takes longer than refetching the lowest rung, at the rate measured since the first byte. The steady-rate check
+  compares the stall of continuing with that of refetching.
+- **Effect:** confirm8 seed 2 went from 41 to 48 of 48, seed 1 from 41 to 46, and test8 seed 3's stall tests all
+  passed. Seed 3's QoE against TTP-MPC then tied.
+- **Higher refetches (g6, g7):** refetching the highest rung that fits, instead of the lowest, raised QoE by 0.025-0.04
+  but stalled more: 42 and 38 of 48 on confirm8 seed 1. A higher refetch leaves less buffer, and the stalls appear
+  later in the session. g5 was kept.
+
+### 9d. Candidate r9c
+
+R9C_RESULTS
