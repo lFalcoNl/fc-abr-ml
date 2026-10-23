@@ -552,7 +552,8 @@ c at 0.2, with prices recalibrated.
 |---|---|---|---|---|---|---|
 | r9d | trigger c, margin +0.05 | 147.0, 336.8, 411.7, 132.9, 345.3 | 285 | **288** | **288** | 286 |
 | r9e | margin +0.08 | 1.0, 100.1, 156.0, 1.0, 118.1 | **288** | stopped | stopped | stopped |
-| r9f | + RC-ABR 10's low-rung cap | 1.0, 102.9, 168.6, 1.0, 122.7 | **288** | **288** | R9F_C8 | R9F_T8 |
+| r9f | + RC-ABR 10's low-rung cap (ratio 1.0) | 1.0, 102.9, 168.6, 1.0, 122.7 | **288** | **288** | 277 | **288** |
+| r9g | cap ratio 0.75, margin +0.065 | R9G_PRICES | R9G_D6 | R9G_DC | R9G_C8 | R9G_T8 |
 
 **r9d.**
 - **dev6:** three seeds tie TTP-MPC on QoE (+0.017 to +0.020). The +0.05 margin on TRAIN-select becomes only about
@@ -575,4 +576,15 @@ more likely, so its other weeks were stopped in favour of r9f.
   comparator.
 - **Cost:** TRAIN-select QoE at price 1 is within 0.001 of r9d's.
 
-R9F_NOTES
+**r9f on the spent weeks.**
+- **test8: 288/288.** The ML stalls in 0.10-0.20% of windows (BOLA 0.70%, RobustMPC 1.07%), and QoE is +0.03 to +0.05
+  over TTP-MPC.
+- **confirm8: 277/288.** The misses are stall tests against RobustMPC (and two against BOLA). Seeds 0 and 3 stall
+  5.55 s in confirm8's outage window, against everyone's 3.1 s. The cap at ratio 1.0 allowed rung 1 at a median
+  forecast of ~3.85 s, just under the segment's 4.0 s; the real downloads took 4.2-6.4 s. Seeds 2 and 4 stall in a
+  few more windows than under r9d, because their prices are lower.
+
+**r9g** requires headroom on the low rungs: a median forecast download of at most 0.75 segment durations. In replays,
+both outage windows then match every comparator. Its margin of +0.065 lies midway between r9d's and r9f's.
+
+R9G_NOTES
