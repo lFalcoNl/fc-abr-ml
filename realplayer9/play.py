@@ -19,13 +19,17 @@ from harness import Decider, SegmentServer, run_session, stage, stalls_of, to_se
 
 
 def _sim_metrics(policy: str, bw: list[float], rtt: list[float], name: str) -> dict[str, float]:
+    """The same policy on the same window in PREREG9's simulator (physics v4, its own abandonment rule)."""
     from abr.config import Config
     from abr.data.traces import Trace, TraceSample
+    from abr.eval.abandon9 import use
     from abr.eval.simulator import simulate
     from control import make_policy
     from p4 import metrics4, sim_config
     tr = Trace(name, 0, tuple(TraceSample(b, r, 0.0, 0.0, 0.0, 0.0) for b, r in zip(bw, rtt)))
-    return metrics4(simulate(make_policy(policy), tr, Config().ladder, sim_config(True)))
+    pol = make_policy(policy)
+    with use(pol.fetch_rule):
+        return metrics4(simulate(pol, tr, Config().ladder, sim_config(True)))
 
 
 def _lane_worker(n: int, jobs: Any, results: Any) -> None:

@@ -8,13 +8,16 @@
 <video id="v" muted playsinline style="width:160px"></video>
 <pre id="log"></pre>
 <script>
-// Minimal Media Source Extensions player of the real-player harness (realplayer/README.md).
+// Minimal Media Source Extensions player of the RP9 real-player harness (realplayer9/harness.py).
 //
 // The player does what the simulator's player does, in a browser on a real network:
 // - it asks the decision service (the exact Python controller) for every segment's rung, with its buffer level
 //   and the measurements of the last download;
 // - it waits while the buffer is too full for one more segment (buffer cap), starts playback once the buffer
-//   reaches the startup threshold, and applies abandonment rule A1 (dash.js AbandonRequestsRule at its defaults);
+//   reaches the startup threshold, and applies the controller's abandonment rule: A1 (dash.js
+//   AbandonRequestsRule at its defaults) in the page for a comparator; for the ML, its own rule in the decision
+//   service, which the page asks at every whole second of a download with the bytes received by then (an
+//   abandoned download is refetched at the lowest rung);
 // - it measures every download (request sent -> last byte, time to first byte) and every stall (the video
 //   element's "waiting" -> "playing", with the buffer level when it began), and posts the whole log when the last
 //   segment is appended.
@@ -44,12 +47,25 @@ function append(buf) {
   });
 }
 
-// One request: bytes, request sent -> last byte, time to first byte; null if aborted by A1.
-async function request(rung, k, a1) {
+// One request: bytes, request sent -> last byte, time to first byte; null if aborted by the abandonment rule.
+// rule: "a1" (dash.js A1, decided here), "ml" (asked of the decision service each second) or null (none).
+async function request(rung, k, rule) {
   const ctl = new AbortController();
-  const sent = now();
-  let got = 0, ttfb = null, timer = null, abandon = null;
-  if (a1) {
+  const atRequest = bufferS(), sent = now();
+  let got = 0, ttfb = null, timer = null, abandon = null, finished = false;
+  if (rule === "ml") {
+    let step = MIN_ELAPSED_S;
+    const check = async () => {
+      const ans = await post("/progress", {sid: SID, sec: step, got_kbit: got * 8 / 1000, ttfb_s: ttfb,
+                                           buffer_s: atRequest});
+      if (finished) return;
+      if (ans.abandon) { abandon = {rung: 0, at: step}; ctl.abort(); return; }
+      step += 1;
+      timer = setTimeout(check, Math.max(0, (sent + step - now()) * 1000));
+    };
+    timer = setTimeout(check, MIN_ELAPSED_S * 1000);
+  }
+  if (rule === "a1") {
     let step = MIN_ELAPSED_S;
     const check = () => {
       const est = got * 8 / 1000 / step;                       // kbit/s since the request was sent
@@ -80,9 +96,11 @@ async function request(rung, k, a1) {
       if (got < keep) buf.set(value.subarray(0, keep - got), got);
       got += value.length;
     }
+    finished = true;
     clearTimeout(timer);
     return {buf, bytes: got, sent, end: now(), ttfb, abandon: null};
   } catch (e) {
+    finished = true;
     clearTimeout(timer);
     if (abandon) return {buf: null, sent, end: now(), ttfb, abandon};
     throw e;
@@ -113,25 +131,26 @@ async function main() {
   let last = null, initRung = -1;
   for (let k = 0; k < N; k++) {
     segInFlight = k;
+    const buffer = bufferS(), dStart = now();                  // decide first, then wait, as the simulator does
+    const d = await post("/decide", {sid: SID, k, buffer_s: buffer, playing, last});
+    const decideS = now() - dStart;
     if (playing) {                                             // a full buffer: idle until one more segment fits
       for (let w = bufferS() + cfg.segment_duration_s - cfg.buffer_cap_s; w > 0.001;
            w = bufferS() + cfg.segment_duration_s - cfg.buffer_cap_s) await sleep(w);
     }
-    const buffer = bufferS(), dStart = now();
-    const d = await post("/decide", {sid: SID, k, buffer_s: buffer, playing, last});
-    const decideS = now() - dStart;
     if (t0 === null) {                                         // the first media request starts trace second 0
       const wait = START_AT / 1000 - Date.now() / 1000;
       if (wait < 0) throw new Error(`late start: ${(-wait).toFixed(2)} s after the trace began`);
       await sleep(wait);
       t0 = now();
     }
-    let r = d.rung, x = await request(r, k, r > 0), abandoned = null;
+    let r = d.rung, abandoned = null,
+        x = await request(r, k, d.rule === "ml" ? (d.check ? "ml" : null) : (r > 0 ? "a1" : null));
     const first = x.sent;
     if (x.abandon) {
       abandoned = {from: r, at_s: x.abandon.at};
       r = x.abandon.rung;
-      x = await request(r, k, false);
+      x = await request(r, k, null);
     }
     if (r !== initRung) { await append(inits[r]); initRung = r; }
     await append(x.buf);
