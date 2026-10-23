@@ -225,7 +225,8 @@ def session_context(policy: Any) -> tuple[NDArray[Any], float, float]:
     return ctx, lvl, (h.rtts_ms[-1] if h.rtts_ms else 50.0)
 
 
-def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0, margin_s: float = 0.5) -> FetchRule:
+def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0, margin_s: float = 0.5,
+                  fit_factor: float = 0.0, fit_margin_s: float = 0.0) -> FetchRule:
     """Abandon to the lowest rung when the learned trigger's probability exceeds ``threshold``.
 
     ``fallback`` 1: where the trigger stays silent, rule A1's own test and refetch still apply; 2: A1's test with the
@@ -237,6 +238,10 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
     must be useful: bytes have arrived and the rest of the download takes longer at that rate than the refetch; 5: as 4,
     with the last second's rate measured over the time since the first byte (the request's RTT), not the whole second;
     0: no fallback.
+
+    ``fit_factor`` > 0 (fallback 5 only): the refetch is the highest lower rung that arrives, after the RTT, within the
+    buffer left minus ``fit_margin_s`` at ``fit_factor`` x the slower of the last second's rate and the average rate
+    since the first byte; the lowest rung if none does.
     """
     def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
              buffer_s: float, playing: bool, wrap: bool) -> Fetch:
@@ -277,6 +282,12 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
                 if a1_fires and fallback == 1:                  # A1's own refetch
                     for r in range(rung - 1, 0, -1):
                         if est > 1e-9 and sizes[r] / (SAFETY * est) <= max(0.0, buffer_s - k):
+                            new = r
+                            break
+                if fit_factor > 0.0 and fallback == 5:
+                    slow = fit_factor * min(rate, got / max(1e-3, k - rtt_s))
+                    for r in range(rung - 1, 0, -1):
+                        if slow > 0.0 and rtt_s + sizes[r] / slow <= buffer_s - k - fit_margin_s:
                             new = r
                             break
                 end2, _, capped2 = _deliver(trace, t1, sizes[new], rtt_s, wrap)
