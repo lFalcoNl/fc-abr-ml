@@ -1,4 +1,4 @@
-# PREREG9: one confirmation look and one sealed test of RC-ABR 9 with its own abandonment rule, under Part B's full target
+# PREREG9: one confirmation look and one sealed test of RC-ABR 10 with its own abandonment rule, under Part B's full target
 
 Written 2026-10-22/23 (UTC), before the two sealed weeks were drawn and before any of their windows was read. This
 file, the gate, the frozen candidate, every checkpoint it loads, the abandonment code and everything PREREG8D locked
@@ -51,8 +51,10 @@ are locked together (`pipeline/lock9.py`, `PREREG9.lock`) before the first look 
       0.011); its test8 run was stopped, superseded;
   13. **r9i**, this candidate: r9h with the margin raised to +0.075, prices from r9h's own TRAIN-select table.
 - **r9i on the four development weeks** (Part B's target, 288 tests a week): dev6 288/288 (largest p 0.009), confirm8
-  288/288 (largest p 0.034), test8 R9I_TEST8, devcheck R9I_DEVCHECK. Every number on these weeks is optimistic: they
+  288/288 (largest p 0.034), test8 288/288 (largest p 0.009), devcheck 288/288 (largest p 0.001). Every number on these weeks is optimistic: they
   were read in many logged iterations.
+- **The gate builds the candidate as the development runs did.** `test_gate9.py` checks the spec, and replaying
+  dev6's first 10 windows through `gate9.candidate_specs` reproduces r9i's development rows exactly.
 - **The claim below is Part B's original target**, unchanged since PREREG8_PLAN (2026-10-20) and fixed before R9
   began. It is not fitted to any R9 result.
 
