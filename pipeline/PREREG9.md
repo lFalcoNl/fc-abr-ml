@@ -36,10 +36,15 @@ are locked together (`pipeline/lock9.py`, `PREREG9.lock`) before the first look 
      byte. Higher refetches were tried and rejected because they stall more;
   7. **r9c** (g5, prices recalibrated): devcheck 288/288, dev6 284/288 (QoE ties with TTP-MPC). Needless abandonments
      cost the QoE margin;
-  8. **r9d**, this candidate: the trigger retrained on the candidate's own downloads (on-policy bank c, AUC
-     0.953-0.955 against 0.944-0.948), prices recalibrated.
-- **r9d on the four development weeks** (Part B's target, 288 tests a week): dev6 R9D_DEV6, devcheck R9D_DEVCHECK,
-  confirm8 R9D_CONFIRM8, test8 R9D_TEST8. Every number on these weeks is optimistic: they were read in many logged
+  8. **r9d**: the trigger retrained on the candidate's own downloads (on-policy bank c, AUC 0.953-0.955 against
+     0.944-0.948), prices recalibrated. dev6 285/288 (QoE ties), devcheck 288/288, confirm8 288/288, test8 286/288.
+     test8's two misses were one outage window: seed 3's planner took rung 1 on a ~0.4 Mb/s link, draining its buffer
+     before the link fell back;
+  9. **r9e**: r9d with the calibration margin raised to +0.08. dev6 288/288 (its other weeks were stopped, superseded);
+  10. **r9f**, this candidate: RC-ABR 10, r9e's settings plus a no-drain cap on the low rungs (at most 1.5 Mb/s),
+      recalibrated.
+- **r9f on the four development weeks** (Part B's target, 288 tests a week): dev6 R9F_DEV6, devcheck R9F_DEVCHECK,
+  confirm8 R9F_CONFIRM8, test8 R9F_TEST8. Every number on these weeks is optimistic: they were read in many logged
   iterations.
 - **The claim below is Part B's original target**, unchanged since PREREG8_PLAN (2026-10-20) and fixed before R9
   began. It is not fitted to any R9 result.
@@ -61,25 +66,30 @@ are locked together (`pipeline/lock9.py`, `PREREG9.lock`) before the first look 
 The windows are built with PREREG4's trace rule (`puffer4`, `puffer6.build`, `puffer8`), exactly as every earlier
 sealed week. `pipeline/p9_runs/draw9.json` records the shuffled order and any month skipped as incomplete.
 
-## 3. Candidate (frozen: `pipeline/p9_specs/final9.json`; dev name r9d)
+## 3. Candidate (frozen: `pipeline/p9_specs/final9.json`; dev name r9f)
 
-RC-ABR 9 (`abr_v2/src/abr/policy/rcabr9.py`): a quantile capacity forecaster and a transmission-time predictor feed a
-stochastic DP over (buffer, last rung). A stall classifier prices each rung's stall probability. There are 5
-independently trained seeds, each with its own four networks:
+RC-ABR 10 (`abr_v2/src/abr/policy/rcabr10.py`) is RC-ABR 9 (`abr_v2/src/abr/policy/rcabr9.py`) plus one filter.
+- **RC-ABR 9:** a quantile capacity forecaster and a transmission-time predictor feed a stochastic DP over (buffer,
+  last rung). A stall classifier prices each rung's stall probability.
+- **The filter:** a rung of at most 1.5 Mb/s (other than the lowest) is allowed only if its median forecast download
+  time is at most one segment duration.
+
+There are 5 independently trained seeds, each with its own four networks:
 
 | seed | forecaster | transmission-time predictor | stall classifier | abandonment trigger | stall price |
 |---|---|---|---|---|---|
-| 0 | rc8_g8c_s0.pt | ttp8_parity_s5.npz | stall9_s0.pt | abandon9c_s0.pt | 147.0 |
-| 1 | rc8_g8c_s1.pt | ttp8_parity_s6.npz | stall9_s1.pt | abandon9c_s1.pt | 336.8 |
-| 2 | rc8_g8c_s2.pt | ttp8_parity_s7.npz | stall9_s2.pt | abandon9c_s2.pt | 411.7 |
-| 3 | rc8_g8c_s3.pt | ttp8_parity_s8.npz | stall9_s3.pt | abandon9c_s3.pt | 132.9 |
-| 4 | rc8_g8c_s4.pt | ttp8_parity_s9.npz | stall9_s4.pt | abandon9c_s4.pt | 345.3 |
+| 0 | rc8_g8c_s0.pt | ttp8_parity_s5.npz | stall9_s0.pt | abandon9c_s0.pt | R9F_P0 |
+| 1 | rc8_g8c_s1.pt | ttp8_parity_s6.npz | stall9_s1.pt | abandon9c_s1.pt | R9F_P1 |
+| 2 | rc8_g8c_s2.pt | ttp8_parity_s7.npz | stall9_s2.pt | abandon9c_s2.pt | R9F_P2 |
+| 3 | rc8_g8c_s3.pt | ttp8_parity_s8.npz | stall9_s3.pt | abandon9c_s3.pt | R9F_P3 |
+| 4 | rc8_g8c_s4.pt | ttp8_parity_s9.npz | stall9_s4.pt | abandon9c_s4.pt | R9F_P4 |
 
 **Planner settings common to every seed:**
 - horizon 12, chance constraint on the 10% capacity quantile;
 - stall weight 24 before and after a stall;
 - predictor weight 0.75;
-- no classifier cap (1.0) and no no-drain cap (100 segment durations);
+- no classifier cap (1.0); no no-drain cap on the rungs above 1.5 Mb/s (100 segment durations), one segment duration
+  on the low rungs (RC-ABR 10);
 - switching priced at the metric's own weight;
 - the lowest rung until playback starts.
 
@@ -101,7 +111,7 @@ At each whole second of a download above the lowest rung, while playing:
   lowest rung the bank records the progress features and the exact counterfactual label, whether continuing stalls.
   Seeds 3000+k, 8 epochs.
 - **Stall prices:** each seed's price was calibrated on TRAIN-select 0..999 so that its pooled QoE there equals
-  TTP-MPC's TRAIN-select QoE (12.4786) + 0.05. It was interpolated in log price over {1, 25, 50, 100, 250, 500, 1000}.
+  TTP-MPC's TRAIN-select QoE (12.4786) + 0.08. It was interpolated in log price over {1, 25, 50, 100, 250, 500, 1000}.
 
 ## 4. Comparators (frozen in Part B: `pipeline/p8_runs/comparators8.json`)
 
