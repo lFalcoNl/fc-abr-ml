@@ -5,8 +5,9 @@
     python pipeline/lock9.py check              # exit 1 if any locked file differs (gate9 calls it)
 
 PREREG8D's locked set is included unchanged (simulator, rule A1, metrics, statistics, comparators and their
-checkpoints, RC-ABR 9, the stall classifier). PREREG9 adds its protocol, the draw of its weeks and its gate, the research step's runner and
-abandonment rules (r9.py, abr.eval.abandon9) with their tests, the frozen candidate and every checkpoint it loads.
+checkpoints, RC-ABR 9, the stall classifier). PREREG9 adds its protocol, the draw of its weeks and its gate, the
+research step's runner and abandonment rules (r9.py, abr.eval.abandon9) with their tests, the frozen candidate and
+every checkpoint it loads.
 """
 from __future__ import annotations
 
