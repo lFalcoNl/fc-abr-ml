@@ -6,8 +6,8 @@
 
 PREREG8D's locked set is included unchanged (simulator, rule A1, metrics, statistics, comparators and their
 checkpoints, RC-ABR 9, the stall classifier). PREREG9 adds its protocol, the draw of its weeks and its gate, the
-research step's runner and abandonment rules (r9.py, abr.eval.abandon9) with their tests, the frozen candidate and
-every checkpoint it loads.
+research step's runner, abandonment rules and controller (r9.py, abr.eval.abandon9, abr.policy.rcabr10) with their
+tests, the frozen candidate and every checkpoint it loads.
 """
 from __future__ import annotations
 
@@ -25,7 +25,8 @@ LEDGER = REPO / "pipeline" / "LEDGER.jsonl"
 CANDIDATE = "pipeline/p9_specs/final9.json"
 NEW = ["pipeline/PREREG9.md", "pipeline/PREREG8D.lock", "pipeline/lock9.py", "pipeline/gate9.py",
        "pipeline/test_gate9.py", "pipeline/draw9.py", "pipeline/p9_runs/draw9.json", "pipeline/r9.py",
-       "pipeline/abandonnet9.py", "abr_v2/src/abr/eval/abandon9.py", "abr_v2/tests/unit/test_abandon9.py", CANDIDATE]
+       "pipeline/abandonnet9.py", "abr_v2/src/abr/eval/abandon9.py", "abr_v2/tests/unit/test_abandon9.py",
+       "abr_v2/src/abr/policy/rcabr10.py", "abr_v2/tests/unit/test_rcabr10.py", CANDIDATE]
 
 
 def models() -> list[str]:
