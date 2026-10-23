@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Segment server of the real-player harness: a plain static HTTP/1.1 server on the host.
 
-    python realplayer/server.py --media realplayer/media [--port 8800]
+    python realplayer9/server.py --media realplayer/media [--port 8800]
 
 The network between it and the player is emulated by mahimahi (``harness.py``): the player and its decision
 service run inside ``mm-delay`` + ``mm-link`` shells and reach this server at the shell's ``$MAHIMAHI_BASE``

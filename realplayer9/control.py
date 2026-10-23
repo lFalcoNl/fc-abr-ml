@@ -12,9 +12,12 @@ Controllers:
 - the comparators: PREREG9's frozen roster (``pipeline/p8_runs/comparators8.json`` through ``specs8.comparators``).
 
 Abandonment: a comparator's downloads run the player's rule A1 in the browser, as in RP1. An ML seed's downloads
-run its own rule (PREREG9 section 3): after each decision the session starts ``abandon_rt.Learned`` for the chosen
-rung, and the browser reports the download's progress every whole second (``check``); the answer says whether to
-abandon and refetch the lowest rung. ``realplayer9/tests`` checks both against the simulator.
+run its own rule (PREREG9 section 3): the browser reports the download's progress every whole second (``check``)
+with its buffer level at the request, and the session runs ``abandon_rt.Learned`` for the chosen rung; the answer
+says whether to abandon and refetch the lowest rung. ``realplayer9/tests`` checks both against the simulator.
+
+Order, as in the simulator: the player asks for the rung with its buffer level, then idles while the buffer is too
+full for one more segment, then sends the request; the abandonment rule sees the buffer at the request.
 """
 from __future__ import annotations
 
@@ -47,7 +50,7 @@ def _specs() -> dict[str, dict[str, Any]]:
 
 
 def make_policy(name: str) -> Any:
-    """A fresh controller with its fetch rule attached (``fetch_rule``: None for A1, the simulator's rule for the ML)."""
+    """A fresh controller with its fetch rule attached (``fetch_rule``: None for A1, the ML's own rule)."""
     import r9
     if name not in policy_names():
         raise ValueError(f"unknown policy {name!r}")
@@ -113,26 +116,35 @@ class MeasuredSession:
         ps.abandons += int(d.abandoned)
 
     def decide(self, buffer_s: float, playing: bool) -> int:
-        """The controller's rung for the next segment (the first segment is the lowest rung, as in physics v4).
-
-        For an ML seed this also starts its abandonment rule for the download about to be requested, with the
-        segment's sizes at every rung and the buffer and playing state at the request, as the simulator does.
-        """
+        """The controller's rung for the next segment (the first segment is the lowest rung, as in physics v4)."""
+        self.ps.buffer_s, self.ps.playing = buffer_s, playing
         if self.ps.segment_index == 0:
             rung = 0
         else:
-            self.ps.buffer_s, self.ps.playing = buffer_s, playing
             st = build_state(self.ps, None, self.window, None, "v4", self.ladder)   # type: ignore[arg-type]
             rung = max(0, min(self.ladder.n_rungs - 1, int(self.policy.decide(st))))
-        if self.abandon is not None:
-            self.ps.buffer_s, self.ps.playing = buffer_s, playing
-            row = sizes_ahead(self.ps, self.ladder, 1)[0]
-            self.abandon.start(rung, [row[r] for r in range(self.ladder.n_rungs)], self.ladder.segment_duration_s,
-                               buffer_s, playing)
+        row = sizes_ahead(self.ps, self.ladder, 1)[0]
+        self._request = (rung, [row[r] for r in range(self.ladder.n_rungs)], playing)
         return rung
 
-    def check(self, k: float, got_kbit: float, ttfb_s: float | None) -> bool:
-        """Whether the ML abandons the download in progress at second ``k`` (``got_kbit`` received by then)."""
-        if self.abandon is None:
+    @property
+    def checking(self) -> bool:
+        """Whether the download just decided is under the ML's rule (above the lowest rung, while playing).
+
+        The browser then reports its progress each second; otherwise it is never abandoned (as in the simulator).
+        """
+        rung, _, playing = self._request
+        return self.abandon is not None and rung > 0 and playing
+
+    def check(self, k: float, got_kbit: float, ttfb_s: float | None, buffer_s: float) -> bool:
+        """Whether the ML abandons the download in progress at second ``k`` (``got_kbit`` received by then).
+
+        ``buffer_s`` is the buffer level when the request was sent; at the first check (k = 1) it starts the rule
+        for this download, with the segment's sizes at every rung, as the simulator does at the request.
+        """
+        if not self.checking:
             return False
+        if k == 1.0:
+            rung, sizes, playing = self._request
+            self.abandon.start(rung, sizes, self.ladder.segment_duration_s, buffer_s, playing)
         return bool(self.abandon.check(k, got_kbit, k if ttfb_s is None else ttfb_s))

@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
-"""Real-player harness: Chromium plays real VP9 media over a mahimahi-emulated link, the exact Python controllers decide.
+"""RP9 real-player harness: Chromium plays real VP9 media over a mahimahi link, the exact Python controllers decide.
 
-    python realplayer/harness.py sanity [--only trace:policy,...]     # synthetic traces only
+    python realplayer9/harness.py sanity [--only trace:policy,...]     # synthetic traces only
+
+RP1's harness (``realplayer/``, locked) with one change: each controller downloads with its own abandonment rule,
+as in PREREG9's simulator. A comparator runs rule A1 in the page (as in RP1); the ML (PREREG9's frozen candidate)
+runs its own rule in the decision worker, which the page asks at every whole second of a download
+(``control.MeasuredSession.check``). The media are RP1's (``realplayer/media``, unchanged).
 
 The network is mahimahi (Netravali et al., USENIX ATC 2015), the trace-driven emulator of the ABR literature:
 - ``mm-delay D`` adds a one-way propagation delay of D ms in each direction: D is half the window's median RTT, so
@@ -53,7 +58,7 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-MEDIA = HERE / "media"
+MEDIA = HERE.parent / "realplayer" / "media"       # RP1's media, read only
 RAM = Path("/dev/shm/rp")
 SERVER_PORT = 8800
 SESSION_TIMEOUT_S = 1200.0
@@ -133,7 +138,7 @@ class Decider:
     """``decider.py`` of lane ``n`` on its Unix socket, loaded once for the run."""
 
     def __init__(self, n: int) -> None:
-        self.socket = f"/tmp/rp_decider{n}.sock"
+        self.socket = f"/tmp/rp9_decider{n}.sock"
         self.proc = subprocess.Popen([sys.executable, str(HERE / "decider.py"), "--socket", self.socket],
                                      stdout=subprocess.PIPE, text=True)
         assert self.proc.stdout is not None
@@ -253,7 +258,7 @@ def sanity(out: Path, only: list[tuple[str, ...]] | None = None) -> None:
             for tname, bw in SANITY_TRACES.items():
                 rtt = [40.0] * len(bw)
                 tr = Trace(tname, 0, tuple(TraceSample(b, r, 0, 0, 0, 0) for b, r in zip(bw, rtt)))
-                for pol in ("ml_s0", "ttp_mpc", "mpc", "pensieve_puffer"):
+                for pol in ("ml_s0", "ttp_mpc", "bola", "robustmpc"):
                     if only and (tname, pol) not in only:
                         continue
                     res = run_session(decider, f"{tname}-{pol}", pol, bw, rtt, 49)

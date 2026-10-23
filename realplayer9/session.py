@@ -4,9 +4,9 @@
     session.py --sid S --policy P --n 49 --start-at EPOCH --decider SOCK --manifest M --chrome C --out result.json
 
 A small proxy, deliberately without torch (a cold import takes 40 s on this VM): it serves the player page and the
-manifest on the shell's own loopback, forwards the player's /decide calls to the lane's decision worker
-(``decider.py``) over its Unix socket, launches headless Chromium ``C`` as a plain process with a fresh profile, and
-writes the player's final report (or the error) to ``--out``. The player fetches media from the segment server
+manifest on the shell's own loopback, forwards the player's /decide and /progress calls to the lane's
+decision worker (``decider.py``) over its Unix socket, launches headless Chromium ``C`` as a plain process with a
+fresh profile, and writes the player's final report (or the error) to ``--out``. The player fetches media from the segment server
 on the host at ``$MAHIMAHI_BASE``, through the emulated link, and sends its first media request at ``--start-at``.
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ CHROME_FLAGS = ["--headless", "--no-sandbox", "--autoplay-policy=no-user-gesture
 
 
 def serve(page: bytes, man: bytes, decider: Any, done: threading.Event, result: dict[str, Any]) -> ThreadingHTTPServer:
-    """GET /player and /manifest, POST /decide (forwarded to the decider) and /done, on loopback."""
+    """GET /player and /manifest, POST /decide and /progress (forwarded to the decider) and /done, on loopback."""
     lock = threading.Lock()
 
     class H(BaseHTTPRequestHandler):
@@ -56,9 +56,9 @@ def serve(page: bytes, man: bytes, decider: Any, done: threading.Event, result: 
 
         def do_POST(self) -> None:
             body = self.rfile.read(int(self.headers["Content-Length"]))
-            if self.path == "/decide":
+            if self.path in ("/decide", "/progress"):
                 with lock:
-                    decider.write(body.decode().replace("\n", " ") + "\n")
+                    decider.write(json.dumps({**json.loads(body), "path": self.path}) + "\n")
                     decider.flush()
                     reply = decider.readline().encode()
                 self._send(reply, "application/json")
