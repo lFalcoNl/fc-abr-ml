@@ -63,3 +63,23 @@ def test_the_gate_builds_the_candidate_as_the_development_runner_does(tmp_path, 
     want = {k: {**v, "abandon": rule, "abandon_net": nets[int(k.rsplit("_s", 1)[1])]}
             for k, v in specs8.ml(json.loads(json.dumps(spec))).items()}
     assert gate9.candidate_specs() == want
+
+
+def test_a_seeds_abandon_threshold_replaces_the_rules() -> None:
+    """r9.build gives the learned trigger the seed's own "abandon_threshold" in place of the rule's first argument."""
+    import json
+
+    import r9
+    import specs8
+    spec = json.loads((Path(__file__).parent / "p8_specs" / "cand_r9b.json").read_text())
+    spec["seeds"][0]["abandon_threshold"] = 0.24
+    ml = specs8.ml(spec)
+    rule = r9.parse_rule("learned:0.2,5,0")
+    net = "pipeline/p9_models/abandon9b_s0.pt"
+    own = r9.build({**ml["ml_s0"], "abandon": rule, "abandon_net": net}).fetch_rule
+    common = r9.build({**ml["ml_s1"], "abandon": rule, "abandon_net": net}).fetch_rule
+
+    def threshold(fetch):  # type: ignore[no-untyped-def]
+        return dict(zip(fetch.__code__.co_freevars, (c.cell_contents for c in fetch.__closure__)))["threshold"]
+
+    assert threshold(own) == 0.24 and threshold(common) == 0.2
