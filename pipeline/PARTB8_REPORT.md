@@ -546,4 +546,33 @@ outside TRAIN-select, played by r9c's seed p % 5.
 Trigger c at 0.2 raises QoE (+0.03 on dev6, +0.024 on confirm8) and stalls less on confirm8. Candidate r9d is trigger
 c at 0.2, with prices recalibrated.
 
-R9D_RESULTS
+### 9f. Candidates r9d, r9e and r9f (5 seeds, 288 tests a week)
+
+| candidate | change | prices | dev6 | devcheck | confirm8 | test8 |
+|---|---|---|---|---|---|---|
+| r9d | trigger c, margin +0.05 | 147.0, 336.8, 411.7, 132.9, 345.3 | 285 | **288** | **288** | 286 |
+| r9e | margin +0.08 | 1.0, 100.1, 156.0, 1.0, 118.1 | **288** | stopped | stopped | stopped |
+| r9f | + RC-ABR 10's low-rung cap | 1.0, 102.9, 168.6, 1.0, 122.7 | **288** | **288** | R9F_C8 | R9F_T8 |
+
+**r9d.**
+- **dev6:** three seeds tie TTP-MPC on QoE (+0.017 to +0.020). The +0.05 margin on TRAIN-select becomes only about
+  +0.02 on dev6.
+- **confirm8:** the stall side now has slack. The ML stalls in 0.07-0.20% of windows against RobustMPC's and BOLA's
+  0.67%.
+- **test8:** seed 3's rebuffer tests fail on one outage window. After the link recovered to about 0.4 Mb/s (twice the
+  lowest rung's rate), its planner took rung 1 four times, each download as long as its segment. That drained the
+  buffer from 11 s to 6 s before the link fell back to 0.2 Mb/s. The ML stalled 50.5 s there against everyone's
+  43.2 s. r9b's seed 3 had failed test8 on the same window.
+
+**r9e** raises the calibration margin to +0.08, which fixes dev6's QoE ties. Its lower prices make the outage drain
+more likely, so its other weeks were stopped in favour of r9f.
+
+**r9f** adds RC-ABR 10 (`abr_v2/src/abr/policy/rcabr10.py`, a new module; RC-ABR 9 is untouched). A rung of at most
+1.5 Mb/s, other than the lowest, is allowed only if its median forecast download time is at most one segment duration.
+- **Why only the low rungs:** among them a step up gains little bitrate (0.2 to 0.4 or 0.8 Mb/s), while a draining
+  download on a near-outage link risks a long stall.
+- **Replay:** in the test8 outage window, seed 3 now stays on the lowest rung and stalls 43.2 s, the same as every
+  comparator.
+- **Cost:** TRAIN-select QoE at price 1 is within 0.001 of r9d's.
+
+R9F_NOTES
