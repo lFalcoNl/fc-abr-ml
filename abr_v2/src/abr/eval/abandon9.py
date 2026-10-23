@@ -234,8 +234,9 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
     ``margin_s``, default 0.5 s); 4: a guarded projection with the lowest-rung refetch: when the last two seconds'
     rates agree within 20%, abandon if finishing at the last second's rate would stall more than refetching the lowest
     rung at that rate (after the request's RTT) by over ``margin_s``; and every abandonment, the trigger's included,
-    must be useful: bytes have arrived and the rest of the download takes longer at that rate than the refetch; 0: no
-    fallback.
+    must be useful: bytes have arrived and the rest of the download takes longer at that rate than the refetch; 5: as 4,
+    with the last second's rate measured over the time since the first byte (the request's RTT), not the whole second;
+    0: no fallback.
     """
     def rule(trace: Trace, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
              buffer_s: float, playing: bool, wrap: bool) -> Fetch:
@@ -261,8 +262,10 @@ def fetch_learned(policy: Any, net: Any, threshold: float, fallback: float = 0.0
             steady = len(rates) >= 2 and min(rates[-2:]) >= 0.8 * max(rates[-2:]) > 0.0
             if fallback == 3 and steady:
                 a1_fires = (sizes[rung] - got) / rates[-1] - (buffer_s - k) > margin_s
-            if fallback == 4:
+            if fallback in (4, 5):
                 rate = rates[-1] if rates[-1] > 0.0 else got / k
+                if fallback == 5:
+                    rate = rates[-1] / max(1e-3, min(1.0, k - rtt_s))                # since the first byte
                 if got <= 0.0 or sizes[rung] - got <= sizes[0] + rate * rtt_s:      # abandoning cannot help
                     k += 1.0
                     continue
