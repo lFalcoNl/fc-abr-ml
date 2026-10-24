@@ -82,10 +82,21 @@ def test_look_decisions() -> None:
         claim_rp9.look(_rows(999, 0.5), 0, 9950)
 
 
-def test_the_real_player_runs_prereg9s_frozen_candidate() -> None:
-    """realplayer9's controllers are PREREG9's frozen specs (gate9.candidate_specs) and comparators (specs8)."""
+def test_the_real_player_runs_the_candidate_and_prereg9s_comparators() -> None:
+    """The gate's candidate file is the one realplayer9 plays as r10b_s0..4 (drain-aware rule, its own seeds'
+    triggers and thresholds), and the comparators are PREREG9's (specs8)."""
+    import json
+
     import control
-    import gate9
+    import r10
     import specs8
-    assert control._specs() == {**gate9.candidate_specs(), **specs8.comparators()}
+    assert gate_rp9.CANDIDATE == control.R10B
+    want = r10.ml_specs(json.loads(gate_rp9.CANDIDATE.read_text()), "learned10:0.2,0,0.5", "c")
+    assert control._dev_specs() == {f"r10b_s{k[-1]}": v for k, v in want.items()}
+    for k in range(5):
+        spec = control._dev_specs()[f"r10b_s{k}"]
+        assert spec["abandon"] == ("learned10", (0.2, 0.0, 0.5))
+        assert spec["abandon_net"] == f"pipeline/p9_models/abandon9c_s{k}.pt"
+        assert spec["stall_net"] == f"pipeline/p10_models/stall10_s{k}.pt"
+    assert {k: v for k, v in control._specs().items() if k in specs8.comparators()} == specs8.comparators()
     assert tuple(specs8.comparators()) == control.COMPARATORS == claim_rp9.COMPARATORS
