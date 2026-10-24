@@ -42,6 +42,14 @@ def policy_names() -> list[str]:
     return [f"ml_s{i}" for i in range(5)] + list(COMPARATORS)
 
 
+def dev_names() -> list[str]:
+    """Development candidates (not part of any frozen protocol): R10's r10b seeds, when its spec exists."""
+    return [f"r10b_s{i}" for i in range(5)] if R10B.exists() else []
+
+
+R10B = ROOT / "pipeline" / "p10_specs" / "cand_r10b.json"
+
+
 @cache
 def _specs() -> dict[str, dict[str, Any]]:
     import gate9
@@ -49,26 +57,45 @@ def _specs() -> dict[str, dict[str, Any]]:
     return {**gate9.candidate_specs(), **specs8.comparators()}
 
 
+@cache
+def _dev_specs() -> dict[str, dict[str, Any]]:
+    import json
+
+    import r10
+    if not R10B.exists():
+        return {}
+    ml = r10.ml_specs(json.loads(R10B.read_text()), "learned10:0.2,0,0.5", "c")
+    return {f"r10b_s{k[-1]}": v for k, v in ml.items()}
+
+
+def _spec(name: str) -> dict[str, Any]:
+    if name in policy_names():
+        return _specs()[name]
+    if name in dev_names():
+        return _dev_specs()[name]
+    raise ValueError(f"unknown policy {name!r}")
+
+
 def make_policy(name: str) -> Any:
     """A fresh controller with its fetch rule attached (``fetch_rule``: None for A1, the ML's own rule)."""
-    import r9
-    if name not in policy_names():
-        raise ValueError(f"unknown policy {name!r}")
-    return r9.build(_specs()[name])
+    import r10
+    return r10.build(_spec(name))
 
 
 def make_abandon(name: str, policy: Any) -> Any:
-    """The step-function abandonment rule of an ML seed (``abandon_rt.Learned``), None for a comparator (rule A1)."""
-    spec = _specs()[name]
+    """The step-function abandonment rule of an ML seed (``abandon_rt.Learned``, or ``Learned10`` for R10's rule),
+    None for a comparator (rule A1)."""
+    spec = _spec(name)
     if "abandon" not in spec:
         return None
-    from abr.eval.abandon_rt import Learned
+    from abr.eval.abandon_rt import Learned, Learned10
     from abr.policy.stallnet import StallNet
     rule, args = spec["abandon"]
-    if rule != "learned":
-        raise ValueError(f"{name}: only the learned rule runs in the real player")
+    if rule not in ("learned", "learned10"):
+        raise ValueError(f"{name}: only the learned rules run in the real player")
     threshold = float(spec.get("abandon_threshold", args[0]))
-    return Learned(policy, StallNet(str(ROOT / spec["abandon_net"])), threshold, *args[1:])
+    port = Learned if rule == "learned" else Learned10
+    return port(policy, StallNet(str(ROOT / spec["abandon_net"])), threshold, *args[1:])
 
 
 @dataclass(frozen=True)

@@ -57,14 +57,17 @@ def main() -> None:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--lanes", type=int, default=6)
     ap.add_argument("--first-lane", type=int, default=0)
+    ap.add_argument("--ml", default="ml", help="the ML's policy prefix: ml (PREREG9's) or a development candidate's")
+    ap.add_argument("--ml-only", action="store_true", help="play the ML alone (the comparators' rows exist already)")
     a = ap.parse_args()
     pos = json.loads(Path(a.positions).read_text())
     wins = puffer6.load("dev6", pos)
     t0 = time.time()
-    slots = {"ml": lambda i: f"ml_s{i % 5}", **{c: c for c in COMPARATORS}}
+    slots = {"ml": lambda i: f"{a.ml}_s{i % 5}", **({} if a.ml_only else {c: c for c in COMPARATORS})}
     rows = play(wins, slots, a.lanes, HERE / "runs" / f"{a.tag}.jsonl", order_seed=9, first_lane=a.first_lane)
     print(f"{len(rows)} windows, {time.time() - t0:.0f} s this run")
-    summarize(rows)
+    if not a.ml_only:
+        summarize(rows)
 
 
 if __name__ == "__main__":
