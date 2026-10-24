@@ -44,14 +44,14 @@ FILL = 0.5
 def _bank(lo: int) -> str:
     import torch
     torch.set_num_threads(1)
-    import puffer6
-    import r10
-    from p4 import sim_config
-
     from abr.config import Config
     from abr.eval.abandon9 import _deliver, progress_features2, session_context, use
     from abr.eval.physics5 import penalized, queue_kbit
     from abr.eval.simulator import simulate
+
+    import puffer6
+    import r10
+    from p4 import sim_config
     hi = next(r.stop for r in RANGES if lo in r)
     path = BANK / f"part_{lo:05d}.npz"
     lad, sc = Config().ladder, sim_config(True)
@@ -128,9 +128,9 @@ def main() -> None:
                 print(f"[abandonnet10] {name}", flush=True)
         return
     import torch
-    from stallnet8 import auc
-
     from abr.policy.stallnet import StallNet
+
+    from stallnet8 import auc
     b = load_bank()
     y = b["stall_cont"] > b["stall_low"] + 1e-6
     val = b["group"] % 10 == 0
