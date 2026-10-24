@@ -25,7 +25,7 @@ from abr.data.traces import Trace
 from abr.eval.abandon import Fetch, _deliver
 
 QUEUE_S, QUEUE_MIN_B, QUEUE_MAX_B = 0.5, 64_000, 4_000_000      # realplayer/harness.py link_params
-FILL = 1.0
+FILL = 0.5                        # fitted to the real-player pilot (pipeline/r10_fitfill.py, LEDGER R10-fill)
 
 
 def queue_kbit(trace: Trace) -> float:
