@@ -687,3 +687,95 @@ than from the planner. The fair statement of the result is:
 - a comparator given the same learned abandonment rule closes most of the gap.
 
 The ML keeps the highest QoE of all controllers, with or without the trigger on the comparators.
+
+## 10. Research step R10 and RP9: the ML in a real player (2026-10-23/24)
+
+The owner's standing rule is to run a real player once the ML wins in simulation. PREREG9 won, so R10 built a real-player
+harness for PREREG9's ML and looked at what the real link changes.
+
+### 10a. The harness (`realplayer9/`)
+
+`realplayer9/` is RP1's harness (Chromium over mahimahi, the exact Python controllers) with two changes.
+1. **The ML runs its own abandonment rule.** The page reports each ML download's progress every whole second, and the
+   decision worker answers whether to abandon. It uses `abr.eval.abandon_rt.Learned`, a step-function port of
+   PREREG9's `fetch_learned`. The comparators keep A1 in the page.
+2. **The page decides before the buffer-full wait**, as the simulator does. RP1 decided after it.
+
+**Checks:**
+- Decision and abandonment parity against the simulator: 16 of 16 controllers.
+- Port parity: 5 of 5 seeds, same abandonment at the same second.
+- On a synthetic outage trace, real download times were within 0.3% of the simulator's.
+
+### 10b. What the real link changes: abandonment has a cost (physics v5)
+
+When the player abandons a download, the bytes already sent stay in the bottleneck queue. They still cross the link
+ahead of the refetch, and the refetch also needs a new connection.
+
+Measured time from the refetch's request to its first byte:
+
+| source | median | other requests |
+|---|---|---|
+| RP1's 600 real sessions | 0.61 s | 0.07 s |
+| the realplayer9 pilot | 0.65 s | |
+| an outage on the synthetic trace | 8 s | |
+
+Physics v4 refetches at once. **Physics v5** (`abr.eval.physics5`) charges the cost: the queued bits drain first,
+counted as min(fill × the link queue, the bits not yet received), and the refetch waits two round trips.
+- **The fit:** fill 0.5, fitted to 441 real abandonments, predicts a median refetch delay of 0.66 s.
+- **The check:** v5 predicts every policy's real rebuffering better than v4 except RobustMPC's, where both are about
+  equal; for the ML it gives 2.73 s against 2.74 s real, where v4 gives 2.65 s.
+
+### 10c. The dev pilot of PREREG9's ML (r9i)
+
+The pilot played 100 dev6 windows: 70 of the 262 with a simulated stall, plus 30 others. Each window was played by
+all seven policies on 8 lanes, which took 5.3 h.
+
+| real player (raw means) | QoE | stalled windows | rebuffer s |
+|---|---|---|---|
+| r9i | 7.00 | 7 | 2.74 |
+| TTP-MPC | 6.94 | 28 | 3.35 |
+| BOLA | 5.57 | 7 | 2.88 |
+| RobustMPC | 5.40 | 8 | 2.88 |
+
+- **Stall frequency:** population-weighted, r9i's edge over BOLA is 0.000 and over RobustMPC +0.0025.
+- **Where its extra real stalls come from:** every stall it had that the simulator did not predict followed one of its
+  own abandonments, whose refetch took 1.8-8.7 s to the first byte.
+- **Under v5:** r9i passes dev6 283/288, devcheck 288/288 and confirm8 251/288. On confirm8 it fails the five stall
+  tests against RobustMPC, and nearly every ML stall there follows its own abandonment.
+
+### 10d. Adapting the ML to the real link (development weeks under v5)
+
+| candidate | change | dev6 | devcheck | confirm8 | test8 |
+|---|---|---|---|---|---|
+| r9i | PREREG9's | 283 | 288 | 251 | |
+| r10b | drain-aware rule (`abandon10`) + v5 stall classifier (`stall10`) + prices recalibrated under v5 | 288 | 288 | 258 | 267 |
+| r10c | r10b + a v5-trained trigger at threshold 0.15 | 285 | 288 | 262 | 241 |
+
+**What did not help:**
+- **A global median-download cap:** it costs too much QoE.
+- **Higher stall prices:** they barely change outage stalls.
+- **A v5-trained trigger:** its held-out AUC is the same as R9's trigger.
+
+**The bound:** a clairvoyant abandonment on r10b's planner removes nearly every stall where the ML stalls and RobustMPC
+or BOLA does not.
+- So the limit is foresight of outages, which no rule trained on in-download progress achieved.
+- In the calm weeks, r10b's stall-frequency edge over RobustMPC and BOLA under v5 is about 0.3 points, with p
+  0.05-0.15 at 1500-3000 windows.
+
+**Real re-pilot of r10b** on the pilot's 100 windows (its ML sessions only):
+- **Stalled windows:** 5, against 7 for r9i, 7 for BOLA and 8 for RobustMPC.
+- **QoE:** 6.92, against 6.94 for TTP-MPC.
+- **Population-weighted edges:** QoE over TTP-MPC +0.026; stalled share over BOLA +0.005 and over RobustMPC +0.0075.
+
+### 10e. RP9: the sealed real-player test
+
+- **Protocol and lock:** `PREREG_RP9.md` and `RP9.lock` (7a0b7c04700c), frozen before the look.
+- **Candidate:** r10b, with its seed rotated by window, against PREREG9's six comparators in the real player.
+- **Tests:** Part B's 8 tests against each comparator, 48 in all.
+- **Week:** Puffer 2024-07-01..07, drawn by `draw_rp9.py` (seed 20261024), reading file metadata only. Its first 3000
+  windows were taken from 330,308.
+- **Sequential design:** looks at 1000, 2000 and 3000 windows, with O'Brien-Fleming nominal levels 0.00068, 0.0161
+  and 0.0452, and non-binding futility (a wrong-side estimate with p > 0.9).
+- **Power:** 27 of 30 when the real re-pilot is resampled, which is optimistic. The realistic estimate is 40-70%.
+
+**Result: RP9_RESULT** (filled in from the committed looks).
