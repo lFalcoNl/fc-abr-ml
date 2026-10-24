@@ -71,3 +71,52 @@ class Learned:
             self.active = False
             return True
         return False
+
+
+class Learned10:
+    """``abandon10.fetch_learned10(policy, net, threshold, margin_s, fill)`` stepwise, for the real player.
+
+    The real link's abandonment cost is in the rule's tests; the protocol is ``Learned``'s.
+    """
+
+    def __init__(self, policy: Any, net: Any, threshold: float, margin_s: float = 0.0, fill: float = 0.5) -> None:
+        self.policy, self.net, self.threshold, self.margin_s, self.fill = policy, net, threshold, margin_s, fill
+        self.active = False
+
+    def start(self, rung: int, sizes: Sequence[float], seg_s: float, buffer_s: float, playing: bool) -> None:
+        """A request for ``rung`` (``sizes``: the segment's size at every rung, kbit) with ``buffer_s`` buffered."""
+        from abr.eval.abandon10 import queue_estimate
+        self.active = rung > 0 and playing
+        if not self.active:
+            return
+        self.rung, self.sizes, self.seg_s, self.buffer_s = rung, list(sizes), seg_s, buffer_s
+        self.ctx, self.lvl, self.rtt_ms = session_context(self.policy)
+        if len(self.net.mu) <= N_PROGRESS + len(self.ctx):
+            raise ValueError("Learned10 needs a progress_features2 trigger")
+        self.q = self.fill * queue_estimate(self.policy)
+        self.k, self.prev, self.rates = MIN_ELAPSED_S, 0.0, []
+
+    def check(self, k: float, got: float, rtt_s: float) -> bool:
+        """Whether to abandon at second ``k`` of the download, with ``got`` kbit delivered by then."""
+        from abr.eval.abandon10 import steady_fires, worth_it
+        if not self.active:
+            return False
+        if abs(k - self.k) > 1e-9:
+            raise ValueError(f"checks come every whole second: expected k={self.k}, got {k}")
+        sizes, rung, rates = self.sizes, self.rung, self.rates
+        rates.append(got - self.prev)
+        x = progress_features2(k, got, rates, sizes[rung], sizes[0], self.buffer_s, self.seg_s, rung, len(sizes),
+                               self.ctx, self.lvl, self.rtt_ms)
+        self.prev = got
+        self.k = k + 1.0
+        rate = rates[-1] / max(1e-3, min(1.0, k - rtt_s))                         # since the first byte
+        stale = min(self.q, max(0.0, sizes[rung] - got))
+        if not worth_it(sizes[rung], got, sizes[0], rate, rtt_s, stale):
+            return False
+        steady = len(rates) >= 2 and min(rates[-2:]) >= 0.8 * max(rates[-2:]) > 0.0
+        fires = steady and steady_fires(sizes[rung], got, sizes[0], rate, rtt_s, stale, self.buffer_s - k,
+                                        self.margin_s)
+        if fires or float(self.net.prob(x[None, :])[0]) > self.threshold:
+            self.active = False
+            return True
+        return False

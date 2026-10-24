@@ -35,10 +35,25 @@ CAL_N = r9.CAL_N
 _S: dict[str, Any] = {}
 
 
+def build(spec: dict[str, Any]) -> Any:
+    """r9.build, plus the rule "learned10" (abr.eval.abandon10, args: threshold, margin_s, fill): PREREG9's learned
+    rule with the real link's abandonment cost in its tests, on the seed's own trigger network and threshold."""
+    rule = spec.get("abandon")
+    if not rule or rule[0] != "learned10":
+        return r9.build(spec)
+    from abr.eval.abandon10 import fetch_learned10
+    from abr.policy.stallnet import StallNet
+    spec = dict(spec)
+    thr = float(spec.pop("abandon_threshold", rule[1][0]))
+    pol = r9.build({**spec, "abandon": ("learned", (thr, 5, 0))})
+    pol.fetch_rule = fetch_learned10(pol, StallNet(str(PIPE.parent / spec["abandon_net"])), thr, *rule[1][1:])
+    return pol
+
+
 def _init(split: str, positions: list[int], specs: dict[str, Any], fill: float) -> None:
     import torch
     torch.set_num_threads(1)
-    _S.update(wins=r9.windows(split, positions), pols={k: r9.build(v) for k, v in specs.items()}, fill=fill)
+    _S.update(wins=r9.windows(split, positions), pols={k: build(v) for k, v in specs.items()}, fill=fill)
 
 
 def _one(i: int) -> dict[str, Any]:
@@ -92,7 +107,7 @@ def ml_specs(spec: dict[str, Any], abandon_text: str, net_tag: str, price: float
             v["stall_price"] = price
         if rule:
             v["abandon"] = rule
-            if rule[0] == "learned":
+            if rule[0] in ("learned", "learned10"):
                 v["abandon_net"] = f"pipeline/p9_models/abandon9{net_tag}_s{k.rsplit('_s', 1)[1]}.pt"
         out[k] = v
     return out
