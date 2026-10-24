@@ -108,7 +108,9 @@ def ml_specs(spec: dict[str, Any], abandon_text: str, net_tag: str, price: float
         if rule:
             v["abandon"] = rule
             if rule[0] in ("learned", "learned10"):
-                v["abandon_net"] = f"pipeline/p9_models/abandon9{net_tag}_s{k.rsplit('_s', 1)[1]}.pt"
+                seed = k.rsplit("_s", 1)[1]
+                v["abandon_net"] = (f"pipeline/p10_models/abandon10_s{seed}.pt" if net_tag == "10" else
+                                    f"pipeline/p9_models/abandon9{net_tag}_s{seed}.pt")
         out[k] = v
     return out
 
@@ -180,7 +182,7 @@ def main() -> None:
     ap.add_argument("--split", default="dev6", choices=(*ml8.OPEN_SPLITS, *r9.SPENT))
     ap.add_argument("--fill", type=float, required=True)
     ap.add_argument("--abandon", default="")
-    ap.add_argument("--net-tag", default="")
+    ap.add_argument("--net-tag", default="", help="the trigger: p9_models/abandon9<tag>_s<k>.pt, or 10: p10_models/abandon10_s<k>.pt")
     ap.add_argument("--prices", default="1,25,50,100,250,500,1000")
     ap.add_argument("--margin", type=float, default=0.075)
     ap.add_argument("--out", default="")
