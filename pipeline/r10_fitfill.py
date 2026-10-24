@@ -8,7 +8,6 @@ import sys
 
 import numpy as np
 
-sys.path.insert(0, "/tmp/claude-0/-home-user/d63fbc55-fd72-5232-8d3e-8b866b3c03a0/scratchpad/rp9")
 sys.path.insert(0, "/home/user/fc-abr/pipeline")
 from gzlines import lines  # noqa: E402
 
@@ -48,4 +47,5 @@ def main():
               f"median abs err {np.median(np.abs(p - obs)):.2f}; corr {np.corrcoef(p, obs)[0, 1]:.2f}")
 
 
-main()
+if __name__ == "__main__":
+    main()
