@@ -18,7 +18,14 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "realplayer9"))
 
-from control import Download, MeasuredSession, make_policy, policy_names  # noqa: E402
+from control import (  # noqa: E402
+    COMPARATORS,
+    Download,
+    MeasuredSession,
+    dev_names,
+    make_policy,
+    policy_names,
+)
 
 
 def _windows(n: int) -> list:
@@ -49,7 +56,7 @@ def _progress_abandons(ms: MeasuredSession, trace, ps, lad) -> bool:  # type: ig
     return False
 
 
-@pytest.mark.parametrize("name", policy_names())
+@pytest.mark.parametrize("name", policy_names() + dev_names())
 def test_decisions_match_simulator(name: str) -> None:
     """Same rungs as ``simulate`` on every window; for an ML seed, the same abandonments, download by download."""
     from p4 import sim_config
@@ -59,7 +66,7 @@ def test_decisions_match_simulator(name: str) -> None:
     from abr.eval.simulator import PlayerState, n_segments_for, player_step, simulate
     lad, sc = Config().ladder, sim_config(True)
     checked = abandoned = 0
-    for w in _windows(25 if name.startswith("ml_") else 3):
+    for w in _windows(3 if name in COMPARATORS else 25):
         pol = make_policy(name)
         with use(pol.fetch_rule):
             want = simulate(pol, w, lad, sc).rungs
@@ -83,7 +90,7 @@ def test_decisions_match_simulator(name: str) -> None:
             ms.record(Download(st.rung, ps.size_history[-1], ps.dl_history[-1],
                                ps.size_history[-1] / st.measured_tp_kbps, ps.last_rtt_ms, st.abandoned))
         assert tuple(got) == want, f"{name} on {w.name}"
-    if name.startswith("ml_"):
-        assert checked > 1000 and abandoned > 5, (checked, abandoned)
+    if name not in COMPARATORS:                       # PREREG9's seeds abandon more often than r10b's (stall10)
+        assert checked > 1000 and abandoned > (5 if name.startswith("ml_") else 3), (checked, abandoned)
     else:
         assert checked == 0

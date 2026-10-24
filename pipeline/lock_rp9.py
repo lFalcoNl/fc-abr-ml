@@ -6,9 +6,10 @@
 
 PREREG9's locked set is included unchanged (the frozen candidate, its checkpoints and rules, the comparators, the
 simulator, the metrics and the statistics). RP9 adds its protocol, the draw of its week, its claim and gate, the
-step-function port of the ML's abandonment rule (abr.eval.abandon_rt) and the real-player harness realplayer9/
-with its parity tests. The media (realplayer/media, RP1's, not committed for its size) are locked as one digest
-over every file's path and sha256, as RP1 locked them.
+step-function ports of the ML's abandonment rules (abr.eval.abandon_rt), the real-player harness realplayer9/ with
+its parity tests, and the candidate r10b (R10) with everything it loads (its trigger networks abandon9c are in
+PREREG9's set). The media (realplayer/media, RP1's, not committed for its size) are locked as one digest over every
+file's path and sha256, as RP1 locked them.
 """
 from __future__ import annotations
 
@@ -29,7 +30,11 @@ NEW = ["pipeline/PREREG_RP9.md", "pipeline/PREREG9.lock", "pipeline/lock_rp9.py"
        "abr_v2/src/abr/eval/abandon_rt.py", "realplayer9/control.py", "realplayer9/harness.py",
        "realplayer9/server.py", "realplayer9/session.py", "realplayer9/decider.py", "realplayer9/player.html",
        "realplayer9/play.py", "realplayer9/tests/test_control_parity.py", "realplayer9/tests/test_abandon_parity.py",
-       "realplayer/media.py"]
+       "realplayer/media.py",
+       # the candidate r10b (R10): spec, runner, drain-aware rule, its port's test, v5 physics and stall classifier
+       "pipeline/p10_specs/cand_r10b.json", "pipeline/r10.py", "abr_v2/src/abr/eval/abandon10.py",
+       "abr_v2/src/abr/eval/physics5.py", "realplayer9/tests/test_abandon10_parity.py",
+       "pipeline/stallnet10.py"] + [f"pipeline/p10_models/stall10_s{k}.pt" for k in range(5)]
 
 
 def files() -> list[str]:

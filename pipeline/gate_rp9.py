@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""RP9 gate: the single pre-registered real-player test of PREREG9's frozen candidate (PREREG_RP9.md).
+"""RP9 gate: the single pre-registered real-player test of R10's candidate r10b (PREREG_RP9.md).
 
     python pipeline/gate_rp9.py log                 # append the look to TEST_LOOKS.jsonl; commit and push it
     cd abr_v2 && python ../pipeline/gate_rp9.py run [--lanes 8]
 
-``run`` refuses unless every earlier lock and RP9.lock match, the RP9 look is logged for the frozen candidate
-(p9_specs/final9.json, by sha256) in the COMMITTED TEST_LOOKS.jsonl, and no RP9 final result exists. It builds the
+``run`` refuses unless every earlier lock and RP9.lock match, the RP9 look is logged for the candidate
+(p10_specs/cand_r10b.json, by sha256) in the COMMITTED TEST_LOOKS.jsonl, and no RP9 final result exists. It builds the
 drawn week (draw_rp9.py: PREREG4's trace rule via puffer6, WINDOWS windows in hash order), then plays the windows in
 the real player (realplayer9/play.py: Chromium over mahimahi, one session per policy per window, the ML's seed
 rotated by window, the comparators with rule A1; rows resumable after a crash, never inspected before a look) up to
@@ -27,7 +27,7 @@ from typing import Any
 PIPE = Path(__file__).resolve().parent
 REPO = PIPE.parent
 LOOKS_FILE = PIPE / "TEST_LOOKS.jsonl"
-CANDIDATE = PIPE / "p9_specs" / "final9.json"
+CANDIDATE = PIPE / "p10_specs" / "cand_r10b.json"
 DRAW = PIPE / "p9_runs" / "draw_rp9.json"
 KIND = "rp9"
 WINDOWS = 3000
@@ -65,7 +65,7 @@ def _commit(msg: str) -> None:
     """Commit and push the look's record (TEST_LOOKS.jsonl, the look file, the rows) so a look is durable at once."""
     body = (f"{msg}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
             "Claude-Session: https://claude.ai/code/session_01DahPgEQnBftzWe3ZVzQ8uT")
-    subprocess.run(["git", "-C", str(REPO), "add", str(LOOKS_FILE), str(OUT)], check=True)
+    subprocess.run(["git", "-C", str(REPO), "add", "-f", str(LOOKS_FILE), str(OUT)], check=True)
     subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-m", body], check=True)
     branch = subprocess.run(["git", "-C", str(REPO), "branch", "--show-current"], capture_output=True, text=True,
                             check=True).stdout.strip()
@@ -111,7 +111,7 @@ def cmd_run(lanes: int) -> None:
     if not (CACHE / f"windows6_{KIND}.npz").exists():
         puffer6.build(KIND)
     wins = puffer6.load(KIND, list(range(WINDOWS)))
-    slots = {"ml": lambda i: f"ml_s{i % 5}", **{c: c for c in COMPARATORS}}
+    slots = {"ml": lambda i: f"r10b_s{i % 5}", **{c: c for c in COMPARATORS}}
     OUT.mkdir(parents=True, exist_ok=True)
     done_looks = {e["look"] for e in _local_looks() if e["event"] == "result" and e["kind"] == KIND}
     for k, n in enumerate(claim_rp9.LOOKS):
