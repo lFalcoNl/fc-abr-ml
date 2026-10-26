@@ -1,3 +1,6 @@
+> **Latest state (2026-10-26): read `CONTINUE_RP9.md` first** - the sealed real-player test RP9 is running; how to
+> check, resume and report it is there. This file is the older project background.
+
 # CONTINUE HERE: everything needed to pick this project up on another computer
 
 Written 3 October 2026, 14:30 (EEST), while v11 was still training. This file replaces
