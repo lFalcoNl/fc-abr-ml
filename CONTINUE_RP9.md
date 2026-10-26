@@ -52,7 +52,10 @@ older background on the project.
   itself.
 - **Pace:** about 19 windows an hour on 8 lanes, so about 53, 105 and 158 hours to the three looks.
 - **Started:** 2026-10-24 ~19:20 UTC.
-- **At writing:** 960 windows done, so **look 1 is due around 23:00 UTC on 2026-10-26**.
+- **Look 1 (2026-10-26 22:55 UTC, 1000 windows): CONTINUE, 36 of 48** (second seed CONTINUE; no futility). The 12
+  misses are all in the right direction but short of look 1's level of 0.00068: QoE vs TTP-MPC +0.006 (p 0.38) and
+  vs TTP-MPC6 +0.032 (p 0.029); the five stall tests vs RobustMPC (p 0.03-0.10); the five vs BOLA (p 0.0015-0.23).
+  Look 2 at 2000 windows (level 0.0161) is due around 2026-10-29 ~03:00 UTC.
 
 ## 3. Running RP9: check, resume, do not touch
 
