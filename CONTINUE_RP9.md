@@ -59,13 +59,23 @@ older background on the project.
 
 ## 3. Running RP9: check, resume, do not touch
 
-> **Status 2026-10-27 ~01:40 UTC (session_01N7LgNujEPt2h6HbLCt3xfW):** RP9 is not running in this container and
-> cannot be resumed here as locked. The original media (`realplayer/media`, digest 1c6d2984...) existed only in the
-> original container: `realplayer/media.py` is not byte-reproducible (VP9 realtime + row-mt encode; two rebuilds
-> differ from each other and from the lock, while every segment's byte size and every init segment are identical),
-> so `lock_rp9.py check` fails and the gate refuses. mahimahi is also not installed here. Either the original
-> container (with its media, and possibly rows past 1000) is still alive and RP9 continues there, or continuing needs
-> an owner-approved amendment of the media digest. See `pipeline/p9_runs/rp9_ops/interruptions.log`.
+> **Status 2026-10-27 16:30 UTC (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 RUNNING again from window 1000, in a new
+> container, under two owner-approved amendments:**
+> - **Amendment 1** (`pipeline/AMENDMENT_RP9_1.md`): the locked media were lost with the original container and
+>   `media.py` is not byte-reproducible. The rebuilt media's digest is now in `RP9.lock`, and the media are archived
+>   in `realplayer/media_rp9_archive/` (restore command in its README).
+> - **Amendment 2** (`pipeline/AMENDMENT_RP9_2.md`): `realplayer9/harness.py` streams the mahimahi trace to disk,
+>   with byte-identical files. One fast sealed window's in-memory trace was more than 6 GB, and its lane was
+>   OOM-killed three times.
+>
+> `RP9.lock` is now `b3d09115e0b5`. Any new container needs:
+> - mahimahi built from `github.com/ravinet/mahimahi` (commit `f1346c3`) and installed setuid;
+> - `useradd -M rp`;
+> - `pip install torch scipy pyyaml`;
+> - the media restored from the archive.
+>
+> Look 2 (2000 windows) is expected around 2026-10-29 ~21:00 UTC. The descriptive media/host check of Amendment 1 is
+> due at each later look.
 
 **Check** (from `/home/user/fc-abr`):
 ```sh
