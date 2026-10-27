@@ -59,23 +59,46 @@ older background on the project.
 
 ## 3. Running RP9: check, resume, do not touch
 
-> **Status 2026-10-27 16:30 UTC (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 RUNNING again from window 1000, in a new
-> container, under two owner-approved amendments:**
-> - **Amendment 1** (`pipeline/AMENDMENT_RP9_1.md`): the locked media were lost with the original container and
->   `media.py` is not byte-reproducible. The rebuilt media's digest is now in `RP9.lock`, and the media are archived
->   in `realplayer/media_rp9_archive/` (restore command in its README).
-> - **Amendment 2** (`pipeline/AMENDMENT_RP9_2.md`): `realplayer9/harness.py` streams the mahimahi trace to disk,
->   with byte-identical files. One fast sealed window's in-memory trace was more than 6 GB, and its lane was
->   OOM-killed three times.
+> **Status 2026-10-27 21:35 UTC (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 RUNS ON FIVE MACHINES (Amendment 3,
+> `pipeline/AMENDMENT_RP9_3.md`).**
 >
-> `RP9.lock` is now `b3d09115e0b5`. Any new container needs:
-> - mahimahi built from `github.com/ravinet/mahimahi` (commit `f1346c3`) and installed setuid;
-> - `useradd -M rp`;
-> - `pip install torch scipy pyyaml`;
-> - the media restored from the archive.
+> **Earlier amendments:**
+> - Amendment 1: media rebuilt; archive in `realplayer/media_rp9_archive/`.
+> - Amendment 2: the trace writer is streamed.
 >
-> Look 2 (2000 windows) is expected around 2026-10-29 ~21:00 UTC. The descriptive media/host check of Amendment 1 is
-> due at each later look.
+> **Plan:** windows not in `sealed_rp9/rows_switchover.jsonl` (1024 rows) are played by machine `i mod 5`
+> (`p9_runs/rp9_shards.json`). `RP9.lock` is `1435d113118b`.
+>
+> | Machine | Where | Started |
+> |---|---|---|
+> | 0 | this session's container; also scores looks (`rp9_look_poller.sh`) | 18:59 UTC |
+> | 1 | `session_01DiwyE52PpVidWkfSGcQznD` ("RP9 machine 1", Sonnet) | 21:12 UTC |
+> | 2 | `session_01DiwyE5e8QR3fPB1DqncX7f` | 21:12 UTC |
+> | 3 | `session_01DiwyE5nvVBBCxSCD1tfmPS` | 21:26 UTC |
+> | 4 | `session_01DiwyE1jnrMbnV9BZ6zFxQZ` | 21:30 UTC |
+>
+> **Every machine runs:**
+> - Chromium 141.0.7390.37 (`chromium-1194`, archived in `realplayer/chromium_1194_archive/`; the newer cloud image
+>   ships Chrome 153, which the setup sets aside);
+> - mahimahi `f1346c3`;
+> - torch 2.14.1, numpy 2.5.3, scipy 1.18.1, itu-p1203 1.11.0 (from its GitHub commit).
+>
+> **Each machine's own files:**
+> - log: `rp9_ops/mK/interruptions.log`;
+> - rows pushed every 250 window positions: `sealed_rp9/shards/mK.*`.
+>
+> **To replace a lost machine K**, start a session on this branch:
+> 1. `sh pipeline/rp9_machine_setup.sh`
+> 2. `setsid nohup sh pipeline/rp9_machine_keeper.sh K &`
+> 3. keep the session awake with a background waiter.
+>
+> It gets K's pushed rows back by itself.
+>
+> **Machine 0 after a container restart:** `setsid nohup sh pipeline/rp9_machine_keeper.sh 0 &` and
+> `setsid nohup sh pipeline/rp9_look_poller.sh &`.
+>
+> **Look 2** (2000 windows) is expected around 2026-10-28 10:00-12:00 UTC. It is scored on machine 0 by `gate_rp9.py
+> look` once every machine has pushed its windows below 2000.
 
 **Check** (from `/home/user/fc-abr`):
 ```sh
