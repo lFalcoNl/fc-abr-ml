@@ -86,7 +86,14 @@ because other machines push to the same branch.
   - torch 2.14.1, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5, itu-p1203 1.11.0;
   - the archived media.
 
-  It then runs every lock check and the full test suite.
+  - the browser of machine 0: Playwright `chromium-1194` (Chromium 141.0.7390.37), restored from
+    `realplayer/chromium_1194_archive/` and checked by sha256.
+
+  The workers' newer cloud image ships Chrome for Testing 153 (`chromium-1243`), but every machine must play in the
+  same browser, so that build is set aside. Their first start, with the newer browser, failed before any session
+  played; no row came from it.
+
+  It then runs every lock check, a headless browser smoke test and the full test suite.
 - **`pipeline/rp9_machine_keeper.sh K`** keeps machine K's shard alive, like `rp9_resume.sh`. It stops once any look
   is final.
 - **`pipeline/rp9_look_poller.sh`** runs `look` on machine 0 every 20 minutes.
