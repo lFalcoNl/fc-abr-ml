@@ -34,6 +34,8 @@ It does not change the claim, the tests, the levels, the windows, the comparator
 rebuild, the one that was already in place at `realplayer/media`. Choosing it involved no comparison or selection.
 - The lock is rewritten by `python pipeline/lock_rp9.py write …`, which records the changed entries in
   `LEDGER.jsonl`.
+- The new lock hash is `59eb409447fb…` (2026-10-27 13:38 UTC); its ledger entry lists exactly one changed entry,
+  `realplayer/media/*`.
 - Every other locked file is byte-identical. The other locks (`lock6` through `lock9`) pass unchanged.
 - The logged RP9 look still records the original lock hash (`7a0b7c04…`); this amendment is the record of why the
   lock now differs.
