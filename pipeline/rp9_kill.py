@@ -13,8 +13,11 @@ import signal
 import time
 from pathlib import Path
 
-MARKS = ("gate_rp9.py run", "realplayer9/decider.py", "realplayer9/server.py", "realplayer9/session.py",
-         "multiprocessing.spawn", "mm-delay", "mm-link", "chrome-linux/chrome", "chrome_crashpad")
+MARKS = ("gate_rp9.py run", "gate_rp9.py shard", "gate_rp9.py look", "realplayer9/decider.py",
+         "realplayer9/server.py", "realplayer9/session.py", "multiprocessing.spawn", "mm-delay", "mm-link",
+         "chrome-linux/chrome", "chrome_crashpad")
+
+KEEPERS = ("rp9_kill.py", "rp9_resume.sh", "rp9_machine_keeper.sh", "rp9_look_poller.sh")   # never stopped here
 
 
 def targets() -> list[int]:
@@ -27,7 +30,7 @@ def targets() -> list[int]:
             args = (d / "cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
         except OSError:
             continue
-        if any(m in args for m in MARKS) and "rp9_kill.py" not in args and "rp9_resume.sh" not in args:
+        if any(m in args for m in MARKS) and not any(k in args for k in KEEPERS):
             out.append(int(d.name))
     return out
 
