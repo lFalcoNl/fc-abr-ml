@@ -17,8 +17,9 @@ already in TEST_LOOKS.jsonl (a resumed run) is not scored again.
 
 Amendment 3 (AMENDMENT_RP9_3.md) splits the remaining windows over several identical machines. p9_runs/rp9_shards.json
 fixes the plan: every window not in the switch-over rows file is played by machine (index mod machines). ``shard``
-makes the same checks as ``run``, plays only its machine's windows (look by look, with the same lanes, order and seed
-rotation) and pushes them to sealed_rp9/shards/m{K}.jsonl when its part of each look is done. ``look`` (machine 0)
+makes the same checks as ``run``, plays only its machine's windows (with the same lanes, order and seed rotation, in
+segments ending at every multiple of PUSH_EVERY and at each look) and pushes them to sealed_rp9/shards/m{K}.* after
+each segment; a new container taking over machine K gets those rows back first. ``look`` (machine 0)
 merges every machine's rows, checks each row's window against the week, and when every window of the next look is
 there scores it exactly as ``run`` does; otherwise it says how many windows are missing and changes nothing.
 """
@@ -51,6 +52,7 @@ LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.
 OUT = PIPE / "p9_runs" / "sealed_rp9"
 SHARDS = PIPE / "p9_runs" / "rp9_shards.json"
 SHARD_DIR = OUT / "shards"
+PUSH_EVERY = 250                # a machine pushes its rows at every multiple of this window index (and at each look)
 
 
 def _sha(p: Path) -> str:
@@ -246,6 +248,27 @@ def _write_shard(machine: int, before: set[int], machines: int) -> list[Path]:
     return [rows_p, logs_p]
 
 
+def restore_own(machine: int, machines: int, before: set[int]) -> int:
+    """A machine taken over by a new container (Amendment 3) gets back the rows it pushed: the rows (and player logs)
+    of shards/m{machine}.* that its rows file lacks are appended to it. Returns how many."""
+    rows_p = OUT / "rows.jsonl"
+    have = {r["i"] for r in read_rows(rows_p)}
+    back = [r for r in read_rows(SHARD_DIR / f"m{machine}.jsonl") if r["i"] not in have]
+    for r in back:
+        if not assigned(r["i"], machine, machines, before):
+            raise SystemExit(f"m{machine}.jsonl holds window {r['i']}, which is not machine {machine}'s: refusing")
+    if back:
+        keep = {r["i"] for r in back}
+        with gzip.open(SHARD_DIR / f"m{machine}.logs.jsonl.gz", "rt") as fi, \
+                gzip.open(str(rows_p) + ".logs.jsonl.gz", "at") as fo:
+            for line in fi:
+                if line.strip() and json.loads(line)["i"] in keep:
+                    fo.write(line)
+        with rows_p.open("a") as fh:
+            fh.write("".join(json.dumps(r) + "\n" for r in back))
+    return len(back)
+
+
 def cmd_shard(machine: int, lanes: int) -> None:
     h, wins, slots = _prepare()
     import claim_rp9
@@ -255,8 +278,11 @@ def cmd_shard(machine: int, lanes: int) -> None:
     if not 0 <= machine < machines:
         raise SystemExit(f"machine {machine} is not one of the plan's {machines}")
     before = check_switchover(p)
+    print(f"machine {machine}: {restore_own(machine, machines, before)} pushed rows restored", flush=True)
     check_identity(read_rows(OUT / "rows.jsonl"), wins)
-    for n in claim_rp9.LOOKS:
+    ops = PIPE / "p9_runs" / "rp9_ops" / f"m{machine}" / "interruptions.log"
+    stops = sorted(set(claim_rp9.LOOKS) | set(range(PUSH_EVERY, WINDOWS, PUSH_EVERY)))
+    for n in stops:
         if not any(assigned(i, machine, machines, before) for i in range(n)):
             continue
         with git_lock():
@@ -265,7 +291,6 @@ def cmd_shard(machine: int, lanes: int) -> None:
         play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED,
              only=lambda i: assigned(i, machine, machines, before))
         check_identity(read_rows(OUT / "rows.jsonl"), wins)
-        ops = PIPE / "p9_runs" / "rp9_ops" / f"m{machine}" / "interruptions.log"
         _commit(f"RP9 machine {machine}: its windows below {n} played (Amendment 3; not inspected)",
                 _write_shard(machine, before, machines) + ([ops] if ops.exists() else []))
 
