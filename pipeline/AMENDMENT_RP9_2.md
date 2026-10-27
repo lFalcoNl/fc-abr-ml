@@ -52,8 +52,9 @@ Peak memory of the writer for a synthetic 120 s window at 1 Gbit/s (213 MB trace
 
   All 28 tests pass.
 - **The whole harness suite and the gate tests are re-run** (`realplayer9/tests`, `test_gate_rp9.py`).
-- **`RP9.lock` is rewritten by `lock_rp9.py write`.** Its ledger entry must list exactly one changed entry,
-  `realplayer9/harness.py`.
+  Result: 59 of 59 pass (the 31 earlier tests and the 28 new ones).
+- **`RP9.lock` is rewritten by `lock_rp9.py write`** (new hash `b3d09115e0b5…`). Its ledger entry lists exactly one
+  changed entry, `realplayer9/harness.py`. All other locks pass.
 
 ## Disclosure in the report
 
