@@ -106,3 +106,22 @@ def test_play_with_a_filter_plays_nothing_it_does_not_accept(tmp_path: Path) -> 
     rows.write_text(_lines([_row(0), _row(2)]))
     got = play([object()] * 4, {"x": "bola"}, 1, rows, order_seed=1, only=lambda i: i in (0, 2))
     assert [r["i"] for r in got] == [0, 2]                   # windows 1 and 3 are another machine's: not played
+
+
+def test_a_new_container_gets_back_the_rows_its_machine_pushed(out: Path) -> None:
+    p = _switchover(out, [_row(i) for i in range(3)])
+    before = gate_rp9.check_switchover(p)                    # a fresh machine: rows.jsonl = the switch-over rows
+    (out / "shards").mkdir()
+    pushed = [_row(4), _row(7)]
+    (out / "shards" / "m1.jsonl").write_text(_lines(pushed))
+    with gzip.open(out / "shards" / "m1.logs.jsonl.gz", "wt") as fh:
+        for r in pushed:
+            fh.write(json.dumps({"i": r["i"], "logs": {}}) + "\n")
+    assert gate_rp9.restore_own(1, 3, before) == 2
+    assert [r["i"] for r in gate_rp9.read_rows(out / "rows.jsonl")] == [0, 1, 2, 4, 7]
+    assert gate_rp9.restore_own(1, 3, before) == 0           # idempotent
+    with gzip.open(out / "rows.jsonl.logs.jsonl.gz", "rt") as fh:
+        assert [json.loads(x)["i"] for x in fh if x.strip()] == [4, 7]
+    (out / "shards" / "m2.jsonl").write_text(_lines([_row(10)]))     # 10 is machine 1's
+    with pytest.raises(SystemExit):
+        gate_rp9.restore_own(2, 3, before)

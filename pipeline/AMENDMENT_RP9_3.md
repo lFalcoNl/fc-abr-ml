@@ -1,4 +1,4 @@
-# RP9 Amendment 3 (execution): the remaining windows are played on three identical machines
+# RP9 Amendment 3 (execution): the remaining windows are played on five identical machines
 
 Written 2026-10-27, before any row past window 1023 existed. This amendment is an execution change only. The claim,
 tests, levels, looks, windows, comparators, candidate, media, harness sessions and statistics are unchanged.
@@ -6,8 +6,10 @@ tests, levels, looks, windows, comparators, candidate, media, harness sessions a
 ## Decision and timing
 
 - **Decided by the project owner** on 2026-10-27, to shorten the run. One machine plays about 16 windows an hour, so
-  look 2 would have come about 61 hours later and look 3 about 125 hours later. The owner asked for as many machines
-  as their plan sustains, and three were chosen: this one and two new cloud sessions.
+  look 2 would have come about 61 hours later and look 3 about 125 hours later.
+- **The owner first chose three machines, then asked for as many as their plan sustains.** Five were chosen: this one
+  and four new cloud sessions. The cloud documentation publishes no cap on concurrent sessions; the binding limit is
+  the plan's shared usage. Five was fixed in the plan before any window past the switch-over was played.
 - **Taken after look 1 had been seen** (CONTINUE, 36 of 48). No row of windows 1000-1023 and no other row past look 1
   has been inspected.
 - Unlike Amendments 1 and 2, this change is not forced by a failure. It is a convenience, disclosed as such.
@@ -23,13 +25,15 @@ tests, levels, looks, windows, comparators, candidate, media, harness sessions a
 
 ### 2. The assignment
 
-- **Rule:** every window not in the switch-over file is played by machine `i mod 3`. The rule is fixed in
+- **Rule:** every window not in the switch-over file is played by machine `i mod 5`. The rule is fixed in
   `p9_runs/rp9_shards.json` before any of those windows is played, and depends only on the window index.
-- **Balance:** the index is the hash order of the week, so each machine gets an even third of the remaining windows:
-  - below 2000: 325, 326 and 325;
-  - from 2000 to 2999: 333, 333 and 334.
+- **Balance:** the index is the hash order of the week, so each machine gets an even fifth of the remaining windows:
+  - below 2000: 195 each (196 on machine 4);
+  - from 2000 to 2999: 200 each.
+- **Machines are roles.** If a machine's container is lost for good, a new session takes over the same machine
+  number and the same windows; the rule does not change.
 
-### 3. The code (`pipeline/gate_rp9.py`, `realplayer9/play.py`; RP9.lock rewritten)
+### 3. The code (`pipeline/gate_rp9.py`, `realplayer9/play.py`; RP9.lock rewritten to `1435d113118b…`)
 
 **`play()` gets an optional `only` filter.** When it is set, only the accepted windows are played, with their true
 indices. The indices fix the ML's seed rotation (`i mod 5`) and each window's policy order (seed 9952). Without
@@ -44,10 +48,13 @@ It also refuses unless:
 - its rows start with the exact switch-over bytes;
 - every row matches the week's window at its index.
 
-The week is rebuilt on each machine by the gate, as before. The command then plays its windows look by look, with
-8 lanes. When its part of a look is done, it pushes its rows, player logs and interruption log as
-`sealed_rp9/shards/mK.*`. Rows are pushed only when a machine finishes its part of a look, and no one inspects them
-before the look.
+A new container taking over machine K first gets back the rows K has already pushed (`restore_own`), so those windows
+are not replayed.
+
+The week is rebuilt on each machine by the gate, as before. The command then plays its windows with 8 lanes, in
+segments that end at every multiple of 250 in the window index (so also at looks 2 and 3). After each segment it
+pushes its rows, player logs and interruption log as `sealed_rp9/shards/mK.*`. The pushes exist so a lost container
+loses at most one segment of work. No one inspects them before the look.
 
 **`gate_rp9.py look`** runs on machine 0:
 - It merges machine 0's rows with every pushed shard.
@@ -60,14 +67,16 @@ before the look.
 because other machines push to the same branch.
 
 **Tests:**
-- `pipeline/test_gate_rp9_shards.py` (new, 7 tests) covers:
+- `pipeline/test_gate_rp9_shards.py` (new, 8 tests) covers:
   - the assignment partition (every remaining window belongs to exactly one machine);
   - the switch-over checks;
   - the merge refusals;
   - the identity check;
   - the shard files;
+  - the takeover restore;
   - `play`'s filter.
-- The full harness and gate suite is re-run on the idle machine.
+- The full harness and gate suite was re-run on the idle machine: 66 of 66 pass. The gate tests were re-run after the
+  takeover was added: 13 of 13 pass.
 
 ### 4. Operations (not locked)
 
