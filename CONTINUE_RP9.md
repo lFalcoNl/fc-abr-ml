@@ -59,6 +59,14 @@ older background on the project.
 
 ## 3. Running RP9: check, resume, do not touch
 
+> **Status 2026-10-27 ~01:40 UTC (session_01N7LgNujEPt2h6HbLCt3xfW):** RP9 is not running in this container and
+> cannot be resumed here as locked. The original media (`realplayer/media`, digest 1c6d2984...) existed only in the
+> original container: `realplayer/media.py` is not byte-reproducible (VP9 realtime + row-mt encode; two rebuilds
+> differ from each other and from the lock, while every segment's byte size and every init segment are identical),
+> so `lock_rp9.py check` fails and the gate refuses. mahimahi is also not installed here. Either the original
+> container (with its media, and possibly rows past 1000) is still alive and RP9 continues there, or continuing needs
+> an owner-approved amendment of the media digest. See `pipeline/p9_runs/rp9_ops/interruptions.log`.
+
 **Check** (from `/home/user/fc-abr`):
 ```sh
 wc -l < pipeline/p9_runs/sealed_rp9/rows.jsonl           # windows done (do NOT open the rows before a look)
