@@ -30,6 +30,19 @@ if ! python3 pipeline/lock_rp9.py check > /dev/null 2>&1; then
   cat realplayer/media_rp9_archive/media_rp9.tar.xz.part* | xz -dc | tar -C realplayer -xf -
 fi
 for l in lock6 lock7 lock8 lock8d lock9 lock_rp9; do python3 "pipeline/$l.py" check; done
+# Chromium: every machine plays in machine 0's build (chromium-1194, Chromium 141.0.7390.37), restored from the repo;
+# any other chromium-* build is set aside so the harness (stage(): the last /opt/pw-browsers/chromium-*) picks it.
+CHROME=/opt/pw-browsers/chromium-1194/chrome-linux/chrome
+if [ ! -x "$CHROME" ]; then
+  mkdir -p /opt/pw-browsers
+  cat realplayer/chromium_1194_archive/chromium-1194.tar.xz.part* | xz -dc | tar -C /opt/pw-browsers -xf -
+fi
+echo "85918a9937192b78da8edb51c38a7af4920ac6bd9ba19939ecb0bb724d5a1a95  $CHROME" | sha256sum -c --quiet -
+mkdir -p /opt/pw-browsers-unused
+for d in /opt/pw-browsers/chromium-*; do [ "$d" = /opt/pw-browsers/chromium-1194 ] || mv "$d" /opt/pw-browsers-unused/; done
+if ! cmp -s /dev/shm/rp/chromium/chrome-linux/chrome "$CHROME"; then rm -rf /dev/shm/rp/chromium; fi
+"$CHROME" --version | grep -q "141.0.7390.37"
+timeout 60 "$CHROME" --headless --no-sandbox --dump-dom about:blank > /dev/null 2>&1
 grep -q "sealed_rp9/rows.jsonl" .git/info/exclude 2> /dev/null ||
   printf 'pipeline/p9_runs/sealed_rp9/rows.jsonl\npipeline/p9_runs/sealed_rp9/rows.jsonl.logs.jsonl.gz\npipeline/p9_runs/rp9_ops/m*/gate_run.log\npipeline/p9_runs/rp9_ops/m*/look_poller.log\n' >> .git/info/exclude
 cd abr_v2
