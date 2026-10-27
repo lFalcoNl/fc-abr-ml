@@ -33,6 +33,7 @@ import json
 import subprocess
 import sys
 import time
+import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -233,6 +234,50 @@ def check_identity(rows: list[dict[str, Any]], wins: list[Any]) -> None:
         raise SystemExit(f"{len(bad)} rows do not match the week's windows (first {bad[:5]}): refusing")
 
 
+def _member_starts(data: bytes) -> list[int]:
+    """Where the gzip members of a player-log file start: Python's gzip header (1f 8b 08, flags 0 or FNAME, OS byte
+    255), which compressed data all but never imitates. Found up front, because a member cut short by a killed run can
+    otherwise run on into the next one."""
+    starts, p = [], data.find(b"\x1f\x8b\x08")
+    while p >= 0:
+        if len(data) >= p + 10 and data[p + 3] in (0, 8) and data[p + 9] == 255:
+            starts.append(p)
+        p = data.find(b"\x1f\x8b\x08", p + 1)
+    return starts
+
+
+def _inflate(member: bytes) -> bytes:
+    """What one gzip member holds, also when a killed run left it without its end."""
+    d, out, i, step = zlib.decompressobj(16 + zlib.MAX_WBITS), bytearray(), 0, 4096
+    while i < len(member) and not d.eof:
+        try:
+            out += d.decompress(member[i:i + step])
+        except zlib.error:                                      # redo the failing piece byte by byte
+            d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            out = bytearray(d.decompress(member[:i]))
+            for j in range(i, min(len(member), i + step)):
+                try:
+                    out += d.decompress(member[j:j + 1])
+                except zlib.error:
+                    break
+            break
+        i += step
+    return bytes(out)
+
+
+def log_lines(p: Path) -> Iterator[dict[str, Any]]:
+    """Every complete player-log line (one JSON object per window) of a log file made of gzip members (play()
+    appends one per run, flushing each line)."""
+    data = p.read_bytes() if p.exists() else b""
+    starts = _member_starts(data)
+    for a, b in zip(starts, starts[1:] + [len(data)]):
+        for line in _inflate(data[a:b]).decode(errors="replace").split("\n")[:-1]:   # the last piece is not whole
+            try:
+                yield json.loads(line)
+            except json.JSONDecodeError:
+                continue
+
+
 def _write_shard(machine: int, before: set[int], machines: int) -> list[Path]:
     """This machine's rows since the switch-over (and their player logs) as sealed_rp9/shards/m{machine}.*."""
     SHARD_DIR.mkdir(parents=True, exist_ok=True)
@@ -240,11 +285,10 @@ def _write_shard(machine: int, before: set[int], machines: int) -> list[Path]:
     rows_p, logs_p = SHARD_DIR / f"m{machine}.jsonl", SHARD_DIR / f"m{machine}.logs.jsonl.gz"
     rows_p.write_text("".join(json.dumps(r) + "\n" for r in sorted(mine, key=lambda r: r["i"])))
     keep = {r["i"] for r in mine}
-    src = Path(str(OUT / "rows.jsonl") + ".logs.jsonl.gz")
-    with gzip.open(src, "rt") as fi, gzip.open(logs_p, "wt") as fo:
-        for line in fi:
-            if line.strip() and json.loads(line)["i"] in keep:
-                fo.write(line)
+    with gzip.open(logs_p, "wt") as fo:
+        for entry in log_lines(Path(str(OUT / "rows.jsonl") + ".logs.jsonl.gz")):
+            if entry.get("i") in keep:
+                fo.write(json.dumps(entry) + "\n")
     return [rows_p, logs_p]
 
 
@@ -259,11 +303,10 @@ def restore_own(machine: int, machines: int, before: set[int]) -> int:
             raise SystemExit(f"m{machine}.jsonl holds window {r['i']}, which is not machine {machine}'s: refusing")
     if back:
         keep = {r["i"] for r in back}
-        with gzip.open(SHARD_DIR / f"m{machine}.logs.jsonl.gz", "rt") as fi, \
-                gzip.open(str(rows_p) + ".logs.jsonl.gz", "at") as fo:
-            for line in fi:
-                if line.strip() and json.loads(line)["i"] in keep:
-                    fo.write(line)
+        with gzip.open(str(rows_p) + ".logs.jsonl.gz", "at") as fo:
+            for entry in log_lines(SHARD_DIR / f"m{machine}.logs.jsonl.gz"):
+                if entry.get("i") in keep:
+                    fo.write(json.dumps(entry) + "\n")
         with rows_p.open("a") as fh:
             fh.write("".join(json.dumps(r) + "\n" for r in back))
     return len(back)

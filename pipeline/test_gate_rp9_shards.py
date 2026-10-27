@@ -125,3 +125,34 @@ def test_a_new_container_gets_back_the_rows_its_machine_pushed(out: Path) -> Non
     (out / "shards" / "m2.jsonl").write_text(_lines([_row(10)]))     # 10 is machine 1's
     with pytest.raises(SystemExit):
         gate_rp9.restore_own(2, 3, before)
+
+
+def _member(lines: list[dict], finish: bool) -> bytes:
+    """One gzip member as play() appends it; ``finish=False`` is a run killed after flushing its lines."""
+    import io
+    buf = io.BytesIO()
+    g = gzip.GzipFile(fileobj=buf, mode="wb")
+    for x in lines:
+        g.write((json.dumps(x) + "\n").encode())
+        g.flush()
+    if finish:
+        g.close()
+    return buf.getvalue()
+
+
+def test_log_reader_reads_every_line_of_unfinished_and_empty_members(tmp_path: Path) -> None:
+    rows = [{"i": i, "logs": {"x": "y" * (i * 997 % 5000)}} for i in range(12)]
+    blob = (_member(rows[:3], True) + _member([], False) + _member(rows[3:7], False) + _member([], True)
+            + _member(rows[7:10], False) + _member(rows[10:], True))
+    p = tmp_path / "rows.jsonl.logs.jsonl.gz"
+    p.write_bytes(blob)
+    assert [e["i"] for e in gate_rp9.log_lines(p)] == list(range(12))
+
+
+def test_log_reader_skips_a_line_cut_by_a_kill(tmp_path: Path) -> None:
+    noise = __import__("random").Random(3).randbytes(150000).hex()          # does not compress: a long line
+    whole = _member([{"i": 0}, {"i": 1, "logs": noise}], False)
+    cut = whole[: len(whole) - 2000]                        # killed while writing window 1's line
+    p = tmp_path / "logs.gz"
+    p.write_bytes(_member([{"i": 9}], True) + cut + _member([{"i": 2}], True))
+    assert [e["i"] for e in gate_rp9.log_lines(p)] == [9, 0, 2]
