@@ -12,6 +12,7 @@ import gzip
 import json
 import multiprocessing as mp
 import random
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -68,16 +69,17 @@ def _next_result(results: Any, lanes: list[Any]) -> dict[str, Any]:
 
 
 def play(windows: list[Any], slots: dict[str, Any], n_lanes: int, out: Path, order_seed: int,
-         n_segments: int = 49, first_lane: int = 0) -> list[dict[str, Any]]:
+         n_segments: int = 49, first_lane: int = 0, only: Callable[[int], bool] | None = None) -> list[dict[str, Any]]:
     """Play every window with every slot's policy; rows (without logs) in window order.
 
     ``slots`` maps a slot name to a policy name or to a function of the window index returning one (the seed
-    rotation of the ML). Logs go to ``out`` with suffix .logs.jsonl.gz.
+    rotation of the ML). Logs go to ``out`` with suffix .logs.jsonl.gz. With ``only`` (RP9 Amendment 3: one machine
+    of several), only the windows whose index it accepts are played, and the rows returned are the done ones.
     """
     done: dict[int, dict[str, Any]] = {}
     if out.exists():
         done = {r["i"]: r for r in (json.loads(x) for x in out.read_text().splitlines() if x.strip())}
-    todo = [i for i in range(len(windows)) if i not in done]
+    todo = [i for i in range(len(windows)) if i not in done and (only is None or only(i))]
     if todo:
         stage()
         server = SegmentServer()
@@ -113,4 +115,4 @@ def play(windows: list[Any], slots: dict[str, Any], n_lanes: int, out: Path, ord
         for proc in lanes:
             if proc.exitcode != 0:
                 raise RuntimeError(f"lane process exited with {proc.exitcode}")
-    return [done[i] for i in range(len(windows))]
+    return [done[i] for i in range(len(windows)) if only is None or i in done]

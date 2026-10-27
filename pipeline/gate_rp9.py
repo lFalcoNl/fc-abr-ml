@@ -3,6 +3,8 @@
 
     python pipeline/gate_rp9.py log                 # append the look to TEST_LOOKS.jsonl; commit and push it
     cd abr_v2 && python ../pipeline/gate_rp9.py run [--lanes 8]
+    cd abr_v2 && python ../pipeline/gate_rp9.py shard --machine K [--lanes 8]     # Amendment 3: machine K of several
+    cd abr_v2 && python ../pipeline/gate_rp9.py look                               # Amendment 3: score the next look
 
 ``run`` refuses unless every earlier lock and RP9.lock match, the RP9 look is logged for the candidate
 (p10_specs/cand_r10b.json, by sha256) in the COMMITTED TEST_LOOKS.jsonl, and no RP9 final result exists. It builds the
@@ -12,15 +14,26 @@ rotated by window, the comparators with rule A1; rows resumable after a crash, n
 each look of claim_rp9.LOOKS in turn. At each look it scores claim_rp9.look with bootstrap seed 9950 (the decision)
 and 9951 (reported), appends the look to TEST_LOOKS.jsonl and stops at PASS, FUTILITY or the last look. A look
 already in TEST_LOOKS.jsonl (a resumed run) is not scored again.
+
+Amendment 3 (AMENDMENT_RP9_3.md) splits the remaining windows over several identical machines. p9_runs/rp9_shards.json
+fixes the plan: every window not in the switch-over rows file is played by machine (index mod machines). ``shard``
+makes the same checks as ``run``, plays only its machine's windows (look by look, with the same lanes, order and seed
+rotation) and pushes them to sealed_rp9/shards/m{K}.jsonl when its part of each look is done. ``look`` (machine 0)
+merges every machine's rows, checks each row's window against the week, and when every window of the next look is
+there scores it exactly as ``run`` does; otherwise it says how many windows are missing and changes nothing.
 """
 from __future__ import annotations
 
 import datetime as dt
+import fcntl
+import gzip
 import hashlib
 import json
 import subprocess
 import sys
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -36,6 +49,8 @@ ORDER_SEED = 9952
 PREREG = "RP9"
 LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.py")
 OUT = PIPE / "p9_runs" / "sealed_rp9"
+SHARDS = PIPE / "p9_runs" / "rp9_shards.json"
+SHARD_DIR = OUT / "shards"
 
 
 def _sha(p: Path) -> str:
@@ -61,19 +76,44 @@ def _local_looks() -> list[dict[str, Any]]:
             if e.get("prereg") == PREREG]
 
 
-def _commit(msg: str) -> None:
-    """Commit and push the look's record (TEST_LOOKS.jsonl, the look file, the rows) so a look is durable at once."""
+@contextmanager
+def git_lock() -> Iterator[None]:
+    """One git operation at a time on this machine (a machine's shard and the look step both commit)."""
+    with open(REPO / ".git" / "rp9_git.lock", "w") as fh:
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _branch() -> str:
+    return subprocess.run(["git", "-C", str(REPO), "branch", "--show-current"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def _pull() -> None:
+    """Bring in the other machines' pushes (Amendment 3); call under git_lock()."""
+    subprocess.run(["git", "-C", str(REPO), "pull", "-q", "--rebase", "--autostash", "origin", _branch()])
+
+
+def _commit(msg: str, paths: list[Path] | None = None) -> None:
+    """Commit and push a record (by default TEST_LOOKS.jsonl and the run's directory) so it is durable at once.
+
+    Other machines push to the same branch (Amendment 3), so the push rebases this commit onto theirs first."""
     body = (f"{msg}\n\nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>\n"
             "Claude-Session: https://claude.ai/code/session_01DahPgEQnBftzWe3ZVzQ8uT")
-    subprocess.run(["git", "-C", str(REPO), "add", "-f", str(LOOKS_FILE), str(OUT)], check=True)
-    subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-m", body], check=True)
-    branch = subprocess.run(["git", "-C", str(REPO), "branch", "--show-current"], capture_output=True, text=True,
-                            check=True).stdout.strip()
-    for wait in (0, 2, 4, 8, 16):
-        time.sleep(wait)
-        if subprocess.run(["git", "-C", str(REPO), "push", "-q", "-u", "origin", branch]).returncode == 0:
-            return
-    print("push failed after retries; the look is committed locally", flush=True)
+    with git_lock():
+        subprocess.run(["git", "-C", str(REPO), "add", "-f", *map(str, paths or [LOOKS_FILE, OUT])], check=True)
+        if subprocess.run(["git", "-C", str(REPO), "diff", "--cached", "--quiet"]).returncode == 0:
+            return                                              # nothing new (a finished machine started again)
+        subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-m", body], check=True)
+        for wait in (0, 2, 4, 8, 16):
+            time.sleep(wait)
+            _pull()
+            if subprocess.run(["git", "-C", str(REPO), "push", "-q", "-u", "origin", _branch()]).returncode == 0:
+                return
+    print("push failed after retries; the record is committed locally", flush=True)
 
 
 def check_looks(looks: list[dict[str, Any]], h: str) -> None:
@@ -92,7 +132,8 @@ def cmd_log() -> None:
     print("logged the RP9 look; commit and push pipeline/TEST_LOOKS.jsonl before running it")
 
 
-def cmd_run(lanes: int) -> None:
+def _prepare() -> tuple[str, list[Any], dict[str, Any]]:
+    """Every check, then the week and the policy slots: (candidate hash, windows, slots)."""
     sys.path.insert(0, str(PIPE))
     sys.path.insert(0, str(REPO / "abr_v2" / "src"))
     sys.path.insert(0, str(REPO / "realplayer9"))
@@ -101,10 +142,8 @@ def cmd_run(lanes: int) -> None:
             raise SystemExit(f"{lock} check failed: refusing")
     h = _sha(CANDIDATE)
     check_looks(_committed_looks(), h)
-    import claim_rp9
     import puffer6
     from control import COMPARATORS
-    from play import play
     from puffer4 import CACHE
     puffer6.FIRST_DAY[KIND], puffer6.KEEP6[KIND] = first_day(), WINDOWS     # after every check
     puffer6.SEALED_OK = True
@@ -113,6 +152,37 @@ def cmd_run(lanes: int) -> None:
     wins = puffer6.load(KIND, list(range(WINDOWS)))
     slots = {"ml": lambda i: f"r10b_s{i % 5}", **{c: c for c in COMPARATORS}}
     OUT.mkdir(parents=True, exist_ok=True)
+    return h, wins, slots
+
+
+def score_look(rows: list[dict[str, Any]], k: int, h: str, paths: list[Path] | None = None) -> bool:
+    """Score look k (0-based) on ``rows`` (the first LOOKS[k] windows, in order), record it, commit ``paths`` (default:
+    TEST_LOOKS.jsonl and the run's directory); True if final."""
+    import claim_rp9
+    n = claim_rp9.LOOKS[k]
+    real = [{"name": r["name"], "m": r["real"]} for r in rows]
+    res = {s: claim_rp9.look(real, k, s) for s in SEEDS}
+    main, second = res[SEEDS[0]], res[SEEDS[1]]
+    sim = claim_rp9.look([{"name": r["name"], "m": r["sim"]} for r in rows], k, SEEDS[0])
+    (OUT / f"look{k + 1}.json").write_text(json.dumps({"real": main, "real_second_seed": second,
+                                                       "sim_not_registered": sim}, indent=1))
+    final = main["decision"] != "CONTINUE"
+    with LOOKS_FILE.open("a") as fh:
+        fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": KIND, "look": k + 1, "final": final,
+                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": n,
+                             "decision": main["decision"], "PASS": main["decision"] == "PASS",
+                             "passed": main["passed"], "of": main["of"], "wrong_side": main["wrong_side"],
+                             "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
+    print(json.dumps({"look": k + 1, "n": n, "decision": main["decision"], "passed": main["passed"],
+                      "second_seed": second["decision"]}), flush=True)
+    _commit(f"RP9 look {k + 1} ({n} windows): {main['decision']}, {main['passed']} of {main['of']} tests", paths)
+    return final
+
+
+def cmd_run(lanes: int) -> None:
+    h, wins, slots = _prepare()
+    import claim_rp9
+    from play import play
     done_looks = {e["look"] for e in _local_looks() if e["event"] == "result" and e["kind"] == KIND}
     for k, n in enumerate(claim_rp9.LOOKS):
         rows = play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED)
@@ -121,32 +191,128 @@ def cmd_run(lanes: int) -> None:
             if prior["decision"] != "CONTINUE":
                 return
             continue
-        real = [{"name": r["name"], "m": r["real"]} for r in rows]
-        res = {s: claim_rp9.look(real, k, s) for s in SEEDS}
-        main, second = res[SEEDS[0]], res[SEEDS[1]]
-        sim = claim_rp9.look([{"name": r["name"], "m": r["sim"]} for r in rows], k, SEEDS[0])
-        (OUT / f"look{k + 1}.json").write_text(json.dumps({"real": main, "real_second_seed": second,
-                                                           "sim_not_registered": sim}, indent=1))
-        final = main["decision"] != "CONTINUE"
-        with LOOKS_FILE.open("a") as fh:
-            fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": KIND, "look": k + 1, "final": final,
-                                 "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": n,
-                                 "decision": main["decision"], "PASS": main["decision"] == "PASS",
-                                 "passed": main["passed"], "of": main["of"], "wrong_side": main["wrong_side"],
-                                 "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
-        print(json.dumps({"look": k + 1, "n": n, "decision": main["decision"], "passed": main["passed"],
-                          "second_seed": second["decision"]}), flush=True)
-        _commit(f"RP9 look {k + 1} ({n} windows): {main['decision']}, {main['passed']} of {main['of']} tests")
-        if final:
+        if score_look(rows, k, h):
             return
 
 
+# ------------------------------------------------------------------------------------------- Amendment 3
+def read_rows(p: Path) -> list[dict[str, Any]]:
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
+
+
+def plan() -> dict[str, Any]:
+    """The machine plan (p9_runs/rp9_shards.json): machines, and the switch-over rows every machine starts from
+    (sealed_rp9/rows_switchover.jsonl, by sha256)."""
+    return json.loads(SHARDS.read_text())
+
+
+def assigned(i: int, machine: int, machines: int, before: set[int]) -> bool:
+    """Window i is played by ``machine`` when it was not played before the switch-over and i mod machines = machine."""
+    return i not in before and i % machines == machine
+
+
+def check_switchover(p: dict[str, Any]) -> set[int]:
+    """The windows played before the switch-over. A machine without rows starts from the switch-over file; then
+    refuses unless both that file and the start of this machine's rows are exactly the plan's bytes."""
+    rows, sw = OUT / "rows.jsonl", OUT / "rows_switchover.jsonl"
+    if hashlib.sha256(sw.read_bytes()).hexdigest() != p["switchover_sha256"]:
+        raise SystemExit("rows_switchover.jsonl differs from rp9_shards.json: refusing")
+    if not rows.exists():
+        rows.write_bytes(sw.read_bytes())
+    if rows.read_bytes()[:sw.stat().st_size] != sw.read_bytes():
+        raise SystemExit("rows.jsonl does not start with the switch-over rows: refusing")
+    return {r["i"] for r in read_rows(sw)}
+
+
+def check_identity(rows: list[dict[str, Any]], wins: list[Any]) -> None:
+    """Every row is the window the week has at its index (the week is rebuilt on each machine)."""
+    bad = [r["i"] for r in rows if r["name"] != wins[r["i"]].name]
+    if bad:
+        raise SystemExit(f"{len(bad)} rows do not match the week's windows (first {bad[:5]}): refusing")
+
+
+def _write_shard(machine: int, before: set[int], machines: int) -> list[Path]:
+    """This machine's rows since the switch-over (and their player logs) as sealed_rp9/shards/m{machine}.*."""
+    SHARD_DIR.mkdir(parents=True, exist_ok=True)
+    mine = [r for r in read_rows(OUT / "rows.jsonl") if assigned(r["i"], machine, machines, before)]
+    rows_p, logs_p = SHARD_DIR / f"m{machine}.jsonl", SHARD_DIR / f"m{machine}.logs.jsonl.gz"
+    rows_p.write_text("".join(json.dumps(r) + "\n" for r in sorted(mine, key=lambda r: r["i"])))
+    keep = {r["i"] for r in mine}
+    src = Path(str(OUT / "rows.jsonl") + ".logs.jsonl.gz")
+    with gzip.open(src, "rt") as fi, gzip.open(logs_p, "wt") as fo:
+        for line in fi:
+            if line.strip() and json.loads(line)["i"] in keep:
+                fo.write(line)
+    return [rows_p, logs_p]
+
+
+def cmd_shard(machine: int, lanes: int) -> None:
+    h, wins, slots = _prepare()
+    import claim_rp9
+    from play import play
+    p = plan()
+    machines = p["machines"]
+    if not 0 <= machine < machines:
+        raise SystemExit(f"machine {machine} is not one of the plan's {machines}")
+    before = check_switchover(p)
+    check_identity(read_rows(OUT / "rows.jsonl"), wins)
+    for n in claim_rp9.LOOKS:
+        if not any(assigned(i, machine, machines, before) for i in range(n)):
+            continue
+        with git_lock():
+            _pull()
+        check_looks(_committed_looks(), h)                       # stop once a look is final
+        play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED,
+             only=lambda i: assigned(i, machine, machines, before))
+        check_identity(read_rows(OUT / "rows.jsonl"), wins)
+        ops = PIPE / "p9_runs" / "rp9_ops" / f"m{machine}" / "interruptions.log"
+        _commit(f"RP9 machine {machine}: its windows below {n} played (Amendment 3; not inspected)",
+                _write_shard(machine, before, machines) + ([ops] if ops.exists() else []))
+
+
+def merged_rows(machines: int, before: set[int]) -> dict[int, dict[str, Any]]:
+    """This machine's rows and every machine's pushed rows, by window; refuses a row that is not its machine's."""
+    rows = {r["i"]: r for r in read_rows(OUT / "rows.jsonl")}
+    for f in sorted(SHARD_DIR.glob("m*.jsonl")):
+        machine = int(f.name[1:].split(".")[0])
+        for r in read_rows(f):
+            if not assigned(r["i"], machine, machines, before):
+                raise SystemExit(f"{f.name} holds window {r['i']}, which is not machine {machine}'s: refusing")
+            rows.setdefault(r["i"], r)
+    return rows
+
+
+def cmd_look() -> None:
+    h, wins, _ = _prepare()
+    import claim_rp9
+    p = plan()
+    rows = merged_rows(p["machines"], check_switchover(p))
+    check_identity(list(rows.values()), wins)
+    done = {e["look"]: e for e in _local_looks() if e["event"] == "result" and e["kind"] == KIND}
+    if any(e.get("final") for e in done.values()):
+        print("RP9 already has a final look")
+        return
+    k = next(k for k in range(len(claim_rp9.LOOKS)) if k + 1 not in done)
+    n = claim_rp9.LOOKS[k]
+    missing = [i for i in range(n) if i not in rows]
+    if missing:
+        print(f"look {k + 1}: {len(missing)} of {n} windows not yet played; nothing scored", flush=True)
+        return
+    scored = [rows[i] for i in range(n)]
+    (OUT / f"rows_look{k + 1}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in scored))
+    score_look(scored, k, h, [LOOKS_FILE, OUT / f"look{k + 1}.json", OUT / f"rows_look{k + 1}.jsonl", SHARD_DIR])
+
+
 def main() -> None:
+    lanes = int(sys.argv[sys.argv.index("--lanes") + 1]) if "--lanes" in sys.argv else 8
     if len(sys.argv) == 2 and sys.argv[1] == "log":
         cmd_log()
     elif len(sys.argv) >= 2 and sys.argv[1] == "run":
-        lanes = int(sys.argv[sys.argv.index("--lanes") + 1]) if "--lanes" in sys.argv else 8
         cmd_run(lanes)
+    elif len(sys.argv) >= 4 and sys.argv[1] == "shard" and "--machine" in sys.argv:
+        cmd_shard(int(sys.argv[sys.argv.index("--machine") + 1]), lanes)
+    elif len(sys.argv) == 2 and sys.argv[1] == "look":
+        cmd_look()
     else:
         raise SystemExit(__doc__)
 
