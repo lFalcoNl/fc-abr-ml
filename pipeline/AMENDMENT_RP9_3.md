@@ -122,3 +122,21 @@ Next to Amendment 1's check (windows 0..999 against later ones), the report will
 - restarts.
 
 A machine whose real-minus-simulated gap differs from the others would show a machine effect.
+
+## Correction (2026-10-27 22:00 UTC, before any machine had pushed a row)
+
+**What happened.** Machine 0's first push crashed reading its player-log file:
+- `gate_rp9.py` read it with Python's gzip reader;
+- every run that was killed (container restarts, the OOM kills, hand stops) leaves an unfinished gzip member in that
+  file;
+- the reader cannot step past such a member.
+
+**The fix.** `log_lines()` finds the members by Python's exact gzip header signature, reads each one on its own (also
+when unfinished), and keeps every complete line. Both the shard push and the takeover restore use it.
+
+**Checks.**
+- On machine 0's file (9 members), it recovers the log of every played window: 1069 of 1069, none twice.
+- Tests (`test_gate_rp9_shards.py`): unfinished, empty and cut-short members; 15 of 15 pass.
+
+**Scope.** Only the player-log handling changed. Rows, scoring and the assignment did not. RP9.lock is rewritten to
+`98704987009a…` (changed: `pipeline/gate_rp9.py` only).
