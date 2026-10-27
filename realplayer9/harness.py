@@ -52,6 +52,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -73,22 +74,29 @@ USER = "rp"                     # mahimahi refuses to run as root
 
 
 # ------------------------------------------------------------------------------------------- link traces
-def opportunities(kbps_per_second: list[float]) -> list[int]:
-    """mahimahi delivery-opportunity timestamps (ms) for per-second capacities: evenly spaced within each second."""
-    out: list[int] = []
+def opportunities_by_second(kbps_per_second: list[float]) -> Iterator[list[int]]:
+    """mahimahi delivery-opportunity timestamps (ms) for per-second capacities, one second at a time: evenly spaced
+    within each second."""
     carry = 0.0
     for s, kbps in enumerate(kbps_per_second):
         exact = kbps * 1000 / 8 / PACKET_PAYLOAD_B + carry       # packets this second, fractional part carried
         n = int(exact)
         carry = exact - n
-        out += [s * 1000 + int((j + 0.5) * 1000 / n) for j in range(n)]
-    return out
+        yield [s * 1000 + int((j + 0.5) * 1000 / n) for j in range(n)]
+
+
+def opportunities(kbps_per_second: list[float]) -> list[int]:
+    """mahimahi delivery-opportunity timestamps (ms) for per-second capacities: evenly spaced within each second."""
+    return [t for second in opportunities_by_second(kbps_per_second) for t in second]
 
 
 def write_traces(bw_kbps: list[float], d: Path) -> tuple[Path, Path]:
+    # The downlink trace is written one second at a time (RP9 Amendment 2): the file is byte-identical to joining the
+    # whole schedule, but a fast window's schedule held in memory at once ran past 6 GB.
     down, up = d / "down.tr", d / "up.tr"
-    sched = opportunities([WARMUP_KBPS] * WARMUP_S + list(bw_kbps) * REPEATS)
-    down.write_text("".join(f"{max(1, t)}\n" for t in sched))
+    with down.open("w") as fh:
+        for second in opportunities_by_second([WARMUP_KBPS] * WARMUP_S + list(bw_kbps) * REPEATS):
+            fh.write("".join(f"{max(1, t)}\n" for t in second))
     up.write_text("".join(f"{max(1, t)}\n" for t in opportunities([UPLINK_KBPS])))
     return down, up
 
