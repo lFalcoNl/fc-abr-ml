@@ -23,7 +23,8 @@ if ! command -v mm-link > /dev/null; then
   rm -rf "$src"
 fi
 id rp > /dev/null 2>&1 || useradd -M -s /usr/sbin/nologin rp
-pip install -q torch==2.14.1 numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 itu-p1203==1.11.0 pyyaml pytest
+pip install -q torch==2.14.1 numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 pyyaml pytest
+pip install -q "git+https://github.com/itu-p1203/itu-p1203.git@124b07dc4ffdcb11ea45f995476ddcf92e4dc28a"   # 1.11.0, not on PyPI
 if ! python3 pipeline/lock_rp9.py check > /dev/null 2>&1; then
   rm -rf realplayer/media
   cat realplayer/media_rp9_archive/media_rp9.tar.xz.part* | xz -dc | tar -C realplayer -xf -
