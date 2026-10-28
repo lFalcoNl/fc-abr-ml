@@ -212,11 +212,13 @@ def plan() -> dict[str, Any]:
 SPLIT = 2000                    # Amendment 4: windows from here on are shared by more machines
 
 
-def owner(i: int, machines: int, below: int | None = None) -> int:
+def owner(i: int, machines: int, below: int | None = None, moved: dict[int, int] | None = None) -> int:
     """The machine of window i: i mod machines (Amendment 3). With ``below`` (Amendment 4: machines 0..below-1 since
     Amendment 3, the rest new), windows below SPLIT stay on i mod below, and from SPLIT on q = i mod 5*below gives
     the first ``below`` values of q to the old machines and the other 4/5 to the new ones (the new machines have the
-    time: the old ones first finish look 2)."""
+    time: the old ones first finish look 2). A window in ``moved`` (Amendment 5) is played by the machine it names."""
+    if moved and i in moved:
+        return moved[i]
     if not below:
         return i % machines
     if i < SPLIT:
@@ -225,9 +227,22 @@ def owner(i: int, machines: int, below: int | None = None) -> int:
     return q if q < below else below + q % (machines - below)
 
 
-def assigned(i: int, machine: int, machines: int, before: set[int], below: int | None = None) -> bool:
+def assigned(i: int, machine: int, machines: int, before: set[int], below: int | None = None,
+             moved: dict[int, int] | None = None) -> bool:
     """Window i is played by ``machine`` when it was not played before the switch-over and owner(i) = machine."""
-    return i not in before and owner(i, machines, below) == machine
+    return i not in before and owner(i, machines, below, moved) == machine
+
+
+def moved_windows(p: dict[str, Any], before: set[int]) -> dict[int, int] | None:
+    """Amendment 5: the windows the plan moves, {window: machine}. Machine k's windows from p["moves"]["from"][k] on
+    go, in index order, in turn to the machines listed in p["moves"]["to"]. None when the plan moves nothing."""
+    m = p.get("moves")
+    if not m:
+        return None
+    start = {int(k): s for k, s in m["from"].items()}
+    machines, below = p["machines"], p.get("machines_below_2000")
+    pool = [i for i in range(WINDOWS) if i not in before and i >= start.get(owner(i, machines, below), WINDOWS)]
+    return {i: m["to"][j % len(m["to"])] for j, i in enumerate(pool)}
 
 
 def check_switchover(p: dict[str, Any]) -> set[int]:
@@ -294,10 +309,11 @@ def log_lines(p: Path) -> Iterator[dict[str, Any]]:
                 continue
 
 
-def _write_shard(machine: int, before: set[int], machines: int, below: int | None = None) -> list[Path]:
+def _write_shard(machine: int, before: set[int], machines: int, below: int | None = None,
+                 moved: dict[int, int] | None = None) -> list[Path]:
     """This machine's rows since the switch-over (and their player logs) as sealed_rp9/shards/m{machine}.*."""
     SHARD_DIR.mkdir(parents=True, exist_ok=True)
-    mine = [r for r in read_rows(OUT / "rows.jsonl") if assigned(r["i"], machine, machines, before, below)]
+    mine = [r for r in read_rows(OUT / "rows.jsonl") if assigned(r["i"], machine, machines, before, below, moved)]
     rows_p, logs_p = SHARD_DIR / f"m{machine}.jsonl", SHARD_DIR / f"m{machine}.logs.jsonl.gz"
     rows_p.write_text("".join(json.dumps(r) + "\n" for r in sorted(mine, key=lambda r: r["i"])))
     keep = {r["i"] for r in mine}
@@ -308,14 +324,15 @@ def _write_shard(machine: int, before: set[int], machines: int, below: int | Non
     return [rows_p, logs_p]
 
 
-def restore_own(machine: int, machines: int, before: set[int], below: int | None = None) -> int:
+def restore_own(machine: int, machines: int, before: set[int], below: int | None = None,
+                moved: dict[int, int] | None = None) -> int:
     """A machine taken over by a new container (Amendment 3) gets back the rows it pushed: the rows (and player logs)
     of shards/m{machine}.* that its rows file lacks are appended to it. Returns how many."""
     rows_p = OUT / "rows.jsonl"
     have = {r["i"] for r in read_rows(rows_p)}
     back = [r for r in read_rows(SHARD_DIR / f"m{machine}.jsonl") if r["i"] not in have]
     for r in back:
-        if not assigned(r["i"], machine, machines, before, below):
+        if not assigned(r["i"], machine, machines, before, below, moved):
             raise SystemExit(f"m{machine}.jsonl holds window {r['i']}, which is not machine {machine}'s: refusing")
     if back:
         keep = {r["i"] for r in back}
@@ -337,30 +354,32 @@ def cmd_shard(machine: int, lanes: int) -> None:
     if not 0 <= machine < machines:
         raise SystemExit(f"machine {machine} is not one of the plan's {machines}")
     before = check_switchover(p)
-    print(f"machine {machine}: {restore_own(machine, machines, before, below)} pushed rows restored", flush=True)
+    moved = moved_windows(p, before)
+    print(f"machine {machine}: {restore_own(machine, machines, before, below, moved)} pushed rows restored", flush=True)
     check_identity(read_rows(OUT / "rows.jsonl"), wins)
     ops = PIPE / "p9_runs" / "rp9_ops" / f"m{machine}" / "interruptions.log"
     stops = sorted(set(claim_rp9.LOOKS) | set(range(PUSH_EVERY, WINDOWS, PUSH_EVERY)))
     for n in stops:
-        if not any(assigned(i, machine, machines, before, below) for i in range(n)):
+        if not any(assigned(i, machine, machines, before, below, moved) for i in range(n)):
             continue
         with git_lock():
             _pull()
         check_looks(_committed_looks(), h)                       # stop once a look is final
         play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED,
-             only=lambda i: assigned(i, machine, machines, before, below))
+             only=lambda i: assigned(i, machine, machines, before, below, moved))
         check_identity(read_rows(OUT / "rows.jsonl"), wins)
         _commit(f"RP9 machine {machine}: its windows below {n} played (Amendment 3; not inspected)",
-                _write_shard(machine, before, machines, below) + ([ops] if ops.exists() else []))
+                _write_shard(machine, before, machines, below, moved) + ([ops] if ops.exists() else []))
 
 
-def merged_rows(machines: int, before: set[int], below: int | None = None) -> dict[int, dict[str, Any]]:
+def merged_rows(machines: int, before: set[int], below: int | None = None,
+                moved: dict[int, int] | None = None) -> dict[int, dict[str, Any]]:
     """This machine's rows and every machine's pushed rows, by window; refuses a row that is not its machine's."""
     rows = {r["i"]: r for r in read_rows(OUT / "rows.jsonl")}
     for f in sorted(SHARD_DIR.glob("m*.jsonl")):
         machine = int(f.name[1:].split(".")[0])
         for r in read_rows(f):
-            if not assigned(r["i"], machine, machines, before, below):
+            if not assigned(r["i"], machine, machines, before, below, moved):
                 raise SystemExit(f"{f.name} holds window {r['i']}, which is not machine {machine}'s: refusing")
             rows.setdefault(r["i"], r)
     return rows
@@ -370,7 +389,8 @@ def cmd_look() -> None:
     h, wins, _ = _prepare()
     import claim_rp9
     p = plan()
-    rows = merged_rows(p["machines"], check_switchover(p), p.get("machines_below_2000"))
+    before = check_switchover(p)
+    rows = merged_rows(p["machines"], before, p.get("machines_below_2000"), moved_windows(p, before))
     check_identity(list(rows.values()), wins)
     done = {e["look"]: e for e in _local_looks() if e["event"] == "result" and e["kind"] == KIND}
     if any(e.get("final") for e in done.values()):
