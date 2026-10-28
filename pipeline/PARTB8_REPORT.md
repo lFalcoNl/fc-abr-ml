@@ -778,4 +778,196 @@ or BOLA does not.
   and 0.0452, and non-binding futility (a wrong-side estimate with p > 0.9).
 - **Power:** 27 of 30 when the real re-pilot is resampled, which is optimistic. The realistic estimate is 40-70%.
 
-**Result: RP9_RESULT** (filled in from the committed looks).
+**Result: FAIL, 47 of 48 tests** (look 3, the final look, 3000 windows, level 0.04518; scored 2026-10-28 14:08:45 UTC
+by `gate_rp9.py look` on machine 0, commit 3558fa5). The second seed is also FAIL, 47 of 48. **The ML does not win all
+48 tests in the real player.**
+
+- **The single failed test is QoE against TTP-MPC:** ML minus TTP-MPC +0.0130, 95% CI [-0.0083, +0.0351], p 0.107.
+  The ML is ahead, but not by enough to show it.
+- **All other 47 tests pass,** including every stall test against all six comparators and QoE against the other five.
+- **The simulator, scoring the same 3000 windows (not registered), passes 48 of 48.** There the ML's QoE edge over
+  TTP-MPC is +0.049 (p 0.0001). The real link takes away most of that edge (next table).
+
+**The three looks** (`TEST_LOOKS.jsonl`, `sealed_rp9/look{1,2,3}.json`):
+
+| Look | Windows | Level | Registered (seed 9950) | Second seed (9951) | Simulator, same windows (not registered) |
+|---|---|---|---|---|---|
+| 1 (2026-10-26 22:55 UTC) | 1000 | 0.00068 | CONTINUE, 36 of 48 | CONTINUE, 36 | CONTINUE, 38 |
+| 2 (2026-10-28 09:50 UTC) | 2000 | 0.01609 | CONTINUE, 46 of 48 | CONTINUE, 46 | CONTINUE, 45 |
+| 3 (2026-10-28 14:08 UTC) | 3000 | 0.04518 | **FAIL, 47 of 48** | FAIL, 47 | PASS, 48 |
+
+The QoE test against TTP-MPC never came close to passing:
+
+| Look | Difference | p |
+|---|---|---|
+| 1 | +0.006 | 0.38 |
+| 2 | -0.002 | 0.56 |
+| 3 | +0.013 | 0.107 |
+
+**The 48 tests at look 3:**
+
+| Comparator | Test | Difference (positive = ML better) | 95% CI | p | Pass |
+|---|---|---|---|---|---|
+| TTP-MPC | qoe_lin (sup) | +0.0130 | [-0.0083, +0.0351] | 0.1068 | **no** |
+| TTP-MPC | rebuffer_s (sup) | +0.1159 | [+0.0863, +0.1496] | 0.0001 | yes |
+| TTP-MPC | rebuffer_ratio (sup) | +0.0006 | [+0.0004, +0.0007] | 0.0001 | yes |
+| TTP-MPC | stall_count (sup) | +0.0683 | [+0.0561, +0.0819] | 0.0001 | yes |
+| TTP-MPC | longest_stall_s (sup) | +0.0936 | [+0.0696, +0.1213] | 0.0001 | yes |
+| TTP-MPC | stalled (sup) | +0.0453 | [+0.0375, +0.0538] | 0.0001 | yes |
+| TTP-MPC | startup_s (NI) | +0.0048 | [-0.0004, +0.0098] | 0.0001 | yes |
+| TTP-MPC | bitrate_mbps (NI) | -0.0631 | [-0.0746, -0.0518] | 0.0001 | yes |
+| TTP-MPC6 | qoe_lin (sup) | +0.0455 | [+0.0245, +0.0670] | 0.0001 | yes |
+| TTP-MPC6 | rebuffer_s (sup) | +0.0936 | [+0.0651, +0.1258] | 0.0001 | yes |
+| TTP-MPC6 | rebuffer_ratio (sup) | +0.0005 | [+0.0003, +0.0006] | 0.0001 | yes |
+| TTP-MPC6 | stall_count (sup) | +0.0337 | [+0.0257, +0.0422] | 0.0001 | yes |
+| TTP-MPC6 | longest_stall_s (sup) | +0.0807 | [+0.0567, +0.1081] | 0.0001 | yes |
+| TTP-MPC6 | stalled (sup) | +0.0250 | [+0.0193, +0.0312] | 0.0001 | yes |
+| TTP-MPC6 | startup_s (NI) | +0.0039 | [-0.0013, +0.0090] | 0.0001 | yes |
+| TTP-MPC6 | bitrate_mbps (NI) | -0.0231 | [-0.0343, -0.0121] | 0.0001 | yes |
+| MPC | qoe_lin (sup) | +0.9407 | [+0.9083, +0.9749] | 0.0001 | yes |
+| MPC | rebuffer_s (sup) | +0.1308 | [+0.1024, +0.1623] | 0.0001 | yes |
+| MPC | rebuffer_ratio (sup) | +0.0006 | [+0.0005, +0.0008] | 0.0001 | yes |
+| MPC | stall_count (sup) | +0.1197 | [+0.1000, +0.1405] | 0.0001 | yes |
+| MPC | longest_stall_s (sup) | +0.0956 | [+0.0731, +0.1206] | 0.0001 | yes |
+| MPC | stalled (sup) | +0.0623 | [+0.0529, +0.0724] | 0.0001 | yes |
+| MPC | startup_s (NI) | +0.0016 | [-0.0037, +0.0068] | 0.0001 | yes |
+| MPC | bitrate_mbps (NI) | +0.9002 | [+0.8737, +0.9268] | 0.0001 | yes |
+| RobustMPC | qoe_lin (sup) | +2.0471 | [+1.9931, +2.1025] | 0.0001 | yes |
+| RobustMPC | rebuffer_s (sup) | +0.0253 | [+0.0129, +0.0390] | 0.0001 | yes |
+| RobustMPC | rebuffer_ratio (sup) | +0.0001 | [+0.0001, +0.0002] | 0.0001 | yes |
+| RobustMPC | stall_count (sup) | +0.0080 | [+0.0037, +0.0124] | 0.0003 | yes |
+| RobustMPC | longest_stall_s (sup) | +0.0253 | [+0.0129, +0.0390] | 0.0001 | yes |
+| RobustMPC | stalled (sup) | +0.0087 | [+0.0044, +0.0130] | 0.0001 | yes |
+| RobustMPC | startup_s (NI) | -0.0014 | [-0.0066, +0.0038] | 0.0001 | yes |
+| RobustMPC | bitrate_mbps (NI) | +2.1317 | [+2.0790, +2.1858] | 0.0001 | yes |
+| BOLA | qoe_lin (sup) | +1.2117 | [+1.1714, +1.2529] | 0.0001 | yes |
+| BOLA | rebuffer_s (sup) | +0.0357 | [+0.0209, +0.0528] | 0.0001 | yes |
+| BOLA | rebuffer_ratio (sup) | +0.0002 | [+0.0001, +0.0003] | 0.0001 | yes |
+| BOLA | stall_count (sup) | +0.0087 | [+0.0043, +0.0132] | 0.0002 | yes |
+| BOLA | longest_stall_s (sup) | +0.0327 | [+0.0191, +0.0483] | 0.0001 | yes |
+| BOLA | stalled (sup) | +0.0077 | [+0.0037, +0.0117] | 0.0001 | yes |
+| BOLA | startup_s (NI) | +0.0024 | [-0.0026, +0.0075] | 0.0001 | yes |
+| BOLA | bitrate_mbps (NI) | +1.2558 | [+1.2169, +1.2953] | 0.0001 | yes |
+| Pensieve-Puffer | qoe_lin (sup) | +0.5274 | [+0.4903, +0.5664] | 0.0001 | yes |
+| Pensieve-Puffer | rebuffer_s (sup) | +0.2236 | [+0.1757, +0.2755] | 0.0001 | yes |
+| Pensieve-Puffer | rebuffer_ratio (sup) | +0.0011 | [+0.0009, +0.0013] | 0.0001 | yes |
+| Pensieve-Puffer | stall_count (sup) | +0.1953 | [+0.1534, +0.2418] | 0.0001 | yes |
+| Pensieve-Puffer | longest_stall_s (sup) | +0.1152 | [+0.0902, +0.1432] | 0.0001 | yes |
+| Pensieve-Puffer | stalled (sup) | +0.0573 | [+0.0481, +0.0668] | 0.0001 | yes |
+| Pensieve-Puffer | startup_s (NI) | +0.0080 | [+0.0027, +0.0135] | 0.0001 | yes |
+| Pensieve-Puffer | bitrate_mbps (NI) | +0.4167 | [+0.3939, +0.4402] | 0.0001 | yes |
+
+**Real against simulated, all 3000 windows** (means per session; from `look3_descriptive.json`, descriptive):
+
+| Policy | Real QoE | Simulated QoE | Real minus simulated | Sessions stalled | Stalls per session | Rebuffer (s) |
+|---|---|---|---|---|---|---|
+| ML (r10b) | 13.318 | 13.692 | -0.375 | 0.90% | 0.0170 | 0.030 |
+| TTP-MPC | 13.305 | 13.643 | -0.338 | 5.43% | 0.0853 | 0.146 |
+| TTP-MPC6 | 13.272 | 13.641 | -0.369 | 3.40% | 0.0507 | 0.124 |
+| MPC | 12.377 | 13.408 | -1.031 | 7.13% | 0.1367 | 0.161 |
+| RobustMPC | 11.270 | 12.833 | -1.562 | 1.77% | 0.0250 | 0.055 |
+| BOLA | 12.106 | 12.957 | -0.851 | 1.67% | 0.0257 | 0.066 |
+| Pensieve-Puffer | 12.790 | 13.257 | -0.467 | 6.63% | 0.2123 | 0.254 |
+
+The real link costs the ML 0.375 QoE and TTP-MPC 0.338, so the ML loses about 0.04 more than TTP-MPC. That is about
+the simulator's margin, and it turns the simulator's clear win into a statistical tie. On stalls the real player
+confirms the ML's advantage, against every comparator:
+
+| Policy | Sessions stalled (real player) |
+|---|---|
+| ML | 0.9% |
+| BOLA | 1.7% |
+| RobustMPC | 1.8% |
+| TTP-MPC6 | 3.4% |
+| TTP-MPC | 5.4% |
+| Pensieve-Puffer | 6.6% |
+| MPC | 7.1% |
+
+**Descriptive checks promised in Amendments 1, 3, 4 and 5** (`look3_descriptive.json`):
+
+| Part | Windows | ML minus TTP-MPC QoE | ML minus TTP-MPC6 QoE | ML real minus simulated QoE | Browser hiccups per session | cpu_busy |
+|---|---|---|---|---|---|---|
+| Windows 0-999 (original media, one host) | 1000 | +0.006 | +0.032 | -0.359 | 0.023 | 0.34 |
+| Windows 1000-1999 (rebuilt media; machines 0-4) | 1000 | -0.010 | +0.024 | -0.382 | 0.319 | 0.43 |
+| Windows 2000-2999 (rebuilt media; machines 0-9) | 1000 | +0.043 | +0.081 | -0.383 | 0.526 | 0.48 |
+| Machine 0, single-machine windows 1000-1023 | 24 | +0.078 | +0.137 | -0.218 | 0.167 | 0.42 |
+| Machine 0 | 283 | +0.039 | +0.065 | -0.371 | 0.632 | 0.49 |
+| Machine 1 | 251 | -0.036 | +0.015 | -0.371 | 0.458 | 0.45 |
+| Machine 2 | 251 | +0.031 | +0.075 | -0.354 | 0.474 | 0.42 |
+| Machine 3 | 251 | -0.021 | +0.029 | -0.380 | 0.279 | 0.37 |
+| Machine 4 | 252 | -0.016 | -0.001 | -0.406 | 0.607 | 0.42 |
+| Machine 5 | 176 | -0.021 | +0.038 | -0.440 | 0.131 | 0.56 |
+| Machine 6 | 152 | +0.081 | +0.079 | -0.349 | 0.480 | 0.46 |
+| Machine 7 | 120 | -0.032 | -0.007 | -0.349 | 0.033 | 0.37 |
+| Machine 8 | 160 | +0.082 | +0.086 | -0.429 | 0.275 | 0.57 |
+| Machine 9 | 80 | +0.165 | +0.269 | -0.421 | 0.762 | 0.50 |
+
+- **Media rebuild and the move to new hosts (Amendments 1 and 3):** the ML's real-minus-simulated gap is the same
+  before and after (-0.36, -0.38, -0.38). Browser hiccups (not counted as stalls) and CPU load rose on the new hosts.
+  The ML's QoE edge over TTP-MPC did not fall with them: it was +0.006, -0.010 and +0.043 in the three parts.
+- **Machines:** the per-machine real-minus-simulated gaps lie between -0.35 and -0.44, with no machine standing out.
+  The per-machine QoE differences against TTP-MPC (-0.04 to +0.17, on 80-283 windows each) are within what windows
+  of this size vary by.
+- **Amendment 5, the moved windows:** with the 160 moved windows left out (2840 windows; same tests, seed and level;
+  `look3_without_moved.json`), the result is the same, 47 of 48. The only failure is again QoE against TTP-MPC
+  (+0.0133, p 0.114). No row was set aside: machines 7 and 9 were restarted onto the branch's code by lane failures
+  (12:44 and 12:23 UTC) before either completed a moved window.
+
+**How RP9 was run: every deviation and interruption**
+
+**Amendments.** All of them are execution changes. None changes the claim, the tests, the levels, the looks, the
+windows, the comparators or the candidate. Each is in `LEDGER.jsonl` with its lock.
+
+1. **Amendment 1 (`AMENDMENT_RP9_1.md`):** the original container was lost after look 1, and the media were rebuilt
+   (digest 80af4d2a). The owner chose this option. Rows the original container played past window 1000, if any, were
+   lost unseen and replayed.
+2. **Amendment 2 (`AMENDMENT_RP9_2.md`):** the harness's trace writer streams to disk, after lanes were killed for
+   running out of memory (about 6 GB per lane). Diagnosed with py-spy stack dumps. Results are unchanged.
+3. **Amendment 3 (`AMENDMENT_RP9_3.md`):** from window 1024, five identical machines, owner-requested. Machine 0's
+   Chromium 141 build was shipped to the others. A correction made the player-log reader robust to gzip members cut
+   short by killed runs.
+4. **Amendment 4 (`AMENDMENT_RP9_4.md`):** ten machines for windows 2000 on (40 each for machines 0-4, 160 each for
+   machines 5-9), owner-requested. It was revised from an even split before use.
+5. **Amendment 5 (`AMENDMENT_RP9_5.md`):** after look 2, owner-requested ("faster results"). 160 unplayed windows of
+   machines 6, 7 and 9 moved to the machines that finished first. It was revised before use when machines 7-9 did not
+   switch. The amendment discloses what was known when it was decided.
+
+**Interruptions** (`p9_runs/rp9_ops/interruptions.log` and `rp9_ops/m0..m9/interruptions.log`; 127 lines). In every
+case the windows in flight were lost unseen and replayed:
+- **lane failures during play, restarted by the keeper:**
+  - machine 0: 2 (at 1032 and 1239 rows);
+  - machine 2: 3;
+  - machines 4, 6, 7 and 9: 1 each;
+  - the single machine: 2;
+- **failed first starts, before the machine had played any window (1024 rows):**
+  - machines 1-4, between 1 and 6 restarts each (2026-10-27 20:36-20:58 UTC). This was the workers' newer browser,
+    which was then replaced by machine 0's Chromium 141 (Amendment 3).
+  - machine 6: 20 restarts, after which its keeper gave up (2026-10-28 03:14-03:52 UTC). It played normally after
+    its setup was fixed.
+- **machine 0's crash reading its player-log file at its first push** (1069 rows; Amendment 3's correction);
+- **container restarts that killed the run:**
+  - on the single machine at 960 and 1000 rows (2026-10-26 19:48 and 2026-10-27 ~17:00 UTC);
+  - on machine 0 at 1069 and 1193 rows (2026-10-27 22:29 and 2026-10-28 05:31 UTC);
+  - the loss of the original container after look 1 (Amendment 1);
+- **on the single machine:**
+  - the resume-script restarts;
+  - the OOM diagnosis (Amendment 2);
+  - the hand stop at 1024 rows for the switch-over to several machines;
+- **the Amendment 5 switches:**
+  - machine 0 twice, the second losing 2 windows in flight;
+  - machines 1-6 each once, at a push, with nothing in flight;
+  - machine 9's old code started moved windows that never completed before its restart.
+
+The first sessions for machines 7 and 9 played nothing (broken git checkout). Replacement sessions took over those
+machine numbers. No machine number ever had two sessions playing.
+
+**Disclosures:**
+- **Two window results seen before look 2:** before look 2 (2026-10-28 04:10 UTC), an unfiltered tail of machine 0's
+  gate log showed the coordinator two per-window result lines (windows 1740 and 1745). Nothing was decided or changed
+  on them. From then on only filtered log lines were read.
+- **Brief extra CPU on machine 0:** while live sessions were playing, machine 0 compressed the Chromium build for the
+  workers at nice 19.
+- **Look 2's descriptive numbers were known when Amendment 5 was decided.** The moves followed only which machines
+  would finish first.
+
+**Nothing sealed was read during development.** No look was rerun, and no claim was changed after a result.

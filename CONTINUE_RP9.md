@@ -59,6 +59,11 @@ older background on the project.
 
 ## 3. Running RP9: check, resume, do not touch
 
+> **FINAL 2026-10-28 14:08 UTC: RP9 FAILED, 47 of 48 at look 3** (second seed FAIL 47/48). The one miss is QoE against
+> TTP-MPC (+0.0130, p 0.107; needed < 0.04518). Every stall test passes. The simulator on the same windows passes 48 of
+> 48 (not registered). Full result, tables, descriptive checks and every interruption are in `PARTB8_REPORT.md`
+> section 10e; the ledger has the entry. RP9 is closed: never rerun a look. Next: section 6 below (a failure).
+>
 > **Status 2026-10-27 21:35 UTC (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 RUNS ON TEN MACHINES (Amendments 3 and 4).**
 >
 > **Update 2026-10-28 ~11:00 UTC: look 2 = CONTINUE, 46 of 48. Amendment 5** (`pipeline/AMENDMENT_RP9_5.md`;
