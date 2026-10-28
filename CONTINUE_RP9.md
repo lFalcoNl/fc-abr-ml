@@ -61,6 +61,13 @@ older background on the project.
 
 > **Status 2026-10-27 21:35 UTC (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 RUNS ON TEN MACHINES (Amendments 3 and 4).**
 >
+> **Update 2026-10-28 ~11:00 UTC: look 2 = CONTINUE, 46 of 48. Amendment 5** (`pipeline/AMENDMENT_RP9_5.md`;
+> RP9.lock `d013d0c15c80`) moves machine 6's and 7's windows from 2750 and machine 9's from 2500 (160) to machines
+> 0,1,2,3,4,5,6,8,9,0 in turn (plan key `moves`). Each machine switches with
+> `setsid nohup sh pipeline/rp9_switch.sh K > /dev/null 2>&1 < /dev/null &` (waits for its next push, then restarts its
+> keeper on the new code). After any container restart, a machine just starts its keeper again: the code on the branch
+> already has the moves.
+>
 > **Earlier amendments:**
 > - Amendment 1: media rebuilt; archive in `realplayer/media_rp9_archive/`.
 > - Amendment 2: the trace writer is streamed.

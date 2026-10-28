@@ -170,3 +170,22 @@ def test_amendment_4_adds_machines_only_from_window_2000() -> None:
             share[owners[0]] += 1
     assert not any(gate_rp9.assigned(i, m, 10, before, below=5) for i in range(2000) for m in range(5, 10))
     assert share == {**{m: 40 for m in range(5)}, **{m: 160 for m in range(5, 10)}}     # 20% old, 80% new machines
+
+
+def test_amendment_5_moves_only_the_listed_windows_in_turn() -> None:
+    from collections import Counter
+    before = set(range(1024))
+    start = {6: 2750, 7: 2750, 9: 2500}
+    p = {"machines": 10, "machines_below_2000": 5,
+         "moves": {"from": {str(k): s for k, s in start.items()}, "to": [0, 1, 2, 3, 4, 5, 6, 8, 9, 0]}}
+    mv = gate_rp9.moved_windows(p, before)
+    assert Counter(mv.values()) == {0: 32, **{m: 16 for m in (1, 2, 3, 4, 5, 6, 8, 9)}}     # 160 windows
+    for i in range(1024, 3000):
+        owners = [m for m in range(10) if gate_rp9.assigned(i, m, 10, before, below=5, moved=mv)]
+        assert len(owners) == 1                              # every window exactly one machine
+        old = gate_rp9.owner(i, 10, 5)
+        if i in mv:
+            assert i >= start[old]                           # only machines 6, 7 and 9's later windows move
+        else:
+            assert owners == [old]                           # every other window keeps its machine
+    assert gate_rp9.moved_windows({"machines": 10, "machines_below_2000": 5}, before) is None
