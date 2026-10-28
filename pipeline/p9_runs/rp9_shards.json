@@ -1,7 +1,7 @@
 {
- "amendment": "AMENDMENT_RP9_3.md",
- "machines": 5,
- "rule": "every window not in sealed_rp9/rows_switchover.jsonl is played by machine (window index mod machines); machine 0 also scores the looks",
+ "amendment": "AMENDMENT_RP9_3.md, AMENDMENT_RP9_4.md",
+ "machines": 10,
+ "rule": "every window not in sealed_rp9/rows_switchover.jsonl is played by machine (index mod 5) below window 2000 (Amendment 3) and by machine (index mod 10) from window 2000 on (Amendment 4); machine 0 also scores the looks",
  "switchover_rows": 1024,
  "switchover_sha256": "b51e4625ec36f86b38705d4b2c0068ceab15d6a889dfac00ec2a5d362e0e708b",
  "windows_left": {
@@ -13,12 +13,18 @@
    "4": 196
   },
   "2000_to_2999": {
-   "0": 200,
-   "1": 200,
-   "2": 200,
-   "3": 200,
-   "4": 200
+   "0": 100,
+   "1": 100,
+   "2": 100,
+   "3": 100,
+   "4": 100,
+   "5": 100,
+   "6": 100,
+   "7": 100,
+   "8": 100,
+   "9": 100
   }
  },
- "push_every": 250
+ "push_every": 250,
+ "machines_below_2000": 5
 }
