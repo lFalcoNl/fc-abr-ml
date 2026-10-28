@@ -31,6 +31,12 @@ older background on the project.
   `Claude-Session: https://claude.ai/code/session_01DahPgEQnBftzWe3ZVzQ8uT`.
   A new session may be given its own attribution lines; use those.
 
+> **Repository moved (2026-10-28, owner's request):** the project now lives in the private repository
+> `https://github.com/lFalcoNl/fc-abr-ml`. Its `main` is this branch with its full history; the other branches were
+> copied under their own names (the old repository's `main` as `legacy-main`). The tag `prereg4-sealed-test-pass`
+> (the session proxy refuses tag pushes) is still only in the old repository, `ghostCODERWEB/fc-abr`, which stays as
+> it was and is kept in sync while sessions that started from it are still running.
+
 ## 2. Where things stand
 
 | step | result | where |
