@@ -156,3 +156,13 @@ def test_log_reader_skips_a_line_cut_by_a_kill(tmp_path: Path) -> None:
     p = tmp_path / "logs.gz"
     p.write_bytes(_member([{"i": 9}], True) + cut + _member([{"i": 2}], True))
     assert [e["i"] for e in gate_rp9.log_lines(p)] == [9, 0, 2]
+
+
+def test_amendment_4_adds_machines_only_from_window_2000() -> None:
+    before = set(range(1024))
+    for i in range(1024, 3000):
+        owners = [m for m in range(10) if gate_rp9.assigned(i, m, 10, before, below=5)]
+        assert owners == [i % 5 if i < gate_rp9.SPLIT else i % 10]
+        if i < gate_rp9.SPLIT:                               # unchanged below 2000: Amendment 3's machine
+            assert owners == [m for m in range(5) if gate_rp9.assigned(i, m, 5, before)]
+    assert not any(gate_rp9.assigned(i, m, 10, before, below=5) for i in range(2000) for m in range(5, 10))
