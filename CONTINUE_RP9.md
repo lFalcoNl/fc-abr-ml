@@ -59,8 +59,7 @@ older background on the project.
 
 ## 3. Running RP9: check, resume, do not touch
 
-> **Status 2026-10-27 21:35 UTC (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 RUNS ON FIVE MACHINES (Amendment 3,
-> `pipeline/AMENDMENT_RP9_3.md`).**
+> **Status 2026-10-27 21:35 UTC (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 RUNS ON TEN MACHINES (Amendments 3 and 4).**
 >
 > **Earlier amendments:**
 > - Amendment 1: media rebuilt; archive in `realplayer/media_rp9_archive/`.
@@ -76,6 +75,15 @@ older background on the project.
 > | 2 | `session_01DiwyE5e8QR3fPB1DqncX7f` | 21:12 UTC |
 > | 3 | `session_01DiwyE5nvVBBCxSCD1tfmPS` | 21:26 UTC |
 > | 4 | `session_01DiwyE1jnrMbnV9BZ6zFxQZ` | 21:30 UTC |
+> | 5 | `session_01DiwyE4kBWNAzfShYAL4RvZ` (Amendment 4: windows from 2000 only) | 2026-10-28 ~03:15 UTC |
+> | 6 | `session_01DiwyE3wvexoetJ3qXU7MRh` | ~03:15 UTC |
+> | 7 | `session_01DiwyE5miJnXYgZbS7ADKNn` | ~03:15 UTC |
+> | 8 | `session_01DiwyE3pr1wupnk6d9MgsGn` | ~03:15 UTC |
+> | 9 | `session_01DiwyE5MKry3GC6MQFZZQXq` | ~03:15 UTC |
+>
+> **Amendment 4** (`pipeline/AMENDMENT_RP9_4.md`, 2026-10-28): windows below 2000 stay on machine `i mod 5`; windows
+> from 2000 on go to machine `i mod 10`. `RP9.lock` is `584072c07478`. Machines 0-4 restart onto this code after
+> their next push.
 >
 > **Every machine runs:**
 > - Chromium 141.0.7390.37 (`chromium-1194`, archived in `realplayer/chromium_1194_archive/`; the newer cloud image
