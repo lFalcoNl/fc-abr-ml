@@ -56,7 +56,11 @@ def main() -> None:
     (HERE / "runs").mkdir(exist_ok=True)
     (HERE / "runs" / f"{a.tag}.indices.json").write_text(json.dumps(idx))
     t0 = time.time()
-    rows = play(wins, slots, a.lanes, HERE / "runs" / f"{a.tag}.jsonl", order_seed=11)
+    try:
+        rows = play(wins, slots, a.lanes, HERE / "runs" / f"{a.tag}.jsonl", order_seed=11)
+    except RuntimeError as e:                    # a lane died: exit at once (joining the other lanes would hang)
+        print(f"lane failure: {e}", flush=True)
+        os._exit(3)
     print(f"{len(rows)} windows, {time.time() - t0:.0f} s this run", flush=True)
 
 
