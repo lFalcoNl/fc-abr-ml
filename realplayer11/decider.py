@@ -55,11 +55,13 @@ LOG_LOCK = threading.Lock()
 
 
 def _logger() -> Any:
+    """The log file's path, or None. The file is reopened for every line, so a file replaced on disk (by git, for
+    example) never swallows later lines."""
     out = os.environ.get("RP11_CHECKLOG")
     if not out:
         return None
     Path(out).mkdir(parents=True, exist_ok=True)
-    return open(Path(out) / f"checks_{os.getpid()}.jsonl", "a")
+    return Path(out) / f"checks_{os.getpid()}.jsonl"
 
 
 LOG = None
@@ -88,9 +90,8 @@ def handle(conn: socket.socket) -> None:
                 rec = {"sid": first.get("sid"), "policy": first["policy"], "t": time.time(), **body, **reply}
                 if body["path"] == "/progress":
                     rec["prob"] = probs[-1] if len(probs) > n0 else None
-                with LOG_LOCK:
-                    LOG.write(json.dumps(rec) + "\n")
-                    LOG.flush()
+                with LOG_LOCK, open(LOG, "a") as fh:
+                    fh.write(json.dumps(rec) + "\n")
             f.write(json.dumps(reply) + "\n")
             f.flush()
 
