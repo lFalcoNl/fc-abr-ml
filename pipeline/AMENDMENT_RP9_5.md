@@ -25,10 +25,12 @@ That is 160 windows. None of them had been played when the rule was fixed: every
 segments that end at multiples of 250. When the rule was fixed, these three machines were in segments below its cut
 (machine 6 in [2500, 2750), machine 7 in [2250, 2500), machine 9 in [2250, 2500)).
 
-**Where they go:** in index order, in turn, to machines 0, 1, 2, 3, 4, 5, 6, 8, 9, 0.
-- Machine 0 gets two shares (32), because it was idle first.
-- Machines 1-6, 8 and 9 get 16 each.
-- Machine 7 gets none, because it still has its own windows up to 2750.
+**Where they go:** in index order, in turn, to machines 0, 1, 2, 3, 4, 5, 6, 6, 0, 0 (revised before use; see
+"Revision" below).
+- Machine 0 gets 48 windows, because it was idle first.
+- Machine 6 gets 32.
+- Machines 1-5 get 16 each.
+- Machines 7, 8 and 9 get none.
 
 **Every other window keeps its machine.** No window that any machine had pushed changes owner. This was checked on
 the window indices of every pushed shard.
@@ -42,11 +44,15 @@ looks 1 and 2 are scored and unchanged.
 - **`owner()`** gives a moved window to the machine in that map. `shard`, `look`, the merge, the shard files and the
   takeover restore pass the map on.
 - **A plan without `moves`** behaves exactly as under Amendment 4.
-- **Test** (`test_gate_rp9_shards.py`):
+- **`moved_away()`** marks a row of a moved window pushed by the machine that owned it before the move. The merge
+  and the takeover restore set such a row aside: it is never merged, restored or scored, and its window is scored
+  from its new machine's row. Every other row that is not its machine's is still refused.
+- **Tests** (`test_gate_rp9_shards.py`):
   - every window from the switch-over on has exactly one machine;
   - only machine 6, 7 and 9's windows at or above their cuts move;
-  - the shares are 32 for machine 0 and 16 for each of the other receivers.
-- **Gate and shard tests:** 17 of 17 pass.
+  - the shares are 48 for machine 0, 32 for machine 6 and 16 for each of machines 1-5;
+  - a moved window's old-machine row is set aside, the new machine's row is merged, and a row that was never the
+    machine's is still refused.
 
 ## Switching the machines (`pipeline/rp9_switch.sh K`, operational)
 
@@ -77,3 +83,31 @@ Look 3 at about 13:30-14:00 UTC (15:30-16:00 UTC+2) instead of about 16:30 UTC (
 ## Added reporting (descriptive, not registered)
 
 The per-machine checks of Amendments 3 and 4 use the machine that actually played each window.
+
+## Revision (2026-10-28 ~11:00 UTC, before any moved window had been played by its new machine)
+
+**What happened.** Machines 7, 8 and 9 did not switch. Their sessions' instructions allow only setup, keeper and
+health checks, and they would not run the switch script on a message from this session. Machines 0-6 switched or
+are waiting for their next push.
+
+**What would have gone wrong:**
+- The windows the first rule gave to machines 8 and 9 (16 each) would never have been played.
+- Machine 7's and 9's old code will play their moved windows anyway, and push them. The merge would then have
+  refused those rows, and look 3 would have stopped.
+
+**The revision, fixed before any of these windows had been played by a new machine:**
+- **Receivers.** The receiver list becomes 0, 1, 2, 3, 4, 5, 6, 6, 0, 0. Only the 32 windows at the two places in
+  the list that named machines 8 and 9 change owner: 16 go to machine 6 and 16 to machine 0. Every other moved window
+  keeps the machine the first rule gave it.
+- **Old-machine rows.** A row of a moved window pushed by its old machine is set aside (`moved_away()`, above). It is
+  played twice, and only the new machine's row is scored; this choice was fixed before either row existed.
+  The report gives the number of rows set aside. No set-aside row is inspected.
+- **Restarts.** Machine 0 restarts once more at its next push, to pick up its 16 added windows. Machine 6 switches
+  after this revision is pushed, so it picks the revision up directly.
+- **Machines 7, 8 and 9** keep running Amendment 4's code to its end. If one of them restarts later, for example
+  after a container restart, it runs the branch's code: it then owns none of the moved windows and plays only its
+  own windows that were not moved.
+
+**Checks.**
+- No pushed window changes owner, checked on the window indices of every shard.
+- RP9.lock rewritten; the gate and shard tests pass (see the ledger).

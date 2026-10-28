@@ -245,6 +245,14 @@ def moved_windows(p: dict[str, Any], before: set[int]) -> dict[int, int] | None:
     return {i: m["to"][j % len(m["to"])] for j, i in enumerate(pool)}
 
 
+def moved_away(i: int, machine: int, machines: int, before: set[int], below: int | None,
+               moved: dict[int, int] | None) -> bool:
+    """Amendment 5: window i was ``machine``'s until the plan moved it to another machine. Such a row (played by the
+    machine's old code before it switched, or by a machine that never switched) is set aside, never merged or
+    restored: the window is scored from its new machine's row."""
+    return bool(moved) and i in moved and moved[i] != machine and assigned(i, machine, machines, before, below)
+
+
 def check_switchover(p: dict[str, Any]) -> set[int]:
     """The windows played before the switch-over. A machine without rows starts from the switch-over file; then
     refuses unless both that file and the start of this machine's rows are exactly the plan's bytes."""
@@ -330,7 +338,8 @@ def restore_own(machine: int, machines: int, before: set[int], below: int | None
     of shards/m{machine}.* that its rows file lacks are appended to it. Returns how many."""
     rows_p = OUT / "rows.jsonl"
     have = {r["i"] for r in read_rows(rows_p)}
-    back = [r for r in read_rows(SHARD_DIR / f"m{machine}.jsonl") if r["i"] not in have]
+    back = [r for r in read_rows(SHARD_DIR / f"m{machine}.jsonl")
+            if r["i"] not in have and not moved_away(r["i"], machine, machines, before, below, moved)]
     for r in back:
         if not assigned(r["i"], machine, machines, before, below, moved):
             raise SystemExit(f"m{machine}.jsonl holds window {r['i']}, which is not machine {machine}'s: refusing")
@@ -378,10 +387,16 @@ def merged_rows(machines: int, before: set[int], below: int | None = None,
     rows = {r["i"]: r for r in read_rows(OUT / "rows.jsonl")}
     for f in sorted(SHARD_DIR.glob("m*.jsonl")):
         machine = int(f.name[1:].split(".")[0])
+        aside = 0
         for r in read_rows(f):
+            if moved_away(r["i"], machine, machines, before, below, moved):
+                aside += 1
+                continue
             if not assigned(r["i"], machine, machines, before, below, moved):
                 raise SystemExit(f"{f.name} holds window {r['i']}, which is not machine {machine}'s: refusing")
             rows.setdefault(r["i"], r)
+        if aside:
+            print(f"{f.name}: {aside} rows of windows moved away from machine {machine} set aside (Amendment 5)")
     return rows
 
 

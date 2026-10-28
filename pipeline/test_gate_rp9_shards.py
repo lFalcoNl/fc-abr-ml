@@ -177,9 +177,9 @@ def test_amendment_5_moves_only_the_listed_windows_in_turn() -> None:
     before = set(range(1024))
     start = {6: 2750, 7: 2750, 9: 2500}
     p = {"machines": 10, "machines_below_2000": 5,
-         "moves": {"from": {str(k): s for k, s in start.items()}, "to": [0, 1, 2, 3, 4, 5, 6, 8, 9, 0]}}
+         "moves": {"from": {str(k): s for k, s in start.items()}, "to": [0, 1, 2, 3, 4, 5, 6, 6, 0, 0]}}
     mv = gate_rp9.moved_windows(p, before)
-    assert Counter(mv.values()) == {0: 32, **{m: 16 for m in (1, 2, 3, 4, 5, 6, 8, 9)}}     # 160 windows
+    assert Counter(mv.values()) == {0: 48, 6: 32, **{m: 16 for m in (1, 2, 3, 4, 5)}}     # 160 windows
     for i in range(1024, 3000):
         owners = [m for m in range(10) if gate_rp9.assigned(i, m, 10, before, below=5, moved=mv)]
         assert len(owners) == 1                              # every window exactly one machine
@@ -189,3 +189,25 @@ def test_amendment_5_moves_only_the_listed_windows_in_turn() -> None:
         else:
             assert owners == [old]                           # every other window keeps its machine
     assert gate_rp9.moved_windows({"machines": 10, "machines_below_2000": 5}, before) is None
+
+
+def test_amendment_5_sets_aside_a_moved_window_its_old_machine_pushed(out: Path) -> None:
+    before = set(range(3))
+    (out / "rows.jsonl").write_text(_lines([_row(i) for i in range(3)]))
+    (out / "shards").mkdir()
+    mv = {7: 0, 8: 1}                                        # 7 and 8 were machine 1's and 2's (i mod 3)
+    (out / "shards" / "m1.jsonl").write_text(_lines([_row(4), _row(7), _row(8)]))   # 7 played by its old code
+    (out / "shards" / "m2.jsonl").write_text(_lines([_row(5)]))
+    (out / "shards" / "m0.jsonl").write_text(_lines([_row(3), _row(6), {**_row(7), "lane": 5}]))
+    rows = gate_rp9.merged_rows(3, before, moved=mv)
+    assert sorted(rows) == list(range(9)) and rows[7]["lane"] == 5      # window 7 from its new machine
+    (out / "shards" / "m2.jsonl").write_text(_lines([_row(5), _row(7)]))   # 7 was never machine 2's: refused
+    with pytest.raises(SystemExit):
+        gate_rp9.merged_rows(3, before, moved=mv)
+    (out / "shards" / "m2.jsonl").write_text(_lines([_row(5)]))
+    (out / "rows.jsonl").write_text(_lines([_row(i) for i in range(3)]))
+    with gzip.open(out / "shards" / "m1.logs.jsonl.gz", "wt") as fh:
+        for i in (4, 7, 8):
+            fh.write(json.dumps({"i": i, "logs": {}}) + "\n")
+    assert gate_rp9.restore_own(1, 3, before, moved=mv) == 2          # 4 and 8 back; 7 (moved away) is not
+    assert [r["i"] for r in gate_rp9.read_rows(out / "rows.jsonl")] == [0, 1, 2, 4, 8]
