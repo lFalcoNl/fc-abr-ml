@@ -1,0 +1,172 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>FC-ABR real player</title>
+</head>
+<body>
+<video id="v" muted playsinline style="width:160px"></video>
+<pre id="log"></pre>
+<script>
+// Minimal Media Source Extensions player of the RP9 real-player harness (realplayer9/harness.py).
+//
+// The player does what the simulator's player does, in a browser on a real network:
+// - it asks the decision service (the exact Python controller) for every segment's rung, with its buffer level
+//   and the measurements of the last download;
+// - it waits while the buffer is too full for one more segment (buffer cap), starts playback once the buffer
+//   reaches the startup threshold, and applies the controller's abandonment rule: A1 (dash.js
+//   AbandonRequestsRule at its defaults) in the page for a comparator; for the ML, its own rule in the decision
+//   service, which the page asks at every whole second of a download with the bytes received by then (an
+//   abandoned download is refetched at the lowest rung);
+// - it measures every download (request sent -> last byte, time to first byte) and every stall (the video
+//   element's "waiting" -> "playing", with the buffer level when it began), and posts the whole log when the last
+//   segment is appended.
+const q = new URLSearchParams(location.search);
+const SID = q.get("sid"), MEDIA = q.get("media"), N = +q.get("n"), START_AT = +q.get("start_at");
+const ABANDON_MULTIPLIER = 1.8, SAFETY = 0.9, MIN_ELAPSED_S = 1.0;
+const v = document.getElementById("v");
+const now = () => performance.now() / 1000;
+const sleep = s => new Promise(r => setTimeout(r, s * 1000));
+const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"},
+                                          body: JSON.stringify(body)}).then(r => r.json());
+
+let cfg, sb, t0 = null, playing = false, startupS = null;
+const stalls = [];             // {seg, start, end} in seconds since t0
+let stallStart = null, segInFlight = 0;
+
+function bufferS() {
+  const b = v.buffered;
+  return b.length ? Math.max(0, b.end(b.length - 1) - v.currentTime) : 0;
+}
+
+function append(buf) {
+  return new Promise((ok, fail) => {
+    sb.addEventListener("updateend", ok, {once: true});
+    sb.addEventListener("error", fail, {once: true});
+    sb.appendBuffer(buf);
+  });
+}
+
+// One request: bytes, request sent -> last byte, time to first byte; null if aborted by the abandonment rule.
+// rule: "a1" (dash.js A1, decided here), "ml" (asked of the decision service each second) or null (none).
+async function request(rung, k, rule) {
+  const ctl = new AbortController();
+  const atRequest = bufferS(), sent = now();
+  let got = 0, ttfb = null, timer = null, abandon = null, finished = false;
+  if (rule === "ml") {
+    let step = MIN_ELAPSED_S;
+    const check = async () => {
+      const ans = await post("/progress", {sid: SID, sec: step, got_kbit: got * 8 / 1000, ttfb_s: ttfb,
+                                           buffer_s: atRequest});
+      if (finished) return;
+      if (ans.abandon) { abandon = {rung: 0, at: step}; ctl.abort(); return; }
+      step += 1;
+      timer = setTimeout(check, Math.max(0, (sent + step - now()) * 1000));
+    };
+    timer = setTimeout(check, MIN_ELAPSED_S * 1000);
+  }
+  if (rule === "a1") {
+    let step = MIN_ELAPSED_S;
+    const check = () => {
+      const est = got * 8 / 1000 / step;                       // kbit/s since the request was sent
+      const size = cfg.sizes_kbit[rung][k];
+      const projected = est > 1e-9 ? size / est : Infinity;
+      const left = bufferS();
+      if (playing && projected > ABANDON_MULTIPLIER * cfg.segment_duration_s && projected - step > left) {
+        let r = 0;
+        for (let c = rung - 1; c > 0; c--) if (est > 1e-9 && cfg.sizes_kbit[c][k] / (SAFETY * est) <= left) { r = c; break; }
+        abandon = {rung: r, at: step};
+        ctl.abort();
+        return;
+      }
+      step += 1;
+      timer = setTimeout(check, Math.max(0, (sent + step - now()) * 1000));
+    };
+    timer = setTimeout(check, MIN_ELAPSED_S * 1000);
+  }
+  try {
+    const res = await fetch(`${MEDIA}/r${rung}/seg${k}.m4s?sid=${SID}`, {signal: ctl.signal, cache: "no-store"});
+    ttfb = now() - sent;
+    // Every byte is downloaded and counted; only the media part (before the trailing `free` padding box, which
+    // every MP4 parser skips) is kept and appended, so the browser does not copy and parse megabytes of padding.
+    const keep = cfg.media_bytes[rung][k], buf = new Uint8Array(keep), reader = res.body.getReader();
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      if (got < keep) buf.set(value.subarray(0, keep - got), got);
+      got += value.length;
+    }
+    finished = true;
+    clearTimeout(timer);
+    return {buf, bytes: got, sent, end: now(), ttfb, abandon: null};
+  } catch (e) {
+    finished = true;
+    clearTimeout(timer);
+    if (abandon) return {buf: null, sent, end: now(), ttfb, abandon};
+    throw e;
+  }
+}
+
+async function main() {
+  cfg = await (await fetch("/manifest")).json();
+  const ms = new MediaSource();
+  v.src = URL.createObjectURL(ms);
+  await new Promise(r => ms.addEventListener("sourceopen", r, {once: true}));
+  sb = ms.addSourceBuffer(`video/mp4; codecs="${cfg.codec}"`);
+  const inits = [];
+  for (let r = 0; r < cfg.n_rungs; r++)                      // before the session clock starts (link unshaped)
+    inits.push(new Uint8Array(await (await fetch(`${MEDIA}/r${r}/init.mp4`, {cache: "no-store"})).arrayBuffer()));
+  v.addEventListener("waiting", () => {
+    if (startupS !== null && stallStart === null) stallStart = {t: now(), seg: segInFlight, buffer_s: bufferS()};
+  });
+  v.addEventListener("playing", () => {
+    if (startupS === null) startupS = now() - t0;
+    if (stallStart !== null) {
+      stalls.push({seg: stallStart.seg, start: stallStart.t - t0, end: now() - t0, buffer_s: stallStart.buffer_s});
+      stallStart = null;
+    }
+  });
+
+  const log = [];
+  let last = null, initRung = -1;
+  for (let k = 0; k < N; k++) {
+    segInFlight = k;
+    const buffer = bufferS(), dStart = now();                  // decide first, then wait, as the simulator does
+    const d = await post("/decide", {sid: SID, k, buffer_s: buffer, playing, last});
+    const decideS = now() - dStart;
+    if (playing) {                                             // a full buffer: idle until one more segment fits
+      for (let w = bufferS() + cfg.segment_duration_s - cfg.buffer_cap_s; w > 0.001;
+           w = bufferS() + cfg.segment_duration_s - cfg.buffer_cap_s) await sleep(w);
+    }
+    if (t0 === null) {                                         // the first media request starts trace second 0
+      const wait = START_AT / 1000 - Date.now() / 1000;
+      if (wait < 0) throw new Error(`late start: ${(-wait).toFixed(2)} s after the trace began`);
+      await sleep(wait);
+      t0 = now();
+    }
+    let r = d.rung, abandoned = null,
+        x = await request(r, k, d.rule === "ml" ? (d.check ? "ml" : null) : (r > 0 ? "a1" : null));
+    const first = x.sent;
+    if (x.abandon) {
+      abandoned = {from: r, at_s: x.abandon.at};
+      r = x.abandon.rung;
+      x = await request(r, k, null);
+    }
+    if (r !== initRung) { await append(inits[r]); initRung = r; }
+    await append(x.buf);
+    last = {rung: r, bytes: x.bytes, fetch_s: x.end - first, final_s: x.end - x.sent, ttfb_s: x.ttfb,
+            abandoned: abandoned !== null};
+    log.push({k, decided: d.rung, ...last, abandoned_info: abandoned, buffer_before_s: buffer, decide_s: decideS,
+              request_t: first - t0, end_t: x.end - t0});
+    if (!playing && bufferS() >= cfg.startup_buffer_s) { playing = true; v.play(); }
+  }
+  const tEnd = now() - t0;
+  if (stallStart !== null) stalls.push({seg: stallStart.seg, start: stallStart.t - t0, end: tEnd, buffer_s: stallStart.buffer_s, open: true});
+  await post("/done", {sid: SID, log, stalls, startup_s: startupS, t_end: tEnd, played_s: v.currentTime,
+                       dropped: v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().droppedVideoFrames : -1});
+  document.title = "done";
+}
+main().catch(e => post("/done", {sid: SID, error: String(e && e.stack || e)}).finally(() => { document.title = "done"; }));
+</script>
+</body>
+</html>
