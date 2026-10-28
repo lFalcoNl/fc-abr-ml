@@ -212,10 +212,22 @@ def plan() -> dict[str, Any]:
 SPLIT = 2000                    # Amendment 4: windows from here on are shared by more machines
 
 
+def owner(i: int, machines: int, below: int | None = None) -> int:
+    """The machine of window i: i mod machines (Amendment 3). With ``below`` (Amendment 4: machines 0..below-1 since
+    Amendment 3, the rest new), windows below SPLIT stay on i mod below, and from SPLIT on q = i mod 5*below gives
+    the first ``below`` values of q to the old machines and the other 4/5 to the new ones (the new machines have the
+    time: the old ones first finish look 2)."""
+    if not below:
+        return i % machines
+    if i < SPLIT:
+        return i % below
+    q = i % (5 * below)
+    return q if q < below else below + q % (machines - below)
+
+
 def assigned(i: int, machine: int, machines: int, before: set[int], below: int | None = None) -> bool:
-    """Window i is played by ``machine`` when it was not played before the switch-over and i mod machines = machine;
-    with ``below`` (Amendment 4), windows below SPLIT go by i mod below instead."""
-    return i not in before and i % (below if below and i < SPLIT else machines) == machine
+    """Window i is played by ``machine`` when it was not played before the switch-over and owner(i) = machine."""
+    return i not in before and owner(i, machines, below) == machine
 
 
 def check_switchover(p: dict[str, Any]) -> set[int]:
