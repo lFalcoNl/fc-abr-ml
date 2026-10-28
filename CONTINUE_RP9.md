@@ -63,7 +63,8 @@ older background on the project.
 >
 > **Update 2026-10-28 ~11:00 UTC: look 2 = CONTINUE, 46 of 48. Amendment 5** (`pipeline/AMENDMENT_RP9_5.md`;
 > RP9.lock `d013d0c15c80`) moves machine 6's and 7's windows from 2750 and machine 9's from 2500 (160) to machines
-> 0,1,2,3,4,5,6,8,9,0 in turn (plan key `moves`). Each machine switches with
+> 0,1,2,3,4,5,6,6,0,0 in turn (plan key `moves`; revised: machines 7, 8, 9 declined to switch and run Amendment 4's code
+> to its end; their pushed rows of moved windows are set aside by the merge). Each machine switches with
 > `setsid nohup sh pipeline/rp9_switch.sh K > /dev/null 2>&1 < /dev/null &` (waits for its next push, then restarts its
 > keeper on the new code). After any container restart, a machine just starts its keeper again: the code on the branch
 > already has the moves.
