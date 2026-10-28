@@ -80,6 +80,33 @@ shard file takes only the machine's own windows), and so is never scored. Every 
 
 Look 3 at about 13:30-14:00 UTC (15:30-16:00 UTC+2) instead of about 16:30 UTC (18:30 UTC+2).
 
+## What was known when this was decided (disclosure)
+
+**Already known:**
+- Look 2's result: CONTINUE, 46 of 48.
+- Its descriptive per-machine table (`look2_descriptive.json`). There, the ML-minus-TTP-MPC QoE on windows below
+  2000 was:
+
+  | Machine | ML minus TTP-MPC QoE |
+  |---|---|
+  | 0 | -0.014 |
+  | 1 | -0.037 |
+  | 2 | +0.029 |
+  | 3 | -0.001 |
+  | 4 | -0.037 |
+
+  Machines 5-9 had no scored windows.
+
+**How the receivers were chosen:** only by when each machine would run out of work. Machine 0 gets the most because
+it was idle first, not because of its numbers. Machines 1 and 4, which have the least favourable numbers for the ML,
+get the same share as machines 2 and 3.
+
+**Why this cannot favour the ML:** every test is a paired comparison inside a window. Each window plays all seven
+policies back to back on one machine, so the machine does not change which policy a window favours.
+
+**What the report adds:** look 3's tests are also given with the moved windows left out (descriptive only), so that
+any effect of the move can be seen.
+
 ## Added reporting (descriptive, not registered)
 
 The per-machine checks of Amendments 3 and 4 use the machine that actually played each window.
