@@ -160,9 +160,13 @@ def test_log_reader_skips_a_line_cut_by_a_kill(tmp_path: Path) -> None:
 
 def test_amendment_4_adds_machines_only_from_window_2000() -> None:
     before = set(range(1024))
+    share = {m: 0 for m in range(10)}
     for i in range(1024, 3000):
         owners = [m for m in range(10) if gate_rp9.assigned(i, m, 10, before, below=5)]
-        assert owners == [i % 5 if i < gate_rp9.SPLIT else i % 10]
+        assert len(owners) == 1                              # every window exactly one machine
         if i < gate_rp9.SPLIT:                               # unchanged below 2000: Amendment 3's machine
             assert owners == [m for m in range(5) if gate_rp9.assigned(i, m, 5, before)]
+        else:
+            share[owners[0]] += 1
     assert not any(gate_rp9.assigned(i, m, 10, before, below=5) for i in range(2000) for m in range(5, 10))
+    assert share == {**{m: 40 for m in range(5)}, **{m: 160 for m in range(5, 10)}}     # 20% old, 80% new machines

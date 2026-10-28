@@ -11,8 +11,14 @@ The project owner asked on 2026-10-28 to run on 10 machines instead of 5, to sho
 The rule was changed so that no running machine has to stop or re-split work it has already started:
 - **Below window 2000** (look 2's windows): unchanged. Window `i` is played by machine `i mod 5`, as in Amendment 3.
   At the time of this change machines 0-4 had played 436 of their 976 windows there.
-- **From window 2000 on** (look 3's windows): window `i` is played by machine `i mod 10`. That is 100 windows for each
-  of machines 0-9.
+- **From window 2000 on** (look 3's windows): with `q = i mod 25`, window `i` is played by machine `q` if `q < 5`,
+  otherwise by machine `5 + q mod 5`. Machines 0-4 get 40 windows each (20%) and the new machines 5-9 get 160 each
+  (80%).
+
+  The new machines have the time to take the larger share: machines 0-4 must first finish look 2. An even split
+  (`i mod 10`, 100 each) was pushed first, but it was revised to this one before any machine ran it and before any
+  window at or above 2000 had been played. The 20/80 split ends look 3 about 4 hours sooner (about 15:00-16:00 UTC+2
+  instead of 19:00-20:00).
 
 **Timing.** The new machines 5-9 start at once on look 3's windows. Machines 0-4 join those windows when their look-2
 share is done.
@@ -23,15 +29,17 @@ are pushed.
 **If look 2 is final** (PASS or FUTILITY), the windows from 2000 on that were already played are never scored. No one
 inspects them before a look, as the protocol requires for every row.
 
-## The code (`pipeline/gate_rp9.py`; RP9.lock rewritten to `584072c07478…`)
+## The code (`pipeline/gate_rp9.py`; RP9.lock rewritten to `416e0c9acc11…`)
 
-- **`assigned()`** takes the plan's `machines_below_2000` (5) and `machines` (10) and applies the rule above.
+- **`owner()` and `assigned()`** take the plan's `machines_below_2000` (5) and `machines` (10) and apply the rule
+  above.
 - **The callers** (`shard`, `look`, the merge, the shard files and the takeover restore) pass the plan's values on.
 - **Without `machines_below_2000`,** every function behaves exactly as under Amendment 3.
 - **Test:** `test_gate_rp9_shards.py` checks that:
   - every remaining window has exactly one machine;
   - below 2000 it is the same machine as under Amendment 3;
-  - machines 5-9 own no window below 2000.
+  - machines 5-9 own no window below 2000;
+  - the shares from 2000 on are 40 per old machine and 160 per new machine.
 
   The gate and shard tests pass: 16 of 16.
 
