@@ -77,9 +77,9 @@ older background on the project.
 > | 4 | `session_01DiwyE1jnrMbnV9BZ6zFxQZ` | 21:30 UTC |
 > | 5 | `session_01DiwyE4kBWNAzfShYAL4RvZ` (Amendment 4: windows from 2000 only) | 2026-10-28 ~03:15 UTC |
 > | 6 | `session_01DiwyE3wvexoetJ3qXU7MRh` | ~03:15 UTC |
-> | 7 | `session_01DiwyE5miJnXYgZbS7ADKNn` | ~03:15 UTC |
+> | 7 | `session_01DiwyE4mMT2LJQMKUWFSuVM` (replacement; the first session for 7 stood down, stuck in a broken rebase) | ~06:45 UTC |
 > | 8 | `session_01DiwyE3pr1wupnk6d9MgsGn` | ~03:15 UTC |
-> | 9 | `session_01DiwyE5MKry3GC6MQFZZQXq` | ~03:15 UTC |
+> | 9 | `session_01DiwyE67zCKzqTTZnZgDWgg` (replacement; the first session for 9 stood down, stuck in a broken rebase) | ~06:45 UTC |
 >
 > **Amendment 4** (`pipeline/AMENDMENT_RP9_4.md`, 2026-10-28): windows below 2000 stay on machine `i mod 5`; windows
 > from 2000 on go to machine `i mod 10`. `RP9.lock` is `584072c07478`. Machines 0-4 restart onto this code after
