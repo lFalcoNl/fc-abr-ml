@@ -54,17 +54,20 @@ def build(spec: dict[str, Any]) -> Any:
         return r10.build(spec)
     from abr.eval.abandon11 import fetch_learned11
     from abr.policy.stallnet import StallNet
-    thr_scale, margin, fill, guard, min_k = rule[1]
+    thr_scale, margin, fill, guard, min_k, steady_min_k, persist = rule[1]
     pol = r10.build({**spec, "abandon": ("learned10", (float(spec["abandon_threshold"]), margin, fill))})
     pol.fetch_rule = fetch_learned11(pol, StallNet(str(PIPE.parent / spec["abandon_net"])),
-                                     float(spec["abandon_threshold"]) * thr_scale, margin, fill, guard, min_k)
+                                     float(spec["abandon_threshold"]) * thr_scale, margin, fill, guard, min_k,
+                                     steady_min_k, int(persist))
     return pol
 
 
-def ml_specs(guard: float, min_k: float, thr_scale: float, fill: float = 0.5) -> dict[str, Any]:
+def ml_specs(guard: float, min_k: float, thr_scale: float, fill: float = 0.5, steady_min_k: float = 1.0,
+             persist: int = 1) -> dict[str, Any]:
     """r10b's five seeds (the rule as RP9 ran it) with the rule replaced by learned11."""
     specs = r10.ml_specs(json.loads(CAND.read_text()), "learned10:0.2,0,0.5", "c")
-    return {k: {**v, "abandon": ("learned11", (thr_scale, 0.0, fill, guard, min_k))} for k, v in specs.items()}
+    return {k: {**v, "abandon": ("learned11", (thr_scale, 0.0, fill, guard, min_k, steady_min_k, persist))}
+            for k, v in specs.items()}
 
 
 def _init(split: str, positions: list[int], specs: dict[str, Any], fill: float) -> None:
@@ -108,7 +111,8 @@ def play(split: str, specs: dict[str, Any], path: Path, fill: float) -> list[dic
 
 
 def full(a: Any) -> None:
-    cand = play(a.split, ml_specs(a.guard, a.min_k, a.thr_scale, a.fill), RUNS / a.name / f"{a.split}.jsonl", a.fill)
+    cand = play(a.split, ml_specs(a.guard, a.min_k, a.thr_scale, a.fill, a.steady_min_k, a.persist),
+                RUNS / a.name / f"{a.split}.jsonl", a.fill)
     base = r10.comps_rows(a.split, a.fill)
     rows = [{"name": b["name"], "m": {**b["m"], **c["m"]}} for b, c in zip(base, cand, strict=True)]
     for k in range(ml8.N_SEEDS):
@@ -123,7 +127,9 @@ def full(a: Any) -> None:
           flush=True)
     (RUNS / a.name / f"full_{a.split}.json").write_text(json.dumps({**t, "passed": passed, "of": of,
                                                                     "guard": a.guard, "min_k": a.min_k,
-                                                                    "thr_scale": a.thr_scale}, indent=1))
+                                                                    "thr_scale": a.thr_scale,
+                                                                    "steady_min_k": a.steady_min_k,
+                                                                    "persist": a.persist}, indent=1))
 
 
 def main() -> None:
@@ -135,6 +141,8 @@ def main() -> None:
     ap.add_argument("--guard", type=float, default=math.inf)
     ap.add_argument("--min-k", type=float, default=1.0)
     ap.add_argument("--thr-scale", type=float, default=1.0)
+    ap.add_argument("--steady-min-k", type=float, default=1.0)
+    ap.add_argument("--persist", type=int, default=1)
     full(ap.parse_args())
 
 

@@ -6,7 +6,7 @@ On TRAIN-select windows (open data) under physics v5, with r10b's seeds (p10_spe
 trigger networks and thresholds:
 1. ``fetch_learned11`` with ``guard_s = inf`` and ``min_k = 1`` returns exactly ``fetch_learned10``'s fetch at every
    download;
-2. with a guard and a later start, ``Learned11`` fed what a real player measures abandons at the same second as
+2. with a guard, later starts and persistence, ``Learned11`` fed what a real player measures abandons at the same second as
    ``fetch_learned11``, or not at all.
 """
 from __future__ import annotations
@@ -64,8 +64,9 @@ def test_without_the_guard_it_is_r10s_rule(seed: int) -> None:
     assert n > 500, n
 
 
-@pytest.mark.parametrize("seed,guard,min_k", [(1, 3.0, 2.0), (4, 1.0, 1.0)])
-def test_the_port_abandons_when_the_simulator_does(seed: int, guard: float, min_k: float) -> None:
+@pytest.mark.parametrize("seed,guard,min_k,steady_min_k,persist", [(1, 3.0, 2.0, 1.0, 1), (4, math.inf, 1.0, 3.0, 2)])
+def test_the_port_abandons_when_the_simulator_does(seed: int, guard: float, min_k: float, steady_min_k: float,
+                                                   persist: int) -> None:
     import r10
     from p4 import sim_config
 
@@ -80,8 +81,8 @@ def test_the_port_abandons_when_the_simulator_does(seed: int, guard: float, min_
     n = 0
     for w in wins:
         pol = r10.build(spec)
-        inner = fetch_learned11(pol, net(), thr, 0.0, 0.5, guard, min_k)
-        port = Learned11(pol, net(), thr, 0.0, 0.5, guard, min_k)
+        inner = fetch_learned11(pol, net(), thr, 0.0, 0.5, guard, min_k, steady_min_k, persist)
+        port = Learned11(pol, net(), thr, 0.0, 0.5, guard, min_k, steady_min_k, persist)
 
         def rule(trace, t0, rung, sizes, rtt_s, seg_s, buffer_s, playing, wrap,  # type: ignore[no-untyped-def]
                  inner=inner, port=port):
