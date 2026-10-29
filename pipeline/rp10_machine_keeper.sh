@@ -3,7 +3,8 @@
 # - starts `gate_rp10.py shard --machine K` if it is not running (IP forwarding on, stale decider sockets removed);
 # - restarts it when it stopped without finishing, or when no window has been added for 45 minutes; every RP10 process
 #   is stopped first (rp10_kill.py), windows in flight replay. While the week is still being built (no
-#   datasets/puffer/windows6_rp10.npz yet; the first build takes about an hour) the limit is 3 hours instead;
+#   datasets/puffer/windows6_rp10.npz yet; the first build takes about an hour) the limit is 3 hours instead, and
+#   the 45 minutes count from when the week appears (a window takes about 25 minutes on a lane);
 # - every 20 minutes reads the pushed TEST_LOOKS.jsonl and stops everything once any RP10 look is final;
 # - exits when the machine has played all its windows; logs every (re)start to p11_runs/rp10_ops/mK/interruptions.log.
 #
@@ -33,7 +34,7 @@ start() {
   last_rows=$(rows); last_t=$(date +%s)
 }
 final && { echo "RP10 already has a final look"; exit 0; }
-n=0; tick=0
+n=0; tick=0; built=0; [ -f "$WEEK" ] && built=1
 if running; then last_rows=$(rows); last_t=$(date +%s); else start "keeper start"; fi
 while [ $n -lt 30 ]; do
   sleep 120
@@ -55,7 +56,8 @@ while [ $n -lt 30 ]; do
     why="shard not running ($(last_exit))"
   fi
   [ -z "$why" ] && awk '/^=== start/{b=""} {b=b $0 "\n"} END{printf "%s", b}' "$LOG" | grep -q "a lane process exited\|lane process exited" && why="lane failure"
-  limit=2700; [ -f "$WEEK" ] || limit=10800
+  if [ $built = 0 ] && [ -f "$WEEK" ]; then built=1; last_t=$(date +%s); fi
+  limit=2700; [ $built = 1 ] || limit=10800
   [ -z "$why" ] && [ $(( $(date +%s) - last_t )) -gt $limit ] && why="no new window for $((limit / 60)) min"
   if [ -n "$why" ]; then n=$((n + 1)); start "restart $n: $why"; fi
 done
