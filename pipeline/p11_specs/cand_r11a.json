@@ -1,0 +1,14 @@
+{
+ "base": "pipeline/p10_specs/cand_r10b.json",
+ "abandon": "learned11",
+ "abandon11": {
+  "thr_scale": 2.0,
+  "steady_min_k": 3.0,
+  "persist": 1,
+  "min_k": 1.0,
+  "guard_s": "inf",
+  "margin_s": 0.0,
+  "fill": 0.5
+ },
+ "why": "R11: r10b with its abandonment rule's learned trigger at twice each seed's threshold and the steady-rate test from the download's third second (abr.eval.abandon11). Chosen on development data only: the observe-only real run (r11_runs/obseval_r10b_obs.json: false alarms 326 -> 173 on 275 windows, stalled downloads caught 57 of 59 as R10's rule) and the simulator on RP9's week (p11_runs/t2s3_rp9: 288 of 288, QoE 13.716 vs 13.683)."
+}

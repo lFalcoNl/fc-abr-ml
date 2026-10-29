@@ -48,7 +48,8 @@ def dev_names() -> list[str]:
     never abandons, so a download's whole real progress is seen)."""
     if not R10B.exists():
         return []
-    return [f"r10b_s{i}" for i in range(5)] + [f"r10b_obs_s{i}" for i in range(5)]
+    return [f"r10b_s{i}" for i in range(5)] + [f"r10b_obs_s{i}" for i in range(5)] + \
+        ([f"r11a_s{i}" for i in range(5)] if R11A.exists() else [])
 
 
 class Observe:
@@ -71,6 +72,7 @@ class Observe:
 
 
 R10B = ROOT / "pipeline" / "p10_specs" / "cand_r10b.json"
+R11A = ROOT / "pipeline" / "p11_specs" / "cand_r11a.json"
 
 
 @cache
@@ -88,7 +90,16 @@ def _dev_specs() -> dict[str, dict[str, Any]]:
     if not R10B.exists():
         return {}
     ml = r10.ml_specs(json.loads(R10B.read_text()), "learned10:0.2,0,0.5", "c")
-    return {**{f"r10b_s{k[-1]}": v for k, v in ml.items()}, **{f"r10b_obs_s{k[-1]}": v for k, v in ml.items()}}
+    out = {**{f"r10b_s{k[-1]}": v for k, v in ml.items()}, **{f"r10b_obs_s{k[-1]}": v for k, v in ml.items()}}
+    if R11A.exists():
+        import math
+
+        import r11
+        o = json.loads(R11A.read_text())["abandon11"]
+        ml11 = r11.ml_specs(math.inf if o["guard_s"] == "inf" else float(o["guard_s"]), o["min_k"], o["thr_scale"],
+                            o["fill"], o["steady_min_k"], o["persist"])
+        out.update({f"r11a_s{k[-1]}": v for k, v in ml11.items()})
+    return out
 
 
 def _spec(name: str) -> dict[str, Any]:
@@ -101,8 +112,8 @@ def _spec(name: str) -> dict[str, Any]:
 
 def make_policy(name: str) -> Any:
     """A fresh controller with its fetch rule attached (``fetch_rule``: None for A1, the ML's own rule)."""
-    import r10
-    return r10.build(_spec(name))
+    import r11
+    return r11.build(_spec(name))                 # r10.build, plus R11's learned11 rule
 
 
 def make_abandon(name: str, policy: Any) -> Any:
@@ -114,6 +125,11 @@ def make_abandon(name: str, policy: Any) -> Any:
     from abr.eval.abandon_rt import Learned, Learned10
     from abr.policy.stallnet import StallNet
     rule, args = spec["abandon"]
+    if rule == "learned11":                       # R11: (thr_scale, margin, fill, guard, min_k, steady_min_k, persist)
+        from abr.eval.abandon11 import Learned11
+        ts, margin, fill, guard, min_k, smk, persist = args
+        return Learned11(policy, StallNet(str(ROOT / spec["abandon_net"])), float(spec["abandon_threshold"]) * ts,
+                         margin, fill, guard, min_k, smk, int(persist))
     if rule not in ("learned", "learned10"):
         raise ValueError(f"{name}: only the learned rules run in the real player")
     threshold = float(spec.get("abandon_threshold", args[0]))
