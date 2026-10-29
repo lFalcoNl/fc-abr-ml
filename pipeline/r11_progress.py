@@ -10,7 +10,6 @@ by order within each session: the checks between a session's j-th and (j+1)-th d
 """
 from __future__ import annotations
 
-import gzip
 import json
 import sys
 from collections import defaultdict
@@ -22,6 +21,28 @@ PIPE = Path(__file__).resolve().parent
 REPO = PIPE.parent
 sys.path.insert(0, str(PIPE))
 sys.path.insert(0, str(REPO / "abr_v2" / "src"))
+
+
+def decides_by_session(tag: str) -> dict[str, list[dict]]:
+    """{sid: [its /decide records in order]} from the attempt that completed the session."""
+    out: dict[str, list[dict]] = defaultdict(list)
+    for r in _records(tag):
+        if r["path"] == "/decide":
+            out[r["sid"]].append(r)
+    return out
+
+
+def _records(tag: str) -> list[dict]:
+    by_attempt: dict[str, list[dict]] = {}
+    for d in sorted((REPO / "realplayer11" / "runs" / f"{tag}_checks").iterdir(), key=lambda d: int(d.name[1:])):
+        for f in sorted(d.glob("*.jsonl")):
+            for r in (json.loads(x) for x in f.read_text().splitlines() if x.strip()):
+                by_attempt.setdefault(d.name, []).append(r)
+    last: dict[str, str] = {}                    # a session's checks come from the last attempt that played it
+    for att, rs in by_attempt.items():
+        for r in rs:
+            last[r["sid"]] = att
+    return sorted((r for att, rs in by_attempt.items() for r in rs if last[r["sid"]] == att), key=lambda r: r["t"])
 
 
 def checks_by_download(tag: str) -> dict[tuple[str, int], list[dict]]:
@@ -56,12 +77,8 @@ def main() -> None:
     idx = json.loads((run / f"{tag}.indices.json").read_text())
     puffer6.FIRST_DAY["rp9"], puffer6.KEEP6["rp9"] = g.first_day(), g.WINDOWS      # burned since R11-start
     puffer6.SEALED_OK = True
-    logs = {}
-    with gzip.open(run / f"{tag}.jsonl.logs.jsonl.gz", "rt") as fh:
-        for x in fh:
-            if x.strip():
-                e = json.loads(x)
-                logs[e["i"]] = e["logs"]["ml"]["log"]
+    import gate_rp9
+    logs = {e["i"]: e["logs"]["ml"]["log"] for e in gate_rp9.log_lines(run / f"{tag}.jsonl.logs.jsonl.gz")}   # killed runs leave unfinished gzip members
     wins = dict(zip(sorted(logs), puffer6.load("rp9", [idx[j] for j in sorted(logs)])))
     sizes = json.loads((REPO / "realplayer" / "media" / "manifest.json").read_text())["sizes_bytes"]
     chk = checks_by_download(tag)

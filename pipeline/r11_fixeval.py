@@ -17,7 +17,6 @@ false alarms they remove and the needed abandonments they keep; a real-player ru
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import math
 import sys
@@ -46,6 +45,7 @@ def _init(tag: str) -> None:
     import r11_progress
     run = REPO / "realplayer11" / "runs"
     _S.update(idx=json.loads((run / f"{tag}.indices.json").read_text()), checks=r11_progress.checks_by_download(tag),
+              decides=r11_progress.decides_by_session(tag),
               sizes=json.loads((REPO / "realplayer" / "media" / "manifest.json").read_text())["sizes_bytes"],
               puffer6=puffer6)
 
@@ -68,9 +68,8 @@ def one(item: tuple[int, list[dict[str, Any]]]) -> dict[str, Any]:
             p = log[j - 1]
             ms.record(Download(int(p["rung"]), p["bytes"] * 8 / 1000.0, float(p["fetch_s"]), float(p["final_s"]),
                                float(p["ttfb_s"]) * 1000.0, bool(p["abandoned"])))
-            idle = max(0.0, x["request_t"] - p["end_t"] - x.get("decide_s", 0.0))
-            buf = x["buffer_before_s"] + idle
-            rung = ms.decide(buf, buf > 0.0)
+            d = _S["decides"][f"w{pos}-ml"][j]                    # the buffer and state the run decided with
+            rung = ms.decide(float(d["buffer_s"]), bool(d["playing"]))
         logged = x["abandoned_info"]["from"] if x["abandoned"] else x["rung"]
         out["rung_mismatch"] += int(rung != logged)
         cs = _S["checks"].get((f"w{pos}-ml", j), [])
@@ -119,12 +118,8 @@ def main() -> None:
     ap.add_argument("--jobs", type=int, default=4)
     a = ap.parse_args()
     run = REPO / "realplayer11" / "runs"
-    logs = {}
-    with gzip.open(run / f"{a.tag}.jsonl.logs.jsonl.gz", "rt") as fh:
-        for x in fh:
-            if x.strip():
-                e = json.loads(x)
-                logs[e["i"]] = e["logs"]["ml"]["log"]
+    import gate_rp9
+    logs = {e["i"]: e["logs"]["ml"]["log"] for e in gate_rp9.log_lines(run / f"{a.tag}.jsonl.logs.jsonl.gz")}   # killed runs leave unfinished gzip members
     with ProcessPoolExecutor(a.jobs, initializer=_init, initargs=(a.tag,)) as ex:
         res = list(ex.map(one, sorted(logs.items()), chunksize=2))
     summary: dict[str, Any] = {"sessions": len(res), "rung_mismatch": sum(r["rung_mismatch"] for r in res),

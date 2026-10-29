@@ -43,8 +43,31 @@ def policy_names() -> list[str]:
 
 
 def dev_names() -> list[str]:
-    """Development candidates (not part of any frozen protocol): R10's r10b seeds, when its spec exists."""
-    return [f"r10b_s{i}" for i in range(5)] if R10B.exists() else []
+    """Development candidates (not part of any frozen protocol): R10's r10b seeds, when its spec exists, and (R11)
+    ``r10b_obs_s<k>``: the same seeds in observe-only mode (``Observe``: the rule is evaluated at every check and
+    never abandons, so a download's whole real progress is seen)."""
+    if not R10B.exists():
+        return []
+    return [f"r10b_s{i}" for i in range(5)] + [f"r10b_obs_s{i}" for i in range(5)]
+
+
+class Observe:
+    """R11 observe-only mode: the ML's rule is evaluated at every second of every checked download (the decider logs
+    the trigger's probability) and its answer ignored: the download is never abandoned. A would-be abandonment does
+    not end the evaluation; the rule goes on to the download's end."""
+
+    def __init__(self, inner: Any) -> None:
+        self.inner, self.net, self.threshold = inner, inner.net, inner.threshold
+
+    def start(self, rung: int, sizes: Any, seg_s: float, buffer_s: float, playing: bool) -> None:
+        self.inner.start(rung, sizes, seg_s, buffer_s, playing)
+        self.on = self.inner.active
+
+    def check(self, k: float, got: float, rtt_s: float) -> bool:
+        if self.on:
+            self.inner.check(k, got, rtt_s)
+            self.inner.active = True
+        return False
 
 
 R10B = ROOT / "pipeline" / "p10_specs" / "cand_r10b.json"
@@ -65,7 +88,7 @@ def _dev_specs() -> dict[str, dict[str, Any]]:
     if not R10B.exists():
         return {}
     ml = r10.ml_specs(json.loads(R10B.read_text()), "learned10:0.2,0,0.5", "c")
-    return {f"r10b_s{k[-1]}": v for k, v in ml.items()}
+    return {**{f"r10b_s{k[-1]}": v for k, v in ml.items()}, **{f"r10b_obs_s{k[-1]}": v for k, v in ml.items()}}
 
 
 def _spec(name: str) -> dict[str, Any]:
@@ -95,7 +118,8 @@ def make_abandon(name: str, policy: Any) -> Any:
         raise ValueError(f"{name}: only the learned rules run in the real player")
     threshold = float(spec.get("abandon_threshold", args[0]))
     port = Learned if rule == "learned" else Learned10
-    return port(policy, StallNet(str(ROOT / spec["abandon_net"])), threshold, *args[1:])
+    r = port(policy, StallNet(str(ROOT / spec["abandon_net"])), threshold, *args[1:])
+    return Observe(r) if "_obs_" in name else r
 
 
 @dataclass(frozen=True)
