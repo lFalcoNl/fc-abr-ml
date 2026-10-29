@@ -7,3 +7,12 @@ this study writes that file; the change was made in the container (machine 0 was
 played after 2026-10-27T22:29Z, and R11's development pilots, may have used this binary; the player loads its pages
 and media over plain HTTP, which no root certificate is used for). Fix, before RP10 played anything on machine 0: the
 locked build was restored from realplayer/chromium_1194_archive (sha256 85918a99...a1a95 checked) and the setup rerun.
+
+Cause (found 2026-10-29T15:15Z): the cloud platform's CA-store step (/var/lib/ccr-ca-store/log, 2026-10-27 22:29) removes
+four distrusted emSign root certificates from the system store and overwrites their keys in the built-in root stores of
+programs it finds, this Chromium among them (also node, bun, uv, libnssckbi and the headless shell). It is the platform's,
+not this study's. It runs once per policy version (marker programs.c31f6e89a142), so the restored build stays as it is
+unless a later policy version runs. The workers install the archived build after their containers start, so all ten
+machines play in the same locked build. The harness serves the player over plain HTTP, so no root certificate is used.
+A container restart at about 15:00Z stopped machine 0's keeper and poller while the week was being built (0 windows
+played); the setup was rerun and both restarted (interruptions.log).
