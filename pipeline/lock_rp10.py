@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write or check RP10.lock: sha256 of PREREG_RP10.md, the R11 harness copy, the candidate r11a and RP9's locked set.
+"""Write or check RP10.lock: sha256 of PREREG_RP10.md, the R11 harness copy, the candidate r11c and RP9's locked set.
 
     python pipeline/lock_rp10.py write <reason>     # (re)lock; the reason and changed files go to LEDGER.jsonl
     python pipeline/lock_rp10.py check              # exit 1 if any locked file differs (gate_rp10 calls it)
@@ -7,7 +7,7 @@
 RP9's locked set is included unchanged (with the media digest), and RP9.lock itself is locked. RP10 adds its protocol,
 the draw of its week, its gate and its tests, the real-player harness copy realplayer11/ (RP9's harness with the
 R11 rule port and the check log; the check log stays off in RP10), R11's rule (abr.eval.abandon11) with its parity
-tests and runner, and the candidate spec r11a.
+tests and runner, and the candidate spec r11c.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ NEW = ["pipeline/PREREG_RP10.md", "pipeline/RP9.lock", "pipeline/lock_rp10.py", 
        "realplayer11/control.py", "realplayer11/harness.py", "realplayer11/server.py", "realplayer11/session.py",
        "realplayer11/decider.py", "realplayer11/player.html", "realplayer11/play.py",
        "realplayer11/tests/test_abandon11_parity.py",
-       "pipeline/p11_specs/cand_r11a.json", "pipeline/r11.py", "abr_v2/src/abr/eval/abandon11.py"]
+       "pipeline/p11_specs/cand_r11c.json", "pipeline/r11.py", "abr_v2/src/abr/eval/abandon11.py"]
 
 
 def files() -> list[str]:
