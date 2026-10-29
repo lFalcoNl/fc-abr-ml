@@ -49,7 +49,12 @@ def dev_names() -> list[str]:
     if not R10B.exists():
         return []
     return [f"r10b_s{i}" for i in range(5)] + [f"r10b_obs_s{i}" for i in range(5)] + \
-        ([f"r11a_s{i}" for i in range(5)] if R11A.exists() else [])
+        [f"{c}_s{i}" for c in r11_candidates() for i in range(5)]
+
+
+def r11_candidates() -> list[str]:
+    """R11's candidates: one per spec file p11_specs/cand_<name>.json (r11a, r11c, ...)."""
+    return sorted(p.stem[5:] for p in (ROOT / "pipeline" / "p11_specs").glob("cand_r11*.json"))
 
 
 class Observe:
@@ -91,14 +96,14 @@ def _dev_specs() -> dict[str, dict[str, Any]]:
         return {}
     ml = r10.ml_specs(json.loads(R10B.read_text()), "learned10:0.2,0,0.5", "c")
     out = {**{f"r10b_s{k[-1]}": v for k, v in ml.items()}, **{f"r10b_obs_s{k[-1]}": v for k, v in ml.items()}}
-    if R11A.exists():
+    for c in r11_candidates():
         import math
 
         import r11
-        o = json.loads(R11A.read_text())["abandon11"]
+        o = json.loads((ROOT / "pipeline" / "p11_specs" / f"cand_{c}.json").read_text())["abandon11"]
         ml11 = r11.ml_specs(math.inf if o["guard_s"] == "inf" else float(o["guard_s"]), o["min_k"], o["thr_scale"],
                             o["fill"], o["steady_min_k"], o["persist"])
-        out.update({f"r11a_s{k[-1]}": v for k, v in ml11.items()})
+        out.update({f"{c}_s{k[-1]}": v for k, v in ml11.items()})
     return out
 
 
