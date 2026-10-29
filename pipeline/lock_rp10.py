@@ -5,7 +5,7 @@
     python pipeline/lock_rp10.py check              # exit 1 if any locked file differs (gate_rp10 calls it)
 
 RP9's locked set is included unchanged (with the media digest), and RP9.lock itself is locked. RP10 adds its protocol,
-the draw of its week, its gate and its tests, the real-player harness copy realplayer11/ (RP9's harness with the
+the draw of its week, its claim (RP9's tests at RP10's look sizes), its gate and its tests, the real-player harness copy realplayer11/ (RP9's harness with the
 R11 rule port and the check log; the check log stays off in RP10), R11's rule (abr.eval.abandon11) with its parity
 tests and runner, and the candidate spec r11c.
 """
@@ -23,7 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 LOCK = REPO / "pipeline" / "RP10.lock"
 LEDGER = REPO / "pipeline" / "LEDGER.jsonl"
 NEW = ["pipeline/PREREG_RP10.md", "pipeline/RP9.lock", "pipeline/lock_rp10.py", "pipeline/gate_rp10.py",
-       "pipeline/test_gate_rp10.py", "pipeline/draw_rp10.py", "pipeline/p11_runs/draw_rp10.json",
+       "pipeline/test_gate_rp10.py", "pipeline/claim_rp10.py", "pipeline/draw_rp10.py", "pipeline/p11_runs/draw_rp10.json",
        "realplayer11/control.py", "realplayer11/harness.py", "realplayer11/server.py", "realplayer11/session.py",
        "realplayer11/decider.py", "realplayer11/player.html", "realplayer11/play.py",
        "realplayer11/tests/test_abandon11_parity.py",
