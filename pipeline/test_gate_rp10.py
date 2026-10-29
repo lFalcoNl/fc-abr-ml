@@ -92,3 +92,21 @@ def test_the_look_refuses_without_a_logged_look_and_after_a_final_one() -> None:
 def test_the_slots_play_r11c_with_its_seed_rotated_by_window() -> None:
     src = (PIPE / "gate_rp10.py").read_text()
     assert 'slots = {"ml": lambda i: f"r11c_s{i % 5}"' in src
+
+
+def test_the_claim_is_rp9s_tests_and_levels_at_rp10s_look_sizes() -> None:
+    sys.path.insert(0, str(PIPE.parent / "abr_v2" / "src"))
+    import claim_rp9
+    import claim_rp10
+    assert claim_rp10.LOOKS == (2000, 4000, 6000) and claim_rp10.LOOKS[-1] == gate_rp10.WINDOWS
+    assert claim_rp10.NOMINAL == claim_rp9.NOMINAL == (0.00068, 0.01609, 0.04518)
+    assert claim_rp10.FUTILITY_P == claim_rp9.FUTILITY_P and claim_rp10.tests is claim_rp9.tests
+    assert len(claim_rp10.COMPARATORS) * len(claim_rp10.TESTS) == 48
+    with pytest.raises(ValueError):
+        claim_rp10.look([{"name": "x", "m": {}}] * 1999, 0, 10050)
+
+
+def test_segments_end_at_every_250_and_at_each_look() -> None:
+    import claim_rp10
+    stops = sorted(set(claim_rp10.LOOKS) | set(range(gate_rp10.PUSH_EVERY, gate_rp10.WINDOWS, gate_rp10.PUSH_EVERY)))
+    assert stops[0] == 250 and stops[-1] == 6000 and all(n in stops for n in claim_rp10.LOOKS)

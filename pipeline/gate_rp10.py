@@ -16,8 +16,8 @@ ending at every multiple of PUSH_EVERY and at each look, and pushes its rows and
 p11_runs/sealed_rp10/shards/m{K}.* after each segment. Rows are never inspected before a look.
 
 ``look`` (machine 0) merges every machine's pushed rows, refuses a row that is not its machine's or whose window does
-not match the week, and when every window of the next look is there scores it with claim_rp9 (the same 48 tests,
-looks and levels as RP9; bootstrap seed 10050 decides, 10051 is reported); otherwise it says how many windows are
+not match the week, and when every window of the next look is there scores it with claim_rp10 (RP9's 48 tests and
+nominal levels, looks after 2000, 4000 and 6000 windows; bootstrap seed 10050 decides, 10051 is reported); otherwise it says how many windows are
 missing and changes nothing. A look is never scored twice.
 """
 from __future__ import annotations
@@ -42,7 +42,7 @@ CANDIDATE = PIPE / "p11_specs" / "cand_r11c.json"
 DRAW = PIPE / "p11_runs" / "draw_rp10.json"
 KIND = "rp10"
 PREREG = "RP10"
-WINDOWS = 3000
+WINDOWS = 6000
 MACHINES = 10
 SEEDS = (10050, 10051)
 ORDER_SEED = 10052
@@ -211,14 +211,14 @@ def restore_own(machine: int) -> int:
 
 def cmd_shard(machine: int, lanes: int) -> None:
     h, wins, slots = _prepare()
-    import claim_rp9
+    import claim_rp10 as claim
     from play import play
     if not 0 <= machine < MACHINES:
         raise SystemExit(f"machine {machine} is not one of the {MACHINES}")
     print(f"machine {machine}: {restore_own(machine)} pushed rows restored", flush=True)
     check_identity(read_rows(OUT / "rows.jsonl"), wins)
     ops = PIPE / "p11_runs" / "rp10_ops" / f"m{machine}" / "interruptions.log"
-    for n in sorted(set(claim_rp9.LOOKS) | set(range(PUSH_EVERY, WINDOWS, PUSH_EVERY))):
+    for n in sorted(set(claim.LOOKS) | set(range(PUSH_EVERY, WINDOWS, PUSH_EVERY))):
         with git_lock():
             _pull()
         check_looks(_committed_looks(), h)                       # stop once a look is final
@@ -243,12 +243,12 @@ def merged_rows() -> dict[int, dict[str, Any]]:
 def score_look(rows: list[dict[str, Any]], k: int, h: str) -> bool:
     """Score look k (0-based) on ``rows`` (the first LOOKS[k] windows, in order), record and commit it; True if
     final."""
-    import claim_rp9
-    n = claim_rp9.LOOKS[k]
+    import claim_rp10 as claim
+    n = claim.LOOKS[k]
     real = [{"name": r["name"], "m": r["real"]} for r in rows]
-    res = {s: claim_rp9.look(real, k, s) for s in SEEDS}
+    res = {s: claim.look(real, k, s) for s in SEEDS}
     main, second = res[SEEDS[0]], res[SEEDS[1]]
-    sim = claim_rp9.look([{"name": r["name"], "m": r["sim"]} for r in rows], k, SEEDS[0])
+    sim = claim.look([{"name": r["name"], "m": r["sim"]} for r in rows], k, SEEDS[0])
     (OUT / f"look{k + 1}.json").write_text(json.dumps({"real": main, "real_second_seed": second,
                                                        "sim_not_registered": sim}, indent=1))
     (OUT / f"rows_look{k + 1}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
@@ -268,15 +268,15 @@ def score_look(rows: list[dict[str, Any]], k: int, h: str) -> bool:
 
 def cmd_look() -> None:
     h, wins, _ = _prepare()
-    import claim_rp9
+    import claim_rp10 as claim
     rows = merged_rows()
     check_identity(list(rows.values()), wins)
     done = {e["look"]: e for e in _local_looks() if e["event"] == "result" and e["kind"] == KIND}
     if any(e.get("final") for e in done.values()):
         print("RP10 already has a final look")
         return
-    k = next(k for k in range(len(claim_rp9.LOOKS)) if k + 1 not in done)
-    n = claim_rp9.LOOKS[k]
+    k = next(k for k in range(len(claim.LOOKS)) if k + 1 not in done)
+    n = claim.LOOKS[k]
     missing = [i for i in range(n) if i not in rows]
     if missing:
         print(f"look {k + 1}: {len(missing)} of {n} windows not yet played; nothing scored", flush=True)
