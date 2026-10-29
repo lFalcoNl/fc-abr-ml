@@ -2,7 +2,8 @@
 # Keep machine K's part of RP10 running (PREREG_RP10.md). Operational only, like rp9_machine_keeper.sh:
 # - starts `gate_rp10.py shard --machine K` if it is not running (IP forwarding on, stale decider sockets removed);
 # - restarts it when it stopped without finishing, or when no window has been added for 45 minutes; every RP10 process
-#   is stopped first (rp10_kill.py), windows in flight replay;
+#   is stopped first (rp10_kill.py), windows in flight replay. While the week is still being built (no
+#   datasets/puffer/windows6_rp10.npz yet; the first build takes about an hour) the limit is 3 hours instead;
 # - every 20 minutes reads the pushed TEST_LOOKS.jsonl and stops everything once any RP10 look is final;
 # - exits when the machine has played all its windows; logs every (re)start to p11_runs/rp10_ops/mK/interruptions.log.
 #
@@ -13,6 +14,7 @@ R=$(cd "$(dirname "$0")/.." && pwd)
 OPS=$R/pipeline/p11_runs/rp10_ops/m$K
 LOG=$OPS/gate_run.log
 ROWS=$R/pipeline/p11_runs/sealed_rp10/rows.jsonl
+WEEK=$R/datasets/puffer/windows6_rp10.npz
 BRANCH=$(git -C "$R" branch --show-current)
 FINAL='"prereg": "RP10", "event": "result", "kind": "rp10", "look": [0-9]*, "final": true'
 mkdir -p "$OPS"
@@ -53,7 +55,8 @@ while [ $n -lt 30 ]; do
     why="shard not running ($(last_exit))"
   fi
   [ -z "$why" ] && awk '/^=== start/{b=""} {b=b $0 "\n"} END{printf "%s", b}' "$LOG" | grep -q "a lane process exited\|lane process exited" && why="lane failure"
-  [ -z "$why" ] && [ $(( $(date +%s) - last_t )) -gt 2700 ] && why="no new window for 45 min"
+  limit=2700; [ -f "$WEEK" ] || limit=10800
+  [ -z "$why" ] && [ $(( $(date +%s) - last_t )) -gt $limit ] && why="no new window for $((limit / 60)) min"
   if [ -n "$why" ]; then n=$((n + 1)); start "restart $n: $why"; fi
 done
 echo "$(date -u +%FT%TZ) machine $K: 30 restarts; giving up" >> "$OPS/interruptions.log"
