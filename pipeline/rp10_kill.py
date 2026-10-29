@@ -5,7 +5,7 @@ Chromium). Operational only (it changes no data).
     python3 pipeline/rp10_kill.py
 
 As rp9_kill.py: the PIDs come from /proc and are filtered here, never by a shell pattern that could match the caller.
-The keeper, the look poller and this script are never stopped. SIGTERM, then SIGKILL after 10 s.
+The keeper, the look poller, a look being scored (machine 0's poller) and this script are never stopped. SIGTERM, then SIGKILL after 10 s.
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import signal
 import time
 from pathlib import Path
 
-MARKS = ("gate_rp10.py shard", "gate_rp10.py look", "realplayer11/decider.py", "realplayer11/server.py",
+MARKS = ("gate_rp10.py shard", "realplayer11/decider.py", "realplayer11/server.py",
          "realplayer11/session.py", "multiprocessing.spawn", "multiprocessing.resource_tracker", "mm-delay", "mm-link",
          "chrome-linux/chrome", "chrome_crashpad")
 KEEPERS = ("rp10_kill.py", "rp10_machine_keeper.sh", "rp10_look_poller.sh")
