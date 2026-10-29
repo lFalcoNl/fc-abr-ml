@@ -89,6 +89,6 @@ def test_the_look_refuses_without_a_logged_look_and_after_a_final_one() -> None:
         gate_rp10.check_looks([logged, {"event": "result", "kind": "rp10", "final": True}], "h")
 
 
-def test_the_slots_play_r11a_with_its_seed_rotated_by_window() -> None:
+def test_the_slots_play_r11c_with_its_seed_rotated_by_window() -> None:
     src = (PIPE / "gate_rp10.py").read_text()
-    assert 'slots = {"ml": lambda i: f"r11a_s{i % 5}"' in src
+    assert 'slots = {"ml": lambda i: f"r11c_s{i % 5}"' in src

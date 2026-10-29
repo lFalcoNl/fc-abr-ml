@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""RP10 gate: the single pre-registered real-player test of R11's candidate r11a (PREREG_RP10.md).
+"""RP10 gate: the single pre-registered real-player test of R11's candidate r11c (PREREG_RP10.md).
 
     python pipeline/gate_rp10.py log                                                  # log the look; commit and push it
     cd abr_v2 && python ../pipeline/gate_rp10.py shard --machine K [--lanes 8]       # machine K of MACHINES plays
@@ -7,7 +7,7 @@
 
 RP9's gate (``gate_rp9.py``, after its Amendments 3-5) with the machines fixed before the start: window i of the drawn
 week is played by machine ``i mod MACHINES``. ``shard`` refuses unless every lock (RP10.lock and the earlier ones)
-matches, the RP10 look is logged for the candidate (p11_specs/cand_r11a.json, by sha256) in the COMMITTED
+matches, the RP10 look is logged for the candidate (p11_specs/cand_r11c.json, by sha256) in the COMMITTED
 TEST_LOOKS.jsonl, and no RP10 final result exists. It builds the drawn week (draw_rp10.py: PREREG4's trace rule via
 puffer6, WINDOWS windows in hash order), first gets back the rows its machine has already pushed (a new container
 taking over machine K), then plays its windows in the real player (``realplayer11``: RP9's harness with R11's rule
@@ -38,7 +38,7 @@ from typing import Any
 PIPE = Path(__file__).resolve().parent
 REPO = PIPE.parent
 LOOKS_FILE = PIPE / "TEST_LOOKS.jsonl"
-CANDIDATE = PIPE / "p11_specs" / "cand_r11a.json"
+CANDIDATE = PIPE / "p11_specs" / "cand_r11c.json"
 DRAW = PIPE / "p11_runs" / "draw_rp10.json"
 KIND = "rp10"
 PREREG = "RP10"
@@ -147,7 +147,7 @@ def _prepare() -> tuple[str, list[Any], dict[str, Any]]:
     if not (CACHE / f"windows6_{KIND}.npz").exists():
         puffer6.build(KIND)
     wins = puffer6.load(KIND, list(range(WINDOWS)))
-    slots = {"ml": lambda i: f"r11a_s{i % 5}", **{c: c for c in COMPARATORS}}
+    slots = {"ml": lambda i: f"r11c_s{i % 5}", **{c: c for c in COMPARATORS}}
     OUT.mkdir(parents=True, exist_ok=True)
     return h, wins, slots
 
