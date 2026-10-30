@@ -1019,8 +1019,11 @@ R11 explained RP9's one miss and chose RP10's candidate. The full account is `PR
   manuscript commit, 26aa45b) and pushed a merge (0ab021c) and the keeper fix there. Nothing of RP10 was affected:
   machine 0 had played nothing, the workers use their own `origin`, and the merge only adds a manuscript file. After
   every container restart machine 0 now resets `origin` first (`rp10_m0_restore.sh`).
-- **Container restarts and lane failures:** INTERRUPTIONS_PENDING (from `p11_runs/rp10_ops/m*/interruptions.log` at
-  the end). Every one lost only the windows in flight, which replayed from scratch, unseen.
+- **Container restarts and lane failures** (`p11_runs/rp10_ops/m*/interruptions.log`, as pushed by the end):
+  - 32 lane failures (machines 0-9: 5, 5, 1, 1, 4, 1, 5, 5, 5, 0);
+  - 3 more lane failures, logged as "shard not running (exit 1)" because the gate exited before the keeper's check;
+  - 3 restarts for no new window (two during the first week build, before the keeper fix, and one after it);
+  - 31 keeper starts: 10 first starts, and the rest after container restarts or keeper swaps. Every one lost only the windows in flight, which replayed from scratch, unseen.
   - **Lane failures** were single sessions that the browser could not fetch ("TypeError: Failed to fetch"), or that
     passed the 1200 s session timeout. Each was a different session; no window failed twice.
   - **Container restarts** were the platform's. They were handled by restarting the keeper, after checking Chromium's
@@ -1033,8 +1036,8 @@ R11 explained RP9's one miss and chose RP10's candidate. The full account is `PR
 | Look | Windows | Level | Registered (seed 10050) | Second seed (10051) | Simulator, same windows (not registered) |
 |---|---|---|---|---|---|
 | 1 (2026-10-30 06:49 UTC) | 2000 | 0.00068 | CONTINUE, 43 of 48 | CONTINUE, 43 | CONTINUE, 47 |
-| 2 | 4000 | 0.01609 | LOOK2_PENDING | | |
-| 3 | 6000 | 0.04518 | LOOK3_PENDING | | |
+| 2 (2026-10-30 22:51 UTC) | 4000 | 0.01609 | **PASS, 48 of 48** | PASS, 48 | PASS, 48 |
+| 3 | 6000 | 0.04518 | not run (look 2 is final) | | |
 
 **At look 1, the five tests not yet passing were all stall tests, all with the ML ahead:**
 - RobustMPC rebuffer time: +0.018 s, p 0.092.
@@ -1047,4 +1050,26 @@ QoE passed against all six comparators, TTP-MPC included.
 
 ### 11e. Result
 
-RP10_RESULT_PENDING
+**Result: PASS, 48 of 48 tests** (look 2, 4000 windows, level 0.01609; scored 2026-10-30 22:51:06 UTC by
+`gate_rp10.py look` on machine 0, commit e80428b). The second seed is also PASS, 48 of 48. Look 2 is final, so look 3
+was not run. **In the real player, on a never-read week, the ML (r11c) beats every comparator on all of Part B's
+tests.**
+
+- **The largest p-value over the 48 tests** is 0.0025 with the deciding seed and 0.0018 with the second seed, against
+  a level of 0.01609.
+- **QoE against TTP-MPC**, RP9's one miss: ML minus TTP-MPC +0.068 (p 0.0001). In RP9 it was +0.013 (p 0.107).
+- **The weakest margins were the stall tests against RobustMPC:**
+  - rebuffer time: +0.035 s (p 0.0025);
+  - rebuffer ratio: +0.00017 (p 0.0015);
+  - stall count: +0.009 (p 0.0006);
+  - longest stall: +0.042 s (p 0.0001);
+  - stalled share: +0.0115 (p 0.0001).
+- **Every other test passed at p 0.0001.**
+- **Non-inferiority:**
+  - **Bitrate** against TTP-MPC is 0.047 Mbps lower, inside the 2% margin. Against the other five, the ML's bitrate is
+    higher.
+  - **Startup** is shorter against all six.
+- **The simulator on the same 4000 windows (not registered)** also passes 48 of 48.
+
+Nothing sealed was read before a look, no look was rerun, the claim was not changed, and every lock checked OK
+throughout. The deviations in 11c are operational only.
