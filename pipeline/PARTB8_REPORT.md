@@ -971,3 +971,80 @@ machine numbers. No machine number ever had two sessions playing.
   would finish first.
 
 **Nothing sealed was read during development.** No look was rerun, and no claim was changed after a result.
+
+## 11. Research step R11 and RP10: the ML in the real player, second sealed test (2026-10-28/31)
+
+### 11a. R11 (development data only)
+
+R11 explained RP9's one miss and chose RP10's candidate. The full account is `PREREG_RP10.md` section 0 and the
+`LEDGER.jsonl` entries R11-start to R11-r11c-pilot-and-choice. In short:
+
+- **Cause of the QoE gap:** in the real player about nine in ten of the ML's abandonments were false alarms. The
+  real player's progress in a download's first seconds arrives in bursts, and the trigger, trained on the simulator's
+  smooth progress, read them as a failing link. Each false alarm refetched the lowest rung.
+- **What did not work:** a buffer guard, persistence, and a trigger retrained on the real player's measured noise.
+- **Candidate r11c:** r10b with its learned trigger at 1.5 times each seed's threshold. In its real pilot, on the 160
+  hard development windows, it gained QoE +0.21 (95% CI 0.08 to 0.35) against r10b, at a cost of 9 stalled sessions
+  against 4.
+
+### 11b. RP10: protocol
+
+- **Protocol and lock:** `PREREG_RP10.md` and `RP10.lock` (18cbaebe6b80), frozen 2026-10-29 before the look was
+  logged (`TEST_LOOKS.jsonl`, commit 3174e50).
+- **Claim:** RP9's 48 tests (`claim_rp9.py`, unchanged), r11c against the same six comparators.
+- **Week:** Puffer 2024-04-01..07, drawn by `draw_rp10.py` (seed 20261028), reading file metadata only. Its first 6000
+  windows were taken, in hash order.
+- **Sequential design:** looks at 2000, 4000 and 6000 windows, at RP9's nominal levels 0.00068, 0.01609 and 0.04518,
+  with RP9's non-binding futility rule.
+- **Execution:** ten machines from the start, each with 8 lanes; window i is played by machine i mod 10.
+
+### 11c. Execution and deviations (operational only; the claim, tests, windows and harness are unchanged)
+
+- **Machines.** Machine 0 is the coordinating session's container. Machines 1-9 are cloud sessions created
+  2026-10-29 13:49-13:51 UTC from `lFalcoNl/fc-abr-ml` `main` (`p11_runs/rp10_ops/machines.json`), set up by
+  `rp10_machine_setup.sh`. Their keepers started between 14:17 and 17:09 UTC. Machines 3 and 4 were last, because
+  their PyTorch download from PyPI was slow.
+- **Machine 0's Chromium** had the keys of four distrusted root certificates zeroed by the cloud platform's CA-store
+  step on 2026-10-27, so its sha256 differed from the locked build. The locked build was restored before RP10 played
+  anything (`p11_runs/rp10_ops/m0/chromium_restored.txt`). The player uses plain HTTP, so no certificate is used. The
+  same altered binary was used by machine 0 in RP9 after 2026-10-27 22:29 UTC and in R11's development pilots.
+- **Keeper fixes (`rp10_machine_keeper.sh`, not locked):**
+  - **0ec876a:** the 45-minute stall rule had also counted the first build of the week, about an hour, so it
+    restarted machines 1 and 9 once each mid-build. The limit is now 3 hours until the week exists.
+  - **d9d50c2:** after the week is built, the 45 minutes count from the moment the week appears. Machine 3 had one
+    needless restart before this fix.
+  - **27fbded:** `rp10_kill.py` no longer stops a look being scored.
+- **Machine 0's git remote.** A container restart on 2026-10-29 at about 15:00 UTC reset machine 0's `origin` to the
+  old repository (ghostCODERWEB/fc-abr). Until 15:45 UTC machine 0 fetched that repository's own `main` (an older
+  manuscript commit, 26aa45b) and pushed a merge (0ab021c) and the keeper fix there. Nothing of RP10 was affected:
+  machine 0 had played nothing, the workers use their own `origin`, and the merge only adds a manuscript file. After
+  every container restart machine 0 now resets `origin` first (`rp10_m0_restore.sh`).
+- **Container restarts and lane failures:** INTERRUPTIONS_PENDING (from `p11_runs/rp10_ops/m*/interruptions.log` at
+  the end). Every one lost only the windows in flight, which replayed from scratch, unseen.
+  - **Lane failures** were single sessions that the browser could not fetch ("TypeError: Failed to fetch"), or that
+    passed the 1200 s session timeout. Each was a different session; no window failed twice.
+  - **Container restarts** were the platform's. They were handled by restarting the keeper, after checking Chromium's
+    sha256, mahimahi and the `rp` user.
+- **Disk on machine 0:** leftover browser profiles in `/tmp` were deleted: those from before RP10, and later ones more
+  than 3 hours old (a session lasts at most 20 minutes).
+
+### 11d. Looks
+
+| Look | Windows | Level | Registered (seed 10050) | Second seed (10051) | Simulator, same windows (not registered) |
+|---|---|---|---|---|---|
+| 1 (2026-10-30 06:49 UTC) | 2000 | 0.00068 | CONTINUE, 43 of 48 | CONTINUE, 43 | CONTINUE, 47 |
+| 2 | 4000 | 0.01609 | LOOK2_PENDING | | |
+| 3 | 6000 | 0.04518 | LOOK3_PENDING | | |
+
+**At look 1, the five tests not yet passing were all stall tests, all with the ML ahead:**
+- RobustMPC rebuffer time: +0.018 s, p 0.092.
+- RobustMPC rebuffer ratio: +0.00009, p 0.078.
+- RobustMPC stall count: +0.0075, p 0.034.
+- RobustMPC longest stall: +0.033 s, p 0.0019.
+- BOLA stall count: +0.0115, p 0.0015.
+
+QoE passed against all six comparators, TTP-MPC included.
+
+### 11e. Result
+
+RP10_RESULT_PENDING
