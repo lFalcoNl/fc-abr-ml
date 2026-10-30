@@ -1023,11 +1023,15 @@ R11 explained RP9's one miss and chose RP10's candidate. The full account is `PR
   - 32 lane failures (machines 0-9: 5, 5, 1, 1, 4, 1, 5, 5, 5, 0);
   - 3 more lane failures, logged as "shard not running (exit 1)" because the gate exited before the keeper's check;
   - 3 restarts for no new window (two during the first week build, before the keeper fix, and one after it);
-  - 31 keeper starts: 10 first starts, and the rest after container restarts or keeper swaps. Every one lost only the windows in flight, which replayed from scratch, unseen.
+  - 31 keeper starts: 10 first starts, and the rest after container restarts or keeper swaps.
+  Every one lost only the windows in flight, which replayed from scratch, unseen.
   - **Lane failures** were single sessions that the browser could not fetch ("TypeError: Failed to fetch"), or that
-    passed the 1200 s session timeout. Each was a different session; no window failed twice.
+    passed the 1200 s session timeout. The failures inspected (machines 0, 1, 3, 7 and 8) were each in a different session, and none recurred when its window replayed.
   - **Container restarts** were the platform's. They were handled by restarting the keeper, after checking Chromium's
     sha256, mahimahi and the `rp` user.
+- **Stop:** every machine stopped on its own once look 2 was final, between 22:51 and 23:12 UTC. Machine 0 pushed
+  its stop line. Machines 1-9 did not commit, because their instructions forbid commits, and reported theirs by message
+  (22:56:45-23:11:32 UTC). Those stop lines are the only log lines not in the repository.
 - **Disk on machine 0:** leftover browser profiles in `/tmp` were deleted: those from before RP10, and later ones more
   than 3 hours old (a session lasts at most 20 minutes).
 
