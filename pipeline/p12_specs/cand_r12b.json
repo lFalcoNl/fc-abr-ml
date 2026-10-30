@@ -1,0 +1,16 @@
+{
+ "base": "pipeline/p10_specs/cand_r10b.json",
+ "abandon": "learned12",
+ "abandon12": {
+  "thr_scale": 1.0,
+  "steady_min_k": 1.0,
+  "min_k": 1.0,
+  "guard_s": "inf",
+  "margin_s": 0.0,
+  "fill": 0.5,
+  "keep_s": 2.0,
+  "hist": 1.0,
+  "up_max": 99
+ },
+ "why": "R12 development candidate: r10b's trigger and threshold with the graded refetch at keep 2 s (abr.eval.abandon12). First order on R11's observe-only real downloads (r12_runs/refetcheval_r10b_obs.json, t1.0_k2.0_h1.0_u99): 218 of 383 fires refetch above the lowest rung, mean refetched segment 4828 kbit (938 at the lowest rung), first-order stalled fires 23 (22 at the lowest rung)."
+}

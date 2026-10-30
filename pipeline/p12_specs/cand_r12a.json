@@ -1,0 +1,16 @@
+{
+ "base": "pipeline/p10_specs/cand_r10b.json",
+ "abandon": "learned12",
+ "abandon12": {
+  "thr_scale": 1.0,
+  "steady_min_k": 1.0,
+  "min_k": 1.0,
+  "guard_s": "inf",
+  "margin_s": 0.0,
+  "fill": 0.5,
+  "keep_s": 4.0,
+  "hist": 1.0,
+  "up_max": 99
+ },
+ "why": "R12 development candidate: r10b's trigger and threshold (R10's stall catching) with the graded refetch of abr.eval.abandon12 (refetch the highest rung that a cautious rate fits with 4 s of buffer to spare; lowest rung in an outage). Simulator on RP9's week (p12_runs/g10k4h1_rp9): 288/288, QoE 13.692 (r11c 13.696, r10b 13.683), stall count 0.0135 (r11c 0.0139, r10b 0.0132), rebuffer 0.0217 s (= r10b)."
+}
