@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R11 copy of the RP9 real-player harness (realplayer9/harness.py; only the decider sockets renamed): Chromium plays real VP9 media over a mahimahi link, the exact Python controllers decide.
+"""R13 copy of realplayer11/harness.py (decider sockets rp13_*, sanity runs R13 policies). R11 copy of the RP9 real-player harness (realplayer9/harness.py; only the decider sockets renamed): Chromium plays real VP9 media over a mahimahi link, the exact Python controllers decide.
 
     python realplayer9/harness.py sanity [--only trace:policy,...]     # synthetic traces only
 
@@ -266,7 +266,7 @@ def sanity(out: Path, only: list[tuple[str, ...]] | None = None) -> None:
             for tname, bw in SANITY_TRACES.items():
                 rtt = [40.0] * len(bw)
                 tr = Trace(tname, 0, tuple(TraceSample(b, r, 0, 0, 0, 0) for b, r in zip(bw, rtt)))
-                for pol in ("ml_s0", "ttp_mpc", "bola", "robustmpc"):
+                for pol in ("ml_s0", "fugu", "bba", "bola", "robustmpc"):
                     if only and (tname, pol) not in only:
                         continue
                     res = run_session(decider, f"{tname}-{pol}", pol, bw, rtt, 49)
