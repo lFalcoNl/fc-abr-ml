@@ -111,17 +111,44 @@ def rows(split: str, labels: list[str]) -> list[dict[str, Any]]:
     return out
 
 
+SHOW = ("qoe_lin", "rebuffer_s", "stall_count", "longest_stall_s", "stalled", "startup_s", "bitrate_mbps", "ssim_db",
+        "ssim_var_db", "ssim_qoe", "p1203", "abandons")
+
+
+def score(split: str, ml: str, comps: list[str], out: str = "") -> dict[str, Any]:
+    """Per-controller means and claim13's simulator target (ML ``ml``'s five seeds against ``comps``)."""
+    import numpy as np
+
+    import claim13
+    labs = [f"{ml}_ml_s{k}" for k in range(5)]
+    rs = rows(split, labs + comps)
+    for lab in labs + comps:
+        print(f"{lab:22s} " + " ".join(f"{m} {np.mean([r['m'][lab][m] for r in rs]):.4f}" for m in SHOW), flush=True)
+    t = claim13.sim_target(rs, labs, {c: c for c in comps}, claim13.SEED_DECIDE)
+    print(f"[r13 {split} {ml}] {t['passed']} of {t['of']}", flush=True)
+    for c, cc in t["units"]["mean"]["comparators"].items():
+        bad = [f"{m} {v['diff']:+.4f} p{v['p']:.3f}" for m, v in cc["tests"].items() if not v["pass"]]
+        print(f"  vs {c}: {'all pass' if not bad else 'MISS ' + '; '.join(bad)}", flush=True)
+    if out:
+        Path(out).write_text(json.dumps(t, indent=1))
+    return t
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["play"])
+    ap.add_argument("cmd", choices=["play", "score"])
     ap.add_argument("split")
     ap.add_argument("group")
+    ap.add_argument("--comps", default=",".join(specs13.POOL))
+    ap.add_argument("--out", default="")
     a = ap.parse_args()
+    if a.cmd == "score":
+        score(a.split, a.group, a.comps.split(","), a.out)
+        return
     if a.group == "pool":
         specs = specs13.pool()
     elif a.group == "ml":
-        specs = r11c_specs()
-        specs = {f"r11c_{k}": v for k, v in specs.items()}
+        specs = {f"r11c_{k}": v for k, v in r11c_specs().items()}
     elif a.group.startswith("cand:"):
         name = a.group[5:]
         import cand13
