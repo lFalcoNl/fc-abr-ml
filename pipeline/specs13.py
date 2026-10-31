@@ -19,7 +19,7 @@ sys.path.insert(0, str(PIPE.parent / "abr_v2" / "src"))
 P13 = PIPE / "p13"
 KEEP8 = ("mpc", "robustmpc", "bola", "pensieve_puffer")
 POOL = ("fugu", "bba", *KEEP8)
-FUGU = {"kind": "fugu13", "ttp": "pipeline/p13/fugu_ttp.json", "startup": "own"}
+FUGU = {"kind": "fugu13", "ttp": "pipeline/p13/fugu_ttp.json", "startup": "lowest"}
 BBA = {"kind": "bba13", "lower": 0.2, "upper": 0.8, "startup": "own"}
 
 
