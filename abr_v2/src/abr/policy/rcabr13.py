@@ -22,11 +22,18 @@ from abr.policy.rcabr10 import RCABR10
 from abr.policy.ttp_mpc import history_features, with_size
 
 
-def upgrade(pol: Any, ssim_db: list[list[float]], ssim_w: float, ssim_var_w: float) -> Any:
-    """Turn a built RC-ABR 10 into RC-ABR 13 in place."""
+def upgrade(pol: Any, ssim_db: list[list[float]], ssim_w: float, ssim_var_w: float, max_up: int = 0,
+            max_up_after: int = 0, after_n: int = 0) -> Any:
+    """Turn a built RC-ABR 10 into RC-ABR 13 in place.
+
+    ``max_up`` (0: off): a rung more than max_up above the last one is not allowed (graded recovery);
+    ``max_up_after`` / ``after_n``: the same cap only for the ``after_n`` segments after a drop of 3 or more rungs
+    (an abandonment's refetch, or a planned fall)."""
     pol.__class__ = RCABR13
     pol._ssim = np.asarray(ssim_db, dtype=np.float64)
     pol._ssim_w, pol._ssim_var_w = float(ssim_w), float(ssim_var_w)
+    pol._max_up, pol._max_up_after, pol._after_n = int(max_up), int(max_up_after), int(after_n)
+    pol._since_drop, pol._prev_last = 10**6, None
     pol._k = 0
     pol._name = "rcabr13"
     return pol
@@ -36,10 +43,27 @@ class RCABR13(RCABR10):
     def reset(self) -> None:
         super().reset()
         self._k = 0
+        self._since_drop, self._prev_last = 10**6, None
 
     def decide(self, state: State) -> int:
         self._k += 1                                  # segment being chosen (segment 0 is the lowest rung)
-        return super().decide(state)
+        if self._prev_last is not None and state.last_rung <= self._prev_last - 3:
+            self._since_drop = 0
+        else:
+            self._since_drop += 1
+        scores = self.scores(state)
+        if scores is None:
+            r = 0
+        else:
+            cap = self._lad.n_rungs
+            if self._max_up:
+                cap = min(cap, state.last_rung + self._max_up + 1)
+            if self._max_up_after and self._since_drop < self._after_n:
+                cap = min(cap, state.last_rung + self._max_up_after + 1)
+            scores = np.where(np.arange(len(scores)) < cap, scores, -np.inf)
+            r = int(np.argmax(scores)) if np.isfinite(scores).any() else 0
+        self._prev_last = state.last_rung
+        return r
 
     def _sq(self, seg: int) -> NDArray[Any]:
         return self._ssim[:, seg % self._ssim.shape[1]]
