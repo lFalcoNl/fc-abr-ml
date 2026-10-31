@@ -38,6 +38,7 @@ def main() -> None:
     ap.add_argument("--tag", required=True)
     ap.add_argument("--lanes", type=int, default=8)
     ap.add_argument("--ml", default="r11c")
+    ap.add_argument("--ml2", default="", help="a second ML candidate, played as slot 'ml2'")
     ap.add_argument("--slots", default="fugu,bba,mpc,robustmpc,bola,pensieve_puffer")
     a = ap.parse_args()
     idx = indices(a.windows)
@@ -46,6 +47,8 @@ def main() -> None:
     wins = puffer6.load("rp9", idx)
     from play import play
     slots = {"ml": lambda j: f"{a.ml}:ml_s{idx[j] % 5}", **{c: c for c in a.slots.split(",") if c}}
+    if a.ml2:
+        slots["ml2"] = lambda j: f"{a.ml2}:ml_s{idx[j] % 5}"
     (HERE / "runs").mkdir(exist_ok=True)
     (HERE / "runs" / f"{a.tag}.indices.json").write_text(json.dumps(idx))
     t0 = time.time()
