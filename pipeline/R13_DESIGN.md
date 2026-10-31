@@ -13,8 +13,8 @@ SSIM. Until now the study compared against TTP-MPC and TTP-MPC6, our own approxi
 log-spaced bins, no TCP statistics, this study's QoE as the objective). A reviewer expects the real one, so R13 ports
 Puffer's code (section 2), and **TTP-MPC and TTP-MPC6 leave the pool**: they were stand-ins for Fugu, and the
 owner's LEDGER decision of 2026-10-30 had already dropped TTP-MPC6 as a near-duplicate.
-**BOLA** stays as dash.js runs it (BOLA-E in dash.js's `BolaRule`, `abr.policy.classics.BOLAPolicy`, buffer target
-frozen in PREREG8 on development data), because it is the default rule of the reference DASH player and the most
+**BOLA** stays as dash.js runs it (`abr.policy.classics.BOLAPolicy`: BOLA's Lyapunov rule in segments with dash.js's
+throughput safeguard, buffer target frozen in PREREG8 on development data), because it is the default rule of the reference DASH player and the most
 used buffer-based algorithm. **MPC** and **RobustMPC** (Yin et al., SIGCOMM 2015) stay at PREREG9's frozen settings
 (`mpc8`, `robustmpc8`, with the audit's planning fixes A1 and A2) as the canonical control-theoretic rules; they were
 both arms of Puffer's trial. **Pensieve-Puffer** stays (the PREREG4 checkpoint trained on Puffer traces): it is the
