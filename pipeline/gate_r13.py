@@ -2,28 +2,30 @@
 """R13 gate: the pre-registered simulator look and real-browser test of the R13 candidate against R13's pool
 (PREREG_R13.md; claim13.py; R13_DESIGN.md).
 
-    python pipeline/gate_r13.py log-sim                                              # log the simulator look
+    python pipeline/gate_r13.py log-sim confirm13|test13                             # log a simulator look
     cd abr_v2 && python ../pipeline/gate_r13.py dry                                  # code path on RP9's week, 40 windows
-    cd abr_v2 && python ../pipeline/gate_r13.py sim                                  # the one simulator look
+    cd abr_v2 && python ../pipeline/gate_r13.py sim confirm13|test13                 # one simulator look each
     python pipeline/gate_r13.py log-rp                                               # log the browser test
     cd abr_v2 && python ../pipeline/gate_r13.py shard --machine K [--lanes 8]       # machine K of MACHINES plays
-    cd abr_v2 && python ../pipeline/gate_r13.py look                                 # machine 0 scores the next look
+    cd abr_v2 && python ../pipeline/gate_r13.py final                                # machine 0: the one analysis
 
 Every sealed command refuses unless every lock (R13.lock and the earlier ones) matches, its look is logged for the
 candidate (by sha256) in the COMMITTED TEST_LOOKS.jsonl, and no final result of it exists. Weeks: draw_r13.py
-(``s13`` for the simulator, ``rp13`` for the browser), PREREG4's trace rule via puffer6, windows in hash order.
+(``confirm13`` and ``test13`` for the simulator, ``rp13`` for the browser), PREREG4's trace rule via puffer6, windows
+in hash order.
 
-``sim``: plays the candidate's five seeds and the pool (r13.play_one: physics v5, fill 0.5, the comparators with rule
-A1, Fugu on the trace-estimated TCP_INFO) on the first SIM_WINDOWS windows, scores claim13.sim_target (bootstrap seed
+``sim <week>``: confirm13 (1500 windows) first; test13 (3000 windows) only once confirm13's committed result is a
+PASS (PREREG9's order). Each plays the candidate's five seeds and the pool (r13.play_one: physics v5, fill 0.5, the comparators with rule
+A1, Fugu on the trace-estimated TCP_INFO) on the week's windows, scores claim13.sim_target (bootstrap seed
 13050 decides, 13051 reported), appends the result to TEST_LOOKS.jsonl and commits it at once. Rows are not inspected
 before the score.
 
-``shard`` / ``look``: RP10's design. Window i of the browser week is played by machine i mod MACHINES, in segments
-ending at every multiple of PUSH_EVERY windows (PUSH_EVERY / MACHINES per machine) and at each look; after each segment
+``shard`` / ``final``: RP10's machines, without early stopping (owner's requirement). Window i of the browser week is played by machine i mod MACHINES, in segments
+ending at every multiple of PUSH_EVERY windows (PUSH_EVERY / MACHINES per machine); after each segment
 the machine pushes its rows and player logs (p13_runs/sealed_rp13/shards/m{K}.*). The harness is realplayer13 (Fugu
-reads the segment server's TCP_INFO). ``look`` (machine 0) merges the pushed rows and, when every window of the next
-look is there, scores it with claim13.look (looks after 2000, 4000, 6000 windows, nominal levels 0.00068, 0.01609,
-0.04518; bootstrap seed 13050 decides, 13051 reported); a look is never scored twice.
+reads the segment server's TCP_INFO). Every window is played. ``final`` (machine 0) merges the pushed rows and, only
+when all RP_WINDOWS windows are there, scores them once with claim13.final (one-sided alpha 0.05; bootstrap seed 13050
+decides, 13051 reported); otherwise it says how many are missing and changes nothing.
 """
 from __future__ import annotations
 
@@ -48,8 +50,8 @@ CANDIDATE = (PIPE / "p11_specs" / "cand_r11c.json") if CAND_NAME == "r11c" else 
     (PIPE / "p13_specs" / f"cand_{CAND_NAME}.json")
 DRAW = PIPE / "p13_runs" / "draw_r13.json"
 PREREG = "PREREG_R13"
-SIM_KIND, RP_KIND = "s13", "rp13"
-SIM_WINDOWS = 3000
+SIM_WEEKS = {"confirm13": 1500, "test13": 3000}
+RP_KIND = "rp13"
 RP_WINDOWS = 6000
 MACHINES = 10
 PUSH_EVERY = 500                                     # 50 windows per machine per segment
@@ -57,7 +59,6 @@ ORDER_SEED = 13052
 FILL = 0.5
 LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.py", "lock_rp10.py", "lock_s11.py",
          "lock_r13.py")
-SIM_OUT = PIPE / "p13_runs" / "sealed_s13"
 OUT = PIPE / "p13_runs" / "sealed_rp13"
 SHARD_DIR = OUT / "shards"
 SESSION = "https://claude.ai/code/session_01N7LgNujEPt2h6HbLCt3xfW"
@@ -221,20 +222,27 @@ def cmd_dry() -> None:
                       "second_seed_passed": t2["passed"]}))
 
 
-def cmd_sim() -> None:
-    h = _checks(SIM_KIND)
-    wins = _week_windows(SIM_KIND, SIM_WINDOWS)
-    SIM_OUT.mkdir(parents=True, exist_ok=True)
-    t1, t2 = sim_score(wins, SIM_OUT)
-    (SIM_OUT / "look.json").write_text(json.dumps({"seed_13050": t1, "seed_13051": t2}, indent=1))
-    res = {"prereg": PREREG, "event": "result", "kind": SIM_KIND, "final": True, "candidate": CANDIDATE.name,
-           "candidate_file_sha256": h, "n_windows": SIM_WINDOWS, "PASS": t1["PASS"], "passed": t1["passed"],
+def cmd_sim(kind: str) -> None:
+    if kind not in SIM_WEEKS:
+        raise SystemExit(f"simulator weeks: {sorted(SIM_WEEKS)}")
+    h = _checks(kind)
+    if kind == "test13" and not any(e["event"] == "result" and e["kind"] == "confirm13" and e.get("PASS")
+                                    for e in _committed_looks()):
+        raise SystemExit("test13 runs only after a committed confirm13 PASS: refusing")
+    n = SIM_WEEKS[kind]
+    wins = _week_windows(kind, n)
+    out = PIPE / "p13_runs" / f"sealed_{kind}"
+    out.mkdir(parents=True, exist_ok=True)
+    t1, t2 = sim_score(wins, out)
+    (out / "look.json").write_text(json.dumps({"seed_13050": t1, "seed_13051": t2}, indent=1))
+    res = {"prereg": PREREG, "event": "result", "kind": kind, "final": True, "candidate": CANDIDATE.name,
+           "candidate_file_sha256": h, "n_windows": n, "PASS": t1["PASS"], "passed": t1["passed"],
            "of": t1["of"], "second_seed_PASS": t2["PASS"], "second_seed_passed": t2["passed"], "utc": _now()}
     with LOOKS_FILE.open("a") as fh:
         fh.write(json.dumps(res) + "\n")
     print(json.dumps(res), flush=True)
-    _commit(f"PREREG_R13 simulator look ({SIM_WINDOWS} windows): {'PASS' if t1['PASS'] else 'FAIL'}, "
-            f"{t1['passed']} of {t1['of']} tests", [LOOKS_FILE, SIM_OUT / "look.json", SIM_OUT / "rows.jsonl"])
+    _commit(f"PREREG_R13 simulator look {kind} ({n} windows): {'PASS' if t1['PASS'] else 'FAIL'}, "
+            f"{t1['passed']} of {t1['of']} tests", [LOOKS_FILE, out / "look.json", out / "rows.jsonl"])
 
 
 # ------------------------------------------------------------------------------------------------ browser
@@ -311,7 +319,7 @@ def cmd_shard(machine: int, lanes: int) -> None:
     print(f"machine {machine}: {restore_own(machine)} pushed rows restored", flush=True)
     check_identity(read_rows(OUT / "rows.jsonl"), wins)
     ops = PIPE / "p13_runs" / "rp13_ops" / f"m{machine}" / "interruptions.log"
-    for n in sorted(set(claim13.LOOKS) | set(range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY))):
+    for n in [*range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY), RP_WINDOWS]:
         with git_lock():
             _pull()
         check_looks(_committed_looks(), h, RP_KIND)
@@ -332,62 +340,49 @@ def merged_rows() -> dict[int, dict[str, Any]]:
     return rows
 
 
-def score_look(rows: list[dict[str, Any]], k: int, h: str) -> bool:
-    import claim13
-    n = claim13.LOOKS[k]
-    real = [{"name": r["name"], "m": r["real"]} for r in rows]
-    main, second = claim13.look(real, k, claim13.SEED_DECIDE), claim13.look(real, k, claim13.SEED_REPORT)
-    sim = claim13.look([{"name": r["name"], "m": r["sim"]} for r in rows], k, claim13.SEED_DECIDE)
-    (OUT / f"look{k + 1}.json").write_text(json.dumps({"real": main, "real_second_seed": second,
-                                                       "sim_not_registered": sim}, indent=1))
-    (OUT / f"rows_look{k + 1}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
-    final = main["decision"] != "CONTINUE"
-    with LOOKS_FILE.open("a") as fh:
-        fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": RP_KIND, "look": k + 1, "final": final,
-                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": n,
-                             "decision": main["decision"], "PASS": main["decision"] == "PASS",
-                             "passed": main["passed"], "of": main["of"], "wrong_side": main["wrong_side"],
-                             "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
-    print(json.dumps({"look": k + 1, "n": n, "decision": main["decision"], "passed": main["passed"],
-                      "second_seed": second["decision"]}), flush=True)
-    _commit(f"RP13 look {k + 1} ({n} windows): {main['decision']}, {main['passed']} of {main['of']} tests",
-            [LOOKS_FILE, OUT / f"look{k + 1}.json", OUT / f"rows_look{k + 1}.jsonl", SHARD_DIR])
-    return final
-
-
-def cmd_look() -> None:
+def cmd_final() -> None:
     h, wins, _ = _rp_prepare()
     import claim13
     rows = merged_rows()
     check_identity(list(rows.values()), wins)
-    done = {e["look"]: e for e in _local_looks() if e["event"] == "result" and e["kind"] == RP_KIND}
-    if any(e.get("final") for e in done.values()):
-        print("RP13 already has a final look")
-        return
-    k = next(k for k in range(len(claim13.LOOKS)) if k + 1 not in done)
-    n = claim13.LOOKS[k]
-    missing = [i for i in range(n) if i not in rows]
+    missing = [i for i in range(RP_WINDOWS) if i not in rows]
     if missing:
-        print(f"look {k + 1}: {len(missing)} of {n} windows not yet played; nothing scored", flush=True)
+        print(f"{len(missing)} of {RP_WINDOWS} windows not yet played; nothing scored", flush=True)
         return
-    score_look([rows[i] for i in range(n)], k, h)
+    rows_l = [rows[i] for i in range(RP_WINDOWS)]
+    real = [{"name": r["name"], "m": r["real"]} for r in rows_l]
+    main_, second = claim13.final(real, claim13.SEED_DECIDE), claim13.final(real, claim13.SEED_REPORT)
+    sim = claim13.final([{"name": r["name"], "m": r["sim"]} for r in rows_l], claim13.SEED_DECIDE)
+    (OUT / "final.json").write_text(json.dumps({"real": main_, "real_second_seed": second,
+                                                "sim_not_registered": sim}, indent=1))
+    (OUT / "rows_final.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows_l))
+    with LOOKS_FILE.open("a") as fh:
+        fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": RP_KIND, "final": True,
+                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": RP_WINDOWS,
+                             "decision": main_["decision"], "PASS": main_["decision"] == "PASS",
+                             "passed": main_["passed"], "of": main_["of"],
+                             "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
+    print(json.dumps({"n": RP_WINDOWS, "decision": main_["decision"], "passed": main_["passed"],
+                      "second_seed": second["decision"]}), flush=True)
+    _commit(f"RP13 final analysis ({RP_WINDOWS} windows): {main_['decision']}, {main_['passed']} of {main_['of']} tests",
+            [LOOKS_FILE, OUT / "final.json", OUT / "rows_final.jsonl", SHARD_DIR])
 
 
 def main() -> None:
     lanes = int(sys.argv[sys.argv.index("--lanes") + 1]) if "--lanes" in sys.argv else 8
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
-    if cmd == "log-sim":
-        _log(SIM_KIND, {"windows": SIM_WINDOWS})
+    if cmd == "log-sim" and len(sys.argv) == 3 and sys.argv[2] in SIM_WEEKS:
+        _log(sys.argv[2], {"windows": SIM_WEEKS[sys.argv[2]]})
     elif cmd == "log-rp":
         _log(RP_KIND, {"windows": RP_WINDOWS, "machines": MACHINES})
     elif cmd == "dry":
         cmd_dry()
-    elif cmd == "sim":
-        cmd_sim()
+    elif cmd == "sim" and len(sys.argv) == 3:
+        cmd_sim(sys.argv[2])
     elif cmd == "shard" and "--machine" in sys.argv:
         cmd_shard(int(sys.argv[sys.argv.index("--machine") + 1]), lanes)
-    elif cmd == "look":
-        cmd_look()
+    elif cmd == "final":
+        cmd_final()
     else:
         raise SystemExit(__doc__)
 
