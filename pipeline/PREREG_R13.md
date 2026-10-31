@@ -1,6 +1,6 @@
 # PREREG_R13: the R13 candidate against real Fugu and the full pool, in the simulator and the real browser
 
-DRAFT (not binding). It becomes binding from the commit that writes `R13.lock`, which comes before any R13 week is
+Frozen 2026-10-31. It is binding from the commit that writes `R13.lock`, which comes before any R13 week is
 drawn and before any look is logged. Design: `R13_DESIGN.md` (pool, Fugu port, TCP_INFO, SSIM, metrics); development
 record: `LEDGER.jsonl` R13-*.
 
@@ -12,8 +12,18 @@ approximations; R13 ports Puffer's Fugu and adds BBA, Puffer's SSIM metrics and 
 
 ## 1. Candidate
 
-`CANDIDATE` (to be fixed here): five seeds `ml_s0`..`ml_s4` from `cand13.specs(<name>)`. The same frozen candidate
-plays the simulator looks and the browser test.
+**r11c** (`p11_specs/cand_r11c.json`), unchanged: RP10's candidate (r10b's planner, stall classifier, prices and
+learned triggers; the abandonment rule `learned11` at 1.5 times each seed's threshold), five seeds `ml_s0`..`ml_s4`
+through `cand13.specs("r11c")` (= `r11.ml_specs`, as PREREG_S11). The same frozen candidate plays the simulator looks
+and the browser test.
+
+**Why r11c and not a successor** (LEDGER R13-dev1 to R13-freeze, development data only): against the new pool on
+RP9's week (simulator v5, 3000 windows, 5 seeds) r11c passes 360 of 360 primary tests (weakest: stall share and count
+against BOLA, p <= 0.0065); three successors were tried and none was better: an SSIM-aware planning objective (cannot
+beat Fugu's SSIM-QoE without losing linear QoE to MPC), a graded recovery after drops (lower P.1203), and a graded
+refetch after an abandonment (r13a: 360 of 360 in the simulator, but no gain in the real player, P.1203 -0.005 against
+r11c on 81 windows). The expected weakest browser test is P.1203 against BBA (real pilots: +0.024 on 81 windows, twice;
+-0.029 on 40 windows with one outlier); this registration accepts that risk rather than tune further.
 
 ## 2. Comparators and players
 
@@ -24,12 +34,21 @@ R13's pool (`specs13.POOL`): Fugu, BBA, MPC, RobustMPC, BOLA, Pensieve-Puffer, e
 
 ## 3. Claim (`claim13.py`)
 
-(The primary test list is fixed in `R13_DESIGN.md` section 4 and copied here before the lock.)
+Primary tests, per comparator (`claim13.TESTS`; fixed in `R13_DESIGN.md` section 4 before any week was drawn):
+- **superiority:** linear QoE, rebuffer time, rebuffer ratio, stall count, longest stall, stalled share, ITU-T
+  P.1203 (mode 0);
+- **non-inferiority:** startup (margin max(10% of the comparator's mean, 0.25 s)), bitrate (2% of its mean), mean
+  SSIM (0.2 dB).
+10 tests x 6 comparators. **Secondary** (reported in full, not decisive): Puffer's SSIM-QoE (Fugu's own objective)
+and SSIM variation; on development data the ML loses SSIM-QoE to Fugu (R13_DESIGN.md section 4 explains the conflict
+between the objectives).
 
 Statistic: one-sided recording-clustered paired bootstrap, 10,000 resamples; intersection-union (every test must
 pass). Bootstrap seed 13050 decides, 13051 is reported.
-- **Simulator:** units = the 5-seed mean and each seed, each against each comparator, alpha 0.05.
-- **Browser:** the ML slot (window i plays seed i mod 5) against each comparator, alpha 0.05, one analysis.
+- **Simulator:** units = the 5-seed mean and each seed, each against each comparator, alpha 0.05: 360 tests per
+  look. The gate reproduced the development rows exactly on 40 RP9-week windows (8800 values, 0 differences).
+- **Browser:** the ML slot (window i plays seed i mod 5) against each comparator, alpha 0.05, one analysis of all
+  6000 windows: 60 tests.
 
 ## 4. Data (`draw_r13.py`, seed 20261113)
 
