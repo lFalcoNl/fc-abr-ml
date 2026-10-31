@@ -116,9 +116,8 @@ class SimTCP:
         self._scanned = 0                  # trace seconds folded into min_rtt
 
     def observe(self, state: State) -> None:
-        """Called at each decision k = 1, 2, ... in order (k = len(state.download_history_s))."""
-        k = len(state.download_history_s)
-        assert len(self.send) == k, (len(self.send), k)
+        """Called at each decision k = 1, 2, ... in order (chunk 0 is the lowest rung, not decided)."""
+        k = len(self.send)
         self.t_dec.append(self.send[k - 1] + float(state.download_history_s[-1]))
         seg, cap = self.lad.segment_duration_s, self.lad.buffer_cap_s
         wait = max(0.0, state.buffer_s + seg - cap) if (REAL_TIME_PLAYBACK and state.playing) else 0.0
@@ -157,8 +156,7 @@ class FuguPolicy:
         return self._name
 
     def reset(self) -> None:
-        self.rungs: list[int] = []       # rung delivered for each past chunk (from the state's sizes)
-        self.sent: list[TCP5] = []       # TCP fields at each past chunk's send time
+        self.k = 0                       # index of the chunk being chosen (chunk 0, the lowest rung, is not decided)
 
     def bind(self, tcp: TCPSource) -> None:
         self.tcp = tcp
@@ -168,9 +166,9 @@ class FuguPolicy:
 
     def _past(self, state: State) -> list[tuple[TCP5, float, float]]:
         """(TCP fields at send, size packets, transmission time s) of the last chunks, oldest first."""
-        sizes, dls = state.size_history_kbit, state.download_history_s
-        n = min(len(sizes), len(dls), PAST)
-        k = len(dls)
+        sizes, dls = state.size_history_kbit, state.download_history_s     # windows of the latest chunks
+        n = min(len(sizes), len(dls), PAST, self.k)
+        k = self.k
         out = []
         for j in range(k - n, k):
             out.append((self.tcp.at_send(j), sizes[j - k] * 1000.0 / 8.0 / PKT, float(dls[j - k])))   # type: ignore
@@ -194,8 +192,9 @@ class FuguPolicy:
 
     def decide(self, state: State) -> int:
         assert self.tcp is not None, "FuguPolicy needs a TCP_INFO source (bind)"
+        self.k += 1
+        k = self.k                                              # index of the chunk being chosen
         self.tcp.observe(state)
-        k = len(state.download_history_s)                       # index of the chunk being chosen
         past = self._past(state)
         now = self.tcp.at_send(k)
         seg_index = k
