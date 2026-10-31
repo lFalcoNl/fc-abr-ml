@@ -39,6 +39,15 @@ def tcp_stats() -> dict[str, float]:
 def build(spec: dict[str, Any]) -> Any:
     """A fugu13 / bba13 spec here; any other kind through r11.build (the ML and PREREG9's comparators)."""
     kind = spec["kind"]
+    if "ssim_w" in spec:                              # RC-ABR 13: the ML with the SSIM-aware objective
+        import metrics13
+        import r11
+
+        from abr.policy.rcabr13 import upgrade
+        base = {k: v for k, v in spec.items() if k not in ("ssim_w", "ssim_var_w")}
+        pol = r11.build(base)
+        upgrade(getattr(pol, "inner", pol), metrics13.table(), float(spec["ssim_w"]), float(spec.get("ssim_var_w", 0)))
+        return pol
     if kind not in ("fugu13", "bba13"):
         import r11
         return r11.build(spec)
