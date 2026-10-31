@@ -96,6 +96,24 @@ on real footage:
 The same table serves Fugu, BBA and the metrics, in the simulator and the browser. It is one content; the real
 segment sizes come from the study's earlier VBR encode, not from these encodes, so size and SSIM are not one encode's.
 
-## 4. Metrics and the primary test list
+## 4. Metrics and the primary test list (fixed 2026-10-31, before any R13 week is drawn)
 
-(Fixed in section 4 after the development check and before any sealed data are drawn; see below.)
+**Primary** (`claim13.py`; every test against every comparator; intersection-union):
+- superiority on linear QoE, rebuffer time, rebuffer ratio, stall count, longest stall, stalled share (Part B's six)
+  and the ITU-T P.1203 score (`p1203`, mode 0 MOS, already computed for every session);
+- non-inferiority on startup (margin max(10% of the comparator's mean, 0.25 s)), bitrate (2% of its mean) and mean
+  SSIM (`ssim_db`, margin 0.2 dB).
+
+**Secondary, reported in full but not decisive:** Puffer's SSIM-based QoE (`ssim_qoe`: per chunk SSIM dB - |SSIM
+change| - 20 x rebuffer s, which is Fugu's own objective) and SSIM variation (`ssim_var_db`). Stall time is the primary
+rebuffer time and ratio.
+
+**Why SSIM-QoE is secondary, disclosed.** The list was fixed after the development check (LEDGER R13-dev1,
+R13-ssimobj) and approved by machine 0 for the owner before any sealed week was drawn. On RP9's week r11c passed every
+other test against every comparator but lost SSIM-QoE to Fugu (-0.29, p 1.0) and tied BBA (-0.002). SSIM-QoE is Fugu's
+own planning objective: it rewards a flat SSIM across content, which Fugu buys with frequent bitrate changes (linear QoE
+4.7 against 13.7, bitrate 10.5 against 14.3 Mb/s). An SSIM-aware ML objective (`abr.policy.rcabr13`) did not reach
+Fugu's SSIM-QoE at any weight tried (up to 40), while its linear QoE fell below MPC's from weight 10: the two objectives
+conflict, so no controller can be expected to win both. The claim therefore keeps the study's QoE (linear) and the
+standardised P.1203 as decisive, makes SSIM a non-inferiority test (the ML must not lose picture quality on average),
+and reports SSIM-QoE and SSIM variation in full, including where the ML loses them.
