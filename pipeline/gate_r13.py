@@ -99,7 +99,10 @@ def _checks(kind: str) -> str:
         if subprocess.run([sys.executable, str(PIPE / lock), "check"]).returncode != 0:
             raise SystemExit(f"{lock} check failed: refusing")
     h = _sha(CANDIDATE)
-    check_looks(_committed_looks(), h, kind)
+    looks = _committed_looks()
+    check_looks(looks, h, kind)
+    if not any(e["event"] == "logged" and e["kind"] == kind and e.get("draw_sha256") == _sha(DRAW) for e in looks):
+        raise SystemExit("the draw file differs from the one logged with the look: refusing")
     return h
 
 
@@ -157,7 +160,7 @@ def _log(kind: str, extra: dict[str, Any]) -> None:
     with LOOKS_FILE.open("a") as fh:
         fh.write(json.dumps({"prereg": PREREG, "event": "logged", "kind": kind, "candidate": CANDIDATE.name,
                              "candidate_file_sha256": _sha(CANDIDATE), "lock_sha256": _sha(PIPE / "R13.lock"),
-                             "week": week(kind).isoformat(), **extra, "utc": _now()}) + "\n")
+                             "week": week(kind).isoformat(), "draw_sha256": _sha(DRAW), **extra, "utc": _now()}) + "\n")
     print(f"logged the {kind} look; commit and push pipeline/TEST_LOOKS.jsonl before running it")
 
 
@@ -191,7 +194,7 @@ def _sim_init(wins: list[Any], specs: dict[str, Any]) -> None:
 
     import specs13
     torch.set_num_threads(1)
-    _G["wins"] = wins
+    _G["wins"], _G["specs"] = wins, specs
     _G["pols"] = {k: specs13.build(v) for k, v in _G["specs"].items()}
     _G["tcp"] = specs13.tcp_stats()
 

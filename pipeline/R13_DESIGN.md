@@ -46,7 +46,11 @@ Each input is normalised by its step's training mean and standard deviation.
 every field Fugu needs and builds the rows exactly as ttp.py does (a session's first contiguous run of chunks, the
 padding rule, five targets per row). A seeded uniform sample of 72,000 rows per step per day gives about 1M rows per
 step, Puffer's `CL_MAX_DATA_SIZE`. ttp.py's recipe is kept: cross-entropy, Adam (learning rate 1e-4, weight decay
-1e-4), batch 32, 500 epochs. One difference: 5% of the rows is held out to report the fit.
+1e-4), batch 32. Two differences, for 4 CPUs (500 epochs of batch-32 steps would take hours per network): 5% of the
+rows is held out, and each network keeps its best held-out epoch, stopping after 10 epochs without improvement or at
+120 (the run stopped at 119; best epochs 102-109; held-out cross-entropy 0.355-0.420 for steps 1-5). In the simulator
+the predictor under-estimates the largest chunks' download time by about 25% (1.30 s against 1.66 s for chunks over
+3000 packets on 60 RP9-week windows) and matches the open bin.
 
 **c. Stochastic MPC.** puffer.cc's value iteration, unchanged:
 - horizon 5, a 0.5 s buffer grid up to the 15 s cap, a chunk worth round(4.004 / 0.5) = 8 grid steps;
@@ -75,8 +79,12 @@ The two ratios are in `p13/tcp_stats.json`. The estimate is smoother than a real
 read from the trace rather than measured, so it can only flatter Fugu's predictor in the simulator.
 
 **e. Startup.** Fugu decides from the second chunk on (the first is the lowest rung for every controller, physics
-v4). Its startup rule ("own" or "lowest until playback starts") is chosen on development data, as for every other
-comparator (finding A3).
+v4). Its startup rule was chosen on development data, as for every other comparator (finding A3): "lowest until
+playback starts" (linear QoE 4.56 against 4.36 for its own choice, 30 RP9-week windows).
+
+**f. In the real browser** a request abandoned under rule A1 closes its connection, so the refetch's TCP_INFO is a
+fresh connection's (cwnd 10, no delivery-rate sample); Puffer's server keeps one WebSocket connection and never
+abandons. This is our transport's real state and is disclosed.
 
 ## 3. SSIM for this ladder (`pipeline/ssim13.py`)
 
