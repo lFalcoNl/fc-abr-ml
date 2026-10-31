@@ -13,10 +13,10 @@ import signal
 import time
 from pathlib import Path
 
-MARKS = ("realplayer13/pilot11.py", "realplayer13/decider.py", "realplayer13/server.py", "realplayer13/session.py",
+MARKS = ("realplayer13/pilot13.py", "realplayer13/decider.py", "realplayer13/server.py", "realplayer13/session.py",
          "multiprocessing.spawn", "multiprocessing.resource_tracker", "mm-delay", "mm-link", "chrome-linux/chrome",
          "chrome_crashpad")
-KEEP = ("kill11.py", "keep_pilot.sh", "rp9_kill.py")
+KEEP = ("kill13.py", "rp9_kill.py")
 
 
 def targets() -> list[int]:
