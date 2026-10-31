@@ -10,8 +10,8 @@ bootstrap``, 10,000 resamples). Intersection-union: the claim passes only if eve
 
 Two forms:
 - ``sim_target``: the simulator (PREREG9/S11's units): the 5-seed mean and each seed, each against each comparator;
-- ``tests`` / ``look``: the real browser (RP10's form): the ML slot "ml" (seed i mod 5 on window i) against each
-  comparator, at a group-sequential look's nominal level.
+- ``tests`` / ``final``: the real browser: the ML slot "ml" (seed i mod 5 on window i) against each comparator, one
+  final analysis of all RP_WINDOWS windows at one-sided alpha 0.05 (no early stopping, owner's requirement).
 """
 from __future__ import annotations
 
@@ -28,9 +28,8 @@ NI = {"startup_s": (0.10, 0.25), "bitrate_mbps": (0.02, 0.0), "ssim_db": (0.0, 0
 HIGHER = {"qoe_lin": True, "bitrate_mbps": True, "ssim_qoe": True, "p1203": True, "ssim_db": True}
 TESTS = SUPERIOR + tuple(NI)
 N_SEEDS = 5
-LOOKS = (2000, 4000, 6000)
-NOMINAL = (0.00068, 0.01609, 0.04518)          # Lan-DeMets O'Brien-Fleming spending of one-sided 0.05 (RP10's)
-FUTILITY_P = 0.9
+RP_WINDOWS = 6000
+ALPHA = 0.05
 SEED_DECIDE, SEED_REPORT = 13050, 13051
 
 
@@ -41,7 +40,7 @@ def one(a: np.ndarray, b: np.ndarray, m: str, cl: list[str], alpha: float, seed:
     p = t.p_ni if m in NI else t.p_sup
     return {"test": "NI" if m in NI else "sup", "diff": float(diff.mean()), "margin": float(margin),
             "ci": [t.ci_low, t.ci_high], "p": float(p), "pass": bool(p < alpha and diff.mean() > -margin),
-            "wrong_side": bool(diff.mean() <= -margin and p > FUTILITY_P)}
+            }
 
 
 def tests(rows: list[dict[str, Any]], seed: int, alpha: float, comparators: tuple[str, ...] = COMPARATORS
@@ -56,18 +55,15 @@ def tests(rows: list[dict[str, Any]], seed: int, alpha: float, comparators: tupl
     return out
 
 
-def look(rows: list[dict[str, Any]], k: int, seed: int) -> dict[str, Any]:
-    """Browser look k (0-based) on its first LOOKS[k] windows: PASS, FUTILITY / CONTINUE (k < 2) or FAIL (k = 2)."""
-    n = LOOKS[k]
-    if len(rows) < n:
-        raise ValueError(f"look {k + 1} needs {n} windows, got {len(rows)}")
-    t = tests(rows[:n], seed, NOMINAL[k])
+def final(rows: list[dict[str, Any]], seed: int) -> dict[str, Any]:
+    """The browser claim's one analysis, on all RP_WINDOWS windows: PASS only if every test passes at ALPHA."""
+    if len(rows) != RP_WINDOWS:
+        raise ValueError(f"the analysis needs all {RP_WINDOWS} windows, got {len(rows)}")
+    t = tests(rows, seed, ALPHA)
     passed = sum(v["pass"] for c in t.values() for v in c["tests"].values())
     of = len(COMPARATORS) * len(TESTS)
-    wrong = [f"{c}:{m}" for c, cc in t.items() for m, v in cc["tests"].items() if v["wrong_side"]]
-    decision = ("PASS" if passed == of else "FAIL" if k == len(LOOKS) - 1 else "FUTILITY" if wrong else "CONTINUE")
-    return {"look": k + 1, "n_windows": n, "nominal_alpha": NOMINAL[k], "passed": passed, "of": of,
-            "decision": decision, "wrong_side": wrong, "comparators": t}
+    return {"n_windows": len(rows), "alpha": ALPHA, "passed": passed, "of": of,
+            "decision": "PASS" if passed == of else "FAIL", "comparators": t}
 
 
 def sim_target(rows: list[dict[str, Any]], ml: list[str], comps: dict[str, str], seed: int, alpha: float = 0.05
