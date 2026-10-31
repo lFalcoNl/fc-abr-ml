@@ -17,7 +17,7 @@
 //   reaches the startup threshold, and applies the controller's abandonment rule: A1 (dash.js
 //   AbandonRequestsRule at its defaults) in the page for a comparator; for the ML, its own rule in the decision
 //   service, which the page asks at every whole second of a download with the bytes received by then (an
-//   abandoned download is refetched at the lowest rung);
+//   abandoned download is refetched at the lowest rung, or (R13 learned13) the rung the decider names);
 // - it measures every download (request sent -> last byte, time to first byte) and every stall (the video
 //   element's "waiting" -> "playing", with the buffer level when it began), and posts the whole log when the last
 //   segment is appended.
@@ -59,7 +59,7 @@ async function request(rung, k, rule) {
       const ans = await post("/progress", {sid: SID, sec: step, got_kbit: got * 8 / 1000, ttfb_s: ttfb,
                                            buffer_s: atRequest});
       if (finished) return;
-      if (ans.abandon) { abandon = {rung: 0, at: step}; ctl.abort(); return; }
+      if (ans.abandon) { abandon = {rung: ans.rung || 0, at: step}; ctl.abort(); return; }   // R13: the rule may refetch above 0
       step += 1;
       timer = setTimeout(check, Math.max(0, (sent + step - now()) * 1000));
     };

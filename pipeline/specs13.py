@@ -39,6 +39,10 @@ def tcp_stats() -> dict[str, float]:
 def build(spec: dict[str, Any]) -> Any:
     """A fugu13 / bba13 spec here; any other kind through r11.build (the ML and PREREG9's comparators)."""
     kind = spec["kind"]
+    if "refetch_frac" in spec:                        # R13: learned11's trigger with the graded refetch (abandon13)
+        pol = build({k: v for k, v in spec.items() if k not in ("refetch_frac", "refetch_margin_s")})
+        pol.fetch_rule = learned13(spec, getattr(pol, "inner", pol))
+        return pol
     if any(k in spec for k in ("ssim_w", "max_up", "max_up_after")):     # RC-ABR 13 (abr.policy.rcabr13)
         import metrics13
         import r11
@@ -66,6 +70,19 @@ def build(spec: dict[str, Any]) -> Any:
         pol = LinearBBA(lad, float(spec["lower"]), float(spec["upper"]))
     pol.fetch_rule = None
     return StartupLowest(pol) if spec.get("startup", "own") == "lowest" else pol
+
+
+def learned13(spec: dict[str, Any], pol: Any) -> Any:
+    """``abandon13.fetch_learned13`` from a learned11 spec plus ``refetch_frac`` / ``refetch_margin_s``."""
+    from abr.eval.abandon13 import fetch_learned13
+    from abr.policy.stallnet import StallNet
+    rule, args = spec["abandon"]
+    if rule != "learned11":
+        raise ValueError("the graded refetch extends learned11")
+    ts, margin, fill, guard, min_k, smk, persist = args
+    return fetch_learned13(pol, StallNet(str(PIPE.parent / spec["abandon_net"])),
+                           float(spec["abandon_threshold"]) * ts, margin, fill, guard, min_k, smk, int(persist),
+                           float(spec["refetch_frac"]), float(spec.get("refetch_margin_s", 1.0)))
 
 
 def needs_tcp(pol: Any) -> Any:

@@ -80,6 +80,12 @@ def make_abandon(name: str, policy: Any) -> Any:
     from abr.eval.abandon_rt import Learned, Learned10
     from abr.policy.stallnet import StallNet
     rule, args = spec["abandon"]
+    if rule == "learned11" and "refetch_frac" in spec:     # R13: learned11 with the graded refetch (abandon13)
+        from abr.eval.abandon13 import Learned13
+        ts, margin, fill, guard, min_k, smk, persist = args
+        return Learned13(policy, StallNet(str(ROOT / spec["abandon_net"])), float(spec["abandon_threshold"]) * ts,
+                         margin, fill, guard, min_k, smk, int(persist), frac=float(spec["refetch_frac"]),
+                         refetch_margin_s=float(spec.get("refetch_margin_s", 1.0)))
     if rule == "learned11":                       # R11: (thr_scale, margin, fill, guard, min_k, steady_min_k, persist)
         from abr.eval.abandon11 import Learned11
         ts, margin, fill, guard, min_k, smk, persist = args
