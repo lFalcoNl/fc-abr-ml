@@ -7,7 +7,8 @@ ttp.py's model and settings, unchanged: 62 -> 64 -> 64 -> 21 (ReLU), float64, cr
 0.5 s, Adam (learning rate 1e-4, weight decay 1e-4), batch 32, 500 epochs, inputs normalised by the training mean
 and standard deviation. Data: TRAIN's 14 days, about 1M rows a step (Puffer's CL_MAX_DATA_SIZE). Two differences,
 for this machine's 4 CPUs (500 epochs of batch-32 steps would take 4-8 hours a network): a seeded 5% of the rows is
-held out, and each network keeps its best held-out epoch, stopping after PATIENCE epochs without improvement.
+held out, and each network keeps its best held-out epoch, stopping after PATIENCE epochs without improvement or
+after 120 epochs (resumable from a per-epoch checkpoint).
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from puffer13 import OUT as DATA  # noqa: E402
 
 OUT = PIPE / "p13"
 CK = PIPE / "p13" / "ttp_ckpt"
-EPOCHS, BATCH, LR, WD = 500, 32, 1e-4, 1e-4
+EPOCHS, BATCH, LR, WD = 120, 32, 1e-4, 1e-4
 HOLD = 0.05
 PATIENCE = 10
 SEED = 1313
@@ -90,9 +91,21 @@ def train_all() -> None:
     best_ep = [0] * H
     CK.mkdir(parents=True, exist_ok=True)
     log = CK / "train.log.jsonl"
-    log.unlink(missing_ok=True)
+    ck = CK / "state.pt"
+    epoch0 = 0
+    if ck.exists():                                                  # resume (a container restart loses the process)
+        st = torch.load(ck, weights_only=False)
+        with torch.no_grad():
+            for p_, v in zip(params, st["params"], strict=True):
+                p_.copy_(v)
+        opt.load_state_dict(st["opt"])
+        rngs, best, best_w, best_ep, epoch0 = st["rngs"], st["best"], st["best_w"], st["best_ep"], st["epoch"]
+        torch.set_rng_state(st["torch_rng"])
+    else:
+        log.unlink(missing_ok=True)
     tr_t = [torch.from_numpy(t) for t in TR_IDX]
-    for epoch in range(1, EPOCHS + 1):
+    epoch = epoch0
+    for epoch in range(epoch0 + 1, EPOCHS + 1):
         t0 = time.time()
         order = torch.stack([tr_t[h][torch.from_numpy(rngs[h].permutation(len(TR_IDX[h]))[:n_tr])]
                              for h in range(H)])                     # (H, n_tr)
@@ -121,6 +134,10 @@ def train_all() -> None:
             f.write(json.dumps(rec) + "\n")
         print(f"[fugu13] epoch {epoch} hold {[round(v, 4) for v in vl]} acc {[round(a, 3) for a in acc]} "
               f"({rec['epoch_s']:.0f} s)", flush=True)
+        torch.save({"params": [p_.detach().clone() for p_ in params], "opt": opt.state_dict(), "rngs": rngs,
+                    "best": best, "best_w": best_w, "best_ep": best_ep, "epoch": epoch,
+                    "torch_rng": torch.get_rng_state()}, str(ck) + ".tmp")
+        Path(str(ck) + ".tmp").replace(ck)
         if epoch - max(best_ep) >= PATIENCE:
             break
     nets = []
