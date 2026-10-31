@@ -2,9 +2,11 @@
 
 Tests per comparator (SUPERIOR, NI; HIGHER marks the metrics where higher is better):
 - superiority on linear QoE, the five stall metrics (rebuffer time, rebuffer ratio, stall count, longest stall,
-  stalled share), Puffer's SSIM-based QoE (``ssim_qoe``) and the ITU-T P.1203 score (``p1203``, mode 0 MOS);
+  stalled share) and the ITU-T P.1203 score (``p1203``, mode 0 MOS);
 - non-inferiority on startup (margin max(10% of the comparator's mean, 0.25 s)), bitrate (2% of its mean) and
   mean SSIM (``ssim_db``, margin 0.2 dB).
+Secondary (reported in full, not decisive; R13_DESIGN.md section 4): Puffer's SSIM-based QoE (``ssim_qoe``, Fugu's
+own objective) and SSIM variation (``ssim_var_db``).
 Statistic: one-sided recording-clustered paired bootstrap of the mean window difference (``common.clustered_
 bootstrap``, 10,000 resamples). Intersection-union: the claim passes only if every test passes.
 
@@ -22,11 +24,11 @@ import numpy as np
 from common import clustered_bootstrap, recording_of
 
 COMPARATORS = ("fugu", "bba", "mpc", "robustmpc", "bola", "pensieve_puffer")
-SUPERIOR = ("qoe_lin", "rebuffer_s", "rebuffer_ratio", "stall_count", "longest_stall_s", "stalled", "ssim_qoe",
-            "p1203")
+SUPERIOR = ("qoe_lin", "rebuffer_s", "rebuffer_ratio", "stall_count", "longest_stall_s", "stalled", "p1203")
 NI = {"startup_s": (0.10, 0.25), "bitrate_mbps": (0.02, 0.0), "ssim_db": (0.0, 0.2)}   # (share of |mean|, floor)
 HIGHER = {"qoe_lin": True, "bitrate_mbps": True, "ssim_qoe": True, "p1203": True, "ssim_db": True}
 TESTS = SUPERIOR + tuple(NI)
+SECONDARY = {"ssim_qoe": True, "ssim_var_db": False}     # reported in full, not decisive (True: higher is better)
 N_SEEDS = 5
 RP_WINDOWS = 6000
 ALPHA = 0.05
@@ -43,6 +45,13 @@ def one(a: np.ndarray, b: np.ndarray, m: str, cl: list[str], alpha: float, seed:
             }
 
 
+def secondary(a: np.ndarray, b: np.ndarray, m: str, cl: list[str], seed: int) -> dict[str, Any]:
+    """A secondary metric: the ML's mean advantage (positive = ML better), its 95% CI and one-sided p."""
+    diff = (a - b) if SECONDARY[m] else (b - a)
+    t = clustered_bootstrap(diff, cl, 0.0, 0.05, seed)
+    return {"diff": float(diff.mean()), "ci": [t.ci_low, t.ci_high], "p": float(t.p_sup)}
+
+
 def tests(rows: list[dict[str, Any]], seed: int, alpha: float, comparators: tuple[str, ...] = COMPARATORS
           ) -> dict[str, Any]:
     """Every test on ``rows`` ({"name", "m": {slot: metrics}}, slots "ml" and the comparators) at level alpha."""
@@ -51,7 +60,9 @@ def tests(rows: list[dict[str, Any]], seed: int, alpha: float, comparators: tupl
     for c in comparators:
         res = {m: one(np.array([r["m"]["ml"][m] for r in rows]), np.array([r["m"][c][m] for r in rows]), m, cl,
                       alpha, seed) for m in TESTS}
-        out[c] = {"tests": res, "pass": all(v["pass"] for v in res.values())}
+        sec = {m: secondary(np.array([r["m"]["ml"][m] for r in rows]), np.array([r["m"][c][m] for r in rows]), m, cl,
+                            seed) for m in SECONDARY}
+        out[c] = {"tests": res, "pass": all(v["pass"] for v in res.values()), "secondary": sec}
     return out
 
 
@@ -82,8 +93,10 @@ def sim_target(rows: list[dict[str, Any]], ml: list[str], comps: dict[str, str],
     for u, labs in units.items():
         res = {}
         for c, lab in comps.items():
-            t = {m: one(np.mean([col(x, m) for x in labs], axis=0), col(lab, m), m, cl, alpha, seed) for m in TESTS}
-            res[c] = {"tests": t, "pass": all(v["pass"] for v in t.values())}
+            a_ = {m: np.mean([col(x, m) for x in labs], axis=0) for m in (*TESTS, *SECONDARY)}
+            t = {m: one(a_[m], col(lab, m), m, cl, alpha, seed) for m in TESTS}
+            sec = {m: secondary(a_[m], col(lab, m), m, cl, seed) for m in SECONDARY}
+            res[c] = {"tests": t, "pass": all(v["pass"] for v in t.values()), "secondary": sec}
         out["units"][u] = {"comparators": res, "pass": all(v["pass"] for v in res.values())}
     out["passed"] = sum(v["pass"] for u in out["units"].values() for c in u["comparators"].values()
                         for v in c["tests"].values())
