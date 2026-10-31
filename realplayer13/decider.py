@@ -42,8 +42,9 @@ def answer(ms: MeasuredSession, body: dict) -> dict:
     """The reply to one forwarded player call."""
     if body["path"] == "/progress":
         ttfb = body.get("ttfb_s")
-        return {"abandon": ms.check(float(body["sec"]), float(body["got_kbit"]), None if ttfb is None else float(ttfb),
-                                    float(body["buffer_s"]))}
+        ab = ms.check(float(body["sec"]), float(body["got_kbit"]), None if ttfb is None else float(ttfb),
+                      float(body["buffer_s"]))
+        return {"abandon": ab, "rung": int(getattr(ms.abandon, "refetch", 0)) if ab else 0}
     if body.get("last"):
         x = body["last"]
         ms.record(Download(int(x["rung"]), x["bytes"] * 8 / 1000.0, float(x["fetch_s"]), float(x["final_s"]),
