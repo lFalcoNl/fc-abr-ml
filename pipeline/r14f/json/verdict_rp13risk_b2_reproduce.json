@@ -1,0 +1,28 @@
+{
+ "verdicts": [
+  {
+   "id": "F-rp13risk-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced. gate_r14 still has MACHINES=12, SEGMENT=50 and PUSH_EVERY=50*MACHINES, and protocol_problems rejects the owner's M=50 / 60-per-segment layout. One extra detail the finder left out: with PUSH_EVERY=2500 the check also still returns 'MACHINES 50 does not divide 120'. That message is wrong in itself, because 6000/50 = 120 windows per machine is an even split; the check tests 120 % M, which is the wrong quantity. owner14 at M=50 gives every machine all 5 seeds and 24 windows per (machine, seed) cell. Under RP13's i % 60 rule each machine had a single seed (K % 5). Removing the excluded machines {7,8,51..59} from that rule gives exactly 1100/1000/900/900/1000, which matches AMENDMENT_RP13_2.md:16. Four of the cited document lines say the coordinator plays nothing. Citation slips: PREREG_R14.md:28 is the D9 looks row (the coordinator claim is at :100), and gate_r13 owner() is at :253-254 (MACHINES=60 is at :56).",
+   "evidence": "sed gate_r14.py:83 'MACHINES = 12', :84 'PUSH_EVERY = 50 * MACHINES', :93 'SEGMENT = 50'. protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120: ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500): ...']; protocol_problems(50,2500,6000) -> ['MACHINES 50 does not divide 120: ...', 'RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500']; protocol_problems() -> []. Counter over owner14(i,50,5), i<6000: 250 (machine,seed) cells all = 24; 50 machines all = 120. gate_r13.py:56 MACHINES = 60; :253-254 'return i % MACHINES'; :279 ml_s{i % 5}. PREREG_R14.md:100 'the coordinating session plays nothing'; RP14_WORKER.md:15 'plays nothing'; launch_checklist_r14.md:37 'the coordinator plays nothing'; PIPELINE_R14.md:43 and :331 'plays nothing'."
+  },
+  {
+   "id": "F-rp13risk-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The LEDGER entry confirms it. 11 of 60 RP13 workers (K=49..59) never started because of platform concurrency, while K=0..48 plus the coordinator ran, i.e. 50 sessions. R14's coordinator + 49 workers is also 50, so R14 sits exactly at the level RP13 reached. PREREG_R14 has no lost or never-started machine rule (D11 covers only failed windows), so needs_registration is the right label. Caveats: '50 is the platform cap' is an inference, since RP13 only shows that 50 ran and 60 did not. RP13-2 excluded machines 7 and 8 as well as 51..59, not only the never-started ones. That D3/D4 runner sessions are still live is not verified here. launch_checklist_r14.md:29-31 already says to keep M at or below 49 workers and to count unarchived sessions, but it registers no exclusion rule and no minimum n.",
+   "evidence": "sed -n 398p LEDGER.jsonl: R13-ops-1 '11 of the 60 RP13 worker sessions (K=49..59) never started (pending ...; platform concurrency) ... Workers K=0..48 are playing'. grep -i 'lost|never.start|take.over|exclu|minimum' PREREG_R14.md -> only D11 (failed windows) and the D12 month-exclusion list. launch_checklist_r14.md:29-31 'Keep M at or below the number that ran together before (49)'. AMENDMENT_RP13_2.md:8 'EXCLUDED_MACHINES = {7, 8, 51..59}'. TEST_LOOKS.jsonl last line: rp13 final n_windows 4900, FAIL 58/60."
+  },
+  {
+   "id": "F-rp13risk-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Partly reproduced. The hard-coded path counts match: gap_v5 4, risk 3, pilots 2, rp9_gap 1. Neither /home/user/fc-abr nor /home/user/fc-abr-r14 exists. pilot14.py defaults ROOT to /home/user/fc-abr, at line 24 rather than 22. After rewriting the paths to this checkout, all four .out files and both .json outputs come out byte-identical to the committed ones. One discrepancy: pipeline/p11_runs/t15_rp9/rp9.jsonl is present in the working tree now and git status is clean, so 'missing from working tree' does not hold at the moment, and the 'restore rp9.jsonl' recommendation is moot. The main claim (the scripts do not run from this checkout without path edits) still holds.",
+   "evidence": "grep -c '/home/user/fc-abr/|fc-abr-r14' rp13risk_{gap_v5,pilots,risk,rp9_gap}.py -> 4,2,3,1. ls -d /home/user/fc-abr /home/user/fc-abr-r14 -> No such file or directory (both). realplayer14/pilot14.py:24 'ROOT = Path(os.environ.get(\"FCABR_REPO\") or \"/home/user/fc-abr\")'. ls -l pipeline/p11_runs/t15_rp9/rp9.jsonl -> 6860714 bytes, Oct 31 18:39; git ls-files lists it; git status --short shows nothing. Rewritten copies run with python3 -I in the scratch dir: rp9_gap rc=0 SAME, gap_v5 rc=0 SAME, risk rc=0 SAME, pilots rc=0 SAME; gap_v5.json SAME; risk.json SAME (cmp against pipeline/r14/rp13risk_*)."
+  }
+ ]
+}
