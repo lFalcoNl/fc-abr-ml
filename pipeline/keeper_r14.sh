@@ -22,6 +22,10 @@
 #     sh keeper_r14.sh K                run the keeper for machine K (detached: setsid nohup sh ... &)
 #     sh keeper_r14.sh check            post-restart quick check: Chromium sha256, mm-link, the rp user (exit 1 if wrong)
 #     sh keeper_r14.sh cleanup          one cleanup of stale browser profiles, then exit
+#     sh keeper_r14.sh install-cache [SHA256]   T4: copy the committed week cache (pipeline/p14/week_cache/, built once by the
+#                                       coordinator's `gate_r14.py build-cache`) to datasets/puffer/ and verify it against the
+#                                       committed sha256 record (and against SHA256, the hash of the LAUNCH message, if given).
+#                                       Workers never build the week; the gate and every (re)start check it again.
 #     sh keeper_r14.sh --self-test      dry test of the functions with a fake log directory; touches nothing real
 #
 # Every setting below can be overridden from the environment (that is how --self-test points it at fake paths).
@@ -60,6 +64,9 @@ R=$KEEPER_REPO
 : "${PREFLIGHT:=1}"          # 0: skip the pre-start checks (self-test only)
 : "${MM_BIN:=mm-link}"
 : "${RP_USER:=rp}"
+: "${CACHE_SRC:=$R/pipeline/p14/week_cache}"                  # T4: the committed week cache and its sha256sum-format record
+: "${CACHE_DST:=$(dirname "$WEEK")}"                          # where the gate reads it (datasets/puffer)
+: "${CACHE_CHECK:=1}"        # 0: skip the week-cache check (self-test only)
 # LOCK_CHECK_CMD (self-test only): stands in for `python3 pipeline/lock_r14.py check`; it must print R14.lock OK as its last line
 
 # --------------------------------------------------------------------------------------------------- primitives
@@ -246,6 +253,39 @@ lock_check() {
   return 0
 }
 
+# cache_check : the installed week cache (CACHE_DST/windows6_rp14.{npz,json}) must match the committed sha256 record
+# (CACHE_SRC/windows6_rp14.sha256, `sha256sum` format). Missing record or files, or a different hash: refusal. T4: the player
+# never builds the week, so a (re)start without the verified cache would fail in the gate anyway; this says why in the ops log.
+cache_check() {
+  [ "$CACHE_CHECK" = 1 ] || return 0
+  cc_rec=$CACHE_SRC/windows6_rp14.sha256
+  [ -f "$cc_rec" ] || { echo "week cache record is missing ($cc_rec): the coordinator has not committed the cache; refusing to play"; return 1; }
+  cc_out=$(cd "$CACHE_DST" 2> /dev/null && sha256sum -c --quiet "$cc_rec" 2>&1) || {
+    echo "week cache differs or is not installed in $CACHE_DST: $(printf '%s' "$cc_out" | head -n 1 | cut -c1-160) (run: sh pipeline/keeper_r14.sh install-cache)"
+    return 1
+  }
+  return 0
+}
+
+# install_cache [SHA256] : verify the committed cache against its record (and the npz hash against SHA256 when given), copy
+# both files to CACHE_DST (temp name, then rename), verify the copies. Prints "week cache OK sha256 <npz hash>".
+install_cache() {
+  ic_rec=$CACHE_SRC/windows6_rp14.sha256
+  [ -f "$ic_rec" ] || { echo "week cache record is missing ($ic_rec): git pull (the coordinator commits the cache before LAUNCH)"; return 1; }
+  ic_want=$(awk '$2 == "windows6_rp14.npz" {print $1}' "$ic_rec")
+  if [ -n "${1:-}" ] && [ "$1" != "$ic_want" ]; then
+    echo "committed week cache sha256 $ic_want differs from the LAUNCH message's $1: refusing"
+    return 1
+  fi
+  ic_out=$(cd "$CACHE_SRC" && sha256sum -c --quiet "$ic_rec" 2>&1) || { echo "committed week cache differs from its record: $(printf '%s' "$ic_out" | head -n 1 | cut -c1-160)"; return 1; }
+  mkdir -p "$CACHE_DST"
+  for ic_f in windows6_rp14.npz windows6_rp14.json; do
+    cp "$CACHE_SRC/$ic_f" "$CACHE_DST/$ic_f.part" && mv -f "$CACHE_DST/$ic_f.part" "$CACHE_DST/$ic_f" || { echo "cannot install $ic_f into $CACHE_DST"; return 1; }
+  done
+  cache_check || return 1
+  echo "week cache OK sha256 $ic_want"
+}
+
 # launch_check : refuse (exit 1, message) unless (a) HEAD CONTAINS the LAUNCH commit (a shard commit, a pull or a push after
 # LAUNCH is fine; a prefix of 7 or 12 characters both work) and (b) the lock check passes. H1 of the phase B review: the old
 # test HEAD == LAUNCH refused every restart after the first pull or push.
@@ -261,7 +301,7 @@ launch_check() {
       return 1
     fi
   fi
-  lock_check
+  lock_check && cache_check
 }
 
 start_shard() {
@@ -360,7 +400,7 @@ self_test() {
   OPS_ROOT=$fake/ops; ROWS=$fake/rows.jsonl; WEEK=$fake/week.npz; TMP=$fake/tmp; LOOKS=$fake/repo/pipeline/TEST_LOOKS.jsonl
   R=$fake/repo; DRY=1; BRANCH=""; K=7; OPS=$OPS_ROOT/m$K; LOG=$OPS/gate_run.log; mkdir -p "$OPS"
   STALL_MIN=45; BUILD_MIN=180; CLEAN_MIN=180; MAX_NOPROGRESS=3; FETCH_EVERY=1000; CLEAN_EVERY=1
-  GATE_PY=gate_selftest_marker.py; PREFLIGHT=0
+  GATE_PY=gate_selftest_marker.py; PREFLIGHT=0; CACHE_CHECK=0
   lock_ok() { echo "R14.lock OK"; }
   lock_bad() { echo "R14.lock MISMATCH: realplayer14/harness.py"; return 1; }
   LOCK_CHECK_CMD=lock_ok; LAUNCH=""
@@ -547,6 +587,28 @@ self_test() {
   FAKE_RUN=0; : > "$OPS/interruptions.log"; printf '=== start q\n=== exit 5\n' > "$LOG"; noprog=2; tick
   check "tick: exit 5 waits (no restart, noprog unchanged)" "$noprog $(grep -c '(re)started' "$OPS/interruptions.log")" "2 0"
 
+  # 7b. T4 week cache: install-cache verifies the committed cache against its record and the LAUNCH message's hash, copies,
+  #     and every restart (launch_check) refuses without the installed, matching cache
+  CACHE_SRC=$fake/cache_src; CACHE_DST=$fake/cache_dst; CACHE_CHECK=1; mkdir -p "$CACHE_SRC"; rm -rf "$CACHE_DST"
+  printf 'fake npz\n' > "$CACHE_SRC/windows6_rp14.npz"; printf '{"fake": 1}\n' > "$CACHE_SRC/windows6_rp14.json"
+  check "install-cache without a record refuses" "$(install_cache | cut -c1-40)" "week cache record is missing ($CACHE_SRC/wi"
+  (cd "$CACHE_SRC" && sha256sum windows6_rp14.npz windows6_rp14.json > windows6_rp14.sha256)
+  cs=$(sha256sum "$CACHE_SRC/windows6_rp14.npz" | awk '{print $1}')
+  check "launch_check refuses before the cache is installed" "$(launch_check | cut -c1-37)" "week cache differs or is not installe"
+  check "install-cache with a wrong LAUNCH hash refuses" "$(install_cache 0000)" "committed week cache sha256 $cs differs from the LAUNCH message's 0000: refusing"
+  check "... and installs nothing" "$([ -e "$CACHE_DST/windows6_rp14.npz" ] && echo yes || echo no)" no
+  check "install-cache with the right hash" "$(install_cache "$cs")" "week cache OK sha256 $cs"
+  check "the installed npz equals the committed one" "$(cmp -s "$CACHE_SRC/windows6_rp14.npz" "$CACHE_DST/windows6_rp14.npz" && echo same)" same
+  check "install-cache is idempotent (no hash given)" "$(install_cache)" "week cache OK sha256 $cs"
+  launch_check > /dev/null && r=ok || r=fail; check "launch_check passes with the installed cache" "$r" ok
+  printf 'tampered\n' >> "$CACHE_DST/windows6_rp14.npz"
+  check "launch_check refuses a changed installed cache" "$(launch_check | cut -c1-37)" "week cache differs or is not installe"
+  printf 'tampered\n' >> "$CACHE_SRC/windows6_rp14.json"
+  check "install-cache refuses a committed cache that differs from its record" "$(install_cache | cut -c1-48)" "committed week cache differs from its record"
+  rm -f "$CACHE_SRC/windows6_rp14.sha256"
+  check "launch_check refuses without a committed record" "$(launch_check | cut -c1-30)" "week cache record is missing"
+  CACHE_CHECK=0
+
   # 8. SOCK_GLOB matches the decider socket name of the R14 harness (cleared before every start, so a mismatch leaves
   #    stale sockets from the killed deciders)
   hz=""
@@ -568,7 +630,8 @@ self_test() {
 case ${1:-} in
   --self-test) self_test; exit $? ;;
   check) BRANCH=""; quick_check; exit $? ;;
+  install-cache) install_cache "${2:-}"; exit $? ;;
   cleanup) OPS=$OPS_ROOT/cleanup; mkdir -p "$OPS"; echo "removed $(cleanup_profiles) stale browser profile dirs"; exit 0 ;;
-  "") echo "usage: keeper_r14.sh MACHINE | check | cleanup | --self-test"; exit 2 ;;
+  "") echo "usage: keeper_r14.sh MACHINE | check | cleanup | install-cache [SHA256] | --self-test"; exit 2 ;;
   *) run_keeper "$1"; exit $? ;;
 esac

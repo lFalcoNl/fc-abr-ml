@@ -116,95 +116,91 @@ the `dev_result` lines; if none does, the sentence "r11c stays the candidate bec
 
 ## 3. Claim (`claim14.py`)
 
-**Primary tests per comparator. DRAFT decision (D3, D5), evidence: fairness-1, F-statistics-5, F-statistics-6, rp13risk-3,
-rp13risk-1, F-metrics-1.** Nine tests per comparator (`claim14.test_list()` with `PRIMARY_P1203 = None`):
-- **vs the seven** (`fugu`, `bba`, `mpc`, `robustmpc`, `bola`, `pensieve_puffer`, `ttp_mpc`): **superiority** on linear QoE,
-  rebuffer time, rebuffer ratio, stall count, longest stall, stalled share;
-- **vs the three conservative specs** (`cons_robustmpc_h8`, `cons_mpc_h8`, `cons_bola_bt12`): **superiority** on linear QoE;
-  **non-inferiority** on the five stall metrics with the fixed margins `claim14.NI_STALL`: rebuffer_s 0.02 s, rebuffer_ratio
-  0.0001, stall_count 0.01 per window, longest_stall_s 0.02 s, stalled 0.005. **Disclosed:** these margins were set after the
-  development run D1 (`pipeline/r14/results_from_findings/full/score.txt`) had shown that the ML does not beat the conservative
-  specs on stalls (vs cons_robustmpc_h8: rebuffer +0.011 p 0.051, longest +0.012 p 0.050, stall_count +0.0017 p 0.260, stalled
-  +0.0019 p 0.243); they are not blind. The claim against these three is "better QoE at no worse stalls", not "beats both".
-- **vs all ten, non-inferiority** (quality and startup guards, R13 margins): startup (max(10% of the comparator's mean, 0.25 s)),
-  bitrate (2% of the comparator's mean), mean SSIM dB (0.2 dB).
-- **P.1203 is not a primary test** (D5/D7 below). `claim14.NI_OVERRIDES` is empty.
+**DRAFT; rewritten 2026-11-03 for the owner's decision of 20:10Z (`DECISIONS.md`, T3) and the addendum of 20:34Z. The numbers
+below are from D3 and RP13 and change when T2's comparator margins replace D3's.** The pool is whatever `claim14.comparators()`
+returns (10 names today, K = 10; T2 is redesigning it); nothing below names a comparator except as a worked example.
 
-Per look: 10 comparators x 9 tests = 90 primary tests per unit: 45 superiority (7 x 6 + 3 x 1) and 45 non-inferiority
-(3 x 5 + 10 x 3). Superiority and non-inferiority counts are reported separately (`claim14.final`: `sup_passed/sup_of`,
-`ni_passed/ni_of`).
+**Primary tests (superiority only).** Linear QoE (`qoe_lin`) and rebuffer time (`rebuffer_s`) against EACH comparator of the
+registered pool: 2K one-sided superiority tests (20 today), **Holm-corrected at familywise alpha 0.05** (`claim14.holm`,
+`claim14.PRIMARY_METRICS`, `MULTIPLICITY = holm`). Each test carries its bootstrap p, its Holm-adjusted p and `pass` = Holm
+rejection with a positive estimate. The non-inferiority machinery (`NI`, `NI_STALL`, `NI_OVERRIDES`) stays in the code and
+is out of the decision. **Secondary tests** (`claim14.SECONDARY_TESTS`): rebuffer ratio, stall count, longest stall, stalled
+share, P.1203, startup, bitrate, mean SSIM dB: the same bootstrap and the same output (diff, 95% CI, p, sign-flip p), reported
+for every comparator, **never part of pass/fail** (startup, bitrate, SSIM keep their R13 margins and the stall metrics their
+`NI_STALL` margins against the conservative specs as reporting forms; P.1203 is superiority, `PRIMARY_P1203 = None`). CI-only
+secondaries: SSIM-QoE, SSIM variation, P.1203 under the 1080p inputs. Disclosed: the choice of the primary family was made after D1/D3
+and after RP13's result; the old 9-test family with stall NI tests (D3/D5 of the register) is superseded.
 
-**P.1203. DRAFT decision (D5/D7), evidence: rp13risk-1, F-rp13risk-1, F-rp13risk-2, F-metrics-1, F-fairness-1,
-F-statistics-5, metrics-2, metrics-4, F-metrics-4.** P.1203 leaves the primary family (`claim14.PRIMARY_P1203 = None`):
-- the registered 4K input lost in the browser in RP13 with the ML ahead (+0.0032, p 0.209), a coin flip that more windows do
-  not rescue (closed-form P(pass) about 0.64 at 6000; F-rp13risk-2);
-- the study-ladder input (`p1203_14`: 1080p display, study ladder, audio MOS 5) is blind above 6 Mb/s (it scores 6 Mb/s 4.6077
-  above 10 and 16 Mb/s 4.5947, an outcome-independent validity defect, F-metrics-1) and the ML loses on it in the simulator
-  (vs BBA -0.076, p 1.000; also vs BOLA, Pensieve, MPC, TTP-MPC, cons_robustmpc_h8, cons_mpc_h8; F-fairness-1, F-statistics-5).
+**Statistic.** One-sided recording-clustered paired bootstrap (`common.clustered_bootstrap`, B = 10,000), alpha 0.05,
+seeds 14050 (decides) / 14051 (reported), 95% CIs labelled, p at the bootstrap floor shown as "p < 1/10001", sign-flip p
+co-reported, not decisive.
 
-The primary quality guards are therefore the mean SSIM dB non-inferiority (0.2 dB) and the bitrate non-inferiority (2%).
-**P.1203 is reported as a secondary**, with its 95% CI under both bootstrap seeds and no pass/fail, under three inputs
-(`claim14.SECONDARY`): `p1203` (the registered 4K input, R13's), `p1203_14` (1080p display + study ladder + audio MOS 5) and
-`p1203_1080` (1080p display). The metric is named exactly as "ITU-T P.1203 mode 0, video-only, audio fixed at MOS 5"
-(metrics-2). Disclosed: the encoding is modelled as h264 at 30 fps with nominal ladder bitrates (metrics-4); the window cut is
-treated as the session end (F-metrics-4); **this decision was made after D1 and after RP13's result.** The three inputs come from
-the browser rows (and the development arms, `play_one14`); the registered simulator looks (`gate_r14.py sim`, R13's `play_one`)
-carry the registered input `p1203` only, and `claim14.sim_target` lists the secondary metrics the rows lack under
-`secondary_missing` instead of dropping them silently (phase B review L6).
+**Units and the pass rule.** Simulator looks (confirm14, test14): units = the 5-seed mean and each seed; per unit Holm over the 2K
+tests. A simulator look PASSES iff **(i) the 5-seed-mean unit rejects all 2K primary tests after Holm AND (ii) the per-seed rule
+`PER_SEED_RULE = direction`: every one of the five seed units has a positive estimate (ML better) on every primary test.** Why
+direction and not "every seed passes Holm": the mean unit carries the significance; a seed rule that demands significance per seed
+has joint power 0.29 at 1500 windows and 0.64 at 3000 against 0.53 / 0.88 for the mean unit alone (table below), while the direction
+rule costs nothing (0.52 / 0.88). 'holm' and 'none' remain selectable (`claim14.sim_target(per_seed_rule=...)`) and are the owner's
+alternatives. Browser look (rp14): the ML slot (window i plays seed `i % 5`) against each comparator, one analysis, PASS iff all 2K
+primary tests are rejected after Holm; no seed unit exists in the browser. Looks run in order confirm14 -> test14 -> rp14, each on a new week,
+each gating the next; no alpha is spent across looks (each is its own pass/fail on fresh data); the chain probability is the product of the look powers.
 
-**Secondary (reported in full, not decisive). DRAFT decision (D6), evidence: planner-1, F-planner-6, F-planner-7, F-planner-3,
-fairness-6, F-fairness-5, fairness-3, F-rp13risk-4.**
-- Puffer's SSIM-QoE and SSIM variation (as R13), and P.1203 under the three inputs above.
-- Descriptive arms from **R14F-dev-1** (`LEDGER.jsonl:404`, planner ablation on rp9, 3000 windows, physics v5; its rows and
-  `score_all.json` are to be committed before the freeze): "ML planner + A1", "comparator + ML trigger" (TTP-MPC and the
-  pool comparators), "TTP-MPC + A1". Reported as **contrasts with 95% CIs** (full ML minus ML planner + A1; full ML minus
-  TTP-MPC + ML trigger; TTP-MPC + ML trigger minus TTP-MPC + A1), no pass/fail and no bare Shapley share; the word "mainly"
-  is not used unless defined numerically before the score is read (F-planner-7). The decomposition is stated as being from
-  TTP-MPC + A1 and the R13 pool only unless cons_robustmpc_h8 +/- trigger arms are added before the freeze (F-planner-6).
-- Send-time-buffer arms: `sb_bba` only (`sb_bola` equals BOLA, F-fairness-5). `a1_fugu_bc` (bias-corrected Fugu) descriptive.
-- The dash.js-rule arms (D4), simulator only.
-- **Browser ablation and full-pool browser pilot: none has run.** The freeze will say **"no browser ablation; simulator
-  decomposition only"** unless the owner funds the pilots before the freeze. If funded, both run on a non-coordinator 8-lane
-  machine on rp9 (development data), with a LEDGER hypothesis and a scorer committed first, `FCABR_REPO` set and no blanket
-  `SEALED_OK`: (a) the ablation pilot `cd abr_v2 && python ../realplayer14/pilot14.py --windows ablation --tag p14_ablation`
-  (238 windows, six slots; outcome-selected windows, decomposition only); (b) the full-pool pilot `cd abr_v2 && python
-  ../realplayer14/pilot14.py --windows pool --slots pool --tag p14_pool` (preset `pool`: rp9 positions step 5, 600 windows,
-  the ML and every comparator of `control.COMPARATORS`), with the acceptance "ML-minus-BBA browser P.1203 shift within 0.02 of
-  the simulator" written before it runs (F-rp13risk-4).
+**Shrinkage (RP13, burned; `pipeline/r14/results_power/shrinkage_rp13.md`).** For the same 4900 windows RP13 has the browser (`real`) and
+simulator (`sim`) metrics of the ML slot and six comparators. shrink = mean real diff / mean sim diff (positive = ML better), 95% CI over 10,000
+recording-clusters resamples (`pipeline/r14/power14.py`; rows `pipeline/p13_runs/sealed_rp13/rows_final.jsonl`, clusters = `common.recording_of`, as `claim13.tests`):
 
-**Statistic. DRAFT decision (D8), evidence: statistics-2, statistics-5, statistics-4.** One-sided recording-clustered paired
-bootstrap (`common.clustered_bootstrap`, B = 10,000 = `common.BOOT`, locked; Monte Carlo SE of p about 0.0022 at p 0.05),
-intersection-union (every primary test must pass), alpha 0.05. Bootstrap seed `claim14.SEED_DECIDE` = 14050 decides,
-`claim14.SEED_REPORT` = 14051 is reported. Every CI is printed with its level (95%). A p at the bootstrap floor is shown as
-"p < 1/10001" (`claim14.format_p`). Each test also carries `p_signflip`, a cluster sign-flip randomisation p on the same
-clusters and seed: co-reported, **not decisive**.
-- **Simulator:** units = the 5-seed mean and each seed (6 units), each against each of the 10 comparators: 6 x 90 = 540
-  primary tests per look.
-- **Browser:** the ML slot (window i plays seed `i % 5`) against each comparator, one analysis of all analysed windows:
-  90 primary tests.
+| comparator | qoe_lin shrink [95% CI] | rebuffer_s shrink [95% CI] | rebuffer_s SE ratio real/sim |
+|---|---|---|---|
+| fugu | 1.01 [1.01, 1.01] | 1.21 [0.97, 1.59] | 0.85 |
+| bba | 1.01 [0.99, 1.04] | 1.01 [0.86, 1.25] | 0.78 |
+| mpc | 3.00 [2.84, 3.18] | 1.07 [0.93, 1.23] | 0.92 |
+| robustmpc | 2.23 [2.15, 2.31] | 0.83 [0.22, 1.62] | 1.22 |
+| bola | 1.58 [1.53, 1.62] | 1.15 [0.74, 1.71] | 1.26 |
+| pensieve_puffer | 1.31 [1.24, 1.38] | 0.80 [0.68, 0.93] | 0.71 |
 
-**Power. DRAFT decision (D9), evidence: F-statistics-6.** Plug-in power (`claim14.power_table` on D1's `score.json`, 1500 rp9
-windows, 5-seed mean unit, simulator; the D1 point estimate taken as the truth), computed 2026-11-03. Of the primary tests
-that D1 scores in the registered form, 65 have p at the bootstrap floor (power at least 0.9999998 at 4900); the others:
+Shrinkage above 1 (the browser favours the ML more than the simulator does, mostly on QoE vs the MPC family) is **not credited** (the power uses min(shrink, 1)); the rebuffer_s shrinkages are noisy because the simulator differences are tiny
+(RobustMPC: CI 0.2 to 1.6). For `ttp_mpc` and `cons_mpc_h8` the `mpc` shrinkage is used, `cons_robustmpc_h8` uses `robustmpc`, `cons_bola_bt12` uses `bola`.
 
-| comparator (D1 arm) | test | D1 diff | D1 p | power n=4900 | n=6000 | n=12000 |
-|---|---|---|---|---|---|---|
-| robustmpc (a1_robustmpc) | rebuffer_s | +0.0148 | 0.0097 | 0.995 | 0.999 | 1.000 |
-| robustmpc | rebuffer_ratio | +0.0001 | 0.0095 | 0.995 | 0.999 | 1.000 |
-| robustmpc | stall_count | +0.0071 | 0.0112 | 0.993 | 0.998 | 1.000 |
-| robustmpc | longest_stall_s | +0.0148 | 0.0096 | 0.995 | 0.999 | 1.000 |
-| robustmpc | stalled | +0.0065 | 0.0122 | 0.992 | 0.998 | 1.000 |
-| bola (a1_bola) | rebuffer_s | +0.0244 | 0.0004 | 1.000 | 1.000 | 1.000 |
-| bola | rebuffer_ratio | +0.0001 | 0.0004 | 1.000 | 1.000 | 1.000 |
-| bola | stall_count | +0.0097 | 0.0007 | 1.000 | 1.000 | 1.000 |
-| bola | longest_stall_s | +0.0233 | 0.0004 | 1.000 | 1.000 | 1.000 |
-| bola | stalled | +0.0079 | 0.0016 | 1.000 | 1.000 | 1.000 |
+**Power (`pipeline/r14/results_power/power_r14.md`).** Dev margins: D3 (`results_comparator_hardening/full/rows_rp9.tgz`: 2500 rp9 windows, r11c 5 seeds vs every arm; ttp_mpc = `ttpmpc_a1`).
+Browser effect = D3 diff x min(shrink, 1); browser SE = D3 recording-clustered SE of the single-seed-per-window difference x RP13 real/sim SE ratio x sqrt(2500/n)
+(ICC assumption: the design effect of the reference sample is held fixed as n grows). Point estimates are taken as truth. Per-test power at Holm's smallest threshold alpha/2K = 0.0025; joint power by Monte Carlo (200,000 draws
+from the clustered covariance, actual Holm step-down).
 
-Joint power, lower bound 1 - sum(1 - power) over these 75 tests: 0.971 (4900), 0.993 (6000), 1.000 (12000). **Still to be
-filled before the freeze:** the 15 stall NI tests against the three conservative specs (D1 scored them as superiority, so
-their NI power needs NI p values on D1 rows), the five per-seed units, and the browser. The simulator power overstates the
-browser: RP13 failed stall count vs RobustMPC (p 0.074) where the simulator passed it; the pre-run browser P(pass) of the thin
-tests is disclosed in section 7.
+| weakest tests (today's pool) | D3 diff | shrink used | power n=3000 | n=4800 | n=6000 | n for 90% (alpha/20) | n for 90% at alpha 0.05 |
+|---|---|---|---|---|---|---|---|
+| cons_robustmpc_h8 rebuffer_s | +0.0198 | 0.83 | 0.281 | 0.503 | 0.633 | 10,122 | 5,185 |
+| cons_bola_bt12 rebuffer_s | +0.0150 | 1.00 | 0.354 | 0.606 | 0.737 | 8,474 | 4,341 |
+| robustmpc rebuffer_s | +0.0221 | 0.83 | 0.527 | 0.797 | 0.896 | 6,067 | 3,108 |
+| bola rebuffer_s | +0.0231 | 1.00 | 0.571 | 0.834 | 0.921 | 5,628 | 2,883 |
+| the other 16 tests | | | >= 0.999 | 1.000 | 1.000 | <= 1,428 | <= 732 |
+
+Joint power of the browser look (all 20 reject, Holm): n=3000 0.609, n=4800 0.830, n=6000 **0.908**; without the three `cons_*` specs 0.840 / 0.965 / 0.988; with the LOWER 95% limit of the shrinkage (RP13's rebuffer_s evidence is thin) only 0.134 at 6000.
+Simulator looks (D3 effect, no shrinkage): joint power of the mean unit 0.526 at confirm14's 1500 and 0.879 at test14's 3000; mean unit + direction rule 0.524 / 0.878; with per-seed Holm 0.295 / 0.637; without the cons_* specs (mean + direction) 0.747 / 0.976.
+Probability that all three looks pass (mean + direction at 1500 and 3000, then the browser): 0.42 at rp14 n = 6000 (0.72 without cons_*).
+
+**Sample size and the 8-hour cap (owner's addendum, binding).** Target: 90% power. N is the power-needed size CAPPED so that the browser look fits in about 8 hours on 50 machines. Cost: a window plays 1 ML slot (seed i mod 5) + K comparator slots = K+1 slots
+(the drafted gate design; the addendum's "5 ML seeds + K" would be K+5 slots and is not what the gate plays). Lane-time per slot-window = 6.7 h x 3600 x 8 lanes / (120 windows x 7 slots) = **230 s** (RP13's ~6.7 h for 120 windows x 7 slots;
+`audit_operations.md` section 7.3 plans ~5.5 h for 100 windows, the same 226 s; the RP13 browser logs, `shards/m*.logs.jsonl.gz` field `t_end`, give a median playback of 183 s per slot over 34,300 sessions, the other ~45 s is init, teardown and lane waiting).
+W(K) = floor(8 h x 3600 x 8 / (230 s x (K+1))) windows per machine, N = 50 x W rounded down to a multiple of 250 (equal seeds per machine under `(i // 5) % 50`):
+
+| K | slots / window | windows / machine | N | weakest primary test | its power at alpha/2K (at alpha 0.05) | joint power (Holm MC) | joint, pess. shrinkage |
+|---|---|---|---|---|---|---|---|
+| 10 | 11 | 91 | 4,500 | cons_robustmpc_h8 rebuffer_s | 0.47 (0.86) | 0.804 | 0.107 |
+| 9 | 10 | 100 | 5,000 | cons_robustmpc_h8 rebuffer_s | 0.54 (0.89) | 0.878 | 0.117 |
+| 8 | 9 | 111 | 5,500 | cons_robustmpc_h8 rebuffer_s | 0.61 (0.91) | 0.907 | 0.127 |
+| 7 | 8 | 125 | 6,250 | robustmpc rebuffer_s | 0.93 (0.99) | 0.990 | 0.288 |
+| 6 | 7 | 143 | 7,000 | robustmpc rebuffer_s | 0.96 (1.00) | 0.995 | 0.311 |
+| 5 | 6 | 167 | 8,250 | robustmpc rebuffer_s | 0.99 (1.00) | 0.999 | 0.345 |
+| 4 | 5 | 200 | 10,000 | robustmpc rebuffer_s | 1.00 (1.00) | 1.000 | 0.393 |
+
+Reading: **at today's K = 10 the cap gives N = 4,500 and joint power 0.80; the weakest test (rebuffer_s vs `cons_robustmpc_h8`) has 0.47 at its worst-case Holm level and 0.86 once the other tests have rejected.** 90% joint power needs N about 6,000 (7 hours more than the cap allows for K = 10) or K <= 8 (N = 5,500, 0.907). The cap is binding on K = 10. Fewer upstream comparators qualify -> fewer slots -> larger N and more power (K = 7: 6,250, 0.99).
+**DRAFT status of N:** (a) the pool (K) is T2's output and N follows from it by the table; (b) the gate still carries RP_WINDOWS = 6000 / SIM_WEEKS and `claim14.RP_WINDOWS = 6000`, `MIN_ANALYSED = 4800` (> 4,500!): the constants of section 8 are **not** changed here and must be set together with `gate_r14.py` once K is known (`claim14.MIN_ANALYSED` must be below N); (c) simulator looks: a joint power of 0.53 at confirm14's 1500 is low for a look that gates the others; 3,500 windows would give 90% (2,500 without cons_*), simulator time is cheap, so the owner may raise confirm14/test14.
+
+**Failed windows, lost segments (unchanged from the earlier draft; DRAFT).** At most `MAX_EXCLUDED` = 30 windows that failed after the registered retries leave every slot, are listed with a per-slot failure table; `claim14.tipping_point` reports how many ML-worst-played imputations (replacing the degenerate 1200 s failure imputation) flip each primary test, with Holm re-run at each k. The lost-segment rule, `MIN_ANALYSED` and the seed-balance rule are `claim14.LOST_MACHINE_RULE`.
+
+**P.1203 (secondary).** Not primary (`PRIMARY_P1203 = None`): RP13 lost it with the ML ahead (+0.0032, p 0.209); the study-ladder input is blind above 6 Mb/s. Reported as a secondary under three inputs (`p1203` registered 4K input, `p1203_14`, `p1203_1080`) with 95% CIs under both seeds; metric named "ITU-T P.1203 mode 0, video-only, audio fixed at MOS 5"; encoding modelled as h264 at 30 fps with nominal ladder bitrates and the window cut treated as the session end (decided after D1 and RP13's result).
+
+**Secondary descriptive arms (D6) and browser ablation: unchanged from the earlier draft** (R14F-dev-1 contrasts with CIs and no pass/fail; `sb_bba` only; "no browser ablation; simulator decomposition only" unless the owner funds the pilots).
 
 ## 4. Data (`draw_r14.py`)
 
@@ -217,7 +213,7 @@ value `63757e788cffd372ff553e940fc6b26c9a7ee2832a710a020a06bf7cac0027b7`, recomp
 formula `sha256(json.dumps(sorted(excluded)))`). The excluded months include 2023-02 (test13), 2023-11 (confirm13), 2023-12
 (rp13), 2024-04 (rp10), 2024-07 (rp9) and 2024-08 (s11, burned). The list is re-run and re-pasted in the freeze commit.
 
-The first three complete months in the shuffled order give `confirm14` (1500 windows), `test14` (3000) and `rp14` (6000).
+The first three complete months in the shuffled order give `confirm14` (1500 windows), `test14` (3000) and `rp14` (6000 in the draft constants). **DRAFT, owner's addendum 20:34Z:** the size of `rp14` is N(K) of section 3, the power-needed size capped so that the browser look fits in about 8 hours on 50 machines (K = 10: N = 4,500 = 90 windows per machine, joint power 0.80; K = 7: 6,250, 0.99); it is fixed when T2's pool is known, together with `gate_r14.py` RP_WINDOWS and `claim14.RP_WINDOWS` / `MIN_ANALYSED`.
 **Draw seed:** `draw_r14.SEED` is `None` today; a seed is set in `draw_r14.py` and committed **before** the draw, with the
 owner's yes (the draw refuses without it). Windows in hash order (PREREG4's trace rule, `puffer6`). Only `gate_r14.py` builds
 or reads them.
@@ -324,7 +320,7 @@ From `AUDIT_R14F.md` section 4 D12 "Limits to disclose":
 
 Gate values (`gate_r14.py`, DRAFT): MACHINES 50, PUSH_EVERY 3000, SEGMENT = PUSH_EVERY // MACHINES = 60, ORDER_SEED 14052,
 SEGMENT_DEADLINE_H (18, 30), LANES 8, RP_WINDOWS 6000, SIM_WEEKS confirm14 1500 / test14 3000, CAND_NAME r11c, DRAFT True. Claim values
-(`claim14.py`, DRAFT): SEED_DECIDE 14050, SEED_REPORT 14051, ALPHA 0.05, CI_LEVEL 0.95, B = `common.BOOT` 10,000.
+(`claim14.py`, DRAFT): SEED_DECIDE 14050, SEED_REPORT 14051, ALPHA 0.05, CI_LEVEL 0.95, B = `common.BOOT` 10,000, PRIMARY_METRICS, MULTIPLICITY, PER_SEED_RULE, SECONDARY_TESTS (section 3). `ni_*` constants are the secondary non-inferiority margins (reporting only). `rp_windows` stays the gate's 6000 until N(K) is fixed (section 3).
 
 ```
 PREREG_CONSTANTS
@@ -358,4 +354,8 @@ ni_startup_s = 0.10,0.25
 ni_bitrate_mbps = 0.02,0
 ni_ssim_db = 0,0.2
 ni_overrides = none
+primary_metrics = qoe_lin,rebuffer_s
+multiplicity = holm
+per_seed_rule = direction
+secondary_tests = rebuffer_ratio,stall_count,longest_stall_s,stalled,p1203,startup_s,bitrate_mbps,ssim_db
 ```

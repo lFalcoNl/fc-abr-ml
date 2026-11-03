@@ -64,6 +64,13 @@ SHRINK_METRICS = ("qoe_lin", "rebuffer_s", "rebuffer_ratio", "stall_count", "lon
                   "startup_s", "bitrate_mbps", "ssim_db")
 NS = (1500, 3000, 4800, 6000)
 TARGET = 0.90
+# --- the 8-hour cap on the browser look (owner's addendum 2026-11-03 20:34Z). Lane-time per slot-window is calibrated on RP13:
+# 6.7 h per machine for 120 windows x 7 slots on LANES = 8 lanes (coordinator's figure; audit_operations.md section 7.3 plans
+# ~5.5 h for 100 windows, the same 226 s) = 6.7*3600*8/(120*7) = 230 s per slot-window per lane, of which the median playback
+# t_end in the RP13 browser logs is ~183 s (measured below) and the rest is init / teardown / lane waiting.
+CAP_H, LANES, MACHINES = 8.0, 8, 50
+SLOT_LANE_S = 6.7 * 3600 * LANES / (120 * 7)
+N_GRID = 250                                   # N must be a multiple of 250: owner (i // 5) % 50 then gives each machine equal seeds
 
 
 def better(m: str, a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -376,6 +383,47 @@ def power_tables(model: dict[str, Any], shr: dict[str, Any], comps: tuple[str, .
     return out
 
 
+def cap_windows(k: int, slots_per_window: int | None = None, cap_h: float = CAP_H) -> dict[str, Any]:
+    """Windows per machine and N that fit in ``cap_h`` hours: a window plays 1 ML slot (seed i mod 5) + k comparator slots."""
+    slots = k + 1 if slots_per_window is None else slots_per_window
+    w = int(cap_h * 3600 * LANES // (SLOT_LANE_S * slots))
+    return {"k": k, "slots": slots, "w_machine": w, "n_raw": w * MACHINES, "n": (w * MACHINES) // N_GRID * N_GRID}
+
+
+def measured_t_end() -> dict[str, float]:
+    """Playback wall time of every slot session in the RP13 browser logs (``t_end``, seconds)."""
+    import glob
+    import gzip
+    t = []
+    for f in glob.glob(str(PIPE / "p13_runs" / "sealed_rp13" / "shards" / "m*.logs.jsonl.gz")):
+        for line in gzip.open(f, "rt"):
+            for v in json.loads(line)["logs"].values():
+                t.append(v["t_end"])
+    a = np.array(t)
+    return {"sessions": len(a), "median": float(np.median(a)), "mean": float(a.mean()), "p99": float(np.quantile(a, 0.99))}
+
+
+def cap_table(model: dict[str, Any], shr: dict[str, Any], comps: tuple[str, ...], alpha: float, draws: int, seed: int,
+              ks: tuple[int, ...] = (10, 9, 8, 7, 6, 5, 4)) -> list[dict[str, Any]]:
+    """N(K) and the power at N(K) (capped shrinkage). The pool for K is the first K of ``comps`` (the last are dropped first)."""
+    b = browser_model(model, shr, comps, "capped")
+    keys, n_ref = model["keys"], model["n"]
+    out = []
+    for k in ks:
+        cap = cap_windows(k)
+        keep = [i for i, kk in enumerate(keys) if kk.split("|")[0] in comps[:k]]
+        za = float(norm.isf(alpha / len(keep)))
+        pw = [power_at(b["mu"][i], np.sqrt(b["cov"][i, i]), n_ref, cap["n"], za) for i in keep]
+        w = int(np.argmin(pw))
+        out.append({**cap, "pool": list(comps[:k]), "weakest": keys[keep[w]], "weakest_power": float(pw[w]),
+                    "weakest_power_alpha05": power_at(b["mu"][keep[w]], np.sqrt(b["cov"][keep[w], keep[w]]), n_ref, cap["n"], float(norm.isf(alpha))),
+                    "joint_mc": joint_power(b["mu"][keep], b["cov"][np.ix_(keep, keep)], n_ref, cap["n"], alpha, draws, seed),
+                    "joint_mc_pess": joint_power(browser_model(model, shr, comps, "pess")["mu"][keep],
+                                                 browser_model(model, shr, comps, "pess")["cov"][np.ix_(keep, keep)],
+                                                 n_ref, cap["n"], alpha, draws, seed)})
+    return out
+
+
 def _fn(x: float | None) -> str:
     return "none up to 30,000" if x is None else ("never" if not np.isfinite(x) else f"{x:,.0f}")
 
@@ -444,6 +492,28 @@ def power_md(p: dict[str, Any], model: dict[str, Any]) -> str:
     return "\n".join(L) + "\n"
 
 
+def cap_md(p: dict[str, Any]) -> str:
+    c, t = p["cap"], p["cap"]["t_end"]
+    L = ["", f"## The 8-hour cap on the browser look: N(K) and power at N (owner's addendum 20:34Z)", "",
+         f"Calibration: RP13 took ~6.7 h per machine for 120 windows x 7 slots (6 comparators + 1 ML slot) on {LANES} lanes "
+         f"(coordinator's figure for the RP13 relaunch; `pipeline/r14/audit_operations.md` section 7.3 plans ~5.5 h for 100 windows, the same "
+         f"226 s), i.e. 6.7 x 3600 x {LANES} / 840 = **{c['slot_lane_s']:.0f} s of lane-time per slot-window**. Measured in the RP13 browser "
+         f"logs (`pipeline/p13_runs/sealed_rp13/shards/m*.logs.jsonl.gz`, field `t_end`, {t['sessions']:,} sessions): median {t['median']:.0f} s, "
+         f"mean {t['mean']:.0f} s, 99th percentile {t['p99']:.0f} s of playback per slot; the other ~45 s per slot is init, teardown and lane "
+         f"waiting. Windows per machine W(K) = floor({CAP_H:g} h x 3600 x {LANES} / ({c['slot_lane_s']:.0f} s x (K + 1))), N = 50 x W rounded "
+         f"DOWN to a multiple of {N_GRID} (so (i // 5) % 50 gives each machine equal seeds). **A window plays 1 ML slot (seed i mod 5) + K "
+         "comparator slots = K + 1 slots**, as in the drafted design and in RP13 (7 slots = 6 + 1); the addendum's wording '5 ML seeds + K' "
+         "would be K + 5 slots (K = 10: 15 slots, W = 61, N = 3,000) and is NOT what the gate plays. Pool for K = the first K of "
+         "`claim14.comparators()`, the last dropped first (so the three cons_* go first, then ttp_mpc). Power = capped shrinkage, Holm "
+         "family 2K, same model as above.", "",
+         "| K | slots | windows / machine | N raw (50 x W) | N (multiple of 250) | weakest primary test | its power at alpha/2K | at alpha 0.05 | joint (MC, Holm) | joint, pess. shrinkage |",
+         "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in c["rows"]:
+        L.append(f"| {r['k']} | {r['slots']} | {r['w_machine']} | {r['n_raw']:,} | {r['n']:,} | {r['weakest'].replace('|', ' ')} | "
+                 f"{r['weakest_power']:.3f} | {r['weakest_power_alpha05']:.3f} | {r['joint_mc']:.3f} | {r['joint_mc_pess']:.3f} |")
+    return "\n".join(L) + "\n"
+
+
 def main() -> int:
     a = sys.argv[1:]
     boot = int(a[a.index("--boot") + 1]) if "--boot" in a else BOOT
@@ -456,8 +526,9 @@ def main() -> int:
     comps = claim14.comparators()
     model = dev_model(load_dev(), comps)
     p = power_tables(model, shr, comps, draws=draws)
+    p["cap"] = {"t_end": measured_t_end(), "slot_lane_s": SLOT_LANE_S, "rows": cap_table(model, shr, comps, claim14.ALPHA, draws, 14063)}
     (out / "power_r14.json").write_text(json.dumps(p, indent=1, default=float))
-    (out / "power_r14.md").write_text(power_md(p, model))
+    (out / "power_r14.md").write_text(power_md(p, model) + cap_md(p))
     print(f"wrote {out}/shrinkage_rp13.md and power_r14.md (boot {boot}, draws {draws})")
     return 0
 
