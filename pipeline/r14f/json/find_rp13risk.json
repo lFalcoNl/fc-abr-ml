@@ -1,0 +1,140 @@
+{
+ "area": "rp13risk",
+ "note_path": "/home/user/fc-abr-ml/pipeline/r14f/reaudit_rp13risk.md",
+ "findings": [
+  {
+   "id": "rp13risk-1",
+   "title": "P.1203 vs BBA near coin flip in the browser (ML false abandonments, rung-0 refetch)",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "high",
+   "evidence": "rp13risk_gap_v5.py re-run (paths rewritten, rp9.jsonl via git show) byte-identical: 'p1203 real 4.1900 | v4 4.2574 | v5 unit 4.2529'; 'ML P.1203 real-v5: all -0.0628; windows with extra real abandons -0.3322 (n 258)'; r10b abandons real 0.3023 vs v5 0.1763 (1.71x). Closed form P 0.639 at 6000, 0.626 at 4900. LEDGER:389 pooled browser ML-BBA about +0.006. No fix accepted (real trigger, outage forecast gates failed; D2 no SSIM arm feasible); PREREG_R14.md:44-48 keeps r11c by default. RP9 v5 margin 4.2461-4.2075=+0.0386 (score.txt:3-9); with pilot1 shift -0.045 -> about -0.006.",
+   "recommendation": "Primary R14 browser risk: register the test form and P.1203 input deliberately (decision proposals 1-3); acceptance needs a committed full-pool browser pilot."
+  },
+  {
+   "id": "rp13risk-2",
+   "title": "Development browser evidence behind the freeze not in the repo",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "ls realplayer13/runs pipeline/p13_runs/rp9 -> no such directory; git ls-files | grep -c realplayer13/runs -> 0; git log --all on those paths -> empty. PIPELINE_R14.md:116 says rows 'committed' but no pilot run; D7 (PREREG_R14.md:26) depends on it.",
+   "recommendation": "Run and commit a full-pool pilot in the R14 harness before the freeze (see F-rp13risk-4)."
+  },
+  {
+   "id": "rp13risk-3",
+   "title": "RobustMPC stall-count 'one in five' risk",
+   "kind": "existing",
+   "status": "refuted",
+   "severity": "low",
+   "evidence": "weeks [0.0126, 0.0212, 0.00967] (rp13risk_risk.json); SEs from look.json CIs 0.0053/0.0059 + rp9 0.0030 -> Q 3.05 (2 df), DL tau 0.0033; P(pass) 0.888 (6000) / 0.865 (4900); with draft tau 0.006: 0.805 / 0.785. Risk 11-14%.",
+   "recommendation": "If D4 registers dash.js or stall-conservative comparators, stall tests become real losses (D1 score.txt: dj_robustmpc lost 5 of 12, cons_robustmpc_h8 lost 7 of 12): keep them secondary or NI."
+  },
+  {
+   "id": "rp13risk-4",
+   "title": "Mean-SSIM NI vs BBA headroom 0.05-0.09 dB",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "test13 seed units ssim_db -0.1439..-0.1478 (look.json), margin 0.2; P 0.803 (6000) / 0.797 (4900). D1 rp9: ML 20.789 vs a1_bba 20.893 = -0.104 dB. D2: no SSIM-bounded arm passed F2.",
+   "recommendation": "Disclose as forecast risk in PREREG_R14 limits; no code fix exists."
+  },
+  {
+   "id": "rp13risk-5",
+   "title": "Comparators' browser-vs-simulator gap largest and unexplained",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "re-run identical: robustmpc qoe_lin real 11.2704 | v5 12.7810; robustmpc p1203 real 3.9317 | v5 4.1583; ML QoE margin over RobustMPC +2.0471 browser vs +0.9148 v5. realplayer14/decider.py:90-96 logs /decide,/progress bodies and replies (offline replay possible) but no analysis script, planner estimate not logged.",
+   "recommendation": "Disclosure (PREREG_R14.md:124-126); optionally log planner throughput estimate in the R14 pilot."
+  },
+  {
+   "id": "rp13risk-6",
+   "title": "'Simulator on the same windows' was physics v4",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "ML stalled share v4 0.0037, v5 0.0083, real 0.0090 (re-run). realplayer14/play.py:10,34 label v5; PREREG_R14.md:124 physics label only inside a [[...]] placeholder.",
+   "recommendation": "Fill PREREG_R14 limits text; label each simulator column with its physics."
+  },
+  {
+   "id": "F-rp13risk-1",
+   "title": "D7's proposed P.1203 input (1080p, study ladder, audio 5.0) makes the ML lose P.1203 to BBA already in the simulator",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "from_findings14.py:362 p1203_14 = D7's recommended input (PREREG_R14.md:26). D1 score.txt:34 'vs a1_bba lost 2 of 12: p1203_14 -0.076 p1.000, p1203_1080 -0.066 p1.000'; also bola -0.021 p1.000, pensieve -0.023 p0.999, cons_robustmpc_h8 -0.037 p1.000. With browser shift -0.035+-0.020 closed-form P about 0.0000; registered 4K input on an RP9-like week: mu 0.0036 -> P 0.43.",
+   "recommendation": "Decide D7 jointly with the test form before any R14 draw: keep registered input as primary (study-ladder as disclosed secondary) or register P.1203 vs BBA/others as NI with a stated margin, citing D1."
+  },
+  {
+   "id": "F-rp13risk-2",
+   "title": "Browser P.1203-vs-BBA risk is not a power problem; RP13-2's 4900 and seed imbalance change little",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "closed form (tau 0.0179, se_shift 0.020): n 4900 0.626, 6000 0.639, 9000 0.661, 12000 0.674, infinite 0.752; margin 0.045 needed for P>=0.9; NI 0.02 -> 0.862, 0.05 -> 0.986. RP13-2 seed counts {0:1100,1:1000,4:1000,2:900,3:900}; seed-weighted test13 margins bba p1203 0.0532 vs 0.0533, ssim -0.1454 vs -0.1455, rmpc stall_count 0.0126 vs 0.0126. All-60 product about 0.314 -> about 0.30 (scaled, not rerun).",
+   "recommendation": "6000 windows at M=50 does not make this test robust; only a larger true browser margin or a different registered test form does. State pre-run P(pass) per thin test in PREREG_R14."
+  },
+  {
+   "id": "F-rp13risk-3",
+   "title": "R14 browser harness and gate compute only the registered P.1203 input",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "realplayer14/play.py:43-48 _real_metrics = p4.metrics4 + session_ssim; _sim_metrics = r13.play_one (r13.py:115 key 'p1203' only); grep p1203 realplayer14/*.py gate_r14.py -> no hits; claim14.py:48 scores 'p1203'. p1203_input14/p1203_variants used only by dev scripts.",
+   "recommendation": "Wire the D7-chosen input into realplayer14 real/sim rows, gate_r14 sim looks and claim14 under one key with a self-test before the lock."
+  },
+  {
+   "id": "F-rp13risk-4",
+   "title": "No drafted pilot measures the R14 pool in the R14 harness; ablation pilot is outcome-selected and lacks BBA/Fugu",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "high",
+   "evidence": "realplayer13/pilot13.py:42 slots fugu,bba,mpc,robustmpc,bola,pensieve_puffer (no TTP-MPC, R13 harness). realplayer14/pilot14.py:38-44 slots ml,a1,ttpt,ttpa,rmpct,rmpc only; 160 of 238 windows from realplayer11/pilot11.py:31-33 (r10b real abandons > sim abandons). PIPELINE_R14.md:88 realplayer14 never run in a real browser. control.py resolves trig:/a1: arms: pytest test_control14_arms.py -> 20 passed; trig:bba|fugu supported (control.py:149) but unused. AUDIT 5.1 acceptance (ML-minus-BBA browser shift within 0.02 on a committed pilot) not evaluable with any R14 tool.",
+   "recommendation": "Before freeze: one committed full-pool pilot (R14 pool incl. TTP-MPC, BBA, Fugu) in realplayer14 on unselected RP9 windows (step5, 600); report ablation contrasts on the 160 selected and 78 ordinary windows separately or reweighted."
+  },
+  {
+   "id": "F-rp13risk-5",
+   "title": "gate_r14 constants and PREREG/worker docs contradict the owner's M=50 layout",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "high",
+   "evidence": "gate_r14.py:83 MACHINES=12, :93 SEGMENT=50, :124-127; protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120: ...','PUSH_EVERY 3000 != 50 x MACHINES (2500): ...']; with 2500 -> 'RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500'. PREREG_R14.md:28,100, RP14_WORKER.md:15, launch_checklist_r14.md:37, PIPELINE_R14.md:43,331: coordinator plays nothing (owner: coordinator plays machine 0). owner14 at M=50: every machine 5 seeds, every (machine,seed) cell 24 windows; RP13's i%60 with seed i%5 tied each machine to one seed (gate_r13.py:252-253,279), causing RP13-2's 1100/900 imbalance.",
+   "recommendation": "Amend the constants check (SEGMENT 60 or derived) and the four documents for coordinator-plays-machine-0 before the lock; add the coordinator no-CPU-heavy rule."
+  },
+  {
+   "id": "F-rp13risk-6",
+   "title": "Session-capacity edge: M=50 equals RP13's observed concurrency",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "LEDGER.jsonl:398 R13-ops-1: 11 of 60 workers (K=49..59) never started (platform concurrency) while K=0..48 + coordinator ran (50 sessions); RP13-2 then cut the look to 4900 ad hoc. R14 = coordinator + 49 workers = 50; D3/D4 runner sessions still live elsewhere.",
+   "recommendation": "Pre-register a lost/never-started machine rule (take-over first, whole-machine exclusion only, minimum analysed n); archive all other sessions including D3/D4 runners and confirm 49 workers running before the first window."
+  },
+  {
+   "id": "F-rp13risk-7",
+   "title": "rp13risk scripts and pilot14 not reproducible from this checkout",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "hard-coded paths per script: gap_v5 4, risk 3, pilots 2, rp9_gap 1 (/home/user/fc-abr/, /home/user/fc-abr-r14/); ls -d /home/user/fc-abr -> not found; pipeline/p11_runs/t15_rp9/rp9.jsonl tracked but missing from working tree; pilot14.py:22 ROOT default /home/user/fc-abr. After rewrite + git show all four outputs byte-identical.",
+   "recommendation": "Repo-relative paths in R14 analysis/pilot scripts; restore rp9.jsonl in the checkout."
+  }
+ ],
+ "not_verified": [
+  "RP13 result: final.json not on origin/main at 8b6fae73 (only sealed_rp13/shards listed); no rp13 result line in LEDGER/TEST_LOOKS",
+  "r11c '4x more abandonments in the real player' (LEDGER:389) and BBA real-minus-sim -0.009 (LEDGER:387): pilot files absent; only r10b's 1.71x re-derived",
+  "tau and shift priors for RP13/R14 weeks are model inputs; the about-0.30 all-60 product at 4900 is a scaling, not a rerun",
+  "realplayer14 in a real browser (not run by rule); exact platform session cap (inferred as 50 from R13-ops-1)",
+  "D3/D4 results (not on this machine)",
+  "25 min per window per lane wall-time behind M=50 plan"
+ ],
+ "decision_proposals": [
+  "P.1203 vs BBA: keep registered 4K input as primary, or register P.1203 vs BBA as NI (margin 0.02-0.05 gives P 0.86-0.99 under the audit model), decided before any R14 data; do not adopt D7's study-ladder input as primary superiority metric (D1 score.txt:34: -0.076 vs BBA, p 1.000 in simulator)",
+  "The registered P.1203 input must be computed by realplayer14 rows, gate_r14 and claim14 under one key with a self-test (realplayer14/play.py:43-48 uses p4.metrics4 only)",
+  "Pre-freeze acceptance: one committed full-pool pilot in realplayer14 on unselected RP9-week windows (step5, 600) with ML-minus-BBA browser P.1203 shift within 0.02 of the simulator; no drafted tool does this (pilot13 lacks TTP-MPC/R14 harness, pilot14 lacks BBA/Fugu)",
+  "D10: M=50, SEGMENT=60, PUSH_EVERY=3000, owner (i//5)%50 (24 windows per machine-seed cell), coordinator plays machine 0; gate_r14 protocol_problems currently rejects this and PREREG_R14.md:100 / RP14_WORKER.md:15 say coordinator plays nothing",
+  "Pre-stated lost-machine rule so no RP13-2-type amendment is needed (R13-ops-1: 11 sessions never started at 50 concurrent)",
+  "Disclose pre-run P(pass) for thin tests: BBA P.1203 about 0.64, BBA SSIM NI about 0.80, RobustMPC stall count about 0.87; label physics of every simulator column",
+  "If D4 registers dash.js or stall-conservative comparators, make their stall tests secondary or NI (D1: dj_robustmpc lost 5 of 12, cons_robustmpc_h8 lost 7 of 12)"
+ ]
+}

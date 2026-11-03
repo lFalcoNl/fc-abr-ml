@@ -1,0 +1,159 @@
+{
+ "area": "operations",
+ "note_path": "/home/user/fc-abr-ml/pipeline/r14f/reaudit_operations.md",
+ "findings": [
+  {
+   "id": "operations-1",
+   "title": "Usage limit; worker sessions burn the capacity the keepers depend on",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "resetsAt 1793664000 decodes to 2026-11-03 00:00:00 UTC (re-derived). RP14_WORKER.md:71-85: after a container restart, only the worker session restarts the keeper. from_findings14.py:452 launch_decision(ceiling=12, batch=4), CLI :721-722; the owner's M=50 (49 Haiku workers plus the coordinator) overrides fix item 4 ('10-12 workers'). AMENDMENT_RP13_2.md: RP13 cut to 4900 of 6000 windows (machines 7, 8, 51..59 excluded, 18% fewer windows).",
+   "recommendation": "Register a capacity budget for M=50 (turns per worker, model pinned, coordinator cadence) and the action if a usage limit hits mid-run. Set launch_decision to batch 10 and ceiling 50."
+  },
+  {
+   "id": "operations-2",
+   "title": "One failed session kills 8 lanes; Failed to fetch; 1200 s hang",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "In-lane whole-window retry: realplayer14/play.py:55-86 via from_findings14.py:479-503. harness.py:68 QUIET_S=180; session.py:95-149. pytest test_play14 + test_session14: 12 passed. run_all: test_retry_keeps_lane_alive and test_quiet_watchdog True. Residuals: a dead decider still kills the lane (play.py:70-71) and then the shard (:109, :159). The outer SESSION_TIMEOUT_S=1200 (harness.py:67, :217) still applies if the hang happens before session.py starts. Drafted, not run live.",
+   "recommendation": "In the dev pilot, inject a pre-session hang (e.g. a stalled mm-link) to show which limit fires. Fix the side effect described in F-operations-3."
+  },
+  {
+   "id": "operations-3",
+   "title": "Segment barrier idles lanes at each segment's tail",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "gate_r14.py:462-466 calls play() once per segment; play.py:154-155 joins every lane. M=50: 60 windows / 8 lanes = 8 rounds per segment, 16 per machine instead of 15. python3 -c 'print(120*25/8/60,16*25/60)' -> 6.25, 6.67 h. Idle time: 200 lane-minutes per machine.",
+   "recommendation": "Use segments that are a multiple of 8, e.g. 3 x 40 (PUSH_EVERY=2000; (i//5)%50 gives exactly 40 windows per machine per segment), or disclose the cost."
+  },
+  {
+   "id": "operations-4",
+   "title": "Browser profiles leak on kill; disk",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "session.py:139 puts the profile inside the work dir; SIGTERM handler at session.py:127-129; harness.py:203,222 removes the work dir. keeper_r14.sh:115-129 cleans rp_* older than 180 min; :158-167 refuses below 10 GB. run_all test_profile_cleanup_and_disk True. df -h / here: 15G free (62%). Drafted, not run live.",
+   "recommendation": "If the coordinator plays m0, free well over 10 GB on it before launch."
+  },
+  {
+   "id": "operations-5",
+   "title": "Committed logs cannot distinguish lane-failure classes",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "Rows now carry tries[].class (from_findings14.py:502), but rows are sealed until the final. The committed interruptions line is still class-less: keeper_r14.sh:105 echo 'lane failure', :177. operations_count_interruptions.py:2 hard-codes /home/user/fc-abr/pipeline (ls: No such file); :12 has no p14 glob; :3-11 has no 'restart refused' or 'giving up' class.",
+   "recommendation": "The keeper appends class + sid to the line. The counter gets a p14 glob, a repo-relative root and the R14 classes."
+  },
+  {
+   "id": "operations-6",
+   "title": "No Chromium/mahimahi/rp-user check before restart",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "Partly fixed: keeper_r14.sh:141-176 runs preflight/quick_check before every start. But it hashes /opt/pw-browsers/chromium-1194 (:53), while the harness plays /dev/shm/rp/chromium (harness.py:65,115-116). stage() copies sorted(glob('/opt/pw-browsers/chromium-*'))[-1], i.e. the newest install, not the pinned one, only if no copy exists yet, and never hashes it (harness.py:126-127). rp14_m0_restore.sh has no check at all (:3-4).",
+   "recommendation": "stage() copies only the pinned path and sha256-checks the RAM binary (refuse on mismatch); record the hash in the shard commit; add the check to the m0 restore."
+  },
+  {
+   "id": "operations-7",
+   "title": "m0 path shared by worker 0 and poller; coordinator.log hand-committed",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "Half fixed: rp14_final_poller.sh:7-9,33,53-66 writes only coordinator.log and logs the pull/gate exit codes. Open: nothing commits coordinator.log; launch_checklist_r14.md:85 relies on hand commits by the coordinator. Under M=50 the coordinator also plays m0 (see F-operations-6).",
+   "recommendation": "The poller commits coordinator.log itself, under the gate's r14_git.lock."
+  },
+  {
+   "id": "F-operations-1",
+   "title": "Gate protocol check and self-test reject the owner's M=50 layout",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "gate_r14.py:83-84 MACHINES=12, PUSH_EVERY=50*M; :93 SEGMENT=50; :124-127 require 120%M==0. protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500)...']. owner14 at M=50: 120 windows per machine, 60 in the first segment, all 5 seeds (computed). gate_r14_selftest.py:60-63,75-76 assert segment 50. PREREG_R14.md:29 and PIPELINE_R14.md:44-45,771 still say M=12.",
+   "recommendation": "Rule: RP_WINDOWS%M==0, (RP_WINDOWS//M)%SEG==0, PUSH_EVERY==SEG*M, plus seed coverage. Register SEG (60 or 40). Update the self-test and the D10 text before the freeze."
+  },
+  {
+   "id": "F-operations-2",
+   "title": "Coordinator plays m0 under owner layout, but all R14 tooling assumes it plays nothing",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "high",
+   "evidence": "rp14_m0_restore.sh:3-4 says 'no keeper, no shard and no Chromium to restore'; it restarts only the poller (:89-97); its self-test asserts 'no m0 directory' (:123). The same assumption is in RP14_WORKER.md:15, launch_checklist_r14.md:36-37,89, PREREG_R14.md:100 and PIPELINE_R14.md:43,331,773. DECISIONS.md 06:27Z: the coordinator container was reclaimed 3 times in 1.5 h while idle, killing every detached process. If m0 is missing, gate_r14.py:488-490 scores nothing. No checklist guard against CPU-heavy jobs (grep cpu/nice/dev queue: none), although D1-D4 and R14F-dev-1 ran on the coordinator.",
+   "recommendation": "The m0 restore runs keeper_r14.sh check and restarts 'keeper_r14.sh 0'. The coordinator keeps a run_in_background wait armed at all times. Add a launch step that refuses if dev jobs are running (/proc scan). Alternatively keep the coordinator a non-player."
+  },
+  {
+   "id": "F-operations-3",
+   "title": "Whole-window retries turn transient machine-level faults into permanent exclusions",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "high",
+   "evidence": "play.py:52,72-73: after RETRIES+1=4 failures a {failed:true} row is written (:149) and never replayed, because done includes it (:121-123). from_findings14.py:486-503 retries immediately, without backoff. RP10's class-B hang hit all lanes for 36-38 min after a restart; under R13 those windows replayed unseen. Derived (assumes the 180 s watchdog catches the hang): about 3 windows per lane, about 24 per machine per event. claim14.py:60 MAX_EXCLUDED=None and :112-113 refuse to score while it is unset.",
+   "recommendation": "Code: machine-level failures (quiet_hang, timeout or conn_refused, or failures on at least 2 lanes) stop the shard so the windows replay unseen; add backoff between attempts. D11: register N, MAX_EXCLUDED and this split."
+  },
+  {
+   "id": "F-operations-4",
+   "title": "Worker wait reads old log lines and never detects a dead keeper; committed heartbeat too sparse at M=50",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "RP14_WORKER.md:49-50 greps the whole interruptions.log. That file is committed with every shard (gate_r14.py:468), so a take-over clone inherits old 'giving up' / 'restart refused' lines and the wait exits at once. The wait has no liveness test (:53-54 only re-arms). The heartbeat is written every 120 s (keeper_r14.sh:45,196) but committed only at segment ends: at M=50 that is 2 commits per machine, the first about 4.3 h after start. launch_checklist_r14.md:87 says heartbeat 'no (local)', which contradicts the gate.",
+   "recommendation": "The wait greps only lines added after it starts, and also ends when the heartbeat is older than 10 min. Fix checklist D. Consider 3 x 40 segments."
+  },
+  {
+   "id": "F-operations-5",
+   "title": "Launch/replacement steps contradict owner plan; no registered missing-machine rule (RP13 needed RP13-2)",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "RP13 lost 1100 windows to the concurrency cap and to classifier blocks (DECISIONS.md 06:00Z: peer messages are blocked from starting processes; K=7,8 recreated); this was fixed only by AMENDMENT_RP13_2. No missing/late-machine rule in PREREG_R14.md, gate_r14.py or claim14.py (grep: only launch_checklist_r14.md:54). Checklist conflicts with the owner's plan: :49 creates all sessions in one pass (owner: batches of 10); :51-55 retries once, then stops (owner: recreate within 15 min); :30-31 caps at 49; no archive-first step (grep archive: 29, 32, 96); :66 resumes by send_message; :14-16 gives durations only for M=10/12.",
+   "recommendation": "Register a missing/late-machine rule before the draw. Rewrite checklist B/C: archive first, batches of 10, recreate within 15 min, self-contained opening prompts, no peer message needed to start a process."
+  },
+  {
+   "id": "F-operations-6",
+   "title": "On m0 the coordinator's hand commits share a clone with gate commits outside the git lock",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "gate_r14.py:253-259: git add -f, then commit of the whole index, under git_lock (:233-241). The poller takes the same lock (rp14_final_poller.sh:42-45). Hand commits (launch_checklist_r14.md:85) take no lock, so they can sweep m0's staged shard, or the gate can commit coordinator.log. RP14_WORKER.md:106-107 forbids hand commits for this reason.",
+   "recommendation": "The poller commits coordinator.log under the lock; no hand commits on the playing clone."
+  },
+  {
+   "id": "F-operations-7",
+   "title": "Setup runs the 45-60 min machine build before the cheap lock checks",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "rp14_machine_setup.sh:59 runs rp9_machine_setup.sh first and the lock checks only at :60-63. RP14_WORKER.md:29-30 sends BLOCKED lock only after the build. With 49 workers that can waste up to 49 x 45-60 min.",
+   "recommendation": "Run lock_r14.py check and the MACHINES grep before rp9_machine_setup.sh."
+  },
+  {
+   "id": "F-operations-8",
+   "title": "Drafted tooling not runnable as-is from this checkout",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "test_from_findings14.run_all(): 14/16 True. Failures: FileNotFoundError for /home/user/fc-abr/pipeline/TEST_LOOKS.jsonl, and 'max() iterable argument is empty' in repo_conservative_selection (AUDIT 7.9 said 16/16). operations_count_interruptions.py:2 uses the same absolute path. Self-tests refuse any dir outside the implementer's scratch layout (keeper_r14.sh:252-253, rp14_m0_restore.sh:107-108, rp14_machine_setup.sh:83-84). Paths assume an unscripted freeze move (gate_r14.py:92, keeper_r14.sh:36,183, rp14_machine_setup.sh:70); ls realplayer14, pipeline/gate_r14.py, pipeline/rp14_kill.py -> No such file. rp14_machine_setup.sh:34 still excludes final_poller.log; the checklist no longer lists it.",
+   "recommendation": "Script the freeze move with an existence check for every path. Self-tests accept any mktemp -d directory. Tests and the counter use repo-relative paths."
+  }
+ ],
+ "not_verified": [
+  "Keeper, restore, poller and setup --self-tests: not re-run (directory restriction).",
+  "Where the post-restart hang sits, i.e. whether the 180 s watchdog or the 1200 s limit catches it.",
+  "Whether a worker session is re-invoked after its container restarts.",
+  "Whether a run_in_background wait actually prevents idle container reclaim.",
+  "Account allowance and per-turn token cost of Haiku workers at M=50.",
+  "Per-event count of permanently failed windows in F-operations-3 (arithmetic under an assumption, not measured).",
+  "Whether this container is the R14 coordinator (15 GB free measured here only)."
+ ],
+ "decision_proposals": [
+  "D10: M=50, owner (i//5)%50, a registered SEG (60, or 40 with PUSH_EVERY=2000 to remove barrier idle), gate rule rewritten (F-operations-1). Coordinator plays m0 only with an m0 keeper-restore path (F-operations-2).",
+  "D11: N retries with backoff; machine-level failure classes stop the shard (window replays unseen) instead of writing a failed row; MAX_EXCLUDED set (F-operations-3; claim14.py:60,112-113).",
+  "A missing/late-machine rule written before the draw, so that no RP13-2-style amendment is needed (AMENDMENT_RP13_2.md; F-operations-5).",
+  "Launch protocol: archive all other sessions; create in 5 batches of 10; recreate pending/blocked K within 15 min; self-contained opening prompts; never rely on a peer message to start a process (DECISIONS.md 06:00Z).",
+  "Coordinator: run_in_background wait armed at all times; no CPU-heavy job while m0 plays, enforced by a checklist /proc check (DECISIONS.md 06:27Z).",
+  "Chromium: harness stages only the pinned build and hashes the RAM copy (harness.py:126-127; operations-6).",
+  "Capacity budget (turns per worker per day, model pinned) and the action on a mid-run usage limit (operations-1)."
+ ]
+}
