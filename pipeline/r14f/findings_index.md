@@ -4,11 +4,11 @@
 
 | area | id | kind | title | finder status | finder sev | lenses | holds | label ok | verifier sev | final | final sev |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| fairness | fairness-1 | existing | Comparator settings are QoE-max and sit at the stall-worst end of their grids | needs_registration | high | 1 | Y | Y | high | kept | high |
-| fairness | fairness-2 | existing | The comparators' A1 rule is not dash.js's AbandonRequestsRule | needs_registration | high | 1 | Y | Y | high | kept | high |
-| fairness | fairness-3 | existing | Fugu's TTP runs beyond its training chunk sizes and is optimistic on large chunks | still_true | low | 1 | Y | Y | low | kept | low |
-| fairness | fairness-4 | existing | Dropping TTP-MPC removed the closest linear-QoE competitor | needs_registration | medium | 1 | Y | Y | medium | kept | medium |
-| fairness | fairness-5 | existing | The comparator + ML trigger arm is not registered and the title omits the asymmetry | needs_registration | low | 1 | Y | Y | low | kept | low |
+| fairness | fairness-1 | existing | Comparator settings are QoE-max and sit at the stall-worst end of their grids | needs_registration | high | 2 | YY | YY | high/high | kept | high |
+| fairness | fairness-2 | existing | The comparators' A1 rule is not dash.js's AbandonRequestsRule | needs_registration | high | 2 | YY | YY | high/high | kept | high |
+| fairness | fairness-3 | existing | Fugu's TTP runs beyond its training chunk sizes and is optimistic on large chunks | still_true | low | 2 | YY | YY | low/low | kept | low |
+| fairness | fairness-4 | existing | Dropping TTP-MPC removed the closest linear-QoE competitor | needs_registration | medium | 2 | YY | YY | medium/medium | kept | medium |
+| fairness | fairness-5 | existing | The comparator + ML trigger arm is not registered and the title omits the asymmetry | needs_registration | low | 2 | YY | YY | low/low | kept | low |
 | fairness | fairness-6 | existing | BBA and BOLA decide on the decision-time buffer | needs_registration | low | 1 | Y | Y | low | kept | low |
 | fairness | fairness-7 | existing | Pensieve-Puffer is this study's A2C re-implementation, trained without A1 | still_true | low | 1 | Y | Y | low | kept | low |
 | fairness | fairness-8 | existing | BOLA's throughput safeguard and parameters differ from dash.js | still_true | low | 1 | Y | Y | low | kept | low |
