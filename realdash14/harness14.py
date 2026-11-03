@@ -35,6 +35,7 @@ def stage() -> None:
     """RAM staging. Old media: realplayer13's. R14 media: the segment files and media_spec.json under /dev/shm/rp/media14."""
     if not MEDIA14:
         H.stage()
+        stage_chrome()
         return
     src, dst = Path(MEDIA14), H.RAM / "media14"
     H.RAM.mkdir(parents=True, exist_ok=True)
@@ -44,11 +45,23 @@ def stage() -> None:
                 (dst / p.parent.name).mkdir(parents=True, exist_ok=True)
                 shutil.copy(p, dst / p.parent.name / p.name)
         shutil.copy(src / "media_spec.json", dst / "media_spec.json")
-    if not H.chrome().exists():
-        import glob
-        shutil.copytree(sorted(glob.glob("/opt/pw-browsers/chromium-*"))[-1], H.RAM / "chromium")
+    stage_chrome()
     subprocess.run(["chmod", "-R", "a+rX", str(H.RAM)], check=True)
     os.environ["RD14_MEDIA_SPEC"] = str(dst / "media_spec.json")
+
+
+CFT = Path(os.environ.get("RD14_CFT", "/home/user/chrome-cft/chrome-linux64"))   # Chrome for Testing 141.0.7390.37 (pipeline/r14/browser/fetch_chrome.sh)
+
+
+def chrome14() -> Path:
+    """The pinned browser for ALL arms: Chrome for Testing (H.264 capable), staged in RAM like the media."""
+    return H.RAM / "cft" / "chrome"
+
+
+def stage_chrome() -> None:
+    if not chrome14().exists():
+        shutil.copytree(CFT, H.RAM / "cft")
+    subprocess.run(["chmod", "-R", "a+rX", str(H.RAM / "cft")], check=True)
 
 
 def media_dir() -> Path:
@@ -102,7 +115,7 @@ def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: 
                "--downlink-queue=droptail", f"--downlink-queue-args=bytes={queue}", "--",
                sys.executable, "-I", "-S", str(HERE / "session.py"), "--sid", sid, "--arm", arm,
                "--n", str(n_segments), "--start-at", f"{start_at:.3f}", "--decider", decider.socket,
-               "--manifest", str(media_dir() / ("media_spec.json" if MEDIA14 else "manifest.json")), "--chrome", str(H.chrome()), "--out", str(out)]
+               "--manifest", str(media_dir() / ("media_spec.json" if MEDIA14 else "manifest.json")), "--chrome", str(chrome14() if chrome14().exists() else H.chrome()), "--out", str(out)]
         proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=H.SESSION_TIMEOUT_S)
         if not out.exists():
             raise RuntimeError(f"session {sid} produced no result (exit {proc.returncode}): {proc.stderr[-2000:]}")

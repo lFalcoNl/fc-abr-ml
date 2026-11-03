@@ -28,7 +28,7 @@ files = {"/player": ((HERE / "player.html").read_bytes(), "text/html"), "/dash.j
          "/manifest.mpd": (build_mpd(man, "http://127.0.0.1:8800/media", "dev").encode(), "application/dash+xml")}
 res = {}; done = threading.Event()
 httpd = S.serve(files, dec, done, res)
-import os; chrome = os.environ.get("RD14_CHROME") or sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome"))[-1]
+import os; chrome = os.environ.get("RD14_CHROME") or "/home/user/chrome-cft/chrome-linux64/chrome" or sorted(glob.glob("/opt/pw-browsers/chromium-*/chrome-linux*/chrome"))[-1]
 url = f"http://127.0.0.1:8700/player?sid=dev&arm={a.arm}&n={a.n}&start_at={int(time.time()*1000)+6000}"
 p = subprocess.Popen([chrome, *S.CHROME_FLAGS, f"--user-data-dir={tempfile.mkdtemp()}", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 ok = done.wait(300); p.terminate(); srv.terminate()
