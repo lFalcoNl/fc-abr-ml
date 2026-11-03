@@ -229,7 +229,8 @@ def run(g: ModuleType) -> int:
 
         # -------------------------------------------------------------- 7. the final analysis on synthetic rows
         import claim14
-        max_excluded_saved = claim14.MAX_EXCLUDED
+        max_excluded_saved, rpw_saved = claim14.MAX_EXCLUDED, claim14.RP_WINDOWS
+        claim14.RP_WINDOWS = 60                                    # the toy sample; restored below
         shutil.rmtree(g.SHARD_DIR)
         comps = claim14.comparators()
         syn = claim14.synthetic(60, comps)
@@ -268,7 +269,8 @@ def run(g: ModuleType) -> int:
             g.cmd_final()
         line = g.LOOKS_FILE.read_text().splitlines()[-1]
         res = json.loads(line)
-        check("all windows: PASS on a clear synthetic win", (res["decision"], res["passed"], res["of"], res["n_excluded"]), ("PASS", 60, 60, 0))
+        check("all windows: PASS on a clear synthetic win", (res["decision"], res["passed"], res["of"], res["n_excluded"]),
+          ("PASS", len(comps) * len(claim14.test_list()), len(comps) * len(claim14.test_list()), 0))
         check("the result line keeps the key order the keeper and the poller match on", FINAL_PLAIN in line, True)
         for sh in ("keeper_r14.sh", "rp14_final_poller.sh"):
             text = (Path(__file__).resolve().parent / sh).read_text()
@@ -396,16 +398,24 @@ def run(g: ModuleType) -> int:
         g.BOUND_PATHS, g.BOUND_AT_IMPORT = saved_bound
         check("the real files are bound at import (gate, from_findings14, claim14)", sorted(g.BOUND_AT_IMPORT), ["claim14.py", "from_findings14.py", "gate_r14.py"])
 
+    claim14.RP_WINDOWS = rpw_saved
     for k, v in saved.items():
         setattr(g, k, v)
     # ------------------------------------------------------------------ 8. the harness and the claim list the same comparators
-    ctrl = next((c for c in (Path(g.HARNESS) / "control.py", Path(__file__).resolve().parent / "realplayer14" / "control.py")
-                 if c.is_file()), Path("/nonexistent"))
+    ctrl = Path(g.HARNESS) / "control.py"
     if ctrl.is_file():
-        m = re.search(r"^COMPARATORS\s*=\s*\(([^)]*)\)", ctrl.read_text(), re.M)
-        names = sorted(x.strip(" \"'\n") for x in m.group(1).split(",") if x.strip(" \n")) if m else None
+        import importlib
         import claim14 as c14
-        check("realplayer14/control.py COMPARATORS == claim14.comparators()", names, sorted(c14.comparators()))
+        sys.path.insert(0, str(ctrl.parent))
+        try:
+            control = importlib.import_module("control")
+            check("realplayer14/control.py COMPARATORS == claim14.comparators()", sorted(control.COMPARATORS), sorted(c14.comparators()))
+            check("... and its fallback roster (used if claim14 cannot be imported) names the same comparators",
+                  sorted(getattr(control, "FALLBACK_COMPARATORS", control.COMPARATORS)), sorted(c14.comparators()))
+        except ImportError as e:
+            print(f"skip harness comparator comparison (control.py not importable here: {e})")
+        finally:
+            sys.path.remove(str(ctrl.parent))
     else:
         print("skip harness comparator comparison (no realplayer14/control.py in this checkout)")
     print("gate_r14 self-test OK" if not fails else f"gate_r14 self-test FAILED: {fails}")

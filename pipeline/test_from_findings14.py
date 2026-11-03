@@ -1,4 +1,4 @@
-"""Tests of pipeline/r14/from_findings14.py. Plain functions: ``pytest pipeline/r14/test_from_findings14.py`` (from
+"""Tests of pipeline/from_findings14.py. Plain functions: ``pytest pipeline/test_from_findings14.py`` (from
 abr_v2 with PYTHONPATH set as the gates do) or ``run_all()`` (used by ``exp_from_findings.py --dry``).
 
 Pure tests need no repository; the ``repo_`` tests import the read-only main checkout. Finding ids in brackets."""
@@ -31,11 +31,11 @@ def _looks() -> list[dict]:
 
 # ------------------------------------------------------------------------------------------------ C. protocol
 def test_abandoned_look_is_closed() -> str:
-    """[statistics-3, leakage-5] S11 is logged without a result today; with the abandoned event every R14 gate refuses it,
-    and exactly one logged look stays open: rp13."""
+    """[statistics-3, leakage-5] S11 is logged without a result; with the abandoned event every R14 gate refuses it. RP13 has
+    its result (FAIL 58/60) and is closed, so S11 is the only open look today and none is open after the abandonment."""
     looks = _looks()
     before = ff.open_looks(looks)
-    assert before == ["s11", "rp13"], before
+    assert before == ["s11"], before
     ff.check_looks14(looks, "s11")                                    # today nothing in TEST_LOOKS stops s11 (leakage-5)
     after = looks + [S11_LINE]
     try:
@@ -43,14 +43,14 @@ def test_abandoned_look_is_closed() -> str:
         raise AssertionError("s11 not refused")
     except SystemExit as e:
         assert "closed" in str(e)
-    assert ff.open_looks(after) == ["rp13"]
-    ff.check_looks14(after, "rp13")                                   # the one live look is still allowed
-    try:
-        ff.check_looks14(after, "confirm13")                          # a finished look is refused as well
-        raise AssertionError("confirm13 not refused")
-    except SystemExit:
-        pass
-    return f"open before {before}, after {ff.open_looks(after)}; s11 and confirm13 refused, rp13 allowed"
+    assert ff.open_looks(after) == []
+    for closed in ("rp13", "confirm13"):                              # finished looks are refused as well
+        try:
+            ff.check_looks14(after, closed)
+            raise AssertionError(f"{closed} not refused")
+        except SystemExit as e:
+            assert "closed" in str(e)
+    return f"open before {before}, after {ff.open_looks(after)}; s11, rp13 and confirm13 refused"
 
 
 def test_gate_binds_lock_and_constants() -> str:
@@ -71,7 +71,20 @@ def test_gate_binds_lock_and_constants() -> str:
         raise AssertionError("amendment with the wrong lock accepted")
     except SystemExit:
         pass
-    return "lock/constant edit refused without an amendment event; accepted with a matching one"
+    stale_consts = {**consts, "machines": 10}                          # F-leakage-1: a process holding the pre-amendment constants
+    am2 = {"event": "amendment", "kind": "rp14", "machines": 60}
+    try:
+        ff.check_gate_vs_look(look, [am2], lock_sha256="AAA", consts=stale_consts | {"machines": 10})
+        raise AssertionError("stale old-constant process accepted")
+    except SystemExit:
+        pass
+    ff.check_gate_vs_look(look, [am2, {**am2, "machines": 10}], lock_sha256="AAA", consts=consts)      # the latest amendment wins
+    try:
+        ff.check_gate_vs_look({k: v for k, v in look.items() if k != "push_every"}, [], lock_sha256="AAA", consts=consts)
+        raise AssertionError("a look lacking a constant was accepted")
+    except SystemExit:
+        pass
+    return "lock/constant edit refused without an amendment event; accepted with a matching one; stale process and incomplete look refused"
 
 
 def test_owner_rule_covers_all_seeds() -> str:

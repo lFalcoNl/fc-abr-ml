@@ -40,8 +40,8 @@ from abr.eval.simulator import PlayerState, build_state, sizes_ahead  # noqa: E4
 from abr.policy.lcb import ConformalLCB  # noqa: E402
 
 COMPARATORS_R13 = ("fugu", "bba", "mpc", "robustmpc", "bola", "pensieve_puffer")      # R13's pool (specs13.POOL)
-CONSERVATIVE_LABELS = ("robustmpc_h8", "mpc_h8", "bola_bt12")                       # from_findings14.CONSERVATIVE's keys
-FALLBACK_COMPARATORS = COMPARATORS_R13 + ("ttp_mpc",) + CONSERVATIVE_LABELS
+CONS_LABELS = ("cons_robustmpc_h8", "cons_mpc_h8", "cons_bola_bt12")                # claim14 roster labels (CONS_ROSTER)
+FALLBACK_COMPARATORS = COMPARATORS_R13 + ("ttp_mpc",) + CONS_LABELS
 
 
 def _comparators() -> tuple[str, ...]:
@@ -73,12 +73,12 @@ def _specs() -> dict[str, dict[str, Any]]:
     if extra:
         import from_findings14 as from_f
         import specs8
-
+        roster = getattr(from_f, "CONS_ROSTER", {c: c[5:] for c in CONS_LABELS})     # roster label -> CONSERVATIVE key
         for c in extra:
             if c == "ttp_mpc":
                 out[c] = specs8.comparators()["ttp_mpc"]
-            elif c in from_f.CONSERVATIVE:
-                out[c] = from_f.CONSERVATIVE[c]
+            elif c in roster:
+                out[c] = from_f.CONSERVATIVE[roster[c]]
             else:
                 raise ValueError(f"comparator {c!r} has no spec: add it to control._specs")
     return out
