@@ -1,0 +1,138 @@
+{
+ "area": "planner",
+ "note_path": "/home/user/fc-abr-ml/pipeline/r14f/reaudit_planner.md",
+ "findings": [
+  {
+   "id": "planner-1",
+   "title": "Planner share never measured for r11c / physics v5 / R13 pool",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "No committed full-run rows: git ls-files pipeline/r14 shows only planner_runs_dry (20 windows). The full run R14F-dev-1 is running now (LEDGER.jsonl:404, hypothesis 14:32:58Z, before the run); timing.jsonl had 68/3000 windows at 14:39Z and 111 a few minutes later. Re-derived from planner_runs_dry/rp9/timing.jsonl: 34 arms at 12.11 s/window gives 3.36 h wall at 3 workers. Smoke score_all.json (n=20): qoe_lin total +0.1710, trigger-first +0.1588, planner-first -0.0081, Shapley share 0.012; stall shares 0.0 (one stalled window). PREREG_R14.md:25 (D6) cites this run as its evidence.",
+   "recommendation": "Finish R14F-dev-1, run score --split rp9 --arms all, and commit the rows tgz, score_all.json and a LEDGER dev_result before the freeze. Quote it only as descriptive."
+  },
+  {
+   "id": "planner-2",
+   "title": "'Paper must claim the system, not the planner'",
+   "kind": "existing",
+   "status": "refuted",
+   "severity": "low",
+   "evidence": "FINAL_REPORT_2026.md:103-106 already says 'The ML is a system: planner plus its own abandonment rule ... not from the planner alone'. The tiebreak residual is not applied: sed -n 106p still shows the unqualified 'The ML keeps the highest QoE with or without the trigger on the comparators.' The smoke run has 1 stalled window in 20, so its shares are noise.",
+   "recommendation": "In the R14 report, qualify line 106 ('not significantly above TTP-MPC under A1 or TTP-MPC6+trigger') or replace it with the R14F-dev-1 numbers."
+  },
+  {
+   "id": "planner-3",
+   "title": "No browser ablation exists; realplayer13 cannot run one",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "The code is built: realplayer14/control.py:77-103 ablation_spec resolves trig:<comp>:s<k> (pool, ttp_mpc, ttp_mpc6), a1:<cand>:ml_s<k> and a1:ttp_mpc|ttp_mpc6. make_policy (:145-161) wraps fugu13/bba13 in Tracked13; other comparators get r9.Tracked via r11->r10->r9.build (r9.py:101-132). 'FCABR_REPO=/home/user/fc-abr-ml python3 -m pytest -q pipeline/r14/realplayer14/tests/test_control14_arms.py -x' gives '20 passed in 13.48s'. In the parity test COUNT = {ml_s0:[294,2], trig:ttp_mpc:s1:[294,4], trig:robustmpc:s2:[294,2], trig:bba:s3:[294,3], trig:fugu:s4:[294,11]}. The pilot has never run (PIPELINE_R14.md:115, :785-790). Power: 163 of pilot14's 238 windows were in realplayer11 r11c_pilot, where r11c stalled in 9 real (4 sim). Whole pilot: real stalled 0.0341 vs sim 0.0171; abandons 1.031 vs 0.471 (re-derived).",
+   "recommendation": "Decide in PREREG_R14 D6 / limits: either play pilot14 on a non-coordinator 8-lane dev machine before the freeze (~12.4 h) and commit the rows, or register 'no browser ablation; simulator decomposition only'. Never quote the simulator share as the browser share."
+  },
+  {
+   "id": "planner-4",
+   "title": "Audit brief named the wrong trigger files (= leakage-6)",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "cand13.specs('r11c') prints abandon_net pipeline/p9_models/abandon9c_s0..s4.pt (thresholds 0.24/0.20/0.19/0.22/0.19, stall nets stall10_s0..4). The R14 drafts name the right files: PIPELINE_R14.md:19 and PREREG_R14.md:45 ('trigger p9_models/abandon9c_s0-4.pt, stall classifier p10_models/stall10_s0-4.pt').",
+   "recommendation": "None. Keep the D1 model list with sha256s as drafted."
+  },
+  {
+   "id": "planner-5",
+   "title": "R13 dev and browser pilot rows cited in LEDGER are not in the repo",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "git ls-files pipeline/p13_runs (names only) shows draw_r13.json, rp13_ops/m*, s13_dry/rows.jsonl, sealed_confirm13 (2), sealed_test13 (2), sealed_rp13/shards (98, not opened). There are no R13-dev1 rows. 'git ls-files | grep realplayer13/runs' returns nothing. So LEDGER:385 ('384 of 396') and :387/:389/:391 (pilots 1-3) cannot be re-derived.",
+   "recommendation": "Disclose in PREREG_R14 section 0 that these figures exist only in the ledger. R14's own dev runs must commit rows (D1 and D2 do: rows.tgz)."
+  },
+  {
+   "id": "F-planner-1",
+   "title": "D2 stall guard F2 is below the resolution of its sample, but SSIM-level arms do stall more",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "exp_ssim_bounded.py:25-26 and :341-349: the upper bound of (arm - r11c) must be <= 0.25 x the gap to the nearest pool comparator. selection.json gaps are rebuffer +0.00585, stalled +0.0030, stall_count +0.0055 (ctrl 0.1272/0.013/0.0675 vs bola 0.1331/0.016/0.073), so the thresholds are 0.00146 s / 0.00075 / 0.00137 on n=1000 trainsel windows x 2 seeds (less than 1 extra stalled seed-window in 2000). For b_s8_d1: stalled diff +0.0000, hi +0.0020, se 0.00122, so a zero-effect arm passes this metric with P=0.151 (rebuffer 0.088, stall_count 0.108). Yet all 20 SSIM-level/both arms have a positive rebuffer increase (+0.0014..+0.0217 s), monotone in weight, and 9 of 22 have lower bound > 0 (u_s16, u_b2..u_b12, b_b12_d2, b_s8_d4, b_s16_d2, b_s16_d4). 12 arms were blocked by F2 alone; their SSIM gain is +0.011..+0.026 dB. The rule was committed (eebdaf7f 05:21Z) before the run (LEDGER:399 05:24Z, result 13:37Z).",
+   "recommendation": "Verdict: the guard is too strict to be informative for small delta (there the result is noise), and the stall cost is real at weights >= 2-4. Do not relax F2 post hoc. Keep r11c. Any future SSIM fix needs an absolute stall non-inferiority margin and a sample sized for it."
+  },
+  {
+   "id": "F-planner-2",
+   "title": "LEDGER:401 says 'all 22 arms fail F2'; it is 20 of 22",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "In selection.json per_arm, 20 of 22 fail F2. u_v2 and u_v4 pass F2 (u_v2 rebuffer diff -0.0044, hi -0.0006) and fail F1/F3 with SSIM -0.0871/-0.5783 dB. summary.txt: 'u_v2 F1 0 F2 1 F3 0', 'u_v4 F1 0 F2 1 F3 0'.",
+   "recommendation": "Append a LEDGER correction. The verdict (none feasible, r11c stays) is unchanged."
+  },
+  {
+   "id": "F-planner-3",
+   "title": "The browser ablation has no analysis code",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "AUDIT_R14.md:935-936 says the analysis is 'fixed' (paired clustered bootstrap of ml-a1, ml-ttpt, ttpt-ttpa, rmpct-rmpc). But grep -rln 'rmpct|ttpt' --include=*.py finds only realplayer14/pilot14.py (the slot names). No scorer reads runs/p14_ablation.jsonl, and play.py row 'i' is an index into pilot14's list (the mapping is in <tag>.indices.json).",
+   "recommendation": "Commit a scorer (planner_ablation.contrast over the slots, claim13.recording_of clusters, fixed seed) and a LEDGER hypothesis before any browser row exists."
+  },
+  {
+   "id": "F-planner-4",
+   "title": "test_control14_arms.py assertions are weaker than its docstring",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "test_control14_arms.py:58 ends with '... or True' (always true). Docstring item 4 (:12) claims the A1 arms 'decide the same rungs as the simulator', but the test only checks 0 <= rung < n_rungs on fake downloads. The parity test never asserts that any abandonment happened (observed 2-11 per arm today).",
+   "recommendation": "Remove 'or True', assert COUNT[name][1] > 0, and add an A1 rung-parity test (MeasuredSession.decide vs simulate) before the pilot."
+  },
+  {
+   "id": "F-planner-5",
+   "title": "pilot14.py defaults to a missing checkout and turns off the seal guard",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "pilot14.py:23 ROOT defaults to '/home/user/fc-abr', and 'ls -d /home/user/fc-abr' gives 'No such file or directory'. pilot14.py:57 sets puffer6.SEALED_OK = True, while puffer6.py:37 says it is 'set only by gate6.py, after its checks'. The script loads only rp9 (open data) today, so nothing sealed is reachable now.",
+   "recommendation": "Require FCABR_REPO (fail if unset). Open rp9 through FIRST_DAY/KEEP6 only, without SEALED_OK."
+  },
+  {
+   "id": "F-planner-6",
+   "title": "Planner ablation leaves out the stall-conservative comparators the ML cannot beat on stalls (D1)",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "planner_ablation.py:102-123 arms are r11c seeds, TTP-MPC(6) +/- trigger, and pool +/- seed-0 trigger; 'grep cons_ planner_ablation.py' finds nothing. D1 score.txt:49: 'vs cons_robustmpc_h8 lost 7 of 12: rebuffer_s +0.011 p0.051 ... p1203_1080 -0.027 p1.000' (cons_robustmpc_h8 QoE 12.4109, rebuffer 0.0350; ML 13.69-13.70, 0.019-0.027).",
+   "recommendation": "Add descriptive arms cons_robustmpc_h8 and trig:cons_robustmpc_h8:s<k> (from_findings14.CONSERVATIVE, from_findings14.py:114; ~0.3 s/window/arm), or state in D6 that the decomposition is measured only from TTP-MPC+A1."
+  },
+  {
+   "id": "F-planner-7",
+   "title": "Planner share is a bare ratio with no uncertainty; R14F-dev-1's 'mainly' has no threshold",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "planner_ablation.py:389 computes share = 0.5(p_after+p_first)/total with no bootstrap. Smoke: startup_s share nan, rebuffer_ratio share -7.9e-17. The LEDGER:404 hypothesis says 'stall gains come mainly from the learned trigger' with no numeric criterion.",
+   "recommendation": "Report the ordering contrasts with their CIs (contrast() already computes them) or bootstrap the share. Define 'mainly' numerically before reading the score, or drop the word."
+  },
+  {
+   "id": "F-planner-8",
+   "title": "r11c's freeze over R13 variants rests on small, single-seed, uncommitted runs; R14 re-tested only the SSIM family",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "LEDGER:392 (R13-freeze) cites :386 (40 windows, seed 0), :388 (600 windows, seed 0) and :390-391 (81 windows); none of these rows is committed. D2 replaces the SSIM evidence (1000 windows, 2 seeds, rows.tgz). 'grep -ln max_up|refetch_frac|r13a pipeline/r14/*.py' finds nothing. 'sha256sum p11_specs/cand_r11c.json' gives 12e335a706aa8abc..., matching PREREG_R14.md:20.",
+   "recommendation": "Disclose in D1 that the max_up/refetch rejections exist only in the ledger. Validity is unaffected (r11c is the unchanged default)."
+  }
+ ],
+ "not_verified": [
+  "Planner share for r11c under v5 on 3000 rp9 windows: R14F-dev-1 is still running (~111/3000 windows when last checked).",
+  "Whether D2's F2 rule was written before the pilot20 result was seen: the rule and the 16 pilot20 files are in the same commit eebdaf7f, so git cannot order them, and mtimes are not evidence.",
+  "The browser pilot itself (never run), and whether play.py/session.py/harness.py handle ':' arm names end to end in a real lane (only the fake MeasuredSession path was tested).",
+  "dev6 under v5 (window cache absent).",
+  "D3/D4 results (running elsewhere)."
+ ],
+ "decision_proposals": [
+  "D1: keep r11c (sha256 12e335a7..., matches PREREG_R14.md:20). D2 selection.json has feasible [] and its F2 was committed before the run (eebdaf7f 05:21Z < LEDGER:399 05:24Z), so it must not be relaxed post hoc.",
+  "D6: register 'comparator + ML trigger' and 'ML planner + A1' as descriptive only, with numbers from the committed R14F-dev-1 score_all.json. Report contrasts with CIs rather than a bare Shapley share (planner_ablation.py:389 has no CI).",
+  "D6: add cons_robustmpc_h8 +/- trigger as descriptive arms, or state that the decomposition is from TTP-MPC+A1 only (D1 score.txt:49: ML loses 7 of 12 tests vs cons_robustmpc_h8).",
+  "Limits: if pilot14 is not played and committed before the freeze, state 'no browser ablation; simulator decomposition only'. Also state that in the r11c browser pilot the trigger fired about twice as often as in the simulator (1.031 vs 0.471 abandons/window; stalled 3.41% vs 1.71%, realplayer11/runs/r11c_pilot.jsonl, 293 windows).",
+  "If the browser pilot is played: commit its scorer and a LEDGER hypothesis first, run on a non-coordinator machine, require FCABR_REPO, and do not set SEALED_OK (pilot14.py:23, :57). Expect only ~10 ML-stalled windows (9 of 163 overlapping windows stalled in the r11c pilot).",
+  "Section 0 / report: R13 dev/pilot figures and the max_up/refetch rejections exist only in the ledger (git ls-files shows no rows). Qualify FINAL_REPORT_2026.md:106. Append a LEDGER correction for LEDGER:401 ('20 of 22 fail F2; u_v2, u_v4 pass F2 and fail F1/F3')."
+ ]
+}
