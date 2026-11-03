@@ -1,0 +1,150 @@
+{
+ "area": "leakage",
+ "note_path": "/home/user/fc-abr-ml/pipeline/r14f/reaudit_leakage.md",
+ "findings": [
+  {
+   "id": "leakage-1",
+   "title": "Stale clone can play under an old gate; nothing scripted forces the pull",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "grep -c pull pipeline/r14/keeper_r14.sh -> 0 (only git fetch, keeper_r14.sh:197); pull + HEAD==LAUNCH is a manual step (RP14_WORKER.md:25-27). gate_r14.py:83-84 MACHINES/PUSH_EVERY are read at import; cmd_shard calls _pull() only afterwards (:460), so a pulled amendment does not change the running owner rule; _verify_look does not catch it (F-leakage-1). The merge-time _foreign refusal (:428-431, merged_rows) still makes it loud at final, not a bias.",
+   "recommendation": "The keeper pulls and checks git rev-parse HEAD == LAUNCH before every shard start. The gate records sha256(__file__) at import and re-execs (or refuses) if the file changed after _pull()."
+  },
+  {
+   "id": "leakage-2",
+   "title": "Lock chain misses runtime modules and the segment-size table",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "lock_r14.py status -> 'open TODO markers: 5', 'files to lock: 207; listed but missing: 1 [pipeline/PREREG_R14.md]', 'import-graph test ... FAIL (24 problems)'. 23 files not covered: abr __init__s, data/chunk_sizes.py, traces.py, real_traces.py, scenarios.py, eval/abandon13.py, features/*, policy/{conformal,lcb,lookahead,rcabr13,rcabr8,riskctl}.py, and R14's own from_findings14.py, dry_compare_r14.py, gate_r14_selftest.py, realplayer14/control.py. The 24th problem is one dynamic import (F-leakage-3). gate_r14.py:69 says from_findings14 is 'locked with the gate: lock_r14 NEW', but NEW (lock_r14.py:55-63) does not list it. _work/scopus/pensieve/video_sizes.json (<- chunk_sizes.py:29) is reported as 'information only'; grep -c video_sizes in every *.lock and in lock_r14.py -> 0. The browser manifest is fine: realplayer/media/manifest.json is gitignored (.gitignore:192) but covered by media_digest (lock_rp9.py:45-50); I recomputed 80af4d2a..., equal in RP9/RP10/S11/R13.lock. lock_r14 write already refuses while modules are uncovered (self-test OK).",
+   "recommendation": "Add the 23 files (or the whole abr_v2/src/abr closure) and video_sizes.json to NEW/CANDIDATE_FILES. Count data references in graph_test. Fix the gate_r14.py:69 comment. lock_r14 status must report 0 problems at freeze."
+  },
+  {
+   "id": "leakage-3",
+   "title": "Gate does not bind the look's lock hash or protocol constants",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "Draft fix on the branch: gate_r14.py:191-204 _verify_look -> ff.check_gate_vs_look (from_findings14.py:395-408), run before every segment (:461). _log records lock/machines/push_every/order_seed/windows (:275-279). The gate self-test passes ('gate_r14 self-test OK'). RP13 record, unchanged: TEST_LOOKS.jsonl:40 has lock 26778c77..., machines 10; sha256sum R13.lock -> 5906ef80... after RP13-2 (829b5bc). gate_r13 never compares the two. The fix has a hole: F-leakage-1.",
+   "recommendation": "Keep the binding and fix F-leakage-1."
+  },
+  {
+   "id": "leakage-4",
+   "title": "One ML seed per machine",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "Draft fix: gate_r14.py:378-379 owner = ff.owner14 = (i//5)%M. I computed it for M=50, 6000 windows: every machine sees all 5 seeds, and each 3000-window segment gives every machine 60 windows and every (machine, seed) cell 12 (min = max).",
+   "recommendation": "Register owner14. Fix F-leakage-2 so that M=50 is accepted."
+  },
+  {
+   "id": "leakage-5",
+   "title": "Abandoned S11 look still executable",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "gate_s11.py:66-70 refuses only when no look is logged or an S11 'result' exists. TEST_LOOKS.jsonl has 40 lines, and only :35 (logged) mentions S11. ff.open_looks(TEST_LOOKS) -> ['s11','rp13']. lock_s11 check -> OK, so the gate cannot be edited. R14 closes its own abandoned looks (gate_r14.py:157-172, check_looks14). draw_r14 --list-excluded keeps 2024-08 excluded (LEDGER.jsonl:382 abandoned PREREG_S11).",
+   "recommendation": "PREREG_R14 declares S11 closed: burned week, gate_s11 is never run. The coordinator appends an S11 'abandoned' line to TEST_LOOKS and discloses that gate_s11 ignores that line."
+  },
+  {
+   "id": "leakage-6",
+   "title": "Brief names abandon10_s*.pt as the trigger",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "cand13.specs('r11c') loads p9_models/abandon9c_s0-4.pt, p10_models/stall10_s0-4.pt, p8_models/rc8_g8c_s0-4.pt and p8_models/ttp8_parity_s5-9.npz; abandon9c and stall10 are in R13.lock. PREREG_R14.md:45 and PIPELINE_R14.md:19 name abandon9c correctly. Only the historical AUDIT_PROMPT_R14.md:24 still says abandon10.",
+   "recommendation": "At freeze, derive CANDIDATE_FILES from the spec, not from the brief."
+  },
+  {
+   "id": "F-leakage-1",
+   "title": "check_gate_vs_look accepts a gate whose in-memory constants are still the old ones after a constant amendment",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "Synthetic call: look {lock OLD, machines 12, push_every 600}, amendment {lock NEW, machines 50, push_every 3000}, gate passes lock NEW with consts {machines 12, ...} -> 'stale old-constant process ACCEPTED'. Cause: from_findings14.py:399-406 builds 'bad' only from differences against the look. With the old constants it is empty, so all() is true and any amendment naming the current lock passes. gate_r14_selftest.py:146-147 asserts this as intended ('back at the logged constants the earlier lock amendment suffices'). Also, a look missing a constant key passes: {lock L} with consts {machines 99} -> ACCEPTED ('if k in look'). This is exactly the leakage-1 state: old module constants, new lock on disk after _pull().",
+   "recommendation": "Take the effective constants from the latest committed amendment (for each key it names), else from the look, and refuse unless the gate's constants equal them. Refuse a look that lacks any key of _consts(kind). Replace self-test line 147."
+  },
+  {
+   "id": "F-leakage-2",
+   "title": "R14 gate refuses the owner's browser layout (M=50, 60-window segments, PUSH_EVERY 3000)",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "high",
+   "evidence": "gate_r14.py protocol -> {machines 12, push_every 600, problems []} (the TODO(D10) values). protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120 ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500) ...']. (50,2500,6000) is refused too ('RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500'). Cause: SEGMENT=50 is hard-coded (gate_r14.py:93) and the '120 % m' rule (:111) is not needed. With owner14 a segment is balanced whenever PUSH_EVERY % (5M) == 0; for M=50, 3000 gives 60 windows per machine and 12 per machine-seed (computed). log-rp (:534) and every sealed command (_checks :183) refuse. RP14_WORKER.md and launch_checklist_r14.md:15 assume M=10/12.",
+   "recommendation": "Before the freeze set MACHINES=50, PUSH_EVERY=3000 and SEGMENT=PUSH_EVERY/M (60). Replace the 'M divides 120' rule with 'PUSH_EVERY % (5M) == 0 and RP_WINDOWS % PUSH_EVERY == 0'. Register this as D10. Never edit it after the lock."
+  },
+  {
+   "id": "F-leakage-3",
+   "title": "R14.lock can never be written as designed: the walk's own dynamic import cannot be pruned",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "lock_r14 status problem 24: 'unresolved dynamic import: pipeline/r14/import_graph.py:401: importlib.import_module(name)'. import_graph.py is reachable from the gate (import_graph <- lock_r14.py:40; lock_r14 is reached through the LOCKS string at gate_r14.py:87-88). graph_test runs with strict_dynamic=True (lock_r14.py:134). Dynamic calls are appended to g.dynamic (import_graph.py:315-322) before the prune test (:324), and check_graph adds every g.dynamic entry to bad (:482-483), so no PRUNE entry can clear it.",
+   "recommendation": "Allow a declared, justified dynamic-import exemption (file:line) in lock_r14, or make that import constant. lock_r14 status must reach 0 problems before the freeze."
+  },
+  {
+   "id": "F-leakage-4",
+   "title": "Import walk resolves the gate's harness imports to realplayer9, not realplayer14",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "gate_r14.py:92 HARNESS = REPO/'realplayer14', but 'ls realplayer14' -> No such file; the harness lives in pipeline/r14/realplayer14/, and lock_r14 has HARNESS='TODO:realplayer14'. The 6 search roots include realplayer9 (from gate_rp9.py:142) and no realplayer14 root. The graph json lists realplayer9/play.py, control.py, session.py, server.py, harness.py and decider.py as reachable (all RP9-locked). So 'from play import play' (:456) and 'from control import COMPARATORS' (:408) look covered, but by the wrong files. Only realplayer14/control.py is found, through gate_r14_selftest.py:257-263. pilot14.py:24 defaults ROOT to /home/user/fc-abr.",
+   "recommendation": "At freeze, make one harness path agree across the gate HARNESS, the lock HARNESS and the real directory. Add it as an explicit search root, require 'ambiguous' (two play.py) to be empty, and rglob-lock the whole harness directory."
+  },
+  {
+   "id": "F-leakage-5",
+   "title": "Worker-side operational scripts are in no lock",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "The only ops-script key in R13.lock is realplayer13/kill13.py (no .sh, keeper, setup or poller file). lock_r14 NEW omits keeper_r14.sh, rp14_machine_setup.sh, rp14_final_poller.sh, rp14_kill.py and RP14_WORKER.md. import_graph lists keeper_r14.sh and rp14_final_poller.sh only as unlocked data refs (gate_r14_selftest.py:225). These scripts decide restarts, what gets committed and when final is detected.",
+   "recommendation": "Add them to NEW."
+  },
+  {
+   "id": "F-leakage-6",
+   "title": "Third-party runtime is unpinned and unhashed (P.1203 library, torch, numpy, Chrome)",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "itu_p1203 1.11.0 is loaded from /usr/local/lib/python3.13/site-packages and used by from_findings14.py:345 and abr/eval/extra_metrics.py for the registered P.1203 test. torch here is 2.14.1+cu130, installed this session. git grep finds no pin of itu_p1203 in any requirements or toml file and no pip-freeze record in pipeline/. Chrome is passed by path only (realplayer14/session.py:118,142). The 50 machines are provisioned independently.",
+   "recommendation": "PREREG_R14 pins the versions. Each shard commit records the pip-freeze sha256, chrome --version and the python version, and final refuses if the shards differ from the registered environment."
+  },
+  {
+   "id": "F-leakage-7",
+   "title": "R14 locks R13.lock and the R13 chain while RP13's final is still pending",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "lock_r14 real_cfg uses lock_r13.files as its base, NEW lists pipeline/R13.lock, and the gate's LOCKS runs lock_r13 check. RP13-2 (829b5bc) already rewrote R13.lock (-> 5906ef80..., LEDGER lock event) and changed gate_r13.py and claim13.py. After git fetch, origin/main:TEST_LOOKS.jsonl has 40 lines, so no RP13 result yet. Any further RP13 fix would break R14.lock and force an R14 amendment. The draw is safe either way: 2023-12 is excluded (draw_r14 --list-excluded).",
+   "recommendation": "Write R14.lock only after RP13's result is committed on main and merged. PREREG_R14 states that the RP13-2 R13.lock (5906ef80...) is part of the locked base."
+  },
+  {
+   "id": "F-leakage-8",
+   "title": "Shallow clone: history claims before 2026-10-30 cannot be re-derived here",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": ".git/shallow -> f769e61a. git log --reverse starts with 'f769e61a 2026-10-30 RP10 machine 0: its windows below 2000 played', which adds the whole tree, including chunk_sizes.py and video_sizes.json. git rev-list --count HEAD -> 644. So Opus's 'git log --since=2026-10-22 -- <files> empty' returns f769e61a here, and the RP10/S11 order-of-events claims have no git evidence in this clone.",
+   "recommendation": "The freeze session works on an unshallowed or full clone before citing history. PREREG_R14 cites commit ids."
+  }
+ ],
+ "not_verified": [
+  "Dynamic import closure of gate_r14 (leakage_dyn_imports.py not run: it builds pools and sessions); only the static walk was checked.",
+  "Whether windows6_s11.* still exists on any machine (forbidden to list); gate_s11 executability checked from code only.",
+  "How the walk behaves after the harness moves to REPO/realplayer14 (play.py ambiguity with realplayer9 not tested).",
+  "5 failing tests in test_from_findings14.py (hard-coded MAIN=/home/user/fc-abr, from_findings14.py:45); the S11-closed test was re-derived by hand with open_looks.",
+  "Git history before 2026-10-30 (shallow clone).",
+  "Environment parity of the 49 worker machines.",
+  "Whether realplayer14/control.py resolves trig:/a1: arms (gap 4; another session's pytest on test_control14_arms.py was running)."
+ ],
+ "decision_proposals": [
+  "D10 browser layout: MACHINES=50, PUSH_EVERY=3000, 60-window segments, owner14; the gate rule 'PUSH_EVERY % (5M) == 0' replaces 'M divides 120' (F-leakage-2: protocol_problems(50,3000,6000) is refused today; computed balance is 60 windows per machine and 12 per machine-seed per segment).",
+  "Amendment binding: a gate run is valid only if its constants equal the latest committed amendment's (else the look's) and the lock hash matches; the gate re-execs after any pull that changes its own file (F-leakage-1 synthetic acceptance; leakage-1).",
+  "Lock contents: NEW includes from_findings14, dry_compare_r14, gate_r14_selftest, the full abr_v2/src/abr closure, video_sizes.json, the harness dir, keeper/setup/poller/kill scripts and RP14_WORKER.md; lock_r14 status must report 0 problems, with data refs counted and a justified dynamic-import exemption (lock_r14 status: 24 problems today).",
+  "Environment pinning: itu_p1203 1.11.0, torch, numpy, python and Chrome versions registered; a per-shard environment hash; a mismatch refuses final (F-leakage-6).",
+  "Order: R14.lock is written only after RP13's final is committed on main and merged; the RP13-2 R13.lock (5906ef80...) is part of the locked base (F-leakage-7; origin/main TEST_LOOKS has 40 lines, no RP13 result).",
+  "S11 is declared closed (burned, never run) in PREREG_R14 and by an 'abandoned' TEST_LOOKS line (leakage-5; open_looks -> ['s11','rp13']).",
+  "Disclosure: R14 design used committed look summaries of test13, confirm13, rp10 and rp9 (rp13risk_risk.py:11-14), never sealed rows; R14 development data is rp9, dev6, devcheck and train6 only (grep of the r14 tooling); the draw excludes 22 months and 14 remain never read (sha 63757e788cffd372)."
+ ]
+}
