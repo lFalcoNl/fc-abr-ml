@@ -42,7 +42,7 @@
     player.on(E.FRAGMENT_LOADING_STARTED, e => {
       const r = e.request;
       if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
-      if (!(r.index in st.firstStart)) st.firstStart[r.index] = +r.requestStartDate || Date.now();
+      if (!(r.index in st.firstStart)) st.firstStart[r.index] = +r.startDate || Date.now();
       st.attempts[r.index] = (st.attempts[r.index] || 0) + 1;
       st.bufAtReq[r.index] = player.getBufferLength("video");
     });
@@ -54,8 +54,8 @@
     player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
       const r = e.request;
       if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
-      st.done.push({index: r.index, rung: r.representation.absoluteIndex, bytes: r.bytesLoaded, start: +r.requestStartDate,
-                    first_byte: +r.firstByteDate, end: +r.requestEndDate, attempts: st.attempts[r.index] || 1});
+      st.done.push({index: r.index, rung: r.representation.absoluteIndex, bytes: r.bytesLoaded, start: +r.startDate,
+                    first_byte: +r.firstByteDate, end: +r.endDate, attempts: st.attempts[r.index] || 1});
     });
     let cached = null;                              // one decision per segment (dash.js may ask more than once)
     function QualityRule() {
@@ -95,12 +95,12 @@
         const sr = SwitchRequest(context).create();
         sr.rule = this.getClassName();
         const req = rc.getCurrentRequest();
-        if (!req || isNaN(req.index) || !st.check[req.index] || !req.requestStartDate) return sr;
+        if (!req || isNaN(req.index) || !st.check[req.index] || !req.startDate) return sr;
         if ((st.attempts[req.index] || 1) > 1) return sr;                     // the refetch is never abandoned
-        const k = Math.floor((Date.now() - req.requestStartDate.getTime()) / 1000);
+        const k = Math.floor((Date.now() - req.startDate.getTime()) / 1000);
         if (k < 1 || k <= (st.lastK[req.index] || 0)) return sr;
         st.lastK[req.index] = k;
-        const ttfb = req.firstByteDate ? (req.firstByteDate - req.requestStartDate) / 1000 : null;
+        const ttfb = req.firstByteDate ? (req.firstByteDate - req.startDate) / 1000 : null;
         const ans = postSync("/progress", {sid: ctl.sid, sec: k, got_kbit: req.bytesLoaded * 8 / 1000, ttfb_s: ttfb,
                                            buffer_s: st.bufAtReq[req.index]});
         ctl.extra.ml_checks.push({index: req.index, k, got_kbit: req.bytesLoaded * 8 / 1000, ttfb_s: ttfb, abandon: ans.abandon, rung: ans.rung,
