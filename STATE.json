@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T15:27Z",
+  "updated_utc": "2026-11-03T16:28Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "2-execute (PLAN.md) + R14 Fable re-audit",
-  "current_milestone": "M3: D3 slices 0,1,2,3,5,8 done (4,6,7 pending); D4 training stage fine-tuning nets (then play slices on runners). Fable R14 session: 98 findings verified, AUDIT_R14F.md being written, phase B fixes running ($101 spent).",
+  "current_milestone": "M3: D1, D2, D3 done (D3 b6ab733 / LEDGER e78eb0c: r11c passes all 10 tests vs every hardened comparator; stall edge = the trigger). D4: all 8 runner slices pushed, local slice 0 playing (~10 min), then merge+score. Fable R14 session running (phase B fixes).",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -11,7 +11,8 @@
     "publication partials in the worktree: ARTIFACT.md, zenodo.json, OSF_REGISTRATION_R14.md, REGISTERED_TESTS.md, figs/flow_*.svg, paper_uk/VENUES.md (not yet committed)",
     "M1: audit committed on claude/r14-audit eebdaf7; PLAN.md c0e141b",
     "M3/D1 exp_from_findings done (claude/r14-audit 27cf1e0)",
-    "M2: RP13 final analysis FAIL 58/60 on 4900 windows (9a8f3bc), LEDGER result line"
+    "M2: RP13 final analysis FAIL 58/60 on 4900 windows (9a8f3bc), LEDGER result line",
+    "M3/D2 ssim_bounded: no feasible arm (81d0d44); M3/D3 comparator hardening done (b6ab733)"
   ],
   "open_failures": [
     "publication workflow wf_8d41e1e2-890: related-work verification, paper sections and critic failed on the usage limit; to rerun after the audit",
@@ -22,13 +23,13 @@
     "rp13_workers": "all archived 14:15Z (Amendment RP13-2)"
   },
   "detached_jobs": [
-    "d4_train (exp_tcpinfo_planner R14_TRAIN_ONLY, 3 workers, log pipeline/r14/dev_queue/d4_train.log in the r14 worktree)",
-    "keep-alive wait watching the D3 slice branches"
+    "d4 slice 0 (dev_slice.sh d4 0 9 4; log pipeline/r14/dev_queue/d4_slice0.log in the r14 worktree)",
+    "keep-alive wait for D4 completion"
   ],
   "scheduled": [
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25",
     "self check-in send_later ~60 min ahead (re-armed at every wake)"
   ],
-  "next_action": "merge D3 slices (branches claude/d3-slice-k) -> score -> commit on claude/r14-audit + LEDGER dev_result; when d4_train finishes: commit nets, launch D4 play slices on runners, merge, score; monitor the Fable session; archive runners when done; then M5 publication package and M6 report",
+  "next_action": "when d4 slice 0 ends: `sh /home/user/fc-abr-r14/pipeline/r14/dev_merge.sh d4 9`, then score (cd /home/user/fc-abr-r14/abr_v2 && R14_PLAY_ONLY=1 python ../pipeline/r14/exp_tcpinfo_planner.py --full --go --workers 4 --splits rp9 -> plays nothing, runs stage_score), commit results on claude/r14-audit + LEDGER dev_result; archive D3/D4 runner sessions; then M4 decision together with the Fable session's AUDIT_R14F; M5 publication; M6 report",
   "last_checkin": "2026-11-03T05:03Z"
 }
