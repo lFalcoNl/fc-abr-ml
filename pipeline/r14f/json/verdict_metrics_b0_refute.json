@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "metrics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Confirmed. The registered input is unchanged: a 4K display, the 144p-2160p ladder and h264 at 30 fps. The locks print OK. In D1, P.1203 vs BBA is positive on the registered 4K input and negative on the R14 input, so the input alone flips the sign. PREREG_R14 still lists P.1203 under superiority (line 66), and D7 is open, so the label needs_registration is right. One sub-claim is wrong: '4K p1203 lost vs none of A1'. score.txt counts the 4K p1203 test as lost vs a1_ttp_mpc (+0.006, p 0.080, not significant). The stall-free deltas and the 6-session parity figure were not verified.",
+   "evidence": "extra_metrics.py:45-46 P1203_LADDER 144p..2160p; :86 codec h264 fps 30.0; :94 displaySize 3840x2160; metrics3.py:38 stores p1203_o46. lock_rp10/s11/r13 check -> RP10.lock OK, S11.lock OK, R13.lock OK. score.txt rows: ml_s0..s4 p1203 4.2440-4.2477, p1203_14 4.3110-4.3136; a1_bba p1203 4.2075, p1203_14 4.3882 (so the ML is about +0.039 on 4K and -0.076 on the R14 input). score.txt:34 'vs a1_bba lost 2 of 12: p1203_14 -0.076 p1.000, p1203_1080 -0.066 p1.000'; :49 cons_robustmpc_h8 p1203_14 -0.037; :59 sb_bba -0.075; :63 'vs a1_ttp_mpc lost 3 of 12: p1203 +0.006 p0.080, p1203_14 -0.020' (contradicts 'none of A1'). ssim_db ML 20.7884-20.7912 vs a1_bba 20.8930. PREREG_R14.md:26 D7 open; :66 P.1203 in superiority."
+  },
+  {
+   "id": "metrics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. The explicit O21=[5]*ceil(T) gives the same O46 as the implicit default at every rung, so calling it 'explicit audio' is cosmetic. On this input O35 is capped at 5.000 from 3000 kbit/s up. With AAC-128 declared, O35 at 3000 is 4.8959 (finder: 4.896). On the registered-style call (empty I11, stdout and stderr redirected as in extra_metrics.py:106-110), the warning still reaches the real stderr. The finder's O22 values were not verified: my script did not return O22.",
+   "evidence": "from_findings14.py:336-339 deletes I11 and sets O21=[5.0]*ceil(total); :348 silences the itu_p1203 logger. My scratch v.py, R14 input with no stall, explicit vs implicit O21 O46: 3000 4.8202/4.8202, 6000 4.9098/4.9098, 16000 4.8968/4.8968. O35 = 5.0000 at 3000/6000/10000/16000. AAC128: O35 3000 4.8959, 6000/10000/16000 5.0000. Scratch v3.py (P1203Standalone inside redirect_stdout/redirect_stderr, empty I11) -> real stderr got 1 line: 'WARNING - p1203Pq - O21 has no scores, will assume constant high quality audio.'"
+  },
+  {
+   "id": "metrics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed with one caveat. The JSON keys, the 60-segment and 49-segment means, the rung2<rung1 segments and the dB identity all reproduce exactly. There are no checksums and no provenance file. 'Not regenerable' is somewhat overstated: ssim13.py documents the source repository, clip names and recipe, so the table can in principle be rebuilt. What cannot be checked is that a rebuild matches, because the source clips are not pinned by hash or commit.",
+   "evidence": "python3 on pipeline/p13/ssim_ladder.json: keys ['ssim','db','mean_db','kbps','res','encoded_kbps','clips','ffmpeg','segment_frames']; db shape (8,60). 60-segment means [14.19,15.37,16.4,17.95,18.78,20.07,20.57,21.04]; 49-segment means [14.66,15.8,16.81,18.32,19.12,20.46,21.0,21.51]; rung2<rung1 at segments [34,40,42,43]; max |dB - (-10 log10(1-ssim))| = 3.6e-15. grep sha|md5|url|download in ssim13.py -> no hit. ls pipeline/r14 | grep prov|sha -> none. ssim13.py:11-13 names the intel-iot-devkit/sample-videos source with no pin. lock_r13.py:25 lists p13/ssim_ladder.json; R13.lock OK."
+  },
+  {
+   "id": "metrics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. The input states h264 at 30 fps with nominal bitrates. PREREG_R14 says nothing about it. Changing 30 to 29.97 fps does not change O46. Encoded kbps are within 1.3% of nominal. The effect is immaterial and the same for every arm, so 'needs_registration' with only a one-line disclosure is fair.",
+   "evidence": "extra_metrics.py:86 'codec': 'h264', 'fps': 30.0, bitrate = nominal kbps (:82). grep -n -i 'nominal|h264|vp9|29.97' pipeline/r14/PREREG_R14.md -> no output. Scratch v.py, 6000 kbit/s for 49 segments: O46 at fps 29.97 = 4.9097574469 and at 30 = 4.9097574469. ssim_ladder encoded_kbps 202.6, 402.0, 800.5, 1497.6, 2997.6, 5989.5, 9994.8, 16001.4 (worst +1.3% at 200). AUDIT_R14.md:413 says the browser media are vp09."
+  },
+  {
+   "id": "F-metrics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced exactly. With a 0.5 s startup stall, constant 49-segment sessions on the R14 input give 3000 4.5181, 6000 4.6077, 10000 4.5947, 16000 4.5947. The 25x10M + 24x16M mix equals constant 10M (verified without the stall). O35 is clipped at 5 and ssim13.RES gives 6, 10 and 16 Mb/s the same 1080p, so the R14 input does not reward rungs above 6 Mb/s and ranks 6 Mb/s above them. The problem is specific to the R14 input: the registered 4K input is monotone at the top (it is flat at the bottom instead, 200-800 all 1.9262). D7 currently plans to make this input primary, so high is right.",
+   "evidence": "ssim13.py:36 RES = ...(1920,1080),(1920,1080),(1920,1080) for 6000/10000/16000. Scratch v2.py (R14 input, 1080p display, explicit O21, 49 segments of 4.004 s, startup stall 0.5 s): [4.5181, 4.6077, 4.5947, 4.5947] for 3000/6000/10000/16000; 1.0 s: [4.5146, 4.6041, 4.5912, 4.5912]. Scratch v.py with no stall: v14 3000 4.8202, 6000 4.9098, 10000 4.8968, 16000 4.8968; '10000x25+16000x24' 4.896782 = constant 10000. AAC128 6000 4.8502 > 10000/16000 4.8368. Registered 4K input: 6000 4.4357, 10000 4.8360, 16000 4.8968; 200/400/800 all 1.9262. PREREG_R14.md:26 D7 plans '1080p display, study ladder resolutions, explicit constant audio'."
+  }
+ ]
+}

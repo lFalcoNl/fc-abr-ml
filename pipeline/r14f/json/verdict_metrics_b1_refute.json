@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-metrics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Could not refute this. The R14 browser real-session metrics are metrics4 plus session_ssim. Their 'p1203' key comes from metrics3, which calls extra_metrics.session_metrics, and that builds the P.1203 input with a 3840x2160 display (the registered 4K input). claim14 tests 'p1203' as a superiority test and higher-is-better. Nothing in realplayer14/, prereg14_check.py or gate_r14.py mentions p1203_14 or p1203_variants. So D7's 1080p/study-ladder input is not wired into the R14 browser rows or the claim.",
+   "evidence": "realplayer14/play.py:44-49 `return {**metrics4(s), **session_ssim(s)}`; p4.py:25 `from metrics3 import DIRECTION, metrics14`; metrics3.py:33 `session_metrics(session, None, with_p1203=True)`, :38 `\"p1203\": float(sm.get(\"p1203_o46\"...))`; extra_metrics.py:94 `\"displaySize\": \"3840x2160\"`; claim14.py:48 SUPERIOR includes \"p1203\", :53 HIGHER \"p1203\": True; `grep -rn p1203 realplayer14/ prereg14_check.py gate_r14.py` -> no hits; `grep -rn 'p1203_14\\|p1203_variants'` -> only exp_from_findings.py:165,178,181, PREREG_R14.md:26, fix_from_findings.md"
+  },
+  {
+   "id": "F-metrics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The evidence D7 names does not exist: realplayer13/pilot13.py is committed but no realplayer13 pilot rows are. Simulator results are the only evidence. The 'outcome-informed' part is slightly overstated. PREREG_R14 (with its 1080p default) was committed at 05:21, before D1's score.txt (09:26), and that default is the input under which the ML loses. But fix_from_findings.md, committed in the same commit as PREREG_R14, already reports sim pilot results by P.1203 input (p1203 vs p1203_14 vs p1203_1080). Any final D7 choice is therefore made knowing which input favours the ML. The registration and disclosure need stands.",
+   "evidence": "PREREG_R14.md:26 D7 evidence column `realplayer13/pilot13.py --windows step10, committed rows`; `git ls-files | grep -iE 'pilot13|p13_runs/pilot|rp9.*browser'` -> only realplayer13/pilot13.py; `git ls-files | grep -i pilot | grep -iE 'jsonl|rows'` -> abr_v2 pilot10 summaries and r14/results_comparator_hardening/pilot/* only; `git log -1 --format='%h %ci'` PREREG_R14.md -> eebdaf7f 2026-11-03 05:21:30, fix_from_findings.md -> eebdaf7f 05:21:30, results_from_findings/full/score.txt -> 27cf1e0e 09:26:04; fix_from_findings.md:272-301 show p1203 / p1203_14 / p1203_1080 per-input losses; score.txt:34 `vs a1_bba lost 2 of 12: p1203_14 -0.076 p1.000, p1203_1080 -0.066 p1.000`"
+  },
+  {
+   "id": "F-metrics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I reproduced it with ff.p1203_variants on synthetic 49-segment sessions. Placing one rung-0 segment last costs about 0.43 MOS, against about 0.14 in the middle and about 0.10 first, so the window end weighs most. The top, first, middle, last and startup numbers match the finder exactly. My stall numbers differ slightly (stall placed at index 24): 4.1986 and 4.1616, against the finder's 4.2154 and 4.1783, probably because the finder placed the stall elsewhere (not verified). The conclusion is unaffected. The finder's 'first.py' script is not in the repo; I wrote my own.",
+   "evidence": "scratchpad/r14f/verify_metrics_refute/p4.py (python3 -I): top 4.5947; rung0first 4.4993; middle 4.4505; last 4.1629; stall1 (1 s at idx 24) 4.1986; stall3 4.1616; startup2 (0.5->2.0 s) 4.5841"
+  },
+  {
+   "id": "F-metrics-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. MAIN is hard-coded to /home/user/fc-abr, which does not exist here. The test calls ff.use_repo() with that default, and use_repo ignores FINDINGS_REPO (only _init honours it). So test_repo_p1203 fails on this checkout. Parity itself holds once the repo path is set by hand: my p4.py ran use_repo(Path('/home/user/fc-abr-ml')) and p1203_variants worked.",
+   "evidence": "from_findings14.py:45 `MAIN = Path(\"/home/user/fc-abr\")`, :48 `def use_repo(repo: Path = MAIN)`, :637 only _init reads FINDINGS_REPO; `ls /home/user/fc-abr` -> No such file or directory; test_from_findings14.py:240 `ff.use_repo()`, :390 test_repo_p1203; `pytest -q -p no:cacheprovider test_from_findings14.py -k p1203` -> `test_from_findings14.py:241: ModuleNotFoundError ... 1 failed, 14 deselected`; fix_from_findings.md:206 claims `PASS repo_p1203_parity_and_silence :: parity exact`"
+  },
+  {
+   "id": "F-metrics-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. The ladder's rung 6 is 10000 kbps. metrics3 gives it utility 20; extra_metrics._HD_UTIL gives 18, and that table feeds hd_qoe. Neither qoe_hd nor hd_qoe is in claim14's SUPERIOR, NI or SECONDARY lists, so the difference only matters if hd_qoe gets quoted.",
+   "evidence": "metrics3.py:12 `HD_Q = (1.0, 1.0, 2.0, 3.0, 12.0, 15.0, 20.0, 20.0)`, :37 qoe_hd uses HD_Q; extra_metrics.py:44 `10000: 18.0`, :58-59 _hd_qoe uses _HD_UTIL, :182 `\"hd_qoe\": _hd_qoe(session)`; config.py:18 ladder `(200, 400, 800, 1500, 3000, 6000, 10000, 16000)`; claim14.py:48,53 SUPERIOR/HIGHER contain no qoe_hd"
+  }
+ ]
+}

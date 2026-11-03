@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-metrics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. The real leg of realplayer14 computes P.1203 only through metrics4 -> metrics3.metrics14 -> extra_metrics session_metrics p1203_o46, and that input is the registered 4K one. claim14 tests the key 'p1203'. Nothing under realplayer14/, claim14.py or prereg14_check.py references p1203_14 or p1203_variants. One small inaccuracy: the variants are used in more places than the finding says. They also appear in from_findings14.py:551/627 (the sim helper behind exp_from_findings) and in test_from_findings14.py:259, which is still sim/dev only. The conclusion is unchanged.",
+   "evidence": "realplayer14/play.py:44-49 _real_metrics returns {**metrics4(s), **session_ssim(s)}; the sim leg :33-41 calls r13.play_one. p4.py:61-63 metrics4 = metrics14(session). metrics3.py:25,33,38 'p1203' = session_metrics(...with_p1203=True)['p1203_o46']. abr_v2/src/abr/eval/extra_metrics.py:94 displaySize '3840x2160'. claim14.py:48 SUPERIOR includes 'p1203'; :53 HIGHER 'p1203'. grep -n p1203 realplayer14/*.py prereg14_check.py -> no matches. grep -rn 'p1203_14|p1203_variants' --include=*.py -> only exp_from_findings.py:165,178,181, from_findings14.py:15,353,362,551,627, test_from_findings14.py:259,262. PREREG_R14.md:26 D7 = 1080p, study ladder, constant audio."
+  },
+  {
+   "id": "F-metrics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. The evidence D7 names (committed realplayer13/pilot13.py step10 rows) does not exist. pilot13.py writes to realplayer13/runs/<tag>.jsonl, and that directory is neither on disk nor in git. The finder's grep hits on 'pilot10' come only from the substring 'rows' inside 'browser_audit' and are summaries, not rows. The only committed evidence on the input choice is simulator/dev, so the D7 evidence column is wrong and the decision has to be registered as post-D1.",
+   "evidence": "PREREG_R14.md:26 cites '(realplayer13/pilot13.py --windows step10, committed rows)'. git ls-files | grep -i realplayer13 -> code + tests only, no runs/. ls realplayer13/runs -> No such file or directory. realplayer13/pilot13.py:52-56 writes HERE/'runs'/f'{tag}.jsonl'. git ls-files | grep -iE 'pilot13|step10' -> only pipeline/r11_runs/replay_step10.jsonl (an R10/R11 replay-decision log, not a pilot13 rows file; I read its first 300 bytes by mistake: decider fields only, no metrics). git ls-files | grep -i pilot | grep -iE 'jsonl|rows' -> abr_v2/evidence/browser_audit/pilot10/* summaries and r14 results_comparator_hardening/pilot sim files."
+  },
+  {
+   "id": "F-metrics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced on p1203_14 (1080p, study ladder, O21=5). The window-end numbers match exactly, so the recency effect is real: one rung-0 segment at the end costs 0.43 MOS, against 0.10 at the start and 0.14 in the middle. The stall numbers depend on position, and the finder did not give the position. I could not reproduce 4.2154/4.1783 exactly, but my own values bracket them (1 s: 4.28 at seg 5 down to 4.09 at seg 47) and also grow toward the end, which supports the claim. The startup cost matches.",
+   "evidence": "scratchpad verify_metrics_reproduce/rec.py: 7x49 4.5947; 0+7x48 4.4993; 7x24+0+7x24 4.4505; 7x48+0 4.1629; startup 2.0 s 4.5841 (-0.0106). st.py stall at seg i, [1 s, 3 s]: i=5 [4.2843, 4.2469]; i=10 [4.2627, 4.2255]; i=24 [4.1986, 4.1616]; i=30 [4.1688, 4.1319]; i=40 [4.1359, 4.0983]; i=47 [4.0938, 4.0297]. A stall at index 0 raises IndexError in itu_p1203 rfmodel.get_rebuf_stats. The finder's 4.2154/4.1783: not verified (position unstated)."
+  },
+  {
+   "id": "F-metrics-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. MAIN is hard-coded to a path that does not exist. The test calls ff.use_repo() with that default, and use_repo only writes FINDINGS_REPO, never reads it, so setting the env var does not help. With MAIN pointed at this checkout the parity check passes exactly.",
+   "evidence": "from_findings14.py:45 MAIN = Path('/home/user/fc-abr'); :48-55 use_repo(repo=MAIN) sets os.environ['FINDINGS_REPO'] and does not read it. ls /home/user/fc-abr -> No such file or directory. pytest -q test_from_findings14.py -k p1203 -> 'FAILED test_repo_p1203 - ModuleNotFoundError ... 1 failed, 14 deselected'. Same with FINDINGS_REPO=/home/user/fc-abr-ml -> same failure. Scratch par.py (MAIN overridden to /home/user/fc-abr-ml, calls repo_p1203_parity_and_silence) -> 'parity exact on 3 sessions; ... top p1203_reg 4.595 ... p1203_ssimres 4.29; warnings registered path 1, explicit O21 0', matching fix_from_findings.md:206."
+  },
+  {
+   "id": "F-metrics-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. The ladder is (200,400,800,1500,3000,6000,10000,16000) kb/s. metrics3 gives rung 6 (10 Mb/s) the utility 20 and extra_metrics gives it 18, so there are two QoE_hd definitions. The registered 'qoe_hd' is metrics3's. The other one, 'hd_qoe', comes from extra_metrics session_metrics. Neither is an R14 primary test.",
+   "evidence": "metrics3.py:12 HD_Q = (1,1,2,3,12,15,20,20); metrics3.py:18 qoe_hd uses HD_Q. abr_v2/src/abr/eval/extra_metrics.py:44 _HD_UTIL {...10000: 18.0, 16000: 20.0}; :58-59 _hd_qoe uses _HD_UTIL; :182 'hd_qoe': _hd_qoe(session). Config().ladder.bitrates_kbps printed (200, 400, 800, 1500, 3000, 6000, 10000, 16000). claim14.py:48 SUPERIOR has no qoe_hd/hd_qoe."
+  }
+ ]
+}
