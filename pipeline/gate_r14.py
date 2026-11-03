@@ -609,16 +609,17 @@ def cmd_final(require_local_shard: bool = False) -> None:
         print(f"{len(missing)} of {RP_WINDOWS} windows not yet played; nothing scored", flush=True)
         return
     rows_l = [rows[i] for i in range(RP_WINDOWS)]
-    failed = [r["i"] for r in rows_l if r.get("failed")]          # D11: failed after the registered retries
+    failed_rows = [r for r in rows_l if r.get("failed")]          # D11: failed after the registered retries
+    failed = [r["i"] for r in failed_rows]
     good = [r for r in rows_l if not r.get("failed")]
     real = [{"name": r["name"], "m": r["real"]} for r in good]
     try:
-        main_ = claim14.final(real, claim14.SEED_DECIDE, RP_WINDOWS, failed)
+        main_ = claim14.final(real, claim14.SEED_DECIDE, RP_WINDOWS, failed_rows)
     except ValueError as e:
         print(f"nothing scored: {e}", flush=True)
         raise SystemExit(3) from None
-    second = claim14.final(real, claim14.SEED_REPORT, RP_WINDOWS, failed)
-    sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, RP_WINDOWS, failed)
+    second = claim14.final(real, claim14.SEED_REPORT, RP_WINDOWS, failed_rows)
+    sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, RP_WINDOWS, failed_rows)
     out: dict[str, Any] = {"real": main_, "real_second_seed": second, "sim_not_registered": sim,
                            "failures": failures_section(rows_l)}
     if failed:

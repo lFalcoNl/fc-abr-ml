@@ -1,98 +1,97 @@
 # RP14 launch checklist (coordinating session; stage 4 of PIPELINE_R14.md)
 
-Parameters: `M` = number of worker machines (`MACHINES` in `gate_r14.py`), `LAUNCH` = the commit every worker must run.
-Nothing here changes a registered quantity; it is scheduling and recording. Tick every box in order; write the
-answers to `pipeline/p14_runs/rp14_ops/coordinator.log` (one line per step, UTC first).
+Layout (the owner's, 2026-11-03): `M` = 50 machines (`MACHINES` in `gate_r14.py`). The coordinator **plays machine 0 itself**;
+49 Haiku worker sessions (`claude-haiku-5-5`) play K = 1..49. 120 windows per machine in 2 segments of 60 (`PUSH_EVERY` =
+3000); `owner(i) = (i // 5) % 50`, so every machine plays all 5 ML seeds (24 windows per machine-seed cell, 12 per segment);
+8 lanes. `LAUNCH` = the commit every machine runs. Nothing here changes a registered quantity; it is scheduling and
+recording. Tick every box in order; write the answers to `pipeline/p14_runs/rp14_ops/coordinator.log` (one line per step,
+UTC first). **No hand commits on the playing clone** (it holds machine 0): `coordinator.log` is committed and pushed by
+`rp14_final_poller.sh` itself under the gate's git lock (`r14_git.lock`); do not `git add` or `git commit` there.
 
 ## A. Before any worker session exists
 
-1. **Stages 1-3 are done and on `main`.** `python pipeline/lock_r14.py check` prints `R14.lock OK` (this includes the
+1. **Stages 1-3 are done and on `main`.** `python3 pipeline/lock_r14.py check` prints `R14.lock OK` (this includes the
    import-graph test); the draw `pipeline/p14/draw_r14.json` is committed and locked; the simulator confirm and test
-   looks have their results; the rp14 look is logged (`gate_r14.py log-rp`) with the lock hash, `machines`,
-   `push_every`, `order_seed`, `windows`. No RP14 row, shard or week file exists yet
-   (`git ls-tree -r origin/main pipeline/p14_runs/sealed_rp14` is empty).
-2. **Duration.** Playing time per machine = (6000 / M) windows x about 25 minutes per window / 8 lanes, plus the
-   machine setup (45-60 min), the week build (about 1 h) and segment tails: M = 10 gives 31.3 h, M = 12 gives 26.0 h of
-   play (arithmetic, `python3 -c "print(6000/10*25/8/60)"`; the 25 minutes is the protocol's own figure, not measured
-   here). Choose M so that the whole run fits between two known limit resets (step 3). Write M, the planned finish and
-   the reset times to the log.
-3. **Account capacity (the step that RP13 skipped twice).** Do all of these and log the answers; if any answer is "no",
-   do not create a session, wait, and re-check at the reset.
-   - Own limits: the coordinator's most recent turn result carries no `rate_limit_event` / `usage_limit_reached`;
-     if it ever did, note `resetsAt` (RP13 launch 1: weekly limit, all 9 sessions stopped 2026-10-31, reset
-     2026-11-04T20:00Z, `rp13_ops/m0/interruptions.log:4`; launch 2: five-hour limit, the coordinator's note is `rp13_ops/coordinator.log:4`; the time
-     of each worker's failure, 20:15Z-21:01Z on 2026-11-02, is from `audit_operations.md` 7.1, not re-derived here).
-   - Budget: M sessions x (their expected model turns). A worker following `RP14_WORKER.md` takes about 1 turn per 2 h
-     (target under 50k tokens per worker per day, `audit_operations.md` 7.1; the RP13 workers' 55-minute status turns
-     used about 1.6M tokens in two hours). Multiply by M and by the planned hours; compare with what is left of the
-     current window. Not verified: the account's actual allowance; read it from the account page before launching.
-   - Concurrency: `list_sessions` -> count of sessions not archived. On RP13, 11 of 60 sessions never started
-     (platform concurrency, `coordinator.log:3`). Keep M at or below the number that ran together before (49) and
-     create no more than M.
-   - The live RP13 test: before launch, `sh pipeline/rp13_status.sh` (if RP13 is not yet analysed). Never stop, archive
-     or message an RP13 worker; RP14 workers share the account's capacity with them, so subtract their turns too.
-4. **Machine prerequisites on the coordinator.** `git remote get-url origin` is `lFalcoNl/fc-abr-ml`; `df -h /` shows
-   at least 10 GB free (the final poller pulls M shards with logs; RP10's shards were 112 MB (`audit_operations.md` 7.4), RP13's are expected to be
-   larger (not verified)); `sh pipeline/r14/keeper_r14.sh check` passes only if this machine is also to run a keeper, which
-   it is **not**: the coordinator plays nothing.
+   looks have their results; the rp14 look is logged (`gate_r14.py log-rp`) with the lock hash, `machines`, `push_every`,
+   `order_seed`, `windows`. No RP14 row, shard or week file exists yet (`git ls-tree -r origin/main
+   pipeline/p14_runs/sealed_rp14` is empty). The locks `lock_rp10.py`, `lock_s11.py`, `lock_r13.py` check OK.
+2. **Archive every other session, the Fable session included**, so that only the coordinator and the workers will run.
+   Never archive a session this checklist did not create except these, and never signal a process.
+   Then count running sessions with `list_sessions`: **refuse to launch unless 49 slots are free** (running sessions
+   plus 49 must fit the platform's concurrency; on RP13, 11 of 60 sessions never started, `coordinator.log:3`). If
+   fewer are free, wait; do not create a partial set.
+3. **Capacity (the step RP13 skipped twice).** Log the answers; if any is "no", create nothing and re-check later.
+   - Own limits: the coordinator's latest turn result carries no `rate_limit_event` / `usage_limit_reached`; if it ever
+     did, note `resetsAt`.
+   - Capacity line: target **at most about 12 model turns per worker per day** (the wait of `RP14_WORKER.md` section 2 is
+     one background command of 2 hours, re-armed, so a worker takes roughly one turn per 2 hours plus setup, under 50k
+     tokens per worker per day; the RP13 workers' 55-minute status turns used about 1.6M tokens in two hours). Multiply by
+     49 and by the planned days and compare with the allowance shown on the account page (not verified here).
+   - **On a usage limit: wait for `resetsAt`; never recreate a session during a limit** (replacements spend the same
+     limit). Log the `resetsAt` time.
+4. **Machine prerequisites on the coordinator (machine 0).** `git remote get-url origin` is `lFalcoNl/fc-abr-ml`;
+   `df -h /` shows at least 10 GB free; no CPU-heavy job runs (no `exp_*`, `planner_ablation`, `dev_queue`, `puffer6.py
+   build`; `sh pipeline/rp14_m0_restore.sh` lists them and refuses); `sh pipeline/rp14_machine_setup.sh` ends with `RP14
+   machine setup OK` (it builds the media; run it before any lock check on a fresh clone); then
+   `sh pipeline/keeper_r14.sh check` prints `quick check OK`.
 5. **Fix `LAUNCH`.** `git rev-parse --short origin/main` after the look is pushed; every worker must be on exactly it
    (`RP14_WORKER.md` section 1.2). Record it.
 
-## B. Creating the sessions: all M at once, in K order
+## B. Creating the sessions
 
-Reason: each worker spends about 2 hours on setup and the week build before its first window, and the final analysis
-waits for the slowest shard; a set created over several hours finishes several hours later and, if the limit hits in
-between, leaves half-started machines. So:
+1. Prepare 49 prompts: the text of `RP14_WORKER.md` with `K`, `M` = 50, `LAUNCH` substituted. The opening prompt holds the
+   whole brief; no peer message is needed to start anything. Use the title `RP14 worker K`, the tag `rp14`, and the model
+   `claude-haiku-5-5`.
+2. Create the workers in **5 batches of 10** (the last batch of 9), K = 1..49 in order. After each batch, within **15
+   minutes** every session of the batch must be `running` and have started its setup (a `m<K> setup OK` or `keeper started`
+   line, or its `list_events` showing the clone). Any session still **pending** or **classifier-blocked** after 15 minutes
+   is archived and recreated (same K, same prompt, once); **never wait for a pending session**. Do not start the next
+   batch before the previous one is running. Never a second live session for the same K, never a K outside 1..49.
+3. The coordinator starts its own machine after its own setup: `setsid nohup sh pipeline/keeper_r14.sh 0 > /dev/null 2>&1
+   < /dev/null &`, and the final poller (`setsid nohup sh pipeline/rp14_final_poller.sh > /dev/null 2>&1 < /dev/null &`).
+   From then on it runs nothing CPU-heavy while it plays and keeps one `run_in_background` wait armed (the same wait
+   command as `RP14_WORKER.md` section 2 with `m0`). Log `workers K=1..49 created HH:MM-HH:MM at LAUNCH <sha>`, the
+   re-created Ks, and the planned finish (play time per machine = 120 windows x about 25 minutes / 8 lanes = 6.3 h, plus
+   setup 45-60 min, the week build about 1 h and segment tails; arithmetic `python3 -c "print(120*25/8/60)"`, the 25
+   minutes being the protocol's own figure).
 
-1. Prepare M prompts: the text of `RP14_WORKER.md` with `K`, `M`, `LAUNCH` substituted. Use the title `RP14 worker K`
-   and the tag `rp14` (`create_session`, `set_session_tags`), so that `list_sessions` can find them.
-2. Create sessions K = 0, 1, ..., M-1 **in one pass, without waiting between calls** (the whole pass takes minutes).
-   Do not create a second session for a K whose first creation returned an error until step 4.
-3. Do not do anything for 10 minutes except note the creation time in `coordinator.log`; then one `list_sessions` call:
-   every `RP14 worker K` must be `working` (not `FAILED`, not `ARCHIVED`).
-4. Any K that is not working is created again once (same K, same prompt). If it fails again, stop creating; the
-   run proceeds with a documented missing machine only if PREREG_R14 allows it, otherwise it waits for the next
-   capacity window. Never create a K outside `0..M-1`, never a second live session for the same K.
-5. Start `sh pipeline/rp14_final_poller.sh` on the coordinator (section D). Log `workers K=0..M-1 created HH:MM-HH:MM
-   at LAUNCH <sha>` and the planned finish.
+## C. During the run
 
-## C. If sessions are lost: resume procedure
-
-First find out what was actually lost; the keepers run **detached inside each worker's container**, so a failed
-session does not by itself stop play.
-
-| symptom | what it means | action |
-|---|---|---|
-| a worker session is `FAILED` / `IDLE` (limit, error) but its shards keep arriving on `main` | the keeper still runs | none; do not message it. After the limit resets, one `send_message` "resume the wait (RP14_WORKER.md section 2)" so that it can restart the keeper after a later container restart |
-| shard of K older than expected (one segment is about 50-60 windows / 8 lanes x 25 min = 2.6-3.1 h per segment on one machine, derived) and the session is dead | the container probably restarted: the keeper died with it | take-over below |
-| the coordinator was restarted | final poller and origin reset lost | `git remote set-url origin https://github.com/lFalcoNl/fc-abr-ml.git`; restart the poller; log a `coordinator.log` line (never in a worker's `mK/`) |
-| all sessions failed at once | account limit | do **not** create replacements (that spends the same limit); wait for `resetsAt`, then take over in K order |
-
-Take-over of K: create one new session `RP14 worker K` (same prompt, same `LAUNCH` unless a protocol amendment is on
-`main`; then the new `LAUNCH` and the amendment's text). It runs `RP14_WORKER.md` from section 1; the gate restores the
-rows K already pushed (`shards/mK.jsonl`) and replays only unpushed windows. Archive the dead session after the new one
-reports `keeper started`, and only sessions you created. Log: `K taken over at HH:MM; rows pushed so far from git (not
-inspected)`. The count of pushed rows may be read with `git ls-tree` / `wc -l` of the pushed shard on `origin/main`
-(`rp14_status.sh`); the content never.
-
-A window in flight at an interruption replays from scratch; this is the protocol, and every interruption is counted
-in the report (classes: container restart, lane failure, no new window, shard not running, restart refused).
-
-## D. During the run: what is logged where
+Peer messages are only one-line status (`RP14_WORKER.md` section 3) and need no reply. **Archive each worker as it
+finishes** (`m<K> finished` or `stopped: analysis recorded`), and only sessions you created. The coordinator's only routine
+action is `sh pipeline/rp14_status.sh` (counts only, shows the heartbeat ages and the per-machine pushed counts) at long
+intervals.
 
 | file (under `pipeline/p14_runs/rp14_ops/`) | written by | content | committed |
 |---|---|---|---|
-| `coordinator.log` | coordinator only | launch parameters, capacity checks, creations, take-overs, coordinator restarts, limit events, and the poller's lines (one line when its outcome changes and every 6th cycle, with the pull and gate exit status; `rp14_final_poller.sh`) | by the coordinator after each entry |
-| `mK/interruptions.log` | worker K's keeper (and the worker's one restart line) | every (re)start with its reason, `finished`, `stopped`, `giving up`, `restart refused` | with each shard by the gate |
-| `mK/gate_run.log`, `mK/keeper.out`, `mK/heartbeat`, `mK/cleanup.log`, `mK/dry.log` | keeper | raw gate output, last tick, removed profile dirs | no (local; `.git/info/exclude`) |
+| `coordinator.log` | the coordinator and the poller | launch parameters, capacity checks, creations, take-overs, restarts, limit events, and the poller's lines (pull and gate exit status) | by the poller, under `r14_git.lock` (no hand commits) |
+| `mK/interruptions.log` | machine K's keeper (and a worker's one restart line) | every (re)start with its reason (lane failures carry `(<class> slot <S>)`), `finished`, `stopped`, `giving up`, `restart refused` | with each shard by the gate |
+| `mK/gate_run.log`, `keeper.out`, `heartbeat`, `cleanup.log`, `dry.log`, `lane_failures.log` | keeper / harness | raw gate output, last tick, removed profile dirs, per-attempt failure classes | not all (local; `.git/info/exclude`) |
 
-Rules: the coordinator never writes into `mK/`; a worker never writes `coordinator.log`; nobody opens `sealed_rp14/`.
-Between launch and the final analysis the coordinator's only routine action is `sh pipeline/rp14_status.sh` (counts
-only) at long intervals; the worker messages are one line each (`RP14_WORKER.md` section 3) and need no reply.
+Rules: the coordinator writes `coordinator.log` and its own `m0/` files through its keeper only; a worker never writes
+`coordinator.log`; nobody opens `sealed_rp14/`.
+
+## D. Resume procedure
+
+First find out what was actually lost; the keepers run **detached inside each container**, so a failed session does not by
+itself stop play.
+
+| symptom | what it means | action |
+|---|---|---|
+| a worker session is `FAILED` / `IDLE` (limit, error) but its shards keep arriving on `main` | the keeper still runs | none; do not message it. After the limit resets one `send_message` "resume" |
+| the shard of K is older than expected (a segment is 60 windows / 8 lanes x 25 min = about 3.1 h) and the session is dead | the container probably restarted: the keeper died with it | take-over below |
+| **the coordinator was restarted** | its keeper 0, the poller and the origin setting are lost | `sh pipeline/rp14_m0_restore.sh`: it resets `origin`, checks the locks, refuses while CPU-heavy jobs run (it lists them), runs `keeper_r14.sh check`, restarts the poller, restarts `keeper_r14.sh 0` if machine 0 is unfinished, and writes ONE `coordinator.log` line (the poller commits it) |
+| all sessions failed at once | account limit | create no replacements; wait for `resetsAt`, then take over in K order |
+
+Take-over of K: create one new session `RP14 worker K` (same prompt, same `LAUNCH` unless a protocol amendment is on
+`main`; then the new `LAUNCH` and the amendment's text). It runs `RP14_WORKER.md` from section 1; the gate restores the rows
+K already pushed and replays only unpushed windows. Archive the dead session after the new one reports `keeper started`.
+A window in flight at an interruption replays from scratch; this is the protocol, and every interruption is counted in the
+report (classes: container restart, lane failure, no new window, shard not running, restart refused).
 
 ## E. After the final analysis is on `main`
 
 The keepers see it within 20 minutes (they fetch every 20 minutes), stop their processes and write `stopped: the RP14
-analysis is recorded`. Then: stop the final poller (it exits by itself), archive the worker sessions you created, copy
-the counts of each interruption class from all `mK/interruptions.log` and `coordinator.log` into the report (stage 5),
-and note every deviation from the protocol text (amendments, take-overs, missing machines) with its commit.
+analysis is recorded`. Then: the poller exits by itself; archive any remaining worker session you created; copy the counts
+of each interruption class from all `mK/interruptions.log` and `coordinator.log` into the report (stage 5); note every
+deviation from the protocol text (amendments, take-overs, missing machines) with its commit.
