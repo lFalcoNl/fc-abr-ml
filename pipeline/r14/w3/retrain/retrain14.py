@@ -805,8 +805,9 @@ def main() -> None:
     for c in ("verify", "status"):
         sub.add_parser(c, parents=[common])
     sub.add_parser("variants", parents=[common]).add_argument("--write", action="store_true")
-    a = ap.parse_args()
-    TOY = a.toy
+    toy = "--toy" in sys.argv                       # accepted before or after the subcommand
+    a = ap.parse_args([x for x in sys.argv[1:] if x != "--toy"])
+    TOY = toy or a.toy
     if TOY:
         PART = 50
     if a.cmd == "variants":
