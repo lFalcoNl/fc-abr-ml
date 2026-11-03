@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-fairness-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced from the committed D1 rp9 dev rows (arms_rows.tgz, 1500 windows). On p1203_14 the ML loses to BBA, MPC, BOLA, Pensieve, TTP-MPC and cons_robustmpc_h8 in the mean5 unit, the i%5 unit and every single-seed unit. Two small inaccuracies: the title says five comparators but the evidence lists six (score.txt also shows losses to cons_mpc_h8, dj_bba, sb_bba and sb_bola), and the lowest seed-unit p is 0.846, not 0.86. D7 is still a placeholder in PREREG_R14, so needs_registration is the right label.",
+   "evidence": "from_findings14.py:362 'p1203_14': display 1920x1080, res_by_rung=ssim13.RES, audio_o21=5.0; PREREG_R14.md:26 D7 default = '1080p display, study ladder resolutions, explicit constant audio'. My script (claim13.one) on the extracted arms_rows: mean5 bba -0.0759 p1.000, mpc -0.0072 p0.911, bola -0.0208 p1.000, pensieve_puffer -0.0231 p0.999, ttp_mpc -0.0196 p1.000, cons_robustmpc_h8 -0.0370 p1.000; per seed ml_s0..s4: mpc p 0.846-0.956, all others p>=0.997; score.txt:34-63 lists these same losses."
+  },
+  {
+   "id": "F-fairness-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The area draft fixed h8 mu16 own and tested r9i against it before writing the rule, which it gave only as 'e.g.'. The comment saying the rule was frozen before any ML number contradicts that draft. I re-ran the rule on the committed v5 trainsel grid (1000 windows) with ff.select_conservative: it picks other points than the frozen CONSERVATIVE dict, exactly as the finder says. h8 is the largest horizon in the grid (h3, h5, h8). AUDIT_R14.md:210-211 still says 'tune14.py ... not written / not verified under v5', although exp_from_findings.py --stage grid already did that replay.",
+   "evidence": "audit_fairness.md:50 'h8 mu16 own'; :68 '== r9i (5-seed mean) vs robustmpc|h8|mu16|own'; :94 '(e.g. minimum dev stalled share...)'; from_findings14.py:113 'frozen BEFORE any ML number', :114-116 robustmpc h8 mu16 own / mpc h8 mu24 / bola bt12. My replay on grid_rows.tgz: robustmpc -> ('robustmpc|h3|mu16|lowest','robustmpc|h8|mu24|lowest'), with h8|mu16|own stalled 0.009 vs h8|mu24|lowest 0.008; mpc -> ('mpc|h3|mu32|lowest','mpc|h8|mu32|lowest'), with mpc|h8|mu24|lowest 0.046 vs h8|mu32|lowest 0.044; bola -> bt12 (unchanged). Grid horizons: h3 h5 h8. exp_from_findings.py:124-152 stage_grid/report_grid 'rule re-applied under v5'."
+  },
+  {
+   "id": "F-fairness-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Mostly holds, with one overstatement: control.py resolves a1:ttp_mpc and trig:<comp>:s<k> as development ablation arms, and tests/test_control14_arms.py checks those against the simulator specs, so TTP-MPC under A1 can already be played in the browser, though not as a registered comparator. The stall-conservative (cons_*), dash.js-rule (dj_*) and send-time (sb_*) arms have no path in control.py, gate_r14, claim14 or the page. Lowered to medium because these are flagged TODOs that depend on D2, not a silent defect.",
+   "evidence": "realplayer14/control.py:42 COMPARATORS = R13's six with 'TODO(D2)'; :59 ABLATION_COMPARATORS = ('ttp_mpc','ttp_mpc6'); :80-100 ablation_spec handles trig:/a1:. gate_r14.py:225-229 pool_specs returns specs13.pool() with a TODO. claim14.py:46 EXTRA_COMPARATORS = (), :52 NI_OVERRIDES = {}. player.html:51 'rule: \"a1\" ... \"ml\" ... or null'. grep for dash|dj_|cons_|sendbuf in control.py and player.html finds only the A1 comments (player.html:17,51)."
+  },
+  {
+   "id": "F-fairness-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. exp_from_findings.py:187 takes the 5-seed mean as the ML unit. In the browser unit (seed i%5) a stall_count pass against cons_bola_bt12 becomes a loss, and TTP-MPC P.1203 moves to p 0.054 (still a loss). Calling the D1 counts strict 'lower bounds' goes a little far, since the per-seed results are not monotone, but the direction is right.",
+   "evidence": "exp_from_findings.py:187 'mlcol = {k: np.mean([[r[\"m\"][x][k] ...] for x in ml_labs], axis=0)'. My script on arms_rows: mean5 cons_bola_bt12 stall_count +0.0051 p0.049 pass; i%5 +0.0047 p0.087 loss. a1_ttp_mpc p1203: mean5 +0.0056 p0.080, i%5 +0.0067 p0.054. score.txt:51 'vs cons_bola_bt12 lost 1 of 12: stalled +0.003 p0.120'."
+  },
+  {
+   "id": "F-fairness-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. With bt6, BOLA's Lyapunov argmax reaches the top rung at a 5.89 s buffer, well below the 10.996 s send-time limit, so the wrap never changes a decision: the sb_bola rows are byte-identical to the a1_bola rows. With bt12 the top rung needs 11.54 s, more than the limit, so wrapped bt12 could never pick it. The only SendTimeBuffer test uses an Echo policy.",
+   "evidence": "Config().ladder: cap 15.0, seg 4.004, cap-seg 10.996. BOLAPolicy argmax scan: '6 5.89', '12 11.54'. a1_bola.spec and sb_bola.spec are both bola buffer_target_s 6.0 lowest (sb adds wrap sendbuf). cmp of the per-window metrics of a1_bola.jsonl and sb_bola.jsonl: IDENTICAL_ROWS. score.txt: sb_bola and a1_bola rows equal (12.9344 0.0480 ...). test_from_findings14.py:328-340 uses class Echo."
+  }
+ ]
+}

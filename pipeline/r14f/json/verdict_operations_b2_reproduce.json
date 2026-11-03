@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-operations-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. The worker's wait greps the whole mK/interruptions.log for terminal phrases, and has no liveness test. The gate force-commits interruptions.log and heartbeat with every shard. Two cases follow. A take-over clone inherits old terminal lines, so its wait exits at once. In the same clone, a keeper restarted after an earlier 'restart refused' / 'giving up' line also makes the wait exit at once. The heartbeat is rewritten every 120 s but reaches git only at segment ends, which is 2 commits per machine at M=50. The checklist's 'no (local)' for mK/heartbeat contradicts the gate and the setup script. One discrepancy: '4.3 h' is not derivable exactly. The checklist figures give 60 windows x 25 min / 8 lanes = 3.1 h of play, plus about 1 h week build, plus 45-60 min setup, so the first commit lands about 4.1-5 h after session start.",
+   "evidence": "RP14_WORKER.md:49-50 `until grep -qE 'finished its windows|stopped: the RP14 analysis|giving up|restart refused' pipeline/p14_runs/rp14_ops/mK/interruptions.log ...; do sleep 600; done` (the loop body is only sleep). gate_r14.py:468 `extra = [p for p in (ops / \"interruptions.log\", ops / \"heartbeat\") if p.exists()]`, committed at :469 once per segment (loop :460 over range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY)); gate_r14.py:14 'the shard commit also carries mK/heartbeat'. keeper_r14.sh:45 TICK_S:=120, :196 heartbeat printf, :174 'restart refused' log_ops, :219 'giving up'. launch_checklist_r14.md:87 lists mK/heartbeat as 'no (local; .git/info/exclude)'; rp14_machine_setup.sh:9 'the heartbeat is NOT excluded'. Segment times: checklist :14-15 and :67 (2.6-3.1 h per segment)."
+  },
+  {
+   "id": "F-operations-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Confirmed. No missing/late-machine rule exists in PREREG_R14.md, gate_r14.py or claim14.py. The gate's final refuses unless all RP_WINDOWS are present, and the only mention of a missing machine is in the checklist. The RP13 precedent checks out: 11 machines (7, 8, 51..59) x 100 windows = 1100 lost, handled only by Amendment RP13-2. The checklist conflicts with the owner's 2026-11-03 layout on every point the finder lists: one-pass creation, one retry then stop, no archive-first step, send_message resume, and durations for M=10/12 only. It also says the coordinator 'plays nothing' (:36-37), but the owner's plan has it play machine 0. Minor discrepancy: grep 'archive' hits lines 29, 32, 52, 73, 96, not only 29, 32, 96. None of those is an archive-before-launch step.",
+   "evidence": "grep -n -i 'missing\\|late machine' PREREG_R14.md gate_r14.py claim14.py launch_checklist_r14.md -> only gate_r14.py:488-490 ('N of 6000 windows not yet played; nothing scored'), claim14.py:263 (test: 'a missing window is refused'), checklist:54,98. AMENDMENT_RP13_2.md:6 '4900 windows of the 49 machines ... K = 0..6, 9..50', :8 EXCLUDED_MACHINES = {7, 8, 51..59}. DECISIONS.md:18-20 (06:00Z: classifier blocks peer messages from starting processes; K=7, 8 archived and recreated). DECISIONS.md 14:05Z entry (owner: M=50, archive all other sessions first, recreate within 15 min). checklist:49 'in one pass', :53-55 'created again once... stop creating', :30-31 'at or below ... (49)', :66 send_message resume, :14-16 M=10/12 only, :36-37 'the coordinator plays nothing'. TEST_LOOKS.jsonl last line: rp13 final FAIL 58/60, n_windows 4900, amendment RP13-2."
+  },
+  {
+   "id": "F-operations-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed in code. _commit runs git add -f on its paths and then a path-less git commit of the whole index, inside git_lock. The poller takes the same flock, but only around its pull. The checklist has the coordinator commit coordinator.log 'after each entry', with no lock. Under the owner's layout, where the coordinator also plays m0, a hand commit can therefore sweep m0's staged shard, or the gate can commit a staged coordinator.log. The window is narrow (between the add and the commit), so the severity is low. The checklist itself still says the coordinator plays nothing (:36-37), so the risk exists only under the owner's plan. One line-number detail: the poller's flock is at rp14_final_poller.sh:45 (42-44 define helpers).",
+   "evidence": "gate_r14.py:233-241 git_lock (fcntl.flock on <gitdir>/r14_git.lock); :253-259 `with git_lock(): git add -f *paths; ... git commit -q -m body` (no pathspec). rp14_final_poller.sh:45 `( flock 9; git -C \"$R\" pull -q --rebase --autostash ... ) 9> \"$(git_dir)/r14_git.lock\"`; grep commit rp14_final_poller.sh -> no commit command. launch_checklist_r14.md:85 coordinator.log 'by the coordinator after each entry'. RP14_WORKER.md:104-107 forbids hand git add/commit because 'a hand commit can collide with it'."
+  },
+  {
+   "id": "F-operations-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. setup() runs rp9_machine_setup.sh before the lock checks, and the worker sends BLOCKED lock only after setup ends. Lock checks do not depend on the build, so they can move first. A lock failure would hit every worker at the same LAUNCH at once, so the waste is up to 49 parallel machine-builds, about 1 h of wall time, not 49 x 45-60 min serially. Hence low. The MACHINES grep already runs before setup (RP14_WORKER.md step 2), so that half of the recommendation is already met.",
+   "evidence": "rp14_machine_setup.sh:59 `sh pipeline/rp9_machine_setup.sh`; :60-63 `for l in $LOCKS; do ... python3 \"$lp\" check; done`. RP14_WORKER.md:26-28 (step 2, MACHINES/PUSH_EVERY grep), :29-30 (step 3 setup, then 'If a lock check fails, stop and send BLOCKED lock'). launch_checklist_r14.md:15 setup 45-60 min."
+  },
+  {
+   "id": "F-operations-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced exactly. With PYTHONPATH set as the gates do, run_all() gives 14/16, failing on the hard-coded /home/user/fc-abr TEST_LOOKS path and on 'max() iterable argument is empty' in repo_conservative_selection. AUDIT_R14.md:1155 claims 16 of 16. Without PYTHONPATH it is 10/16, because MAIN=/home/user/fc-abr does not exist. The other parts also check out: the counter's hard-coded path, the self-tests' scratch-path guards, the post-freeze paths that do not exist yet, and the final_poller.log exclusion that no other file mentions.",
+   "evidence": "cd abr_v2 && PYTHONPATH=abr_v2/src:pipeline:realplayer13:pipeline/tests13 python3 -B -c 'import test_from_findings14 as t; r=t.run_all()' -> '14 / 16'; failures: 'test_abandoned_look_is_closed FileNotFoundError: ... /home/user/fc-abr/pipeline/TEST_LOOKS.jsonl', 'repo_conservative_selection ValueError: max() iterable argument is empty' (output in scratchpad r14f/verify_operations_reproduce/runall2.txt). from_findings14.py:45 MAIN = Path('/home/user/fc-abr'); operations_count_interruptions.py:2 R=\"/home/user/fc-abr/pipeline\". keeper_r14.sh:252-253, rp14_m0_restore.sh:107-108, rp14_machine_setup.sh:83-84 each refuse dirs outside /tmp/claude-0/*/scratchpad/r14/... . gate_r14.py:92 HARNESS = REPO/'realplayer14'; keeper_r14.sh:36 KILL_PY=$R/pipeline/rp14_kill.py. ls realplayer14 pipeline/gate_r14.py pipeline/rp14_kill.py -> 'No such file or directory' (all three). rp14_machine_setup.sh:34 excludes final_poller.log; grep final_poller.log launch_checklist_r14.md RP14_WORKER.md -> no hit (only a comment at rp14_final_poller.sh:7). AUDIT_R14.md:1155 '16 of 16 pass'."
+  }
+ ]
+}

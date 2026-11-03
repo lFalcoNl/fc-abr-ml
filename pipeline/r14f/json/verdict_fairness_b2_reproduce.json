@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-fairness-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced from the committed D1 rp9 rows. Under p1203_14 (from_findings14.py:362: 1920x1080, study-ladder resolutions, audio_o21=5.0, which is the D7 default at PREREG_R14.md:26) the ML loses P.1203 superiority by the cited diffs, both in the mean5 unit and in every seed unit. Two discrepancies, neither of which weakens the finding. First, the title says five comparators but the evidence lists six, and cons_mpc_h8 is a seventh loss (-0.0242, p1.000). Second, the lowest p in the seed units is 0.846 (s2 vs a1_mpc), not 0.86.",
+   "evidence": "Extracted results_from_findings/full/arms_rows.tgz to scratch. Ran seedunit.py with claim13.one, ALPHA 0.05, SEED_DECIDE 13050, n=1500. Output for p1203_14, mean5 unit: a1_bba -0.0759 p1.000 F; a1_bola -0.0208 p1.000 F; a1_pensieve_puffer -0.0231 p0.999 F; a1_mpc -0.0072 p0.911 F (seed units p0.846-0.956); a1_ttp_mpc -0.0196 p1.000 F; cons_robustmpc_h8 -0.0370 p1.000 F; cons_mpc_h8 -0.0242 p1.000 F. score.txt:34-38,49-50,63 show the same values."
+  },
+  {
+   "id": "F-fairness-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The v5 replay reproduces exactly. Applying ff.select_conservative to the 46 committed grid points (1000 trainsel windows) picks robustmpc h8|mu24|lowest and mpc h8|mu32|lowest, not the frozen h8|mu16|own and h8|mu24|lowest. BOLA bt12|lowest is unchanged. h8 is the largest horizon in the grid. In audit_fairness.md the h8 mu16 own table (:50) and the r9i-vs-h8 numbers (:68) come before the rule, which :94 gives only as an 'e.g.'. AUDIT_R14.md:210-211 says tune14.py 'is not written'. No such file exists, but exp_from_findings.py report_grid (:124-152) already does the v5 replay, so the audit text is stale.",
+   "evidence": "Ran grid.py on the extracted grid_rows.tgz: 'labels 46 windows 1000'; robustmpc ('robustmpc|h3|mu16|lowest','robustmpc|h8|mu24|lowest'); mpc ('mpc|h3|mu32|lowest','mpc|h8|mu32|lowest'); bola ('bola|bt6|lowest','bola|bt12|lowest'). stalled: rmpc h8|mu16|own 0.009, h8|mu24|lowest 0.008; mpc h8|mu24|lowest 0.046, h8|mu32|lowest 0.044. Horizons in grid: ['h3','h5','h8']. Frozen set at from_findings14.py:113-118."
+  },
+  {
+   "id": "F-fairness-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Confirmed. The browser harness has R13's six comparators only. It resolves a1:ttp_mpc and trig: arms, but only for the planner ablation. None of the cons_*, dj_ (dash.js rule) or sb_ (send-time buffer) arms can be played in the page. gate_r14 and claim14 still carry the R13 pool, with TODOs. The page knows only the a1 and ml rules. No parity test covers these arms. One nuance: TTP-MPC is reachable in the browser as the ablation arm a1:ttp_mpc, but not as a pool comparator.",
+   "evidence": "control.py:42 COMPARATORS = R13's six, 'TODO(D2)'. control.py:59 ABLATION_COMPARATORS = ('ttp_mpc','ttp_mpc6'). gate_r14.py:225-229 pool_specs returns specs13.pool() with a TODO. claim14.py:46 EXTRA_COMPARATORS = (), :52 NI_OVERRIDES = {}. player.html:51 lists rule 'a1' | 'ml' | null. grep for 'cons_|robustmpc_h8|SendTimeBuffer|dj_' in realplayer14/, gate_r14.py and claim14.py: no matches. tests/test_control14_arms.py covers only trig:/a1:/pool arms."
+  },
+  {
+   "id": "F-fairness-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. claim13.py:15 registers the browser unit as seed i mod 5, while exp_from_findings.py:187 uses the 5-seed mean. In the i%5 unit the ML has an extra stall_count loss vs cons_bola_bt12, and its P.1203 p vs a1_ttp_mpc rises to 0.054. I also ran the per-seed units. They lose further: stall_count vs cons_bola_bt12 fails in s0, s1 and s3, and p1203 vs a1_ttp_mpc fails in s0, s1 and s4. 'Lower bounds' is approximately right but not strict: for some tests the mean5 unit has the higher p (cons_robustmpc_h8 stall_count: mean5 p0.260, i%5 p0.366).",
+   "evidence": "seedunit.py output. stall_count vs cons_bola_bt12: mean5 +0.0051 p0.049 P; i%5 +0.0047 p0.087 F; s0 p0.202 F; s1 p0.051 F; s2 p0.007 P; s3 p0.193 F; s4 p0.040 P. p1203 vs a1_ttp_mpc: mean5 +0.0056 p0.080 F; i%5 +0.0067 p0.054 F; s0 p0.124 F; s1 p0.194 F; s2 p0.041 P; s3 p0.049 P; s4 p0.101 F."
+  },
+  {
+   "id": "F-fairness-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. The send-time limit is 15 - 4.004 = 10.996 s. With BOLA and unlimited throughput, the top rung is first chosen at a buffer of 5.885 s for bt6 and 11.538 s for bt12. So the wrapper never binds for bt6, and it stops bt12 from ever reaching the top rung while playing. The sb_bola spec is bt6 with wrap sendbuf, and its rows are identical to a1_bola on all 1500 windows. The only SendTimeBuffer test uses an Echo policy (test_from_findings14.py:328-342).",
+   "evidence": "bola.py output: 'cap 15.0 seg 4.004 lim 10.996 rungs 8', 'bt 6.0 top rung first at buffer 5.885', 'bt 12.0 top rung first at buffer 11.538'. sb_bola.spec.json is {kind bola, buffer_target_s 6.0, rule a1, wrap sendbuf}. Row compare: '1500 1500 0' (0 windows differ). score.txt:12 and :27 are identical rows."
+  }
+ ]
+}

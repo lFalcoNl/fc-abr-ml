@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "leakage-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. keeper_r14.sh only fetches, it never pulls. cmd_shard pulls before each segment, but MACHINES/PUSH_EVERY/owner stay the values read at import. check_gate_vs_look accepts a stale in-process gate once a pulled amendment carries the new lock hash: with an old look and old in-memory constants, the 'bad' dict is empty, so any amendment whose lock matches passes. merged_rows/_foreign catch it at merge, so it is loud, not silent bias. The line numbers are slightly shifted: _pull is at :463-464, _verify_look at :465, _foreign at :431-434.",
+   "evidence": "grep -c pull keeper_r14.sh -> 0; keeper_r14.sh:197 git fetch only; RP14_WORKER.md:25-27 manual pull + HEAD==LAUNCH; gate_r14.py:83-84 constants at import; :463-466 git_lock/_pull/_verify_look/play in the segment loop. python: ff.check_gate_vs_look(look{lock OLD,machines 12}, [amendment{lock NEW,machines 50}], lock_sha256='NEW', consts{machines 12,...}) -> returned (printed 'stale gate (M=12) accepted after pulled amendment to M=50')."
+  },
+  {
+   "id": "leakage-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Every number reproduced: 5 TODO markers, 207 files, 1 missing (PREREG_R14.md), FAIL with 24 problems (23 uncovered + 1 dynamic import). The uncovered list matches; it includes 6 abr __init__ files, training/__init__ among them. NEW does not list from_findings14, which contradicts gate_r14.py:69. video_sizes.json is reported 'information only' and appears in no lock. The media digest is equal across the locks.",
+   "evidence": "python3 lock_r14.py status -> 'open TODO markers: 5', 'files to lock: 207; listed but missing: 1 [pipeline/PREREG_R14.md]', 'import-graph test ... FAIL (24 problems)' (23 'not covered' incl. chunk_sizes.py, from_findings14.py, dry_compare_r14.py, gate_r14_selftest.py, realplayer14/control.py; 'unresolved dynamic import: import_graph.py:401'). lock_r14.py:55-63 NEW lacks from_findings14. import_graph.py gate_r14.py -> 'data files ... (information only): 30', first '_work/scopus/pensieve/video_sizes.json <- chunk_sizes.py:29'. grep -c video_sizes on every pipeline/*.lock and lock_r14.py -> 0. .gitignore:192 'realplayer/media/'. lock_rp9.media_digest() -> 80af4d2ae938, equal to 'realplayer/media/*' in RP9/RP10/S11/R13.lock. lock_r14.py --self-test -> OK (9 scenarios)."
+  },
+  {
+   "id": "leakage-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The draft binding exists: _verify_look calls check_gate_vs_look with the current lock sha and constants before every segment. _log records lock_sha256 and gate_file_sha256, and the constants go in through extra. The self-test passes. RP13's look lock is 26778c77 while R13.lock is now 5906ef80, and gate_r13 only writes lock_sha256, it never compares it. The hole the finder names (leakage-1) is real. Minor line shifts: :179-192, call at :465. Status 'fixed' is right for draft code that still has that caveat.",
+   "evidence": "gate_r14.py:179-192 _verify_look -> ff.check_gate_vs_look (from_findings14.py:395-408); gate_r14.py:271-277 _log fields. cd abr_v2 && python3 ../pipeline/r14/gate_r14.py --self-test -> 'gate_r14 self-test OK'. TEST_LOOKS.jsonl:40 lock_sha256 26778c77991c, machines 10; sha256sum R13.lock -> 5906ef80217a; git log -- R13.lock -> 829b5bcc Amendment RP13-2. grep lock_sha gate_r13.py -> only :163 (write)."
+  },
+  {
+   "id": "leakage-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "owner14=(i//5)%M is in the draft gate. For M=50 and 6000 windows every machine sees all 5 seeds. Each 3000-window segment gives 60 windows per machine and 12 per (machine, seed) cell, min = max. The current protocol_problems still rejects M=50/PUSH_EVERY=3000 (M must divide 120, PUSH_EVERY = 50*M), so the owner's layout cannot run until that is changed, as the finder's recommendation says.",
+   "evidence": "gate_r14.py:378-379 owner -> ff.owner14; from_findings14.py:411-414. python: per segment (min,max,machines,cellmin,cellmax,cells) -> '0 60 60 50 12 12 250', '1 60 60 50 12 12 250'; seed_coverage(50,6000) all 5 -> True; g.protocol_problems(machines=50,push_every=3000) -> ['MACHINES 50 does not divide 120 ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500) ...']."
+  },
+  {
+   "id": "leakage-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "gate_s11 refuses only when there is no logged look or an S11 result exists, and it ignores LEDGER 'abandoned'. Two counts in the evidence are now stale because the RP13 result line was appended: TEST_LOOKS has 41 lines, not 40, and open_looks returns ['s11'], not ['s11','rp13']. S11 is still the only open look. lock_s11 check OK. 2024-08 stays excluded.",
+   "evidence": "gate_s11.py:66-70 (check_looks: logged / result only). wc -l TEST_LOOKS.jsonl -> 41; grep -n -i s11 TEST_LOOKS.jsonl -> only :35 (logged); line 41 = PREREG_R13 rp13 result. ff.open_looks(TEST_LOOKS) -> ['s11']. LEDGER.jsonl:382 {event: abandoned, prereg: PREREG_S11}. python3 lock_s11.py check -> 'S11.lock OK'. draw_r14.py --list-excluded -> '2024-08 ... TEST_LOOKS.jsonl:35 PREREG_S11 logged s11; LEDGER.jsonl:382 abandoned PREREG_S11'."
+  }
+ ]
+}

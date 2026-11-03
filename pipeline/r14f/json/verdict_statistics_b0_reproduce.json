@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "statistics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The look figures match exactly. My own Monte Carlo reproduces the finder's conditional means and powers, as long as the SE is backed out from the look-2 p, which is what the finder did. If the SE is instead taken from the look-2 CI at alpha 0.01609, the bias is a little larger. Either way, E[est|stop2] at theta 0.0235 is about 0.035 or more, which equals the observed +0.0348. So the corrected effect is about 0.0235 s and the reports still quote +0.035 s. PREREG_R14 D9 is already a single fixed-size look. The caveat exists only inside the D12 placeholder, so 'needs_registration' is the right label.",
+   "evidence": "look1.json real: n 2000, alpha 0.00068, passed 43/48; robustmpc rebuffer_s diff 0.0180529 p 0.09239. look2.json: n 4000, alpha 0.01609, 48/48; diff 0.0348109 ci [0.005817, 0.069117] p 0.0024998. PREREG_RP10 line 67: looks at 2000/4000/6000, levels 0.00068/0.01609/0.04518. scratchpad mc2.py, 200k runs, SE from p, se4 0.01240: E[est|stop2] 0.0309 / 0.0347 / 0.0384 at theta 0 / 0.0235 / 0.0348; fixed-6000 power (one-sided 0.05) 0.751 / 0.965. With SE from the CI (se4 0.01315): 0.0328 / 0.0365 / 0.0399 and power 0.708 / 0.946. grep -ciE 'early stop|bias' gives 0 in pipeline/FINAL_REPORT_2026.md, pipeline/PARTB8_REPORT.md and abr_v2/FINAL_REPORT.md. FINAL_REPORT_2026.md:88 reads '+0.035 s, p 0.0025'. PREREG_R14.md:28 D9 'one fixed-size look each; no interim'. PREREG_R14.md:123-125 is the [[D12]] placeholder listing 'the early-stop caveat on RP10'."
+  },
+  {
+   "id": "statistics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The code facts check out. common.clustered_bootstrap computes p_sup as the share of resampled means at or below 0 (a percentile p, line 242). claim14.py imports it at line 43. gate_r14 and claim14 report no sign-flip or t-based p alongside it; their only 'sensitivity' output is the worst-case imputation. My own synthetic test leans the same way as the finder's but more weakly: median basic/pct 1.08 and flip/pct 1.04 (finder: 1.18 and 1.05), with 0/10 reps passing on the percentile p alone (finder: 1/10). Percentile came out lower in only 6 of 10 reps. So 'most favourable' is a small, design-dependent tendency, not a consistent one. The 2.4-2.6x magnitude was not verified, because it needs registered rows.",
+   "evidence": "sed -n 240,244p pipeline/common.py shows line 242: p_sup = (1 + int(np.sum(means <= 0.0))) / (BOOT + 1). Last commit touching common.py is f769e61a; git diff HEAD on it is empty. claim14.py:43 'from common import BOOT, clustered_bootstrap, recording_of'. grep -iE 'sign.?flip|t-test|student' in gate_r14.py and claim14.py: no matches, only final_sensitivity (gate_r14.py:505). pipeline/r14/statistics_sensitivity.py exists but neither gate_r14.py nor claim14.py calls it. PREREG_R14.md:27 and :78 (D8) name no co-reported reference. scratchpad boot.py (n 1500, about 800 clusters, B 1e4, 10 reps, z about 1.7): 'median basic/pct 1.08 flip/pct 1.04 pct-only pass 0/10'."
+  },
+  {
+   "id": "statistics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The substance holds. S11 is still open in TEST_LOOKS: it has a 'logged' line but no 'abandoned' line, even though LEDGER:382 records the abandonment. The append file still sits under r14/results_from_findings. None of the three reports mentions S11 or 2024-08. gate_r14 only honours an abandoned entry for PREREG_R14, so R14 is not blocked. There is one number discrepancy: TEST_LOOKS now has 41 lines, and open_looks returns only ['s11']. The RP13 result line has been appended, which closes rp13, so the finder's ['s11','rp13'] at 40 lines is out of date.",
+   "evidence": "wc -l pipeline/TEST_LOOKS.jsonl gives 41. Line 35: PREREG_S11 event 'logged' kind s11. The last line is the PREREG_R13 rp13 result, final, n_windows 4900. from_findings14.open_looks(TEST_LOOKS) returns ['s11']. LEDGER.jsonl:382 is {event: abandoned, prereg: PREREG_S11, ...2024-08 week counts as read (burned)}. git ls-files shows pipeline/r14/results_from_findings/TEST_LOOKS_append_s11.jsonl. grep -c S11 and grep -c 2024-08 give 0 in FINAL_REPORT_2026.md, PARTB8_REPORT.md and abr_v2/FINAL_REPORT.md. gate_r14.py:168 checks e.get('prereg') == PREREG, with PREREG = 'PREREG_R14' (line 79)."
+  },
+  {
+   "id": "statistics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. In the test13 mean unit, every NI test's margin/SE lies between 6.3 and 102.3. Startup vs fugu, mpc, robustmpc and bola is identically 0 with CI [0, 0]. SSIM vs BBA is a loss inside the margin, matching the finder's numbers. Every NI p in test13 sits at the floor 1/10001. The RP10 look2 bitrate vs ttp_mpc numbers also match. claim14.final reports one combined passed/of count. The D12 placeholder already lists 'superiority and non-inferiority counted separately', but it is not filled in yet.",
+   "evidence": "test13 look.json seed_13050: 360/360, 360 tests, 108 NI (all units). Mean unit, margin/SE with SE=(hi-lo)/3.92: min 6.3 (fugu bitrate_mbps), max 102.3 (pensieve startup_s); fugu, mpc, robustmpc and bola startup_s diff -0.0 ci [-0.0, 0.0]; bba ssim_db diff -0.1455 ci [-0.1557, -0.1355] margin 0.2. Set of NI p values = {9.999e-05}. RP10 look2 real ttp_mpc bitrate_mbps diff -0.04674 ci [-0.06056, -0.03181] margin 0.27619 p 9.999e-05. claim14.py:117-120: passed = sum over all tests, of = len(comparators) * len(TESTS)."
+  },
+  {
+   "id": "statistics-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Every checkable part reproduces. BOOT=10000 sits at common.py:36, and common.py appears in all 15 tracked .lock files. D8 keeps 10,000 resamples, while AUDIT_R14.md:580 recommends 100,000. format_p is fixed. report_lines still prints 'CI' without its level, and PARTB8 has 3x '95% CI'. The MC SEs match. One clustered_bootstrap call took 2.8 s and peaked at about 0.46 GB RSS at 1e4 (2725 clusters in my draw, not 3192), which implies about 5 GB at 1e5 without chunking. Row-chunked default_rng.integers gives the same stream as one big draw.",
+   "evidence": "sed common.py:36 'BOOT = 10000'. grep -l common.py over the git-tracked *.lock files: 15 of 15. PREREG_R14.md:27 and :78 say '10,000 resamples'. AUDIT_R14.md:580 'Fix: BOOT = 100,000 in R14'. claim14.py:179-181 format_p; report_lines (184-191) prints 'CI [..]' with no level. grep -c '95% CI' PARTB8_REPORT.md gives 3. scratchpad t.py: format_p(1/10001) gives 'p < 0.00010'; 6000 windows / 2725 clusters 'sec 2.8', 'maxrss GB 0.46'; 'MCSE 1e4 0.00218 1e5 0.00069'. Chunked vs single integers draw (seed 5, 10x1000 rows of 3192) gives True."
+  }
+ ]
+}

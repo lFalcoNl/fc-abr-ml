@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "operations-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "The core claims hold: resetsAt decodes correctly, launch_decision defaults to ceiling 12 / batch 4, the worker restarts the keeper after a container restart, and RP13 was cut to 4900 of 6000 windows. I found three errors. (a) The '10-12 workers' text is fix item 2 of fix_from_findings.md, not item 4. (b) The RP13 cut came from the platform's cap on concurrent sessions, not from a usage limit, so it is evidence of a capacity risk but not of the usage limit itself. (c) An action for a usage limit already exists in the plan and checklist ('no replacements until resetsAt', then take over in K order), so the gap is that this action is not registered, not that it is missing. The registered side is still behind the owner's layout: PREREG_R14 D10 and gate_r14 hold M=12 ('must divide 120'), and no capacity budget for M=50 is registered. needs_registration is the right label.",
+   "evidence": "date -u -d @1793664000 -> Tue Nov 3 00:00:00 UTC 2026. from_findings14.py:452 'ceiling: int = 12, batch: int = 4'; :721-722 CLI defaults 12/4. fix_from_findings.md:151 'Use 10-12 long-lived workers' (item 2). AMENDMENT_RP13_2.md:6 '4900 windows ... K = 0..6, 9..50'; :7 'started 7 h late because the platform caps concurrent sessions'. RP14_WORKER.md:71-85 'After a container restart ... Start the keeper'. launch_checklist_r14.md:69 'account limit | do not create replacements ... wait for resetsAt, then take over in K order'; PIPELINE_R14.md:500 'no replacements are created until resetsAt'. r14/PREREG_R14.md:29 'M = 12 (must divide 120; 10-12 recommended)'; gate_r14.py:83 'MACHINES = 12'."
+  },
+  {
+   "id": "operations-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I checked the cited lines and they say what is claimed. The whole-window retry is in play.py and calls run_window_with_retry. QUIET_S=180 is passed to session.py and the 1200 s subprocess timeout remains as the outer limit. The residuals are as stated: a dead decider raises from _play_job, _next_result raises on a dead lane, and play() raises after the joins. The tests pass. The label 'fixed' is right for the drafted code, with the stated caveat that it has not been run live.",
+   "evidence": "play.py:55 def _play_job; :71 'raise RuntimeError(f\"the decider of lane {lane} died...'; :109 'a lane process exited with'; :159 'lane process exited with'. from_findings14.py:479 def run_window_with_retry; :502 tries.append({... 'class': classify_failure(...)}). harness.py:67 SESSION_TIMEOUT_S = 1200.0; :68 QUIET_S = 180.0; :215 '--quiet', str(QUIET_S); :217 subprocess.run(..., timeout=SESSION_TIMEOUT_S). session.py:95 def wait_result(...hard_s, quiet_s...). pytest tests/test_play14.py tests/test_session14.py -> 12 passed in 0.54s. pytest test_from_findings14.py -k 'profile_cleanup or retry_keeps or quiet_watchdog or launch' -> 5 passed."
+  },
+  {
+   "id": "operations-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "gate_r14 calls play() once per segment, and play() joins every lane, so lanes sit idle at each segment's tail. Under the owner's layout (M=50, PUSH_EVERY=3000) each machine gets 60 windows per segment, which takes 8 rounds on 8 lanes. The arithmetic and the 40-per-segment alternative check out. The tail cost is disclosed in PIPELINE_R14.md:46, but only for the old layout of 50 windows per segment, not for M=50, so still_true is right. The 25 min per window is the protocol's figure, not a measurement.",
+   "evidence": "gate_r14.py:462 'for n in [*range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY), RP_WINDOWS]:'; :466 play(wins[:n], ...). play.py:155 proc.join(). python3: owner (i//5)%50 over 2000-window segments -> {40} windows per machine in each of 3 segments; over 3000 -> {60}. print(120*25/8/60,16*25/60) -> 6.25 6.666666666666667. PIPELINE_R14.md:46 'Accepted cost: 50 = 6 x 8 + 2 ... about 25 min of wall time per segment'."
+  },
+  {
+   "id": "operations-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I checked every cited line: the browser profile sits inside the work dir, a SIGTERM handler is installed, the harness removes the work dir, and the keeper cleans directories older than 180 min and refuses to start below 10 GB. The test passes. I measured 15G free, which matches the finding. The cleanup and the disk check are drafted and have not been run live.",
+   "evidence": "session.py:127 'def on_term ... clean up, do not leave Chromium or a profile'; :129 signal.signal(signal.SIGTERM, on_term); :139 profile = tempfile.mkdtemp(prefix=\"rp_profile_\", dir=os.getcwd()). harness.py:203 work = Path(tempfile.mkdtemp(prefix=f\"rp_{sid}_\")); :222 shutil.rmtree(work, ignore_errors=True). keeper_r14.sh:115-129 cleanup_profiles (find rp_* -mmin +$CLEAN_MIN); :258 CLEAN_MIN=180; :55 MIN_FREE_GB:=10; :158-167 preflight refuses below that. pytest -k profile_cleanup... -> passed. df -h / -> '/dev/vda 252G 25G 15G 63% /'."
+  },
+  {
+   "id": "operations-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "This mostly holds. The keeper's interruption reason is the bare string 'lane failure', with no failure class or session id; :177 logs that reason as st_why. The counter hard-codes a nonexistent root, has no p14 glob, and has no class for 'restart refused' or 'giving up'. One nuance: the keeper does write separate 'restart refused' (:174) and 'giving up' (:219) lines, so those events are in the committed log and only the counter fails to classify them (they fall into 'other note'). The counter is an audit analysis script rather than launch tooling, so the severity is low.",
+   "evidence": "keeper_r14.sh:105 'if lane_failed; then echo \"lane failure\"; return 0; fi'; :177 log_ops \"machine $K gate shard (re)started at $(rows) rows ($st_why)\"; :174 'restart refused: $st_msg'; :219 'restarts without a new row; giving up'. operations_count_interruptions.py:2 R=\"/home/user/fc-abr/pipeline\"; :3-11 classes only lane failure/shard not running/no new window/keeper start/container restart/stopped/finished/other; :12 globs only rp10_ops, rp13_ops, coordinator.log. cat /home/user/fc-abr-ml/r14/... -> No such file (the repo is fc-abr-ml, not fc-abr). from_findings14.py:502 tries[].class exists in the rows only."
+  }
+ ]
+}
