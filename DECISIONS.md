@@ -21,3 +21,6 @@
 
 ## 2026-11-03 06:06Z: publication workflow (M5) deferred until RP13 shards are in
 - The 5-hour account limit killed the previous RP13 run, and the worker containers died with it. Reruns of the publication workflow (reference verification, paper sections, critic) are token-heavy multi-agent runs, so they wait until the RP13 keepers have pushed their shards, or at least the first segment. The RP13 relaunch and the CPU-only dev queue go first.
+
+## 2026-11-03 06:27Z: coordinator container kept alive
+- The coordinator's container was reclaimed three times in 1.5 h (05:0x, 06:03, 06:25Z), each time while the session sat idle between turns. Every reclaim killed the detached final poller and the dev queue. From now on the coordinator keeps one run_in_background wait running at all times (up to 55 min; it wakes the session when a dev-queue stage changes). The wait is re-armed at every wake. The workers already do the same.
