@@ -81,3 +81,10 @@
 ## 2026-11-03 21:55Z: all 10 metrics primary (owner)
 - R14 primary metrics (each vs each of the 4 comparators, 40 tests, Holm-corrected, one-sided alpha 0.05): VMAF, ITU-T P.1203 MOS, rebuffer ratio, stall count, stall time, startup time, delivered bitrate, quality switches, Yin et al. QoE, Yin et al. QoE with VMAF. Worst-case (p90/p99 stall time, slowest startup) and per-network-regime checks stay as acceptance rules for ML changes and as reported secondary results.
 - Consequence: 40 corrected tests need larger margins or more windows than 12; W4's power analysis sizes N for >= 90% power on every primary test where the dev data allows it. If some test cannot reach that power within the 6000-window cap, W4 reports which and the owner is told before the freeze.
+
+## 2026-11-03 22:20Z: 3 primary metrics, the rest descriptive (owner; supersedes the 21:55Z "all 10 primary")
+- Owner: "ml should win 3 main significantly others are just additions to show every comparator behaviour".
+- R14 primary (each vs each of the 4 comparators, 12 tests, Holm-corrected, one-sided alpha 0.05, superiority): (1) composite QoE, Yin et al. SIGCOMM 2015 linear QoE with its published weights; (2) rebuffer ratio (CTA-2066); (3) mean VMAF of played segments (libvmaf vmaf_v0.6.1). Chosen because they cover the three things viewers feel (overall experience, stalls, picture quality) and match PLAN_REALWORLD H1-H3; fixed now, before any test data exists.
+- Secondary, reported for every arm with CIs but not tested for the claim: P.1203 MOS, stall count, stall time, startup time, delivered bitrate, quality switches, Yin QoE with VMAF, p90/p99 stall time, slowest startup, per-regime results.
+- The "no mistakes" rules stay as ML acceptance gates on dev data (no regime where a comparator is significantly better on a primary metric; tails no worse).
+- W4 sizes N for >= 90% power on all 12 primary tests (cap 6000 windows).
