@@ -31,6 +31,7 @@ TESTS = SUPERIOR + tuple(NI)
 SECONDARY = {"ssim_qoe": True, "ssim_var_db": False}     # reported in full, not decisive (True: higher is better)
 N_SEEDS = 5
 RP_WINDOWS = 6000
+RP_ANALYSED = 4900   # Amendment RP13-2: the 49 machines whose shards were complete when the owner stopped the run
 ALPHA = 0.05
 SEED_DECIDE, SEED_REPORT = 13050, 13051
 
@@ -68,8 +69,8 @@ def tests(rows: list[dict[str, Any]], seed: int, alpha: float, comparators: tupl
 
 def final(rows: list[dict[str, Any]], seed: int) -> dict[str, Any]:
     """The browser claim's one analysis, on all RP_WINDOWS windows: PASS only if every test passes at ALPHA."""
-    if len(rows) != RP_WINDOWS:
-        raise ValueError(f"the analysis needs all {RP_WINDOWS} windows, got {len(rows)}")
+    if len(rows) != RP_ANALYSED:   # Amendment RP13-2 (was RP_WINDOWS)
+        raise ValueError(f"the analysis needs all {RP_ANALYSED} windows, got {len(rows)}")
     t = tests(rows, seed, ALPHA)
     passed = sum(v["pass"] for c in t.values() for v in c["tests"].values())
     of = len(COMPARATORS) * len(TESTS)

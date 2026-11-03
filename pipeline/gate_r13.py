@@ -56,6 +56,7 @@ RP_WINDOWS = 6000
 MACHINES = 60                                        # Amendment RP13-1 (was 10; the coordinator does not play)
 PUSH_EVERY = 3000                                    # 50 windows per machine per segment (Amendment RP13-1; was 500)
 ORDER_SEED = 13052
+EXCLUDED_MACHINES = frozenset({7, 8, 51, 52, 53, 54, 55, 56, 57, 58, 59})   # Amendment RP13-2: stopped unplayed
 FILL = 0.5
 LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.py", "lock_rp10.py", "lock_s11.py",
          "lock_r13.py")
@@ -348,11 +349,15 @@ def cmd_final() -> None:
     import claim13
     rows = merged_rows()
     check_identity(list(rows.values()), wins)
-    missing = [i for i in range(RP_WINDOWS) if i not in rows]
+    expected = [i for i in range(RP_WINDOWS) if owner(i) not in EXCLUDED_MACHINES]   # Amendment RP13-2
+    extra = sorted(set(rows) - set(expected))
+    if extra:
+        raise SystemExit(f"{len(extra)} rows from machines excluded by Amendment RP13-2: refusing")
+    missing = [i for i in expected if i not in rows]
     if missing:
-        print(f"{len(missing)} of {RP_WINDOWS} windows not yet played; nothing scored", flush=True)
+        print(f"{len(missing)} of {len(expected)} windows not yet played; nothing scored", flush=True)
         return
-    rows_l = [rows[i] for i in range(RP_WINDOWS)]
+    rows_l = [rows[i] for i in expected]
     real = [{"name": r["name"], "m": r["real"]} for r in rows_l]
     main_, second = claim13.final(real, claim13.SEED_DECIDE), claim13.final(real, claim13.SEED_REPORT)
     sim = claim13.final([{"name": r["name"], "m": r["sim"]} for r in rows_l], claim13.SEED_DECIDE)
@@ -361,13 +366,14 @@ def cmd_final() -> None:
     (OUT / "rows_final.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows_l))
     with LOOKS_FILE.open("a") as fh:
         fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": RP_KIND, "final": True,
-                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": RP_WINDOWS,
+                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": len(expected),
+                             "amendment": "RP13-2 (machines 7, 8, 51..59 stopped unplayed; 4900 of 6000 windows)",
                              "decision": main_["decision"], "PASS": main_["decision"] == "PASS",
                              "passed": main_["passed"], "of": main_["of"],
                              "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
-    print(json.dumps({"n": RP_WINDOWS, "decision": main_["decision"], "passed": main_["passed"],
+    print(json.dumps({"n": len(expected), "decision": main_["decision"], "passed": main_["passed"],
                       "second_seed": second["decision"]}), flush=True)
-    _commit(f"RP13 final analysis ({RP_WINDOWS} windows): {main_['decision']}, {main_['passed']} of {main_['of']} tests",
+    _commit(f"RP13 final analysis ({len(expected)} windows, Amendment RP13-2): {main_['decision']}, {main_['passed']} of {main_['of']} tests",
             [LOOKS_FILE, OUT / "final.json", OUT / "rows_final.jsonl", SHARD_DIR])
 
 
