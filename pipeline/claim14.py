@@ -4,6 +4,16 @@ DRAFT STATUS. Every constant marked DRAFT is a decision the owner freezes before
 Nothing in this file is a result. claim13.py and common.py are locked and untouched; this module re-implements the
 claim around ``common.clustered_bootstrap`` (10,000 resamples, locked).
 
+CLAIM SET (T3, owner's decision DECISIONS.md 2026-11-03 20:10Z, DRAFT): the PRIMARY family is linear QoE (``qoe_lin``) and
+rebuffer time (``rebuffer_s``), superiority only, against EACH comparator of ``comparators()``: 2 x K tests, Holm-corrected at
+familywise alpha 0.05 (``holm``). Every other test (rebuffer_ratio, stall_count, longest_stall_s, stalled, P.1203, startup,
+bitrate, SSIM dB) is SECONDARY: same bootstrap, same output (diff, CI, p), listed under ``secondary_tests``, never part of
+pass/fail. The non-inferiority machinery (``NI``, ``NI_STALL``, ``NI_OVERRIDES``) stays available for those secondary tests and
+for the 'r13' parity mode; it is OUT of the primary decision. A look PASSES iff all 2K primary tests are rejected by Holm in
+the 5-seed-mean unit (simulator) or in the one browser analysis. The simulator looks add ``PER_SEED_RULE``: every seed unit
+must also have a positive estimate on all 2K primary tests ('direction'; see ``sim_target``). The older text below that
+describes a 9-test primary list, the stall NI tests as decisive, and the 'sup'/('ni', margin) P.1203 switch is superseded.
+
 What is the same as claim13.py (``test_claim14.py`` checks that ``tests`` agrees with ``claim13.tests`` to the last
 digit on the same rows and seed when ``p1203='r13'`` and the pool is R13's): the statistic (one-sided recording-clustered
 paired bootstrap, intersection-union, alpha 0.05), the margins of startup (max(10% of the comparator's mean, 0.25 s)),
@@ -69,8 +79,20 @@ NI = {"startup_s": (0.10, 0.25), "bitrate_mbps": (0.02, 0.0), "ssim_db": (0.0, 0
 # DRAFT (F-statistics-5), set after D1 (disclosed above): fixed non-inferiority margins of the stall tests against the
 # three conservative comparators, in the metric's own unit.
 NI_STALL = {"rebuffer_s": 0.02, "rebuffer_ratio": 0.0001, "stall_count": 0.01, "longest_stall_s": 0.02, "stalled": 0.005}
-# DRAFT (F-metrics-1): None = P.1203 is secondary. Alternatives: 'sup' (R13's test) or ('ni', margin_in_MOS).
+# DRAFT (F-metrics-1; owner 20:10Z): None = P.1203 is a SECONDARY test (superiority form, reported, never decisive). The only
+# other value is 'r13' (parity with claim13: its 10-test list is decisive; tests only). The old 'sup' / ('ni', margin) switches
+# that made P.1203 decisive are removed: the owner's primary family is qoe_lin + rebuffer_s.
 PRIMARY_P1203 = None
+# DRAFT (T3, owner's decision 2026-11-03 20:10Z): the PRIMARY family, superiority only, Holm-corrected over len(PRIMARY_METRICS)
+# x len(comparators()) tests, and the SECONDARY tests (same bootstrap, reported, not decisive).
+PRIMARY_METRICS = ("qoe_lin", "rebuffer_s")
+SECONDARY_TESTS = ("rebuffer_ratio", "stall_count", "longest_stall_s", "stalled", "p1203", "startup_s", "bitrate_mbps", "ssim_db")
+MULTIPLICITY = "holm"
+# DRAFT (T3 decision, see PREREG_R14 section 3 and r14/results_power/power_r14.md): the simulator looks pass only if the
+# 5-seed-mean unit passes all primary tests after Holm AND, per seed unit, 'direction': every seed has a positive estimate
+# (ML better) on every primary test. Alternatives: 'holm' (every seed passes every primary test after its own Holm),
+# 'none' (mean unit only).
+PER_SEED_RULE = "direction"
 # optional extra (comparator, metric) -> (share of |mean|, floor) non-inferiority overrides; empty in the draft
 NI_OVERRIDES: dict[tuple[str, str], tuple[float, float]] = {}
 HIGHER = {"qoe_lin": True, "bitrate_mbps": True, "ssim_qoe": True, "p1203": True, "p1203_14": True, "p1203_1080": True,
@@ -101,17 +123,24 @@ _DEFAULT = object()
 
 
 def _p1203_mode(p1203: Any = _DEFAULT) -> Any:
-    """None | 'r13' | 'sup' | ('ni', margin). Default: the module's PRIMARY_P1203."""
+    """None (the owner's family: primary = PRIMARY_METRICS) | 'r13' (claim13's decisive 10-test list; parity tests only).
+    Default: the module's PRIMARY_P1203."""
     mode = PRIMARY_P1203 if p1203 is _DEFAULT else p1203
-    if mode is None or mode in ("r13", "sup") or (isinstance(mode, tuple) and len(mode) == 2 and mode[0] == "ni"):
+    if mode is None or mode == "r13":
         return mode
-    raise ValueError(f"unknown P.1203 switch {mode!r}: None, 'sup', 'r13' or ('ni', margin)")
+    raise ValueError(f"unknown P.1203 switch {mode!r}: None or 'r13' (the 'sup' / ('ni', margin) switches were removed: P.1203 is secondary)")
 
 
 def test_list(p1203: Any = _DEFAULT) -> tuple[str, ...]:
-    """The primary tests per comparator, in claim13's order; P.1203 only when it is primary."""
-    mode = _p1203_mode(p1203)
-    return SUPERIOR_BASE + (("p1203",) if mode is not None else ()) + tuple(NI)
+    """The PRIMARY (decisive) tests per comparator: PRIMARY_METRICS; in the 'r13' parity mode claim13's ten, in its order."""
+    if _p1203_mode(p1203) == "r13":
+        return SUPERIOR_BASE + ("p1203",) + tuple(NI)
+    return PRIMARY_METRICS
+
+
+def secondary_test_list(p1203: Any = _DEFAULT) -> tuple[str, ...]:
+    """The SECONDARY tests per comparator: reported with the same bootstrap, never decisive (none in the 'r13' parity mode)."""
+    return () if _p1203_mode(p1203) == "r13" else SECONDARY_TESTS
 
 
 TESTS = test_list(PRIMARY_P1203)
@@ -123,16 +152,32 @@ def comparators() -> tuple[str, ...]:
 
 
 def _ni_for(comparator: str | None, m: str, p1203: Any = _DEFAULT) -> tuple[float, float] | None:
-    """(share of |comparator mean|, floor) when metric m is a non-inferiority test against this comparator, else None."""
+    """(share of |comparator mean|, floor) when metric m is a non-inferiority test against this comparator, else None.
+    The primary metrics are superiority only (owner, 20:10Z), so no margin applies to them outside the 'r13' parity mode; the
+    NI margins apply to the secondary tests (and to the decisive list of the 'r13' parity mode)."""
+    if _p1203_mode(p1203) is None and m in PRIMARY_METRICS:
+        return None
     if comparator is not None and (comparator, m) in NI_OVERRIDES:
         return NI_OVERRIDES[(comparator, m)]
     if m in NI_STALL and comparator in CONS_COMPARATORS:
         return (0.0, NI_STALL[m])
-    if m == "p1203":
-        mode = _p1203_mode(p1203)
-        if isinstance(mode, tuple):
-            return (0.0, float(mode[1]))
     return NI.get(m)
+
+
+def holm(pvalues: dict[Any, float], alpha: float = ALPHA) -> dict[Any, dict[str, Any]]:
+    """Holm's step-down procedure over ``pvalues`` {key: one-sided p}: ascending p (ties by key), threshold alpha / (m - rank),
+    rank 0-based; the adjusted p is the running maximum of min(1, (m - rank) p) (so adjusted p <= alpha exactly when the test
+    is rejected); the procedure stops at the first non-rejection. Returns {key: {"p", "p_holm", "reject", "rank", "threshold"}}."""
+    m = len(pvalues)
+    order = sorted(pvalues, key=lambda k: (pvalues[k], str(k)))
+    out: dict[Any, dict[str, Any]] = {}
+    run, alive = 0.0, True
+    for rank, k in enumerate(order):
+        thr = alpha / (m - rank)
+        run = max(run, min(1.0, (m - rank) * pvalues[k]))
+        alive = alive and pvalues[k] <= thr
+        out[k] = {"p": float(pvalues[k]), "p_holm": float(run), "reject": bool(alive), "rank": rank, "threshold": float(thr)}
+    return out
 
 
 def signflip_p(diff: np.ndarray, cl: list[str], margin: float, seed: int, n: int = BOOT) -> float:
@@ -176,27 +221,54 @@ def secondary(a: np.ndarray, b: np.ndarray, m: str, cl: list[str], seed: int) ->
 
 def _secondary_keys(rows: list[dict[str, Any]], comp: str, p1203: Any = _DEFAULT) -> list[str]:
     """Secondary metrics that are not primary tests and exist in ML and comparator slots of every row."""
-    prim = test_list(p1203)
+    prim = (*test_list(p1203), *secondary_test_list(p1203))
     return [m for m in SECONDARY if m not in prim and all(m in r["m"]["ml"] and m in r["m"][comp] for r in rows)]
+
+
+def holm_decide(out: dict[str, Any], alpha: float) -> None:
+    """Apply Holm over ALL primary (comparator, metric) tests of ``out`` (a ``tests`` result), in place: every primary test gets
+    ``p_holm``, ``holm_reject``, ``holm_threshold``, ``pass_unadjusted`` (the old per-test verdict at alpha) and ``pass`` =
+    Holm rejection with a positive estimate; each comparator's ``pass`` is recomputed."""
+    ps = {(c, m): t["p"] for c, v in out.items() for m, t in v["tests"].items()}
+    h = holm(ps, alpha)
+    for c, v in out.items():
+        for m, t in v["tests"].items():
+            x = h[(c, m)]
+            t.update({"pass_unadjusted": t["pass"], "p_holm": x["p_holm"], "holm_reject": x["reject"],
+                      "holm_threshold": x["threshold"], "pass": bool(x["reject"] and t["diff"] > -t["margin"])})
+        v["pass"] = all(t["pass"] for t in v["tests"].values())
 
 
 def tests(rows: list[dict[str, Any]], seed: int, alpha: float, comparators: tuple[str, ...] = COMPARATORS,
           p1203: Any = _DEFAULT) -> dict[str, Any]:
-    """Every test on ``rows`` ({"name", "m": {slot: metrics}}, slots "ml" and the comparators) at level alpha."""
+    """Every test on ``rows`` ({"name", "m": {slot: metrics}}, slots "ml" and the comparators) at level alpha.
+
+    Per comparator: ``tests`` = the PRIMARY tests (qoe_lin, rebuffer_s), decided by Holm over all 2 x len(comparators) of them
+    at familywise ``alpha`` (``pass`` is the Holm verdict, ``pass_unadjusted`` the per-test one); ``secondary_tests`` = the
+    secondary tests with the same bootstrap at ``alpha`` (their ``pass`` is informative only, never decisive); ``secondary`` =
+    CI-only metrics. In the 'r13' parity mode ``tests`` is claim13's list, no Holm, no secondary tests."""
     cl = [recording_of(r["name"]) for r in rows]
+    mode = _p1203_mode(p1203)
     out: dict[str, Any] = {}
+
+    def col(slot: str, m: str) -> np.ndarray:
+        return np.array([r["m"][slot][m] for r in rows])
     for c in comparators:
-        res = {m: one(np.array([r["m"]["ml"][m] for r in rows]), np.array([r["m"][c][m] for r in rows]), m, cl,
-                      alpha, seed, c, p1203) for m in test_list(p1203)}
-        sec = {m: secondary(np.array([r["m"]["ml"][m] for r in rows]), np.array([r["m"][c][m] for r in rows]), m, cl,
-                            seed) for m in _secondary_keys(rows, c, p1203)}
-        miss = [m for m in SECONDARY if m not in test_list(p1203) and m not in sec]       # L7: never dropped silently
-        out[c] = {"tests": res, "pass": all(v["pass"] for v in res.values()), "secondary": sec, "secondary_missing": miss}
+        res = {m: one(col("ml", m), col(c, m), m, cl, alpha, seed, c, p1203) for m in test_list(p1203)}
+        sec_t = {m: one(col("ml", m), col(c, m), m, cl, alpha, seed, c, p1203) for m in secondary_test_list(p1203)
+                 if all(m in r["m"]["ml"] and m in r["m"][c] for r in rows)}
+        sec = {m: secondary(col("ml", m), col(c, m), m, cl, seed) for m in _secondary_keys(rows, c, p1203)}
+        miss = [m for m in dict.fromkeys((*SECONDARY, *secondary_test_list(p1203))) if m not in test_list(p1203) and m not in sec and m not in sec_t]   # L7
+        out[c] = {"tests": res, "pass": all(v["pass"] for v in res.values()), "secondary_tests": sec_t, "secondary": sec,
+                  "secondary_missing": miss}
+    if mode is None:
+        holm_decide(out, alpha)
     return out
 
 
 def counts(t: dict[str, Any]) -> dict[str, int]:
-    """Superiority and non-inferiority counts, separately (statistics-4), over a ``tests`` result."""
+    """Superiority and non-inferiority counts, separately (statistics-4), over the PRIMARY tests of a ``tests`` result (after
+    Holm: the owner's family is superiority only, so ni_of is 0 outside the 'r13' parity mode)."""
     c = {"sup_passed": 0, "sup_of": 0, "ni_passed": 0, "ni_of": 0}
     for v in t.values():
         for x in v["tests"].values():
@@ -204,6 +276,19 @@ def counts(t: dict[str, Any]) -> dict[str, int]:
             c[f"{k}_of"] += 1
             c[f"{k}_passed"] += int(x["pass"])
     return {"passed": c["sup_passed"] + c["ni_passed"], "of": c["sup_of"] + c["ni_of"], **c}
+
+
+def secondary_counts(t: dict[str, Any]) -> dict[str, Any]:
+    """Reported, never decisive: per secondary test, in how many comparators its criterion is met at the unadjusted alpha
+    (``pass``: superiority, or non-inferiority at the secondary margin) out of the comparators tested, and the same over all."""
+    per: dict[str, list[int]] = {}
+    for v in t.values():
+        for m, x in v.get("secondary_tests", {}).items():
+            e = per.setdefault(m, [0, 0])
+            e[0] += int(x["pass"])
+            e[1] += 1
+    return {"per_test": {m: {"passed": a, "of": b} for m, (a, b) in per.items()},
+            "passed": sum(a for a, _ in per.values()), "of": sum(b for _, b in per.values()), "decisive": False}
 
 
 def exclude_lost(lost: Any, machines: int | None = None, n_windows: int | None = None, n_seeds: int = N_SEEDS,
@@ -324,8 +409,9 @@ def _check_accounting(n_rows: int, failed: list[Any], expected: int, lost_machin
 def _analyse(rows: list[dict[str, Any]], seed: int, comparators: tuple[str, ...], p1203: Any) -> dict[str, Any]:
     t = tests(rows, seed, ALPHA, comparators, p1203)
     c = counts(t)
-    return {"n_windows": len(rows), "alpha": ALPHA, "ci_level": CI_LEVEL, "seed": seed, **c,
-            "decision": "PASS" if c["passed"] == c["of"] else "FAIL", "comparators": t}
+    sec = secondary_counts(t)
+    return {"n_windows": len(rows), "alpha": ALPHA, "ci_level": CI_LEVEL, "seed": seed, "multiplicity": MULTIPLICITY, **c,
+            "decision": "PASS" if c["passed"] == c["of"] else "FAIL", "secondary_summary": sec, "comparators": t}
 
 
 def final(rows: list[dict[str, Any]], seed: int, expected: int = RP_WINDOWS, failed: Any = (),
@@ -345,7 +431,8 @@ def final(rows: list[dict[str, Any]], seed: int, expected: int = RP_WINDOWS, fai
     sec = {}
     for s in (SEED_DECIDE, SEED_REPORT):                           # P.1203 variants: CI under both seeds, no pass/fail
         ts = res["comparators"] if s == seed else tests(rows, s, ALPHA, comparators, p1203)
-        sec[str(s)] = {c: v["secondary"] for c, v in ts.items()}
+        sec[str(s)] = {c: {**v["secondary"], **{m: {k: x[k] for k in ("diff", "ci", "ci_level", "p")}
+                                                  for m, x in v.get("secondary_tests", {}).items()}} for c, v in ts.items()}
     res.update({"n_excluded": len(idx), "excluded": idx, "failure_table": failure_table(failed),
                 "lost_machines": sorted(lost_machines) if lost_machines else [],
                 "lost_segments": [list(p) for p in sorted({(int(k), int(s_)) for k, s_ in (lost_segments or ())})],
@@ -368,25 +455,47 @@ def tipping_point(rows: list[dict[str, Any]], seed: int, comparators: tuple[str,
                   max_k: int | None = None, p1203: Any = _DEFAULT) -> dict[str, Any]:
     """For each primary test that passes on ``rows``: the smallest number k of ML-worst-played windows (added, each in a
     recording of its own) at which the test no longer passes; None if it still passes at ``max_k`` (default
-    MAX_EXCLUDED). Bisection (monotone), so the cost is a handful of single-test bootstraps per test."""
+    MAX_EXCLUDED). "Passes" is the Holm decision over all primary tests re-run at each k (``verdicts``, cached per k:
+    at most max_k + 1 families of bootstraps), bisection (monotone) over k."""
     kmax = MAX_EXCLUDED if max_k is None else max_k
     if not kmax:
         raise ValueError("tipping_point needs max_k >= 1 (MAX_EXCLUDED is unset)")
     base = tests(rows, seed, ALPHA, comparators, p1203)
     extra = [impute_ml_worst(f"imputed{j}#w0", rows) for j in range(kmax)]
 
+    cache: dict[int, dict[tuple[str, str], bool]] = {}
+
+    def verdicts(k: int) -> dict[tuple[str, str], bool]:
+        """Pass/fail of every primary test with the first k imputations added: the SAME decision as ``tests`` (Holm over all
+        primary tests re-run at this k; bootstrap p only, no secondary tests and no sign-flip, so it is cheap)."""
+        if k not in cache:
+            rr = rows + extra[:k]
+            cl = [recording_of(r["name"]) for r in rr]
+            res, ps = {}, {}
+            for c in comparators:
+                for m in test_list(p1203):
+                    a_, b_ = np.array([r["m"]["ml"][m] for r in rr]), np.array([r["m"][c][m] for r in rr])
+                    diff = (a_ - b_) if HIGHER.get(m) else (b_ - a_)
+                    ni = _ni_for(c, m, p1203)
+                    margin = max(ni[0] * abs(b_.mean()), ni[1]) if ni else 0.0
+                    t = clustered_bootstrap(diff, cl, margin, ALPHA, seed)
+                    ps[(c, m)] = t.p_ni if ni else t.p_sup
+                    res[(c, m)] = bool(diff.mean() > -margin)
+            if _p1203_mode(p1203) is None:
+                h = holm(ps, ALPHA)
+                cache[k] = {key: bool(h[key]["reject"] and res[key]) for key in ps}
+            else:
+                cache[k] = {key: bool(ps[key] < ALPHA and res[key]) for key in ps}
+        return cache[k]
+
     def passes(c: str, m: str, k: int) -> bool:
-        rr = rows + extra[:k]
-        cl = [recording_of(r["name"]) for r in rr]
-        return one(np.array([r["m"]["ml"][m] for r in rr]), np.array([r["m"][c][m] for r in rr]), m, cl, ALPHA, seed,
-                   c, p1203)["pass"]
+        return verdicts(k)[(c, m)]
     out: dict[str, Any] = {"seed": seed, "max_k": kmax, "tests": {}}
-    full = tests(rows + extra, seed, ALPHA, comparators, p1203)
     for c in comparators:
         for m, v in base[c]["tests"].items():
             if not v["pass"]:
                 k: Any = "fails at k=0"
-            elif full[c]["tests"][m]["pass"]:
+            elif passes(c, m, kmax):
                 k = None
             else:
                 k = ff.tipping_k(lambda kk, c=c, m=m: passes(c, m, kk), kmax)
@@ -407,14 +516,20 @@ def final_sensitivity(rows: list[dict[str, Any]], failed_names: list[str], seed:
 
 
 def power_table(dev: dict[str, Any], set_name: str | None = None, arms: list[str] | None = None,
-                ns: tuple[int, ...] = (4900, 6000, 12000), alpha: float = ALPHA) -> dict[str, Any]:
+                ns: tuple[int, ...] = (4900, 6000, 12000), alpha: float = ALPHA, metrics: tuple[str, ...] | None = None,
+                holm_m: int | None = None) -> dict[str, Any]:
     """Plug-in power (F-statistics-6) from a development score ({"n_windows", "sets": {set: {arm: {metric: {"diff", "p",
     "pass"}}}}}, pipeline/r14/results_from_findings/full/score.json). Per test: z0 = Phi^-1(1 - p) at the development n0
     (a p at the bootstrap floor 1/(BOOT+1) is censored: z0 is a lower bound, flagged '>='), z_n = z0 sqrt(n / n0), power
     = Phi(z_n - z_alpha). The point estimate is treated as the truth; joint power is bounded below by 1 - sum(1 - power)
-    (no independence assumed). Output {"rows": [...], "md": str} for the PREREG writer to paste; descriptive only."""
+    (no independence assumed). Output {"rows": [...], "md": str} for the PREREG writer to paste; descriptive only.
+
+    ``metrics`` restricts the rows (e.g. ``PRIMARY_METRICS``); ``holm_m`` = the number of primary tests: the level is then
+    alpha / holm_m, Holm's smallest threshold (the worst case for any one test). The full analysis (browser shrinkage, the
+    recording-clustered covariance, the Holm Monte Carlo) is pipeline/r14/power14.py, which reads the D3 window rows."""
     from scipy.stats import norm
     n0 = int(dev["n_windows"])
+    alpha = alpha / holm_m if holm_m else alpha
     za = float(norm.isf(alpha))
     floor = 1.0 / (BOOT + 1)
     sets = dev["sets"]
@@ -423,6 +538,8 @@ def power_table(dev: dict[str, Any], set_name: str | None = None, arms: list[str
     rows_out = []
     for arm in (arms or list(data)):
         for m, v in data[arm].items():
+            if metrics is not None and m not in metrics:
+                continue
             p = min(max(float(v["p"]), 1e-12), 1 - 1e-12)
             z0 = float(norm.isf(p))
             cens = p <= floor * 1.0000001
@@ -439,38 +556,52 @@ def power_table(dev: dict[str, Any], set_name: str | None = None, arms: list[str
     return {"n0": n0, "rows": rows_out, "joint_lower_bound": joint, "md": "\n".join(lines)}
 
 
-def sim_target(rows: list[dict[str, Any]], ml: list[str], comps: dict[str, str], seed: int, alpha: float = 0.05
-               ) -> dict[str, Any]:
-    """The simulator claim: units "mean" (5-seed mean) and s0..s4, each against each comparator, every test.
+def sim_target(rows: list[dict[str, Any]], ml: list[str], comps: dict[str, str], seed: int, alpha: float = 0.05,
+               per_seed_rule: str | None = None) -> dict[str, Any]:
+    """The simulator claim: units "mean" (5-seed mean) and s0..s4, each against each comparator.
 
-    ``ml``: the five seed labels in order; ``comps``: {comparator: its row label}."""
+    ``ml``: the five seed labels in order; ``comps``: {comparator: its row label}. Per unit, the PRIMARY tests (qoe_lin,
+    rebuffer_s; superiority) of every comparator are decided by Holm at familywise ``alpha`` over all 2 x len(comps) of them
+    (``unit['pass']``); ``unit['direction']`` = every primary estimate in the unit is positive (ML better). The secondary tests
+    are computed with the same bootstrap and reported, never decisive. The look PASSES (``PASS``) iff the 5-seed-mean unit
+    passes Holm AND the per-seed rule holds (``per_seed_rule``, default ``PER_SEED_RULE``): 'direction' = every seed unit
+    has ``direction``; 'holm' = every seed unit has ``pass``; 'none' = no seed condition."""
     if len(ml) != N_SEEDS:
         raise SystemExit(f"the ML needs {N_SEEDS} seeds")
+    rule = PER_SEED_RULE if per_seed_rule is None else per_seed_rule
+    if rule not in ("direction", "holm", "none"):
+        raise ValueError(f"unknown per-seed rule {rule!r}: 'direction', 'holm' or 'none'")
     cl = [recording_of(r["name"]) for r in rows]
 
     def col(lab: str, m: str) -> np.ndarray:
         return np.array([r["m"][lab][m] for r in rows])
     units = {"mean": ml} | {f"s{k}": [ml[k]] for k in range(N_SEEDS)}
-    out: dict[str, Any] = {"n_windows": len(rows), "units": {}}
+    out: dict[str, Any] = {"n_windows": len(rows), "units": {}, "per_seed_rule": rule, "multiplicity": MULTIPLICITY}
     for u, labs in units.items():
-        res = {}
+        res: dict[str, Any] = {}
         for c, lab in comps.items():
-            a_ = {m: np.mean([col(x, m) for x in labs], axis=0) for m in dict.fromkeys((*TESTS, *SECONDARY))
+            a_ = {m: np.mean([col(x, m) for x in labs], axis=0) for m in dict.fromkeys((*TESTS, *SECONDARY_TESTS, *SECONDARY))
                   if all(m in r["m"][x] for r in rows for x in labs)}
             t = {m: one(a_[m], col(lab, m), m, cl, alpha, seed, c) for m in TESTS}
+            st = {m: one(a_[m], col(lab, m), m, cl, alpha, seed, c) for m in SECONDARY_TESTS
+                  if m in a_ and all(m in r["m"][lab] for r in rows)}
             sec = {m: secondary(a_[m], col(lab, m), m, cl, seed) for m in SECONDARY
-                   if m in a_ and m not in TESTS and all(m in r["m"][lab] for r in rows)}
-            res[c] = {"tests": t, "pass": all(v["pass"] for v in t.values()), "secondary": sec}
-        out["units"][u] = {"comparators": res, "pass": all(v["pass"] for v in res.values())}
+                   if m in a_ and m not in TESTS and m not in SECONDARY_TESTS and all(m in r["m"][lab] for r in rows)}
+            res[c] = {"tests": t, "pass": all(v["pass"] for v in t.values()), "secondary_tests": st, "secondary": sec}
+        holm_decide(res, alpha)
+        out["units"][u] = {"comparators": res, "pass": all(v["pass"] for v in res.values()),
+                           "direction": all(x["diff"] > 0 for v in res.values() for x in v["tests"].values()),
+                           "secondary_summary": secondary_counts(res)}
     labs_all = [*ml, *comps.values()]
-    out["secondary_missing"] = [m for m in SECONDARY if m not in TESTS and not all(m in r["m"][x] for r in rows for x in labs_all)]   # L6: never dropped silently
-    out["passed"] = sum(v["pass"] for u in out["units"].values() for c in u["comparators"].values()
-                        for v in c["tests"].values())
+    out["secondary_missing"] = [m for m in dict.fromkeys((*SECONDARY_TESTS, *SECONDARY))
+                                if m not in TESTS and not all(m in r["m"][x] for r in rows for x in labs_all)]   # L6: never dropped silently
+    out["passed"] = sum(v["pass"] for u in out["units"].values() for c in u["comparators"].values() for v in c["tests"].values())
     out["of"] = len(units) * len(comps) * len(TESTS)
-    out["PASS"] = out["passed"] == out["of"]
+    out["mean_pass"] = out["units"]["mean"]["pass"]
+    seeds = [out["units"][f"s{k}"] for k in range(N_SEEDS)]
+    out["seeds_ok"] = True if rule == "none" else all(u["direction" if rule == "direction" else "pass"] for u in seeds)
+    out["PASS"] = bool(out["mean_pass"] and out["seeds_ok"])
     return out
-
-
 
 
 def format_p(p: float) -> str:
@@ -479,15 +610,21 @@ def format_p(p: float) -> str:
 
 
 def report_lines(res: dict[str, Any]) -> list[str]:
-    """One line per test of a ``final`` result: comparator, test, difference, 95% CI, margin, bootstrap p with its
-    resolution, the sign-flip co-report p, verdict."""
+    """One line per test of a ``final`` result: comparator, test, difference, 95% CI, margin, bootstrap p with its resolution,
+    the sign-flip co-report p, and the verdict. PRIMARY tests also show the Holm-adjusted p and carry pass/FAIL; SECONDARY tests
+    (``secondary_tests``) are marked 'secondary' and never carry pass/FAIL."""
     out = []
     lvl = f"{res.get('ci_level', CI_LEVEL):.0%}"
     for c, v in res["comparators"].items():
         for m, t in v["tests"].items():
+            adj = f" Holm-adjusted p {t['p_holm']:.4f}" if "p_holm" in t else ""
+            out.append(f"{c:18s} {m:16s} {t['test']:3s} diff {t['diff']:+.4f} {lvl} CI [{t['ci'][0]:+.4f}, {t['ci'][1]:+.4f}] "
+                       f"margin {t['margin']:.4f} {format_p(t['p'])}{adj} (sign-flip p {t.get('p_signflip', float('nan')):.5f}) "
+                       f"{'pass' if t['pass'] else 'FAIL'}")
+        for m, t in v.get("secondary_tests", {}).items():
             out.append(f"{c:18s} {m:16s} {t['test']:3s} diff {t['diff']:+.4f} {lvl} CI [{t['ci'][0]:+.4f}, {t['ci'][1]:+.4f}] "
                        f"margin {t['margin']:.4f} {format_p(t['p'])} (sign-flip p {t.get('p_signflip', float('nan')):.5f}) "
-                       f"{'pass' if t['pass'] else 'FAIL'}")
+                       f"secondary: criterion {'met' if t['pass'] else 'not met'} at the unadjusted alpha")
     return out
 
 
@@ -538,28 +675,25 @@ def self_test() -> int:
     check("pool: ten comparators, R13's six first", (len(comparators()), comparators()[:6] == claim13.COMPARATORS), (10, True))
     check("CONS_COMPARATORS equals from_findings14.CONS_ROSTER", CONS_COMPARATORS, tuple(ff.CONS_ROSTER))
     check("conservative specs match their labels", ff.conservative_consistent(), [])
-    check("P.1203 is secondary by default (9 primary tests)", (PRIMARY_P1203, len(TESTS), "p1203" in TESTS), (None, 9, False))
+    check("primary family: qoe_lin + rebuffer_s, P.1203 secondary", (PRIMARY_P1203, TESTS, "p1203" in SECONDARY_TESTS),
+          (None, ("qoe_lin", "rebuffer_s"), True))
     allc = comparators()
     big = synthetic(150, allc)
-    for r in big:                            # conservative comparators tie the ML on every stall metric (inside the margins)
-        for c in CONS_COMPARATORS:
-            for mm in STALL_METRICS:
-                r["m"][c][mm] = r["m"]["ml"][mm]
     res = _final_n(big, 150, SEED_DECIDE, allc)
-    check("counts are split: sup 45 + ni 45 = 90, all pass",
-          (res["sup_passed"], res["sup_of"], res["ni_passed"], res["ni_of"], res["passed"], res["of"], res["decision"]),
-          (45, 45, 45, 45, 90, 90, "PASS"))
+    check("20 primary tests, all superiority, all pass after Holm",
+          (res["sup_passed"], res["sup_of"], res["ni_of"], res["passed"], res["of"], res["decision"]), (20, 20, 0, 20, 20, "PASS"))
+    check("Holm: adjusted p is the running maximum", holm({"a": 0.001, "b": 0.02, "c": 0.04})["b"]["p_holm"], 0.04)
     bad = synthetic(150, allc)
     for r in bad:
-        for c in CONS_COMPARATORS:
-            for mm in STALL_METRICS:
-                r["m"][c][mm] = r["m"]["ml"][mm]
-        r["m"]["cons_mpc_h8"]["stall_count"] = r["m"]["ml"]["stall_count"] - 0.1     # 10x the NI margin
+        r["m"]["cons_mpc_h8"]["rebuffer_s"] = r["m"]["ml"]["rebuffer_s"] - 0.1     # the ML loses on rebuffer time
     rb = _final_n(bad, 150, SEED_DECIDE, allc)
     failing = sorted((c, m) for c, v in rb["comparators"].items() for m, t in v["tests"].items() if not t["pass"])
-    check("a stall_count regression of 0.1 vs cons_mpc_h8 fails that NI test only", failing, [("cons_mpc_h8", "stall_count")])
-    check("... and it is a non-inferiority test", rb["comparators"]["cons_mpc_h8"]["tests"]["stall_count"]["test"], "NI")
-    check("... while the same stalls vs bba stay superiority", rb["comparators"]["bba"]["tests"]["stall_count"]["test"], "sup")
+    check("a rebuffer_s regression vs cons_mpc_h8 fails that primary test only", failing, [("cons_mpc_h8", "rebuffer_s")])
+    check("... and rebuffer_s is a superiority test there", rb["comparators"]["cons_mpc_h8"]["tests"]["rebuffer_s"]["test"], "sup")
+    for r in big:                            # a secondary metric where the ML loses never decides
+        r["m"]["ml"]["stall_count"] += 5.0
+    rs = _final_n(big, 150, SEED_DECIDE, allc)
+    check("a secondary loss does not change the verdict", (rs["decision"], rs["secondary_summary"]["per_test"]["stall_count"]["passed"]), ("PASS", 0))
     t1 = rb["comparators"]["fugu"]["tests"]["qoe_lin"]
     check("sign-flip p is in [0,1] and agrees in direction on a clear win", (0 <= t1["p_signflip"] <= 1, t1["p_signflip"] < 0.05, t1["p"] < 0.05), (True, True, True))
     check("a missing window is refused", "the analysis needs all 150 windows" in _raises(lambda: _final_n(big[:-2], 150, SEED_DECIDE, allc)), True)

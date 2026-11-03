@@ -73,21 +73,24 @@ def test_comparator_specs14_builds_the_ten():
     assert specs["cons_mpc_h8"] == ff.CONSERVATIVE["mpc_h8"]
 
 
-def test_p1203_is_secondary_by_default_and_switchable():
-    assert claim14.PRIMARY_P1203 is None and "p1203" not in claim14.TESTS and len(claim14.TESTS) == 9
+def test_primary_family_and_p1203_is_secondary():
+    assert claim14.PRIMARY_P1203 is None and claim14.TESTS == ("qoe_lin", "rebuffer_s") == claim14.PRIMARY_METRICS
+    assert "p1203" not in claim14.TESTS and "p1203" in claim14.SECONDARY_TESTS and claim14.MULTIPLICITY == "holm"
+    assert set(claim14.SECONDARY_TESTS) == {"rebuffer_ratio", "stall_count", "longest_stall_s", "stalled", "p1203", "startup_s",
+                                            "bitrate_mbps", "ssim_db"}
     rows = synthetic(150, ("bba",))
     for r in rows:
         for slot in r["m"].values():
             slot["p1203_14"], slot["p1203_1080"] = slot["p1203"] + 0.1, slot["p1203"] - 0.1
     t = claim14.tests(rows, SEED_DECIDE, 0.05, ("bba",))["bba"]
-    assert "p1203" not in t["tests"] and set(t["secondary"]) >= {"p1203", "p1203_14", "p1203_1080"}
-    assert "pass" not in t["secondary"]["p1203"] and t["secondary"]["p1203"]["ci_level"] == 0.95
-    sup = claim14.tests(rows, SEED_DECIDE, 0.05, ("bba",), p1203="sup")["bba"]
-    assert sup["tests"]["p1203"]["test"] == "sup" and "p1203" not in sup["secondary"]
-    ni = claim14.tests(rows, SEED_DECIDE, 0.05, ("bba",), p1203=("ni", 0.05))["bba"]
-    assert (ni["tests"]["p1203"]["test"], ni["tests"]["p1203"]["margin"]) == ("NI", 0.05)
-    with pytest.raises(ValueError):
-        claim14.tests(rows, SEED_DECIDE, 0.05, ("bba",), p1203="bogus")
+    assert set(t["tests"]) == {"qoe_lin", "rebuffer_s"} and set(t["secondary_tests"]) == set(claim14.SECONDARY_TESTS)
+    assert set(t["secondary"]) >= {"p1203_14", "p1203_1080"} and "pass" not in t["secondary"]["p1203_14"]
+    assert t["secondary"]["p1203_14"]["ci_level"] == 0.95
+    # the removed decisive switches are refused; 'r13' is the parity mode
+    for bad in ("sup", ("ni", 0.05), "bogus"):
+        with pytest.raises(ValueError):
+            claim14.tests(rows, SEED_DECIDE, 0.05, ("bba",), p1203=bad)
+    assert claim14.test_list("r13") == claim13.TESTS and claim14.secondary_test_list("r13") == ()
 
 
 def test_final_reports_p1203_variants_under_both_seeds(small):
@@ -102,38 +105,116 @@ def test_final_reports_p1203_variants_under_both_seeds(small):
         assert set(s["bba"]) >= {"p1203", "p1203_14", "p1203_1080"}
 
 
-def test_ni_stall_tests_against_conservative_only(small):
+def test_primary_tests_are_superiority_against_everyone(small):
+    """The owner's family is superiority only: rebuffer_s is a superiority test even against the conservative specs; the NI
+    stall margins apply to the SECONDARY stall tests there (machinery kept, out of the decision)."""
     rows = _tie_cons(synthetic(150, COMPARATORS))
     res = _fin(rows, 150)
-    assert res["decision"] == "PASS"
-    for c in CONS_COMPARATORS:
-        for m, margin in claim14.NI_STALL.items():
-            t = res["comparators"][c]["tests"][m]
-            assert (t["test"], t["margin"], t["pass"]) == ("NI", margin, True)
-        assert res["comparators"][c]["tests"]["qoe_lin"]["test"] == "sup"
-    assert all(res["comparators"]["bba"]["tests"][m]["test"] == "sup" for m in claim14.STALL_METRICS)
-    # the same exact tie is a FAIL as superiority
-    tie = res["comparators"]["cons_mpc_h8"]["tests"]["stall_count"]
-    sup = claim14.one(np.array([r["m"]["ml"]["stall_count"] for r in rows]), np.array([r["m"]["cons_mpc_h8"]["stall_count"] for r in rows]),
-                      "stall_count", [claim14.recording_of(r["name"]) for r in rows], 0.05, SEED_DECIDE, "bba")
-    assert tie["pass"] and not sup["pass"]
-
-
-def test_ni_stall_fails_when_worse_than_the_margin(small):
-    rows = _tie_cons(synthetic(150, COMPARATORS))
-    for r in rows:
-        r["m"]["cons_bola_bt12"]["rebuffer_s"] = r["m"]["ml"]["rebuffer_s"] - 0.2     # ML 10x the 0.02 s margin worse
-        r["m"]["cons_robustmpc_h8"]["stalled"] = r["m"]["ml"]["stalled"] - 0.001      # inside the 0.005 margin
-    res = _fin(rows, 150)
+    for c, v in res["comparators"].items():
+        assert {m: t["test"] for m, t in v["tests"].items()} == {"qoe_lin": "sup", "rebuffer_s": "sup"}
+    # _tie_cons ties the ML with each conservative spec on rebuffer_s: superiority fails there (as NI it would have passed)
     failing = sorted((c, m) for c, v in res["comparators"].items() for m, t in v["tests"].items() if not t["pass"])
-    assert failing == [("cons_bola_bt12", "rebuffer_s")]
-    assert res["decision"] == "FAIL" and res["passed"] == res["of"] - 1
+    assert failing == [(c, "rebuffer_s") for c in sorted(CONS_COMPARATORS)] and res["decision"] == "FAIL"
+    # secondary stall tests vs a conservative spec keep their NI form and margin
+    sec = res["comparators"]["cons_mpc_h8"]["secondary_tests"]
+    for m in ("rebuffer_ratio", "stall_count", "longest_stall_s", "stalled"):
+        assert (sec[m]["test"], sec[m]["margin"]) == ("NI", claim14.NI_STALL[m]) and sec[m]["pass"]
+    assert res["comparators"]["bba"]["secondary_tests"]["stall_count"]["test"] == "sup"
+    assert res["comparators"]["bba"]["secondary_tests"]["startup_s"]["test"] == "NI"
+
+
+def test_a_secondary_never_decides(small):
+    rows = synthetic(150, COMPARATORS)
+    base = _fin(rows, 150)
+    assert base["decision"] == "PASS" and base["passed"] == base["of"] == 20
+    for r in rows:                                   # destroy every secondary: the ML is terrible on all of them
+        ml = r["m"]["ml"]
+        for m in ("rebuffer_ratio", "stall_count", "longest_stall_s", "stalled", "startup_s"):
+            ml[m] = ml[m] + 50.0
+        for m in ("p1203", "bitrate_mbps", "ssim_db"):
+            ml[m] = ml[m] - 50.0
+    worse = _fin(rows, 150)
+    assert (worse["decision"], worse["passed"], worse["of"]) == ("PASS", 20, 20)
+    assert worse["secondary_summary"]["decisive"] is False and worse["secondary_summary"]["passed"] == 0
+    assert worse["secondary_summary"]["of"] == 10 * len(claim14.SECONDARY_TESTS)
+    for c, v in worse["comparators"].items():
+        assert all(not t["pass"] for t in v["secondary_tests"].values()) and v["pass"]
+
+
+def test_holm_ordering_and_decision():
+    p = {"a": 0.001, "b": 0.012, "c": 0.04, "d": 0.5}
+    h = claim14.holm(p, 0.05)
+    assert [h[k]["rank"] for k in "abcd"] == [0, 1, 2, 3]
+    assert [round(h[k]["threshold"], 6) for k in "abcd"] == [0.0125, 0.016667, 0.025, 0.05]
+    assert [h[k]["reject"] for k in "abcd"] == [True, True, False, False]            # c: 0.04 > 0.025 stops the procedure
+    assert [round(h[k]["p_holm"], 6) for k in "abcd"] == [0.004, 0.036, 0.08, 0.5]
+    assert all((h[k]["p_holm"] <= 0.05) == h[k]["reject"] for k in p)
+    # step-down stops: a later small-looking p cannot be rejected after a failure
+    g = claim14.holm({"a": 0.03, "b": 0.0301, "c": 0.0302}, 0.05)
+    assert [g[k]["reject"] for k in "abc"] == [False, False, False]
+    assert claim14.holm({"a": 0.049}, 0.05)["a"]["reject"] and not claim14.holm({"a": 0.051}, 0.05)["a"]["reject"]
+    # order of insertion does not matter
+    h2 = claim14.holm(dict(reversed(list(p.items()))), 0.05)
+    assert {k: (v["rank"], v["reject"], v["p_holm"]) for k, v in h2.items()} == {k: (v["rank"], v["reject"], v["p_holm"]) for k, v in h.items()}
+
+
+def test_holm_is_applied_over_all_2k_primary_tests(small):
+    """A p that passes at 0.05 alone but not at Holm's threshold over 2K tests must FAIL the look."""
+    rows = synthetic(150, ("bba", "fugu"))
+    res = claim14.tests(rows, SEED_DECIDE, 0.05, ("bba", "fugu"))
+    ps = {(c, m): t["p"] for c, v in res.items() for m, t in v["tests"].items()}
+    h = claim14.holm(ps, 0.05)
+    for (c, m), x in h.items():
+        t = res[c]["tests"][m]
+        assert t["p_holm"] == pytest.approx(x["p_holm"]) and t["holm_reject"] == x["reject"]
+        assert t["pass"] == (x["reject"] and t["diff"] > 0) and t["pass_unadjusted"] in (True, False)
+    # force one weak test: shrink the ML's rebuffer edge against bba so that its p lands between alpha/4 and alpha
+    rng = np.random.default_rng(5)
+    for r in rows:
+        r["m"]["bba"]["rebuffer_s"] = r["m"]["ml"]["rebuffer_s"] + rng.normal(0.01, 0.25)
+    weak = claim14.tests(rows, SEED_DECIDE, 0.05, ("bba", "fugu"))["bba"]["tests"]["rebuffer_s"]
+    assert weak["p_holm"] >= weak["p"]
+    if 0.0125 < weak["p"] < 0.05:                    # (depends on the draw; the identity above always holds)
+        assert weak["pass_unadjusted"] and not weak["pass"]
+
+
+def test_per_seed_rule_in_sim_target():
+    comps = ("bba", "fugu")
+    srows = synthetic(150, comps)
+    for r in srows:
+        for k in range(5):
+            r["m"][f"ml_s{k}"] = dict(r["m"]["ml"])
+    labs = [f"ml_s{k}" for k in range(5)]
+    cm = {c: c for c in comps}
+    ok = claim14.sim_target(srows, labs, cm, SEED_DECIDE)
+    assert ok["per_seed_rule"] == claim14.PER_SEED_RULE == "direction"
+    assert (ok["of"], ok["passed"], ok["PASS"], ok["mean_pass"], ok["seeds_ok"]) == (6 * 2 * 2, 24, True, True, True)
+    # seed 3 is worse than the comparator on rebuffer_s vs bba (wrong sign) while the mean unit still passes
+    for r in srows:
+        r["m"]["ml_s3"] = dict(r["m"]["ml"]) | {"rebuffer_s": r["m"]["bba"]["rebuffer_s"] + 0.2}
+    bad = claim14.sim_target(srows, labs, cm, SEED_DECIDE)
+    assert bad["units"]["s3"]["direction"] is False and bad["units"]["s0"]["direction"] is True
+    assert bad["seeds_ok"] is False and bad["PASS"] is False
+    # the mean unit alone ('none') ignores the seed; ('holm') needs every seed to pass its own Holm
+    mean_only = claim14.sim_target(srows, labs, cm, SEED_DECIDE, per_seed_rule="none")
+    assert mean_only["PASS"] is bad["mean_pass"]
+    assert claim14.sim_target(srows, labs, cm, SEED_DECIDE, per_seed_rule="holm")["PASS"] is False
+    with pytest.raises(ValueError):
+        claim14.sim_target(srows, labs, cm, SEED_DECIDE, per_seed_rule="bogus")
+    # a significant-but-small seed passes 'direction' even when it fails Holm
+    noise = np.random.default_rng(11).normal(0, 0.3, len(srows))
+    noise = noise - noise.mean()                       # mean diff exactly +0.002 (right sign), far from significant
+    for r, e in zip(srows, noise, strict=True):
+        r["m"]["ml_s3"] = dict(r["m"]["ml"])
+        r["m"]["ml_s4"] = dict(r["m"]["ml"]) | {"rebuffer_s": r["m"]["bba"]["rebuffer_s"] - 0.002 + e}
+    weak = claim14.sim_target(srows, labs, cm, SEED_DECIDE)
+    assert weak["units"]["s4"]["direction"] is True and weak["units"]["s4"]["pass"] is False and weak["PASS"] is True
 
 
 def test_counts_are_separate(small):
-    res = _fin(_tie_cons(synthetic(150, COMPARATORS)), 150)
-    assert (res["sup_of"], res["ni_of"], res["of"]) == (3 * 1 + 7 * 6, 3 * 8 + 7 * 3, 90)
-    assert res["sup_passed"] + res["ni_passed"] == res["passed"] == 90
+    res = _fin(synthetic(150, COMPARATORS), 150)
+    assert (res["sup_of"], res["ni_of"], res["of"]) == (20, 0, 20)
+    assert res["sup_passed"] + res["ni_passed"] == res["passed"] == 20 and res["multiplicity"] == "holm"
 
 
 def test_max_excluded_and_failure_table(small):
@@ -234,7 +315,7 @@ def test_sim_target_counts_and_units():
         for k in range(5):
             r["m"][f"ml_s{k}"] = dict(r["m"]["ml"])
     st = claim14.sim_target(srows, [f"ml_s{k}" for k in range(5)], {c: c for c in comps}, SEED_DECIDE)
-    assert st["of"] == 6 * 2 * 9
+    assert st["of"] == 6 * 2 * 2
 
 
 def test_power_table_on_d1():
@@ -251,11 +332,24 @@ def test_power_table_on_d1():
     assert all(r["power"]["12000"] < 0.05 for r in losing)
 
 
+def test_power_table_primary_and_holm_level():
+    score = HERE / "r14" / "results_from_findings" / "full" / "score.json"
+    dev = json.loads(score.read_text())
+    full = claim14.power_table(dev, arms=["a1_bba", "a1_robustmpc"])
+    prim = claim14.power_table(dev, arms=["a1_bba", "a1_robustmpc"], metrics=claim14.PRIMARY_METRICS, holm_m=20)
+    assert {r["metric"] for r in prim["rows"]} == {"qoe_lin", "rebuffer_s"} and len(prim["rows"]) == 4
+    f = {(r["arm"], r["metric"]): r for r in full["rows"]}
+    for r in prim["rows"]:                                       # a stricter level can only lose power
+        assert r["power"]["6000"] <= f[(r["arm"], r["metric"])]["power"]["6000"] + 1e-12
+
+
 def test_format_and_report_lines(small):
     assert claim14.format_p(1.0 / (claim14.BOOT + 1)) == "p < 0.00010"
     res = _fin(_tie_cons(synthetic(150, COMPARATORS)), 150, comparators=("bba",))
     lines = claim14.report_lines(res)
-    assert len(lines) == 9 and "95% CI" in lines[0] and "sign-flip p" in lines[0]
+    assert len(lines) == 2 + len(claim14.SECONDARY_TESTS) and "95% CI" in lines[0] and "sign-flip p" in lines[0]
+    assert "Holm-adjusted p" in lines[0] and all("secondary:" in x and "pass" not in x.split("secondary:")[0].split()[-1:] for x in lines[2:])
+    assert all(("pass" in x or "FAIL" in x) for x in lines[:2]) and not any(x.rstrip().endswith(("pass", "FAIL")) for x in lines[2:])
 
 
 # ------------------------------------------------------------------------------ phase B review fixes (H2, L1, L6, L7)

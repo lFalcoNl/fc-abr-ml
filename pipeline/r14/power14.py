@@ -191,31 +191,79 @@ def load_dev(tgz: Path = D3_TGZ) -> dict[str, dict[int, dict[str, Any]]]:
     return out
 
 
-def dev_cells(dev: dict[str, dict[int, dict[str, Any]]], comps: tuple[str, ...], boot: int,
-              seed: int = SEED_DEV) -> dict[str, Any]:
-    """Per comparator and primary metric, in the D3 sample: the 5-seed-mean diff and SD; the single-seed-per-window ('browser
-    design', window i plays seed i mod 5) diff and clustered SE; each seed unit's diff and clustered SE."""
+def cov_of_means(cl: Clusters, x: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Mean vector and recording-clustered (sandwich) covariance of the mean of the columns of x (windows x p):
+    cov = sum_c (S_c - m N_c)(S_c - m N_c)' / N^2, the plug-in version of the bootstrap covariance."""
+    n = x.shape[0]
+    sums = np.stack([cl.sums(x[:, j]) for j in range(x.shape[1])], axis=1)
+    mean = x.mean(0)
+    r = sums - cl.cnt[:, None] * mean[None, :]
+    return mean, r.T @ r / n ** 2
+
+
+def dev_model(dev: dict[str, dict[int, dict[str, Any]]], comps: tuple[str, ...]) -> dict[str, Any]:
+    """The D3 sample as a Gaussian model of the test statistics. keys = [comparator|metric] (K x 2). Three blocks of diffs:
+    ``design`` (window i plays seed i mod 5, as the browser does), ``mean5`` (the 5-seed mean, the simulator's primary unit)
+    and ``seed0..4``; the joint covariance of mean5 + the five seed units (6 x 2K columns) is kept for the per-seed rules."""
     ml = [dev[f"full_ml_s{k}"] for k in range(5)]
     idx = sorted(ml[0])
     cl = Clusters([ml[0][i]["name"] for i in idx])
-    n = len(idx)
-    out: dict[str, Any] = {"n_windows": n, "n_recordings": cl.g, "cells": {}}
+    keys = [f"{c}|{m}" for c in comps for m in PRIMARY]
+    cols: dict[str, list[np.ndarray]] = {"design": [], "mean5": [], **{f"s{k}": [] for k in range(5)}}
     for c in comps:
         arm = dev[DEV_ARM[c]]
         for m in PRIMARY:
             cp = np.array([arm[i]["m"][m] for i in idx])
             seeds = np.array([[ml[k][i]["m"][m] for i in idx] for k in range(5)])
-            mean5 = seeds.mean(0)
-            design = np.array([seeds[i % 5, j] for j, i in enumerate(idx)])
-            d5, dd = better(m, mean5, cp), better(m, design, cp)
-            per_seed = [better(m, seeds[k], cp) for k in range(5)]
-            se = lambda x, s_=seed: cl.se(x, boot, s_)                                           # noqa: E731
-            out["cells"][f"{c}|{m}"] = {
-                "arm": DEV_ARM[c], "diff5": float(d5.mean()), "sd5": float(d5.std(ddof=1)), "se5": se(d5),
-                "diff_design": float(dd.mean()), "sd_design": float(dd.std(ddof=1)), "se_design": se(dd),
-                "diff_seed": [float(x.mean()) for x in per_seed], "se_seed": [se(x) for x in per_seed],
-                "se_iid5": cl.se_iid(d5)}
-    return out
+            cols["mean5"].append(better(m, seeds.mean(0), cp))
+            cols["design"].append(better(m, np.array([seeds[i % 5, j] for j, i in enumerate(idx)]), cp))
+            for k in range(5):
+                cols[f"s{k}"].append(better(m, seeds[k], cp))
+    order = ["mean5", *[f"s{k}" for k in range(5)]]
+    big = np.stack([v for b in order for v in cols[b]], axis=1)                        # n x (6 * 2K)
+    mean_b, cov_b = cov_of_means(cl, big)
+    mean_d, cov_d = cov_of_means(cl, np.stack(cols["design"], axis=1))
+    boot_se = {}                                                                          # check: bootstrap SD of the design means
+    return {"n": len(idx), "recordings": cl.g, "keys": keys, "order": order, "mean_big": mean_b, "cov_big": cov_b,
+            "mean_design": mean_d, "cov_design": cov_d, "boot_se_check": boot_se, "cl": cl, "design_cols": cols["design"],
+            "arms": {c: DEV_ARM[c] for c in comps}}
+
+
+def holm_all(p: np.ndarray, alpha: float) -> np.ndarray:
+    """Rows of one-sided p-values (draws x m): True where Holm's step-down rejects EVERY hypothesis, i.e. the j-th smallest
+    p is <= alpha / (m - j + 1) for all j."""
+    m = p.shape[1]
+    ps = np.sort(p, axis=1)
+    return np.all(ps <= alpha / (m - np.arange(m)), axis=1)
+
+
+def mc_joint(mu: np.ndarray, cov: np.ndarray, scale: float, alpha: float, draws: int, seed: int) -> np.ndarray:
+    """Draws of the estimate vector ~ N(mu, cov * scale) (scale = n_ref / n)."""
+    rng = np.random.default_rng(seed)
+    w, v = np.linalg.eigh(cov * scale)
+    a = v * np.sqrt(np.clip(w, 0, None))
+    return mu[None, :] + rng.standard_normal((draws, len(mu))) @ a.T
+
+
+def joint_power(mu: np.ndarray, cov: np.ndarray, n_ref: int, n: int, alpha: float, draws: int, seed: int,
+                blocks: int = 1, rule: str = "mean") -> float:
+    """P(the look passes) by Monte Carlo from the Gaussian model. ``mu``/``cov`` hold ``blocks`` consecutive blocks of 2K
+    statistics (block 0 = the 5-seed mean unit or the browser's one analysis). rule: 'mean' (block 0 passes all 2K tests after
+    Holm), 'mean+seedsHolm' (and every seed block passes all after its own Holm) or 'mean+seedsDir' (and every seed block has
+    every estimate > 0)."""
+    m = len(mu) // blocks
+    x = mc_joint(mu, cov, n_ref / n, alpha, draws, seed)
+    se = np.sqrt(np.diag(cov) * n_ref / n)
+    z = x / se
+    p = norm.sf(z)
+    ok = holm_all(p[:, :m], alpha)
+    if rule == "mean+seedsHolm":
+        for b in range(1, blocks):
+            ok &= holm_all(p[:, b * m:(b + 1) * m], alpha)
+    elif rule == "mean+seedsDir":
+        for b in range(1, blocks):
+            ok &= np.all(x[:, b * m:(b + 1) * m] > 0, axis=1)
+    return float(ok.mean())
 
 
 def power_at(delta: float, se_ref: float, n_ref: int, n: int, za: float) -> float:
@@ -228,117 +276,189 @@ def n_needed(delta: float, se_ref: float, n_ref: int, za: float, target: float =
     return float(n_ref * ((za + norm.ppf(target)) * se_ref / delta) ** 2)
 
 
-def power_tables(dev_c: dict[str, Any], shr: dict[str, Any], comps: tuple[str, ...], ns: tuple[int, ...] = NS,
-                 alpha: float = claim14.ALPHA) -> dict[str, Any]:
+def browser_model(model: dict[str, Any], shr: dict[str, Any], comps: tuple[str, ...], mode: str = "capped") -> dict[str, Any]:
+    """Browser mean vector and covariance. mode: 'capped' = D3 diff x min(shrink, 1) (no credit for the browser doing better than
+    the simulator; DEFAULT), 'raw' = x shrink, 'pess' = x min(lower 95% CI limit of the shrinkage, 1) floored at 0.
+    The browser covariance = D3 design covariance with each statistic's SD multiplied by the matching RP13 SE ratio."""
+    keys = model["keys"]
+    f, ratio = [], []
+    for k in keys:
+        c, m = k.split("|")
+        s = shr["cells"][f"{SHRINK_FROM[c]}|{m}"]
+        sh = s["shrink"]
+        f.append({"capped": min(sh, 1.0), "raw": sh, "pess": max(min(s["shrink_ci"][0], 1.0), 0.0)}[mode])
+        ratio.append(s["se_ratio"])
+    f, ratio = np.array(f), np.array(ratio)
+    mu = model["mean_design"] * f
+    cov = model["cov_design"] * np.outer(ratio, ratio)
+    return {"mu": mu, "cov": cov, "shrink_used": f, "se_ratio": ratio}
+
+
+def power_tables(model: dict[str, Any], shr: dict[str, Any], comps: tuple[str, ...], ns: tuple[int, ...] = NS,
+                 alpha: float = claim14.ALPHA, draws: int = 200000, seed: int = 14062) -> dict[str, Any]:
     k = len(comps)
-    a_adj = alpha / (len(PRIMARY) * k)
+    m2 = len(PRIMARY) * k
+    a_adj = alpha / m2
     za = float(norm.isf(a_adj))
-    n_ref = dev_c["n_windows"]
-    rows = []
-    for c in comps:
-        sc = SHRINK_FROM[c]
-        for m in PRIMARY:
-            d = dev_c["cells"][f"{c}|{m}"]
-            s = shr["cells"][f"{sc}|{m}"]
-            sh, lo = s["shrink"], s["shrink_ci"][0]
-            seq = s["se_ratio"]
-            delta_pt = d["diff_design"] * sh
-            delta_lo = d["diff_design"] * max(lo, 0.0)
-            se_real_ref = d["se_design"] * seq
-            row = {"comparator": c, "metric": m, "dev_arm": d["arm"], "shrink_from": sc, "dev_diff": d["diff_design"],
-                   "dev_diff5": d["diff5"], "dev_se_design": d["se_design"], "shrink": sh, "shrink_lo": lo, "se_ratio": seq,
-                   "browser_delta": delta_pt, "browser_se_at_ref": se_real_ref, "power": {}, "power_pess": {},
-                   "n90": n_needed(delta_pt, se_real_ref, n_ref, za), "n90_pess": n_needed(delta_lo, se_real_ref, n_ref, za),
-                   "sim": {}}
-            for n in ns:
-                row["power"][str(n)] = power_at(delta_pt, se_real_ref, n_ref, n, za)
-                row["power_pess"][str(n)] = power_at(delta_lo, se_real_ref, n_ref, n, za)
-            # simulator looks: no shrinkage, simulator SE (mean unit; each seed)
-            for n in (1500, 3000):
-                row["sim"][str(n)] = {"mean": power_at(d["diff5"], d["se5"], n_ref, n, za),
-                                      "seeds": [power_at(d["diff_seed"][s_], d["se_seed"][s_], n_ref, n, za) for s_ in range(5)],
-                                      "seed_dir": [float(norm.cdf(d["diff_seed"][s_] / (d["se_seed"][s_] * np.sqrt(n_ref / n)))) for s_ in range(5)]}
-            rows.append(row)
-    out: dict[str, Any] = {"alpha": alpha, "alpha_holm_min": a_adj, "k": k, "n_ref": n_ref, "rows": rows, "ns": list(ns),
-                           "joint": {}, "joint_pess": {}}
-    for n in ns:
-        out["joint"][str(n)] = max(0.0, 1 - sum(1 - r["power"][str(n)] for r in rows))
-        out["joint_pess"][str(n)] = max(0.0, 1 - sum(1 - r["power_pess"][str(n)] for r in rows))
+    n_ref = model["n"]
+    keys = model["keys"]
+    out: dict[str, Any] = {"alpha": alpha, "alpha_holm_min": a_adj, "k": k, "n_ref": n_ref, "ns": list(ns), "rows": [],
+                           "joint": {}, "draws": draws}
+    modes = {md: browser_model(model, shr, comps, md) for md in ("capped", "raw", "pess")}
+    se_dev = np.sqrt(np.diag(model["cov_design"]))
+    seeds_se = np.sqrt(np.diag(model["cov_big"]))
+    for j, key in enumerate(keys):
+        c, m = key.split("|")
+        row = {"comparator": c, "metric": m, "dev_arm": DEV_ARM[c], "shrink_from": SHRINK_FROM[c],
+               "dev_diff": float(model["mean_design"][j]), "dev_se": float(se_dev[j]), "power": {}, "n90": {}, "sim": {}}
+        for md, b in modes.items():
+            se_b = np.sqrt(b["cov"][j, j])
+            row["shrink_" + md] = float(b["shrink_used"][j])
+            row["power"][md] = {str(n): power_at(b["mu"][j], se_b, n_ref, n, za) for n in ns}
+            row["n90"][md] = n_needed(b["mu"][j], se_b, n_ref, za)
+            if md == "capped":
+                z05 = float(norm.isf(alpha))
+                row["power05"] = {str(n): power_at(b["mu"][j], se_b, n_ref, n, z05) for n in ns}
+                row["n90_05"] = n_needed(b["mu"][j], se_b, n_ref, z05)
+        mj = model["mean_big"][j]
+        row["sim"] = {str(n): {"mean": power_at(mj, seeds_se[j], n_ref, n, za),
+                               "seeds": [power_at(model["mean_big"][(s_ + 1) * m2 + j], seeds_se[(s_ + 1) * m2 + j], n_ref, n, za) for s_ in range(5)]}
+                      for n in (1500, 3000)}
+        row["mean5_diff"] = float(mj)
+        out["rows"].append(row)
+    # joint power. Boole lower bound and the Monte Carlo (Gaussian, D3 clustered covariance, actual Holm step-down)
+    for md in modes:
+        for n in ns:
+            out["joint"][f"boole_{md}_{n}"] = max(0.0, 1 - sum(1 - r["power"][md][str(n)] for r in out["rows"]))
+            out["joint"][f"mc_{md}_{n}"] = joint_power(modes[md]["mu"], modes[md]["cov"], n_ref, n, alpha, draws, seed)
     for n in (1500, 3000):
-        out["joint"][f"sim_mean_{n}"] = max(0.0, 1 - sum(1 - r["sim"][str(n)]["mean"] for r in rows))
-        out["joint"][f"sim_allseeds_holm_{n}"] = max(0.0, 1 - sum(1 - p for r in rows for p in r["sim"][str(n)]["seeds"]))
-        out["joint"][f"sim_allseeds_dir_{n}"] = max(0.0, 1 - sum(1 - p for r in rows for p in r["sim"][str(n)]["seed_dir"]))
-    # n at which the joint lower bound reaches the target (browser look)
-    def joint_n(key: str) -> float | None:
-        for n in range(500, 60001, 100):
-            pw = [power_at(r["browser_delta"] if key == "pt" else r["dev_diff"] * max(r["shrink_lo"], 0.0),
-                           r["browser_se_at_ref"], n_ref, n, za) for r in rows]
-            if 1 - sum(1 - x for x in pw) >= TARGET:
-                return float(n)
-        return None
-    out["joint_n_target"] = {"pt": joint_n("pt"), "pess": joint_n("pess")}
-    weakest = max(rows, key=lambda r: r["n90"])
-    out["weakest"] = {"comparator": weakest["comparator"], "metric": weakest["metric"], "n90": weakest["n90"]}
+        out["joint"][f"sim_mean_{n}"] = joint_power(model["mean_big"][:m2], model["cov_big"][:m2, :m2], n_ref, n, alpha, draws, seed)
+        out["joint"][f"sim_seedsHolm_{n}"] = joint_power(model["mean_big"], model["cov_big"], n_ref, n, alpha, draws, seed, 6, "mean+seedsHolm")
+        out["joint"][f"sim_seedsDir_{n}"] = joint_power(model["mean_big"], model["cov_big"], n_ref, n, alpha, draws, seed, 6, "mean+seedsDir")
+        out["joint"][f"sim_seedsHolm_only_{n}"] = joint_power(model["mean_big"][m2:], model["cov_big"][m2:, m2:], n_ref, n, alpha, draws, seed, 5, "mean+seedsHolm")
+    keep0 = [i for i, kk in enumerate(keys) if not kk.startswith("cons_")]
+    keep_big = [b_ * m2 + i for b_ in range(6) for i in keep0]
+    for n in (1500, 3000):
+        out["joint"][f"sim_mean_nocons_{n}"] = joint_power(model["mean_big"][keep0], model["cov_big"][np.ix_(keep0, keep0)], n_ref, n, alpha, draws, seed)
+        out["joint"][f"sim_seedsDir_nocons_{n}"] = joint_power(model["mean_big"][keep_big], model["cov_big"][np.ix_(keep_big, keep_big)], n_ref, n, alpha, draws, seed, 6, "mean+seedsDir")
+    for tag, kk in (("", list(range(m2))), ("_nocons", keep0)):
+        found = None
+        for n in range(1000, 30001, 500):
+            if joint_power(model["mean_big"][kk], model["cov_big"][np.ix_(kk, kk)], n_ref, n, alpha, 40000, seed) >= TARGET:
+                found = n
+                break
+        out["joint"][f"sim_n_target{tag}"] = found
+    # n at which the browser MC joint power reaches the target (point = capped, and pessimistic)
+    for md in ("capped", "pess"):
+        found = None
+        for n in list(range(1500, 30001, 500)):
+            if joint_power(modes[md]["mu"], modes[md]["cov"], n_ref, n, alpha, 40000, seed) >= TARGET:
+                found = n
+                break
+        out["joint"][f"n_target_{md}"] = found
+    # the same without the cons_* trio (T2 is redesigning the pool): joint over the rest, capped shrinkage
+    keep = [i for i, kk in enumerate(keys) if not kk.startswith("cons_")]
+    b = modes["capped"]
+    sub_mu, sub_cov = b["mu"][keep], b["cov"][np.ix_(keep, keep)]
+    sub_alpha = alpha
+    out["joint"]["no_cons_mc"] = {str(n): joint_power(sub_mu, sub_cov, n_ref, n, sub_alpha, draws, seed) for n in ns}
+    # chain confirm14 -> test14 -> rp14 (independent weeks, each look gates the next): product of the look powers
+    # (sim looks: mean unit + rule B, the recommended per-seed rule)
+    for n in ns:
+        out["joint"][f"chain_{n}"] = out["joint"]["sim_seedsDir_1500"] * out["joint"]["sim_seedsDir_3000"] * out["joint"][f"mc_capped_{n}"]
+        out["joint"][f"chain_nocons_{n}"] = (out["joint"]["sim_seedsDir_nocons_1500"] * out["joint"]["sim_seedsDir_nocons_3000"]
+                                             * out["joint"]["no_cons_mc"][str(n)])
+    wk = {md: max((r for r in out["rows"]), key=lambda r: r["n90"][md]) for md in modes}
+    out["weakest"] = {md: {"comparator": r["comparator"], "metric": r["metric"], "n90": r["n90"][md]} for md, r in wk.items()}
+    nc = [r for r in out["rows"] if not r["comparator"].startswith("cons_")]
+    out["weakest_no_cons"] = {md: {"comparator": r["comparator"], "metric": r["metric"], "n90": r["n90"][md]}
+                              for md in modes for r in [max(nc, key=lambda r: r["n90"][md])]}
     return out
 
 
-def _fn(x: float) -> str:
-    return "never" if not np.isfinite(x) else f"{x:,.0f}"
+def _fn(x: float | None) -> str:
+    return "none up to 30,000" if x is None else ("never" if not np.isfinite(x) else f"{x:,.0f}")
 
 
-def power_md(p: dict[str, Any], shr: dict[str, Any], dev_c: dict[str, Any]) -> str:
+def power_md(p: dict[str, Any], model: dict[str, Any]) -> str:
     ns = p["ns"]
+    j = p["joint"]
     L = ["# R14 power analysis (DRAFT; T3; development data only)", "",
          f"Primary tests: linear QoE and rebuffer time against each of K = {p['k']} comparators (2K = {2 * p['k']} one-sided superiority "
-         f"tests), Holm-corrected at alpha {p['alpha']}. Smallest Holm threshold alpha/2K = {p['alpha_holm_min']:.4f}; power below is "
-         "at that level (a lower bound for Holm's step-down on the same test).", "",
-         f"Dev margins: D3 (`pipeline/r14/results_comparator_hardening/full/rows_rp9.tgz`, {dev_c['n_windows']} rp9 windows in "
-         f"{dev_c['n_recordings']} recordings, r11c 5 seeds). Browser effect = D3 effect x RP13 shrinkage (matching comparator; "
-         "ttp_mpc and cons_mpc_h8 use mpc, cons_robustmpc_h8 uses robustmpc, cons_bola_bt12 uses bola). Browser SE at n = D3 clustered "
-         "SE of the single-seed-per-window diff (the browser plays seed i mod 5) x RP13 real/sim SE ratio x sqrt(n_ref / n). "
-         "ICC assumption: the design effect (windows per recording, within-recording correlation) of the reference sample is held "
-         "fixed as n grows, so SE scales as 1/sqrt(n); D3's SE is the recording-clustered bootstrap SE. Point estimates are treated as "
-         "the truth. 'pess.' columns use the LOWER 95% limit of the shrinkage (floored at 0).", "",
-         "## Browser look (rp14): shrunk effect", "",
-         "| comparator | test | D3 diff (browser design) | shrink (CI lo) | browser diff | " + " | ".join(f"power n={n}" for n in ns)
-         + " | n for 90% | n for 90% (pess.) |", "|---|---|---|---|---|" + "---|" * len(ns) + "---|---|"]
+         f"tests), Holm-corrected at familywise alpha {p['alpha']}. Smallest Holm threshold alpha/2K = {p['alpha_holm_min']:.4f}; per-test "
+         "power below is at that level (a lower bound for the same test under Holm's step-down).", "",
+         f"**Dev margins.** D3 (`pipeline/r14/results_comparator_hardening/full/rows_rp9.tgz`): {model['n']} rp9 windows in "
+         f"{model['recordings']} recordings, the r11c 5 seeds against every comparator arm. D3 arm names: "
+         + ", ".join(f"{c} = {a}" for c, a in model["arms"].items()) + ". ttp_mpc is D3's `ttpmpc_a1` (TTP-MPC with rule A1).", "",
+         "**Browser effect** = D3 diff x min(shrinkage, 1) of the matching RP13 comparator (ttp_mpc and cons_mpc_h8 use `mpc`, "
+         "cons_robustmpc_h8 `robustmpc`, cons_bola_bt12 `bola`); a shrinkage above 1 (the browser favouring the ML more than the "
+         "simulator) is NOT credited (`raw` in the sensitivity row uses it). 'pess.' = the LOWER 95% limit of the shrinkage "
+         "(capped at 1, floored at 0). **Browser SE** at n = the recording-clustered SE of the D3 single-seed-per-window difference "
+         "(the browser plays seed i mod 5 on window i) x RP13's real/sim SE ratio x sqrt(2500 / n). **ICC assumption:** the design effect "
+         "(windows per recording and within-recording correlation) of the D3 sample is held fixed as n grows, so every SE scales as "
+         "1/sqrt(n); D3 has 1.26 windows per recording, RP13 1.56. SEs are the plug-in clustered covariance, which matches the "
+         "bootstrap SD. Point estimates are treated as the truth (no uncertainty in the D3 margin is propagated: that is the "
+         "optimism of any plug-in power).", "",
+         "## Browser look (rp14): per-test power", "",
+         "| comparator | test | D3 diff | shrink used | browser diff | " + " | ".join(f"n={n}" for n in ns) + " | n for 90% | n for 90% (pess.) | power n=6000 at alpha 0.05 | n for 90% at alpha 0.05 |",
+         "|---|---|---|---|---|" + "---|" * len(ns) + "---|---|---|---|"]
     for r in p["rows"]:
-        L.append(f"| {r['comparator']} | {r['metric']} | {r['dev_diff']:+.4f} | {r['shrink']:.2f} ({r['shrink_lo']:.2f}) | "
-                 f"{r['browser_delta']:+.4f} | " + " | ".join(f"{r['power'][str(n)]:.3f}" for n in ns)
-                 + f" | {_fn(r['n90'])} | {_fn(r['n90_pess'])} |")
-    L += ["", "Joint power, lower bound 1 - sum(1 - power): " + ", ".join(f"n={n}: {p['joint'][str(n)]:.3f}" for n in ns)
-          + ". Pessimistic shrinkage: " + ", ".join(f"n={n}: {p['joint_pess'][str(n)]:.3f}" for n in ns) + ".",
-          f"Smallest n at which the joint lower bound reaches {TARGET:.0%}: {_fn(p['joint_n_target']['pt'] or float('inf'))} (point shrinkage), "
-          f"{_fn(p['joint_n_target']['pess'] or float('inf'))} (pessimistic shrinkage).",
-          f"Weakest test (largest n for 90%): {p['weakest']['comparator']} {p['weakest']['metric']}, n = {_fn(p['weakest']['n90'])}.", "",
-          "## Simulator looks (confirm14 n=1500, test14 n=3000): unshrunk D3 effect, simulator SE", "",
-          "| comparator | test | 5-seed mean n=1500 | n=3000 | min over seeds, Holm, n=1500 | n=3000 | min over seeds, direction, n=1500 | n=3000 |",
-          "|---|---|---|---|---|---|---|---|"]
+        L.append(f"| {r['comparator']} | {r['metric']} | {r['dev_diff']:+.4f} | {r['shrink_capped']:.2f} | {r['dev_diff'] * r['shrink_capped']:+.4f} | "
+                 + " | ".join(f"{r['power']['capped'][str(n)]:.3f}" for n in ns) + f" | {_fn(r['n90']['capped'])} | {_fn(r['n90']['pess'])} | {r['power05']['6000']:.3f} | {_fn(r['n90_05'])} |")
+    L += ["", "Columns n=... and 'n for 90%' are at the smallest Holm threshold alpha/2K = " + f"{p['alpha_holm_min']:.4f}" + " (worst case, every other test "
+          "unrejected); the last two columns are at alpha 0.05, the level Holm gives the last remaining test once all others have rejected. "
+          "The joint table below is the actual Holm procedure.", "", "## Browser look: joint power (all 20 tests must reject under Holm)", "",
+          "| n | Boole lower bound 1 - sum(1 - power) | Monte Carlo, Holm step-down, D3 covariance | pess. shrinkage (MC) | raw shrinkage (MC) | without cons_* (MC) |",
+          "|---|---|---|---|---|---|"]
+    for n in ns:
+        L.append(f"| {n} | {j[f'boole_capped_{n}']:.3f} | {j[f'mc_capped_{n}']:.3f} | {j[f'mc_pess_{n}']:.3f} | {j[f'mc_raw_{n}']:.3f} | {j['no_cons_mc'][str(n)]:.3f} |")
+    w, wp, wn = p["weakest"]["capped"], p["weakest"]["pess"], p["weakest_no_cons"]["capped"]
+    L += ["", f"Monte Carlo: {p['draws']:,} Gaussian draws from the D3 recording-clustered covariance (correlations between the 20 statistics "
+              "included), the actual Holm step-down; Monte Carlo SE about 0.001. The Boole bound ignores the correlations and is nearly "
+              "useless with 20 tests, the Monte Carlo value is the one to read.",
+          f"Weakest test (largest n for 90%): **{w['comparator']} {w['metric']}, n = {_fn(w['n90'])}** (pess. shrinkage: {wp['comparator']} "
+          f"{wp['metric']}, n = {_fn(wp['n90'])}). Without the three cons_* comparators the weakest is {wn['comparator']} {wn['metric']}, "
+          f"n = {_fn(wn['n90'])}.",
+          f"Smallest n (step 500) at which the Monte Carlo joint power reaches {TARGET:.0%}: {_fn(j['n_target_capped'])} (capped shrinkage), "
+          f"{_fn(j['n_target_pess'])} (pess. shrinkage).", "",
+          "## Simulator looks (confirm14 n = 1500, test14 n = 3000): unshrunk D3 effect, simulator SE, 5-seed-mean unit", "",
+          "| comparator | test | D3 5-seed-mean diff | power n=1500 | n=3000 | worst single seed n=1500 | n=3000 |", "|---|---|---|---|---|---|---|"]
     for r in p["rows"]:
-        L.append(f"| {r['comparator']} | {r['metric']} | {r['sim']['1500']['mean']:.3f} | {r['sim']['3000']['mean']:.3f} | "
-                 f"{min(r['sim']['1500']['seeds']):.3f} | {min(r['sim']['3000']['seeds']):.3f} | "
-                 f"{min(r['sim']['1500']['seed_dir']):.3f} | {min(r['sim']['3000']['seed_dir']):.3f} |")
-    j = p["joint"]
-    L += ["", "Joint lower bounds (1 - sum(1 - power)): 5-seed-mean unit " + f"n=1500 {j['sim_mean_1500']:.3f}, n=3000 {j['sim_mean_3000']:.3f}; "
-          "every seed passes every primary test after Holm (5 x 20 tests) " + f"n=1500 {j['sim_allseeds_holm_1500']:.3f}, n=3000 {j['sim_allseeds_holm_3000']:.3f}; "
-          "every seed has the right sign on every primary test " + f"n=1500 {j['sim_allseeds_dir_1500']:.3f}, n=3000 {j['sim_allseeds_dir_3000']:.3f}."]
+        L.append(f"| {r['comparator']} | {r['metric']} | {r['mean5_diff']:+.4f} | {r['sim']['1500']['mean']:.3f} | {r['sim']['3000']['mean']:.3f} | "
+                 f"{min(r['sim']['1500']['seeds']):.3f} | {min(r['sim']['3000']['seeds']):.3f} |")
+    L += ["", "Joint power of a simulator look (Monte Carlo, Holm within each unit):", "",
+          "| rule | n=1500 | n=3000 |", "|---|---|---|",
+          f"| 5-seed-mean unit passes all 20 after Holm | {j['sim_mean_1500']:.3f} | {j['sim_mean_3000']:.3f} |",
+          f"| ... and every seed passes all 20 after its own Holm (rule A) | {j['sim_seedsHolm_1500']:.3f} | {j['sim_seedsHolm_3000']:.3f} |",
+          f"| ... and every seed has a positive estimate on all 20 tests (rule B) | {j['sim_seedsDir_1500']:.3f} | {j['sim_seedsDir_3000']:.3f} |",
+          f"| (the five seed units alone under rule A) | {j['sim_seedsHolm_only_1500']:.3f} | {j['sim_seedsHolm_only_3000']:.3f} |",
+          f"| mean unit + rule B, without the three cons_* comparators | {j['sim_seedsDir_nocons_1500']:.3f} | {j['sim_seedsDir_nocons_3000']:.3f} |", "",
+          f"Smallest simulator-look n (step 500) with joint power >= {TARGET:.0%} for the 5-seed-mean unit: {_fn(j['sim_n_target'])} "
+          f"(all 20 tests), {_fn(j['sim_n_target_nocons'])} (without cons_*).", "",
+          "## Three looks in sequence (confirm14 -> test14 -> rp14; independent weeks; each look gates the next)", "",
+          "P(all three looks pass) = product of the look powers (mean unit + rule B at 1500 and 3000, browser Monte Carlo, capped shrinkage):", "",
+          "| rp14 n | all 20 tests | without cons_* |", "|---|---|---|"]
+    for n in ns:
+        L.append(f"| {n} | {j[f'chain_{n}']:.3f} | {j[f'chain_nocons_{n}']:.3f} |")
+    L.append("")
     return "\n".join(L) + "\n"
 
 
 def main() -> int:
     a = sys.argv[1:]
     boot = int(a[a.index("--boot") + 1]) if "--boot" in a else BOOT
+    draws = int(a[a.index("--draws") + 1]) if "--draws" in a else 200000
     out = Path(a[a.index("--out") + 1]) if "--out" in a else OUT
     out.mkdir(parents=True, exist_ok=True)
     shr = shrinkage(load_rp13(), boot)
     (out / "shrinkage_rp13.json").write_text(json.dumps(shr, indent=1))
     (out / "shrinkage_rp13.md").write_text(shrinkage_md(shr))
     comps = claim14.comparators()
-    dev_c = dev_cells(load_dev(), comps, boot)
-    p = power_tables(dev_c, shr, comps)
-    (out / "power_r14.json").write_text(json.dumps({"dev": dev_c, "power": p}, indent=1))
-    (out / "power_r14.md").write_text(power_md(p, shr, dev_c))
-    print(f"wrote {out}/shrinkage_rp13.md and power_r14.md (boot {boot})")
+    model = dev_model(load_dev(), comps)
+    p = power_tables(model, shr, comps, draws=draws)
+    (out / "power_r14.json").write_text(json.dumps(p, indent=1, default=float))
+    (out / "power_r14.md").write_text(power_md(p, model))
+    print(f"wrote {out}/shrinkage_rp13.md and power_r14.md (boot {boot}, draws {draws})")
     return 0
 
 
