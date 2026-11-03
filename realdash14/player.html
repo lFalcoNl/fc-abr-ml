@@ -1,0 +1,66 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>FC-ABR dash.js player</title></head>
+<body>
+<video id="v" muted playsinline style="width:160px"></video>
+<script src="/dash.js"></script>
+<script src="/arms.js"></script>
+<script>
+// Unmodified dash.js 5.2.1 (third_party/dashjs, sha256 in manifest) plays the harness media. Only the bitrate logic differs per
+// arm: dash.js's own ThroughputRule / BOLA (settings only), or a custom ABR rule (arms.js) through the official
+// custom-rule API (addABRCustomRule). Everything measured is taken from public dash.js / HTMLMediaElement events.
+const q = new URLSearchParams(location.search);
+const SID = q.get("sid"), ARM = q.get("arm"), N = +q.get("n"), START_AT = +q.get("start_at");
+const v = document.getElementById("v");
+const t = () => performance.now();
+const events = [];                                   // the event log of pipeline/r14/metrics/EVENT_LOG_FORMAT.md
+const extra = {requests: [], abandons: [], decisions: [], ml_checks: []};
+const ev = (type, o) => events.push(Object.assign({t: t(), type}, o || {}));
+const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then(r => r.json());
+
+async function main() {
+  const cfg = await (await fetch("/config")).json();
+  const player = dashjs.MediaPlayer().create();
+  window.player = player;
+  const settings = FCABR.settings(ARM, cfg);                       // arms.js: the identical player settings + arm switches
+  player.updateSettings(settings);
+  FCABR.installRules(player, ARM, cfg, {sid: SID, n: N, post, extra, video: v});
+  const E = dashjs.MediaPlayer.events;
+  let firstFrame = false, ended = false, done = 0;
+  const finish = async () => {
+    if (ended) return; ended = true;
+    ev("session_end", {media_time_s: v.currentTime});
+    await post("/done", {sid: SID, events, extra, played_s: v.currentTime,
+      dropped: v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().droppedVideoFrames : -1});
+    document.title = "done";
+  };
+  v.addEventListener("playing", () => { if (firstFrame) ev("playing"); });
+  v.addEventListener("waiting", () => { if (firstFrame) ev("waiting"); });
+  const ffc = () => { if (!firstFrame) { firstFrame = true; ev("first_frame"); ev("playing"); } };
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(ffc);
+  else v.addEventListener("loadeddata", ffc, {once: true});
+  player.on(E.QUALITY_CHANGE_RENDERED, e => {
+    if (e.mediaType !== "video" || !e.oldRepresentation || !e.newRepresentation) return;
+    ev("quality_change", {from_rung: e.oldRepresentation.absoluteIndex, to_rung: e.newRepresentation.absoluteIndex});
+  });
+  player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
+    const r = e.request;
+    if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
+    const o = {index: r.index, rung: r.representation.absoluteIndex, bytes: r.bytesLoaded, media_duration_s: r.duration,
+               t_request_ms: (r.requestStartDate ? r.requestStartDate.getTime() - performance.timeOrigin : null)};
+    ev("segment_loaded", o);
+    extra.requests.push({index: r.index, rung: o.rung, bytes: o.bytes, start: +r.requestStartDate, first_byte: +r.firstByteDate,
+                         end: +r.requestEndDate, t_end: t(), buffer_s: player.getBufferLength("video")});
+    if (++done >= N) setTimeout(finish, 250);
+  });
+  player.on(E.FRAGMENT_LOADING_ABANDONED, e => extra.abandons.push({t: t(), index: e.request && e.request.index,
+      rung: e.request && e.request.representation && e.request.representation.absoluteIndex, buffer_s: player.getBufferLength("video")}));
+  player.on(E.ERROR, e => { extra.errors = (extra.errors || []).concat([String(JSON.stringify(e.error || e))]); });
+  const wait = START_AT - Date.now();                              // trace second 0: the manifest request
+  if (wait < 0) throw new Error(`late start: ${(-wait / 1000).toFixed(2)} s after the trace began`);
+  await new Promise(r => setTimeout(r, wait));
+  player.initialize(v, location.origin + "/manifest.mpd", false);
+  ev("play_request");
+  player.play();
+}
+main().catch(e => post("/done", {sid: SID, error: String(e && e.stack || e)}).finally(() => { document.title = "done"; }));
+</script></body></html>
