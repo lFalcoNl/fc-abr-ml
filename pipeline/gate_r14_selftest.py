@@ -352,16 +352,16 @@ def run(g: ModuleType) -> int:
         (g.OPS_ROOT / "coordinator").mkdir(parents=True, exist_ok=True)
         import datetime as _dt
         t0 = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=g.LOST_DEADLINE_H - 1)
-        (g.OPS_ROOT / "coordinator" / "coordinator.log").write_text(f"launch {t0.isoformat()}\n")
+        (g.OPS_ROOT / "coordinator.log").write_text(f"launch {t0.isoformat()}\n")
         check("before the deadline: none lost", g.lost_machines(have), [])
         t0 = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=g.LOST_DEADLINE_H + 1)
-        (g.OPS_ROOT / "coordinator" / "coordinator.log").write_text(f"launch {t0.isoformat()}\n")
+        (g.OPS_ROOT / "coordinator.log").write_text(f"launch {t0.isoformat()}\n")
         check("after the deadline: the machine without any row is lost, whole", g.lost_machines(have), [2])
         buf = io.StringIO()
         with redirect_stdout(buf):
             msg = raises(g.cmd_final)
         check("lost machine on a toy sample (< MIN_ANALYSED): nothing scored, exit 3", (msg, (g.OUT / "final.json").exists()), ("3", False))
-        (g.OPS_ROOT / "coordinator" / "coordinator.log").unlink()
+        (g.OPS_ROOT / "coordinator.log").unlink()
         # the /proc scan itself: a fake proc tree, then a real child process
         fake = Path(td) / "proc"
         for pid, argv in ((4001, ["python3", "/x/pipeline/gate_r14.py", "shard", "--machine", "0"]),

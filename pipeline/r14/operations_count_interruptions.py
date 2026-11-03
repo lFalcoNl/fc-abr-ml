@@ -19,7 +19,7 @@ def classify(line):
     return "other note"
 for label, pat in (("RP10", f"{R}/p11_runs/rp10_ops/m*/interruptions.log"), ("RP13", f"{R}/p13_runs/rp13_ops/m*/interruptions.log"),
                    ("RP13-coord", f"{R}/p13_runs/rp13_ops/coordinator.log"),
-                   ("RP14", f"{R}/p14_runs/rp14_ops/m*/interruptions.log"), ("RP14-coord", f"{R}/p14_runs/rp14_ops/coordinator/*.log")):
+                   ("RP14", f"{R}/p14_runs/rp14_ops/m*/interruptions.log"), ("RP14-coord", f"{R}/p14_runs/rp14_ops/coordinator.log")):
     tot=collections.Counter(); per={}
     for f in sorted(glob.glob(pat), key=lambda s:(len(s),s)):
         m=re.search(r"/(m\d+)/", f); k=m.group(1) if m else "coord"
