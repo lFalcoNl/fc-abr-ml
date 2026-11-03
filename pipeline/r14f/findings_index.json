@@ -1278,15 +1278,18 @@
   "title": "Worker-side operational scripts are in no lock",
   "finder_status": "still_true",
   "finder_severity": "low",
-  "lenses": 1,
+  "lenses": 2,
   "holds": [
+   true,
    true
   ],
   "label_ok": [
+   true,
    true
   ],
   "verifier_severities": [
-   "low"
+   "low",
+   "medium"
   ],
   "final": "kept",
   "final_severity": "low",
@@ -1299,19 +1302,22 @@
   "title": "Third-party runtime is unpinned and unhashed (P.1203 library, torch, numpy, Chrome)",
   "finder_status": "needs_registration",
   "finder_severity": "medium",
-  "lenses": 1,
+  "lenses": 2,
   "holds": [
+   false,
    false
   ],
   "label_ok": [
-   true
+   true,
+   false
   ],
   "verifier_severities": [
-   "medium"
+   "medium",
+   "low"
   ],
   "final": "dropped",
-  "final_severity": "medium",
-  "label": "needs_registration"
+  "final_severity": "low",
+  "label": "label disputed"
  },
  {
   "area": "leakage",
@@ -1320,14 +1326,17 @@
   "title": "R14 locks R13.lock and the R13 chain while RP13's final is still pending",
   "finder_status": "needs_registration",
   "finder_severity": "medium",
-  "lenses": 1,
+  "lenses": 2,
   "holds": [
+   false,
    false
   ],
   "label_ok": [
+   false,
    false
   ],
   "verifier_severities": [
+   "low",
    "low"
   ],
   "final": "dropped",
@@ -1341,14 +1350,17 @@
   "title": "Shallow clone: history claims before 2026-10-30 cannot be re-derived here",
   "finder_status": "still_true",
   "finder_severity": "low",
-  "lenses": 1,
+  "lenses": 2,
   "holds": [
+   true,
    true
   ],
   "label_ok": [
+   true,
    true
   ],
   "verifier_severities": [
+   "low",
    "low"
   ],
   "final": "kept",
@@ -1674,11 +1686,20 @@
   "title": "P.1203 vs BBA near coin flip in the browser (ML false abandonments, rung-0 refetch)",
   "finder_status": "still_true",
   "finder_severity": "high",
-  "lenses": 0,
-  "holds": [],
-  "label_ok": [],
-  "verifier_severities": [],
-  "final": "unverified",
+  "lenses": 2,
+  "holds": [
+   true,
+   true
+  ],
+  "label_ok": [
+   true,
+   true
+  ],
+  "verifier_severities": [
+   "high",
+   "high"
+  ],
+  "final": "kept",
   "final_severity": "high",
   "label": "still_true"
  },
@@ -1689,11 +1710,20 @@
   "title": "Development browser evidence behind the freeze not in the repo",
   "finder_status": "still_true",
   "finder_severity": "medium",
-  "lenses": 0,
-  "holds": [],
-  "label_ok": [],
-  "verifier_severities": [],
-  "final": "unverified",
+  "lenses": 2,
+  "holds": [
+   true,
+   true
+  ],
+  "label_ok": [
+   true,
+   true
+  ],
+  "verifier_severities": [
+   "medium",
+   "medium"
+  ],
+  "final": "kept",
   "final_severity": "medium",
   "label": "still_true"
  },
@@ -1704,13 +1734,22 @@
   "title": "RobustMPC stall-count 'one in five' risk",
   "finder_status": "refuted",
   "finder_severity": "low",
-  "lenses": 0,
-  "holds": [],
-  "label_ok": [],
-  "verifier_severities": [],
-  "final": "unverified",
+  "lenses": 2,
+  "holds": [
+   false,
+   false
+  ],
+  "label_ok": [
+   false,
+   false
+  ],
+  "verifier_severities": [
+   "high",
+   "high"
+  ],
+  "final": "dropped",
   "final_severity": "low",
-  "label": "refuted"
+  "label": "label disputed"
  },
  {
   "area": "rp13risk",
@@ -1719,11 +1758,20 @@
   "title": "Mean-SSIM NI vs BBA headroom 0.05-0.09 dB",
   "finder_status": "needs_registration",
   "finder_severity": "low",
-  "lenses": 0,
-  "holds": [],
-  "label_ok": [],
-  "verifier_severities": [],
-  "final": "unverified",
+  "lenses": 2,
+  "holds": [
+   true,
+   true
+  ],
+  "label_ok": [
+   true,
+   true
+  ],
+  "verifier_severities": [
+   "low",
+   "low"
+  ],
+  "final": "kept",
   "final_severity": "low",
   "label": "needs_registration"
  },
@@ -1734,11 +1782,20 @@
   "title": "Comparators' browser-vs-simulator gap largest and unexplained",
   "finder_status": "still_true",
   "finder_severity": "low",
-  "lenses": 0,
-  "holds": [],
-  "label_ok": [],
-  "verifier_severities": [],
-  "final": "unverified",
+  "lenses": 2,
+  "holds": [
+   true,
+   true
+  ],
+  "label_ok": [
+   true,
+   true
+  ],
+  "verifier_severities": [
+   "low",
+   "low"
+  ],
+  "final": "kept",
   "final_severity": "low",
   "label": "still_true"
  },
