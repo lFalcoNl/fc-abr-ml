@@ -88,3 +88,15 @@
 - Secondary, reported for every arm with CIs but not tested for the claim: P.1203 MOS, stall count, stall time, startup time, delivered bitrate, quality switches, Yin QoE with VMAF, p90/p99 stall time, slowest startup, per-regime results.
 - The "no mistakes" rules stay as ML acceptance gates on dev data (no regime where a comparator is significantly better on a primary metric; tails no worse).
 - W4 sizes N for >= 90% power on all 12 primary tests (cap 6000 windows).
+
+## 2026-11-03 22:35Z: ML development loop = win first, then freeze (owner; replaces the 21:40Z "no regime worse" acceptance wording)
+- Owner: "ML should win significantly; until then improve ML to not make mistakes and win every metric".
+- Gate to freeze (dev data only, burned weeks): the ML significantly beats every one of the 4 comparators on all 3 primary metrics (12 Holm-corrected paired tests, same analysis as the final test), with margins large enough for >= 90% power at the planned N; and it also wins (point estimate better, no comparator significantly better) on every secondary metric, every network regime and the tails (p90/p99 stall, worst startup).
+- Loop until the gate is met: run all 5 arms on dev windows -> list every window, regime and metric where any comparator beats the ML ("mistakes") -> fix the ML's cause (training, planner, trigger, safety fallback) -> re-run. Each fix is a new candidate; its dev result is logged in LEDGER.
+- Overfitting guard: fixes are made on a dev-train week set and the gate is judged on a separate dev-holdout set (burned weeks only, never the test week); a fix that wins on train but not on holdout does not count.
+- No freeze, draw or final test until the gate passes on holdout. The final registered test still decides and is reported whatever it shows.
+
+## 2026-11-03 22:45Z: buffer limit = dash.js defaults, same for all 5 arms
+- One buffer policy for every arm, set by the player, not by the rule: dash.js v4.7.4 defaults, unchanged: stableBufferTime 12 s (normal target), bufferTimeAtTopQuality 30 s (when on the top rung); bufferTimeAtTopQualityLongForm (60 s) does not apply to a 150-s clip. Reason: real-world default of the unmodified player, and the setting dash.js ThroughputRule and BOLA are tuned for.
+- Disclosed: Puffer's RobustMPC and Fugu were designed for Puffer's 15-s cap (WebSocketClient::MAX_BUFFER_S); their released code runs as-is and receives the real buffer level. W1 checks how their code handles buffer > 15 s (clamp or not) and reports it; no edits.
+- The ML was trained with a 15-s cap (abr_v2 config buffer_cap_s 15.0). W3 retrains/retunes it for the dash.js buffer behaviour before the dev gate.
