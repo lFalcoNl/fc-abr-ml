@@ -1,5 +1,5 @@
 {
- "updated_utc": "2026-11-03T20:10Z",
+ "updated_utc": "2026-11-03T20:36Z",
  "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
  "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
  "phase": "3-R14 development (owner: win significantly; RP13 data burned for dev)",
@@ -14,15 +14,13 @@
   "M2: RP13 final analysis FAIL 58/60 on 4900 windows (9a8f3bc), LEDGER result line",
   "M3/D2 ssim_bounded: no feasible arm (81d0d44); M3/D3 comparator hardening done (b6ab733)"
  ],
- "still_running_cpu_only": [
-  "planner_ablation.py score (R14F-dev-1) -> pipeline/r14/planner_score_rp9.txt",
-  "run_variants.sh (R14F-dev-2, queued behind the score)",
-  "fixB/sweep.py (TESTS.md rerun, scratchpad only)",
-  "keep-alive wait"
+ "open_failures": [
+  "publication workflow wf_8d41e1e2-890: related-work verification, paper sections and critic failed on the usage limit; to rerun after the audit",
+  "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)"
  ],
  "live_sessions": {
-  "r14_fable": "session_01DiwyE24NoSTbHSzsEbVvJB (claude-fable-5-1, branch claude/r14-fable)",
-  "rp13_workers": "all archived 14:15Z (Amendment RP13-2)"
+  "r14_fable": "session_01DiwyE24NoSTbHSzsEbVvJB (T2, T3)",
+  "r14_t1": "session_01DiwyE4e6dnFJUcwPwZBN52 (T1 trigger, branch claude/r14-t1)"
  },
  "detached_jobs": [
   "d4 slice 0 (dev_slice.sh d4 0 9 4; log pipeline/r14/dev_queue/d4_slice0.log in the r14 worktree)",
