@@ -27,3 +27,6 @@
 
 ## 2026-11-03 13:48Z: Fable re-audit of R14 (owner)
 - The owner asked for an independent Fable audit-fix-test pass on R14. The prompt is `pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md` (cf7b02e). On the start time the owner chose "after RP13 finishes", so that its token use cannot hit the 5-hour limit while the last 13 RP13 workers run. RP13 is not changed: it is the registered look of r11c and is 4900/6000 done.
+
+## 2026-11-03 14:05Z: R14 browser layout (owner)
+- The owner set the next browser run to 50 sessions at most: the coordinator plays one machine itself and 49 worker sessions play the rest, so nothing waits in the platform's 50-session queue. Added to `FABLE_R14_AUDIT_FIX_PROMPT.md` with these details: M=50, 120 windows per machine in 2 segments of 60 (`PUSH_EVERY` 3000), owner rule `(i//5)%50`, and no CPU-heavy coordinator jobs while it plays. All other sessions are archived before launch, and pending or blocked workers are recreated within 15 minutes. It becomes part of PREREG_R14 before the draw. RP13 is unchanged.
