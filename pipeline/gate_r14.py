@@ -37,6 +37,10 @@ are settled in PREREG_R14.md. ``dry`` and ``protocol`` work in DRAFT.
                                                                                      # predates the SSIM columns: --allow-new-metrics)
     cd abr_v2 && python ../pipeline/gate_r14.py sim confirm14|test14                 # one simulator look each
     python pipeline/gate_r14.py log-rp                                               # log the browser test
+    cd abr_v2 && python ../pipeline/gate_r14.py build-cache                          # coordinator, once, after the draw and log-rp,
+                                                                                     # before the LAUNCH line: builds the drawn week
+                                                                                     # (~1 h), commits pipeline/p14/week_cache/ with its
+                                                                                     # sha256; players only verify it (T4)
     cd abr_v2 && python ../pipeline/gate_r14.py shard --machine K [--lanes 8]        # worker K of MACHINES plays
     cd abr_v2 && python ../pipeline/gate_r14.py final [--require-local-shard]        # coordinator: the one analysis
                                                                                      # (refuses while this host's own shard runs;
@@ -108,6 +112,10 @@ FILL = 0.5
 LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.py", "lock_rp10.py", "lock_s11.py",
          "lock_r13.py", "lock_r14.py")
 OUT = PIPE / "p14_runs" / "sealed_rp14"
+WEEK_CACHE = PIPE / "p14" / "week_cache"             # T4: the drawn week's window cache, built ONCE by `build-cache` and committed
+CACHE_FILES = ("windows6_rp14.npz", "windows6_rp14.json")
+CACHE_REC = WEEK_CACHE / "windows6_rp14.sha256"      # `sha256sum` format, one line per CACHE_FILES entry (keeper_r14.sh install-cache reads it)
+CACHE_META = WEEK_CACHE / "windows6_rp14.meta.json"  # draw hash, week, windows kept / seen, build seconds, sizes
 SHARD_DIR = OUT / "shards"
 OPS_ROOT = PIPE / "p14_runs" / "rp14_ops"
 HARNESS = REPO / "realplayer14"
@@ -349,9 +357,94 @@ def _week_windows(kind: str, n: int) -> list[Any]:
     from puffer4 import CACHE
     puffer6.FIRST_DAY[kind], puffer6.KEEP6[kind] = week(kind), n
     puffer6.SEALED_OK = True
-    if not (CACHE / f"windows6_{kind}.npz").exists():
+    if kind == RP_KIND:                                           # T4: a player never builds the browser week, it verifies the committed cache
+        verify_week_cache(CACHE)
+    elif not (CACHE / f"windows6_{kind}.npz").exists():
         puffer6.build(kind)
     return puffer6.load(kind, list(range(n)))
+
+
+def _sha_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with p.open("rb") as fh:
+        for blk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def cache_record() -> dict[str, str]:
+    """{file name: sha256} from the committed record (``sha256sum`` format); refuses if it is missing or incomplete."""
+    if not CACHE_REC.is_file():
+        raise SystemExit(f"{CACHE_REC.name} (pipeline/p14/week_cache) is missing: the coordinator has not built and committed the week cache "
+                         "(`gate_r14.py build-cache`); a player never builds the week: refusing")
+    rec = {}
+    for x in CACHE_REC.read_text().splitlines():
+        parts = x.split()
+        if len(parts) == 2:
+            rec[parts[1].lstrip("*")] = parts[0]
+    if sorted(rec) != sorted(CACHE_FILES):
+        raise SystemExit(f"{CACHE_REC.name} names {sorted(rec)}, expected {sorted(CACHE_FILES)}: refusing")
+    return rec
+
+
+def verify_week_cache(live: Path, expect: str = "") -> dict[str, str]:
+    """The installed week cache in ``live`` (datasets/puffer) must be byte-identical to the committed one: sha256 of both
+    files equal the record, the record's meta was made for THIS draw, and (if given) the npz hash equals ``expect`` (the hash
+    the coordinator sent in the LAUNCH message). Never builds anything."""
+    rec = cache_record()
+    if expect and rec["windows6_rp14.npz"] != expect:
+        raise SystemExit(f"committed week cache sha256 {rec['windows6_rp14.npz']} differs from the LAUNCH message's {expect}: refusing")
+    meta = json.loads(CACHE_META.read_text()) if CACHE_META.is_file() else {}
+    if meta.get("draw_sha256") != _sha(DRAW):
+        raise SystemExit("the week cache was not built for this draw file (meta draw_sha256 differs): refusing")
+    for name in CACHE_FILES:
+        f = live / name
+        if not f.is_file():
+            raise SystemExit(f"{f} is not installed: run `sh pipeline/keeper_r14.sh install-cache` (a player never builds the week)")
+        if _sha_file(f) != rec[name]:
+            raise SystemExit(f"{f} differs from the committed cache (sha256 record {rec[name]}): refusing")
+    return rec
+
+
+def cmd_build_cache(commit: bool = True) -> None:
+    """Coordinator, once, after draw_r14.py and the logged rp14 look, before the LAUNCH line: build the drawn week with
+    puffer6.build (the ~1 h step every worker used to do), keep the first RP_WINDOWS windows, copy the two files to
+    ``WEEK_CACHE``, record their sha256 (CACHE_REC) and the draw hash (CACHE_META), and commit them with ``git add -f`` (the
+    repository ignores *.npz). Prints the line for the LAUNCH message. Refuses if a record exists or a table is already live."""
+    h = _checks(RP_KIND)
+    if CACHE_REC.exists():
+        raise SystemExit(f"{CACHE_REC.name} exists: the week cache is built once (remove it only by a committed amendment)")
+    import numpy as np
+    import puffer6
+    from puffer4 import CACHE
+    live = [CACHE / n for n in CACHE_FILES]
+    if any(f.exists() for f in live):
+        raise SystemExit(f"{[str(f) for f in live if f.exists()]} already exists: a table that was not built by this command "
+                         "cannot be committed; move it away first")
+    puffer6.FIRST_DAY[RP_KIND], puffer6.KEEP6[RP_KIND] = week(RP_KIND), RP_WINDOWS
+    puffer6.SEALED_OK = True
+    t0 = time.time()
+    puffer6.build(RP_KIND)
+    secs = round(time.time() - t0)
+    z = np.load(CACHE / CACHE_FILES[0])
+    names = [str(x) for x in z["names"]]
+    if len(names) != RP_WINDOWS or len(set(names)) != RP_WINDOWS:
+        raise SystemExit(f"the built week holds {len(names)} windows ({len(set(names))} distinct), expected {RP_WINDOWS}: refusing to commit")
+    WEEK_CACHE.mkdir(parents=True, exist_ok=True)
+    for n in CACHE_FILES:
+        shutil.copyfile(CACHE / n, WEEK_CACHE / n)
+    rec = {n: _sha_file(WEEK_CACHE / n) for n in CACHE_FILES}
+    CACHE_REC.write_text("".join(f"{rec[n]}  {n}\n" for n in CACHE_FILES))
+    CACHE_META.write_text(json.dumps({"kind": RP_KIND, "week": week(RP_KIND).isoformat(), "draw_sha256": _sha(DRAW),
+                                      "candidate_file_sha256": h, "windows": len(names), "seen": int(z["total_windows"]),
+                                      "build_seconds": secs, "bytes": {n: (WEEK_CACHE / n).stat().st_size for n in CACHE_FILES},
+                                      "sha256": rec, "utc": _now()}, indent=1) + "\n")
+    print(f"built {len(names)} windows ({int(z['total_windows'])} seen) in {secs} s; "
+          f"{sum((WEEK_CACHE / n).stat().st_size for n in CACHE_FILES)} bytes", flush=True)
+    if commit:
+        _commit(f"RP14 week cache ({len(names)} windows, sha256 {rec[CACHE_FILES[0]]}; built by the coordinator, not inspected)",
+                [WEEK_CACHE / n for n in (*CACHE_FILES, CACHE_REC.name, CACHE_META.name)])
+    print(f"WEEKCACHE {rec[CACHE_FILES[0]]}   (put this sha256 into the LAUNCH message and the LAUNCH file line)", flush=True)
 
 
 def ml_specs() -> dict[str, Any]:
@@ -931,6 +1024,8 @@ def main() -> None:
         if bad := protocol_problems():
             raise SystemExit("protocol constants are inconsistent: " + "; ".join(bad))
         _log(RP_KIND, _consts(RP_KIND))
+    elif cmd == "build-cache":
+        cmd_build_cache()
     elif cmd == "dry":
         rest = [a for a in sys.argv[2:] if a not in ("--allow-partial", "--allow-new-metrics")]
         cmp_ = ""
