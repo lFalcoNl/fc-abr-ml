@@ -27,8 +27,14 @@ are settled in PREREG_R14.md. ``dry`` and ``protocol`` work in DRAFT.
 
     python pipeline/gate_r14.py log-sim confirm14|test14                             # log a simulator look
     cd abr_v2 && python ../pipeline/gate_r14.py dry [N]                              # code path on RP9's week, N (40) windows
-    cd abr_v2 && python ../pipeline/gate_r14.py dry [N] --compare DEV [--allow-partial]   # + zero-difference check vs
-                                                                                     # development rows (dry_compare_r14.py)
+    cd abr_v2 && python ../pipeline/gate_r14.py dry [N] --compare DEV [--allow-partial] [--allow-new-metrics]
+                                                                                     # + zero-difference check vs development
+                                                                                     # rows (dry_compare_r14.py): every (window,
+                                                                                     # label, metric) present on BOTH sides; e.g.
+                                                                                     # DEV = p11_runs/t15_rp9/rp9.jsonl compares the
+                                                                                     # 5 ML seeds on the first N rp9 windows (it has
+                                                                                     # no comparator rows: --allow-partial; it
+                                                                                     # predates the SSIM columns: --allow-new-metrics)
     cd abr_v2 && python ../pipeline/gate_r14.py sim confirm14|test14                 # one simulator look each
     python pipeline/gate_r14.py log-rp                                               # log the browser test
     cd abr_v2 && python ../pipeline/gate_r14.py shard --machine K [--lanes 8]        # worker K of MACHINES plays
@@ -310,10 +316,13 @@ def ml_specs() -> dict[str, Any]:
 
 
 def pool_specs() -> dict[str, Any]:
-    """The comparators' specs. TODO(D2, D3): TTP-MPC and the stall-conservative settings join here (specs13.pool takes
-    per-comparator overrides); until then the pool is R13's."""
-    import specs13
-    return specs13.pool()
+    """The comparators' specs: the claim's ten (``from_findings14.comparator_specs14``: R13's six, TTP-MPC and the three
+    stall-conservative fixed specs). Their labels must equal ``claim14.comparators()``."""
+    import claim14
+    out = ff.comparator_specs14()
+    if sorted(out) != sorted(claim14.comparators()):
+        raise SystemExit(f"the pool {sorted(out)} differs from the claim's comparators {sorted(claim14.comparators())}")
+    return out
 
 
 @contextmanager
@@ -417,7 +426,7 @@ def sim_score(wins: list[Any], out: Path) -> tuple[dict[str, Any], dict[str, Any
             claim14.sim_target(rows, sorted(ml), comps, claim14.SEED_REPORT))
 
 
-def cmd_dry(n: int = 40, compare: str = "", allow_partial: bool = False) -> None:
+def cmd_dry(n: int = 40, compare: str = "", allow_partial: bool = False, allow_new_metrics: bool = False) -> None:
     """The simulator look's code path on RP9's week (development data since R11-start), ``n`` windows (default 40);
     not recorded. Rows go to $GATE_DRY_OUT (default p14_runs/s14_dry). With ``compare`` (a development rows file or
     directory) the rows are then compared value by value (``dry_compare_r14``); any difference exits non-zero. The rows
@@ -430,7 +439,7 @@ def cmd_dry(n: int = 40, compare: str = "", allow_partial: bool = False) -> None
                       "second_seed_passed": t2["passed"]}))
     if compare:
         import dry_compare_r14
-        rc = dry_compare_r14.run(out / "rows.jsonl", Path(compare), allow_partial=allow_partial,
+        rc = dry_compare_r14.run(out / "rows.jsonl", Path(compare), allow_partial=allow_partial, allow_new_metrics=allow_new_metrics,
                                  out=str(out / "dry_compare.json"))
         if rc:
             raise SystemExit(rc)
@@ -733,7 +742,7 @@ def main() -> None:
             raise SystemExit("protocol constants are inconsistent: " + "; ".join(bad))
         _log(RP_KIND, _consts(RP_KIND))
     elif cmd == "dry":
-        rest = [a for a in sys.argv[2:] if a != "--allow-partial"]
+        rest = [a for a in sys.argv[2:] if a not in ("--allow-partial", "--allow-new-metrics")]
         cmp_ = ""
         if "--compare" in rest:
             k = rest.index("--compare")
@@ -741,7 +750,7 @@ def main() -> None:
                 raise SystemExit("--compare needs a path")
             cmp_ = rest[k + 1]
             del rest[k:k + 2]
-        cmd_dry(int(rest[0]) if rest else 40, cmp_, "--allow-partial" in sys.argv)
+        cmd_dry(int(rest[0]) if rest else 40, cmp_, "--allow-partial" in sys.argv, "--allow-new-metrics" in sys.argv)
     elif cmd == "protocol":
         cmd_protocol()
     elif cmd == "sim" and len(sys.argv) == 3:

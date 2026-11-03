@@ -43,6 +43,8 @@ def load(path: Path, cand: str = "") -> Rows:
                 out[(e["i"], f.stem)] = {"name": e["name"], "m": e["m"]}
         return out
     for e in _lines(path):
+        if "row" in e and "m" not in e:                       # development format {"i", "row": {"name", "m"}} (t15_rp9/rp9.jsonl)
+            e = {"i": e["i"], **e["row"]}
         for lab, m in e["m"].items():
             out[(e["i"], lab)] = {"name": e["name"], "m": m}
     return out
@@ -76,6 +78,7 @@ def compare(dry: Rows, dev: Rows, tol: float = 0.0, show: int = 20) -> dict[str,
     name_bad: list[dict[str, Any]] = []
     only_dry: list[str] = []          # (i, label) rows of DRY without a development row
     only_dev_metric: list[str] = []   # metrics present on one side only within a matched row
+    new_in_dry: list[str] = []        # the subset present in the DRY row only (metrics added after the development rows)
     n_diff = 0
     for (i, lab), d in sorted(dry.items()):
         dl = lm.get(lab)
@@ -88,6 +91,8 @@ def compare(dry: Rows, dev: Rows, tol: float = 0.0, show: int = 20) -> dict[str,
         for k in sorted(set(d["m"]) | set(v["m"])):
             if k not in d["m"] or k not in v["m"]:
                 only_dev_metric.append(f"{i}:{lab}:{k}")
+                if k in d["m"]:
+                    new_in_dry.append(f"{i}:{lab}:{k}")
                 continue
             compared += 1
             if not same(d["m"][k], v["m"][k], tol):
@@ -101,11 +106,14 @@ def compare(dry: Rows, dev: Rows, tol: float = 0.0, show: int = 20) -> dict[str,
             "windows": sorted({i for (i, lab) in dry if lab in lm and (i, lm[lab]) in dev}),
             "values_compared": compared, "differences": n_diff, "first_differences": diffs,
             "name_mismatches": name_bad, "dry_rows_without_dev": only_dry,
-            "dev_rows_not_in_dry": only_dev, "metrics_on_one_side": only_dev_metric, "tol": tol}
+            "dev_rows_not_in_dry": only_dev, "metrics_on_one_side": only_dev_metric,
+            "metrics_new_in_dry": new_in_dry, "tol": tol}
 
 
-def verdict(r: dict[str, Any], allow_partial: bool = False) -> list[str]:
-    """Reasons the comparison fails (empty list = pass)."""
+def verdict(r: dict[str, Any], allow_partial: bool = False, allow_new_metrics: bool = False) -> list[str]:
+    """Reasons the comparison fails (empty list = pass). ``allow_new_metrics``: metrics that only the DRY row has (added
+    after the development rows were made, e.g. the SSIM columns of rp9.jsonl) are listed, not failures; a metric that only
+    the development row has still fails."""
     bad = []
     if r["values_compared"] == 0:
         bad.append("no value was compared")
@@ -113,8 +121,9 @@ def verdict(r: dict[str, Any], allow_partial: bool = False) -> list[str]:
         bad.append(f"{r['differences']} differences")
     if r["name_mismatches"]:
         bad.append(f"{len(r['name_mismatches'])} window-name mismatches")
-    if r["metrics_on_one_side"]:
-        bad.append(f"{len(r['metrics_on_one_side'])} metrics on one side only")
+    one_side = len(r["metrics_on_one_side"]) - (len(r.get("metrics_new_in_dry", [])) if allow_new_metrics else 0)
+    if one_side:
+        bad.append(f"{one_side} metrics on one side only")
     if not allow_partial and r["dry_rows_without_dev"]:
         bad.append(f"{len(r['dry_rows_without_dev'])} dry rows have no development row")
     return bad
@@ -139,13 +148,13 @@ def report(r: dict[str, Any], bad: list[str]) -> str:
 
 
 def run(dry_path: Path, dev_path: Path, tol: float = 0.0, allow_partial: bool = False, out: str = "",
-        show: int = 20) -> int:
+        show: int = 20, allow_new_metrics: bool = False) -> int:
     for p in (dry_path, dev_path):
         if not p.exists():
             print(f"dry_compare: {p} does not exist", file=sys.stderr)
             return 2
     r = compare(load(dry_path), load(dev_path), tol, show)
-    bad = verdict(r, allow_partial)
+    bad = verdict(r, allow_partial, allow_new_metrics)
     print(report(r, bad))
     if out:
         Path(out).write_text(json.dumps({**r, "failures": bad, "dry": str(dry_path), "dev": str(dev_path)}, indent=1))
@@ -191,6 +200,14 @@ def self_test() -> int:
     ok(len(r["name_mismatches"]) == 1 and verdict(r), "window name mismatch fails")
     r = compare(mk({(0, "a"): {"m": 1.0, "k": 2.0}}), mk({(0, "a"): {"m": 1.0}}))
     ok(r["metrics_on_one_side"] == ["0:a:k"] and verdict(r), "a metric on one side only fails")
+    r = compare(mk({(0, "a"): {"m": 1.0, "k": 2.0}}), mk({(0, "a"): {"m": 1.0}}))
+    ok(r["metrics_new_in_dry"] == ["0:a:k"] and not verdict(r, allow_new_metrics=True), "a metric only the dry row has passes with --allow-new-metrics")
+    r = compare(mk({(0, "a"): {"m": 1.0}}), mk({(0, "a"): {"m": 1.0, "k": 2.0}}))
+    ok(bool(verdict(r, allow_new_metrics=True)), "a metric only the development row has still fails")
+    with tempfile.TemporaryDirectory() as td0:
+        pr = Path(td0) / "rp9.jsonl"
+        pr.write_text(json.dumps({"i": 3, "row": {"name": "w3", "m": {"ml_s0": {"q": 1.0}}}}) + "\n")
+        ok(load(pr) == {(3, "ml_s0"): {"name": "w3", "m": {"q": 1.0}}}, "development format {i, row: {name, m}} (t15_rp9/rp9.jsonl) loads")
     ok(verdict(compare({}, {}))[0] == "no value was compared", "empty input fails (nothing compared)")
     ok(label_map({"ml_s0", "bba"}, {"r11c_ml_s0", "bba"}) == {"ml_s0": "r11c_ml_s0", "bba": "bba"}, "candidate-prefixed label maps")
     ok(label_map({"ml_s0"}, {"r11c_ml_s0", "r14_ml_s0"}) == {}, "ambiguous prefixed label is not mapped")
@@ -238,7 +255,7 @@ def main(argv: list[str]) -> int:
     if len(pos) != 2:
         raise SystemExit(__doc__)
     return run(Path(pos[0]), Path(pos[1]), float(opt.get("--tol", 0)), "--allow-partial" in argv, opt.get("--json", ""),
-               int(opt.get("--show", 20)))
+               int(opt.get("--show", 20)), "--allow-new-metrics" in argv)
 
 
 if __name__ == "__main__":
