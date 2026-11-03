@@ -1,0 +1,54 @@
+#!/usr/bin/env python3
+"""Score the event logs of a play14 run with W2's score_session.py -> window rows for W4's analysis14.py.
+
+    python realdash14/score_rows.py RUN.jsonl [--vmaf pipeline/r14/media/vmaf_table.json] [--out RUN.scored.jsonl]
+
+RUN.jsonl.logs.jsonl.gz holds, per window, per slot, the event log (``events``). Output rows: {"i", "name", "arms": {slot: score}} where
+score is score_session.score() (primary + secondary + worst-case). A session whose log cannot be scored is reported and the
+window is left out (analysis14 refuses incomplete windows unless told to drop them).
+"""
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "metrics"))
+import score_session as S  # noqa: E402
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run")
+    ap.add_argument("--vmaf", default=str(ROOT / "pipeline" / "r14" / "media" / "vmaf_table.json"))
+    ap.add_argument("--out")
+    a = ap.parse_args()
+    run = Path(a.run)
+    names = {}
+    for line in run.read_text().splitlines():
+        r = json.loads(line)
+        names[r["i"]] = r["name"]
+    vmaf = json.loads(Path(a.vmaf).read_text())
+    out = Path(a.out or str(run).replace(".jsonl", ".scored.jsonl"))
+    n = bad = 0
+    with gzip.open(str(run) + ".logs.jsonl.gz", "rt") as lg, out.open("w") as fh:
+        for line in lg:
+            w = json.loads(line)
+            arms = {}
+            for slot, L in w["logs"].items():
+                try:
+                    arms[slot] = S.score(L["events"], vmaf)
+                except Exception as e:                       # reported, never swallowed
+                    print(f"window {w['i']} {slot}: cannot score ({type(e).__name__}: {e})", file=sys.stderr)
+                    bad += 1
+            if len(arms) == len(w["logs"]):
+                fh.write(json.dumps({"i": w["i"], "name": names.get(w["i"], str(w["i"])), "arms": arms}) + "\n")
+                n += 1
+    print(f"{n} windows scored, {bad} sessions failed -> {out}")
+
+
+if __name__ == "__main__":
+    main()
