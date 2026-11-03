@@ -109,3 +109,7 @@
 - No-mistakes checks: 0 decision disagreements between shim and Puffer's released code; the same analysis code for the dev gate and the final look; hash + LEDGER line before every candidate run; freeze_draw14.sh refuses a dirty tree or any hash mismatch.
 - Disk: every session keeps >= 3 GB free and deletes its own intermediates after scoring and committing. Coordinator: freed the D4 examples cache (1.1 GB, regenerable) and the uv cache; a full git gc was stopped because its temporary pack nearly filled the disk.
 - Remote fix: the coordinator's origin had been reset to the ghost mirror; 5b38859/4f2bee6 were re-applied on lFalcoNl main as 3539d46.
+
+## 2026-11-03 22:50Z: more compute for the ML loop (owner: "is it possible to make it faster?")
+- The ML loop is the critical path. W3 starts retraining for the new ladder now, in parallel with the planner retune, 3-5 variants at once, and may run up to 10 Haiku runner sessions (tag r14-w3-runner), archived when done.
+- Not cut, because cutting them risks a wrong or ineligible result: the dev-holdout gate, the browser pilot, the comparator parity check, the power-based sample size, pre-registration and the single look.
