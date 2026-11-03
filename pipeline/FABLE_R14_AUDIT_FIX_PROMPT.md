@@ -16,7 +16,7 @@ Work autonomously. Ask the owner only before actions that are irreversible or ou
   2. The fix gates are called "pre-stated", but file mtimes contradict that.
   3. `PIPELINE_R14.md` contradicts itself (sections 0.3, 2.2, 10 and 6.4).
   4. The browser leg of the planner ablation is not concrete: `realplayer14/control.py` cannot resolve `trig:`/`a1:` arms.
-- Currently running, never touch: RP13, the registered browser test of candidate r11c on week 2023-12-01..07 (6000 windows, 60 worker sessions, the final poller on the coordinator). Its files, locks, shards and worker sessions are off limits. RP13's result is reported as is when it lands.
+- Never touch RP13, the registered browser test of candidate r11c on week 2023-12-01..07. Status at 2026-11-03 14:30Z: stopped by the owner under Amendment RP13-2 (`pipeline/AMENDMENT_RP13_2.md`, commit 829b5bc): the analysed sample is the 4900 pushed windows of machines 0..6, 9..50; all worker sessions are archived; the coordinator (session_01N7LgNujEPt2h6HbLCt3xfW) is running the one final analysis (`gate_r13.py final`) and will commit `p13_runs/sealed_rp13/final.json` and a LEDGER `result` line. Its files, locks and shards are off limits; read only the committed `final.json`, the LEDGER line and `TEST_LOOKS.jsonl` once they exist, and report the result as is. R14's registration must take RP13-2 into account (fewer windows, seed imbalance 1100/1000/900/900/1000).
 - The coordinator machine also runs `pipeline/r14/dev_queue.sh` (D3 comparator hardening, D4 TCP_INFO planner). Do not kill it. Read its results when they land.
 
 ## 1. Binding rules (verbatim; they override everything)
@@ -61,7 +61,7 @@ Verify every finding with at least two independent skeptical verifiers, prompted
   - workers never commit, and that is stated so the clean-tree stop hook is answered;
   - the worker ends cleanly on finish.
   - The workers' opening prompt must contain everything they need, because peer messages get blocked by the auto-mode classifier.
-- **Protocol** (into the `PREREG_R14.md` draft; do not freeze): the comparator pool (add TTP-MPC and the stall-conservative and dash.js-rule variants per D1/D3), the primary metrics (P.1203 on the study's own ladder at 1080p with explicit audio, or drop P.1203 from the primary tests), margins and alpha, one fixed-size look, M dividing 120 (10–12 workers on Haiku), and the bootstrap seeds. Every choice must follow from dev evidence only and be written before any R14 draw.
+- **Protocol** (into the `PREREG_R14.md` draft; do not freeze): the comparator pool (add TTP-MPC and the stall-conservative and dash.js-rule variants per D1/D3), the primary metrics (P.1203 on the study's own ladder at 1080p with explicit audio, or drop P.1203 from the primary tests), margins and alpha, one fixed-size look, M = 50 as in the browser-run layout below, and the bootstrap seeds. Every choice must follow from dev evidence only and be written before any R14 draw.
 - **Browser-run layout (owner's requirement, 2026-11-03).** The account runs at most 50 cloud sessions at once, coordinator included; observed twice, with 49 workers plus the coordinator. Queued sessions never start on their own. The R14 browser look therefore uses exactly 50 machines, with no queue:
   - **Machines:** M = 50. The coordinator plays machine 0 itself, and 49 Haiku worker sessions play K = 1..49. This reverses the RP13-1 rule that the coordinator plays nothing, so it must be written into PREREG_R14 before the draw.
   - **Windows:** 6000/50 = 120 windows per machine, in 2 segments of 60 (`PUSH_EVERY = 3000`). Owner rule `owner(i) = (i // 5) % 50`, so every machine plays all 5 ML seeds. Lanes stay at 8.
@@ -107,4 +107,4 @@ Verify every finding with at least two independent skeptical verifiers, prompted
 
 - Model policy: Fable for this session. Subagents: Opus for verification and design, Sonnet for implementation and tests, Haiku for mechanical checks and worker sessions.
 - Commit `STATE.json` (phase, milestone, open failures, detached jobs, next action) before every long step. Re-arm a self check-in about every 60 minutes (send_later). Report to the owner about every 3 hours in at most 8 lines, times in UTC+2.
-- Keep tokens lean while RP13 workers are live, so the 5-hour limit cannot stop them. If a usage limit hits, wait for the reset and resume from the workflow journal or STATE.json.
+- The RP13 workers are archived, so the 5-hour limit can no longer stop them; still keep tokens lean, the coordinator and the D3/D4 queue depend on this account. If a usage limit hits, wait for the reset and resume from the workflow journal or STATE.json.
