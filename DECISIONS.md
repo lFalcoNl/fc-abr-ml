@@ -73,3 +73,10 @@
 ## 2026-11-03 ~16:55Z paused on the owner's request (near usage limit)
 Owner: "pause the possible … to prevent unnecessary stop and losing data", "leave only d4 running", "show when it lands".
 Stopped the two token-consuming agents (pool designer, phase-B review fixer; their partial work is on disk and in WIP commits), deleted the hourly check-in and the SCORE_DONE waiter so no turn fires on its own. Left the CPU-only local jobs running (planner-ablation score, queued variants run, TESTS.md sweep, keep-alive): they use no usage and only write files. A single background watcher polls origin/main for the coordinator's D4 (tcpinfo planner) dev_result line and wakes this session once, to report it. Resume steps are in STATE.json `paused.resume`.
+
+## 2026-11-03 20:25Z resumed on the coordinator's RESUME (owner's T1-T4 plan, verified on main af1f6bf8)
+Committed the two finished dev runs with their dev_result lines (R14F-dev-1: the trigger carries the gains, planner QoE share -0.09;
+R14F-dev-2: all four r11c variants rejected under the pre-committed rule, r11c stays). Launched four agents from committed briefs
+(pipeline/r14f/briefs/resume/): T2 pool design (Opus, design only), T1 trigger analysis on the burned RP13 data (Opus, no training
+before a LEDGER hypothesis line), phase-B fix follow-up (Sonnet: verify, triage item 15, re-sweep), T3 claim set + power (Sonnet).
+Hourly check-in re-created; the D4 watcher doubles as the keep-alive wait. Owner report sent in the chat at 20:25Z.
