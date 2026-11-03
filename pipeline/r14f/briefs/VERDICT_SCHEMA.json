@@ -1,0 +1,50 @@
+{
+ "type": "object",
+ "properties": {
+  "verdicts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "holds": {
+      "type": "boolean",
+      "description": "true only if the finding as stated survives your attempt to refute/reproduce it"
+     },
+     "status_ok": {
+      "type": "boolean",
+      "description": "true if the finder's status label (still_true/fixed/refuted/needs_registration) is right"
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ]
+     },
+     "reason": {
+      "type": "string"
+     },
+     "evidence": {
+      "type": "string",
+      "description": "commands run and their actual output, or file:line"
+     }
+    },
+    "required": [
+     "id",
+     "holds",
+     "status_ok",
+     "severity",
+     "reason",
+     "evidence"
+    ]
+   }
+  }
+ },
+ "required": [
+  "verdicts"
+ ]
+}
