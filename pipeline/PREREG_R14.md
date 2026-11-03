@@ -30,7 +30,7 @@ decision marker, a missing D1-D12 row, a section-8 constant that differs from `g
 | D8 | recording-clustered paired bootstrap, B = 10,000, one-sided, intersection-union, alpha 0.05, seeds 14050 / 14051, sign-flip p co-reported | statistics-2, statistics-5, statistics-4 | B |
 | D9 | confirm14 1500 -> test14 3000 -> rp14 6000, one fixed-size look each, power table | statistics-1, F-statistics-6 | (none beyond the freeze) |
 | D10 | M = 50, coordinator plays machine 0, owner `(i // 5) % 50`, SEGMENT 60, PUSH_EVERY 3000, 8 lanes, ORDER_SEED 14052 | F-statistics-1, F-leakage-2, F-operations-1, F-operations-2, F-operations-5, operations-1, operations-6 | the coordinator role |
-| D11 | 3 window retries with backoff; machine-level failures replay unseen; MAX_EXCLUDED 30; tipping-point sensitivity; lost-machine rule with MIN_ANALYSED 4800 | statistics-8, F-statistics-2, F-statistics-3, F-statistics-4, F-operations-3, F-operations-5, F-rp13risk-6 | MIN_ANALYSED, LOST_DEADLINE_H |
+| D11 | 3 window retries with backoff; machine-level failures replay unseen; MAX_EXCLUDED 30; tipping-point sensitivity; lost-segment rule with MIN_ANALYSED 4800 and SEGMENT_DEADLINE_H 18 / 30 h (changed after the phase B review, 2026-11-03) | statistics-8, F-statistics-2, F-statistics-3, F-statistics-4, F-operations-3, F-operations-5, F-rp13risk-6, phase B review H2 and M1 | MIN_ANALYSED, SEGMENT_DEADLINE_H |
 | D12 | standing rules, amendment binding, lock contents, S11 closed, R13.lock base, disclosure list | F-leakage-1, leakage-1, leakage-2, leakage-5, F-leakage-3..7, statistics-3 | (none beyond the freeze) |
 
 ## 0. Why
@@ -62,7 +62,7 @@ against a professional pool that includes the real Fugu, in a trace-driven simul
    register "no browser ablation; simulator decomposition only".
 5. D10: the coordinator plays machine 0 (owner's layout of 2026-11-03, this draft) with the m0 keeper-restore path.
 6. D8: B = 10,000 (this draft, `common.BOOT`, locked) or 100,000 through a chunked bootstrap.
-7. D11: MIN_ANALYSED = 4800 and LOST_DEADLINE_H = 30 h.
+7. D11: MIN_ANALYSED = 4800 and SEGMENT_DEADLINE_H = (18, 30) h.
 8. D9: whether a near-tie comparator should be primary at 12,000 windows (this draft: no; 6000).
 9. Section 4: the draw seed in `draw_r14.py` (`SEED = None` today), committed before the draw.
 10. The report title "under rule A1" (fairness-5).
@@ -147,7 +147,10 @@ The primary quality guards are therefore the mean SSIM dB non-inferiority (0.2 d
 (`claim14.SECONDARY`): `p1203` (the registered 4K input, R13's), `p1203_14` (1080p display + study ladder + audio MOS 5) and
 `p1203_1080` (1080p display). The metric is named exactly as "ITU-T P.1203 mode 0, video-only, audio fixed at MOS 5"
 (metrics-2). Disclosed: the encoding is modelled as h264 at 30 fps with nominal ladder bitrates (metrics-4); the window cut is
-treated as the session end (F-metrics-4); **this decision was made after D1 and after RP13's result.**
+treated as the session end (F-metrics-4); **this decision was made after D1 and after RP13's result.** The three inputs come from
+the browser rows (and the development arms, `play_one14`); the registered simulator looks (`gate_r14.py sim`, R13's `play_one`)
+carry the registered input `p1203` only, and `claim14.sim_target` lists the secondary metrics the rows lack under
+`secondary_missing` instead of dropping them silently (phase B review L6).
 
 **Secondary (reported in full, not decisive). DRAFT decision (D6), evidence: planner-1, F-planner-6, F-planner-7, F-planner-3,
 fairness-6, F-fairness-5, fairness-3, F-rp13risk-4.**
@@ -241,22 +244,32 @@ or reads them.
   status only; each worker is archived as it finishes. The launch line `launch <ISO utc>` in `coordinator.log` starts the
   lost-machine clock.
 - **Failed windows. DRAFT decision (D11), evidence: statistics-8, F-statistics-3, F-statistics-4, F-operations-3.** A window
-  that fails is retried 3 times with backoff. **Machine-level failure classes** (`quiet_hang`, `timeout`, `conn_refused`,
+  that fails is retried 3 times with backoff. **Machine-level failure classes** (`quiet_hang`, `conn_refused`,
   `decider_dead`) stop the shard instead of writing a failed row, so its windows replay unseen after the machine is restored.
+  *Changed after the phase B review (M1), 2026-11-03:* `timeout` (a session that kept reporting but hit the hard limit) is a
+  **window-level** class (a failed row after the retries), because replaying it unseen would censor the worst draws of the
+  slot that stalls most; a sick machine is caught instead by an **escalation**: two or more lanes recording any failure within
+  10 minutes (`lane_failures.log`, lines since the shard started) stop the shard.
   A **window-level failure** that survives the retries produces a failed row holding every attempt's slot and class. A failed
   window **leaves every slot** (ML and every comparator) and is listed; at most `MAX_EXCLUDED` = 30 windows (0.5% of 6000);
   more is no analysis without an amendment. Sensitivity (reported next to the decision, not decisive): a **tipping-point
   report** (`claim14.tipping_point`: how many ML-worst-played imputations of the failed windows flip each passing primary
   test) and a **failure-by-slot table** (windows, tries, classes per slot); if failures concentrate in the ML slot (above its
-  share and at least 3) that is stated beside the decision.
-- **Lost machines. DRAFT decision (D11), evidence: F-statistics-2, F-rp13risk-6, F-operations-5.** Outcome-blind,
-  count-based and written before the draw (`claim14.LOST_MACHINE_RULE`): take-over first (a replacement session for the same
-  K replays only unpushed windows); a machine with **no pushed row** `LOST_DEADLINE_H` = 30 h after the launch line is excluded
-  **whole**, never partially (a machine that pushed anything keeps every pushed window and its remaining windows count as
-  failed under D11). The analysed n must be at least `MIN_ANALYSED` = 4800 windows (40 machines); fewer is no analysis. Under
-  owner14 a whole-machine exclusion keeps the five seeds exactly balanced. The final analysis runs once, when every
-  non-excluded window is accounted for (pushed or failed).
-- **Operations:** setup `rp14_machine_setup.sh`, keeper `keeper_r14.sh K` (checks HEAD == LAUNCH before every shard start against pipeline/p14_runs/rp14_ops/LAUNCH, refusing with 'restart refused: HEAD != LAUNCH'; self-tested, TESTS.md), kill `rp14_kill.py`,
+  share and at least 3) that is stated beside the decision (`final.json` `failures.ml_concentration`, implemented after the phase B review, L9).
+- **Lost segments. DRAFT decision (D11), evidence: F-statistics-2, F-rp13risk-6, F-operations-5, phase B review H2. Changed after
+  the review, 2026-11-03** (the first draft excluded only machines with no pushed row and left a machine that had pushed segment
+  1 and was then lost with 60 unpushed windows that neither waited nor could be scored: 60 > MAX_EXCLUDED). Outcome-blind,
+  count-based and written before the draw (`claim14.LOST_MACHINE_RULE`, `claim14.exclude_lost`): take-over first (a replacement
+  session for the same K pulls, restores its pushed rows and replays only unpushed windows); `SEGMENT_DEADLINE_H` = (18, 30)
+  hours after the launch line are the times by which segment 1 and segment 2 of EVERY machine must be on origin/main. A
+  (machine, segment) window set that is not there when its deadline has passed is **excluded whole** (60 windows, 12 per ML
+  seed, so the seeds stay balanced) and listed in `final.json` under `lost_segments`; the machine's other segment is kept. A
+  machine that lost both segments is a lost machine (`lost_machines`). The analysed n must be at least `MIN_ANALYSED` = 4800
+  windows; fewer is no analysis. `MAX_EXCLUDED` counts failed windows only. The final analysis runs once, when every
+  non-excluded window is accounted for (pushed or failed); before a segment's deadline it still waits for that segment. A
+  segment that is on origin when the final runs is kept, whenever it was pushed. The final is run by the poller in a separate
+  worktree and never pulls into the playing clone.
+- **Operations:** setup `rp14_machine_setup.sh`, keeper `keeper_r14.sh K` (before every shard start: HEAD must contain the LAUNCH commit of pipeline/p14_runs/rp14_ops/LAUNCH (`git merge-base --is-ancestor`) and `lock_r14.py check` must print OK, else 'restart refused: HEAD does not contain LAUNCH' / 'lock_r14 check failed' / 'R14.lock is missing'; changed after the phase B review (H1), 2026-11-03; self-tested, TESTS.md), kill `rp14_kill.py`,
   machine-0 restore `rp14_m0_restore.sh`, status `rp14_status.sh`, final poller `rp14_final_poller.sh` (writes only
   `coordinator.log`), worker instructions `RP14_WORKER.md`, launch checklist `launch_checklist_r14.md`. None changes a
   registered quantity. Each shard carries an environment record (pip freeze hash, Python version, Chromium hash).
@@ -276,7 +289,8 @@ F-leakage-7, leakage-5, statistics-3.**
   hash.
 - A gate run is valid only if its constants equal those of the latest committed amendment (else the look's) and the lock hash
   matches; the gate refuses an abandoned look; the gate restarts itself after a pull that changes its own file; the keeper
-  checks HEAD == LAUNCH (built and self-tested, section 5).
+  checks that HEAD contains LAUNCH and that the lock check passes before every start (built and self-tested, section 5), and
+  the gate exits 4 after a pull that changes ANY file of the locked set (phase B review H3).
 - **S11 is declared closed:** burned (2024-08), never run; an abandoned line is in the record (`LEDGER.jsonl:382`).
 - Each shard records its environment (pip freeze hash, Python version, Chromium hash).
 - Failures are reported honestly in the LEDGER and in the report.
@@ -309,7 +323,7 @@ From `AUDIT_R14F.md` section 4 D12 "Limits to disclose":
 ## 8. Constants (checked against the code by `prereg14_check.py`)
 
 Gate values (`gate_r14.py`, DRAFT): MACHINES 50, PUSH_EVERY 3000, SEGMENT = PUSH_EVERY // MACHINES = 60, ORDER_SEED 14052,
-LOST_DEADLINE_H 30.0, RP_WINDOWS 6000, SIM_WEEKS confirm14 1500 / test14 3000, CAND_NAME r11c, DRAFT True. Claim values
+SEGMENT_DEADLINE_H (18, 30), LANES 8, RP_WINDOWS 6000, SIM_WEEKS confirm14 1500 / test14 3000, CAND_NAME r11c, DRAFT True. Claim values
 (`claim14.py`, DRAFT): SEED_DECIDE 14050, SEED_REPORT 14051, ALPHA 0.05, CI_LEVEL 0.95, B = `common.BOOT` 10,000.
 
 ```
@@ -334,4 +348,14 @@ ni_stall_rebuffer_ratio = 0.0001
 ni_stall_stall_count = 0.01
 ni_stall_longest_stall_s = 0.02
 ni_stall_stalled = 0.005
+segment_deadline_h = 18,30
+retries = 3
+backoff_s = 10,30,60
+machine_classes = conn_refused,decider_dead,quiet_hang
+session_timeout_s = 1200
+quiet_s = 180
+ni_startup_s = 0.10,0.25
+ni_bitrate_mbps = 0.02,0
+ni_ssim_db = 0,0.2
+ni_overrides = none
 ```

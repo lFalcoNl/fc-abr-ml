@@ -5,9 +5,11 @@
 #     the repository, RP9's lock checks); then EVERY lock including R14.lock (rp13 stopped at lock_r13);
 #   - the pinned Chromium is verified by sha256 again at the end (the platform once altered it after a restart);
 #   - R14 rows, the keeper's local logs and the machine logs are kept out of git through
-#     $(git rev-parse --git-path info/exclude) (works in a clone and in a worktree). The gate commits only its shards,
-#     mK/interruptions.log and mK/heartbeat (`git add -f`); the heartbeat is NOT excluded (the gate commits it with each
-#     shard, PIPELINE_R14 section 2.2 change 5);
+#     $(git rev-parse --git-path info/exclude) (works in a clone and in a worktree). Phase B review M4: the keeper's and
+#     the lanes' files (mK/heartbeat, mK/interruptions.log, mK/lane_failures.log, mK/chrome.sha256, mK/environment.json) and the coordinator's
+#     local log are LOCAL and untracked; the gate copies a snapshot of them to mK/committed/<name> under its git lock and
+#     commits that (`git add -f`), so a pull's autostash never meets a file somebody is appending to. rp14_ops/LAUNCH is
+#     tracked (the launch checklist commits it);
 #   - the R14 harness tests (realplayer14/tests: test_play14.py, test_session14.py) replace RP13's; the Fugu and TCP_INFO checks of R13 are kept;
 #   - no sealed data is read by any step.
 #
@@ -31,7 +33,13 @@ exclude_lines() {
     'pipeline/p14_runs/rp14_ops/m*/keeper.out' \
     'pipeline/p14_runs/rp14_ops/m*/cleanup.log' \
     'pipeline/p14_runs/rp14_ops/m*/dry.log' \
-    'pipeline/p14_runs/rp14_ops/m*/lane_failures.log'
+    'pipeline/p14_runs/rp14_ops/m*/lane_failures.log' \
+    'pipeline/p14_runs/rp14_ops/m*/interruptions.log' \
+    'pipeline/p14_runs/rp14_ops/m*/heartbeat' \
+    'pipeline/p14_runs/rp14_ops/m*/chrome.sha256' \
+    'pipeline/p14_runs/rp14_ops/m*/environment.json' \
+    'pipeline/p14_runs/rp14_ops/coordinator.local.log' \
+    'pipeline/p14_runs/rp14_ops/.coordinator.offset'
 }
 
 # add_excludes FILE : append every line of exclude_lines that FILE does not have yet (idempotent, line by line);
@@ -87,8 +95,8 @@ self_test() {
   t_fail=0
   check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2' expected '$3'"; t_fail=$((t_fail + 1)); fi; }
   n=$(exclude_lines | wc -l | tr -d ' ')
-  check "exclude_lines has 8 lines" "$n" 8
-  check "final_poller.log is not excluded (the coordinator's files are committed by the poller)" "$(exclude_lines | grep -c 'final_poller.log\|coordinator.log')" 0
+  check "exclude_lines has 14 lines" "$n" 14
+  check "the committed coordinator.log, the committed/ snapshots and LAUNCH are not excluded" "$(exclude_lines | grep -c 'final_poller.log\|rp14_ops/coordinator.log\|committed\|LAUNCH')" 0
   ex=$(git -C "$fake" rev-parse --git-path info/exclude)
   case $ex in /*) ;; *) ex=$fake/$ex ;; esac
   check "first add_excludes adds every line" "$(add_excludes "$ex")" "$n"
@@ -103,8 +111,14 @@ self_test() {
   : > "$fake/pipeline/p14_runs/rp14_ops/m3/interruptions.log"
   : > "$fake/pipeline/p14_runs/rp14_ops/m3/heartbeat"
   : > "$fake/pipeline/p14_runs/rp14_ops/m3/lane_failures.log"
-  check "rows.jsonl, gate_run.log and lane_failures.log are ignored (3)" "$(git -C "$fake" status --short --ignored -uall | grep -c '^!!' | tr -d ' ')" 3
-  check "the shard, interruptions.log and heartbeat stay visible to git" "$(git -C "$fake" status --short -uall | grep -c 'm3')" 3
+  mkdir -p "$fake/pipeline/p14_runs/rp14_ops/m3/committed"
+  : > "$fake/pipeline/p14_runs/rp14_ops/m3/committed/heartbeat"
+  : > "$fake/pipeline/p14_runs/rp14_ops/m3/chrome.sha256"
+  : > "$fake/pipeline/p14_runs/rp14_ops/coordinator.local.log"
+  : > "$fake/pipeline/p14_runs/rp14_ops/coordinator.log"
+  : > "$fake/pipeline/p14_runs/rp14_ops/LAUNCH"
+  check "M4: rows.jsonl, gate_run.log, lane_failures.log, interruptions.log, heartbeat, chrome.sha256 and the local coordinator log are ignored (7)" "$(git -C "$fake" status --short --ignored -uall | grep -c '^!!' | tr -d ' ')" 7
+  check "the shard, the committed/ snapshot, coordinator.log and LAUNCH stay visible to git (4)" "$(git -C "$fake" status --short -uall | grep -c 'm3.jsonl\|committed/heartbeat\|rp14_ops/coordinator.log\|rp14_ops/LAUNCH')" 4
   # the plan lists every lock script, with R14.lock after R13.lock, and the Chromium check
   p=$(plan)
   check "plan checks lock_r13 then lock_r14" "$(printf '%s\n' "$p" | grep 'lock_r1[34].py check' | sed 's/.*pipeline.\(lock_r1[34]\).*/\1/' | tr '\n' ' ')" "lock_r13 lock_r14 "

@@ -4,8 +4,11 @@
   restarted all 8 lanes;
 - a window that fails RETRIES + 1 times with WINDOW-level classes becomes a row ``{"failed": true, "failure": {...}}`` (no metrics, no log): the gate
   excludes it from every slot (PREREG_R14 D11, ``claim14.final``) and the keeper does not replay it;
-- a MACHINE-level fault (classes quiet_hang, timeout, conn_refused, decider_dead) raises out of the lane instead of
-  becoming a failed row (the keeper restarts the shard, the window replays unseen); retries back off 10/30/60 s;
+- a MACHINE-level fault (classes quiet_hang, conn_refused, decider_dead) raises out of the lane instead of
+  becoming a failed row (the keeper restarts the shard, the window replays unseen); retries back off 10/30/60 s.
+  Phase B review M1: 'timeout' (a session that kept reporting but hit the hard limit) is WINDOW-level now, and 2 or more
+  lanes recording any failure within 10 minutes (read from lane_failures.log, only lines since this play started) is a
+  machine-level escalation that stops the shard;
 - every failed attempt appends ``<UTC> lane L window i attempt a slot S class C`` to the keeper's lane_failures.log, and a
   failed row keeps ``tries`` = every attempt's slot and class;
 - rows carry P.1203 variants (p1203 registered, p1203_14, p1203_1080) on both sides and the Chromium sha256 in the logs;
@@ -39,11 +42,17 @@ from harness import ROOT, Decider, SegmentServer, run_session, stage, stalls_of,
 P1203_KEEP = ("p1203_14", "p1203_1080")      # the registered input is metrics4's own "p1203"; these two are R14's (metrics-2)
 
 
-def _p1203_extra(session: Any) -> dict[str, float]:
+def _p1203_extra(session: Any, registered: float | None = None) -> dict[str, float]:
     """P.1203 variants of one session beyond the registered input: p1203_14 (1080p, the study's ladder, audio MOS 5) and
-    p1203_1080 (registered ladder, 1080p). Real and sim sides call this on their own session object."""
+    p1203_1080 (registered ladder, 1080p). Real and sim sides call this on their own session object. Only the variants
+    that are kept (and, for the check, the registered one) are computed (L8). ``registered`` = metrics4's own ``p1203`` of
+    the same session: the registered variant recomputed here must equal it (a free consistency check that the variants
+    are computed on the same session object); a difference raises."""
     from from_findings14 import p1203_variants
-    v = p1203_variants(session)
+    v = p1203_variants(session, which=(*P1203_KEEP, *(("p1203_reg",) if registered is not None else ())))
+    if registered is not None and abs(v["p1203_reg"] - registered) > 1e-9 * max(1.0, abs(registered)):
+        raise ValueError(f"P.1203 consistency: the variant code gives {v['p1203_reg']!r} for the registered input, "
+                         f"metrics4 gave {registered!r}")
     return {k: v[k] for k in P1203_KEEP}
 
 
@@ -58,7 +67,7 @@ def _sim_metrics(policy: str, bw: list[float], rtt: list[float], name: str) -> d
     from control import make_policy
     tr = Trace(name, 0, tuple(TraceSample(b, r, 0.0, 0.0, 0.0, 0.0) for b, r in zip(bw, rtt)))
     m, session = play_one14(make_policy(policy), tr, specs13.tcp_stats(), abandon.fetch_a1, variants=False)
-    return m | _p1203_extra(session)
+    return m | _p1203_extra(session, m.get("p1203"))
 
 
 def _real_metrics(res: dict[str, Any], name: str) -> dict[str, float]:
@@ -66,7 +75,8 @@ def _real_metrics(res: dict[str, Any], name: str) -> dict[str, float]:
     from metrics13 import session_ssim
     from p4 import metrics4
     s = to_session(res, name)
-    return {**metrics4(s), **session_ssim(s), **_p1203_extra(s)}
+    m4 = metrics4(s)
+    return {**m4, **session_ssim(s), **_p1203_extra(s, m4.get("p1203"))}
 
 
 RETRIES = 3          # whole-window replays after a failed session (D11 draft; the gate pins the registered N)
@@ -110,9 +120,15 @@ def _play_job(job: dict[str, Any], lane: int, decider: Any, run: Callable[..., d
         return run(decider, sid, pol, job["bw"], job["rtt"], job["n_segments"])
     wid = f"w{job['i']}"
     kw = {} if backoff is None else {"backoff": backoff}
+
+    def on_fail(t: dict[str, Any]) -> None:
+        write_lane_failure(fail_log, lane, job["i"], t)
+        lanes = ff.lane_escalation(fail_log, float(job.get("since", 0.0)))           # M1: a sick machine, not a sick window
+        if lanes:
+            raise ff.MachineFault(f"machine-level escalation: lanes {lanes} recorded failures within "
+                                  f"{ff.ESCALATE_WINDOW_S:.0f} s; the shard stops and the window replays unseen", [t])
     try:
-        got, tries = ff.run_window_with_retry(run_slot, job["order"], wid, retries=retries, sleep=sleep, **kw,
-                                              on_fail=lambda t: write_lane_failure(fail_log, lane, job["i"], t))
+        got, tries = ff.run_window_with_retry(run_slot, job["order"], wid, retries=retries, sleep=sleep, **kw, on_fail=on_fail)
     except RuntimeError as e:
         if decider.proc.poll() is not None:
             raise ff.MachineFault(f"the decider of lane {lane} died: {e}", getattr(e, "tries", [])) from e
@@ -171,9 +187,10 @@ def play(windows: list[Any], slots: dict[str, Any], n_lanes: int, out: Path, ord
     ``fail_log``: the keeper's ``lane_failures.log`` (default ``lane_failure_log()``: $RP14_LANE_FAILURES or machine
     $RP14_MACHINE's); one line per failed attempt. A machine-level fault raises out of ``play`` (see ``_play_job``).
     """
-    done: dict[int, dict[str, Any]] = {}
-    if out.exists():
-        done = {r["i"]: r for r in (json.loads(x) for x in out.read_text().splitlines() if x.strip())}
+    import from_findings14 as ff
+    ff.repair_jsonl(out)                                              # L3: a half-written last line of a killed run
+    done: dict[int, dict[str, Any]] = {r["i"]: r for r in ff.read_jsonl(out)}
+    since = time.time()                                               # M1: failure lines before this play never escalate
     todo = [i for i in range(len(windows)) if i not in done and (only is None or only(i))]
     if todo:
         stage()
@@ -186,7 +203,7 @@ def play(windows: list[Any], slots: dict[str, Any], n_lanes: int, out: Path, ord
             random.Random(order_seed * 1_000_003 + i).shuffle(pols)
             jobs.put({"i": i, "name": w.name, "order": pols, "n_segments": n_segments,
                       "bw": [x.bandwidth_kbps for x in w.samples], "rtt": [x.rtt_ms for x in w.samples],
-                      "fail_log": str(fail_log) if fail_log else None})
+                      "fail_log": str(fail_log) if fail_log else None, "since": since})
         lanes = [ctx.Process(target=_lane_worker, args=(n, jobs, results))
                  for n in range(first_lane, first_lane + n_lanes)]
         for _ in lanes:

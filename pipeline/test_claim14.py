@@ -256,3 +256,91 @@ def test_format_and_report_lines(small):
     res = _fin(_tie_cons(synthetic(150, COMPARATORS)), 150, comparators=("bba",))
     lines = claim14.report_lines(res)
     assert len(lines) == 9 and "95% CI" in lines[0] and "sign-flip p" in lines[0]
+
+
+# ------------------------------------------------------------------------------ phase B review fixes (H2, L1, L6, L7)
+def test_exclude_lost_one_segment_keeps_the_seeds_balanced():
+    """H2: one (machine, segment) window set (60 windows, 12 per ML seed) is excluded whole; the other segment stays."""
+    r = claim14.exclude_lost([(7, 1)])
+    assert r["n"] == 5940 and r["seed_counts"] == [1188] * 5 and r["lost"] == [[7, 1]] and r["lost_machines"] == []
+    own = ff.owner14
+    assert not any(own(i, 50) == 7 and i >= 3000 for i in r["kept"])
+    assert sum(1 for i in r["kept"] if own(i, 50) == 7 and i < 3000) == 60                # segment 1 of machine 7 is kept
+    both = claim14.exclude_lost([(7, 0), (7, 1)])
+    assert both["lost_machines"] == [7] and both["n"] == claim14.exclude_lost_machines([7])["n"] == 5880
+
+
+def test_exclude_lost_limits_and_validation():
+    assert claim14.exclude_lost([(k, s) for k in range(20) for s in (1,)])["n"] == 6000 - 20 * 60 == 4800
+    with pytest.raises(ValueError, match="MIN_ANALYSED"):
+        claim14.exclude_lost([(k, 1) for k in range(21)])
+    with pytest.raises(ValueError, match="not all in"):
+        claim14.exclude_lost([(3, 2)])
+    with pytest.raises(ValueError, match="not all in"):
+        claim14.exclude_lost([(50, 0)])
+    with pytest.raises(ValueError, match="unbalanced"):
+        claim14.exclude_lost([(5, 0)], owner=lambda i, m: i % m)
+
+
+def test_old_name_is_a_wrapper_with_the_machines_listed():
+    r = claim14.exclude_lost_machines([3, 17])
+    assert r["lost"] == [3, 17] and r["n"] == 5760 and r["seed_counts"] == [1152] * 5
+
+
+def test_final_accepts_a_lost_segment_and_reports_it(monkeypatch):
+    monkeypatch.setattr(claim14, "RP_WINDOWS", 150)
+    monkeypatch.setattr(claim14, "MACHINES", 5)
+    monkeypatch.setattr(claim14, "PUSH_EVERY", 75)          # 2 segments of 75 windows; 15 per machine-segment
+    monkeypatch.setattr(claim14, "MIN_ANALYSED", 100)
+    rows = synthetic(150, ("bba",))
+    lost = claim14.exclude_lost([(2, 1)])
+    keep = lost["kept"]
+    sub = [rows[i] for i in keep]
+    res = _fin(sub, lost["n"], comparators=("bba",), lost_segments=[(2, 1)], scored=keep)
+    assert res["lost_segments"] == [[2, 1]] and res["lost_machines"] == [] and res["n_windows"] == lost["n"] == 135
+    with pytest.raises(ValueError, match="analysed n is 135, not 150"):
+        _fin(rows, 150, comparators=("bba",), lost_segments=[(2, 1)])
+
+
+def test_accounting_checks_the_sets_not_only_the_counts(monkeypatch):
+    """L1: counts alone accepted a failed index that is also scored, an index outside 0..RP_WINDOWS-1, and a missing window
+    compensated by a duplicate."""
+    chk = claim14._check_accounting
+    allw = list(range(6000))
+    assert chk(5999, [7], 6000, (), (), [i for i in allw if i != 7]) == [7]
+    with pytest.raises(ValueError, match="both scored and excluded"):
+        chk(5999, [7], 6000, (), (), allw[:5999])                       # 7 is scored AND failed, 5999 missing
+    with pytest.raises(ValueError, match="outside the analysed sample"):
+        chk(5999, [99999], 6000, (), (), allw[:5999])
+    with pytest.raises(ValueError, match="scored window is listed twice"):
+        chk(6000, [], 6000, (), (), allw[:5999] + [0])
+    with pytest.raises(ValueError, match="outside the analysed sample"):
+        chk(5940, [], 5940, (), [(7, 1)], claim14.exclude_lost([(7, 1)])["kept"][:-1]
+            + [next(i for i in allw if ff.owner14(i, 50) == 7 and i >= 3000)])        # a window of the lost segment scored
+    ok_scored = claim14.exclude_lost([(7, 1)])["kept"]
+    assert chk(len(ok_scored), [], 5940, (), [(7, 1)], ok_scored) == []
+
+
+def test_missing_secondary_metric_is_listed_not_dropped():
+    """L7: one row without p1203 used to remove the metric from the report without a word."""
+    rows = synthetic(150, ("bba",))
+    for r in rows:
+        for slot in r["m"]:
+            r["m"][slot]["p1203"] = 4.0
+    del rows[3]["m"]["bba"]["p1203"]
+    t = claim14.tests(rows, SEED_DECIDE, 0.05, ("bba",))["bba"]
+    assert "p1203" in t["secondary_missing"] and "p1203" not in t["secondary"]
+    for r in rows:
+        r["m"]["bba"]["p1203"] = 4.0
+    assert "p1203" not in claim14.tests(rows, SEED_DECIDE, 0.05, ("bba",))["bba"]["secondary_missing"]
+
+
+def test_sim_target_lists_the_secondary_metrics_the_rows_lack():
+    """L6: the simulator looks (R13's play_one) have no p1203_14 / p1203_1080: listed, not silently dropped."""
+    comps = ("bba",)
+    srows = synthetic(100, comps)
+    for r in srows:
+        for k in range(5):
+            r["m"][f"ml_s{k}"] = dict(r["m"]["ml"])
+    out = claim14.sim_target(srows, [f"ml_s{k}" for k in range(5)], {"bba": "bba"}, SEED_DECIDE)
+    assert set(out["secondary_missing"]) <= set(claim14.SECONDARY) and "p1203_14" in out["secondary_missing"]

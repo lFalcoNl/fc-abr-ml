@@ -7,7 +7,7 @@ anything. The coordinator substitutes the four values below before it creates th
 |---|---|---|
 | `K` | this worker's number, `1 .. 49` | the session title "RP14 worker K" |
 | `M` | 50 machines | `MACHINES` in `pipeline/gate_r14.py` (a protocol constant) |
-| `LAUNCH` | the 7-character commit every worker must be on | the coordinator's launch checklist (`launch_checklist_r14.md`, step A) |
+| `LAUNCH` | the 7-character launch commit; `HEAD` must contain it (be it or descend from it) | the coordinator's launch checklist (`launch_checklist_r14.md`, step A5) |
 | `REPO` | `lfalconl/fc-abr-ml`, branch `main` | fixed |
 
 **Model pin: this session runs on `claude-haiku-5-5`.** If it does not, do nothing and end the turn.
@@ -22,9 +22,13 @@ section 2, plus the few one-line messages of section 3. Your whole run is: setup
 
 1. `git clone https://github.com/lFalcoNl/fc-abr-ml.git` (skip if it exists), `cd` into it, `git checkout main`,
    `git pull -q --rebase --autostash origin main`.
-2. `git rev-parse --short HEAD` must equal `LAUNCH`, and `grep -E '^(MACHINES|PUSH_EVERY)' pipeline/gate_r14.py` must show
-   `MACHINES = 50`. If either differs, `git pull` again; if it still differs, stop and send `m<K> BLOCKED version`
-   (a clone from before an amendment plays the wrong windows).
+2. `git merge-base --is-ancestor LAUNCH HEAD` must succeed (exit 0: your `HEAD` contains the launch commit; it is NOT
+   required to equal it, because the launch checklist commits `rp14_ops/LAUNCH` after it and every pushed shard moves `main`
+   further), and `grep -E '^(MACHINES|PUSH_EVERY)' pipeline/gate_r14.py` must show `MACHINES = 50`. If either fails,
+   `git pull` again; if it still fails, stop and send `m<K> BLOCKED version` (a clone from before an amendment plays the wrong
+   windows). The keeper repeats the same test, plus `python3 pipeline/lock_r14.py check` (it must print `R14.lock OK`), before
+   EVERY (re)start of the gate, and refuses with `restart refused: HEAD does not contain LAUNCH` or `... lock_r14 check failed`
+   (a locked file that changed is what the lock check catches).
 3. `sh pipeline/rp14_machine_setup.sh` **first**. Run no lock check before it: the media are built by this setup, and a
    lock check that includes them would fail on a fresh clone. It must end with `RP14 machine setup OK`.
 4. Then the lock checks: `python3 pipeline/lock_rp10.py check`, `python3 pipeline/lock_s11.py check`,
@@ -65,8 +69,11 @@ stopped all of them.
 
 What the end of the wait means:
 
-- `finished its windows`: send `m<K> finished`, stop the wait, **send nothing else, and end your turn**. The coordinator
-  archives the session.
+- `finished its windows`: the gate exits 0 only after its last push succeeded (a failed push exits 6 and the keeper re-runs the
+  shard until it is on `origin`). As a last check run `git fetch -q origin main && git cat-file -e
+  origin/main:pipeline/p14_runs/sealed_rp14/shards/mK.jsonl` (existence only, nothing is printed); if it fails, wait for the
+  next keeper line and do not send `finished`. Then send `m<K> finished`, stop the wait, **send nothing else, and end your
+  turn**. The coordinator archives the session.
 - `stopped: the RP14 analysis`: send `m<K> stopped: analysis recorded`, then the same: nothing else, end the turn.
 - `KEEPER DEAD`: read the last line printed. If it says `finished its windows` or `stopped: the RP14 analysis`, treat it as
   above. Otherwise the container probably restarted: do section 4.
@@ -94,7 +101,8 @@ platform-managed browser. In this order:
 2. `sh pipeline/keeper_r14.sh check`. If it says Chromium differs, or `mm-link` / the `rp` user is missing: run
    `sh pipeline/rp14_machine_setup.sh` (it restores the pinned build from the repository), then check again. If it still
    fails, send `m<K> BLOCKED chromium` and end the turn. **Do not start a keeper on a machine that fails the check.**
-3. `git pull -q --rebase --autostash origin main`.
+3. `git pull -q --rebase --autostash origin main` (then `git merge-base --is-ancestor LAUNCH HEAD` again; the keeper
+   re-checks it and the lock before it starts the gate).
 4. Append one line to `pipeline/p14_runs/rp14_ops/mK/interruptions.log`:
    `<UTC> machine K: container restart; origin reset; Chromium sha256, mm-link and the rp user checked; keeper restarted`.
 5. Start the keeper (section 2). The gate first restores the rows it already pushed (`shards/mK.jsonl`); windows that were
@@ -109,14 +117,17 @@ behind. The keeper removes those older than 3 hours every 20 minutes and logs it
 
 ## 6. A machine lost for good
 
-The coordinator replaces it with a new session under the **same** K (section 1 onward); the gate restores K's pushed rows.
-Never two live sessions with the same K.
+The coordinator replaces it with a new session under the **same** K (section 1 onward); the gate pulls first and then restores K's
+pushed rows. Never two live sessions with the same K. Deadlines (`SEGMENT_DEADLINE_H` = 18 and 30 hours after the launch
+line): a segment of K that is not on `origin` by its deadline is excluded whole from the analysis (the other segment is kept),
+so a take-over must push before it.
 
 ## Never
 
 - `git add`, `git commit`, `git push`, `git stash`, `git reset`, `git checkout <file>` by hand (the gate commits; a dirty
   tree here is expected and not yours to commit). The only `git` commands a worker runs are those written in sections 1
-  and 4: `clone`, `checkout main`, `pull -q --rebase --autostash`, `remote set-url`, `rev-parse`.
+  and 4: `clone`, `checkout main`, `pull -q --rebase --autostash`, `remote set-url`, `rev-parse`, `merge-base --is-ancestor`, and
+  the existence check `fetch -q origin main` + `cat-file -e` of section 2.
 - Open, print, count, copy, `grep`, `tail`, `wc` or otherwise inspect anything under `pipeline/p14_runs/sealed_rp14/`
   (rows, logs, shards) or the week file, before the final analysis is on `main`. The keeper counts rows itself; you read
   only `interruptions.log` and `heartbeat` (through the wait command) and `cleanup.log`.

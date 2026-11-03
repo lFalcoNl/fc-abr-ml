@@ -10,8 +10,12 @@
 #   - stale-profile cleanup: every CLEAN_EVERY ticks the browser profiles / work directories in $TMP (rp_profile_*,
 #     rp_*) that are older than CLEAN_MIN=180 minutes (no file inside touched since) and not used by a live Chromium
 #     are removed (a lane creates one per window and a crash leaves it behind; /tmp filled up in RP10);
-#   - a heartbeat file ($OPS/heartbeat, one line, rewritten every tick) so that a coordinator can tell a live keeper
-#     from a dead container without a model turn;
+#   - a heartbeat file ($OPS/heartbeat, one line, rewritten every tick; LOCAL and untracked: the gate copies a snapshot to
+#     $OPS/committed/heartbeat under its git lock when it commits a shard, phase B review M4) so that a coordinator can tell
+#     a live keeper from a dead container without a model turn;
+#   - before every (re)start (phase B review H1, replacing the HEAD == LAUNCH equality that refused every restart after a
+#     pull): HEAD must CONTAIN the LAUNCH commit (git merge-base --is-ancestor) and `lock_r14.py check` must print
+#     R14.lock OK (a changed locked file is what it catches); a missing R14.lock (before the freeze) is a refusal;
 #   - POSIX sh, no process-table greps (a /proc scan instead), quoted expansions: written to be shellcheck-clean
 #     (shellcheck itself was not available when this file was written: not verified with it; `sh -n` and `dash -n` pass).
 #
@@ -22,7 +26,7 @@
 #
 # Every setting below can be overridden from the environment (that is how --self-test points it at fake paths).
 
-find_repo() {   # the nearest ancestor of this script that holds pipeline/lock_r13.py (works from pipeline/ and pipeline/r14/)
+find_repo() {   # the nearest ancestor of this script that holds pipeline/lock_r13.py
   fr_d=$(cd "$(dirname "$0")" 2> /dev/null && pwd)
   while [ -n "$fr_d" ] && [ "$fr_d" != / ]; do
     if [ -f "$fr_d/pipeline/lock_r13.py" ]; then echo "$fr_d"; return 0; fi
@@ -32,8 +36,8 @@ find_repo() {   # the nearest ancestor of this script that holds pipeline/lock_r
 }
 : "${KEEPER_REPO:=$(find_repo)}"
 R=$KEEPER_REPO
-: "${GATE_PY:=gate_r14.py}"                                   # the R14 gate (pipeline/gate_r14.py after the freeze move), same CLI as gate_r13.py
-: "${KILL_PY:=$R/pipeline/rp14_kill.py}"                      # stops every R14 process (rp14_kill.py; pipeline/r14/rp14_kill.py before the freeze move)
+: "${GATE_PY:=gate_r14.py}"                                   # the R14 gate (pipeline/gate_r14.py), same CLI as gate_r13.py
+: "${KILL_PY:=$R/pipeline/rp14_kill.py}"                      # stops every R14 process (rp14_kill.py)
 : "${OPS_ROOT:=$R/pipeline/p14_runs/rp14_ops}"
 : "${ROWS:=$R/pipeline/p14_runs/sealed_rp14/rows.jsonl}"
 : "${WEEK:=$R/datasets/puffer/windows6_rp14.npz}"
@@ -56,6 +60,7 @@ R=$KEEPER_REPO
 : "${PREFLIGHT:=1}"          # 0: skip the pre-start checks (self-test only)
 : "${MM_BIN:=mm-link}"
 : "${RP_USER:=rp}"
+# LOCK_CHECK_CMD (self-test only): stands in for `python3 pipeline/lock_r14.py check`; it must print R14.lock OK as its last line
 
 # --------------------------------------------------------------------------------------------------- primitives
 utc() { date -u +%FT%TZ; }
@@ -71,6 +76,32 @@ proc_matches() {
   done
   return 1
 }
+
+# script_procs NAME [NEXT] : how many processes run the script NAME, i.e. an interpreter (sh, dash, bash, python*) whose
+# argument has the basename NAME (and, with NEXT, is followed by the argument NEXT). A /proc scan on the argument vector,
+# not a substring match of the whole command line (L11: a tool's `bash -c "... gate_r14.py shard ..."` that merely carries
+# the text is not a running shard). This shell never matches itself.
+script_procs() {
+  sp_n=0
+  for pd in /proc/[0-9]*; do
+    [ "${pd#/proc/}" = "$$" ] && continue
+    [ -r "$pd/cmdline" ] || continue
+    if tr '\0' '\n' < "$pd/cmdline" 2> /dev/null | awk -v n="$1" -v nx="${2:-}" '
+        NR == 1 { b = $0; sub(/.*\//, "", b); if (b !~ /^(sh|dash|bash|python3?|python3\.[0-9]+)$/) exit 1; next }
+        { b = $0; sub(/.*\//, "", b)
+          if (want) { if ($0 == nx) { found = 1; exit } want = 0 }
+          if (b == n) { if (nx == "") { found = 1; exit } want = 1 } }
+        END { exit found ? 0 : 1 }'; then sp_n=$((sp_n + 1)); fi
+  done
+  echo "$sp_n"
+}
+# true if a shard process (`<interpreter> .../gate_r14.py ... shard ...`) of this host runs
+shard_running() { [ "$(script_procs "$GATE_PY" shard)" -gt 0 ]; }
+
+# git_lock_file : the gate's lock (gate_r14.py git_lock: <git dir>/r14_git.lock); git_fetch takes it (M4: a fetch outside the
+# lock could collide with the gate's own pull on a ref lock)
+git_lock_file() { echo "$(git -C "$R" rev-parse --absolute-git-dir 2> /dev/null || echo "$R/.git")/r14_git.lock"; }
+git_fetch() { ( flock 9; git -C "$R" fetch -q origin "$BRANCH" ) 2> /dev/null 9> "$(git_lock_file)"; }
 
 rows() { if [ -f "$ROWS" ]; then wc -l < "$ROWS" | tr -d ' '; else echo 0; fi; }
 
@@ -186,7 +217,8 @@ preflight() {
 
 # ------------------------------------------------------------------------------------------------ start / one tick
 # launch_expected : the LAUNCH commit this machine must run (D12): the LAST line of $OPS_ROOT/LAUNCH ("<sha>" or "LAUNCH <sha>";
-# a committed amendment that moved LAUNCH appends a new line), else $LAUNCH from the environment; empty = none recorded.
+# a committed amendment that moved LAUNCH appends a new line; the launch checklist COMMITS this file once, before the workers
+# exist, so every clone has it), else $LAUNCH from the environment; empty = none recorded.
 launch_expected() {
   le_f=$OPS_ROOT/LAUNCH
   if [ -s "$le_f" ]; then
@@ -196,14 +228,40 @@ launch_expected() {
   fi
 }
 head_sha() { git -C "$R" rev-parse --short HEAD 2> /dev/null; }
-# launch_check : refuse (exit 1, message) unless HEAD equals the LAUNCH commit (prefix match, so 7 and 12 characters agree).
+
+# lock_check : `python3 pipeline/lock_r14.py check` must print R14.lock OK (the lock covers every runtime file, so a changed
+# locked file is caught here). R14.lock does not exist before the freeze: that is a refusal with its own message.
+lock_check() {
+  if [ -n "${LOCK_CHECK_CMD:-}" ]; then
+    lk_out=$($LOCK_CHECK_CMD 2>&1); lk_rc=$?
+  else
+    [ -f "$R/pipeline/R14.lock" ] || { echo "R14.lock is missing (the lock is written at the freeze): refusing to play without it"; return 1; }
+    lk_out=$(cd "$R" && python3 pipeline/lock_r14.py check 2>&1); lk_rc=$?
+  fi
+  lk_last=$(printf '%s\n' "$lk_out" | tail -n 1)
+  if [ "$lk_rc" -ne 0 ] || [ "$lk_last" != "R14.lock OK" ]; then
+    echo "lock_r14 check failed: $(printf '%s' "$lk_last" | cut -c1-200)"
+    return 1
+  fi
+  return 0
+}
+
+# launch_check : refuse (exit 1, message) unless (a) HEAD CONTAINS the LAUNCH commit (a shard commit, a pull or a push after
+# LAUNCH is fine; a prefix of 7 or 12 characters both work) and (b) the lock check passes. H1 of the phase B review: the old
+# test HEAD == LAUNCH refused every restart after the first pull or push.
 launch_check() {
   lc_want=$(launch_expected)
-  [ -n "$lc_want" ] || return 0
-  lc_have=$(head_sha)
-  case $lc_have in "") ;; *) case $lc_want in "$lc_have"*) return 0 ;; esac; case $lc_have in "$lc_want"*) return 0 ;; esac ;; esac
-  echo "HEAD != LAUNCH (HEAD ${lc_have:-unknown}, LAUNCH $lc_want)"
-  return 1
+  if [ -n "$lc_want" ]; then
+    if ! git -C "$R" cat-file -e "${lc_want}^{commit}" 2> /dev/null; then
+      echo "LAUNCH $lc_want is not a commit of this clone (git pull first)"
+      return 1
+    fi
+    if ! git -C "$R" merge-base --is-ancestor "$lc_want" HEAD 2> /dev/null; then
+      echo "HEAD does not contain LAUNCH (HEAD $(head_sha), LAUNCH $lc_want)"
+      return 1
+    fi
+  fi
+  lock_check
 }
 
 start_shard() {
@@ -236,7 +294,7 @@ tick() {
   verdict=continue
   tick_no=$((tick_no + 1))
   printf '%s rows=%s built=%s restarts_without_progress=%s\n' "$(utc)" "$(rows)" "$built" "$noprog" > "$OPS/heartbeat"
-  [ $((tick_no % FETCH_EVERY)) -eq 0 ] && [ -n "$BRANCH" ] && git -C "$R" fetch -q origin "$BRANCH" 2> /dev/null
+  [ $((tick_no % FETCH_EVERY)) -eq 0 ] && [ -n "$BRANCH" ] && git_fetch
   [ $((tick_no % CLEAN_EVERY)) -eq 0 ] && clean_and_log
   if final_recorded; then
     [ "$DRY" = 1 ] || python3 "$KILL_PY" > /dev/null 2>&1
@@ -248,7 +306,7 @@ tick() {
   if [ "$t_rows" != "$last_rows" ]; then last_rows=$t_rows; last_t=$(now_s); fi
   if [ "$t_rows" -gt "$start_rows" ]; then noprog=0; fi
   if [ "$built" = 0 ] && [ -f "$WEEK" ]; then built=1; last_t=$(now_s); fi          # the 45 minutes count from here
-  if proc_matches "$GATE_PY shard"; then t_run=1; else t_run=0; fi
+  if shard_running; then t_run=1; else t_run=0; fi
   t_why=$(decide "$t_run" "$(now_s)" "$last_t" "$built")
   case $t_why in
     ""|WAIT) ;;
@@ -280,7 +338,7 @@ run_keeper() {
   if final_recorded; then echo "RP14 already has its final analysis"; return 0; fi
   tick_no=0; noprog=0; built=0; start_rows=0
   [ -f "$WEEK" ] && built=1
-  if proc_matches "$GATE_PY shard"; then
+  if shard_running; then
     last_rows=$(rows); last_t=$(now_s); start_rows=$last_rows
   else
     start_shard "keeper start" || return 1
@@ -297,11 +355,16 @@ run_keeper() {
 self_test() {
   fake=${KEEPER_SELFTEST_DIR:-$(mktemp -d)}      # any fresh directory (mktemp -d by default)
   [ -d "$fake" ] || mkdir -p "$fake"
+  rm -rf "$fake/repo" "$fake/ops" "$fake/tmp" "$fake/chromium"; rm -f "$fake/rows.jsonl" "$fake/week.npz"
   mkdir -p "$fake/ops" "$fake/tmp" "$fake/repo/pipeline" "$fake/chromium"
   OPS_ROOT=$fake/ops; ROWS=$fake/rows.jsonl; WEEK=$fake/week.npz; TMP=$fake/tmp; LOOKS=$fake/repo/pipeline/TEST_LOOKS.jsonl
   R=$fake/repo; DRY=1; BRANCH=""; K=7; OPS=$OPS_ROOT/m$K; LOG=$OPS/gate_run.log; mkdir -p "$OPS"
   STALL_MIN=45; BUILD_MIN=180; CLEAN_MIN=180; MAX_NOPROGRESS=3; FETCH_EVERY=1000; CLEAN_EVERY=1
   GATE_PY=gate_selftest_marker.py; PREFLIGHT=0
+  lock_ok() { echo "R14.lock OK"; }
+  lock_bad() { echo "R14.lock MISMATCH: realplayer14/harness.py"; return 1; }
+  LOCK_CHECK_CMD=lock_ok; LAUNCH=""
+  git -C "$R" init -q 2> /dev/null; git -C "$R" config user.name t; git -C "$R" config user.email t@t
   t_fail=0
   check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2' expected '$3'"; t_fail=$((t_fail + 1)); fi; }
 
@@ -329,6 +392,18 @@ self_test() {
   proc_matches "no_such_marker_$$" && r=yes || r=no; check "proc_matches absent marker" "$r" no
   kill "$marker_pid" 2> /dev/null; wait "$marker_pid" 2> /dev/null
   proc_matches "gate_selftest_marker_$$.py shard" && r=yes || r=no; check "proc_matches after kill" "$r" no
+  # L11: shard_running counts a process whose ARGV holds gate_r14.py followed by shard, not any command line that carries the text
+  GATE_PY=gate_selftest_shard.py
+  python3 -c 'import time; time.sleep(30)' x/gate_selftest_shard.py shard --machine 7 &
+  sp1=$!
+  sh -c 'sleep 30; : gate_selftest_shard.py shard' &
+  sp2=$!
+  sleep 1
+  check "L11: script_procs counts the interpreter whose argv names the gate and shard (1), not a sh -c that carries the text" "$(script_procs gate_selftest_shard.py shard)" 1
+  shard_running && r=yes || r=no; check "L11: shard_running yes" "$r" yes
+  kill "$sp1" "$sp2" 2> /dev/null; wait "$sp1" "$sp2" 2> /dev/null
+  shard_running && r=yes || r=no; check "L11: shard_running no after the kill" "$r" no
+  GATE_PY=gate_selftest_marker.py
 
   # 3. decide(): build allowance 3 h, stall rule 45 min after the week appears
   : > "$LOG"
@@ -359,7 +434,7 @@ self_test() {
   : > "$LOG"; : > "$LOOKS"; rm -f "$ROWS" "$WEEK"; : > "$OPS/interruptions.log"
   FAKE_NOW=100000
   now_s() { echo "$FAKE_NOW"; }
-  proc_matches() { [ "$FAKE_RUN" = 1 ]; }
+  shard_running() { [ "$FAKE_RUN" = 1 ]; }
   FAKE_RUN=1; tick_no=0; noprog=0; built=0; start_shard "keeper start"
   FAKE_NOW=$((FAKE_NOW + 170 * 60)); tick; check "tick 170 min of build" "$verdict" continue
   check "no restart within the build allowance" "$(grep -c 'restart 1' "$OPS/interruptions.log")" 0
@@ -425,20 +500,46 @@ self_test() {
   check "tick refuses to restart on a different Chromium" "$verdict" refused
   check "refusal logged" "$(grep -c 'restart refused: Chromium differs' "$OPS/interruptions.log")" 1
   PREFLIGHT=0
-  # HEAD == LAUNCH (D12): refuse to start on any other commit; the last line of the LAUNCH file wins (amendment)
-  head_sha() { echo abc1234; }
-  LAUNCH=""; rm -f "$OPS_ROOT/LAUNCH"
-  launch_check > /dev/null && r=ok || r=fail; check "no LAUNCH recorded: no check" "$r" ok
-  LAUNCH=abc1234; launch_check > /dev/null && r=ok || r=fail; check "HEAD == LAUNCH (env): ok" "$r" ok
-  LAUNCH=abc1234def0; launch_check > /dev/null && r=ok || r=fail; check "12-character LAUNCH, 7-character HEAD: ok" "$r" ok
-  LAUNCH=999aaaa; check "HEAD != LAUNCH: refused with a message" "$(launch_check)" "HEAD != LAUNCH (HEAD abc1234, LAUNCH 999aaaa)"
-  printf 'LAUNCH 999aaaa\n' > "$OPS_ROOT/LAUNCH"; printf 'LAUNCH abc1234 amendment\n' >> "$OPS_ROOT/LAUNCH"
+  # H1 (phase B review): HEAD must CONTAIN LAUNCH (not equal it) and the lock check must pass; the last line of LAUNCH wins
+  unset -f head_sha; head_sha() { git -C "$R" rev-parse --short HEAD 2> /dev/null; }
+  echo a > "$R/a.txt"; git -C "$R" add a.txt; git -C "$R" commit -q -m launch
+  LAUNCH_SHA=$(git -C "$R" rev-parse --short HEAD); LAUNCH=""; rm -f "$OPS_ROOT/LAUNCH"
+  launch_check > /dev/null && r=ok || r=fail; check "no LAUNCH recorded: no ancestor check, lock check passes" "$r" ok
+  LAUNCH=$LAUNCH_SHA; launch_check > /dev/null && r=ok || r=fail; check "HEAD == LAUNCH (env): ok" "$r" ok
+  LAUNCH=$(git -C "$R" rev-parse HEAD); launch_check > /dev/null && r=ok || r=fail; check "40-character LAUNCH: ok" "$r" ok
+  LAUNCH=$LAUNCH_SHA
+  mkdir -p "$R/pipeline/p14_runs/sealed_rp14/shards"; echo s > "$R/pipeline/p14_runs/sealed_rp14/shards/m7.jsonl"
+  git -C "$R" add -A pipeline/p14_runs; git -C "$R" commit -q -m "shard commit after LAUNCH"
+  launch_check > /dev/null && r=ok || r=fail; check "H1: LAUNCH, then a shard commit, then a restart passes (the old HEAD == LAUNCH refused it)" "$r" ok
+  mkdir -p "$R/realplayer14"; echo changed > "$R/realplayer14/harness.py"; git -C "$R" add -A realplayer14; git -C "$R" commit -q -m "locked file changed"
+  launch_check > /dev/null && r=ok || r=fail; check "... a commit touching realplayer14/ passes the ancestor test (the lock check is what catches it)" "$r" ok
+  LOCK_CHECK_CMD=lock_bad
+  check "H1: a changed locked file is refused through the lock check" "$(launch_check)" "lock_r14 check failed: R14.lock MISMATCH: realplayer14/harness.py"
+  LOCK_CHECK_CMD=lock_ok
+  git -C "$R" checkout -q -b other "$LAUNCH_SHA"; echo o > "$R/o.txt"; git -C "$R" add o.txt; git -C "$R" commit -q -m other
+  OTHER_SHA=$(git -C "$R" rev-parse --short HEAD); git -C "$R" checkout -q -
+  LAUNCH=$OTHER_SHA; check "HEAD does not contain LAUNCH (a commit on another line): refused with a message" "$(launch_check)" "HEAD does not contain LAUNCH (HEAD $(head_sha), LAUNCH $OTHER_SHA)"
+  LAUNCH=deadbee; check "LAUNCH not a commit of this clone: refused (pull first)" "$(launch_check)" "LAUNCH deadbee is not a commit of this clone (git pull first)"
+  LAUNCH=""; unset LOCK_CHECK_CMD
+  check "R14.lock missing (before the freeze): refusal with a clear message" "$(launch_check)" "R14.lock is missing (the lock is written at the freeze): refusing to play without it"
+  LOCK_CHECK_CMD=lock_ok
+  printf 'LAUNCH %s\n' "$OTHER_SHA" > "$OPS_ROOT/LAUNCH"; printf 'LAUNCH %s amendment\n' "$LAUNCH_SHA" >> "$OPS_ROOT/LAUNCH"
   launch_check > /dev/null && r=ok || r=fail; check "an amendment line moves LAUNCH (last line wins; the file beats the env)" "$r" ok
-  printf 'LAUNCH 999aaaa\n' > "$OPS_ROOT/LAUNCH"
+  printf 'LAUNCH %s\n' "$OTHER_SHA" > "$OPS_ROOT/LAUNCH"
   FAKE_RUN=0; : > "$OPS/interruptions.log"; printf '=== start q\n=== exit 3\n' > "$LOG"; noprog=0; tick
-  check "tick refuses to start on HEAD != LAUNCH" "$verdict $(grep -c 'restart refused: HEAD != LAUNCH' "$OPS/interruptions.log")" "refused 1"
-  rm -f "$OPS_ROOT/LAUNCH"; LAUNCH=""; unset -f head_sha; head_sha() { git -C "$R" rev-parse --short HEAD 2> /dev/null; }
+  check "tick refuses to start when HEAD does not contain LAUNCH" "$verdict $(grep -c 'restart refused: HEAD does not contain LAUNCH' "$OPS/interruptions.log")" "refused 1"
+  rm -f "$OPS_ROOT/LAUNCH"; LAUNCH=""
+  : > "$OPS/interruptions.log"; LOCK_CHECK_CMD=lock_bad; noprog=0; tick
+  check "tick refuses to start on a failed lock check" "$verdict $(grep -c 'restart refused: lock_r14 check failed' "$OPS/interruptions.log")" "refused 1"
+  LOCK_CHECK_CMD=lock_ok
   noprog=0
+  # M4: the fetch takes the gate's git lock; exit 6 (push pending) is a restart, never FINISHED
+  ( flock 9; sleep 3 ) 9> "$(git_lock_file)" &
+  lkp=$!
+  sleep 1; BRANCH=main; t0=$(date +%s); git_fetch; t1=$(date +%s); BRANCH=""; wait "$lkp"
+  [ $((t1 - t0)) -ge 1 ] && r=waited || r=no_wait; check "M4: git_fetch waits for the gate's git lock" "$r" waited
+  printf '=== start q\n=== exit 6\n' > "$LOG"
+  check "M2: gate exit 6 (the last push failed) is not FINISHED" "$(decide 0 1 0 1)" "shard not running (=== exit 6)"
   # exit 4 of the gate restarts at once and does not count as a restart without progress; exit 5 waits
   CHROME_SHA=$(sha256sum "$CHROME" | awk '{print $1}')
   FAKE_RUN=0; : > "$OPS/interruptions.log"; printf '=== start q\n=== exit 4\n' > "$LOG"; noprog=2; tick

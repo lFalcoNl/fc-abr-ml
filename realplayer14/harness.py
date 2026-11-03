@@ -64,8 +64,10 @@ sys.path.insert(0, str(HERE))
 ROOT = Path(os.environ.get("FCABR_REPO") or HERE.parent)   # FCABR_REPO: tests staged elsewhere
 MEDIA = ROOT / "realplayer" / "media"       # RP1's media, read only
 RAM = Path("/dev/shm/rp")
-CHROME_SRC = Path(os.environ.get("RP14_CHROME_SRC") or "/opt/pw-browsers/chromium-1194")   # the PINNED build, nothing else
-CHROME_SHA = os.environ.get("RP14_CHROME_SHA") or "85918a9937192b78da8edb51c38a7af4920ac6bd9ba19939ecb0bb724d5a1a95"
+PINNED_CHROME_SRC = "/opt/pw-browsers/chromium-1194"
+PINNED_CHROME_SHA = "85918a9937192b78da8edb51c38a7af4920ac6bd9ba19939ecb0bb724d5a1a95"
+CHROME_SRC = Path(os.environ.get("RP14_CHROME_SRC") or PINNED_CHROME_SRC)   # the PINNED build, nothing else
+CHROME_SHA = os.environ.get("RP14_CHROME_SHA") or PINNED_CHROME_SHA
 SERVER_PORT = 8800
 SESSION_TIMEOUT_S = 1200.0
 QUIET_S = 180.0                 # R14: a session with no player event for this long is ended (R13: only the 1200 s limit)
@@ -127,6 +129,12 @@ class ChromeMismatch(SystemExit):
 _SHA_CACHE: dict[tuple[str, int, int, int], str] = {}
 
 
+def chrome_override() -> bool:
+    """L5: True when the environment replaced the pinned build path or sha256 (``RP14_CHROME_SRC`` / ``RP14_CHROME_SHA``;
+    for tests only). The gate refuses to play a shard with an override, so an override can never reach a registered row."""
+    return str(CHROME_SRC) != PINNED_CHROME_SRC or CHROME_SHA != PINNED_CHROME_SHA
+
+
 def chrome_sha256() -> str:
     """sha256 of the RAM Chromium binary (cached while the file is unchanged: path, inode, size, mtime). Each row's logs
     carry it and the gate's shard commit can record it."""
@@ -162,6 +170,9 @@ def stage() -> None:
     RAM.mkdir(parents=True, exist_ok=True)
     if not (RAM / "media").exists():
         shutil.copytree(MEDIA, RAM / "media")
+    if chrome().exists() and chrome_sha256() != CHROME_SHA and CHROME_SRC.is_dir():
+        shutil.rmtree(RAM / "chromium", ignore_errors=True)      # L5: a RAM copy that differs is made again from the pinned build
+        _SHA_CACHE.clear()
     if not chrome().exists():
         if not CHROME_SRC.is_dir():
             raise ChromeMismatch(f"the pinned Chromium {CHROME_SRC} is not installed: run the machine setup")

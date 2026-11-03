@@ -2,7 +2,9 @@
 # rp14_m0_restore.sh - the COORDINATING session after a container restart (operational only). The coordinator PLAYS
 # machine 0 (owner's R14 layout, F-operations-2), so a restart destroys its keeper, its Chromium state and the poller.
 # In this order it:
-#   1. refuses (exit 1) when the final analysis is already recorded: nothing is restarted;
+#   1. refuses (exit 1) when the final analysis is already recorded (in the local TEST_LOOKS.jsonl or, after a fetch under the
+#      gate's git lock, on origin/<branch>: the final poller commits it from its separate worktree, so the playing clone has
+#      not pulled it): nothing is restarted;
 #   2. points `origin` back at lFalcoNl/fc-abr-ml and refuses on an unfinished git operation;
 #   3. checks the locks (`lock_r13.py check`, `lock_r14.py check`): a restart must not leave a changed locked file;
 #   4. refuses while a CPU-heavy job runs (a /proc argv scan of python processes whose argv holds exp_*, planner_ablation,
@@ -11,8 +13,10 @@
 #   6. restarts rp14_final_poller.sh if it is not running, and `keeper_r14.sh 0` if machine 0 is unfinished (no
 #      `finished its windows` line in rp14_ops/m0/interruptions.log) and no keeper 0 runs (a /proc scan; no `ps | grep`,
 #      no pgrep -f, no signal sent);
-#   7. writes ONE line to pipeline/p14_runs/rp14_ops/coordinator.log (never into m0/) and prints it. It does not commit:
-#      the poller commits coordinator.log itself under the gate's git lock (r14_git.lock); no hand commits on this clone.
+#   7. writes ONE line to pipeline/p14_runs/rp14_ops/coordinator.local.log (never into m0/) and prints it. It does not commit:
+#      the poller appends the new local lines to coordinator.log in its own worktree (<repo>/../rp14_final_wt, recreated by the
+#      poller if the restart lost it, `git worktree prune` first) and pushes from there; no commit, pull or checkout touches
+#      this playing clone (phase B review H3b).
 #
 #     sh pipeline/rp14_m0_restore.sh              # from anywhere; resolves the repository from the script location
 #     sh pipeline/rp14_m0_restore.sh --self-test  # fake repository in a mktemp directory; starts nothing real
@@ -79,16 +83,20 @@ restore() {
   : "${POLLER:=$R/pipeline/rp14_final_poller.sh}"
   : "${KEEPER:=$R/pipeline/keeper_r14.sh}"
   OPS=$R/pipeline/p14_runs/rp14_ops
-  LOG=$OPS/coordinator.log
+  LOG=$OPS/coordinator.local.log
   mkdir -p "$OPS"
   looks=$R/pipeline/TEST_LOOKS.jsonl
-  if [ -f "$looks" ] && grep -q -F -e "$FINAL" "$looks"; then
-    echo "RP14 already has its final analysis: nothing restarted"
-    return 1
-  fi
   old=$(git remote get-url origin 2> /dev/null || echo none)
   if [ "$old" = none ]; then git remote add origin "$ORIGIN_URL"; else git remote set-url origin "$ORIGIN_URL"; fi
   notes="origin set to $ORIGIN_URL (was $old)"
+  br=$(git branch --show-current)
+  gd=$(git rev-parse --absolute-git-dir 2> /dev/null || echo "$R/.git")
+  ( flock 9; git fetch -q origin "$br" ) 2> /dev/null 9> "$gd/r14_git.lock"       # the fetch takes the gate's lock; no checkout
+  if { [ -f "$looks" ] && grep -q -F -e "$FINAL" "$looks"; } || \
+     git show "origin/$br:pipeline/TEST_LOOKS.jsonl" 2> /dev/null | grep -q -F -e "$FINAL"; then
+    echo "RP14 already has its final analysis: nothing restarted"
+    return 1
+  fi
   for op in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD; do
     if [ -e "$(git rev-parse --git-path "$op" 2> /dev/null)" ]; then
       echo "an unfinished git operation ($op) is in $R: finish or abort it by hand, then run this script again"
@@ -153,7 +161,7 @@ self_test() {
   fake=${RESTORE_SELFTEST_DIR:-$(mktemp -d)}
   mkdir -p "$fake"; rm -rf "$fake/repo"; mkdir -p "$fake/repo/pipeline"
   git -C "$fake/repo" init -q 2> /dev/null
-  R=$fake/repo; CL=$R/pipeline/p14_runs/rp14_ops/coordinator.log
+  R=$fake/repo; CL=$R/pipeline/p14_runs/rp14_ops/coordinator.local.log
   # fake poller and keeper: sleepers; the fake keeper's `check` exits with the code in $R/keeper_rc
   printf '#!/bin/sh\nsleep 30\n' > "$R/pipeline/rp14_final_poller.sh"
   printf '#!/bin/sh\nif [ "$1" = check ]; then echo "fake check"; exit "$(cat "%s/keeper_rc")"; fi\nsleep 30\n' "$R" > "$R/pipeline/keeper_r14.sh"
@@ -176,7 +184,7 @@ self_test() {
   check "line says keeper 0 would be started" "$(grep -c 'DRY: would start keeper_r14.sh 0' "$CL")" 1
   check "line says the keeper check passed" "$(grep -c 'keeper check OK' "$CL")" 1
   check "no m0 directory is created" "$([ -e "$R/pipeline/p14_runs/rp14_ops/m0" ] && echo yes || echo no)" no
-  check "only coordinator.log written" "$(ls "$R/pipeline/p14_runs/rp14_ops")" coordinator.log
+  check "only the local coordinator log written" "$(ls "$R/pipeline/p14_runs/rp14_ops")" coordinator.local.log
   # a real start of the fake poller and keeper; a second run sees both running and starts neither
   out=$(FCABR_REPO=$R HEAVY_CMD=true sh "$SELF" 2>&1)
   check "fake poller started" "$(printf '%s\n' "$out" | grep -c 'poller restarted')" 1
@@ -234,6 +242,20 @@ self_test() {
   printf '{"prereg": "PREREG_R14", "event": "result", "kind": "rp14", "final": true}\n' > "$R/pipeline/TEST_LOOKS.jsonl"
   out=$(FCABR_REPO=$R DRY=1 HEAVY_CMD=true sh "$SELF" 2>&1); rc=$?
   check "final recorded refuses" "$rc" 1
+  # H3b: the final is on origin only (the poller pushed it from its worktree; this clone has not pulled): refuse too
+  rm -f "$R/pipeline/TEST_LOOKS.jsonl"; rm -rf "$fake/origin.git" "$fake/o2"
+  git init -q --bare "$fake/origin.git" 2> /dev/null
+  git -C "$R" config user.name t; git -C "$R" config user.email t@t
+  git -C "$R" checkout -q -b main 2> /dev/null || git -C "$R" checkout -q main
+  git -C "$R" add pipeline/rp14_final_poller.sh; git -C "$R" commit -q -m base
+  git clone -q -b main "$fake/origin.git" "$fake/o2" 2> /dev/null || { git -C "$R" push -q "$fake/origin.git" main 2> /dev/null; git clone -q -b main "$fake/origin.git" "$fake/o2" 2> /dev/null; }
+  git -C "$fake/o2" config user.name t; git -C "$fake/o2" config user.email t@t
+  mkdir -p "$fake/o2/pipeline"
+  printf '{"prereg": "PREREG_R14", "event": "result", "kind": "rp14", "final": true}\n' > "$fake/o2/pipeline/TEST_LOOKS.jsonl"
+  git -C "$fake/o2" add -A; git -C "$fake/o2" commit -q -m final; git -C "$fake/o2" push -q origin main 2> /dev/null
+  out=$(FCABR_REPO=$R ORIGIN_URL=$fake/origin.git DRY=1 HEAVY_CMD=true sh "$SELF" 2>&1); rc=$?
+  check "final recorded on origin only (local TEST_LOOKS.jsonl absent): refuses" "$rc $(printf '%s\n' "$out" | grep -c 'already has its final analysis')" "1 1"
+  check "... and the playing clone was not pulled (no TEST_LOOKS.jsonl appeared)" "$([ -e "$R/pipeline/TEST_LOOKS.jsonl" ] && echo present || echo absent)" absent
   stop_fakes
   if [ "$t_fail" -eq 0 ]; then echo "rp14_m0_restore self-test OK (fake directory $fake)"; return 0; fi
   echo "rp14_m0_restore self-test FAILED: $t_fail"; return 1

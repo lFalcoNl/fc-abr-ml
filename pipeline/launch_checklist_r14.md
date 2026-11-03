@@ -4,9 +4,13 @@ Layout (the owner's, 2026-11-03): `M` = 50 machines (`MACHINES` in `gate_r14.py`
 49 Haiku worker sessions (`claude-haiku-5-5`) play K = 1..49. 120 windows per machine in 2 segments of 60 (`PUSH_EVERY` =
 3000); `owner(i) = (i // 5) % 50`, so every machine plays all 5 ML seeds (24 windows per machine-seed cell, 12 per segment);
 8 lanes. `LAUNCH` = the commit every machine runs. Nothing here changes a registered quantity; it is scheduling and
-recording. Tick every box in order; write the answers to `pipeline/p14_runs/rp14_ops/coordinator.log` (one line per step,
-UTC first). **No hand commits on the playing clone** (it holds machine 0): `coordinator.log` is committed and pushed by
-`rp14_final_poller.sh` itself under the gate's git lock (`r14_git.lock`); do not `git add` or `git commit` there.
+recording. Tick every box in order; write the answers to the LOCAL file `pipeline/p14_runs/rp14_ops/coordinator.local.log` (one
+line per step, UTC first; it is untracked). **No hand commits, pulls or checkouts on the playing clone while it plays** (it
+holds machine 0): `rp14_final_poller.sh` appends the new local lines to the committed `coordinator.log` in its own separate
+worktree `<repo>/../rp14_final_wt` (created by the poller's first cycle with `git worktree add --detach`, reset to
+`origin/main` each cycle) and pushes from there, and it runs `gate_r14.py final` in that worktree, so the playing clone's
+working tree changes only at the gate's own segment-boundary pull. Do not `git add` or `git commit` on the playing clone
+after step A5.
 
 ## A. Before any worker session exists
 
@@ -34,18 +38,25 @@ UTC first). **No hand commits on the playing clone** (it holds machine 0): `coor
    build`; `sh pipeline/rp14_m0_restore.sh` lists them and refuses); `sh pipeline/rp14_machine_setup.sh` ends with `RP14
    machine setup OK` (it builds the media; run it before any lock check on a fresh clone); then
    `sh pipeline/keeper_r14.sh check` prints `quick check OK`.
-5. **Fix `LAUNCH`.** `git rev-parse --short origin/main` after the look is pushed; every worker must be on exactly it
-   (`RP14_WORKER.md` section 1.2). Record it: `echo "LAUNCH $(git rev-parse --short origin/main)" >> pipeline/p14_runs/rp14_ops/LAUNCH`
-   (the keeper refuses to start a shard unless `git rev-parse --short HEAD` equals the LAST line of this file, else `$LAUNCH`, and logs
-   `restart refused: HEAD != LAUNCH`; a committed protocol amendment that moves LAUNCH is recorded by appending a new `LAUNCH <sha>` line).
+5. **Fix `LAUNCH` and commit it, once.** `L=$(git rev-parse --short origin/main)` after the look is pushed (this is the launch
+   commit). Record it in the tracked file and commit and push that file now, before any worker session or shard exists (the one
+   hand commit the checklist allows; the clone is not playing yet):
+   `echo "LAUNCH $L" >> pipeline/p14_runs/rp14_ops/LAUNCH && git add -f pipeline/p14_runs/rp14_ops/LAUNCH && git commit -m "RP14 LAUNCH $L" -- pipeline/p14_runs/rp14_ops/LAUNCH && git push origin main`.
+   Every clone then has the file; the keeper falls back to `$LAUNCH` only if the file is absent. A machine may start (and restart)
+   only if (a) `git merge-base --is-ancestor <LAUNCH> HEAD` holds, i.e. its HEAD **contains** the launch commit (a pull, a shard
+   commit or a push after it is fine; the old `HEAD == LAUNCH` test refused every restart after the first push), and (b)
+   `python3 pipeline/lock_r14.py check` prints `R14.lock OK` (a locked file that changed is what it catches). The keeper
+   refuses with `restart refused: HEAD does not contain LAUNCH` / `restart refused: lock_r14 check failed: ...`, and with
+   `R14.lock is missing` before the freeze. A committed protocol amendment that moves LAUNCH appends a new `LAUNCH <sha>` line.
 
 ## B. Creating the sessions
 
-0. **Record the launch time, once, before the first session is created** (the gate's lost-machine deadline `LOST_DEADLINE_H`
-   counts from it; `gate_r14.launch_time()` reads the first line of `coordinator.log` whose FIRST word is `launch`, followed by
-   an ISO UTC time; this one line does not start with the UTC stamp the other lines use):
-   `echo "launch $(date -u +%FT%TZ) LAUNCH $(git rev-parse --short origin/main)" >> pipeline/p14_runs/rp14_ops/coordinator.log`
-   (do not commit it by hand: the final poller commits `coordinator.log`). Check it: `cd abr_v2 && python3 -c "import sys;
+0. **Record the launch time, once, before the first session is created** (the segment deadlines `SEGMENT_DEADLINE_H` = 18 h and
+   30 h count from it; `gate_r14.launch_time()` reads the first line of `coordinator.log` (committed) or, before the poller
+   has synced, of `coordinator.local.log` whose FIRST word is `launch`, followed by an ISO UTC time; this one line does not
+   start with the UTC stamp the other lines use):
+   `echo "launch $(date -u +%FT%TZ) LAUNCH $(git rev-parse --short origin/main)" >> pipeline/p14_runs/rp14_ops/coordinator.local.log`
+   (do not commit it by hand: the final poller commits `coordinator.log` from its worktree). Check it: `cd abr_v2 && python3 -c "import sys;
    sys.path.insert(0,'../pipeline'); import gate_r14; print(gate_r14.launch_time())"` prints the time, not `None`.
 1. Prepare 49 prompts: the text of `RP14_WORKER.md` with `K`, `M` = 50, `LAUNCH` substituted. The opening prompt holds the
    whole brief; no peer message is needed to start anything. Use the title `RP14 worker K`, the tag `rp14`, and the model
@@ -72,12 +83,13 @@ intervals.
 
 | file (under `pipeline/p14_runs/rp14_ops/`) | written by | content | committed |
 |---|---|---|---|
-| `coordinator.log` | the coordinator and the poller | launch parameters, capacity checks, creations, take-overs, restarts, limit events, and the poller's lines (pull and gate exit status) | by the poller, under `r14_git.lock` (no hand commits) |
-| `mK/interruptions.log` | machine K's keeper (and a worker's one restart line) | every (re)start with its reason (lane failures carry `(<class> slot <S>)`), `finished`, `stopped`, `giving up`, `restart refused` | with each shard by the gate |
-| `mK/gate_run.log`, `keeper.out`, `heartbeat`, `cleanup.log`, `dry.log`, `lane_failures.log` | keeper / harness | raw gate output, last tick, removed profile dirs, per-attempt failure classes | not all (local; `.git/info/exclude`) |
+| `coordinator.local.log` | the coordinator, `rp14_m0_restore.sh` and the poller | launch parameters, capacity checks, creations, take-overs, restarts, limit events, and the poller's lines (sync and gate exit status) | no (local, untracked); the poller appends its new lines to `coordinator.log` in its worktree and pushes them |
+| `coordinator.log` | the final poller, from its worktree | the same lines, as committed | by the poller, under `r14_git.lock`, from `<repo>/../rp14_final_wt` (never on the playing clone) |
+| `mK/interruptions.log`, `heartbeat`, `lane_failures.log`, `chrome.sha256` | machine K's keeper, lanes and gate | every (re)start with its reason (lane failures carry `(<class> slot <S>)`), `finished`, `stopped`, `giving up`, `restart refused`; the last tick; per-attempt failure classes; the browser hash | LOCAL and untracked; the gate copies each to `mK/committed/<name>` under `r14_git.lock` and commits that with each shard (M4) |
+| `mK/gate_run.log`, `keeper.out`, `cleanup.log`, `dry.log` | keeper | raw gate output, removed profile dirs | no (local; `.git/info/exclude`) |
 
-Rules: the coordinator writes `coordinator.log` and its own `m0/` files through its keeper only; a worker never writes
-`coordinator.log`; nobody opens `sealed_rp14/`.
+Rules: the coordinator writes `coordinator.local.log` and its own `m0/` files through its keeper only; a worker never writes
+`coordinator.log` or `coordinator.local.log`; nobody opens `sealed_rp14/`.
 
 ## D. Resume procedure
 
@@ -88,12 +100,15 @@ itself stop play.
 |---|---|---|
 | a worker session is `FAILED` / `IDLE` (limit, error) but its shards keep arriving on `main` | the keeper still runs | none; do not message it. After the limit resets one `send_message` "resume" |
 | the shard of K is older than expected (a segment is 60 windows / 8 lanes x 25 min = about 3.1 h) and the session is dead | the container probably restarted: the keeper died with it | take-over below |
-| **the coordinator was restarted** | its keeper 0, the poller and the origin setting are lost | `sh pipeline/rp14_m0_restore.sh`: it resets `origin`, checks the locks, refuses while CPU-heavy jobs run (it lists them), runs `keeper_r14.sh check`, restarts the poller, restarts `keeper_r14.sh 0` if machine 0 is unfinished, and writes ONE `coordinator.log` line (the poller commits it) |
+| **the coordinator was restarted** | its keeper 0, the poller and the origin setting are lost | `sh pipeline/rp14_m0_restore.sh`: it resets `origin`, fetches (under the git lock; no pull) and refuses if the final is already on `origin`, checks the locks, refuses while CPU-heavy jobs run (it lists them), runs `keeper_r14.sh check`, restarts the poller (which re-creates its worktree if the restart lost it), restarts `keeper_r14.sh 0` if machine 0 is unfinished (the keeper repeats the ancestor and lock tests), and writes ONE line to `coordinator.local.log` (the poller commits it from its worktree) |
 | all sessions failed at once | account limit | create no replacements; wait for `resetsAt`, then take over in K order |
 
 Take-over of K: create one new session `RP14 worker K` (same prompt, same `LAUNCH` unless a protocol amendment is on
-`main`; then the new `LAUNCH` and the amendment's text). It runs `RP14_WORKER.md` from section 1; the gate restores the rows
-K already pushed and replays only unpushed windows. Archive the dead session after the new one reports `keeper started`.
+`main`; then the new `LAUNCH` and the amendment's text). It runs `RP14_WORKER.md` from section 1; the gate pulls first, then
+restores the rows K already pushed and replays only unpushed windows. Archive the dead session after the new one reports
+`keeper started`. **Deadlines:** a (machine, segment) that is not on `main` 18 h (segment 1) / 30 h (segment 2) after the
+launch line is excluded whole from the analysis (the machine's other segment stays), so replace a lost machine early; the
+analysis needs at least 4800 windows (40 machine-pairs of segments).
 A window in flight at an interruption replays from scratch; this is the protocol, and every interruption is counted in the
 report (classes: container restart, lane failure, no new window, shard not running, restart refused).
 

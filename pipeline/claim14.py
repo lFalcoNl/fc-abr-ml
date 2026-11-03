@@ -86,14 +86,17 @@ SEED_DECIDE, SEED_REPORT = 14050, 14051                   # DRAFT (D8): final va
 MAX_EXCLUDED: int | None = 30                             # DRAFT (D11): 0.5% of 6000 windows may fail and be excluded
 MIN_ANALYSED = 4800                                       # DRAFT: fewest windows analysed after losing whole machines
 MACHINES = 50                                             # DRAFT: the owner's layout (windows per machine: 120)
+PUSH_EVERY = 3000                                         # DRAFT: must equal the gate's PUSH_EVERY (2 segments of 60 per machine)
 LOST_MACHINE_RULE = (
-    "DRAFT lost-machine rule (F-statistics-2, F-rp13risk-6). The analysed sample may exclude whole machines that never "
-    "pushed a first segment by a count-based deadline (set by the gate from the launch time, before any result is seen), "
-    "never partial machines: a machine that pushed anything keeps every window it pushed and its remaining windows count "
-    "as failed (D11). The owner rule (i // 5) % machines gives every machine all five ML seeds in equal number (24 "
-    "windows per machine-seed cell), so any whole-machine exclusion keeps the seeds balanced. The analysed n must be at "
-    "least MIN_ANALYSED = 4800 (40 machines); fewer is no analysis. The rule is registered in advance and applied by the "
-    "gate; it is an amendment-free rule.")
+    "DRAFT lost-segment rule (F-statistics-2, F-rp13risk-6; changed after the phase B review H2, 2026-11-03). Every machine "
+    "pushes two segments of 60 windows; SEGMENT_DEADLINE_H = (18, 30) hours after the launch line is the time by which "
+    "segment 1 and segment 2 of every machine must be on origin/main (set by the gate, outcome-blind). A (machine, segment) "
+    "window set that is not on origin/main when its deadline has passed is excluded WHOLE (a pushed segment is never "
+    "split); the other segment of that machine is kept. The owner rule (i // 5) % machines gives every machine-segment all "
+    "five ML seeds in equal number (12 per seed), so the seeds stay balanced under any such exclusion. The analysed n must "
+    "be at least MIN_ANALYSED = 4800 (40 machine-pairs of segments); fewer is no analysis. MAX_EXCLUDED counts failed "
+    "windows only. A machine that lost both segments is a lost machine (the old whole-machine rule is the special case). "
+    "The rule is registered in advance and applied by the gate; it is an amendment-free rule.")
 _DEFAULT = object()
 
 
@@ -187,7 +190,8 @@ def tests(rows: list[dict[str, Any]], seed: int, alpha: float, comparators: tupl
                       alpha, seed, c, p1203) for m in test_list(p1203)}
         sec = {m: secondary(np.array([r["m"]["ml"][m] for r in rows]), np.array([r["m"][c][m] for r in rows]), m, cl,
                             seed) for m in _secondary_keys(rows, c, p1203)}
-        out[c] = {"tests": res, "pass": all(v["pass"] for v in res.values()), "secondary": sec}
+        miss = [m for m in SECONDARY if m not in test_list(p1203) and m not in sec]       # L7: never dropped silently
+        out[c] = {"tests": res, "pass": all(v["pass"] for v in res.values()), "secondary": sec, "secondary_missing": miss}
     return out
 
 
@@ -202,21 +206,43 @@ def counts(t: dict[str, Any]) -> dict[str, int]:
     return {"passed": c["sup_passed"] + c["ni_passed"], "of": c["sup_of"] + c["ni_of"], **c}
 
 
-def exclude_lost_machines(lost: list[int] | tuple[int, ...], machines: int = MACHINES, n_windows: int = RP_WINDOWS,
-                          n_seeds: int = N_SEEDS, owner: Any = None) -> dict[str, Any]:
-    """LOST_MACHINE_RULE as a function: the windows analysed when whole machines ``lost`` are excluded. Raises if the
-    machines are not valid, the seeds become unbalanced, or fewer than MIN_ANALYSED windows remain."""
+def exclude_lost(lost: Any, machines: int | None = None, n_windows: int | None = None, n_seeds: int = N_SEEDS,
+                 owner: Any = None, push_every: int | None = None) -> dict[str, Any]:
+    """LOST_MACHINE_RULE as a function: the windows analysed when the (machine, segment) window sets in ``lost`` (pairs
+    ``(k, s)``; segment s = window // push_every) are excluded whole. Raises if a pair is not valid, the seeds become
+    unbalanced, or fewer than MIN_ANALYSED windows remain. Returns {"lost": [[k, s], ...], "lost_machines": [machines
+    that lost every segment], "kept", "n", "seed_counts"}."""
+    machines = MACHINES if machines is None else machines
+    n_windows = RP_WINDOWS if n_windows is None else n_windows
+    push_every = PUSH_EVERY if push_every is None else push_every
     own = owner or ff.owner14
-    lost_s = sorted(set(int(m) for m in lost))
-    if any(not 0 <= m < machines for m in lost_s):
-        raise ValueError(f"lost machines {lost_s} are not all in 0..{machines - 1}")
-    keep = [i for i in range(n_windows) if own(i, machines) not in lost_s]
+    n_seg = max(1, n_windows // push_every)
+    pairs = sorted({(int(k), int(s)) for k, s in lost})
+    if any(not 0 <= k < machines or not 0 <= s < n_seg for k, s in pairs):
+        raise ValueError(f"lost (machine, segment) pairs {pairs} are not all in 0..{machines - 1} x 0..{n_seg - 1}")
+    dead = set(pairs)
+    keep = [i for i in range(n_windows) if (own(i, machines), i // push_every) not in dead]
     seeds = [sum(1 for i in keep if i % n_seeds == s) for s in range(n_seeds)]
     if len(set(seeds)) != 1:
-        raise ValueError(f"excluding machines {lost_s} leaves the ML seeds unbalanced: {seeds}")
+        raise ValueError(f"excluding {pairs} leaves the ML seeds unbalanced: {seeds}")
     if len(keep) < MIN_ANALYSED:
         raise ValueError(f"only {len(keep)} windows would be analysed, fewer than MIN_ANALYSED = {MIN_ANALYSED}")
-    return {"lost": lost_s, "kept": keep, "n": len(keep), "seed_counts": seeds}
+    whole = [k for k in range(machines) if all((k, s) in dead for s in range(n_seg))]
+    return {"lost": [list(p) for p in pairs], "lost_machines": whole, "kept": keep, "n": len(keep), "seed_counts": seeds}
+
+
+def exclude_lost_machines(lost: list[int] | tuple[int, ...], machines: int | None = None, n_windows: int | None = None,
+                          n_seeds: int = N_SEEDS, owner: Any = None) -> dict[str, Any]:
+    """The old whole-machine rule (kept as a wrapper): every segment of each machine in ``lost``. Result as
+    ``exclude_lost`` with the machines under "lost" (not the pairs)."""
+    machines_ = MACHINES if machines is None else machines
+    n_windows_ = RP_WINDOWS if n_windows is None else n_windows
+    lost_s = sorted(set(int(m) for m in lost))
+    if any(not 0 <= m < machines_ for m in lost_s):
+        raise ValueError(f"lost machines {lost_s} are not all in 0..{machines_ - 1}")
+    n_seg = max(1, n_windows_ // PUSH_EVERY)
+    r = exclude_lost([(m, s) for m in lost_s for s in range(n_seg)], machines_, n_windows_, n_seeds, owner)
+    return {**r, "lost": lost_s}
 
 
 def _failed_index(f: Any) -> int:
@@ -248,18 +274,46 @@ def failure_table(failed: list[Any]) -> dict[str, Any]:
     return {"slots": dict(sorted(slots.items())), "sunk_by": dict(sorted(sunk.items())), "no_tries_recorded": unknown}
 
 
-def _check_accounting(n_rows: int, failed: list[Any], expected: int, lost_machines: Any) -> list[int]:
+def _lost_pairs(lost_machines: Any, lost_segments: Any, push_every: int | None = None,
+                n_windows: int | None = None) -> list[tuple[int, int]]:
+    """Whole lost machines (every segment) and lost (machine, segment) pairs as one sorted list of pairs."""
+    n_seg = max(1, (RP_WINDOWS if n_windows is None else n_windows) // (PUSH_EVERY if push_every is None else push_every))
+    pairs = {(int(k), s) for k in (lost_machines or ()) for s in range(n_seg)} | {(int(k), int(s)) for k, s in (lost_segments or ())}
+    return sorted(pairs)
+
+
+def _check_accounting(n_rows: int, failed: list[Any], expected: int, lost_machines: Any, lost_segments: Any = (),
+                      scored: Any = None) -> list[int]:
+    """Counts, and (with ``scored`` = the window indices of the scored rows, L1) the sets: scored and failed are
+    disjoint, duplicate-free, inside 0..RP_WINDOWS-1 and together exactly the windows the lost-segment rule keeps."""
     idx = [_failed_index(f) for f in failed]
-    if lost_machines:
-        n = exclude_lost_machines(lost_machines)["n"]
-        if expected != n:
-            raise ValueError(f"with lost machines {sorted(lost_machines)} the analysed n is {n}, not {expected}")
+    pairs = _lost_pairs(lost_machines, lost_segments)
+    kept = None
+    if pairs:
+        r = exclude_lost(pairs)
+        kept = set(r["kept"])
+        if expected != r["n"]:
+            raise ValueError(f"with lost {pairs} the analysed n is {r['n']}, not {expected}")
     elif expected != RP_WINDOWS:
-        raise ValueError(f"expected {expected} windows but the registered sample is {RP_WINDOWS} (no lost machines named)")
+        raise ValueError(f"expected {expected} windows but the registered sample is {RP_WINDOWS} (no lost machines or segments named)")
     if n_rows + len(idx) != expected:
         raise ValueError(f"the analysis needs all {expected} windows: {n_rows} scored + {len(idx)} excluded")
     if len(set(idx)) != len(idx):
         raise ValueError("an excluded window is listed twice")
+    if scored is not None:
+        sc = [int(i) for i in scored]
+        if len(sc) != n_rows:
+            raise ValueError(f"{len(sc)} scored indices were given for {n_rows} rows")
+        if len(set(sc)) != len(sc):
+            raise ValueError("a scored window is listed twice")
+        universe = kept if kept is not None else set(range(RP_WINDOWS))
+        if set(sc) & set(idx):
+            raise ValueError(f"windows {sorted(set(sc) & set(idx))[:5]} are both scored and excluded")
+        stray = sorted((set(sc) | set(idx)) - universe)
+        if stray:
+            raise ValueError(f"windows {stray[:5]} are outside the analysed sample (out of range or in a lost segment)")
+        if (set(sc) | set(idx)) != universe:
+            raise ValueError(f"the scored and excluded windows are not the analysed sample ({len(set(sc) | set(idx))} of {len(universe)})")
     if idx and MAX_EXCLUDED is None:
         raise ValueError("windows failed but PREREG_R14 D11 (MAX_EXCLUDED) is not set: amend before scoring")
     if MAX_EXCLUDED is not None and len(idx) > MAX_EXCLUDED:
@@ -275,23 +329,27 @@ def _analyse(rows: list[dict[str, Any]], seed: int, comparators: tuple[str, ...]
 
 
 def final(rows: list[dict[str, Any]], seed: int, expected: int = RP_WINDOWS, failed: Any = (),
-          comparators: tuple[str, ...] = COMPARATORS, lost_machines: Any = (), p1203: Any = _DEFAULT) -> dict[str, Any]:
+          comparators: tuple[str, ...] = COMPARATORS, lost_machines: Any = (), p1203: Any = _DEFAULT,
+          lost_segments: Any = (), scored: Any = None) -> dict[str, Any]:
     """The browser claim's one analysis: PASS only if every test passes at ALPHA.
 
     ``rows`` are the played windows that SUCCEEDED; ``failed`` are the windows that failed after the registered retries
     (an index, or a row {"i", "name", "tries"}; D11: they leave every slot, ML and comparators alike, and are listed with
-    a per-slot failure table). ``expected`` = scored + failed; it is RP_WINDOWS unless whole machines ``lost_machines``
-    were excluded by LOST_MACHINE_RULE (then it is that rule's n). Returns superiority and non-inferiority counts
+    a per-slot failure table). ``expected`` = scored + failed; it is RP_WINDOWS unless whole machines ``lost_machines`` or
+    (machine, segment) pairs ``lost_segments`` were excluded by LOST_MACHINE_RULE (then it is that rule's n). ``scored``
+    (optional) = the window indices of ``rows``: the accounting then checks the sets, not only the counts (L1). Returns superiority and non-inferiority counts
     separately, the secondary P.1203 report under both seeds, and the sign-flip co-report inside every test."""
     failed = list(failed)
-    idx = _check_accounting(len(rows), failed, expected, lost_machines)
+    idx = _check_accounting(len(rows), failed, expected, lost_machines, lost_segments, scored)
     res = _analyse(rows, seed, comparators, p1203)
     sec = {}
     for s in (SEED_DECIDE, SEED_REPORT):                           # P.1203 variants: CI under both seeds, no pass/fail
         ts = res["comparators"] if s == seed else tests(rows, s, ALPHA, comparators, p1203)
         sec[str(s)] = {c: v["secondary"] for c, v in ts.items()}
     res.update({"n_excluded": len(idx), "excluded": idx, "failure_table": failure_table(failed),
-                "lost_machines": sorted(lost_machines) if lost_machines else [], "secondary_by_seed": sec})
+                "lost_machines": sorted(lost_machines) if lost_machines else [],
+                "lost_segments": [list(p) for p in sorted({(int(k), int(s_)) for k, s_ in (lost_segments or ())})],
+                "secondary_by_seed": sec})
     return res
 
 
@@ -404,6 +462,8 @@ def sim_target(rows: list[dict[str, Any]], ml: list[str], comps: dict[str, str],
                    if m in a_ and m not in TESTS and all(m in r["m"][lab] for r in rows)}
             res[c] = {"tests": t, "pass": all(v["pass"] for v in t.values()), "secondary": sec}
         out["units"][u] = {"comparators": res, "pass": all(v["pass"] for v in res.values())}
+    labs_all = [*ml, *comps.values()]
+    out["secondary_missing"] = [m for m in SECONDARY if m not in TESTS and not all(m in r["m"][x] for r in rows for x in labs_all)]   # L6: never dropped silently
     out["passed"] = sum(v["pass"] for u in out["units"].values() for c in u["comparators"].values()
                         for v in c["tests"].values())
     out["of"] = len(units) * len(comps) * len(TESTS)
@@ -519,6 +579,9 @@ def self_test() -> int:
     lm = exclude_lost_machines([3, 17])
     check("lost machines 3 and 17: 5760 windows, seeds balanced", (lm["n"], len(set(lm["seed_counts"]))), (5760, 1))
     check("losing 11 machines (< MIN_ANALYSED) is refused", "fewer than MIN_ANALYSED" in _raises(lambda: exclude_lost_machines(list(range(11)))), True)
+    ls = exclude_lost([(7, 1)])
+    check("one lost segment: 5940 windows, seeds balanced, machine 7's segment 1 kept", (ls["n"], len(set(ls["seed_counts"])), ls["lost_machines"]), (5940, 1, []))
+    check("the old whole-machine name is a wrapper", exclude_lost_machines([3, 17])["n"], 5760)
     check("format_p at the floor", format_p(1.0 / (BOOT + 1)), "p < 0.00010")
     print("claim14 self-test OK" if not fails else f"claim14 self-test FAILED: {fails}")
     return 1 if fails else 0
