@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T05:35Z",
+  "updated_utc": "2026-11-03T06:05Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "2-execute (PLAN.md)",
-  "current_milestone": "M2 RP13 relaunch on Haiku workers (batch 1 K=0..9 created 05:27Z, K=10..59 being created in batches); M3 dev queue D1 running on coordinator",
+  "current_milestone": "M2: 60 Haiku workers created (K=0..50 running setup 05:30-06:00Z; K=51..59 pending on platform concurrency, left queued; K=3,5,6,7,8,15..19 recreated after classifier blocks). M3: D1 running (restarted 06:04Z after container restart; resumable).",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -26,6 +26,6 @@
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25",
     "self check-in send_later ~60 min ahead (re-armed at every wake)"
   ],
-  "next_action": "watch workers reach running (archive pending >15 min, reassign K as second keeper on K-49); hourly: rp13_status.sh, dev queue log; on each D done: commit results on claude/r14-audit + LEDGER dev_result; M4 decision after D1-D4",
+  "next_action": "hourly: rp13_status.sh (shards appear ~3.5 h after keeper start), worker messages, dev_queue/queue.log; on D done: commit results + LEDGER dev_result; pending K=51..59 start when slots free",
   "last_checkin": "2026-11-03T05:03Z"
 }
