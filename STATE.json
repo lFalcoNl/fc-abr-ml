@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-11-03T21:10Z",
+  "updated_utc": "2026-11-03T21:11Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "R14 real-world (PLAN_REALWORLD.md)",
@@ -19,9 +19,10 @@
     "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)"
   ],
   "live_sessions": {
-    "fable_r14": "session_01DiwyE24NoSTbHSzsEbVvJB (handing off, then archive)",
+    "w1_harness": "session_01DiwyE2XRVe9BGL64DKtF3w (Sonnet, from HANDOFF_W1.md @87099187)",
     "w2_metrics": "session_01DiwyE3hRXofNpQVnLDmK7s (Sonnet)",
-    "w3_ml": "session_01DiwyE4e6dnFJUcwPwZBN52 (Opus)"
+    "w3_ml": "session_01DiwyE4e6dnFJUcwPwZBN52 (Opus)",
+    "fable_r14": "archived 21:10Z after handoff 87099187 (total cost ~$176)"
   },
   "detached_jobs": [
     "d4 slice 0 (dev_slice.sh d4 0 9 4; log pipeline/r14/dev_queue/d4_slice0.log in the r14 worktree)",
@@ -31,6 +32,6 @@
     "3-hourly report trig_015F1aftGsG5fBpu6bpW8gEb re-enabled 20:10Z",
     "hourly check-in via send_later"
   ],
-  "next_action": "on Fable's 'handoff <sha>': archive it, create the W1 Sonnet session from pipeline/r14f/HANDOFF_W1.md + PLAN_REALWORLD.md, tell W2 the W1 session id; then event-driven monitoring (3-hourly report)",
+  "next_action": "event-driven: relay milestones from W1/W2/W3; 3-hourly report; when W1's pilot margins and W3's candidate are in, start W4 (Opus, short) for power analysis + PREREG_R14; freeze/draw/launch need the owner (pre-approval suspended)",
   "last_checkin": "2026-11-03T05:03Z"
 }
