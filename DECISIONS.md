@@ -113,3 +113,6 @@
 ## 2026-11-03 22:50Z: more compute for the ML loop (owner: "is it possible to make it faster?")
 - The ML loop is the critical path. W3 starts retraining for the new ladder now, in parallel with the planner retune, 3-5 variants at once, and may run up to 10 Haiku runner sessions (tag r14-w3-runner), archived when done.
 - Not cut, because cutting them risks a wrong or ineligible result: the dev-holdout gate, the browser pilot, the comparator parity check, the power-based sample size, pre-registration and the single look.
+
+## 2026-11-03 23:05Z: browser = Chrome for Testing 141.0.7390.37 (owner approved)
+- Open-source Chromium (Playwright chromium-1243 / repo chromium-1194) has no H.264, so dash.js could not play the R14 media. Owner chose "Allow Chrome": Google Chrome for Testing 141.0.7390.37 linux64, sha256 128b0505afab...669, fetched and verified by pipeline/r14/browser/fetch_chrome.sh. Verified: MediaSource avc1.640028 true. Same browser for all 5 arms; media stays H.264 (r14-media); P.1203 stays computable. The VP9 fallback started by W1 is cancelled.
