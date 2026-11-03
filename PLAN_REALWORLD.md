@@ -12,16 +12,18 @@ Goal: show, in a test that industry and reviewers accept as real-world and fair,
 | Video | Our existing real content and ladder (8 rungs) | Already validated; changing it costs days. |
 | Metrics | **VMAF** (Netflix, industry standard) per segment, rebuffer ratio, stall count, startup time; composite QoE pre-specified | VMAF and rebuffering are what services optimise; P.1203 and SSIM reported as secondary. |
 
-## 2. The 4 comparators (real code, unmodified)
+## 2. The 4 comparators: one per approach, no overlap (owner, 2026-11-03)
 
-| # | Comparator | Represents | Source | How it runs |
+| Family | Comparator | How it decides | Source | How it runs |
 |---|---|---|---|---|
-| 1 | **dash.js Dynamic** (default ABR) | What real dash.js users get out of the box | dash.js, pinned | Native in the player |
-| 2 | **dash.js BOLA** | The best-known buffer-based algorithm (Spiteri et al.) in its production form | dash.js, pinned | Native in the player |
-| 3 | **RobustMPC** | The most-cited model-predictive algorithm | Authors' released code (Puffer's C++ / Pensieve repo's reference) | Through a dash.js custom rule that only passes inputs and outputs |
-| 4 | **Fugu** | State of the art from the Puffer real-user trial (learned throughput predictor + MPC) | Puffer released code + released TTP model | Same as 3 |
+| Throughput-based | **dash.js ThroughputRule** | bitrate from measured network speed | dash.js, pinned | native in the player |
+| Buffer-based | **dash.js BOLA** | bitrate from buffer level (Lyapunov optimisation); production form of buffer-based ABR | dash.js, pinned | native in the player |
+| Model-predictive | **RobustMPC** | plans several segments ahead from a cautious throughput forecast | Puffer released code, pin 7694567 (vendored, upstream-diff test, C++ I/O-only shim) | through a dash.js custom rule that only passes inputs and outputs |
+| Learned | **Fugu** | MPC driven by a neural transmission-time predictor trained on real users (Puffer real-user trial) | Puffer released code + released TTP model bbr-20220115-1 | same as RobustMPC |
 
-Each comparator keeps its own published defaults, including its own abandonment behaviour (dash.js: its AbandonRequestsRule; Puffer's algorithms: none). No tuning on our data. Not in the pool: Pensieve (its released model cannot run unmodified on our ladder, and Puffer's trial showed it did not beat simple methods), our own ports, TTP-MPC (ours).
+Dropped to avoid overlap: dash.js Dynamic (it only switches between ThroughputRule and BOLA, both included), BBA (buffer-based like BOLA; BOLA is the production form), plain MPC (RobustMPC is its robust form). Not available unmodified: Pensieve (released model built for a 6-rung ladder).
+
+Each comparator keeps its own published defaults, including its own abandonment behaviour (dash.js rules: dash.js's AbandonRequestsRule; Puffer's algorithms: none). No tuning on our data. Our earlier ports (RP13's pool) are not used: parity against Puffer's released code showed our MPC and RobustMPC ports disagreed on 41% and 51% of decisions.
 
 Fairness controls: identical video, traces and player for all arms; paired design (every window played by every arm); arm order randomised per window; comparator code pinned with a manifest of upstream URL, commit and sha256 per file plus a test that fails on any difference; the adapter only passes data and never changes a decision.
 
