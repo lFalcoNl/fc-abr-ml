@@ -55,8 +55,18 @@ new gate self-test against the HEAD gate:                aborts with AttributeEr
   `_commit` / `_pull` / `cmd_final` on a toy repo).
 - H2: a segment that is on origin when the final runs counts, whenever it was pushed (the deadline only decides what is
   excluded when something is missing). The final therefore never runs before every non-excluded window is there.
-- L5 not done: the rest of `chrome-linux/` is still not hashed (only the binary), and the keeper's preflight still hashes
-  `/opt/pw-browsers`, not the RAM copy (`stage()` now re-copies a bad RAM copy instead).
+- L5 not done (follow-up fixB2 judged it > 1 h: it needs a new pinned constant computed from the real chromium-1194 build, and
+  the harness, machine setup, keeper, tests and PREREG all name the binary hash). Exact remaining steps:
+  1. `harness.py`: add `tree_sha256(root)` = sha256 over sorted `(relpath, mode, file sha256)` of every regular file and symlink
+     target under `chrome-linux/` (skip nothing); add `PINNED_CHROME_TREE_SHA` (compute once from `/opt/pw-browsers/chromium-1194/chrome-linux`
+     with the same function and paste it; `RP14_CHROME_TREE_SHA` override counted by `chrome_override()`).
+  2. `verify_chrome()` / `stage()`: compare `tree_sha256(RAM/chromium/chrome-linux)` (cache by dir mtime+file count) to the pin in
+     addition to the binary hash; write it to `RAM/chrome.tree.sha256` and `environment.json`.
+  3. `keeper_r14.sh` `quick_check`/preflight: hash the RAM copy (`/dev/shm/rp/chromium/chrome-linux`, via the same tree hash
+     computed with `find ... -type f | sort | xargs sha256sum | sha256sum`; the harness function must produce the identical
+     digest, test both against one fixture) instead of `/opt/pw-browsers`; keep the `/opt` check in `rp14_machine_setup.sh`.
+  4. Tests: harness (tampered non-binary file, e.g. `chrome_100_percent.pak`, is refused and re-staged), keeper self-test (RAM copy
+     with a changed sibling file fails the check), PREREG operations-6 sentence naming the tree hash.
 - M1 not done: the review's extra proposal to cap machine-level replays of one window across restarts (count in
   `lane_failures.log`, write a failed row after N) is not part of the given design and was not invented.
 - Not run (impossible here): a real Chromium / mahimahi session, a real freeze lock, shellcheck.
