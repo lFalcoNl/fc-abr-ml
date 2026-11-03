@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT / "pipeline" / "r14"))
 
 from control import Download, MeasuredSession, RealTCP  # noqa: E402
 from decider import answer  # noqa: E402  (realplayer13/decider.py, unchanged)
+answer_orig = answer
 
 RELEASED = ("robustmpc", "fugu")
 N_SEGMENTS = 60
