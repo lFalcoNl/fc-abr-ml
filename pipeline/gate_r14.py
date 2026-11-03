@@ -620,8 +620,8 @@ LOST_DEADLINE_H = 30.0                              # DRAFT: hours after the lau
 
 
 def launch_time(ops_root: Path | None = None) -> dt.datetime | None:
-    """The launch time the coordinator recorded: the first 'launch <ISO utc>' line of ops/coordinator/coordinator.log."""
-    p = (OPS_ROOT if ops_root is None else ops_root) / "coordinator" / "coordinator.log"
+    """The launch time the coordinator recorded: the first 'launch <ISO utc>' line of ops/coordinator.log (the poller and the launch checklist write there)."""
+    p = (OPS_ROOT if ops_root is None else ops_root) / "coordinator.log"
     if p.is_file():
         for x in p.read_text().splitlines():
             parts = x.split()
