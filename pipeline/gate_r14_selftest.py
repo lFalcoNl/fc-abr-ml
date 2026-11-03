@@ -278,7 +278,7 @@ def run(g: ModuleType) -> int:
         check("final.json, rows_final.jsonl and one commit", ((g.OUT / "final.json").exists(), (g.OUT / "rows_final.jsonl").exists(), len(commits)), (True, True, 1))
         fj = json.loads((g.OUT / "final.json").read_text())
         check("final.json carries the real, second-seed and simulator analyses and the failures section", sorted(fj),
-              ["failures", "real", "real_second_seed", "sim_not_registered"])
+              ["failures", "lost_machines", "real", "real_second_seed", "sim_not_registered"])
         check("no failed window: failures section is empty", (fj["failures"]["count"], fj["failures"]["indices"], fj["failures"]["slot_counts"]), (0, [], {}))
 
         # failed windows (D11): refused while unset, scored and disclosed when registered
@@ -345,6 +345,23 @@ def run(g: ModuleType) -> int:
             g.cmd_final(require_local_shard=True)
         check("machine 0's shard missing: 'not yet played', not scored", ("windows not yet played" in buf.getvalue(), (g.OUT / "final.json").exists()), (True, False))
         g.local_shard_procs = real_procs
+        # lost machines (LOST_MACHINE_RULE): only whole machines with no pushed row, only after the deadline from the launch record
+        write_shards(skip_machine=2)
+        have = g.merged_rows()
+        check("no launch record: no machine is lost", g.lost_machines(have), [])
+        (g.OPS_ROOT / "coordinator").mkdir(parents=True, exist_ok=True)
+        import datetime as _dt
+        t0 = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=g.LOST_DEADLINE_H - 1)
+        (g.OPS_ROOT / "coordinator" / "coordinator.log").write_text(f"launch {t0.isoformat()}\n")
+        check("before the deadline: none lost", g.lost_machines(have), [])
+        t0 = _dt.datetime.now(_dt.timezone.utc) - _dt.timedelta(hours=g.LOST_DEADLINE_H + 1)
+        (g.OPS_ROOT / "coordinator" / "coordinator.log").write_text(f"launch {t0.isoformat()}\n")
+        check("after the deadline: the machine without any row is lost, whole", g.lost_machines(have), [2])
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            msg = raises(g.cmd_final)
+        check("lost machine on a toy sample (< MIN_ANALYSED): nothing scored, exit 3", (msg, (g.OUT / "final.json").exists()), ("3", False))
+        (g.OPS_ROOT / "coordinator" / "coordinator.log").unlink()
         # the /proc scan itself: a fake proc tree, then a real child process
         fake = Path(td) / "proc"
         for pid, argv in ((4001, ["python3", "/x/pipeline/gate_r14.py", "shard", "--machine", "0"]),
