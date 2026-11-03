@@ -1,0 +1,46 @@
+#!/bin/sh
+# One-script setup of a runner / worker machine for the R14 dash.js browser test (W1). Idempotent. Run from the repository root:
+#     sh pipeline/realdash14/runner_setup.sh [--no-selfcheck]
+# Steps: system packages, mahimahi (prebuilt tarball when present, else source pin f1346c3), user rp, pinned Python packages, the
+# exact R14 media (branch r14-media, sha256 against vmaf_table.json; never rebuilt), the pinned dash.js 4.7.4 (verified against
+# third_party/dashjs/MANIFEST.json), the Puffer shim build (vendored code verified), then a self-check of all 5 arms
+# (short synthetic trace, 8 segments each). Prints "RD14 runner setup OK". No test data is read.
+set -e
+R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
+export DEBIAN_FRONTEND=noninteractive
+OUT=${OUT:-/home/user/r14media}
+apt-get update -qq
+apt-get install -y -qq protobuf-compiler libprotobuf-dev autotools-dev dh-autoreconf iptables pkg-config dnsmasq-base apache2-bin \
+  apache2-dev libssl-dev ssl-cert libxcb-present-dev libcairo2-dev libpango1.0-dev iproute2 xz-utils cmake g++ libyaml-cpp-dev \
+  nlohmann-json3-dev > /dev/null
+if ! command -v mm-link > /dev/null; then
+  src=$(mktemp -d)
+  git clone -q https://github.com/ravinet/mahimahi "$src/mahimahi"
+  git -C "$src/mahimahi" checkout -q f1346c38c415abfc98626dd82450f49a57033603
+  (cd "$src/mahimahi" && ./autogen.sh > /dev/null 2>&1 && ./configure -q && make -j"$(nproc)" -s && make install -s) > /dev/null
+  rm -rf "$src"
+fi
+sysctl -w net.ipv4.ip_forward=1 > /dev/null
+id rp > /dev/null 2>&1 || useradd -M -s /usr/sbin/nologin rp
+pip install -q torch==2.14.1 numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 pyyaml pytest
+if [ ! -f "$OUT/vmaf_table.json" ]; then
+  OUT=$OUT sh -c 'git clone -q --depth 1 --branch r14-media https://github.com/lFalcoNl/fc-abr-ml.git "$OUT.tmp" && mv "$OUT.tmp/media" "$OUT" && rm -rf "$OUT.tmp"'
+fi
+python3 -I -c "
+import json,hashlib,sys
+t=json.load(open('$OUT/vmaf_table.json'))['sha256'];bad=[f'r{r}/{f}' for r,d in t.items() for f,h in d.items() if hashlib.sha256(open(f'$OUT/r{r}/{f}','rb').read()).hexdigest()!=h]
+print('media ok' if not bad else f'SHA MISMATCH {bad[:5]}'); sys.exit(1 if bad else 0)"
+cp -f realdash14/media14/media_spec.json "$OUT/media_spec.json"
+python3 -I -c "
+import json,hashlib
+m=json.load(open('third_party/dashjs/MANIFEST.json'))
+bad=[f['path'] for f in m['files'] if hashlib.sha256(open(f['path'],'rb').read()).hexdigest()!=f['sha256']]
+assert not bad, bad; print('dash.js', m['version'], 'ok')"
+python3 pipeline/r14/vendor14.py fetch > /dev/null && python3 pipeline/r14/vendor14.py verify
+python3 pipeline/r14/released14.py build > /dev/null
+build=third_party/puffer_shim/build/puffer_adapter; "$build" --selftest | tail -1
+export PYTHONPATH="$R/abr_v2/src:$R/pipeline:$R/pipeline/r14"
+if [ "$1" != "--no-selfcheck" ]; then
+  (cd abr_v2 && RD14_MEDIA=$OUT python3 ../realdash14/harness14.py selfcheck)
+fi
+echo "RD14 runner setup OK"

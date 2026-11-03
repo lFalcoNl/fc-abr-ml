@@ -155,13 +155,36 @@ def sanity(out: Path, only: list[tuple[str, ...]] | None, arms: tuple[str, ...])
         decider.close()
 
 
+def selfcheck(n: int = 8) -> None:
+    """Runner self-check: every arm plays n segments over a short synthetic link and must log n segment_loaded events."""
+    stage()
+    server, decider = SegmentServer(), Decider14(0)
+    bad = []
+    try:
+        bw, rtt = [6000.0] * 120, [40.0] * 120
+        for arm in ("dashjs_throughput", "dashjs_bola", "svc:robustmpc", "svc:fugu", "svc:ml_s0"):
+            res = run_session(decider, f"selfcheck-{arm.replace(':', '_')}", arm, bw, rtt, n)
+            got = len([e for e in res["events"] if e["type"] == "segment_loaded"])
+            print(f"selfcheck {arm}: {got}/{n} segments; {summary(res)}", flush=True)
+            if got < n or res["extra"].get("errors"):
+                bad.append(arm)
+    finally:
+        server.close()
+        decider.close()
+    if bad:
+        raise SystemExit(f"SELFCHECK FAILED: {bad}")
+    print("selfcheck OK")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["sanity"])
+    ap.add_argument("cmd", choices=["sanity", "selfcheck"])
     ap.add_argument("--only", default="", help="comma-separated trace:arm pairs")
     ap.add_argument("--arms", default=",".join(ARMS))
     ap.add_argument("--out", default=str(HERE / "runs" / "sanity.jsonl"))
     a = ap.parse_args()
+    if a.cmd == "selfcheck":
+        return selfcheck()
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
     only = [tuple(x.split(":", 1)) for x in a.only.split(",") if x]
     sanity(Path(a.out), only, tuple(a.arms.split(",")))
