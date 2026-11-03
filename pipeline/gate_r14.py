@@ -15,7 +15,12 @@
   6. ``merged_rows`` / ``restore_own`` keep R13's foreign-window refusal, through ``from_findings14.foreign_windows``.
 Also new: failed windows (D11) leave every slot and are disclosed (``claim14.final``), the harness's comparator list must
 equal the claim's, a look is also closed by a LEDGER ``abandoned`` event, a look is logged at most once, and the protocol
-constants are checked for consistency (M divides 120, PUSH_EVERY = 50 x M, every machine rotates through the 5 seeds).
+constants are checked for consistency (RP_WINDOWS % PUSH_EVERY == 0, PUSH_EVERY % M == 0, the per-machine segment
+PUSH_EVERY // M is a multiple of the 5 ML seeds, equal loads, every machine rotates through the 5 seeds).
+The binding layout (owner, 2026-11-03): M = 50 machines, machine 0 played by the coordinator itself, 120 windows per machine
+in 2 segments of 60 (PUSH_EVERY = 3000), owner(i) = (i // 5) % 50, so a machine plays 24 windows of each ML seed (12 per
+segment). The gate assumes nothing about who plays machine 0: ``shard --machine 0`` is an ordinary machine, and
+``final --require-local-shard`` refuses while a shard process of this host is still running.
 
 DRAFT: ``DRAFT = True`` makes every sealed command refuse. The freeze commit sets it False after the TODO(D...) lines
 are settled in PREREG_R14.md. ``dry`` and ``protocol`` work in DRAFT.
@@ -27,9 +32,10 @@ are settled in PREREG_R14.md. ``dry`` and ``protocol`` work in DRAFT.
     cd abr_v2 && python ../pipeline/gate_r14.py sim confirm14|test14                 # one simulator look each
     python pipeline/gate_r14.py log-rp                                               # log the browser test
     cd abr_v2 && python ../pipeline/gate_r14.py shard --machine K [--lanes 8]        # worker K of MACHINES plays
-    cd abr_v2 && python ../pipeline/gate_r14.py final                                # coordinator: the one analysis
+    cd abr_v2 && python ../pipeline/gate_r14.py final [--require-local-shard]        # coordinator: the one analysis
+                                                                                     # (refuses while this host's own shard runs)
     python pipeline/gate_r14.py protocol                                             # print the constants and problems
-    cd abr_v2 && PYTHONPATH=../pipeline python ../pipeline/r14/gate_r14.py --self-test   # no sealed data, no git push
+    cd abr_v2 && PYTHONPATH=../pipeline python ../pipeline/gate_r14.py --self-test   # no sealed data, no git push
 """
 from __future__ import annotations
 
@@ -42,6 +48,7 @@ import os
 import subprocess
 import sys
 import time
+from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -80,9 +87,9 @@ PREREG = "PREREG_R14"
 SIM_WEEKS = {"confirm14": 1500, "test14": 3000}
 RP_KIND = "rp14"
 RP_WINDOWS = 6000
-MACHINES = 12                                        # TODO(D10): M must divide 120 (allowed 10, 12, 15, 20, 24, 30, 40, 60, 120)
-PUSH_EVERY = 50 * MACHINES                           # 50 windows per machine per segment
-ORDER_SEED = 14052                                   # TODO(D10)
+MACHINES = 50                                        # TODO(D10): the owner's layout of 2026-11-03: coordinator = machine 0 + 49 workers
+PUSH_EVERY = 3000                                    # 2 segments; each machine plays 60 windows per segment (12 per ML seed)
+ORDER_SEED = 14052                                   # TODO(D10) draft
 FILL = 0.5
 LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.py", "lock_rp10.py", "lock_s11.py",
          "lock_r13.py", "lock_r14.py")
@@ -90,7 +97,12 @@ OUT = PIPE / "p14_runs" / "sealed_rp14"
 SHARD_DIR = OUT / "shards"
 OPS_ROOT = PIPE / "p14_runs" / "rp14_ops"
 HARNESS = REPO / "realplayer14"
-SEGMENT = 50
+# Windows per machine per segment. Segment barrier (operations-3): a machine pushes only at the end of a segment, and
+# the final analysis needs every machine's last segment, so the slowest machine sets the finish. With 60-window
+# segments a machine's 120 windows take 16 rounds of 8 lanes in segment 1 vs 15 rounds when 120 were one block
+# (60 = 7.5 rounds -> 8, twice; 120 = 15 rounds): about one extra round (~1 window-time of 8 lanes) per machine. The layout
+# is not changed for it; the owner chose 2 segments so that a lost container costs at most half a machine's windows.
+SEGMENT = PUSH_EVERY // MACHINES
 N_SEEDS = 5
 TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"     # session-independent (R13 hard-coded one session URL)
 
@@ -101,6 +113,59 @@ def _sha(p: Path) -> str:
 
 def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+# ---- self-binding (leakage-1): the process must be the code the pull delivered --------------------------------------
+BOUND_PATHS = (Path(__file__).resolve(), Path(ff.__file__).resolve(), PIPE / "claim14.py")   # fixed at import
+
+
+def _bound_hashes(paths: tuple[Path, ...] | None = None) -> dict[str, str]:
+    return {p.name: (_sha(p) if p.is_file() else "") for p in (BOUND_PATHS if paths is None else paths)}
+
+
+BOUND_AT_IMPORT = _bound_hashes()                   # sha256 of this file, from_findings14.py and claim14.py as imported
+EXIT_CHANGED = 4                                    # "gate changed after pull; restart required": the keeper restarts it
+EXIT_LOCAL_SHARD = 5                                # final refused: this host's own shard is still running
+
+
+def _ops_log(name: str, text: str) -> None:
+    d = OPS_ROOT / name
+    d.mkdir(parents=True, exist_ok=True)
+    with (d / "interruptions.log").open("a") as fh:
+        fh.write(f"{_now()} {text}\n")
+
+
+def check_bound(ops: str, bound: dict[str, str] | None = None) -> None:
+    """After a pull: if the gate, from_findings14.py or claim14.py now differ from what this process imported, log
+    'gate changed after pull; restart required' to the ops log and exit 4 (a process holding pre-amendment code or
+    constants must not play or score). ``bound`` is for the self-test."""
+    now = _bound_hashes()
+    was = BOUND_AT_IMPORT if bound is None else bound
+    changed = sorted(k for k in was if was[k] != now.get(k))
+    if changed:
+        _ops_log(ops, f"gate changed after pull; restart required ({', '.join(changed)})")
+        print(f"gate changed after pull; restart required ({', '.join(changed)})", flush=True)
+        raise SystemExit(EXIT_CHANGED)
+
+
+def local_shard_procs(proc: Path = Path("/proc")) -> list[tuple[int, list[str]]]:
+    """Processes of this host that run ``gate_r14.py shard ...``: an interpreter whose argument vector holds a script of that
+    basename followed later by 'shard' (a /proc scan on argv, as rp14_m0_restore.sh does; no ps, no pgrep -f). This
+    process itself is skipped."""
+    out = []
+    for d in proc.glob("[0-9]*"):
+        if d.name == str(os.getpid()):
+            continue
+        try:
+            argv = [a for a in (d / "cmdline").read_bytes().decode(errors="replace").split("\0") if a]
+        except OSError:
+            continue
+        if len(argv) < 3 or Path(argv[0]).name.rstrip("0123456789.") not in ("python", "sh", "bash", "dash"):
+            continue
+        k = next((j for j, a in enumerate(argv[1:], 1) if Path(a).name == "gate_r14.py"), None)
+        if k is not None and "shard" in argv[k + 1:]:
+            out.append((int(d.name), argv))
+    return out
 
 
 def _script(name: str) -> Path:
@@ -114,26 +179,47 @@ def week(kind: str) -> dt.date:
 
 def protocol_problems(machines: int | None = None, push_every: int | None = None, windows: int | None = None
                       ) -> list[str]:
-    """Inconsistencies of the browser constants (empty = consistent)."""
+    """Inconsistencies of the browser constants (empty = consistent). Rules: RP_WINDOWS % PUSH_EVERY == 0;
+    PUSH_EVERY % MACHINES == 0 (a segment gives every machine the same number of windows); the per-machine segment
+    SEGMENT = PUSH_EVERY // MACHINES is a multiple of N_SEEDS (every machine-seed cell is whole within a segment); equal
+    loads; every machine plays all N_SEEDS ML seeds (``ff.seed_coverage``)."""
     m = MACHINES if machines is None else machines
     pe = PUSH_EVERY if push_every is None else push_every
     n = RP_WINDOWS if windows is None else windows
     out = []
-    if not isinstance(m, int) or m < 1:
-        return ["MACHINES is not a positive integer"]
-    if 120 % m:
-        out.append(f"MACHINES {m} does not divide 120: machines would get unequal loads or a partial last segment")
-    if pe != SEGMENT * m:
-        out.append(f"PUSH_EVERY {pe} != {SEGMENT} x MACHINES ({SEGMENT * m}): segments are not {SEGMENT} windows per machine")
+    if not isinstance(m, int) or m < 1 or not isinstance(pe, int) or pe < 1:
+        return ["MACHINES and PUSH_EVERY must be positive integers"]
     if n % pe:
         out.append(f"RP_WINDOWS {n} is not a multiple of PUSH_EVERY {pe}")
+    if pe % m:
+        out.append(f"PUSH_EVERY {pe} is not a multiple of MACHINES {m}: a segment would give machines unequal windows")
+    elif (pe // m) % N_SEEDS:
+        out.append(f"the per-machine segment PUSH_EVERY // MACHINES = {pe // m} is not a multiple of {N_SEEDS} seeds: "
+                   "a machine-seed cell would be split across segments")
     if n % m:
-        out.append(f"RP_WINDOWS {n} is not a multiple of MACHINES {m}")
+        out.append(f"RP_WINDOWS {n} is not a multiple of MACHINES {m}: unequal loads")
+    else:
+        loads = Counter(ff.owner14(i, m, N_SEEDS) for i in range(n))
+        if len(loads) != m or len(set(loads.values())) != 1:
+            out.append(f"loads are not equal across the {m} machines: {sorted(set(loads.values()))}")
     cov = ff.seed_coverage(m, n)
-    short = sorted(k for k, s in cov.items() if len(s) != N_SEEDS)
+    short = sorted(k for k, sd in cov.items() if len(sd) != N_SEEDS)
     if short:
         out.append(f"machines {short[:5]} do not rotate through all {N_SEEDS} ML seeds (machine/seed confound)")
     return out
+
+
+def protocol_table(machines: int | None = None, push_every: int | None = None, windows: int | None = None) -> dict[str, Any]:
+    """The layout the constants give: loads, segments and the per-machine-seed cells (printed by ``protocol``)."""
+    m = MACHINES if machines is None else machines
+    pe = PUSH_EVERY if push_every is None else push_every
+    n = RP_WINDOWS if windows is None else windows
+    loads = Counter(ff.owner14(i, m, N_SEEDS) for i in range(n))
+    cell = Counter((ff.owner14(i, m, N_SEEDS), i % N_SEEDS) for i in range(n))
+    seg = Counter((ff.owner14(i, m, N_SEEDS), i // pe, i % N_SEEDS) for i in range(n))
+    return {"machines": m, "push_every": pe, "windows": n, "windows_per_machine": sorted(set(loads.values())),
+            "segments": n // pe, "segment_windows_per_machine": pe // m,
+            "windows_per_machine_seed": sorted(set(cell.values())), "windows_per_machine_seed_segment": sorted(set(seg.values()))}
 
 
 # ------------------------------------------------------------------------------------------------ looks and checks
@@ -462,6 +548,7 @@ def cmd_shard(machine: int, lanes: int) -> None:
     for n in [*range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY), RP_WINDOWS]:
         with git_lock():
             _pull()
+        check_bound(f"m{machine}")
         _verify_look(RP_KIND, h)
         play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED, only=lambda i: owner(i) == machine)
         check_identity(read_rows(OUT / "rows.jsonl"), wins)
@@ -480,7 +567,39 @@ def merged_rows() -> dict[int, dict[str, Any]]:
     return rows
 
 
-def cmd_final() -> None:
+def failures_section(rows_l: list[dict[str, Any]]) -> dict[str, Any]:
+    """Disclosure of failed windows (D11): their count and indices, and which slot failed in each attempt. ``slot_counts``
+    counts the failing slot of every attempt (the row's ``tries`` list: {attempt, slot, class, err}) of the failed windows;
+    ``recovered_slot_counts`` the same for the attempts that a later replay recovered. A failed row without a tries list
+    counts under 'unknown' (one per row), or under ``failure['slot']`` when the harness names it. The decision logic is
+    claim14's."""
+    failed = [r for r in rows_l if r.get("failed")]
+    slot_counts: Counter[str] = Counter()
+    class_counts: Counter[str] = Counter()
+    for r in failed:
+        tries = r.get("tries") or (r.get("failure") or {}).get("tries") or []
+        if not tries:
+            slot_counts[str((r.get("failure") or {}).get("slot", "unknown"))] += 1
+            class_counts[str((r.get("failure") or {}).get("class", "unknown"))] += 1
+        for t in tries:
+            slot_counts[str(t.get("slot", "unknown"))] += 1
+            class_counts[str(t.get("class", "unknown"))] += 1
+    recovered: Counter[str] = Counter(str(t.get("slot", "unknown")) for r in rows_l if not r.get("failed")
+                                      for t in (r.get("tries") or []))
+    return {"count": len(failed), "indices": [r["i"] for r in failed], "slot_counts": dict(sorted(slot_counts.items())),
+            "class_counts": dict(sorted(class_counts.items())), "recovered_slot_counts": dict(sorted(recovered.items())),
+            "windows_with_recovered_attempts": sum(1 for r in rows_l if not r.get("failed") and r.get("tries"))}
+
+
+def cmd_final(require_local_shard: bool = False) -> None:
+    if require_local_shard and (procs := local_shard_procs()):
+        msg = f"final refused: this host's own shard is still running (pid {procs[0][0]}); machine 0 is not done"
+        _ops_log("coordinator", msg)
+        print(msg, flush=True)
+        raise SystemExit(EXIT_LOCAL_SHARD)
+    with git_lock():
+        _pull()
+    check_bound("coordinator")
     h, wins, _ = _rp_prepare()
     import claim14
     rows = merged_rows()
@@ -500,7 +619,8 @@ def cmd_final() -> None:
         raise SystemExit(3) from None
     second = claim14.final(real, claim14.SEED_REPORT, RP_WINDOWS, failed)
     sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, RP_WINDOWS, failed)
-    out: dict[str, Any] = {"real": main_, "real_second_seed": second, "sim_not_registered": sim}
+    out: dict[str, Any] = {"real": main_, "real_second_seed": second, "sim_not_registered": sim,
+                           "failures": failures_section(rows_l)}
     if failed:
         out["real_sensitivity_worst_case_ml"] = claim14.final_sensitivity(
             real, [rows[i]["name"] for i in failed], claim14.SEED_DECIDE)
@@ -520,9 +640,12 @@ def cmd_final() -> None:
 
 def cmd_protocol() -> None:
     bad = protocol_problems()
-    print(json.dumps({"DRAFT": DRAFT, "machines": MACHINES, "push_every": PUSH_EVERY, "windows": RP_WINDOWS,
-                      "order_seed": ORDER_SEED, "segments_per_machine": RP_WINDOWS // max(PUSH_EVERY, 1),
-                      "windows_per_machine": RP_WINDOWS // MACHINES, "problems": bad}))
+    t = protocol_table()
+    print(json.dumps({"DRAFT": DRAFT, "order_seed": ORDER_SEED, **t, "problems": bad}))
+    print(f"{t['machines']} machines (machine 0 = the coordinator), {t['windows']} windows: "
+          f"{t['windows_per_machine']} per machine in {t['segments']} segments of {t['segment_windows_per_machine']} "
+          f"(PUSH_EVERY {t['push_every']}); per machine-seed cell {t['windows_per_machine_seed']}, "
+          f"per segment {t['windows_per_machine_seed_segment']}; " + ("CONSISTENT" if not bad else "PROBLEMS: " + "; ".join(bad)))
 
 
 def main() -> None:
@@ -551,7 +674,7 @@ def main() -> None:
     elif cmd == "shard" and "--machine" in sys.argv:
         cmd_shard(int(sys.argv[sys.argv.index("--machine") + 1]), lanes)
     elif cmd == "final":
-        cmd_final()
+        cmd_final("--require-local-shard" in sys.argv)
     elif cmd == "--self-test":
         from gate_r14_selftest import run
         raise SystemExit(run(sys.modules[__name__]))

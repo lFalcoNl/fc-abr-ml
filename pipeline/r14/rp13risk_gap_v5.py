@@ -1,14 +1,17 @@
+import os, pathlib
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = os.environ.get("FCABR_REPO") or str(next(q for q in HERE.parents if (q / "pipeline" / "lock_r13.py").is_file()))
 """RP9's week (2024-07, burned): the browser (RP9 real rows, r10b + comparators under A1) against the R13 simulator
 physics (v5, fill 0.5): r11c = p11_runs/t15_rp9 (5 seeds), comparators = p10_runs/comps_f0.5/rp9_0_3000.jsonl.
 Per window join by name; the browser's ML unit is seed i mod 5 in RP10/RP13, so the v5 ML unit here is seed i mod 5 too
 (and the 5-seed mean is shown)."""
 import json, numpy as np
-real=[json.loads(l) for l in open('/home/user/fc-abr/pipeline/p9_runs/sealed_rp9/rows_look3.jsonl')]
+real=[json.loads(l) for l in open(REPO+'/pipeline/p9_runs/sealed_rp9/rows_look3.jsonl')]
 v5ml={}
-for l in open('/home/user/fc-abr/pipeline/p11_runs/t15_rp9/rp9.jsonl'):
+for l in open(REPO+'/pipeline/p11_runs/t15_rp9/rp9.jsonl'):
     r=json.loads(l); v5ml[r['row']['name']]=r['row']['m']
 v5c={}
-for l in open('/home/user/fc-abr/pipeline/p10_runs/comps_f0.5/rp9_0_3000.jsonl'):
+for l in open(REPO+'/pipeline/p10_runs/comps_f0.5/rp9_0_3000.jsonl'):
     r=json.loads(l); v5c[r['row']['name']]=r['row']['m']
 rows=[r for r in real if r['name'] in v5ml and r['name'] in v5c]
 print('joined windows',len(rows),'of',len(real))
@@ -43,7 +46,7 @@ for c in ['mpc','robustmpc','bola','pensieve_puffer']:
         sh=dr-d5; se=cl_se(sh); se_r=cl_se(dr)
         out[(c,m)]={'browser':dr.mean(),'se_browser_3000':se_r,'v5_unit':d5.mean(),'shift':sh.mean(),'se_shift':se,'v5_mean':d5m.mean(),'v4':d4.mean()}
         print('%-16s %-16s %9.4f %9.4f %9.4f %9.4f %6.2f %9.4f %9.4f'%(c,m,dr.mean(),d5.mean(),sh.mean(),se,sh.mean()/se if se else 0,d5m.mean(),d4.mean()))
-json.dump({f'{c}|{m}':v for (c,m),v in out.items()},open('/home/user/fc-abr-r14/pipeline/r14/rp13risk_gap_v5.json','w'),indent=1)
+json.dump({f'{c}|{m}':v for (c,m),v in out.items()},open(str(HERE)+'/rp13risk_gap_v5.json','w'),indent=1)
 # hard-window share: windows where the ML abandons more in the browser than in v5
 ab_r=np.array([r['real']['ml']['abandons'] for r in rows]); ab_5=np.array([ml_v5_unit(r,'abandons') for r in rows])
 print('\nwindows where real abandons > v5 abandons: %d (%.1f%%); mean real abandons there %.2f vs v5 %.2f'%((ab_r>ab_5).sum(),100*(ab_r>ab_5).mean(),ab_r[ab_r>ab_5].mean(),ab_5[ab_r>ab_5].mean()))

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """R14 experiment "real trigger": a trigger fine-tuned on the REAL player's progress, same threshold policy (x1.5).
 
-    cd /home/user/fc-abr/abr_v2 && python3 /home/user/fc-abr-r14/pipeline/r14/exp_real_trigger.py --dry
+    cd abr_v2 && python3 ../pipeline/r14/exp_real_trigger.py --dry
     python3 .../exp_real_trigger.py --full                 # prints the estimated runtime and the detached command
     python3 .../exp_real_trigger.py --run offline          # stage 1: dataset + leave-windows-out CV + final heads (no window played)
     python3 .../exp_real_trigger.py --run sim              # stage 2: simulator v5 on dev6, devcheck, rp9 minus the 275 training windows
@@ -11,7 +11,7 @@
 Everything here is development data only: observe-only real run r10b_obs (RP9 week, burned since LEDGER R11-start),
 simulator splits dev6, devcheck and rp9 (windows that are NOT in the 275 observed ones, so the head is never scored on
 windows it was fitted on).  Results are jsonl under results_real_trigger/ and every stage is resumable (rows by window,
-datasets and heads cached).  Nothing is written outside /home/user/fc-abr-r14/pipeline/r14/; the main checkout is only read.
+datasets and heads cached).  Nothing is written outside ../pipeline/r14/; the main checkout is only read.
 Never plays a sealed split; r13/r9 refuse them anyway.
 """
 from __future__ import annotations
@@ -369,8 +369,8 @@ def cmd_full() -> None:
     print("estimated cost of the full experiment (stage 2 dominates; stage 1 is minutes, stage 3 is a bootstrap):")
     print(json.dumps(est, indent=1))
     print("per-arm time is measured by --dry" + (f" ({per:.3f} s)" if per else " (not yet measured; 0.25 s assumed)"))
-    cmd = ("cd /home/user/fc-abr/abr_v2 && WORKERS=4 nohup setsid python3 -I /home/user/fc-abr-r14/pipeline/r14/exp_real_trigger.py "
-           "--run all --workers 4 > /home/user/fc-abr-r14/pipeline/r14/results_real_trigger/full.log 2>&1 &")
+    cmd = ("cd abr_v2 && WORKERS=4 nohup setsid python3 -I ../pipeline/r14/exp_real_trigger.py "
+           "--run all --workers 4 > ../pipeline/r14/results_real_trigger/full.log 2>&1 &")
     print("detached launch (resumable: rerun the same line after a crash or container restart):\n  " + cmd)
     if (OUT / "offline.json").exists():
         ok, why = gate_status()
@@ -380,8 +380,8 @@ def cmd_full() -> None:
                   "add --ignore-gate to the command above.")
     print(f"development splits on this machine: {SPLITS} (dev6/devcheck window files are absent from this checkout; "
           "on a machine that has them they are picked up automatically)")
-    print("progress:  tail -f /home/user/fc-abr-r14/pipeline/r14/results_real_trigger/full.log ; "
-          "wc -l /home/user/fc-abr-r14/pipeline/r14/results_real_trigger/sim/*/*.jsonl")
+    print("progress:  tail -f ../pipeline/r14/results_real_trigger/full.log ; "
+          "wc -l ../pipeline/r14/results_real_trigger/sim/*/*.jsonl")
     print("(run it only when the machine is not serving the live RP13 coordination: nice -n 19 is not applied here; "
           "prefix the command with `nice -n 19` if it shares a machine)")
 

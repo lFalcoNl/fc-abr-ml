@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """R14 fix candidate: a TCP_INFO-aware planner (fix_tcpinfo_planner.md). Resumable, detached-friendly experiment.
 
-    cd /home/user/fc-abr/abr_v2 && python ../../fc-abr-r14/pipeline/r14/exp_tcpinfo_planner.py --dry
-    python /home/user/fc-abr-r14/pipeline/r14/exp_tcpinfo_planner.py --full            # prints runtime + the launch command
-    python /home/user/fc-abr-r14/pipeline/r14/exp_tcpinfo_planner.py --validate-pilot <pilot13 .jsonl.logs.jsonl.gz>
+    cd abr_v2 && python ../pipeline/r14/exp_tcpinfo_planner.py --dry
+    python ../pipeline/r14/exp_tcpinfo_planner.py --full            # prints runtime + the launch command
+    python ../pipeline/r14/exp_tcpinfo_planner.py --validate-pilot <pilot13 .jsonl.logs.jsonl.gz>
 
 What it does (stages, each resumable; rows and nets go to results_tcpinfo_planner/ next to this file):
   prepare    zero-initialised TCP-aware TTPs from ttp8_parity_s5..9 (TCP rows of the first layer are 0)
@@ -44,7 +44,8 @@ os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
-MAIN = Path(os.environ.get("TCPPLAN_REPO", "/home/user/fc-abr"))        # read-only: code, models and windows
+MAIN = Path(os.environ.get("TCPPLAN_REPO") or os.environ.get("FCABR_REPO") or next(
+    (q for q in HERE.parents if (q / "pipeline" / "lock_r13.py").is_file()), HERE.parent.parent))        # read-only: code, models and windows
 PIPE = MAIN / "pipeline"
 for p in (str(MAIN / "abr_v2" / "src"), str(PIPE), str(HERE)):
     if p in sys.path:
@@ -627,9 +628,9 @@ def main() -> None:
             f"{FULL['val_windows']} {TRAIN_SPLIT} windows, {FULL['epochs']} epochs")
         estimate({s: sizes[s] for s in splits}, RES, a.workers)
         say("detached launch (resumable: rerun the same line after any kill):")
-        say(f"  cd /home/user/fc-abr/abr_v2 && nohup setsid python /home/user/fc-abr-r14/pipeline/r14/exp_tcpinfo_planner.py --full --go "
-            f"--workers {a.workers} --splits {','.join(splits)} > /home/user/fc-abr-r14/pipeline/r14/results_tcpinfo_planner_full.log 2>&1 &")
-        say("  watch: tail -f /home/user/fc-abr-r14/pipeline/r14/results_tcpinfo_planner_full.log")
+        say(f"  cd abr_v2 && nohup setsid python ../pipeline/r14/exp_tcpinfo_planner.py --full --go "
+            f"--workers {a.workers} --splits {','.join(splits)} > ../pipeline/r14/results_tcpinfo_planner_full.log 2>&1 &")
+        say("  watch: tail -f ../pipeline/r14/results_tcpinfo_planner_full.log")
         say("  order of evidence: run the browser capture pilot FIRST (--validate-pilot <logs>), so that the aug nets and "
             "the _deg arms use the fitted degradation instead of the placeholder.")
         return

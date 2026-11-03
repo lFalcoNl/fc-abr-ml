@@ -3,10 +3,10 @@
 self-tests of the protocol/operations fixes (leakage-1/3/4/5, statistics-3/5/6/8, operations-1/2/4/5). See
 fix_from_findings.md. Simulator physics v5 (fill 0.5), R13's pool and metrics, development data only.
 
-    cd /home/user/fc-abr/abr_v2 && python -B ../../fc-abr-r14/pipeline/r14/exp_from_findings.py --dry     # <= 5 windows, minutes
-    cd /home/user/fc-abr/abr_v2 && python -B /home/user/fc-abr-r14/pipeline/r14/exp_from_findings.py --full # estimate + command
-    nohup setsid python -B /home/user/fc-abr-r14/pipeline/r14/exp_from_findings.py --run --stage all --workers 3 \\
-        > /home/user/fc-abr-r14/pipeline/r14/results_from_findings/run.log 2>&1 &
+    cd abr_v2 && python -B ../pipeline/r14/exp_from_findings.py --dry     # <= 5 windows, minutes
+    cd abr_v2 && python -B ../pipeline/r14/exp_from_findings.py --full # estimate + command
+    nohup setsid python -B ../pipeline/r14/exp_from_findings.py --run --stage all --workers 3 \\
+        > ../pipeline/r14/results_from_findings/run.log 2>&1 &
 
 Stages (``--run``; each is resumable per window and per arm, safe under nohup/setsid and re-launch after a kill):
   probe  Fugu TTP bias per chunk-size bin on rp9's ODD windows (natural play and a forced rung cycle), fits the factors,
@@ -259,11 +259,11 @@ def cmd_full(secs: dict[str, float] | None, gsecs: dict[str, float] | None, work
     say(f"[full] estimated wall time on this machine: {e['total_h']:.1f} h  (CPU-hours {e['total_h'] * workers:.1f})")
     say("[full] NOTE: ~8 CPU-hours of simulator work; launch it on a machine that is not coordinating RP13, or when the owner agrees")
     say("[full] launch (detached, resumable; re-run the same line after any kill):")
-    say("  cd /home/user/fc-abr/abr_v2 && mkdir -p /home/user/fc-abr-r14/pipeline/r14/results_from_findings && \\\n"
-        f"  nohup setsid python -B /home/user/fc-abr-r14/pipeline/r14/exp_from_findings.py --run --stage all --workers {workers} \\\n"
-        "    > /home/user/fc-abr-r14/pipeline/r14/results_from_findings/run.log 2>&1 < /dev/null &")
+    say("  cd abr_v2 && mkdir -p ../pipeline/r14/results_from_findings && \\\n"
+        f"  nohup setsid python -B ../pipeline/r14/exp_from_findings.py --run --stage all --workers {workers} \\\n"
+        "    > ../pipeline/r14/results_from_findings/run.log 2>&1 < /dev/null &")
     say("[full] browser pilot (NOT part of this script; needs a worker machine with Chromium and mahimahi, about 15 h):\n"
-        "  cd /home/user/fc-abr/abr_v2 && python ../realplayer13/pilot13.py --windows step5 --tag r14_pool_rp9 --lanes 8   "
+        "  cd abr_v2 && python ../realplayer13/pilot13.py --windows step5 --tag r14_pool_rp9 --lanes 8   "
         "# 600 RP9-week windows, 7 slots (rp13risk-2)")
 
 

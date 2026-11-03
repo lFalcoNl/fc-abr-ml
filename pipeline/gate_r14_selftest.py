@@ -2,17 +2,19 @@
 real git remote is touched: every git operation runs in a throw-away repository under the scratch directory with a
 local bare repository as ``origin``. Kept out of gate_r14.py so that the gate stays the code the lock covers.
 
-    cd abr_v2 && PYTHONPATH=/home/user/fc-abr/abr_v2/src:/home/user/fc-abr/pipeline \
-        python ../pipeline/r14/gate_r14.py --self-test
+    cd abr_v2 && PYTHONPATH=../pipeline python ../pipeline/gate_r14.py --self-test
 """
 from __future__ import annotations
 
 import io
 import json
+import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
+import time
 from collections import Counter
 from collections.abc import Callable
 from contextlib import redirect_stdout
@@ -20,7 +22,7 @@ from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
-SCRATCH = Path("/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill")
+SCRATCH = Path(os.environ.get("GATE_SELFTEST_TMP") or tempfile.gettempdir()) / "gate_r14_selftest"
 FINAL_PLAIN = '"prereg": "PREREG_R14", "event": "result", "kind": "rp14", "final": true'
 FINAL_SH = FINAL_PLAIN.replace('"', '\\"')
 
@@ -57,23 +59,37 @@ def run(g: ModuleType) -> int:
     # ------------------------------------------------------------------ 1. protocol constants
     check("draft constants are consistent", g.protocol_problems(), [])
     check("DRAFT is True in the draft", g.DRAFT, True)
-    for m in (10, 12, 15, 20, 24, 30, 40, 60, 120):
-        check(f"M={m} allowed", g.protocol_problems(m, 50 * m, 6000), [])
-    for m in (7, 48, 49):
-        check(f"M={m} refused (does not divide 120)", any("does not divide 120" in p for p in g.protocol_problems(m, 50 * m, 6000)), True)
-    check("PUSH_EVERY != 50 x M refused", any("PUSH_EVERY" in p for p in g.protocol_problems(12, 500, 6000)), True)
+    check("the owner's layout: M, PUSH_EVERY, SEGMENT, RP_WINDOWS", (g.MACHINES, g.PUSH_EVERY, g.SEGMENT, g.RP_WINDOWS),
+          (50, 3000, 60, 6000))
+    tab = g.protocol_table()
+    check("M=50: equal loads of 120, 2 whole segments of 60, 24 windows per machine-seed, 12 per segment",
+          (tab["windows_per_machine"], tab["segments"], tab["segment_windows_per_machine"],
+           tab["windows_per_machine_seed"], tab["windows_per_machine_seed_segment"]), ([120], 2, 60, [24], [12]))
+    for m in (10, 20, 25, 50, 100):
+        check(f"M={m} (PUSH_EVERY 3000) allowed", g.protocol_problems(m, 3000, 6000), [])
+    for m in (48, 49):
+        probs = g.protocol_problems(m, 3000, 6000)
+        check(f"M={m} refused (unequal segments or loads)", bool(probs) and any("PUSH_EVERY 3000 is not a multiple" in x or "unequal" in x for x in probs), True)
+    check("PUSH_EVERY=2500 refused (6000 is not a multiple)", any("not a multiple of PUSH_EVERY 2500" in x for x in g.protocol_problems(50, 2500, 6000)), True)
+    check("a per-machine segment of 4 windows (M=750) splits machine-seed cells: refused", any("not a multiple of 5 seeds" in x for x in g.protocol_problems(750, 3000, 6000)), True)
+    check("the old '120 % M' rule is gone (M=50 does not divide 120)", 120 % 50 != 0 and g.protocol_problems(50, 3000, 6000) == [], True)
+    out = io.StringIO()
+    with redirect_stdout(out):
+        g.cmd_protocol()
+    check("`protocol` prints the table", "2 segments of 60" in out.getvalue() and "[24]" in out.getvalue() and "CONSISTENT" in out.getvalue(), True)
     # the R13 rule i % M would have confounded machine and seed whenever 5 divides M (PIPELINE_R14 10.5)
-    cov13 = g.ff.seed_coverage(60, 6000, owner=lambda i, m: i % m)
-    check("R13's owner rule gives one seed per machine at M=60", {len(s) for s in cov13.values()}, {1})
-    cov14 = g.ff.seed_coverage(60, 6000)
-    check("R14's owner rule gives all 5 seeds to every machine at M=60", {len(s) for s in cov14.values()}, {5})
-    # ------------------------------------------------------------------ 2. owner: equal loads, segments of 50
+    cov13 = g.ff.seed_coverage(50, 6000, owner=lambda i, m: i % m)
+    check("R13's owner rule gives one seed per machine at M=50", {len(s) for s in cov13.values()}, {1})
+    cov14 = g.ff.seed_coverage(50, 6000)
+    check("R14's owner rule gives all 5 seeds to every machine at M=50", {len(s) for s in cov14.values()}, {5})
+    # ------------------------------------------------------------------ 2. owner: equal loads, segments of 60
     cnt = Counter(g.owner(i) for i in range(g.RP_WINDOWS))
-    check("every machine owns RP_WINDOWS / M windows", set(cnt.values()), {g.RP_WINDOWS // g.MACHINES})
+    check("every machine owns RP_WINDOWS / M = 120 windows", set(cnt.values()), {120})
     seg_ok = all(sum(1 for i in range(n) if g.owner(i) == k) == n // g.MACHINES
                  for n in range(g.PUSH_EVERY, g.RP_WINDOWS + 1, g.PUSH_EVERY) for k in (0, g.MACHINES - 1))
-    check("each segment gives a machine exactly PUSH_EVERY / M = 50 new windows", seg_ok, True)
-    check("PUSH_EVERY / MACHINES is the registered segment of 50", g.PUSH_EVERY // g.MACHINES, 50)
+    check("each segment gives a machine exactly PUSH_EVERY / M = 60 new windows", seg_ok, True)
+    check("PUSH_EVERY / MACHINES is the segment of 60", g.PUSH_EVERY // g.MACHINES, 60)
+    check("machine 0 owns windows 0-4 (the coordinator plays an ordinary machine)", [i for i in range(300) if g.owner(i) == 0][:7], [0, 1, 2, 3, 4, 250, 251])
     # ------------------------------------------------------------------ 3. DRAFT refuses every sealed command
     check("_checks refuses while DRAFT", "DRAFT" in raises(lambda: g._checks("rp14")), True)
     check("_log refuses while DRAFT", "DRAFT" in raises(lambda: g._log("confirm14", {})), True)
@@ -138,13 +154,42 @@ def run(g: ModuleType) -> int:
         check("a lock rewritten after the look is refused (R13 never compared lock_sha256)", "does not match the committed look" in raises(lambda: g._verify_look("rp14", h)), True)
         commit_looks({"event": "amendment", "kind": "rp14", "lock_sha256": g._sha(g.LOCK)})
         check("a later committed amendment naming the new lock hash is accepted", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
-        # a constant changed (M 12 -> 10) after the look was logged
-        g.MACHINES, g.PUSH_EVERY = 10, 500
+        # a constant changed (M 50 -> 60) after the look was logged
+        g.MACHINES, g.PUSH_EVERY = 60, 3000
         check("a changed MACHINES is refused", "constants differ" in raises(lambda: g._verify_look("rp14", h)), True)
-        commit_looks({"event": "amendment", "kind": "rp14", "lock_sha256": g._sha(g.LOCK), "machines": 10, "push_every": 500})
+        commit_looks({"event": "amendment", "kind": "rp14", "lock_sha256": g._sha(g.LOCK), "machines": 60})
         check("... until an amendment names the new constants", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
         g.MACHINES, g.PUSH_EVERY = saved["MACHINES"], saved["PUSH_EVERY"]
-        check("back at the logged constants the earlier lock amendment suffices", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
+        # F-leakage-1: a stale OLD-constant process. The amendment replaced machines 50 by 60; a gate process that still
+        # holds 50 matches the LOOK but not the effective constants, and must be refused (the old code accepted it).
+        check("stale old-constant process: refused although the look still holds its constants",
+              "constants differ" in raises(lambda: g._verify_look("rp14", h)), True)
+        stale = raises(lambda: g.ff.check_gate_vs_look(
+            {"kind": "rp14", "lock_sha256": "L", "machines": 50, "push_every": 3000, "windows": 6000, "order_seed": 14052},
+            [{"event": "amendment", "kind": "rp14", "machines": 60}], lock_sha256="L",
+            consts={"machines": 50, "push_every": 3000, "windows": 6000, "order_seed": 14052}))
+        check("... the same on synthetic events (effective machines 60, process 50)", "constants differ" in stale and "(60, 50)" in stale, True)
+        l0 = {"kind": "rp14", "lock_sha256": "L", "machines": 50}
+        c50 = {"machines": 50}
+        check("the LATEST amendment wins: 50 -> 60 -> 50 accepts a gate at 50",
+              raises(lambda: g.ff.check_gate_vs_look(l0, [{"event": "amendment", "kind": "rp14", "machines": 60},
+                                                           {"event": "amendment", "kind": "rp14", "machines": 50}],
+                                                     lock_sha256="L", consts=c50)), "NO ERROR")
+        check("... and 50 -> 60 refuses it", "constants differ" in raises(lambda: g.ff.check_gate_vs_look(
+            l0, [{"event": "amendment", "kind": "rp14", "machines": 50}, {"event": "amendment", "kind": "rp14", "machines": 60}],
+            lock_sha256="L", consts=c50)), True)
+        check("an amendment of the lock hash alone leaves the look's constants in force",
+              raises(lambda: g.ff.check_gate_vs_look(l0, [{"event": "amendment", "kind": "rp14", "lock_sha256": "L2"}],
+                                                     lock_sha256="L2", consts=c50)), "NO ERROR")
+        check("a stale lock hash is refused when a later amendment replaced it",
+              "lock_ok=False" in raises(lambda: g.ff.check_gate_vs_look(l0, [{"event": "amendment", "kind": "rp14", "lock_sha256": "L2"}],
+                                                                       lock_sha256="L", consts=c50)), True)
+        check("a look that lacks a constant key is refused", "lacks ['machines']" in raises(lambda: g.ff.check_gate_vs_look(
+            {"kind": "rp14", "lock_sha256": "L"}, [], lock_sha256="L", consts=c50)), True)
+        check("a look that lacks lock_sha256 is refused", "lacks ['lock_sha256']" in raises(lambda: g.ff.check_gate_vs_look(
+            {"kind": "rp14", "machines": 50}, [], lock_sha256="L", consts=c50)), True)
+        commit_looks({"event": "amendment", "kind": "rp14", "lock_sha256": g._sha(g.LOCK), "machines": 50})
+        check("back at the logged constants after a second amendment the gate passes", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
         check("an amendment for another kind is no amendment", "does not match the committed look" in raises(lambda: _other_kind(g, h)), True)
         # the draw differs from the logged one
         g.DRAW.write_text('{"confirm14": "2023-04-02"}\n')

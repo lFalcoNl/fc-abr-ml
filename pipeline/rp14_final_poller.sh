@@ -47,10 +47,35 @@ default_pull() {
 default_gate() {
   ( cd "$R/abr_v2" && python ../pipeline/gate_r14.py final ) 2>&1
 }
+: "${COMMIT_COORD:=1}"                          # 0: do not commit coordinator.log (self-test only)
+: "${PUSH_WAITS:=0 2 4 8 16}"                  # seconds before each push attempt
 : "${PULL_CMD:=default_pull}"
 : "${GATE_CMD:=default_gate}"
 
-log_c() { mkdir -p "$(dirname "$COORD_LOG")" && echo "$(utc) final poller: $*" >> "$COORD_LOG"; }
+# commit_coord : commit (and push) coordinator.log under the gate's git lock (r14_git.lock), so that the playing clone
+# (the coordinator plays machine 0) has no hand commits that could collide with the gate's own commits and pushes.
+# Only this one file is committed (pathspec commit); a failed push is retried after a pull and then left committed locally.
+commit_coord() {
+  [ "$COMMIT_COORD" = 1 ] || return 0
+  (
+    flock 9
+    git -C "$R" add -f -- "$COORD_LOG" || exit 0
+    git -C "$R" diff --cached --quiet -- "$COORD_LOG" && exit 0
+    git -C "$R" commit -q -m "RP14 coordinator.log" -m "Co-Authored-By: Claude <noreply@anthropic.com>" -- "$COORD_LOG" || exit 0
+    cc_branch=$(git -C "$R" branch --show-current)
+    for cc_w in $PUSH_WAITS; do
+      sleep "$cc_w"
+      git -C "$R" pull -q --rebase --autostash origin "$cc_branch" > /dev/null 2>&1
+      git -C "$R" push -q origin "$cc_branch" > /dev/null 2>&1 && exit 0
+    done
+  ) 9> "$(git_dir)/r14_git.lock" > /dev/null 2>&1
+  return 0
+}
+
+log_c() {
+  mkdir -p "$(dirname "$COORD_LOG")" && echo "$(utc) final poller: $*" >> "$COORD_LOG"
+  commit_coord
+}
 
 final_recorded() { [ -f "$LOOKS" ] && grep -q -F -e "$FINAL" "$LOOKS"; }
 
@@ -81,13 +106,12 @@ run_poller() {
 
 # ------------------------------------------------------------------------------------------------- self-test
 self_test() {
-  fake=${POLLER_SELFTEST_DIR:-/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill/poller_selftest}
-  case $fake in /tmp/claude-0/*/scratchpad/r14/*) ;; *) echo "self-test directory must be under the scratch directory"; return 1 ;; esac
-  rm -rf "$fake"
+  fake=${POLLER_SELFTEST_DIR:-$(mktemp -d)}
+  mkdir -p "$fake"; rm -rf "$fake/repo"
   mkdir -p "$fake/repo/pipeline" "$fake/repo/abr_v2"
   git -C "$fake/repo" init -q 2> /dev/null
   R=$fake/repo; OPS=$R/pipeline/p14_runs/rp14_ops; COORD_LOG=$OPS/coordinator.log; LOOKS=$R/pipeline/TEST_LOOKS.jsonl
-  POLL_S=0; HEARTBEAT_EVERY=100
+  POLL_S=0; HEARTBEAT_EVERY=100; COMMIT_COORD=0
   : > "$LOOKS"
   t_fail=0
   check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2' expected '$3'"; t_fail=$((t_fail + 1)); fi; }
@@ -129,6 +153,34 @@ self_test() {
   # the final pattern is the gate's key order (a different order would never stop the poller)
   : > "$LOOKS"; printf '%s\n' '{"event": "result", "prereg": "PREREG_R14", "kind": "rp14", "final": true}' >> "$LOOKS"
   final_recorded && r=yes || r=no; check "different key order does not match (gate must keep the order)" "$r" no
+
+  # coordinator.log is committed and pushed by the poller itself, under r14_git.lock, and only that file
+  git init -q --bare "$fake/origin.git" 2> /dev/null
+  rm -rf "$fake/repo2"; git clone -q "$fake/origin.git" "$fake/repo2" 2> /dev/null
+  git -C "$fake/repo2" config user.name t; git -C "$fake/repo2" config user.email t@t
+  git -C "$fake/repo2" checkout -q -b main 2> /dev/null
+  echo seed > "$fake/repo2/seed.txt"; git -C "$fake/repo2" add seed.txt; git -C "$fake/repo2" commit -q -m seed
+  git -C "$fake/repo2" push -q -u origin main 2> /dev/null
+  R=$fake/repo2; OPS=$R/pipeline/p14_runs/rp14_ops; COORD_LOG=$OPS/coordinator.log; LOOKS=$R/pipeline/TEST_LOOKS.jsonl
+  COMMIT_COORD=1; PUSH_WAITS="0 0"; mkdir -p "$R/pipeline"; : > "$LOOKS"
+  echo dirty > "$R/dirty.txt"; git -C "$R" add dirty.txt          # a staged file that is not ours must stay uncommitted
+  fake_pull() { return 0; }
+  fake_gate() { if [ "$n_cycle" -ge 2 ]; then printf '%s\n' '{"prereg": "PREREG_R14", "event": "result", "kind": "rp14", "final": true}' >> "$LOOKS"; fi; echo same; }
+  PULL_CMD=fake_pull; GATE_CMD=fake_gate
+  run_poller
+  check "coordinator.log is on origin/main" "$(git -C "$fake/origin.git" show main:pipeline/p14_runs/rp14_ops/coordinator.log 2> /dev/null | grep -c 'final poller: stopped')" 1
+  check "the commit touches only coordinator.log" "$(git -C "$fake/origin.git" show --name-only --format= main | tr '\n' ' ')" "pipeline/p14_runs/rp14_ops/coordinator.log "
+  check "the unrelated staged file stays staged, uncommitted" "$(git -C "$R" diff --cached --name-only)" "dirty.txt"
+  check "the work tree is clean of coordinator.log changes" "$(git -C "$R" status --short -- pipeline/p14_runs | wc -l | tr -d ' ')" 0
+  # the commit waits for a held r14_git.lock (the gate's lock)
+  : > "$LOOKS"; git -C "$R" reset -q dirty.txt 2> /dev/null; rm -f "$R/dirty.txt"
+  ( flock 9; sleep 3 ) 9> "$(git_dir)/r14_git.lock" &
+  lk=$!
+  sleep 1
+  t0=$(date +%s); log_c "lock test"; t1=$(date +%s)
+  wait "$lk"
+  [ $((t1 - t0)) -ge 1 ] && r=waited || r=no_wait; check "commit_coord waits for the gate's git lock" "$r" waited
+  check "the locked commit reached origin" "$(git -C "$fake/origin.git" show main:pipeline/p14_runs/rp14_ops/coordinator.log | grep -c 'lock test')" 1
   if [ "$t_fail" -eq 0 ]; then echo "rp14_final_poller self-test OK (fake directory $fake)"; return 0; fi
   echo "rp14_final_poller self-test FAILED: $t_fail"; return 1
 }

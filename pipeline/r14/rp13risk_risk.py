@@ -1,3 +1,6 @@
+import os, pathlib
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = os.environ.get("FCABR_REPO") or str(next(q for q in HERE.parents if (q / "pipeline" / "lock_r13.py").is_file()))
 """RP13 risk model, per primary test (claim13: 10 metrics x 6 comparators), from committed look files and development data.
 Method (stated in audit_rp13risk.md): browser margin ~ N(mu, SE^2 + tau^2 + se_shift^2),
 mu = test13 5-seed-mean margin (physics v5, 3000 windows, 2023-02) + browser-minus-v5 shift (RP9's week per window; RP10 look2
@@ -7,12 +10,12 @@ margin (confirm13, test13, rp9-v5), se_shift = the shift's SE. Pass needs the on
 import json, math, numpy as np
 from math import erf, sqrt
 Phi=lambda x: 0.5*(1+erf(x/sqrt(2)))
-P='/home/user/fc-abr/pipeline/'
+P=REPO+'/pipeline/'
 t13=json.load(open(P+'p13_runs/sealed_test13/look.json'))['seed_13050']['units']
 c13=json.load(open(P+'p13_runs/sealed_confirm13/look.json'))['seed_13050']['units']
 rp10=json.load(open(P+'p11_runs/sealed_rp10/look2.json'))
 rp9=json.load(open(P+'p9_runs/sealed_rp9/look3.json'))
-gap=json.load(open('/home/user/fc-abr-r14/pipeline/r14/rp13risk_gap_v5.json'))
+gap=json.load(open(str(HERE)+'/rp13risk_gap_v5.json'))
 z95=1.95996; z_rp10=2.4089  # two-sided (1-alpha) quantiles: alpha 0.05 (test13/confirm13), 0.01609 (RP10 look 2)
 z_rp9=2.0017               # alpha 0.04518 (RP9 look 3)
 def se_from(t,z): return (t['ci'][1]-t['ci'][0])/(2*z)
@@ -85,5 +88,5 @@ for c in COMPS:
 print('\njoint (independent comparator groups; within a comparator the 5 stall tests counted once by their minimum):')
 for c,pst,others,pg in parts: print('  %-16s stall-family %.3f  others %s  group %.3f'%(c,pst,' '.join('%.3f'%o for o in others),pg))
 print('  product over groups = %.3f ; min over all tests = %.3f'%(joint, min(r['p'] for r in rows)))
-json.dump(rows,open('/home/user/fc-abr-r14/pipeline/r14/rp13risk_risk.json','w'),indent=1)
+json.dump(rows,open(str(HERE)+'/rp13risk_risk.json','w'),indent=1)
 print('\nbrowser/sim SE ratios (RP9 look3, median over old comparators):',{k:round(v,2) for k,v in ratio.items()})

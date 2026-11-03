@@ -42,7 +42,20 @@ os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent
-MAIN = Path("/home/user/fc-abr")
+
+
+def find_repo(start: Path = HERE) -> Path:
+    """The repository root: $FCABR_REPO, else the nearest ancestor of ``start`` that holds pipeline/lock_r13.py."""
+    env = os.environ.get("FCABR_REPO")
+    if env:
+        return Path(env).resolve()
+    for q in (start, *start.parents):
+        if (q / "pipeline" / "lock_r13.py").is_file():
+            return q
+    raise SystemExit("cannot find the repository root (no ancestor holds pipeline/lock_r13.py; set FCABR_REPO)")
+
+
+MAIN = find_repo()
 
 
 def use_repo(repo: Path = MAIN) -> Path:
@@ -116,6 +129,60 @@ CONSERVATIVE: dict[str, dict[str, Any]] = {
     "mpc_h8": {"kind": "mpc8", "horizon": 8, "mu": 24.0, "startup": "lowest"},
     "bola_bt12": {"kind": "bola", "buffer_target_s": 12.0, "startup": "lowest"},
 }
+# DRAFT (T3, the owner freezes it): the claim's pool beyond R13's six. Roster label -> tune8 grid label (the label
+# CONSERVATIVE's spec is built from, checked by ``conservative_consistent``). TTP-MPC is PREREG9's frozen setting.
+TTP_MPC_LABEL = "ttp_mpc_p4|h5|mu16|lowest"
+CONSERVATIVE_LABELS: dict[str, str] = {"robustmpc_h8": "robustmpc|h8|mu16|own", "mpc_h8": "mpc|h8|mu24|lowest",
+                                       "bola_bt12": "bola|bt12|lowest"}
+CONS_ROSTER = {f"cons_{k}": k for k in CONSERVATIVE_LABELS}                  # claim14 roster label -> CONSERVATIVE key
+P1203_SECONDARY = ("p1203", "p1203_14", "p1203_1080")      # DRAFT: registered 4K input, R14 input, 1080p display; no pass/fail
+
+
+def conservative_consistent() -> list[str]:
+    """Problems (empty = consistent): every CONSERVATIVE spec must equal ``spec_from_label`` of its grid label."""
+    bad = []
+    for k, lab in CONSERVATIVE_LABELS.items():
+        if k not in CONSERVATIVE:
+            bad.append(f"{k} missing from CONSERVATIVE")
+        elif spec_from_label(lab) != CONSERVATIVE[k]:
+            bad.append(f"{k}: spec {CONSERVATIVE[k]} != label {lab} -> {spec_from_label(lab)}")
+    bad += [f"{k} has no label" for k in CONSERVATIVE if k not in CONSERVATIVE_LABELS]
+    return bad
+
+
+def comparator_specs14() -> dict[str, dict[str, Any]]:
+    """The claim's ten comparators in roster order: R13's six (specs13.pool), ttp_mpc (specs8, PREREG9's frozen
+    setting) and cons_<k> for each CONSERVATIVE entry. Needs the repository's modules on sys.path (use_repo)."""
+    import specs8
+    import specs13
+    pool, c8 = specs13.pool(), specs8.comparators()
+    out = {c: pool[c] for c in specs13.POOL}
+    out["ttp_mpc"] = c8["ttp_mpc"]
+    for lab, k in CONS_ROSTER.items():
+        out[lab] = CONSERVATIVE[k]
+    return out
+
+
+def worst_played(values: Sequence[float], higher_better: bool) -> float:
+    """The ML's worst PLAYED value of a metric (the imputation of a failed window, F-statistics-3)."""
+    return float(min(values) if higher_better else max(values))
+
+
+def tipping_k(passes: Callable[[int], bool], k_max: int) -> int | None:
+    """Smallest k in 1..k_max for which ``passes(k)`` is False (monotone: more worst-case windows only hurt the ML),
+    by bisection; None if the test still passes at k_max. ``passes(0)`` is assumed True (the caller checks)."""
+    if passes(k_max):
+        return None
+    lo, hi = 0, k_max                    # passes(lo) True, passes(hi) False
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        if passes(mid):
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
 FAMILIES = {"robustmpc": "robustmpc|", "mpc": "mpc|", "bola": "bola|"}      # tune8 label prefixes
 SELECT_QOE_TOL = 1.0                                                           # QoE within 1.0 of the QoE-max point
 
@@ -392,20 +459,34 @@ def open_looks(looks: list[dict[str, Any]]) -> list[str]:
     return out
 
 
-def check_gate_vs_look(look: dict[str, Any], later: list[dict[str, Any]], *, lock_sha256: str,
-                       consts: dict[str, Any]) -> None:
-    """The gate refuses to run unless the committed look binds the current lock hash and protocol constants, or a LATER
-    'amendment' event names the new lock hash and the changed constants (leakage-1, leakage-3). ``consts`` e.g.
-    {"machines": 60, "push_every": 3000, "order_seed": 13052, "windows": 6000}."""
-    ok_lock = look.get("lock_sha256") == lock_sha256
-    bad = {k: (look.get(k), v) for k, v in consts.items() if k in look and look[k] != v}
-    if ok_lock and not bad:
-        return
+def effective_constants(look: dict[str, Any], later: Sequence[dict[str, Any]], keys: Sequence[str]) -> dict[str, Any]:
+    """The values in force for ``keys``: the look's, overridden key by key by the LATEST committed 'amendment' event of the
+    same kind that names the key (``later`` is in committed order, oldest first)."""
+    eff = {k: look.get(k) for k in keys}
     for a in later:
-        if a.get("event") == "amendment" and a.get("kind") == look.get("kind") and a.get("lock_sha256") == lock_sha256 \
-                and all(a.get(k) == vv[1] for k, vv in bad.items()):
-            return
-    raise SystemExit(f"gate does not match the committed look: lock_ok={ok_lock}, constants differ (look, gate): {bad}")
+        if a.get("event") == "amendment" and a.get("kind") == look.get("kind"):
+            for k in keys:
+                if k in a:
+                    eff[k] = a[k]
+    return eff
+
+
+def check_gate_vs_look(look: dict[str, Any], later: Sequence[dict[str, Any]], *, lock_sha256: str,
+                       consts: dict[str, Any]) -> None:
+    """The gate refuses to run unless ITS OWN lock hash and protocol constants equal the effective ones: for each key the
+    value of the latest committed 'amendment' event that names it, else the look's (leakage-1, leakage-3, F-leakage-1).
+    A gate process that still holds constants an amendment has replaced is therefore refused, and so is a gate whose
+    lock hash is not the effective one. A look that lacks any key of ``consts`` (or ``lock_sha256``) is refused: the
+    comparison would silently skip it. ``consts`` e.g. {"machines": 50, "push_every": 3000, "order_seed": 14052,
+    "windows": 6000}."""
+    missing = sorted(k for k in ("lock_sha256", *consts) if k not in look)
+    if missing:
+        raise SystemExit(f"the committed look lacks {missing}: it cannot bind this gate; refusing")
+    eff = effective_constants(look, later, ("lock_sha256", *consts))
+    ok_lock = eff["lock_sha256"] == lock_sha256
+    bad = {k: (eff[k], v) for k, v in consts.items() if eff[k] != v}
+    if not ok_lock or bad:
+        raise SystemExit(f"gate does not match the committed look: lock_ok={ok_lock}, constants differ (effective, gate): {bad}")
 
 
 def owner14(i: int, machines: int, n_seeds: int = 5) -> int:
@@ -435,14 +516,25 @@ def fmt_p(p: float, n_boot: int) -> str:
 
 
 def failure_row(slot: str, timeout_s: float, n_segments: int = 49, seg_s: float = 4.004,
-                lowest_mbps: float = 0.2) -> dict[str, Any]:
+                lowest_mbps: float = 0.2, tries: Sequence[dict[str, Any]] | None = None) -> dict[str, Any]:
     """STUB of the worst-case imputation for a slot whose window failed N times (statistics-8): lowest rung throughout,
     the whole timeout counted as one stall; linear QoE by the metric's own formula. The primary rule proposed is
-    EXCLUSION with disclosure (the window leaves all slots); this row is the sensitivity analysis."""
+    EXCLUSION with disclosure (the window leaves all slots); this row is the sensitivity analysis.
+
+    ``tries`` is the failed row's per-attempt record ``[{attempt, slot, class, err}]`` (F-statistics-4: excluding a failed
+    window from every slot favours the slot that keeps failing, so the failing slots must stay visible). The imputed row
+    then carries ``failing_slots`` (how many attempts each slot failed, e.g. {"ml": 1, "bba": 2}) and ``classes``."""
     reb = float(timeout_s)
     qoe = lowest_mbps - 16.0 * reb / n_segments
-    return {"slot": slot, "imputed": True, "rebuffer_s": reb, "stall_count": 1.0, "stalled": 1.0, "qoe_lin": qoe,
-            "bitrate_mbps": lowest_mbps, "longest_stall_s": reb}
+    row = {"slot": slot, "imputed": True, "rebuffer_s": reb, "stall_count": 1.0, "stalled": 1.0, "qoe_lin": qoe,
+           "bitrate_mbps": lowest_mbps, "longest_stall_s": reb}
+    if tries is not None:
+        fails: dict[str, int] = {}
+        for t in tries:
+            fails[str(t["slot"])] = fails.get(str(t["slot"]), 0) + 1
+        row["failing_slots"] = fails
+        row["classes"] = [str(t["class"]) for t in tries]
+    return row
 
 
 # =====================================================================================================  D. operations
@@ -465,8 +557,32 @@ def launch_decision(events: Sequence[dict[str, Any]], created: int, *, ceiling: 
 
 
 FAIL_CLASSES = (("init_fetch", re.compile(r"Failed to fetch")), ("timeout", re.compile(r"TimeoutExpired|did not finish")),
-                ("quiet_hang", re.compile(r"no player event for")), ("no_result", re.compile(r"produced no result")),
-                ("conn_refused", re.compile(r"ConnectionRefused|Connection refused")))
+                ("quiet_hang", re.compile(r"no player event for")), ("decider_dead", re.compile(r"decider.*(dead|died)", re.I)),
+                ("no_result", re.compile(r"produced no result")),
+                ("conn_refused", re.compile(r"ConnectionRefused|Connection refused")),
+                ("player_error", re.compile(r"player error in")))
+# D11 draft: a fault of the MACHINE (the session hung or timed out, the network or the decider is gone) must not become a
+# failed row: the lane raises, the keeper restarts the shard and the window replays unseen (F-operations-3). Only a
+# fault of the WINDOW (init fetch after the retries, a player error, anything unclassified) becomes a failed row.
+MACHINE_CLASSES = frozenset({"quiet_hang", "timeout", "conn_refused", "decider_dead"})
+BACKOFF_S = (10.0, 30.0, 60.0)      # D11 draft: pause before whole-window attempt 1, 2, 3
+
+
+class MachineFault(RuntimeError):
+    """A machine-level failure class: stop the lane (and so the shard); never write a failed row. ``tries`` as in the
+    return value of ``run_window_with_retry``."""
+
+    def __init__(self, msg: str, tries: list[dict]) -> None:
+        super().__init__(msg)
+        self.tries = tries
+
+
+class WindowFailure(RuntimeError):
+    """A window that failed ``retries + 1`` times with window-level classes only: the caller writes a failed row."""
+
+    def __init__(self, msg: str, tries: list[dict]) -> None:
+        super().__init__(msg)
+        self.tries = tries
 
 
 def classify_failure(text: str) -> str:
@@ -477,11 +593,19 @@ def classify_failure(text: str) -> str:
 
 
 def run_window_with_retry(run_slot: Callable[[str, str], Any], order: Sequence[tuple[str, str]], wid: str, *,
-                          retries: int = 3, log: Callable[[str], None] | None = None) -> tuple[dict[str, Any], list[dict]]:
-    """Play every slot of a window in ``order`` on this lane; if any session fails, replay the WHOLE window (same lane,
-    same order: pairing and lane effects are preserved) up to ``retries`` times. Returns (results by slot, retries list
-    [{attempt, slot, class, err}]). After the last failure raises RuntimeError naming the slot and class, so the caller
-    can apply the registered failure rule. ``run_slot(sid, policy)`` is ``harness.run_session`` bound to the decider."""
+                          retries: int = 3, log: Callable[[str], None] | None = None,
+                          backoff: Sequence[float] = BACKOFF_S, sleep: Callable[[float], None] = time.sleep,
+                          on_fail: Callable[[dict], None] | None = None) -> tuple[dict[str, Any], list[dict]]:
+    """Play every slot of a window in ``order`` on this lane; if a session fails with a window-level class, wait
+    ``backoff[attempt]`` seconds and replay the WHOLE window (same lane, same order: pairing and lane effects are
+    preserved), up to ``retries`` times. Returns (results by slot, tries [{attempt, slot, class, err}]).
+
+    ``on_fail(try)`` is called for EVERY failed attempt before anything else happens (the harness appends the keeper's
+    ``lane_failures.log`` line there). A failure of a MACHINE class (``MACHINE_CLASSES``) raises ``MachineFault`` at once,
+    without a replay: the machine is sick, a replay would only repeat the hang and an exclusion would be permanent. After
+    the last window-level failure raises ``WindowFailure`` (both are RuntimeErrors carrying ``.tries``); the caller writes
+    the failed row, which keeps every attempt's slot and class. ``run_slot(sid, policy)`` is ``harness.run_session``
+    bound to the decider."""
     tries: list[dict] = []
     for attempt in range(retries + 1):
         res: dict[str, Any] = {}
@@ -500,10 +624,18 @@ def run_window_with_retry(run_slot: Callable[[str, str], Any], order: Sequence[t
         if failed is None:
             return res, tries
         tries.append({"attempt": attempt, "slot": failed[0], "class": classify_failure(failed[1]), "err": failed[1][:300]})
+        if on_fail:
+            on_fail(tries[-1])
+        machine = tries[-1]["class"] in MACHINE_CLASSES
         if log:
             log(f"window {wid} attempt {attempt} slot {failed[0]} failed ({tries[-1]['class']}); "
-                + ("replaying" if attempt < retries else "giving up"))
-    raise RuntimeError(f"window {wid}: slot {tries[-1]['slot']} failed {retries + 1} times ({tries[-1]['class']})")
+                + ("machine-level: stopping the lane" if machine else "replaying" if attempt < retries else "giving up"))
+        if machine:
+            raise MachineFault(f"window {wid}: slot {failed[0]} failed ({tries[-1]['class']}): machine-level fault, "
+                               f"the lane stops and the window replays unseen", tries)
+        if attempt < retries:
+            sleep(float(backoff[min(attempt, len(backoff) - 1)]) if backoff else 0.0)
+    raise WindowFailure(f"window {wid}: slot {tries[-1]['slot']} failed {retries + 1} times ({tries[-1]['class']})", tries)
 
 
 def quiet_watchdog(done: threading.Event, last_event: Callable[[], float], *, hard_s: float, quiet_s: float,

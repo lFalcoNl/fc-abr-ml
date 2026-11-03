@@ -89,6 +89,18 @@ lane_failed() {
   awk '/^=== start/{b=""} {b=b $0 "\n"} END{printf "%s", b}' "$LOG" | grep -q "lane process exited"
 }
 
+# lane_class : " (<class> slot <S>)" from the LAST line of $OPS/lane_failures.log, which the harness writes per failed
+# attempt as `<UTC> lane L window i attempt a slot S class C` (realplayer14, operations-5); empty if there is none, so
+# the committed interruptions.log tells a browser stall from a decider crash from a mahimahi fault.
+lane_class() {
+  [ -f "$OPS/lane_failures.log" ] || return 0
+  lc_line=$(tail -n 1 "$OPS/lane_failures.log" 2> /dev/null)
+  lc_slot=$(printf '%s\n' "$lc_line" | sed -n 's/.* slot \([^ ]*\).*/\1/p')
+  lc_cls=$(printf '%s\n' "$lc_line" | sed -n 's/.* class \(.*\)$/\1/p')
+  [ -n "$lc_cls" ] && [ -n "$lc_slot" ] && printf ' (%s slot %s)' "$lc_cls" "$lc_slot"
+  return 0
+}
+
 log_ops() { echo "$(utc) $*" >> "$OPS/interruptions.log"; }
 
 # ------------------------------------------------------------------------------------------------- stall decision
@@ -102,7 +114,7 @@ decide() {
     echo "shard not running ($(last_exit))"
     return 0
   fi
-  if lane_failed; then echo "lane failure"; return 0; fi
+  if lane_failed; then echo "lane failure$(lane_class)"; return 0; fi
   d_limit=$((STALL_MIN * 60))
   [ "$d_built" = 1 ] || d_limit=$((BUILD_MIN * 60))
   if [ $((d_now - d_last)) -gt "$d_limit" ]; then echo "no new window for $((d_limit / 60)) min"; fi
@@ -136,7 +148,8 @@ clean_and_log() {
 }
 
 # ---------------------------------------------------------------------------------------- post-restart quick check
-# quick_check : Chromium sha256, mm-link, rp user. Run it after a container restart BEFORE restarting a keeper
+# quick_check : sha256 of the pinned Chromium path (the one binary the harness stages and hashes; a missing file refuses,
+# no other chrome is accepted), mm-link, rp user. Run it after a container restart BEFORE restarting a keeper
 # (a platform step once altered Chromium; the harness would then play on a different browser).
 quick_check() {
   if [ ! -f "$CHROME" ]; then echo "Chromium missing: $CHROME - run the machine setup"; return 1; fi
@@ -249,9 +262,8 @@ run_keeper() {
 
 # -------------------------------------------------------------------------------------------------- self-test
 self_test() {
-  fake=${KEEPER_SELFTEST_DIR:-/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/implementer/keeper_selftest}
-  case $fake in /tmp/claude-0/*/scratchpad/r14/implementer/*) ;; *) echo "self-test directory must be under the implementer scratch dir"; return 1 ;; esac
-  rm -rf "$fake"
+  fake=${KEEPER_SELFTEST_DIR:-$(mktemp -d)}      # any fresh directory (mktemp -d by default)
+  [ -d "$fake" ] || mkdir -p "$fake"
   mkdir -p "$fake/ops" "$fake/tmp" "$fake/repo/pipeline" "$fake/chromium"
   OPS_ROOT=$fake/ops; ROWS=$fake/rows.jsonl; WEEK=$fake/week.npz; TMP=$fake/tmp; LOOKS=$fake/repo/pipeline/TEST_LOOKS.jsonl
   R=$fake/repo; DRY=1; BRANCH=""; K=7; OPS=$OPS_ROOT/m$K; LOG=$OPS/gate_run.log; mkdir -p "$OPS"
@@ -298,6 +310,13 @@ self_test() {
   check "not running, exit 3" "$(decide 0 1 0 1)" "shard not running (=== exit 3)"
   printf '=== start q\na lane process exited\n' > "$LOG"
   check "running with a dead lane" "$(decide 1 1 0 1)" "lane failure"
+
+  # 3b. the lane-failure class and slot from the harness's lane_failures.log (last line) join the decision text
+  printf '=== start q\na lane process exited\n' > "$LOG"
+  check "no lane_failures.log: plain text" "$(decide 1 1 0 1)" "lane failure"
+  printf '2026-11-04T01:00:00Z lane 2 window 17 attempt 1 slot 5 class browser_stall\n2026-11-04T02:00:00Z lane 3 window 21 attempt 2 slot 6 class decider_crash\n' > "$OPS/lane_failures.log"
+  check "last line of lane_failures.log names class and slot" "$(decide 1 1 0 1)" "lane failure (decider_crash slot 6)"
+  rm -f "$OPS/lane_failures.log"
 
   # 4. the loop in dry mode with an injected clock: week appears late, timer restarts, progress resets the counter
   : > "$LOG"; : > "$LOOKS"; rm -f "$ROWS" "$WEEK"; : > "$OPS/interruptions.log"
@@ -351,7 +370,9 @@ self_test() {
   CHROME=$fake/chromium/chrome; CHROME_SHA=$(sha256sum "$CHROME" | awk '{print $1}'); MM_BIN=sh; RP_USER=root
   quick_check > /dev/null && r=ok || r=fail; check "quick_check passes" "$r" ok
   CHROME_SHA=0000; quick_check > /dev/null && r=ok || r=fail; check "quick_check fails on a different Chromium" "$r" fail
-  CHROME_SHA=$(sha256sum "$CHROME" | awk '{print $1}'); MM_BIN=no_such_mm_link_binary
+  CHROME_SHA=$(sha256sum "$CHROME" | awk '{print $1}'); CHROME=$fake/chromium/not_pinned_path
+  check "quick_check refuses when the pinned path is missing" "$(quick_check)" "Chromium missing: $CHROME - run the machine setup"
+  CHROME=$fake/chromium/chrome; MM_BIN=no_such_mm_link_binary
   quick_check > /dev/null && r=ok || r=fail; check "quick_check fails without mm-link" "$r" fail
   MM_BIN=sh; RP_USER=no_such_user_zz; quick_check > /dev/null && r=ok || r=fail; check "quick_check fails without the rp user" "$r" fail
 
