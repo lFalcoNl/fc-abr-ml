@@ -1,16 +1,17 @@
 {
-  "updated_utc": "2026-11-03T14:22Z",
+  "updated_utc": "2026-11-03T14:48Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "2-execute (PLAN.md) + R14 Fable re-audit",
-  "current_milestone": "M2: RP13 stopped under Amendment RP13-2 (829b5bc); one final analysis on 4900 windows running (gate_r13.py final, started 14:17Z). M3: D3 running, D4 queued. R14 Fable re-audit session created 14:20Z: session_01DiwyE24NoSTbHSzsEbVvJB (prompt pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md @715ab16).",
+  "current_milestone": "M2 DONE: RP13 result FAIL 58/60 (9a8f3bc; Amendment RP13-2, 4900 windows); failed p1203 vs BBA and stall_count vs RobustMPC. M3: D3 split into 9 slices (coordinator + 8 Haiku runners), D4 training here then play slices. R14 Fable re-audit running (session_01DiwyE24NoSTbHSzsEbVvJB).",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
     "audit sections 1-7 drafted (worktree /home/user/fc-abr-r14, branch claude/r14-audit, pipeline/r14/audit_*.md)",
     "publication partials in the worktree: ARTIFACT.md, zenodo.json, OSF_REGISTRATION_R14.md, REGISTERED_TESTS.md, figs/flow_*.svg, paper_uk/VENUES.md (not yet committed)",
     "M1: audit committed on claude/r14-audit eebdaf7; PLAN.md c0e141b",
-    "M3/D1 exp_from_findings done (claude/r14-audit 27cf1e0)"
+    "M3/D1 exp_from_findings done (claude/r14-audit 27cf1e0)",
+    "M2: RP13 final analysis FAIL 58/60 on 4900 windows (9a8f3bc), LEDGER result line"
   ],
   "open_failures": [
     "publication workflow wf_8d41e1e2-890: related-work verification, paper sections and critic failed on the usage limit; to rerun after the audit",
@@ -28,6 +29,6 @@
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25",
     "self check-in send_later ~60 min ahead (re-armed at every wake)"
   ],
-  "next_action": "when gate_r13.py final finishes: verify final.json + LEDGER result + TEST_LOOKS line are committed and pushed (the gate commits itself; push if needed), report the RP13 result to the owner as is. Then: monitor the Fable session (get_session/list_events hourly; recreate if it dies), keep D3/D4 queue running and commit their results, archive runner sessions when done.",
+  "next_action": "merge D3 slices (branches claude/d3-slice-k) -> score -> commit on claude/r14-audit + LEDGER dev_result; when d4_train finishes: commit nets, launch D4 play slices on runners, merge, score; monitor the Fable session; archive runners when done; then M5 publication package and M6 report",
   "last_checkin": "2026-11-03T05:03Z"
 }
