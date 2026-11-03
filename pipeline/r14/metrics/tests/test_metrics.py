@@ -66,3 +66,17 @@ def test_all_ten_and_worst():
         assert k in m
     assert m["worst_stall_s"] == 2.0 and m["worst_segment_vmaf"] == 50.0 and m["worst_switch_step_rungs"] == 2
     assert m["worst_segment_bitrate_kbps"] == pytest.approx(200.0)
+
+
+def test_real_table_and_primary():
+    import json
+    t = json.loads((Path(__file__).resolve().parents[2] / "media" / "vmaf_table.json").read_text())
+    assert len(t["per_segment"]) == 8 and all(len(v) == 76 for v in t["per_segment"].values())
+    means = [sum(v) / len(v) for _, v in sorted(t["per_segment"].items(), key=lambda kv: int(kv[0]))]
+    assert all(0 <= x <= 100 for x in means) and means == sorted(means)   # VMAF rises with rung
+    log = [{"t": 0, "type": "play_request"}, {"t": 500, "type": "first_frame"}, {"t": 500, "type": "playing"},
+           {"t": 600, "type": "segment_loaded", "index": 0, "rung": 3, "bytes": t["sizes_bytes"]["3"][0], "media_duration_s": 2.0, "t_request_ms": 500},
+           {"t": 3000, "type": "session_end", "media_time_s": 2.0}]
+    m = score_session.score(log, t)
+    assert m["primary"]["vmaf_mean"] == pytest.approx(t["per_segment"]["3"][0])
+    assert m["primary"]["rebuffer_ratio"] == 0.0

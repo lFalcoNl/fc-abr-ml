@@ -2,6 +2,7 @@
 
     python score_session.py LOG.json [--vmaf vmaf_table.json] [--ladder-kbps 200,400,...]
 
+Segment `index` in the log is 0-based (position in per_segment; DASH $Number$ file names are 1-based: index = n-1).
 vmaf_table.json: {"per_segment": {"<rung>": [vmaf for segment 0..59]}, ...} (written by compute_vmaf.py).
 """
 from __future__ import annotations
@@ -17,11 +18,17 @@ import cta2066  # noqa: E402
 import p1203_inputs  # noqa: E402
 import yin_qoe  # noqa: E402
 
-LADDER_KBPS = [200, 400, 800, 1500, 3000, 6000, 10000, 16000]
+LADDER_KBPS = [145, 365, 730, 1100, 2000, 3000, 4500, 6000]   # nominal; overridden by the VMAF table's ladder_kbps
+# DECISIONS 22:20Z: these three are primary (exact, verified first); everything else is secondary, still reported.
+PRIMARY = ("yin_qoe_bitrate", "rebuffer_ratio", "vmaf_mean")
 
 
 def score(log: list[dict[str, Any]], vmaf: dict[str, Any] | None = None, ladder_kbps: list[float] = LADDER_KBPS,
-          renditions: dict[int, dict[str, Any]] | None = None) -> dict[str, float | None]:
+          renditions: dict[int, dict[str, Any]] | None = None) -> dict[str, Any]:
+    if vmaf is not None:        # the media's own ladder and renditions (H.264, 24 fps) override the defaults
+        ladder_kbps = vmaf.get("ladder_kbps", ladder_kbps)
+        renditions = renditions or {int(r): {"codec": "h264", "fps": float(vmaf.get("fps", 24)), "resolution": res}
+                                    for r, res in vmaf.get("resolution", {}).items()}
     m: dict[str, float | None] = dict(cta2066.metrics(log, ladder_kbps))
     played = cta2066.played_segments(log)
     rates = [e["bytes"] * 8 / e["media_duration_s"] / 1e3 for e in played]
@@ -37,6 +44,7 @@ def score(log: list[dict[str, Any]], vmaf: dict[str, Any] | None = None, ladder_
         m["vmaf_mean"] = m["yin_qoe_vmaf"] = m["worst_segment_vmaf"] = m["vmaf_p5"] = None
     p = p1203_inputs.p1203_scores(log, renditions)
     m["p1203_o46"] = None if p is None else p["O46"]
+    m["primary"] = {k: m[k] for k in PRIMARY}
     return m
 
 

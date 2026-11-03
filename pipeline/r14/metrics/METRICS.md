@@ -2,7 +2,7 @@
 
 | Metric | Source | Formula | Inputs | Code | Test | Status |
 |---|---|---|---|---|---|---|
-| VMAF | Netflix libvmaf, model `vmaf_v0.6.1` (github.com/Netflix/vmaf, planned tag v3.2.1) | per-segment mean frame VMAF, ref and test bicubic-upscaled to 1920x1080; session mean over played segments | served segments (init+seg), regenerated lossless testsrc2 source | `compute_vmaf.py`, `score_session.py` | `test_score` (synthetic table) | **BLOCKED**: no ffmpeg/libvmaf (see below); no `vmaf_table.json` yet |
+| VMAF | Netflix libvmaf, model `vmaf_v0.6.1` (github.com/Netflix/vmaf, planned tag v3.2.1) | per-segment mean frame VMAF, ref and test bicubic-upscaled to 1920x1080; session mean over played segments | served segments (init+seg), regenerated lossless testsrc2 source | `compute_vmaf.py`, `score_session.py` | `test_score` (synthetic table) | table by coordinator: `pipeline/r14/media/vmaf_table.json` (libvmaf, vmaf_v0.6.1) |
 | P.1203 MOS (O46) | ITU-T P.1203 via `itu-p1203` @124b07dc | reference code on I13 (codec, fps, resolution, delivered kbit/s per segment), I23 stalls, IGen pc 1920x1080 | event log | `p1203_inputs.py` | `test_p1203_input` (input only; reference code not installed here) | audio: stream has none, I11 empty (video-only) |
 | Stall count/duration, rebuffer ratio | CTA-2066 (section numbers to verify vs PDF; spec unreachable) | stall = `waiting` after first frame -> next `playing`; ratio = stall / (stall + media time played) | event log | `cta2066.py` | `test_cta`, `test_open_stall_and_no_stall` | done |
 | Startup time | CTA-2066 | first_frame - play_request | event log | `cta2066.py` | `test_cta` | done |
@@ -11,7 +11,7 @@
 | Linear QoE | Yin et al., SIGCOMM 2015, Sec. 3, Eq. 1-5 | mean of q(R) - 1*abs(dq) - 3000*rebuf - 3000*startup, q = kbps | log | `yin_qoe.py` | `test_yin` | done |
 | Linear QoE, VMAF variant | Yin form; weights lambda=1, mu=100 (Puffer convention; **not** from Yin) | same, q = VMAF | log + VMAF table | `yin_qoe.py` | `test_yin` | done (needs table) |
 
-All 10 rows above are PRIMARY (owner, DECISIONS 21:55Z). `score_session.py` also emits worst-case fields: `worst_stall_s`, `worst_segment_vmaf`, `vmaf_p5`, `worst_segment_bitrate_kbps`, `worst_switch_step_rungs` (my reading of "worst-case"; adjust if the owner meant otherwise). Media and VMAF now come from the coordinator's `pipeline/r14/media/build_media.sh`; `compute_vmaf.py` is superseded.
+PRIMARY (owner, DECISIONS 22:20Z): Yin QoE, rebuffer ratio, mean VMAF. The other rows are secondary but still computed for every arm. `score_session.py` also emits worst-case fields: `worst_stall_s`, `worst_segment_vmaf`, `vmaf_p5`, `worst_segment_bitrate_kbps`, `worst_switch_step_rungs` (my reading of "worst-case"; adjust if the owner meant otherwise). Media and VMAF now come from the coordinator's `pipeline/r14/media/build_media.sh`; `compute_vmaf.py` is superseded.
 
 ## Findings the pre-registration must face
 
