@@ -1,0 +1,809 @@
+{
+ "status": "DRAFT (T2 design, 2026-11-03); not frozen; values become binding only through the committed comparator_defaults14.json after the owner's answers",
+ "rule": "FABLE_R14_AUDIT_FIX_PROMPT.md section 7; DECISIONS 16:35Z/16:40Z; owner addenda 20:15Z (vendored upstream, manifest, hash test) and 20:34Z (simulator-only margins, freeze 2026-11-04 08:00Z)",
+ "classes": {
+  "published_default": "the upstream code's own default at the pinned commit",
+  "no_published_default_fixed_before_draw": "no published default; fixed before the draw and disclosed",
+  "harness_level": "harness-level; identical for every arm including the ML"
+ },
+ "pins": {
+  "dash.js": "v5.2.1 a9a8542cd7e6257116be4046ebf16ac49e1cec91 (npm dashjs@5.2.1, 2026-08-17)",
+  "puffer": "7694567162669c9067123bcf09c7f1a712f42e7e",
+  "fugu_ttp_model": "bbr-20220115-1 (proposed)",
+  "pensieve": "1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c (reference only)"
+ },
+ "harness": {
+  "ladder_kbps": {
+   "value": [
+    200,
+    400,
+    800,
+    1500,
+    3000,
+    6000,
+    10000,
+    16000
+   ],
+   "source": "abr_v2/src/abr/config.py:18",
+   "class": "harness_level"
+  },
+  "segment_duration_s": {
+   "value": 4.004,
+   "source": "abr_v2/src/abr/config.py:52",
+   "class": "harness_level"
+  },
+  "buffer_cap_s": {
+   "value": 15.0,
+   "source": "abr_v2/src/abr/config.py:53; equals Puffer WebSocketClient::MAX_BUFFER_S StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/media-server/ws_client.hh:129",
+   "class": "harness_level"
+  },
+  "startup_buffer_s": {
+   "value": 6.0,
+   "source": "abr_v2/src/abr/config.py:54",
+   "class": "harness_level",
+   "note": "dash.js whole player has its own startup (owner Q6)"
+  },
+  "chunk0_rung": {
+   "value": 0,
+   "source": "abr_v2/src/abr/eval/simulator.py:309-310",
+   "class": "harness_level",
+   "note": "owner Q11"
+  },
+  "real_time_full_buffer_wait": {
+   "value": true,
+   "source": "abr_v2/src/abr/eval/simulator.py:154-160; config.py:333",
+   "class": "harness_level"
+  },
+  "segment_sizes": {
+   "value": "encode manifest (real sizes)",
+   "source": "abr_v2/src/abr/config.py:55-65; realplayer/media/manifest.json",
+   "class": "harness_level"
+  },
+  "segment_ssim": {
+   "value": "pipeline/p13/ssim_ladder.json",
+   "source": "pipeline/ssim13.py",
+   "class": "harness_level",
+   "note": "Puffer algorithms read vssim; SSIM index, converted to dB by Puffer's own ssim_db (abr_algo.cc:6-13)"
+  },
+  "tcp_info_simulator": {
+   "value": {
+    "source": "SimTCP",
+    "cwnd_over_bdp": 4.501237100495903,
+    "inflight_over_cwnd": 0.0
+   },
+   "source": "abr_v2/src/abr/policy/fugu13.py:95-139; pipeline/p13/tcp_stats.json",
+   "class": "harness_level",
+   "note": "owner Q4"
+  },
+  "tcp_info_browser": {
+   "value": "segment server socket TCP_INFO",
+   "source": "realplayer14/server.py /tcpinfo; realplayer14/control.py:221-244",
+   "class": "harness_level"
+  },
+  "server_congestion_control": {
+   "value": "bbr",
+   "source": "sysctl net.ipv4.tcp_congestion_control on the host",
+   "class": "harness_level"
+  },
+  "abandonment_physics_v5_fill": {
+   "value": 0.5,
+   "source": "abr_v2/src/abr/eval/physics5.py:28",
+   "class": "harness_level",
+   "note": "cost of an abandonment; applies only to arms whose own code abandons (dash.js, ML)"
+  }
+ },
+ "comparators": {
+  "fugu": {
+   "registered": "proposed",
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "PufferTTP, abr_name 'puffer_ttp' (src/media-server/ws_client.cc:218-219)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/puffer.hh",
+    "src/abr/puffer.cc",
+    "src/abr/puffer_ttp.hh",
+    "src/abr/puffer_ttp.cc"
+   ],
+   "params": {
+    "rebuffer_length_coeff": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:22 / mpc.hh:21",
+     "class": "published_default"
+    },
+    "ssim_diff_coeff": {
+     "value": 1,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:23 / mpc.hh:22",
+     "class": "published_default"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28, mpc.cc:10-27, linear_bba.cc:10-16",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML keys given, so the header defaults apply (Puffer's deployed YAML is not in the repo)"
+    },
+    "vready_frontier": {
+     "value": "last segment of the window (VOD: all segments ready)",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:62-68, mpc.cc:72-79",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "live-TV concept; sets the lookahead to min(horizon, remaining)"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:Puffer's ABR interface has no abort (src/abr/abr_algo.hh:15-46)",
+     "class": "published_default",
+     "note": "owner Q9"
+    },
+    "max_lookahead_horizon": {
+     "value": 5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:20",
+     "class": "published_default"
+    },
+    "max_num_past_chunks": {
+     "value": 8,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:19",
+     "class": "published_default"
+    },
+    "unit_buf_length_s": {
+     "value": 0.5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:25",
+     "class": "published_default"
+    },
+    "max_dis_sending_time_bins": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:26",
+     "class": "published_default"
+    },
+    "st_prob_eps": {
+     "value": 1e-05,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:27",
+     "class": "published_default"
+    },
+    "dis_buf_length": {
+     "value": "discretize(MAX_BUFFER_S=15) = 30",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:30-31",
+     "class": "published_default"
+    },
+    "blur_params": {
+     "value": null,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer_ttp.cc:40",
+     "class": "published_default",
+     "note": "absent = no blur"
+    },
+    "model_dir": {
+     "value": "puffer-ttp/bbr-20220115-1 (proposed)",
+     "source": "gs://puffer-models/puffer-ttp/",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "owner Q3"
+    }
+   }
+  },
+  "bba": {
+   "registered": "proposed",
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "LinearBBA, abr_name 'linear_bba' (ws_client.cc:206-207)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/linear_bba.hh",
+    "src/abr/linear_bba.cc"
+   ],
+   "params": {
+    "lower_reservoir": {
+     "value": 0.2,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/linear_bba.hh:15",
+     "class": "published_default"
+    },
+    "upper_reservoir": {
+     "value": 0.8,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/linear_bba.hh:16",
+     "class": "published_default"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:Puffer's ABR interface has no abort (src/abr/abr_algo.hh:15-46)",
+     "class": "published_default",
+     "note": "owner Q9"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28, mpc.cc:10-27, linear_bba.cc:10-16",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML keys given, so the header defaults apply (Puffer's deployed YAML is not in the repo)"
+    }
+   },
+   "owner_question": "Q1 (Puffer linear BBA vs BBA-0 paper vs Pensieve bb.py)"
+  },
+  "robustmpc": {
+   "registered": "proposed",
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "MPC, abr_name 'robust_mpc' (ws_client.cc:210-211; mpc.cc:29-31)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/mpc.hh",
+    "src/abr/mpc.cc"
+   ],
+   "params": {
+    "rebuffer_length_coeff": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:22 / mpc.hh:21",
+     "class": "published_default"
+    },
+    "ssim_diff_coeff": {
+     "value": 1,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:23 / mpc.hh:22",
+     "class": "published_default"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28, mpc.cc:10-27, linear_bba.cc:10-16",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML keys given, so the header defaults apply (Puffer's deployed YAML is not in the repo)"
+    },
+    "vready_frontier": {
+     "value": "last segment of the window (VOD: all segments ready)",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:62-68, mpc.cc:72-79",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "live-TV concept; sets the lookahead to min(horizon, remaining)"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:Puffer's ABR interface has no abort (src/abr/abr_algo.hh:15-46)",
+     "class": "published_default",
+     "note": "owner Q9"
+    },
+    "max_lookahead_horizon": {
+     "value": 10,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:19",
+     "class": "published_default"
+    },
+    "max_num_past_chunks": {
+     "value": 5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:18",
+     "class": "published_default"
+    },
+    "dis_buf_length": {
+     "value": 100,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:20",
+     "class": "published_default"
+    },
+    "high_sending_time": {
+     "value": 10000,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:24",
+     "class": "published_default"
+    },
+    "robust": {
+     "value": true,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.cc:29-31,44-46,116-118",
+     "class": "published_default"
+    }
+   },
+   "owner_question": "Q2 (Puffer's implementation, SSIM objective; Yin et al. released no code found; Pensieve-repo MPC not runnable on our media)"
+  },
+  "mpc": {
+   "registered": "proposed",
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "MPC, abr_name 'mpc' (ws_client.cc:208-209)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/mpc.hh",
+    "src/abr/mpc.cc"
+   ],
+   "params": {
+    "rebuffer_length_coeff": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:22 / mpc.hh:21",
+     "class": "published_default"
+    },
+    "ssim_diff_coeff": {
+     "value": 1,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:23 / mpc.hh:22",
+     "class": "published_default"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28, mpc.cc:10-27, linear_bba.cc:10-16",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML keys given, so the header defaults apply (Puffer's deployed YAML is not in the repo)"
+    },
+    "vready_frontier": {
+     "value": "last segment of the window (VOD: all segments ready)",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:62-68, mpc.cc:72-79",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "live-TV concept; sets the lookahead to min(horizon, remaining)"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:Puffer's ABR interface has no abort (src/abr/abr_algo.hh:15-46)",
+     "class": "published_default",
+     "note": "owner Q9"
+    },
+    "max_lookahead_horizon": {
+     "value": 10,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:19",
+     "class": "published_default"
+    },
+    "max_num_past_chunks": {
+     "value": 5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:18",
+     "class": "published_default"
+    },
+    "dis_buf_length": {
+     "value": 100,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:20",
+     "class": "published_default"
+    },
+    "robust": {
+     "value": false,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.cc:116-118",
+     "class": "published_default"
+    }
+   },
+   "owner_question": "Q2"
+  },
+  "dashjs": {
+   "registered": "not by the 08:00Z freeze (simulator shim 16-24 h); owner Q14",
+   "upstream": "https://github.com/Dash-Industry-Forum/dash.js",
+   "commit": "a9a8542cd7e6257116be4046ebf16ac49e1cec91",
+   "tag": "v5.2.1",
+   "entry": "MediaPlayer at default settings (ABR: ABRRulesCollection + AbrController dynamic strategy)",
+   "files": [
+    "src/core/Settings.js",
+    "src/streaming/rules/abr/ABRRulesCollection.js",
+    "src/streaming/rules/abr/BolaRule.js",
+    "src/streaming/rules/abr/ThroughputRule.js",
+    "src/streaming/rules/abr/InsufficientBufferRule.js",
+    "src/streaming/rules/abr/SwitchHistoryRule.js",
+    "src/streaming/rules/abr/DroppedFramesRule.js",
+    "src/streaming/rules/abr/AbandonRequestsRule.js",
+    "src/streaming/controllers/AbrController.js",
+    "src/streaming/controllers/ThroughputController.js",
+    "src/streaming/models/ThroughputModel.js",
+    "src/streaming/models/MediaPlayerModel.js",
+    "src/streaming/rules/SwitchRequest.js",
+    "src/streaming/rules/RulesContext.js"
+   ],
+   "params": {
+    "hybridSwitchBufferTime_s": {
+     "value": 12,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1420",
+     "class": "published_default",
+     "note": "dynamic: BOLA at >= 12 s, throughput below 6 s (AbrController.js:993-1000)"
+    },
+    "throughputRule.active": {
+     "value": true,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1423",
+     "class": "published_default"
+    },
+    "bolaRule.active": {
+     "value": true,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1427",
+     "class": "published_default"
+    },
+    "insufficientBufferRule": {
+     "value": {
+      "active": true,
+      "throughputSafetyFactor": 0.7,
+      "segmentIgnoreCount": 2
+     },
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1431-1435",
+     "class": "published_default"
+    },
+    "switchHistoryRule": {
+     "value": {
+      "active": true,
+      "sampleSize": 8,
+      "switchPercentageThreshold": 0.075
+     },
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1439-1443",
+     "class": "published_default"
+    },
+    "droppedFramesRule.active": {
+     "value": false,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1447",
+     "class": "published_default"
+    },
+    "abandonRequestsRule": {
+     "value": {
+      "active": true,
+      "abandonDurationMultiplier": 1.8,
+      "minSegmentDownloadTimeThresholdInMs": 500,
+      "minThroughputSamplesThreshold": 6
+     },
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1455-1460",
+     "class": "published_default",
+     "note": "skipped while buffer > bufferTimeDefault (AbandonRequestsRule.js:72-75)"
+    },
+    "l2ARule/loLPRule.active": {
+     "value": false,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1464,1468",
+     "class": "published_default"
+    },
+    "throughput.averageCalculationMode": {
+     "value": "EWMA",
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1473",
+     "class": "published_default"
+    },
+    "throughput.ewma": {
+     "value": {
+      "throughputSlowHalfLifeSeconds": 8,
+      "throughputFastHalfLifeSeconds": 3,
+      "latencySlowHalfLifeCount": 2,
+      "latencyFastHalfLifeCount": 1,
+      "weightDownloadTimeMultiplicationFactor": 0.0015
+     },
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1491-1497",
+     "class": "published_default"
+    },
+    "throughput.bandwidthSafetyFactor": {
+     "value": 0.9,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1481",
+     "class": "published_default"
+    },
+    "throughput.useDeadTimeLatency": {
+     "value": true,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1480",
+     "class": "published_default"
+    },
+    "throughput.sampleSettings": {
+     "value": {
+      "live": 3,
+      "vod": 4,
+      "decreaseScale": 0.7,
+      "increaseScale": 1.3,
+      "maxMeasurementsToKeep": 20,
+      "averageLatencySampleAmount": 4
+     },
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1482-1489",
+     "class": "published_default"
+    },
+    "buffer.bufferTimeDefault_s": {
+     "value": 18,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1288",
+     "class": "published_default",
+     "note": "collides with harness cap 15 s (owner Q6)"
+    },
+    "buffer.bufferTimeAtTopQuality_s": {
+     "value": 30,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1285",
+     "class": "published_default",
+     "note": "owner Q6"
+    },
+    "buffer.bufferTimeAtTopQualityLongForm_s": {
+     "value": 60,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1286",
+     "class": "published_default"
+    },
+    "buffer.stallThreshold_s": {
+     "value": 0.3,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/core/Settings.js:1290",
+     "class": "published_default"
+    },
+    "bola.minimum_buffer_s": {
+     "value": 10,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/streaming/rules/abr/BolaRule.js:54",
+     "class": "published_default"
+    },
+    "bola.minimum_buffer_per_level_s": {
+     "value": 2,
+     "source": "Dash-Industry-Forum/dash.js@v5.2.1(a9a8542c):src/streaming/rules/abr/BolaRule.js:55",
+     "class": "published_default",
+     "note": "target = max(18, 10+2x8) = 26 s for 8 rungs (BolaRule.js:257-265)"
+    }
+   },
+   "owner_question": "Q6, Q7, Q8, Q14"
+  },
+  "pensieve": {
+   "registered": false,
+   "reason": "released model is a 6-action net for the 300..4300 kb/s Envivio ladder (test/rl_no_training.py:13,16,35,123), TF 1.1/TFLearn; cannot run on the study's media unmodified; descriptive re-implementation pensieve_puffer only",
+   "upstream": "https://github.com/hongzimao/pensieve",
+   "commit": "1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c",
+   "owner_question": "Q10"
+  }
+ },
+ "descriptive_arms": [
+  "pensieve_puffer",
+  "ttp_mpc",
+  "bola (classics.BOLAPolicy bt6)",
+  "mpc8 h3 mu32",
+  "robustmpc8 h3 mu16",
+  "cons_robustmpc_h8",
+  "cons_mpc_h8",
+  "cons_bola_bt12",
+  "dj_*",
+  "dj_cons_*",
+  "sb_bba",
+  "sb_bola",
+  "a1_*",
+  "a1_fugu_bc",
+  "fugu13 port",
+  "trig:<comp>:s<k>",
+  "a1:<cand>:ml_s<k>",
+  "a1:ttp_mpc"
+ ],
+ "vendor": {
+  "Dash-Industry-Forum/dash.js": {
+   "upstream": "https://github.com/Dash-Industry-Forum/dash.js",
+   "commit": "a9a8542cd7e6257116be4046ebf16ac49e1cec91",
+   "files": [
+    {
+     "path": "src/streaming/rules/abr/AbandonRequestsRule.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/AbandonRequestsRule.js",
+     "sha256": "085b2c02215df9b12043e8391a9520718a3893d9bc145621f65bfef5d2f8be38",
+     "bytes": 7268
+    },
+    {
+     "path": "src/streaming/rules/abr/BolaRule.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/BolaRule.js",
+     "sha256": "962c870153bd286dc67eb08bb13731489d43a8a0c8af9979152876206d54e2b2",
+     "bytes": 31622
+    },
+    {
+     "path": "src/streaming/rules/abr/ThroughputRule.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/ThroughputRule.js",
+     "sha256": "17a80be0ed623bac65a117eb86ec95b7d4b5cb3e66bbad9b4db72d9cd07fff9e",
+     "bytes": 4911
+    },
+    {
+     "path": "src/streaming/rules/abr/ABRRulesCollection.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/ABRRulesCollection.js",
+     "sha256": "a7b7119efd62ccc97a1a7576f2af1d8ba132a329484250b6aaf0090483aee0d0",
+     "bytes": 13560
+    },
+    {
+     "path": "src/streaming/rules/abr/InsufficientBufferRule.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/InsufficientBufferRule.js",
+     "sha256": "e240a3c43b8d84d67d9a7f062b5b56bfc6a6ce054797310a8ad9888af7fac98d",
+     "bytes": 7609
+    },
+    {
+     "path": "src/streaming/rules/abr/SwitchHistoryRule.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/SwitchHistoryRule.js",
+     "sha256": "07b4a85b2537e15a90e0732aefa085bd5b2071ca436a9dbb1224ac3746090b1f",
+     "bytes": 2680
+    },
+    {
+     "path": "src/streaming/rules/abr/DroppedFramesRule.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/DroppedFramesRule.js",
+     "sha256": "25f2ec8d7a2aa08691a776072c2583eb780c27c857bacf60d72871fc16088e08",
+     "bytes": 2925
+    },
+    {
+     "path": "src/streaming/rules/SwitchRequest.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/SwitchRequest.js",
+     "sha256": "34557edeab7d7fbc8c9520403327d763211a738196d9958cf6f7c96ad37a322a",
+     "bytes": 3023
+    },
+    {
+     "path": "src/streaming/rules/RulesContext.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/RulesContext.js",
+     "sha256": "be72883545a5e8e3fccecf1d56945c95c5c6e49bd5bb8c0995a3e2cf8207715a",
+     "bytes": 3991
+    },
+    {
+     "path": "src/streaming/controllers/AbrController.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/controllers/AbrController.js",
+     "sha256": "4af1fc1394952038cf221afa540ec2af021fd35148884fd5dcf5f2225430becb",
+     "bytes": 41682
+    },
+    {
+     "path": "src/streaming/controllers/ThroughputController.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/controllers/ThroughputController.js",
+     "sha256": "e24a01d61e6bb35c433da0ea9550f79822f5e89f688a01033990b6c7b49a406b",
+     "bytes": 17424
+    },
+    {
+     "path": "src/streaming/models/ThroughputModel.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/models/ThroughputModel.js",
+     "sha256": "23aa865ecb06f24b807e4f871f20c1845dae432fbae7662652b3d24be7292a88",
+     "bytes": 14927
+    },
+    {
+     "path": "src/core/Settings.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+     "sha256": "0c13e76e51693f8a081ee3358f09143e5581b113bda9731c1533c3f31151d24f",
+     "bytes": 81237
+    },
+    {
+     "path": "src/streaming/models/MediaPlayerModel.js",
+     "raw_url": "https://raw.githubusercontent.com/Dash-Industry-Forum/dash.js/a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/models/MediaPlayerModel.js",
+     "sha256": "61df648654a04803ff3efd660a1d90f979ced8afc5560982e0418acc5d5e9460",
+     "bytes": 14853
+    }
+   ],
+   "tag": "v5.2.1",
+   "npm": {
+    "package": "dashjs@5.2.1",
+    "tarball": "https://registry.npmjs.org/dashjs/-/dashjs-5.2.1.tgz",
+    "integrity": "sha512-axcJmLeJCTJMLUfQRErUJB1KOiU5iHF+DMLBc3FKeox1HPYtGUQlC6Xm5Mm6vhBUR3CHHLIPOqw0JDIqMtP+Dw==",
+    "shasum": "c36648002e0e278f897aa7e2fc9a79ae05560d57",
+    "note": "dist/modern/umd/dash.all.min.js for the browser; src/ for a Node shim (to verify that the tarball ships src/). Record each extracted file's sha256 at vendoring."
+   }
+  },
+  "StanfordSNR/puffer": {
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "files": [
+    {
+     "path": "src/abr/abr_algo.hh",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/abr_algo.hh",
+     "sha256": "9cba3281094cdf857727497fa9f8a7381010a6fe250da2c57059ae7ccf5a9473",
+     "bytes": 1330
+    },
+    {
+     "path": "src/abr/abr_algo.cc",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/abr_algo.cc",
+     "sha256": "15a4205d61d0787a2a0ecd27be0876c698d5379c33ac161b1f0a760db216a88f",
+     "bytes": 220
+    },
+    {
+     "path": "src/abr/puffer.hh",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+     "sha256": "0802c8b3ed1628c9b99958f253d1114e74b69d927b4e66fa8329187cffda5900",
+     "bytes": 3082
+    },
+    {
+     "path": "src/abr/puffer.cc",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.cc",
+     "sha256": "6c524f69cc2b53591a24e95a8dd39e6be5ab039565b148f1a423cf1d004ad4fa",
+     "bytes": 5688
+    },
+    {
+     "path": "src/abr/puffer_ttp.hh",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer_ttp.hh",
+     "sha256": "a95225b760a5d78409c1ffcafa6d9b819d858720cdfa0b8253373172375ac685",
+     "bytes": 1440
+    },
+    {
+     "path": "src/abr/puffer_ttp.cc",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer_ttp.cc",
+     "sha256": "1082d1d84becd8f94b5f28ba34bab4ce9b6435a728ee9ca4d1eaf26fb8d9f988",
+     "bytes": 8791
+    },
+    {
+     "path": "src/abr/linear_bba.hh",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/linear_bba.hh",
+     "sha256": "27efda99ff4cb18b8a0f93bb1754ed4101b9db44458fa0c099bd33dd1cd368c3",
+     "bytes": 507
+    },
+    {
+     "path": "src/abr/linear_bba.cc",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/linear_bba.cc",
+     "sha256": "f85ab4285ef3c2b42a7f54dcf625f5b3ea88c0daf6c221e4f4d8a0cec5cd46e2",
+     "bytes": 2407
+    },
+    {
+     "path": "src/abr/mpc.hh",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+     "sha256": "69194b1ee941895be93183bedcb4277cb8ab385fa0e7672dab8fe17c795abbd7",
+     "bytes": 2985
+    },
+    {
+     "path": "src/abr/mpc.cc",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.cc",
+     "sha256": "de0ae49bca52cd018889322fb0837f053c5756068ee467f42505bf8b99816a9f",
+     "bytes": 6193
+    },
+    {
+     "path": "src/media-server/ws_client.hh",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/media-server/ws_client.hh",
+     "sha256": "9451bbccd9cfaa2d898be2654e03a84f1bd2e96502f8a1eca83c61015b4fcfe3",
+     "bytes": 6746
+    },
+    {
+     "path": "src/media-server/ws_client.cc",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/media-server/ws_client.cc",
+     "sha256": "e386e7331fc0aabd5f3adbe15d22bef7b497c3321474a3c534ee441e2f5514c7",
+     "bytes": 7227
+    },
+    {
+     "path": "src/scripts/ttp.py",
+     "raw_url": "https://raw.githubusercontent.com/StanfordSNR/puffer/7694567162669c9067123bcf09c7f1a712f42e7e/src/scripts/ttp.py",
+     "sha256": "684f5d60137e6e595b9dfd2e3a0c4fad5b99b5f9df0c19724e06297e0750f2d1",
+     "bytes": 26026
+    }
+   ],
+   "note": "HEAD of master at 2026-11-03T20:20Z. Also vendor the Puffer headers the ABR files include that live outside src/abr (media_formats.hh, yaml.hh, filesystem.hh, json.hpp) at the same commit, paths to be resolved by the implementer; ws_client.hh/channel are replaced by I/O-only shim headers (owner Q12).",
+   "models": {
+    "bucket": "https://storage.googleapis.com/puffer-models/puffer-ttp/",
+    "proposed": {
+     "object": "puffer-ttp/bbr-20220115-1.tar.gz",
+     "bytes": 3938705,
+     "sha256": "a21361291a2586356357bab3cfffc8dd83c7a88c339f57c8038f2215c7a953b4",
+     "files": "cpp-0..4.pt, cpp-meta-0..4.json (obs_mean/obs_std length 62), 61 entries"
+    },
+    "rejected": {
+     "object": "puffer-ttp/bbr-20221014-1.tar.gz",
+     "sha256": "58f5e7a4c3e8fd0cacf94d9d2a509f7e7b63da4cb8aec21351dde123d1a2418c",
+     "reason": "incomplete: no cpp-0/cpp-1 (37 entries)"
+    },
+    "owner_question": "Q3"
+   }
+  },
+  "hongzimao/pensieve": {
+   "upstream": "https://github.com/hongzimao/pensieve",
+   "commit": "1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c",
+   "files": [
+    {
+     "path": "LICENSE",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/LICENSE",
+     "sha256": "8a800d1aaa13c9099f9636b0950b4d8f5620b05b9b6dce214c1b40cedaef42ae",
+     "bytes": 1068
+    },
+    {
+     "path": "test/mpc.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/mpc.py",
+     "sha256": "1ba3b9d80eb5152a10006a47e54ed4dad417482121a86b4b1758e5c0cac07c31",
+     "bytes": 13065
+    },
+    {
+     "path": "test/rl_no_training.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/rl_no_training.py",
+     "sha256": "d2452ce9af2e9ec2f8022cb5f0b40f214da24e7131e47f40af5c96300bfd6efc",
+     "bytes": 6017
+    },
+    {
+     "path": "test/a3c.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/a3c.py",
+     "sha256": "fcdfb9ab3b5d4357f2cf36fa7b53f93682835a372ed61afdcb0ad40d14877e9d",
+     "bytes": 10353
+    },
+    {
+     "path": "test/bb.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/bb.py",
+     "sha256": "982925de61f04c2c6109e94be32f618c3a9081027875dfa9459966c4bb4efe5f",
+     "bytes": 3227
+    },
+    {
+     "path": "test/fixed_env.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/fixed_env.py",
+     "sha256": "34b79963bfdfff6fba650c833e01ab438d8132b1c38834ef634bb7d805b816ab",
+     "bytes": 6116
+    },
+    {
+     "path": "rl_server/mpc_server.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/rl_server/mpc_server.py",
+     "sha256": "4af160971e0f78996f33e76b889d0db86f04c768987ac82ee8d24e7ee0f8b31e",
+     "bytes": 17287
+    },
+    {
+     "path": "rl_server/robust_mpc_server.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/rl_server/robust_mpc_server.py",
+     "sha256": "b6263a82cce884a6b94e83557a86591da89b92bcaba66bfdf5d843de2dc8efc7",
+     "bytes": 18224
+    },
+    {
+     "path": "rl_server/rl_server_no_training.py",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/rl_server/rl_server_no_training.py",
+     "sha256": "002ff1b438e8675f5b071a1737a29b5944670b5658cbc40cd32ca6d69bb3580a",
+     "bytes": 14705
+    },
+    {
+     "path": "test/models/pretrain_linear_reward.ckpt.index",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/models/pretrain_linear_reward.ckpt.index",
+     "sha256": "e6838ffe9307afa4e29b668969053aac81756715a9d4c2a63ca91248e8007f67",
+     "bytes": 3452
+    },
+    {
+     "path": "test/models/pretrain_linear_reward.ckpt.meta",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/models/pretrain_linear_reward.ckpt.meta",
+     "sha256": "2dee98ed7d013e91bff1de68322ccc1a45a38062f6361d4ae7f46e5f623858f7",
+     "bytes": 281132
+    },
+    {
+     "path": "test/models/pretrain_linear_reward.ckpt.data-00000-of-00001",
+     "raw_url": "https://raw.githubusercontent.com/hongzimao/pensieve/1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c/test/models/pretrain_linear_reward.ckpt.data-00000-of-00001",
+     "sha256": "d41538409a95fa0d927e7ef72e74b83e74d5f78d7bee526f1b4a5344368a7258",
+     "bytes": 2671201
+    }
+   ],
+   "note": "MIT licence. Reference only: the released model and MPC scripts cannot run on the study's 8-rung media unmodified; Pensieve and Pensieve-repo MPC are not registered (design section 2.3, 2.5)."
+  }
+ }
+}
