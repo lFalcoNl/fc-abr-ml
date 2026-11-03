@@ -48,6 +48,7 @@ import os
 import subprocess
 import sys
 import time
+import zlib
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -479,9 +480,48 @@ def check_identity(rows: list[dict[str, Any]], wins: list[Any]) -> None:
         raise SystemExit(f"{len(bad)} rows do not match the week's windows (first {bad[:5]}): refusing")
 
 
+def _member_starts(data: bytes) -> list[int]:
+    """Where the gzip members of a player-log file start: Python's gzip header (1f 8b 08, flags 0 or FNAME, OS byte
+    255), which compressed data all but never imitates. Found up front, because a member cut short by a killed run can
+    otherwise run on into the next one."""
+    starts, p = [], data.find(b"\x1f\x8b\x08")
+    while p >= 0:
+        if len(data) >= p + 10 and data[p + 3] in (0, 8) and data[p + 9] == 255:
+            starts.append(p)
+        p = data.find(b"\x1f\x8b\x08", p + 1)
+    return starts
+
+
+def _inflate(member: bytes) -> bytes:
+    """What one gzip member holds, also when a killed run left it without its end."""
+    d, out, i, step = zlib.decompressobj(16 + zlib.MAX_WBITS), bytearray(), 0, 4096
+    while i < len(member) and not d.eof:
+        try:
+            out += d.decompress(member[i:i + step])
+        except zlib.error:                                      # redo the failing piece byte by byte
+            d = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            out = bytearray(d.decompress(member[:i]))
+            for j in range(i, min(len(member), i + step)):
+                try:
+                    out += d.decompress(member[j:j + 1])
+                except zlib.error:
+                    break
+            break
+        i += step
+    return bytes(out)
+
+
 def log_lines(p: Path) -> Iterator[dict[str, Any]]:
-    import gate_rp9
-    return gate_rp9.log_lines(p)
+    """Every complete player-log line (one JSON object per window) of a log file made of gzip members (play()
+    appends one per run, flushing each line)."""
+    data = p.read_bytes() if p.exists() else b""
+    starts = _member_starts(data)
+    for a, b in zip(starts, starts[1:] + [len(data)]):
+        for line in _inflate(data[a:b]).decode(errors="replace").split("\n")[:-1]:   # the last piece is not whole
+            try:
+                yield json.loads(line)
+            except json.JSONDecodeError:
+                continue
 
 
 def _rp_prepare() -> tuple[str, list[Any], dict[str, Any]]:
@@ -567,6 +607,32 @@ def merged_rows() -> dict[int, dict[str, Any]]:
     return rows
 
 
+LOST_DEADLINE_H = 30.0                              # DRAFT: hours after the launch record by which a machine must have pushed a segment
+
+
+def launch_time(ops_root: Path | None = None) -> dt.datetime | None:
+    """The launch time the coordinator recorded: the first 'launch <ISO utc>' line of ops/coordinator/coordinator.log."""
+    p = (OPS_ROOT if ops_root is None else ops_root) / "coordinator" / "coordinator.log"
+    if p.is_file():
+        for x in p.read_text().splitlines():
+            parts = x.split()
+            if len(parts) >= 2 and parts[0] == "launch":
+                return dt.datetime.fromisoformat(parts[1].replace("Z", "+00:00"))
+    return None
+
+
+def lost_machines(rows: dict[int, dict[str, Any]], now: dt.datetime | None = None) -> list[int]:
+    """LOST_MACHINE_RULE (claim14): whole machines that pushed no row at all by the deadline (LOST_DEADLINE_H after the
+    recorded launch time) are lost; a machine that pushed anything keeps its windows (the rest count as failed, D11).
+    No launch record, or the deadline not yet passed: none is lost (the final waits)."""
+    t0 = launch_time()
+    now = now or dt.datetime.now(dt.timezone.utc)
+    if t0 is None or now < t0 + dt.timedelta(hours=LOST_DEADLINE_H):
+        return []
+    have = {owner(i) for i in rows}
+    return [k for k in range(MACHINES) if k not in have]
+
+
 def failures_section(rows_l: list[dict[str, Any]]) -> dict[str, Any]:
     """Disclosure of failed windows (D11): their count and indices, and which slot failed in each attempt. ``slot_counts``
     counts the failing slot of every attempt (the row's ``tries`` list: {attempt, slot, class, err}) of the failed windows;
@@ -605,23 +671,31 @@ def cmd_final(require_local_shard: bool = False) -> None:
     rows = merged_rows()
     check_identity(list(rows.values()), wins)
     missing = [i for i in range(RP_WINDOWS) if i not in rows]
+    lost = lost_machines(rows) if missing else []
+    missing = [i for i in missing if owner(i) not in lost]
     if missing:
         print(f"{len(missing)} of {RP_WINDOWS} windows not yet played; nothing scored", flush=True)
         return
-    rows_l = [rows[i] for i in range(RP_WINDOWS)]
-    failed_rows = [r for r in rows_l if r.get("failed")]          # D11: failed after the registered retries
+    try:
+        expected = claim14.exclude_lost_machines(lost)["n"] if lost else RP_WINDOWS       # ValueError below MIN_ANALYSED
+    except ValueError as e:
+        print(f"nothing scored: {e}", flush=True)
+        raise SystemExit(3) from None
+    rows_l = [rows[i] for i in sorted(rows) if owner(i) not in lost]
+    failed_rows = [r for r in rows_l if r.get("failed")]          # D11: failed after the registered retries (with their tries)
     failed = [r["i"] for r in failed_rows]
     good = [r for r in rows_l if not r.get("failed")]
     real = [{"name": r["name"], "m": r["real"]} for r in good]
     try:
-        main_ = claim14.final(real, claim14.SEED_DECIDE, RP_WINDOWS, failed_rows)
+        main_ = claim14.final(real, claim14.SEED_DECIDE, expected, failed_rows, lost_machines=lost)
     except ValueError as e:
         print(f"nothing scored: {e}", flush=True)
         raise SystemExit(3) from None
-    second = claim14.final(real, claim14.SEED_REPORT, RP_WINDOWS, failed_rows)
-    sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, RP_WINDOWS, failed_rows)
+    second = claim14.final(real, claim14.SEED_REPORT, expected, failed_rows, lost_machines=lost)
+    sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, expected, failed_rows,
+                       lost_machines=lost)
     out: dict[str, Any] = {"real": main_, "real_second_seed": second, "sim_not_registered": sim,
-                           "failures": failures_section(rows_l)}
+                           "failures": failures_section(rows_l), "lost_machines": lost}
     if failed:
         out["real_sensitivity_worst_case_ml"] = claim14.final_sensitivity(
             real, [rows[i]["name"] for i in failed], claim14.SEED_DECIDE)
@@ -629,13 +703,13 @@ def cmd_final(require_local_shard: bool = False) -> None:
     (OUT / "rows_final.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows_l))
     with LOOKS_FILE.open("a") as fh:
         fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": RP_KIND, "final": True,
-                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": RP_WINDOWS,
-                             "n_excluded": len(failed), "decision": main_["decision"],
+                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": expected,
+                             "lost_machines": lost, "n_excluded": len(failed), "decision": main_["decision"],
                              "PASS": main_["decision"] == "PASS", "passed": main_["passed"], "of": main_["of"],
                              "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
-    print(json.dumps({"n": RP_WINDOWS, "excluded": len(failed), "decision": main_["decision"],
+    print(json.dumps({"n": expected, "lost_machines": lost, "excluded": len(failed), "decision": main_["decision"],
                       "passed": main_["passed"], "second_seed": second["decision"]}), flush=True)
-    _commit(f"RP14 final analysis ({RP_WINDOWS} windows, {len(failed)} excluded): {main_['decision']}, "
+    _commit(f"RP14 final analysis ({expected} windows, {len(lost)} machines lost, {len(failed)} excluded): {main_['decision']}, "
             f"{main_['passed']} of {main_['of']} tests", [LOOKS_FILE, OUT / "final.json", OUT / "rows_final.jsonl", SHARD_DIR])
 
 
