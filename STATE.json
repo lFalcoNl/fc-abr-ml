@@ -1,8 +1,8 @@
 {
-  "updated_utc": "2026-11-03T16:28Z",
+  "updated_utc": "2026-11-03T16:42Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
-  "phase": "2-execute (PLAN.md) + R14 Fable re-audit",
+  "phase": "PAUSED (owner, near usage limit) except D4 local slice",
   "current_milestone": "M3: D1, D2, D3 done (D3 b6ab733 / LEDGER e78eb0c: r11c passes all 10 tests vs every hardened comparator; stall edge = the trigger). D4: all 8 runner slices pushed, local slice 0 playing (~10 min), then merge+score. Fable R14 session running (phase B fixes).",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
@@ -27,9 +27,9 @@
     "keep-alive wait for D4 completion"
   ],
   "scheduled": [
-    "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25",
-    "self check-in send_later ~60 min ahead (re-armed at every wake)"
+    "hourly check-in: cancelled 16:41Z (pause)",
+    "3-hourly report trig_015F1aftGsG5fBpu6bpW8gEb: disabled 16:41Z (pause)"
   ],
-  "next_action": "when d4 slice 0 ends: `sh /home/user/fc-abr-r14/pipeline/r14/dev_merge.sh d4 9`, then score (cd /home/user/fc-abr-r14/abr_v2 && R14_PLAY_ONLY=1 python ../pipeline/r14/exp_tcpinfo_planner.py --full --go --workers 4 --splits rp9 -> plays nothing, runs stage_score), commit results on claude/r14-audit + LEDGER dev_result; archive D3/D4 runner sessions; then M4 decision together with the Fable session's AUDIT_R14F; M5 publication; M6 report",
+  "next_action": "PAUSED by the owner at 16:41Z (near usage limit): only the D4 local slice runs (then merge+score+commit when it ends, that is cheap). Fable session asked to commit and wait for RESUME. On the owner's go: send RESUME to session_01DiwyE24NoSTbHSzsEbVvJB, re-enable trig_015F1aftGsG5fBpu6bpW8gEb, re-arm the hourly check-in, archive D4 runners (scratchpad d4_runners.tsv).",
   "last_checkin": "2026-11-03T05:03Z"
 }
