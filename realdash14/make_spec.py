@@ -57,11 +57,13 @@ def main() -> None:
     ap.add_argument("root")
     ap.add_argument("out")
     ap.add_argument("--no-ssim", action="store_true")
+    ap.add_argument("--ff", default="/home/user/r14media/ff")
+    ap.add_argument("--src", default="/home/user/r14media/src.mov")
     a = ap.parse_args()
-    root, ff = Path(a.root), str(Path(a.root) / "ff" / "bin" / "ffmpeg")
-    ffprobe = str(Path(a.root) / "ff" / "bin" / "ffprobe")
+    root, ff = Path(a.root), str(Path(a.ff) / "bin" / "ffmpeg")
+    ffprobe = str(Path(a.ff) / "bin" / "ffprobe")
     seg_s = 2.0
-    rungs = sorted(int(p.name[1:]) for p in root.glob("r[0-9]") if (p / "done").exists())
+    rungs = sorted(int(p.name[1:]) for p in root.glob("r[0-9]"))
     n = min(len(list((root / f"r{r}").glob("seg*.m4s"))) for r in rungs)
     sizes, res, codecs = [], [], []
     for r in rungs:
@@ -75,7 +77,7 @@ def main() -> None:
     if not a.no_ssim:
         work = Path(a.out).parent / "ssim_work"
         work.mkdir(parents=True, exist_ok=True)
-        spec["ssim"] = [ssim_segments(ff, root, r, n, seg_s, root / "src.mov", work) for r in rungs]
+        spec["ssim"] = [ssim_segments(ff, root, r, n, seg_s, Path(a.src), work) for r in rungs]
     Path(a.out).write_text(json.dumps(spec))
     print(f"{len(rungs)} rungs x {n} segments; actual kbps {spec['bitrates_kbps']}")
 
