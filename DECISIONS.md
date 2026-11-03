@@ -8,3 +8,9 @@
 - 2026-11-03 00:53Z: audit interrupted a second time by user interrupts (00:50-00:53Z, model switch to Fable); resumed from cache; Fable 5.1 is the session model from here on.
 - 2026-11-03 00:58Z: owner: use Opus 5.5 from now; switch to Fable 5.1 only if work loops or a task really needs it (candidates: final statistical judgement, paper synthesis). The /model switch at 00:57Z interrupted the audit a third time; resumed from cache.
 - 2026-11-03T01:13Z: container restart stopped the audit (4th stop); resumed from cache.
+
+## 2026-11-03 05:25Z: controller run starts (PLAN.md)
+- Audit R14 finished (47/47 agents) and was committed on claude/r14-audit (eebdaf7). r11c stays the candidate.
+- RP13 relaunch: the old workers inherited the coordinator's model (Fable, about $1.2 per worker in 1.5 h), which used up the 5-hour limit. The new workers are pinned to Haiku 5.5, with 2-hour background waits and no routine turns. The dead K=0..48 sessions are archived first, so that no stale keeper can push a duplicate shard. Their containers were already gone: 0 shards were pushed in 10 h, and a segment takes about 3.5 h.
+- Dev runs D1-D4 run on the coordinator. AUDIT_R14 suggests keeping multi-hour runs off the coordinating machine. The coordinator plays no window (Amendment RP13-1), so its CPU load cannot affect any RP13 measurement. The runs use nice 19 and wait whenever free disk drops below 1.5 GB. Runner sessions were not used for them because they need the gitignored simulator caches, which exist only here.
+- Real-trigger and outage-forecast fixes are not run, because both failed their own offline gates.
