@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-planner-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The main claim reproduces from the committed selection.json and frontier_trainsel.json. Each threshold is 0.25 x the gap to BOLA, and those thresholds are tiny next to the standard errors, so an arm with zero true effect passes F2 on stalled with P=0.151 (0.0875 on rebuffer, 0.108 on stall_count). Every arm except u_v2/u_v4 adds rebuffer (+0.0014..+0.0217). 9 arms have lower bound > 0, and the list matches. The F2 rule is the same in eebdaf7f (05:21Z) and HEAD, so it predates LEDGER:399 (05:24Z). Five details are wrong. (a) The stalled threshold 0.00075 x 2000 seed-windows is 1.5 seed-windows, not 'less than 1'. (b) Rebuffer is not monotone in weight: u_s4 +0.0110 > u_s8 +0.0108, and u_b8 +0.0162 > u_b12 +0.0139. (c) The 20 arms that stall more include u_v1, which is variation-only, so they are not all 'SSIM-level/both' arms. (d) The 12 arms blocked by F2 alone gain +0.0108..+0.0335 dB (u_s4 +0.0335, u_s2 +0.0304), not +0.011..+0.026. (e) 13:37Z is the commit time of summary.txt (81d0d44f); LEDGER logs the result at 13:40Z. The conclusion and the recommendation are unaffected.",
+   "evidence": "exp_ssim_bounded.py:25 (F2 text), :349 f2 = all(v[s]['hi'] <= 0.25*gap ...). python on selection.json: gaps rebuffer 0.005854 / stalled 0.0030 / stall_count 0.0055; bola 0.1331/0.016/0.073; ctrl 0.1272/0.013/0.0675; n=1000 trainsel, seeds [0,1]; thresholds 0.001463/0.00075/0.001375. b_s8_d1 stalled diff 0.0, hi 0.00201, se 0.00122 -> norm.cdf(t/se-1.645)=0.1514 (rebuffer 0.0875, stall_count 0.1082). Rebuffer lo>0: ['u_s16','u_b2','u_b4','u_b8','u_b12','b_b12_d2','b_s8_d4','b_s16_d2','b_s16_d4']. F2 fails 20 of 22. F1&F3 pass but F2 fails: 13 arms (12 with SSIM gain lo>0, plus u_v1 -0.014). git show eebdaf7f: f2 line identical, commit 2026-11-03T05:21:30Z. LEDGER:399 utc 05:24:10Z; LEDGER:401 utc 13:40:00Z; git log summary.txt 81d0d44f 13:37:19Z."
+  },
+  {
+   "id": "F-planner-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. LEDGER line 401 says all 22 arms fail F2, but only 20 do. u_v2 and u_v4 pass F2 and fail F1 and F3. The SSIM and rebuffer numbers match. The verdict is unchanged, because u_v2 and u_v4 are infeasible anyway.",
+   "evidence": "sed -n 401p pipeline/LEDGER.jsonl: 'no arm feasible: all 22 SSIM-bounded/SSIM-utility arms fail the pre-stated stall guard F2'. summary.txt: 'u_v2 F1 0 F2 1 F3 0 ... dSSIM dB -0.0871', 'u_v4 F1 0 F2 1 F3 0 ... dSSIM dB -0.5783'. python: failF2 20; u_v2 rebuffer diff -0.0044, hi -0.0006."
+  },
+  {
+   "id": "F-planner-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. The audit calls the analysis 'fixed' but no code implements it. The only .py file containing rmpct or ttpt is pilot14.py, where the docstring lists the contrasts and slots_for defines the slots. No .py file reads p14_ablation rows. The audit itself says 'Not built.' at line 936. play.py keys each row's 'i' on the position in the windows list. pilot14 writes the mapping from that position to the rp9 index into <tag>.indices.json.",
+   "evidence": "AUDIT_R14.md:935-936 'analysis fixed: paired clustered bootstrap of full ML - planner+A1, ... Not built.' grep -rlnE 'rmpct|ttpt' --include=*.py . -> only ./pipeline/r14/realplayer14/pilot14.py. grep -rln p14_ablation --include=*.py/.sh/.md -> pilot14.py, PIPELINE_R14.md, r14f briefs/reaudit only. play.py:122-133 'i' in range(len(windows)). pilot14.py:63 writes <tag>.indices.json."
+  },
+  {
+   "id": "F-planner-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. Line 58 ends in 'or True', so that assertion can never fail. Docstring item 4 (line 12) says the A1 arms decide the same rungs as the simulator. The test only checks 0 <= rung < n_rungs on fake downloads (line 140). The parity test asserts n > 100 but never asserts any abandonment. I re-ran the parity loop for the 5 arms on the 6 dev windows: 294 checks per arm and 2-11 abandonments, matching the finding.",
+   "evidence": "test_control14_arms.py:58 'assert hasattr(pol, \"_hist\") or ... or True'; :12 docstring item 4; :126 'assert n > 100, n' (only assertion on COUNT); :140 rung range check. Scratch script (FCABR_REPO=/home/user/fc-abr-ml, PYTHONDONTWRITEBYTECODE=1) calling test_the_port_abandons_when_the_simulator_does: ml_s0 [294, 2]; trig:ttp_mpc:s1 [294, 4]; trig:robustmpc:s2 [294, 2]; trig:bba:s3 [294, 3]; trig:fugu:s4 [294, 11]. All passed."
+  },
+  {
+   "id": "F-planner-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed, but the line numbers are off by one: ROOT is at pilot14.py:24 and SEALED_OK = True at :58. The /home/user/fc-abr directory does not exist. Only rp9 is loaded. One caveat on the recommendation: rp9 is not in puffer6.OPEN, which is only ('dev6','train6'). So rp9 cannot be loaded 'without SEALED_OK' unless OPEN changes or a scoped override is added.",
+   "evidence": "pilot14.py:24 ROOT = Path(os.environ.get('FCABR_REPO') or '/home/user/fc-abr'). ls -d /home/user/fc-abr -> 'No such file or directory'. pilot14.py:57-59 sets FIRST_DAY/KEEP6['rp9'], then SEALED_OK = True, then puffer6.load('rp9', idx). puffer6.py:36 OPEN = ('dev6', 'train6'); :37 'SEALED_OK = False  # set only by gate6.py, after its checks'; :50 and :128 'if split not in OPEN and not SEALED_OK'."
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "planner-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Could not refute it. Only the 20-window dry run is committed. The full R14F-dev-1 run is still going and is untracked. The smoke decomposition numbers and the 3.36 h wall estimate match. The 68/111 progress snapshots were not verified, but the current count (207 at 14:43Z) fits a run in progress. The measurement is descriptive, but D6 depends on it, so medium.",
+   "evidence": "git ls-files pipeline/r14 | grep planner -> only planner_runs_dry/rp9/* (no planner_runs/); git ls-files planner_runs | wc -l -> 0; wc -l planner_runs/rp9/timing.jsonl -> 201 then 207 lines, 34 arms (date 14:43:16Z). planner_runs_dry/rp9/timing.jsonl: 20 rows, 34 arms, mean summed secs 12.113; 12.113*3000/3/3600 = 3.365 h. LEDGER.jsonl:404 id R14F-dev-1 utc 14:32:58Z, '3000 rp9 windows', 34 arms. score_all.json decomposition qoe_lin: total 0.17102, trigger_first 0.15877, planner_first -0.00812, planner_share_shapley 0.01205; rebuffer_s/stall_count shares 0.0; planner_a1_s0 stalled 0.05 (1 of 20). PREREG_R14.md:25 D6 cites 'planner_ablation.py play --split rp9 --arms all'."
+  },
+  {
+   "id": "planner-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. The report already claims the system, so 'refuted' is the right label for the original finding. The wording residual named in the tiebreak is still unapplied at line 106.",
+   "evidence": "sed -n 103,106p pipeline/FINAL_REPORT_2026.md -> ':103 The ML is a system: planner plus its own abandonment rule ... :105 Most of the win comes from using in-download progress (abandonment), not from :106 the planner alone. The ML keeps the highest QoE with or without the trigger on the comparators.' tiebreak_planner-2.md:1 'does not hold as stated; residual low-severity wording point', :9 residual on :106 (vs TTP-MPC A1 -0.0012 n.s.). Smoke: planner_a1_s0 stalled 0.05 at n=20 = 1 window."
+  },
+  {
+   "id": "planner-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. ablation_spec and make_policy say what the finding claims, the test passes, and PIPELINE_R14 says the pilot was never run. The power figures re-derive exactly. Calling it needs_registration is right: the freeze must either run the pilot or register 'no browser ablation'. The parity COUNT values are filled in at test runtime and were not verified. The r9.py:101-132 build chain was also not verified.",
+   "evidence": "realplayer14/control.py:77-103 resolves trig:<comp>:s<k>, a1:<cand>:ml_s<k>, a1:<comp> in ABLATION_COMPARATORS; :145-161 wraps fugu13/bba13+abandon in Tracked13 with fetch_learned11, else specs13.build. FCABR_REPO=... pytest -q pipeline/r14/realplayer14/tests/test_control14_arms.py -x -> '20 passed in 11.96s'. test file :82/:125 COUNT filled at runtime (values not verified). PIPELINE_R14.md:115 '[drafted, fake-tested; never run in a browser]', 12.4 h; :785-790 'not run'. pilot14.indices('ablation') -> 238 windows; overlap with r11c_pilot.indices.json -> 163; real stalled 9, sim 4 on those; all 293 rows: real stalled 0.0341 vs sim 0.0171, abandons 1.031 vs 0.471."
+  },
+  {
+   "id": "planner-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. The R14 drafts name the correct nets. The owner's brief AUDIT_PROMPT_R14.md:24 still names p10_models/abandon10_s*.pt. That brief is the historical input and was not edited, so 'fixed' applies to the drafts only.",
+   "evidence": "cd pipeline; python3 -c 'cand13.specs(\"r11c\")' -> abandon_net pipeline/p9_models/abandon9c_s0..s4.pt, thresholds 0.24/0.2/0.19/0.22/0.19, stall_net pipeline/p10_models/stall10_s0..s4.pt. PIPELINE_R14.md:19 '`p9_models/abandon9c_s0-4.pt`, the stall classifier `p10_models/stall10_s0-4.pt`'; PREREG_R14.md:45 'trigger `p9_models/abandon9c_s0-4.pt`, stall classifier `p10_models/stall10_s0-4.pt`'. AUDIT_PROMPT_R14.md:24 'the triggers `pipeline/p10_models/abandon10_s*.pt`' (unchanged)."
+  },
+  {
+   "id": "planner-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed by file names only (git ls-files; no sealed content opened). No R13-dev1 or realplayer13 pilot rows are tracked. The LEDGER figures at those lines exist only in the ledger. Mitigation: they are development data, and the run can be regenerated with pipeline/r13_runs/dev_rp9.sh.",
+   "evidence": "git ls-files pipeline/p13_runs | dirname counts -> draw_r13 (1), rp13_ops/m* (1 each), s13_dry (rows.jsonl), sealed_confirm13 2, sealed_test13 2, sealed_rp13/shards 98 (names only, not opened). git ls-files | grep -c realplayer13/runs -> 0. LEDGER.jsonl:385 R13-dev1 '384 of 396'; :387/:389/:391 R13-pilot1/2/3. git ls-files pipeline/r13_runs -> only dev_rp9.sh."
+  }
+ ]
+}

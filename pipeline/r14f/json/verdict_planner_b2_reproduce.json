@@ -1,0 +1,28 @@
+{
+ "verdicts": [
+  {
+   "id": "F-planner-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. arms() at planner_ablation.py:102-123 builds full_ml_s*, planner_a1_s*, ttpmpc_trig_s*, ttpmpc_a1, pool_<c>, and with 'all' also ttpmpc6_* and pool_trig_<c>_s0. No cons_ arm appears. The D1 score.txt line 49 and the QoE/rebuffer figures match exactly. One nuance: the rebuffer losses against cons_robustmpc_h8 sit at p 0.050-0.052, borderline at n=1500. That makes them failures to pass, not clear losses, but the gap in the ablation still stands.",
+   "evidence": "sed -n 102,123p pipeline/r14/planner_ablation.py: the arm list is as stated; grep -n cons_ pipeline/r14/planner_ablation.py: no output. score.txt:49 'vs cons_robustmpc_h8 lost 7 of 12: rebuffer_s +0.011 p0.051 ... p1203_1080 -0.027 p1.000'. score.txt:20 cons_robustmpc_h8 qoe 12.4109, rebuffer 0.0350. score.txt:3-7 ml_s0-4 qoe 13.6930-13.7014, rebuffer 0.0194-0.0265. from_findings14.py:114 'CONSERVATIVE: dict[...] = {' holds robustmpc_h8/mpc_h8/bola_bt12. The ~0.3 s/window cost: not verified."
+  },
+  {
+   "id": "F-planner-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. The share at line 389 is a point ratio with no bootstrap or CI, while contrast() at line 299 does bootstrap the contrasts. The dry-run score_all.json gives the nan and -7.9e-17 values the finder quotes. LEDGER line 404 says 'mainly' and gives no numeric criterion.",
+   "evidence": "sed -n 389p planner_ablation.py: 'share = (0.5 * (p_after + p_first)) / total if abs(total) > 1e-12 else float(\"nan\")'; grep: bootstrap appears only in contrast() (line 312, claim13.clustered_bootstrap). From pipeline/r14/planner_runs_dry/rp9/score_all.json decomposition: startup_s total 0.0 share nan; rebuffer_ratio total 8.58e-05 share -7.893e-17; also qoe_lin share 0.0121, p1203 share -0.0347, rebuffer_s share 0.0. LEDGER.jsonl:404 R14F-dev-1 hypothesis: '... stall gains come mainly from the learned trigger (AUDIT_R14 6.1/6.2)'; its acceptance says 'descriptive measurement ... no accept/reject'."
+  },
+  {
+   "id": "F-planner-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Mostly reproduced, with one discrepancy. LEDGER line 390 also reports r13a on the full rp9 split with 5 seeds (claim13 360 of 360), so 'single-seed' fits only lines 386 and 388. The refetch rejection itself rests on the 81-window real-player pilot in line 391. The result files are uncommitted: line 390 cites score_r13a.json '(local)', and pipeline/p13_runs/rp9 is not tracked. Only the spec p13_specs/cand_r13a.json is committed. D2 is trainsel 1000 windows, seeds [0,1], with rows.tgz committed. The grep finds nothing and the sha256 matches. The finder wrote the spec path as p11_specs/...; the real path is pipeline/p11_specs/cand_r11c.json.",
+   "evidence": "LEDGER:386 'rp9 first 40 windows, seed 0'; :388 'rp9 windows 0-599, seed 0'; :390 'rp9 windows 0-599 seed 0 ... full rp9, 5 seeds, claim13 primary list: 360 of 360', file 'pipeline/p13_runs/rp9/score_r13a.json (local)'; :391 'the same 81 windows'; :392 the R13-freeze decision cites those rows. git ls-files pipeline/p13_runs/rp9: empty; git ls-files | grep r13a: only pipeline/p13_specs/cand_r13a.json. grep -lnE 'max_up|refetch_frac|r13a' pipeline/r14/*.py: rc=1, nothing found. frontier_trainsel.json: split trainsel, n 1000, seeds [0,1]; rows.tgz is tracked. sha256sum pipeline/p11_specs/cand_r11c.json gives 12e335a706aa8abc43acd984cded33955889279af8a42e1b901a6625244d8868, which matches PREREG_R14.md:20 and R13.lock:158."
+  }
+ ]
+}

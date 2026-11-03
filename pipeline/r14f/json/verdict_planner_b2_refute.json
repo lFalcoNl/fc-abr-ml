@@ -1,0 +1,28 @@
+{
+ "verdicts": [
+  {
+   "id": "F-planner-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. arms() builds full_ml_s<k>, planner_a1_s<k>, ttpmpc_trig_s<k>, ttpmpc_a1, pool_<c>, and with 'all' also ttpmpc6_* and pool_trig_<c>_s0. The pool is specs13.POOL = fugu, bba, mpc, robustmpc, bola, pensieve_puffer, so no cons_ arm appears. D1 line 49 and the means match the finding: cons QoE 12.4109 and rebuffer 0.0350, ML 13.69-13.70 and 0.019-0.027. The ML's mean rebuffer is actually lower than cons_robustmpc_h8's, but it still does not pass the stall tests against it. from_findings14.CONSERVATIVE exists at line 114. I lower the severity to low: the ablation is descriptive (LEDGER:404 says 'no accept/reject'), so leaving these arms out affects how the decomposition is interpreted, not R14 validity.",
+   "evidence": "sed -n 102-123 planner_ablation.py: arms as listed. grep -n cons_ planner_ablation.py: no output. grep ^POOL/^KEEP8 specs13.py:20-21: POOL=(\"fugu\",\"bba\",*KEEP8), KEEP8=(\"mpc\",\"robustmpc\",\"bola\",\"pensieve_puffer\"). score.txt:49: 'vs cons_robustmpc_h8 lost 7 of 12: rebuffer_s +0.011 p0.051 ... p1203_1080 -0.027 p1.000'. score.txt:20: cons_robustmpc_h8 12.4109 0.0350. score.txt:3-7: ml_s0-4 qoe 13.6930-13.7014, rebuffer 0.0194-0.0265. from_findings14.py:114: CONSERVATIVE = {robustmpc_h8, mpc_h8, bola_bt12}."
+  },
+  {
+   "id": "F-planner-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. The share at planner_ablation.py:389 is a point ratio with no CI. Each component contrast (full-planner_a1, full-ttpmpc_trig, ttpmpc_trig-ttpmpc_a1, planner_a1-ttpmpc_a1, full-ttpmpc_a1) does get a clustered-bootstrap CI through contrast() (lines 299-312, 359-377), as the finding's recommendation acknowledges. The share itself has none. The smoke values reproduce from the dry score_all.json. The LEDGER:404 hypothesis says 'mainly' and gives no numeric criterion.",
+   "evidence": "planner_ablation.py:389: share = (0.5*(p_after+p_first))/total if abs(total)>1e-12 else nan. No bootstrap is applied to the share. python3 read of planner_runs_dry/rp9/score_all.json decomposition: 'rebuffer_ratio total 8.58e-05 share -7.893198417269e-17', 'startup_s total 0.0 share nan', 'qoe_lin total 0.171 share 0.0121'. LEDGER.jsonl:404 hypothesis: '...and the stall gains come mainly from the learned trigger (AUDIT_R14 6.1/6.2)'. acceptance: 'descriptive measurement ... there is no accept/reject'."
+  },
+  {
+   "id": "F-planner-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The substance holds but one part is overstated. The core points check out: the freeze evidence is uncommitted, no top-level pipeline/r14/*.py re-tests max_up or refetch, and the sha256 matches. 'Single-seed' is wrong for refetch: LEDGER:390 also records a full-rp9, 5-seed simulator run of r13a, in which both r13a and r11c pass 360 of 360. That run cannot separate them, so the deciding evidence is still the 81-window real pilot (:391). realplayer14/control.py keeps the refetch_frac (abandon13) code path, but that is a port, not a re-test. I did not verify D2's '1000 windows, 2 seeds'; I only confirmed that full/rows.tgz exists.",
+   "evidence": "LEDGER:386 'rp9 first 40 windows, seed 0'. :388 'rp9 windows 0-599, seed 0'. :390 'rp9 windows 0-599 seed 0 ... full rp9, 5 seeds, claim13 primary list: 360 of 360 (r11c also 360 of 360...)', file 'pipeline/p13_runs/rp9/score_r13a.json (local)'. :391 'the same 81 windows'. :392 R13-freeze cites R13-ssimobj, R13-maxup, R13-refetch/pilot3. git ls-files pipeline/p13_runs/rp9: empty. ls: No such file. git ls-files | grep r13a|pilot3|ssimobj|maxup: only pipeline/p13_specs/cand_r13a.json. grep -ln 'max_up|refetch_frac|r13a' pipeline/r14/*.py: rc=1. grep realplayer14/control.py:153,173: refetch_frac handling. sha256sum p11_specs/cand_r11c.json: 12e335a706aa8abc43acd984... PREREG_R14.md:20 shows '12e335a706aa8abc...'. ls results_ssim_bounded/full: rows.tgz present."
+  }
+ ]
+}

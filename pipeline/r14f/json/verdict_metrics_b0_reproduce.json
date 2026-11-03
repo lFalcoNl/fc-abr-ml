@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "metrics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced. The registered input still uses a 4K display and a 144p-2160p ladder sent as h264 at 30 fps. The parity between from_findings14 p1203_reg and the registered p1203_o46 is exact. Every D1 paired number matches my own recompute from the rp9 dev rows to 4 decimals: the 4K P.1203 favours ML over BBA (+0.038), while p1203_14 and p1203_1080 reverse the sign. In the A1 pool the ML loses only p1203_14 and p1203_1080, never 4K p1203. One small point: the ML 'loss' vs a1_mpc on p1203_14 has p=0.911, a weak loss. The extra_metrics.py path in the finding is abr_v2/src/abr/eval/extra_metrics.py, not pipeline/.",
+   "evidence": "abr_v2/src/abr/eval/extra_metrics.py:45-46 P1203_LADDER 3840x2160 top, :86 codec h264 fps 30.0, :94 displaySize 3840x2160; pipeline/metrics3.py:38 'p1203': sm.get('p1203_o46'); python3 pipeline/lock_r13.py check -> 'R13.lock OK'. par.py (6 random sessions with stalls) -> 'max|diff| 0'. pair.py on arms_rows.tgz {ml_s0,a1_bba,a1_mpc}: a1_bba n=1500 p1203 0.0381, p1203_14 -0.0763, p1203_1080 -0.0666, bitrate_mbps 0.5214, switches -7.3107, stall-free n=1411 p1203 0.0243, p1203_14 -0.0965; a1_mpc p1203 0.0309, p1203_14 -0.0076. score.txt:33-39 A1 pool losses list only p1203_14/p1203_1080 (a1_bba -0.076 p1.000, a1_bola -0.021, a1_pensieve -0.023, a1_mpc -0.007 p0.911); :49 cons_robustmpc_h8 p1203_14 -0.037; :59 sb_bba -0.075; ssim_db ml_s0..s4 20.7884-20.7912 vs a1_bba 20.8930."
+  },
+  {
+   "id": "metrics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. Explicit O21=5 gives the same score as the implicit default at every rung, so the 'explicit audio' change alters nothing. O35 hits its ceiling of 5.0 from 3000 kbit/s up, and with AAC-128 declared the ceiling starts at 6000. The registered path still prints the O21 warning even though stderr is redirected; in my run it printed once per call, so twice for 2 calls.",
+   "evidence": "pipeline/r14/from_findings14.py:336-339 O21=[5.0]*ceil(total), :348 logger set to ERROR. audio.py (49-seg constant, startup 0.5): explicit=implicit at all 8 rungs (rung3 1500: 3.9414 vs 3.9414); O22 mean/O35: 3000 3.8726/5.0, 6000 4.4361/5.0, 10000 4.5007/5.0, 16000 4.5445/5.0. AAC128: 3000 O35 4.896, 6000/10000/16000 O35 5.0. warn.py calling abr.eval.extra_metrics.p1203_o46 -> 'WARNING - p1203Pq - O21 has no scores, will assume constant high quality audio.' printed before each result (extra_metrics.py:106-110 redirect does not suppress it)."
+  },
+  {
+   "id": "metrics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced exactly. ssim_ladder.json has no checksums and pipeline/r14 has no provenance file for it. Every number matches: the 60- and 49-segment means, the segments where rung 2 scores below rung 1, the dB identity, and the lock pin. One gap: I did not try to regenerate the encodes (no heavy runs allowed).",
+   "evidence": "python3 on pipeline/p13/ssim_ladder.json: keys ['ssim','db','mean_db','kbps','res','encoded_kbps','clips','ffmpeg','segment_frames']; 8x60 segs; mean_db [14.19,15.37,16.4,17.95,18.78,20.07,20.57,21.04]; 49-seg [14.66,15.8,16.81,18.32,19.12,20.46,21.0,21.51]; rung2<rung1 [34,40,42,43]; dB identity max diff 0.0. ls pipeline/r14 | grep -i 'proven|sha|ssim' -> only exp_ssim_bounded.py, fix_ssim_bounded.md, results_ssim_bounded, ssimb_core.py. pipeline/lock_r13.py:25 lists pipeline/p13/ssim_ladder.json; check -> R13.lock OK. Regeneration of the encodes: not verified."
+  },
+  {
+   "id": "metrics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. P.1203 is told h264 at 30 fps, and PREREG_R14.md does not mention nominal bitrates, codec or fps. Switching to 29.97 fps changes O22 only in the 4th decimal and leaves O46 unchanged. Encoded kbps stay within about 1.3% of nominal; the largest gap is rung 0 at 202.6 vs 200 (1.32%).",
+   "evidence": "extra_metrics.py:86 codec 'h264', fps 30.0. grep -n -i -E 'nominal|h264|vp9|29\\.97' pipeline/r14/PREREG_R14.md -> no output (file has 117 non-empty lines). fps.py (6000 kbit/s, 49 seg): 30.0 O22 4.4361 O46 4.6077; 29.97 O22 4.4362 O46 4.6077. encoded_kbps [202.64, 402.00, 800.55, 1497.62, 2997.62, 5989.53, 9994.80, 16001.40]."
+  },
+  {
+   "id": "F-metrics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced exactly with the finder's synthetic sessions (49 constant segments, startup 0.5 s). The absolute values depend on startup; I left them out of the evidence string (they are not my numbers), and the 0 s runs give the same ordering (see evidence). On R14's input p1203_14 ranks 6000 above 10000 and gives 10000 and 16000 the same score. A 25x16000 + 24x6000 mix scores the same as constant 16000. The O35 ceiling (metrics-2) and the 1080p resolution shared by the top three rungs explain it. The test uses no outcome data.",
+   "evidence": "rungs2.py (startup 0.5): p1203_14 3000 4.5181, 6000 4.6077, 10000 4.5947, 16000 4.5947; '7x25+5x24' (rung idx 7 x25 + idx 5 x24) 4.5947 = '7x49' 4.5947, '5x49' 4.6077; AAC128 O46 [3000 4.4187, 6000 4.5482, 10000 4.5348, 16000 4.5348]. rungs.py (startup 0): p1203_14 3000 4.8202, 6000 4.9098, 10000 4.8968, 16000 4.8968 (same ordering). pipeline/ssim13.py:36 RES gives (1920,1080) to rungs 5,6,7."
+  }
+ ]
+}

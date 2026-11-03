@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-planner-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The core claims check out: the F2 rule is at exp_ssim_bounded.py:25-26 and :341-349, the gaps and b_s8_d1 numbers match, the zero-effect pass probabilities reproduce, 9 arms have a rebuffer lower bound > 0, and the rule was committed before the run. Several details are overstated or wrong. (a) The rebuffer increase is not monotone in weight: u_s8 +0.0108 < u_s4 +0.0110, and u_b12 +0.0139 < u_b8 +0.0162. (b) F2 alone blocks 13 arms, not 12. The 13th is u_v1, whose SSIM change is negative. For the 12 with positive gain the range is +0.0108..+0.0335 dB (u_s4), not +0.011..+0.026. (c) The stalled threshold 0.00075 over 2000 seed-windows is 1.5 seed-windows, not 'less than 1'. (d) The '20 SSIM-level/both arms' only works if u_v1 is counted; there are 19 s/b arms. The result commit time of 13:37Z is correct, but LEDGER:401 itself says 13:40Z. This is an interpretive note that does not change the decision (r11c stays), so low severity for R14.",
+   "evidence": "sed -n 20,30p exp_ssim_bounded.py: F2 = 'one-sided 95% upper bound of mean(arm - r11c) is at most 25% of r11c's gap'; :341 f2 = all(v[s]['hi'] <= 0.25*gap[s] ...). selection.json gap = {rebuffer_s 0.005854, stalled 0.0030, stall_count 0.0055}. frontier b_s8_d1 stalled {diff 0.0, hi 0.00201, se 0.00122}. P(pass | 0 effect) = rebuffer 0.0875, stalled 0.1514, stall_count 0.1082. Rebuffer per arm: u_s4 +0.0110, u_s8 +0.0108, u_b8 +0.0162, u_b12 +0.0139, lowest positive b_b12_d0.5 +0.0014, highest u_s16 +0.0217. Arms with lo > 0: u_s16, u_b2, u_b4, u_b8, u_b12, b_b12_d2, b_s8_d4, b_s16_d2, b_s16_d4 (9). Blocked only by F2 (F1=1, F3=1): 13 arms, including u_v1 at dSSIM -0.0140. summary.txt: u_s4 dSSIM +0.0335. git log eebdaf7f 2026-11-03T05:21:30Z; LEDGER:399 utc 05:24:10Z; summary.txt commit 81d0d44f 13:37:19Z."
+  },
+  {
+   "id": "F-planner-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "LEDGER:401 says all 22 arms fail F2. selection.json shows 20 of 22 fail it: u_v2 and u_v4 pass F2 and fail F1 and F3. The verdict that no arm is feasible is unchanged.",
+   "evidence": "sed -n 401p pipeline/LEDGER.jsonl: 'no arm feasible: all 22 SSIM-bounded/SSIM-utility arms fail the pre-stated stall guard F2'. python over selection.json per_arm: 22 arms, 20 with F2 false, passing F2 = ['u_v2','u_v4']. summary.txt: 'u_v2 F1 0 F2 1 F3 0 ... dSSIM dB -0.0871', 'u_v4 F1 0 F2 1 F3 0 ... -0.5783'. frontier u_v2 rebuffer diff -0.0044, hi -0.0006."
+  },
+  {
+   "id": "F-planner-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The audit fixes the four contrasts in prose and then says 'Not built.' No Python code reads the browser ablation rows. planner_ablation.score/load_rows reads simulator per-label files <split>/<lab>.jsonl and positions.json, which is not the play.py/pilot14 layout (slot names, row 'i' indexing the list in <tag>.indices.json). The analysis therefore still has to be written and logged before any browser row exists.",
+   "evidence": "sed -n 935-936 pipeline/AUDIT_R14.md: 'analysis fixed: paired clustered bootstrap of full ML - planner+A1, full ML - TTP-MPC+trigger, TTP-MPC+trigger - TTP-MPC+A1, RobustMPC+trigger - RobustMPC on QoE, rebuffer, stalled, P.1203. Not built.' grep -rlnE 'rmpct|ttpt' --include=*.py . finds only ./pipeline/r14/realplayer14/pilot14.py. grep -rln p14_ablation finds no .py consumer, only pilot14.py, PIPELINE_R14.md and r14f briefs/json. planner_ablation.py:279-296 load_rows reads d/positions.json and d/f'{lab}.jsonl'. pilot14.py:63 writes f'{a.tag}.indices.json'."
+  },
+  {
+   "id": "F-planner-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Line 58, not 57 as cited, ends with 'or True', so that assertion is always true. Docstring item 4 (line 12) claims A1 arms 'decide the same rungs as the simulator'. The only A1 runtime test checks rung==0 first and then 0 <= rung < n_rungs on fake downloads. There is no rung-parity check, though test 1 does assert spec equality with the simulator arms. The parity test stores COUNT[name] = [n, n_ab] but asserts only n > 100, never n_ab > 0. The per-arm abandonment counts (2-11) are not verified: I did not run the test.",
+   "evidence": "cat -n tests/test_control14_arms.py: :12 '4. the A1 arms attach no ML rule and decide the same rungs as the simulator.'; :58 'assert hasattr(pol, \"_hist\") or hasattr(getattr(pol, \"inner\", pol), \"_hist\") or True'; :125-126 'COUNT[name] = [n, n_ab]' / 'assert n > 100, n'; :137-139 'rung = ms.decide(buf, playing)' / 'assert (rung == 0) if k == 0 else (0 <= rung < ms.ladder.n_rungs)'."
+  },
+  {
+   "id": "F-planner-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The facts hold, but the cited lines are off by one (24 and 58, not 23 and 57). ROOT defaults to /home/user/fc-abr, which does not exist, and the script sets puffer6.SEALED_OK = True. The finding overstates this as a guard bypass, and its recommendation does not work as written. rp9 is not in puffer6.OPEN (dev6 and train6 only), so loading rp9 at all requires SEALED_OK = True. Setting SEALED_OK = True is the established pattern elsewhere (r11_fixeval.py:44, r11_noise.py:38, r11_progress.py:79, gate_r14.py:214), so the 'set only by gate6.py' comment is stale. 'Open rp9 without SEALED_OK' would need a puffer6 change, such as adding rp9 to OPEN, and that file may be locked: not checked. The FCABR_REPO-required part of the recommendation is sound.",
+   "evidence": "grep -n 'SEALED_OK\\|^ROOT' pilot14.py: 24:ROOT = Path(os.environ.get(\"FCABR_REPO\") or \"/home/user/fc-abr\"); 58: puffer6.SEALED_OK = True. ls -d /home/user/fc-abr: 'No such file or directory'. pipeline/puffer6.py:36 OPEN = (\"dev6\", \"train6\"); :37 SEALED_OK = False # set only by gate6.py, after its checks; :50 and :128 'if split not in OPEN and not SEALED_OK'. grep 'SEALED_OK = True': r11_fixeval.py:44, gate_r13.py:115, gate_rp2.py:92, r14/gate_r14.py:214, r11_progress.py:79, gate_s11.py:122, r11_noise.py:38."
+  }
+ ]
+}
