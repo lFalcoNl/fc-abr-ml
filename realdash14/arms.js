@@ -56,6 +56,7 @@
         const sr = SwitchRequest(context).create();
         if (rc.getMediaType() !== "video") return sr;
         const k = st.done.length;
+        if (k >= cfg.n_segments) return sr;                      // end of stream: nothing left to decide
                 if (!cached || cached.k !== k) {
           let last = null;
           if (k > 0) {
