@@ -229,9 +229,10 @@ def run(g: ModuleType) -> int:
 
         # -------------------------------------------------------------- 7. the final analysis on synthetic rows
         import claim14
+        max_excluded_saved = claim14.MAX_EXCLUDED
         shutil.rmtree(g.SHARD_DIR)
-        comps = claim14.COMPARATORS
-        syn = claim14._synthetic(60, comps)
+        comps = claim14.comparators()
+        syn = claim14.synthetic(60, comps)
         wins = [SimpleNamespace(name=r["name"]) for r in syn]
 
         def write_shards(skip_machine: int | None = None, failed: tuple[int, ...] = ()) -> None:
@@ -240,7 +241,9 @@ def run(g: ModuleType) -> int:
             g.SHARD_DIR.mkdir(parents=True)
             per: dict[int, list[dict[str, Any]]] = {0: [], 1: [], 2: []}
             for r in syn:
-                row = ({"i": r["i"], "name": r["name"], "failed": True, "failure": {"class": "init_fetch"}} if r["i"] in failed
+                row = ({"i": r["i"], "name": r["name"], "failed": True, "failure": {"class": "init_fetch"},
+                        "tries": [{"attempt": 0, "slot": "bba", "class": "init_fetch"}, {"attempt": 1, "slot": "ml_s2", "class": "timeout"},
+                                  {"attempt": 2, "slot": "bba", "class": "init_fetch"}]} if r["i"] in failed
                        else {"i": r["i"], "name": r["name"], "real": r["m"], "sim": r["m"]})
                 per[g.owner(r["i"])].append(row)
             for k, rows in per.items():
@@ -272,7 +275,9 @@ def run(g: ModuleType) -> int:
             check(f"{sh} matches the gate's result line", FINAL_SH in text, True)
         check("final.json, rows_final.jsonl and one commit", ((g.OUT / "final.json").exists(), (g.OUT / "rows_final.jsonl").exists(), len(commits)), (True, True, 1))
         fj = json.loads((g.OUT / "final.json").read_text())
-        check("final.json carries the real, second-seed and simulator analyses", sorted(fj), ["real", "real_second_seed", "sim_not_registered"])
+        check("final.json carries the real, second-seed and simulator analyses and the failures section", sorted(fj),
+              ["failures", "real", "real_second_seed", "sim_not_registered"])
+        check("no failed window: failures section is empty", (fj["failures"]["count"], fj["failures"]["indices"], fj["failures"]["slot_counts"]), (0, [], {}))
 
         # failed windows (D11): refused while unset, scored and disclosed when registered
         (g.OUT / "final.json").unlink()
@@ -280,6 +285,7 @@ def run(g: ModuleType) -> int:
         g.LOOKS_FILE.write_text(looks_before)
         commits.clear()
         write_shards(failed=(7,))
+        claim14.MAX_EXCLUDED = None                                # D11 unset
         buf = io.StringIO()
         with redirect_stdout(buf):
             msg = raises(g.cmd_final)
@@ -290,11 +296,105 @@ def run(g: ModuleType) -> int:
             with redirect_stdout(buf):
                 g.cmd_final()
         finally:
-            claim14.MAX_EXCLUDED = None
+            claim14.MAX_EXCLUDED = max_excluded_saved
         res = json.loads(g.LOOKS_FILE.read_text().splitlines()[-1])
         fj = json.loads((g.OUT / "final.json").read_text())
         check("with MAX_EXCLUDED=2 the window is excluded and disclosed", (res["n_excluded"], fj["real"]["excluded"], fj["real"]["n_windows"]), (1, [7], 59))
         check("the worst-case-ML sensitivity is recorded next to it", "real_sensitivity_worst_case_ml" in fj, True)
+        check("failures section: count, indices, per-slot counts of every attempt's failing slot",
+              (fj["failures"]["count"], fj["failures"]["indices"], fj["failures"]["slot_counts"], fj["failures"]["class_counts"]),
+              (1, [7], {"bba": 2, "ml_s2": 1}, {"init_fetch": 2, "timeout": 1}))
+        rows_syn = [{"i": 1, "name": "a", "failed": True}, {"i": 2, "name": "b", "tries": [{"slot": "ml_s0", "class": "timeout"}]},
+                    {"i": 3, "name": "c"}]
+        fs = g.failures_section(rows_syn)
+        check("failures section: a failed row without tries counts as 'unknown'; recovered attempts are listed apart",
+              (fs["slot_counts"], fs["recovered_slot_counts"], fs["windows_with_recovered_attempts"]), ({"unknown": 1}, {"ml_s0": 1}, 1))
+
+        # -------------------------------------------------------------- 8. machine 0 on the coordinator (F-operations-2)
+        write_shards()
+        (g.OUT / "final.json").unlink()
+        (g.OUT / "rows_final.jsonl").unlink()
+        g.LOOKS_FILE.write_text(looks_before)
+        commits.clear()
+        real_procs = g.local_shard_procs
+        g.local_shard_procs = lambda: [(4242, ["python3", "gate_r14.py", "shard", "--machine", "0"])]
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            msg = raises(lambda: g.cmd_final(require_local_shard=True))
+        check("final --require-local-shard refuses while this host's own shard runs (exit 5), writes nothing",
+              (msg, "own shard is still running" in buf.getvalue(), (g.OUT / "final.json").exists(), g.LOOKS_FILE.read_text(), commits),
+              (str(g.EXIT_LOCAL_SHARD), True, False, looks_before, []))
+        check("... and logs it to the coordinator's ops log", "own shard is still running" in (g.OPS_ROOT / "coordinator" / "interruptions.log").read_text(), True)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            msg = raises(lambda: g.cmd_final(require_local_shard=False))
+        check("without the flag final does not look at local processes", (msg, (g.OUT / "final.json").exists()), ("NO ERROR", True))
+        (g.OUT / "final.json").unlink()
+        (g.OUT / "rows_final.jsonl").unlink()
+        g.LOOKS_FILE.write_text(looks_before)
+        g.local_shard_procs = lambda: []
+        with redirect_stdout(io.StringIO()):
+            msg = raises(lambda: g.cmd_final(require_local_shard=True))
+        check("shard done: final --require-local-shard scores", (msg, (g.OUT / "final.json").exists()), ("NO ERROR", True))
+        write_shards(skip_machine=0)
+        (g.OUT / "final.json").unlink()
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            g.cmd_final(require_local_shard=True)
+        check("machine 0's shard missing: 'not yet played', not scored", ("windows not yet played" in buf.getvalue(), (g.OUT / "final.json").exists()), (True, False))
+        g.local_shard_procs = real_procs
+        # the /proc scan itself: a fake proc tree, then a real child process
+        fake = Path(td) / "proc"
+        for pid, argv in ((4001, ["python3", "/x/pipeline/gate_r14.py", "shard", "--machine", "0"]),
+                          (4002, ["python3", "/x/pipeline/gate_r14.py", "final"]),
+                          (4003, ["bash", "-c", "echo gate_r14.py shard"]),
+                          (4004, ["sh", "/x/pipeline/keeper_r14.sh", "7"])):
+            (fake / str(pid)).mkdir(parents=True)
+            (fake / str(pid) / "cmdline").write_bytes(b"\0".join(a.encode() for a in argv) + b"\0")
+        check("local_shard_procs: only the 'gate_r14.py ... shard' process counts", [x[0] for x in g.local_shard_procs(fake)], [4001])
+        child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", "pipeline/gate_r14.py", "shard", "--machine", "0"])
+        try:
+            time.sleep(0.5)
+            check("local_shard_procs finds a real running shard process", child.pid in [x[0] for x in g.local_shard_procs()], True)
+        finally:
+            child.terminate()
+            child.wait()
+        check("... and not after it exited", child.pid in [x[0] for x in g.local_shard_procs()], False)
+
+        # -------------------------------------------------------------- 9. self-binding: the pull must not change the running code
+        bound_dir = Path(td) / "bound"
+        bound_dir.mkdir()
+        files = tuple(bound_dir / n for n in ("gate_r14.py", "from_findings14.py", "claim14.py"))
+        for f in files:
+            f.write_text("# version 1\n")
+        saved_bound = (g.BOUND_PATHS, g.BOUND_AT_IMPORT)
+        g.BOUND_PATHS = files
+        g.BOUND_AT_IMPORT = g._bound_hashes()
+        check("unchanged code: check_bound passes", raises(lambda: g.check_bound("m5")), "NO ERROR")
+        orig_pull = g._pull
+        g._pull = lambda: files[2].write_text("# version 2: the amended claim\n")      # the pull delivers new code
+        g._rp_prepare = lambda: (h, wins, {})
+        sys.modules["play"] = SimpleNamespace(play=lambda *a, **k: (_ for _ in ()).throw(AssertionError("played after a changed pull")))
+        g.MACHINES = 3
+        for stale_rows in (g.OUT / "rows.jsonl", Path(str(g.OUT / "rows.jsonl") + ".logs.jsonl.gz")):
+            stale_rows.unlink(missing_ok=True)                 # section 6's restored toy rows
+        write_shards()
+        msg = raises(lambda: g.cmd_shard(1, 8))
+        log5 = (g.OPS_ROOT / "m1" / "interruptions.log").read_text()
+        check("cmd_shard: a pull that changes claim14.py -> 'gate changed after pull; restart required', exit 4, nothing played",
+              (msg, "gate changed after pull; restart required" in log5, "claim14.py" in log5), (str(g.EXIT_CHANGED), True, True))
+        files[2].write_text("# version 1\n")
+        buf = io.StringIO()
+        g._pull = lambda: files[0].write_text("# version 3: the gate itself\n")
+        with redirect_stdout(buf):
+            msg = raises(lambda: g.cmd_final())
+        check("cmd_final: a pull that changes the gate -> exit 4 and the ops log",
+              (msg, "gate changed after pull; restart required" in (g.OPS_ROOT / "coordinator" / "interruptions.log").read_text()),
+              (str(g.EXIT_CHANGED), True))
+        g._pull = orig_pull
+        sys.modules.pop("play", None)
+        g.BOUND_PATHS, g.BOUND_AT_IMPORT = saved_bound
+        check("the real files are bound at import (gate, from_findings14, claim14)", sorted(g.BOUND_AT_IMPORT), ["claim14.py", "from_findings14.py", "gate_r14.py"])
 
     for k, v in saved.items():
         setattr(g, k, v)
@@ -305,7 +405,7 @@ def run(g: ModuleType) -> int:
         m = re.search(r"^COMPARATORS\s*=\s*\(([^)]*)\)", ctrl.read_text(), re.M)
         names = sorted(x.strip(" \"'\n") for x in m.group(1).split(",") if x.strip(" \n")) if m else None
         import claim14 as c14
-        check("realplayer14/control.py COMPARATORS == claim14.COMPARATORS", names, sorted(c14.COMPARATORS))
+        check("realplayer14/control.py COMPARATORS == claim14.comparators()", names, sorted(c14.comparators()))
     else:
         print("skip harness comparator comparison (no realplayer14/control.py in this checkout)")
     print("gate_r14 self-test OK" if not fails else f"gate_r14 self-test FAILED: {fails}")

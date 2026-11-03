@@ -411,7 +411,7 @@ def sim_score(wins: list[Any], out: Path) -> tuple[dict[str, Any], dict[str, Any
     ml = ml_specs()
     specs = {**ml, **pool_specs()}
     rows = _sim_play(wins, specs, out / "rows.jsonl")
-    comps = {c: c for c in claim14.COMPARATORS}
+    comps = {c: c for c in claim14.comparators()}
     return (claim14.sim_target(rows, sorted(ml), comps, claim14.SEED_DECIDE),
             claim14.sim_target(rows, sorted(ml), comps, claim14.SEED_REPORT))
 
@@ -492,8 +492,8 @@ def _rp_prepare() -> tuple[str, list[Any], dict[str, Any]]:
     os.environ["RP14_ML"] = CAND_NAME
     import claim14
     from control import COMPARATORS
-    if tuple(sorted(COMPARATORS)) != tuple(sorted(claim14.COMPARATORS)):
-        raise SystemExit(f"the harness plays {sorted(COMPARATORS)} but the claim tests {sorted(claim14.COMPARATORS)}")
+    if tuple(sorted(COMPARATORS)) != tuple(sorted(claim14.comparators())):
+        raise SystemExit(f"the harness plays {sorted(COMPARATORS)} but the claim tests {sorted(claim14.comparators())}")
     wins = _week_windows(RP_KIND, RP_WINDOWS)
     slots = {"ml": lambda i: f"ml_s{i % N_SEEDS}", **{c: c for c in COMPARATORS}}
     OUT.mkdir(parents=True, exist_ok=True)

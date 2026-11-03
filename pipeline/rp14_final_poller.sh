@@ -5,9 +5,10 @@
 #
 # Differences from rp13_final_poller.sh (each closes an R13 finding):
 #   - it writes ONLY pipeline/p14_runs/rp14_ops/coordinator.log (R13's poller wrote m0/final_poller.log and a line into
-#     m0/interruptions.log, a file that belongs to worker 0 since Amendment RP13-1);
+#     m0/interruptions.log, a file that belongs to worker 0), and it commits and pushes that one file itself under the
+#     gate's git lock r14_git.lock (the coordinator plays machine 0 on this clone: no hand commits, F-operations-6);
 #   - it logs the exit status of the pull and of the gate (R13 discarded both: a failed pull was invisible);
-#   - it starts no kill: the coordinator plays nothing, so it has no R14 process to stop (and it never signals one);
+#   - it starts no kill and never signals a process (machine 0's keeper is restarted by rp14_m0_restore.sh, not here);
 #   - one compact line per cycle, only when the outcome changed, plus a heartbeat line every HEARTBEAT_EVERY cycles.
 #
 #     setsid nohup sh pipeline/rp14_final_poller.sh > /dev/null 2>&1 < /dev/null &      # from the repository root
