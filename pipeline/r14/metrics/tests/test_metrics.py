@@ -56,3 +56,13 @@ def test_score():
     m = score_session.score(make(), v)
     assert m["vmaf_mean"] == pytest.approx((50 + 50 + 70) / 3)
     assert m["yin_qoe_vmaf"] is not None and m["stall_count"] == 1
+
+
+def test_all_ten_and_worst():
+    v = {"per_segment": {"0": [50.0] * 60, "2": [70.0] * 60}}
+    m = score_session.score(make(), v)
+    for k in ("vmaf_mean", "p1203_o46", "rebuffer_ratio", "stall_count", "stall_duration_s", "startup_time_s",
+              "delivered_bitrate_kbps", "switch_count", "yin_qoe_bitrate", "yin_qoe_vmaf"):
+        assert k in m
+    assert m["worst_stall_s"] == 2.0 and m["worst_segment_vmaf"] == 50.0 and m["worst_switch_step_rungs"] == 2
+    assert m["worst_segment_bitrate_kbps"] == pytest.approx(200.0)

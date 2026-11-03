@@ -72,4 +72,8 @@ def metrics(log: list[Event], bitrates_kbps: list[float] | None = None) -> dict[
     return {"startup_time_s": startup_time_s(log), "stall_count": float(len(st)), "stall_duration_s": stall_s,
             # rebuffer ratio = stall time / (stall time + played media time)
             "rebuffer_ratio": stall_s / (stall_s + media_s) if stall_s + media_s > 0 else 0.0,
-            "delivered_bitrate_kbps": delivered_bitrate_kbps(log), **switches(log, bitrates_kbps)}
+            "delivered_bitrate_kbps": delivered_bitrate_kbps(log), **switches(log, bitrates_kbps),
+            # worst-case fields (not CTA-2066 metrics; plain extremes of the same events)
+            "worst_stall_s": max((d for _, d in st), default=0.0),
+            "worst_segment_bitrate_kbps": min((e["bytes"] * 8 / e["media_duration_s"] / 1e3 for e in played_segments(log)), default=0.0),
+            "worst_switch_step_rungs": float(max((abs(e["to_rung"] - e["from_rung"]) for e in log if e["type"] == "quality_change"), default=0))}

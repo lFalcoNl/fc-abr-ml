@@ -11,6 +11,8 @@
 | Linear QoE | Yin et al., SIGCOMM 2015, Sec. 3, Eq. 1-5 | mean of q(R) - 1*abs(dq) - 3000*rebuf - 3000*startup, q = kbps | log | `yin_qoe.py` | `test_yin` | done |
 | Linear QoE, VMAF variant | Yin form; weights lambda=1, mu=100 (Puffer convention; **not** from Yin) | same, q = VMAF | log + VMAF table | `yin_qoe.py` | `test_yin` | done (needs table) |
 
+All 10 rows above are PRIMARY (owner, DECISIONS 21:55Z). `score_session.py` also emits worst-case fields: `worst_stall_s`, `worst_segment_vmaf`, `vmaf_p5`, `worst_segment_bitrate_kbps`, `worst_switch_step_rungs` (my reading of "worst-case"; adjust if the owner meant otherwise). Media and VMAF now come from the coordinator's `pipeline/r14/media/build_media.sh`; `compute_vmaf.py` is superseded.
+
 ## Findings the pre-registration must face
 
 1. **Blocked: libvmaf.** The sandbox ffmpeg 6.1.1 has no libvmaf; apt has no libvmaf package; building Netflix/vmaf from
