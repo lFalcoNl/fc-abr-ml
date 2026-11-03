@@ -101,7 +101,13 @@ def handle(conn: socket.socket) -> None:
             body = json.loads(line)
             n0 = len(probs)
             t0 = time.time()
-            reply = answer(ms, body)
+            try:
+                reply = answer(ms, body)
+            except Exception:
+                import traceback
+                print(f"DECIDER ERROR sid={first.get('sid')} k={body.get('k')} policy_k={getattr(ms.policy, 'k', None)} seg_index={ms.ps.segment_index}", file=sys.stderr, flush=True)
+                traceback.print_exc()
+                raise
             if body["path"] == "/progress":
                 reply["prob"] = probs[-1] if len(probs) > n0 else None
             if LOG is not None:
