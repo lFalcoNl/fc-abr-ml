@@ -69,3 +69,7 @@
 ## 2026-11-03 21:40Z: ML must win and never make the mistakes comparators avoid (owner)
 - W3 adds: failure-mode mining of every window a comparator beats the ML (by network regime); fixes in the model; a safety floor (fallback to a robust rule-based action when the ML's uncertainty is high or the input is out of distribution); acceptance rules that require no regime where any comparator is significantly better on stalls or QoE, and tail metrics (p90/p99 stall time, worst startup) no worse than the best comparator, besides significant superiority on the main metrics.
 - W4 will pre-register the per-regime non-inferiority and tail checks as secondary (reported) or primary where powered.
+
+## 2026-11-03 21:45Z: real video content for R14
+- W2 found the browser media used so far (RP9-RP13) is a synthetic 320x180 clip whose upper rungs (3-7) are identical encodes, so VMAF/P.1203 on it would be meaningless. For the real-world R14: a Blender Foundation open film (CC-BY; Tears of Steel preferred) encoded on Apple's HLS Authoring Specification ladder (~8 rungs, 234p-1080p, ~0.15-7.8 Mb/s), 2-s DASH segments; encode script, manifest, per-segment sizes and VMAF tables committed. The ML is re-tuned on this ladder (W3). This limitation of RP9-RP13 is disclosed in the paper.
+- libvmaf / itu-p1203 installs were blocked by the auto-mode classifier in W2's session; W2 tries an official prebuilt ffmpeg with libvmaf and the repo's dev_runner_setup.sh, and reports any blocked command for the owner to approve.
