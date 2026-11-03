@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-11-03T13:24Z",
+  "updated_utc": "2026-11-03T13:50Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "2-execute (PLAN.md)",
@@ -27,6 +27,6 @@
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25",
     "self check-in send_later ~60 min ahead (re-armed at every wake)"
   ],
-  "next_action": "hourly: rp13_status.sh (shards appear ~3.5 h after keeper start), worker messages, dev_queue/queue.log; on D done: commit results + LEDGER dev_result; pending K=51..59 start when slots free",
+  "next_action": "hourly: rp13_status.sh, archive finished workers, dev queue (D3 running, D4 queued; commit results + LEDGER dev_result). WHEN RP13's final result is on main (poller): report it to the owner, archive all RP13 workers, then create ONE new session on model claude-fable-5-1 (create_session, source_url https://github.com/lFalcoNl/fc-abr-ml, revision main, title 'R14 Fable re-audit, fix and test', tags ['r14-fable']) whose prompt is the full text of pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md (owner's choice 2026-11-03 13:48Z: start Fable after RP13 finishes); then monitor it and keep the D3/D4 queue running.",
   "last_checkin": "2026-11-03T05:03Z"
 }

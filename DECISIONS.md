@@ -24,3 +24,6 @@
 
 ## 2026-11-03 06:27Z: coordinator container kept alive
 - The coordinator's container was reclaimed three times in 1.5 h (05:0x, 06:03, 06:25Z), each time while the session sat idle between turns. Every reclaim killed the detached final poller and the dev queue. From now on the coordinator keeps one run_in_background wait running at all times (up to 55 min; it wakes the session when a dev-queue stage changes). The wait is re-armed at every wake. The workers already do the same.
+
+## 2026-11-03 13:48Z: Fable re-audit of R14 (owner)
+- The owner asked for an independent Fable audit-fix-test pass on R14. The prompt is `pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md` (cf7b02e). On the start time the owner chose "after RP13 finishes", so that its token use cannot hit the 5-hour limit while the last 13 RP13 workers run. RP13 is not changed: it is the registered look of r11c and is 4900/6000 done.
