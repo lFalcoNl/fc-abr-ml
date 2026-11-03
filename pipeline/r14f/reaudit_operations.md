@@ -109,7 +109,7 @@ write only under `.../scratchpad/r14f/operations/`.
 
 ### F-operations-1: the gate's protocol check and self-test reject the owner's M = 50 layout
 - **Status: still_true. Severity: medium.**
-- Evidence: `gate_r14.py:83-84` `MACHINES = 12`, `PUSH_EVERY = 50 * MACHINES`; `:90` `SEGMENT = 50`; `:124-127` require
+- Evidence: `gate_r14.py:83-84` `MACHINES = 12`, `PUSH_EVERY = 50 * MACHINES`; `:93` `SEGMENT = 50`; `:124-127` require
   `120 % M == 0` and `PUSH_EVERY == 50*M`. Run: `protocol_problems(50, 3000, 6000)` -> `['MACHINES 50 does not divide 120 ...',
   'PUSH_EVERY 3000 != 50 x MACHINES (2500) ...']`; with 2500 -> `does not divide 120` + `RP_WINDOWS 6000 is not a multiple
   of PUSH_EVERY 2500`. The owner rule itself is fine: `owner14` over 6000 at M = 50 gives every machine 120 windows, 60 in
@@ -202,7 +202,7 @@ write only under `.../scratchpad/r14f/operations/`.
   is empty` (AUDIT_R14 7.9 reported 16/16 in the other checkout). `operations_count_interruptions.py:2` uses the same
   absolute path. The keeper, restore, poller and setup self-tests refuse every directory outside one implementer's scratch
   layout (`keeper_r14.sh:252-253`, `rp14_m0_restore.sh:107-108`, `rp14_machine_setup.sh:83-84`). Runtime paths assume an
-  unscripted freeze move: `gate_r14.py:89` `HARNESS = REPO / "realplayer14"`, `keeper_r14.sh:36` `$R/pipeline/rp14_kill.py`,
+  unscripted freeze move: `gate_r14.py:92` `HARNESS = REPO / "realplayer14"`, `keeper_r14.sh:36` `$R/pipeline/rp14_kill.py`,
   `:183` `../pipeline/$GATE_PY`, `rp14_machine_setup.sh:70` `../realplayer14/tests`; `ls realplayer14 pipeline/gate_r14.py
   pipeline/rp14_kill.py` -> No such file for each. `rp14_machine_setup.sh:34` still excludes `final_poller.log`, though the
   checklist no longer lists it (`grep final_poller.log launch_checklist_r14.md` -> none; harmless).
