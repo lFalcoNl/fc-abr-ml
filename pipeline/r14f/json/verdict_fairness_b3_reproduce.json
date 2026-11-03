@@ -1,0 +1,20 @@
+{
+ "verdicts": [
+  {
+   "id": "F-fairness-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. The dash.js fetch rule only runs while the buffer left is at most 12 s (DASH_STABLE_BUFFER_S). In the simulator the buffer when a download starts is never above cap minus segment length, 15.0 - 4.004 = 10.996 s. During startup it stays below 6 s, because playback starts once the buffer reaches startup_buffer_s = 6. So the exemption can never apply in play. The test that passes 14 s of buffer covers a state the player never reaches. The D1 abandon counts match exactly. The QoE cost is 12.767-11.208 = 1.56 for RobustMPC and 12.496-11.552 = 0.94 for BBA, so 'about 1.0-1.6' is slightly generous at the low end (0.94). Low severity is right: this is how the arm is described, not a broken result.",
+   "evidence": "pipeline/r14/from_findings14.py:60 DASH_STABLE_BUFFER_S = 12.0; :93 'if left <= stable_buffer_s: # (i)'; abr_v2/src/abr/config.py:52-54 segment_duration_s 4.004, buffer_cap_s 15.0, startup_buffer_s 6.0; abr_v2/src/abr/eval/simulator.py:154-159 waits until buffer_s + seg_s <= cap (REAL_TIME_PLAYBACK defaults to true, config.py:333), and :174 passes ps.buffer_s to the fetch rule; :192 sets playing once buffer >= 6.0. pipeline/r14/test_from_findings14.py:223 calls the rule with 14.0 s of buffer ('skipped while buffer > 12 s'). D1 score.txt abandons column: dj_robustmpc 1.5173, a1_robustmpc 0.2820, dj_bba 2.9273, a1_bba 1.0987. qoe_lin column: a1_robustmpc 12.7671, dj_robustmpc 11.2080, a1_bba 12.4956, dj_bba 11.5519."
+  },
+  {
+   "id": "F-fairness-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. All three modules hard-code MAIN = /home/user/fc-abr, which does not exist here. Unpatched, test_comparator14.py fails at collection with ModuleNotFoundError: No module named 'abr'. After patching scratch copies to /home/user/fc-abr-ml (planner_ablation.py also needed a copy), it gives 7 passed. Two discrepancies. First, test_from_findings14.py has 4 test_repo_* tests, not 3, and all 4 pass after the patch. Second, the patched run still fails 1 of 15 tests, test_abandoned_look_is_closed. That test expects ['s11','rp13'] to be open looks and gets ['s11'], because RP13 is now closed. The test is stale, which is a separate point that also matters before these tests are cited as launch evidence. Unpatched, test_from_findings14.py fails 5 of 15.",
+   "evidence": "ls /home/user/fc-abr -> No such file or directory. grep: comparator14.py:35, from_findings14.py:45 (the finding says :46) and planner_ablation.py:49 all read MAIN = Path(\"/home/user/fc-abr\"). pytest pipeline/r14/test_comparator14.py -> 'E ModuleNotFoundError: No module named 'abr'', 1 error during collection. Scratch copies with MAIN patched (comparator14, exp_comparator_hardening, planner_ablation, from_findings14, tests): test_comparator14.py -> '7 passed in 1.77s'; test_from_findings14.py -> '1 failed, 14 passed' (FAILED test_abandoned_look_is_closed: assert ['s11'] == ['s11', 'rp13']); unpatched repo test_from_findings14.py -> '5 failed, 10 passed' (including test_repo_binned). Scratch dir: /tmp/claude-0/-home-user-fc-abr-ml/0d883087-7c3b-5f36-9705-ccae8129d4bb/scratchpad/r14f/verify_fairness_reproduce/cp"
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "fairness-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The D1 numbers are right, and BOLA is identical under both wrappers. The finding overstates one thing: the decision-time BBA is the stronger opponent only on QoE and P.1203. On stalls the send-time BBA is slightly stronger (rebuffer 0.305 vs 0.318 s, stalled 0.0513 vs 0.0567). So the choice is conservative for the ML on QoE and P.1203 but not on the stall tests, and the disclosure should say that. Disclosing the choice in the registration is the right fix.",
+   "evidence": "pipeline/r14/results_from_findings/full/score.txt:9 a1_bba 12.4956 0.3178 0.2700 0.0567 ... 4.2075; :26 sb_bba 8.4712 0.3049 0.2673 0.0513 ... 4.1973; :12 and :27 a1_bola and sb_bola identical (12.9344 0.0480 ...)"
+  },
+  {
+   "id": "fairness-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Every claim checks out. The pensieve_rl.py trainer never mentions abandonment. The checkpoint is a physics v4 model trained on positions 0..8999. R13_DESIGN still says 'the one Puffer itself deployed'. The D1 stall numbers match. Puffer did deploy Pensieve, but this checkpoint is the study's own A2C re-implementation, so the wording overclaims.",
+   "evidence": "grep -c abandon abr_v2/src/abr/training/pensieve_rl.py -> 0; pipeline/p4_models/pensieve_puffer.json: physics 'v4', train_positions '0..8999'; pipeline/R13_DESIGN.md:21 '...the one Puffer itself deployed'; score.txt:13 a1_pensieve_puffer stall_count 0.2100 stalled 0.0593; :10 a1_mpc 0.1253 / 0.0653"
+  },
+  {
+   "id": "fairness-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The cap is applied unconditionally at classics.py:151-154. The code comment claims dash.js does the same. As I recall it (not checked here), dash.js BolaRule caps only an upswitch, and never below the last quality. The buffer target here is 6 s, not dash.js's default. R13_DESIGN:16 still says 'as dash.js runs it'. dj_bola differs from a1_bola only in the abandonment rule.",
+   "evidence": "abr_v2/src/abr/policy/classics.py:151 '# dash.js safeguard, applied unconditionally as the deployed rule does'; :154 'return min(best_r, self._throughput_cap(state))'; pipeline/p8_runs/comparators8.json:46,49 'bola|bt6|lowest', buffer_target_s 6.0; pipeline/R13_DESIGN.md:16 'BOLA stays as dash.js runs it'"
+  },
+  {
+   "id": "fairness-9",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The cited test does not exist anywhere, and git history shows it was never committed. The setup check asserts only cwnd > 0. realplayer13/tcpinfo.py has the same false docstring.",
+   "evidence": "pipeline/r14/realplayer14/tcpinfo.py:4 '(checked in tests/test_tcpinfo.py against bytes_acked ...)'; find / -name 'test_tcpinfo*' -> nothing; git log --all -- '*test_tcpinfo*' -> nothing; pipeline/r14/rp14_machine_setup.sh:69 'assert t and t['cwnd'] > 0'"
+  },
+  {
+   "id": "fairness-10",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "fugu_own exists but was run only in the 20-window pilot, not in D1. The pilot numbers match. R13_DESIGN:79 still says 'can only flatter'. The evidence does not cover the second half of the title (the TCP_INFO effect sign settled on 30-60 windows). fix_tcpinfo_planner.md:32 agrees that sign was asserted, not measured, but I did not check the 30-60 window count. Because Fugu is so far behind, this cannot change any test.",
+   "evidence": "pipeline/r14/comparator14.py:263 'fugu_own': fugu_spec('ssim', startup='own'); pipeline/r14/results_comparator_hardening/pilot.out:65 '20 windows, 46 arms'; :71 pool_fugu 4.4881; :78 fugu_own 4.2865; grep -c fugu_own results_from_findings/full/score.txt -> 0; pipeline/R13_DESIGN.md:79 '...it can only flatter Fugu's predictor in the simulator'"
+  }
+ ]
+}

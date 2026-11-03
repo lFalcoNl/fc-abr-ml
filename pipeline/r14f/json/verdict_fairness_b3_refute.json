@@ -1,0 +1,20 @@
+{
+ "verdicts": [
+  {
+   "id": "F-fairness-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I could not refute it. The dash.js rule is skipped only while the buffer left is above 12 s. Before every download the player idles until the next segment fits, and with REAL_TIME_PLAYBACK on by default the buffer at download start is at most buffer_cap 15.0 minus segment 4.004, which is 10.996 s. During startup the buffer stays below 6 s. The penalized wrapper passes buffer_s through unchanged. So the exemption cannot fire under the default config, and the 14 s test case cannot happen in play. The D1 abandon rates and the QoE cost match the claim. I did not instrument a run, so this rests on reading the code plus arithmetic.",
+   "evidence": "from_findings14.py:60 DASH_STABLE_BUFFER_S = 12.0; :92-93 left = buffer_s - ...; if left <= stable_buffer_s. simulator.py:154-158 waits when buffer_s + seg_s > buffer_cap_s, then buffer_s -= wait_s. config.py:52-54 segment 4.004, cap 15.0, startup 6.0. config.py:333 REAL_TIME_PLAYBACK = env ABR_LEGACY_NO_WAIT != '1' (unset here). physics5.py:43 calls rule(..., buffer_s, ...) unchanged. test_from_findings14.py:223 full = rule(..., 14.0, ...). score.txt rows a1_bba abandons 1.0987 qoe 12.4956; dj_bba 2.9273 qoe 11.5519; a1_robustmpc 0.2820 qoe 12.7671; dj_robustmpc 1.5173 qoe 11.2080 (QoE drop 0.94 and 1.56)."
+  },
+  {
+   "id": "F-fairness-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "This holds for comparator14 and from_findings14. comparator14 puts /home/user/fc-abr on sys.path when it is imported, and its test fails to collect. from_findings14 has a FINDINGS_REPO override, but only the worker init uses it, and its test still reads /home/user/fc-abr. The finding is overstated for planner_ablation: it honours PLANNER_REPO and falls back to this checkout when the rp9 inputs exist, and they do exist here. Two small errors: the from_findings14 line is :45, not :46. I did not check the 'patched copies: 7 passed, 3 PASS' claim.",
+   "evidence": "ls /home/user/fc-abr -> No such file or directory. grep: comparator14.py:35 MAIN = Path('/home/user/fc-abr'), :36 puts it on sys.path; from_findings14.py:45 MAIN = ...; :637 FINDINGS_REPO used only in _init; planner_ablation.py:49 MAIN, :56-63 PLANNER_REPO env, then the worktree if p9_runs/draw_rp9.json and windows6_rp9.npz exist (both exist here). pytest test_comparator14.py -> ModuleNotFoundError: No module named 'abr' (1 error in collection). FINDINGS_REPO=/home/user/fc-abr-ml pytest test_from_findings14.py -> FAILED test_abandoned_look_is_closed: FileNotFoundError '/home/user/fc-abr/pipeline/TEST_LOOKS.jsonl'."
+  }
+ ]
+}
