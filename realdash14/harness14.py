@@ -5,7 +5,7 @@
 
 Network, media staging, segment server and link construction are ``realplayer13/harness.py``'s (unchanged, imported):
 mm-delay + mm-link per session, 20 s unshaped warm-up, drop-tail queue of half a second at the median capacity. What
-changes is the player (dash.js 5.2.1 with an MPD) and the arms (``arms.js``). Output per session: the event log of
+changes is the player (dash.js 4.7.4 with an MPD) and the arms (``arms.js``). Output per session: the event log of
 ``pipeline/r14/metrics/EVENT_LOG_FORMAT.md`` (``events``) plus the harness extras (requests, abandons, decisions, ML
 per-second checks, server log, link).
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,49 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "realplayer13"))
 import harness as H  # noqa: E402  (realplayer13/harness.py)
+
+MEDIA14 = os.environ.get("RD14_MEDIA")        # dir with r0..r7/{init.mp4,seg1..N.m4s} + media_spec.json (R14 media); unset: the old media
+
+
+def stage() -> None:
+    """RAM staging. Old media: realplayer13's. R14 media: the segment files and media_spec.json under /dev/shm/rp/media14."""
+    if not MEDIA14:
+        H.stage()
+        return
+    src, dst = Path(MEDIA14), H.RAM / "media14"
+    H.RAM.mkdir(parents=True, exist_ok=True)
+    if not dst.exists():
+        for p in sorted(src.glob("r[0-9]/*")):
+            if p.name == "init.mp4" or re.match(r"seg\d+\.m4s$", p.name):
+                (dst / p.parent.name).mkdir(parents=True, exist_ok=True)
+                shutil.copy(p, dst / p.parent.name / p.name)
+        shutil.copy(src / "media_spec.json", dst / "media_spec.json")
+    if not H.chrome().exists():
+        import glob
+        shutil.copytree(sorted(glob.glob("/opt/pw-browsers/chromium-*"))[-1], H.RAM / "chromium")
+    subprocess.run(["chmod", "-R", "a+rX", str(H.RAM)], check=True)
+    os.environ["RD14_MEDIA_SPEC"] = str(dst / "media_spec.json")
+
+
+def media_dir() -> Path:
+    return H.RAM / ("media14" if MEDIA14 else "media")
+
+
+class SegmentServer(H.SegmentServer):
+    """realplayer13's server wrapper, started on server14.py for the R14 media."""
+
+    def __init__(self) -> None:
+        script = HERE / "server14.py" if MEDIA14 else ROOT / "realplayer13" / "server.py"
+        self.proc = subprocess.Popen([sys.executable, str(script), "--media", str(media_dir()), "--port", str(H.SERVER_PORT)],
+                                     stdout=subprocess.DEVNULL)
+        for _ in range(3000):
+            try:
+                self.log("_")
+                return
+            except OSError:
+                time.sleep(0.1)
+        raise RuntimeError("segment server did not start")
+
 
 ARMS = ("dashjs_throughput", "dashjs_bola", "svc:robustmpc", "svc:fugu")      # + "svc:ml_s<k>" (ml)
 N_SEGMENTS = 49
@@ -43,7 +87,9 @@ class Decider14(H.Decider):
             raise RuntimeError(f"decider {n} did not start")
 
 
-def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: list[float], n_segments: int = N_SEGMENTS) -> dict[str, Any]:
+def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: list[float], n_segments: int | None = None) -> dict[str, Any]:
+    if n_segments is None:
+        n_segments = json.loads((media_dir() / "media_spec.json").read_text())["n_segments"] if MEDIA14 else N_SEGMENTS
     work = Path(tempfile.mkdtemp(prefix=f"rd_{sid}_"))
     os.chmod(work, 0o777)
     try:
@@ -56,7 +102,7 @@ def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: 
                "--downlink-queue=droptail", f"--downlink-queue-args=bytes={queue}", "--",
                sys.executable, "-I", "-S", str(HERE / "session.py"), "--sid", sid, "--arm", arm,
                "--n", str(n_segments), "--start-at", f"{start_at:.3f}", "--decider", decider.socket,
-               "--manifest", str(H.RAM / "media" / "manifest.json"), "--chrome", str(H.chrome()), "--out", str(out)]
+               "--manifest", str(media_dir() / ("media_spec.json" if MEDIA14 else "manifest.json")), "--chrome", str(H.chrome()), "--out", str(out)]
         proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=H.SESSION_TIMEOUT_S)
         if not out.exists():
             raise RuntimeError(f"session {sid} produced no result (exit {proc.returncode}): {proc.stderr[-2000:]}")
@@ -91,8 +137,8 @@ SANITY_TRACES = H.SANITY_TRACES
 
 
 def sanity(out: Path, only: list[tuple[str, ...]] | None, arms: tuple[str, ...]) -> None:
-    H.stage()
-    server, decider = H.SegmentServer(), Decider14(0)
+    stage()
+    server, decider = SegmentServer(), Decider14(0)
     try:
         with out.open("w") as fh:
             for tname, bw in SANITY_TRACES.items():
@@ -100,7 +146,7 @@ def sanity(out: Path, only: list[tuple[str, ...]] | None, arms: tuple[str, ...])
                 for arm in arms:
                     if only and (tname, arm) not in only:
                         continue
-                    res = run_session(decider, f"{tname}-{arm.replace(':', '_')}", arm, bw, rtt, 49)
+                    res = run_session(decider, f"{tname}-{arm.replace(':', '_')}", arm, bw, rtt)
                     fh.write(json.dumps({"trace": tname, **res}) + "\n")
                     fh.flush()
                     print(f"{tname} {arm}: {summary(res)}", flush=True)

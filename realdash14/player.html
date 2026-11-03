@@ -15,6 +15,7 @@ const t = () => performance.now();
 const events = [];                                   // the event log of pipeline/r14/metrics/EVENT_LOG_FORMAT.md
 const extra = {requests: [], abandons: [], decisions: [], ml_checks: []};
 const ev = (type, o) => events.push(Object.assign({t: t(), type}, o || {}));
+const bufNow = () => { const b = window.player ? window.player.getBufferLength('video') : 0; return Number.isFinite(b) ? b : 0; };
 const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then(r => r.json());
 
 async function main() {
@@ -39,21 +40,21 @@ async function main() {
   if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(ffc);
   else v.addEventListener("loadeddata", ffc, {once: true});
   player.on(E.QUALITY_CHANGE_RENDERED, e => {
-    if (e.mediaType !== "video" || !e.oldRepresentation || !e.newRepresentation) return;
-    ev("quality_change", {from_rung: e.oldRepresentation.absoluteIndex, to_rung: e.newRepresentation.absoluteIndex});
+    if (e.mediaType !== "video" || e.oldQuality === undefined || e.oldQuality === null) return;
+    ev("quality_change", {from_rung: e.oldQuality, to_rung: e.newQuality});
   });
   player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
     const r = e.request;
     if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
-    const o = {index: r.index, rung: r.representation.absoluteIndex, bytes: r.bytesLoaded, media_duration_s: r.duration,
-               t_request_ms: (r.startDate ? r.startDate.getTime() - performance.timeOrigin : null)};
+    const o = {index: r.index, rung: r.quality, bytes: r.bytesLoaded, media_duration_s: r.duration,
+               buffer_s: bufNow(), t_request_ms: (r.requestStartDate ? r.requestStartDate.getTime() - performance.timeOrigin : null)};
     ev("segment_loaded", o);
-    extra.requests.push({index: r.index, rung: o.rung, bytes: o.bytes, start: +r.startDate, first_byte: +r.firstByteDate,
-                         end: +r.endDate, t_end: t(), buffer_s: player.getBufferLength("video")});
+    extra.requests.push({index: r.index, rung: o.rung, bytes: o.bytes, start: +r.requestStartDate, first_byte: +r.firstByteDate,
+                         end: +r.requestEndDate, t_end: t(), buffer_s: player.getBufferLength("video")});
     if (++done >= N) setTimeout(finish, 250);
   });
   player.on(E.FRAGMENT_LOADING_ABANDONED, e => extra.abandons.push({t: t(), index: e.request && e.request.index,
-      rung: e.request && e.request.representation && e.request.representation.absoluteIndex, buffer_s: player.getBufferLength("video")}));
+      rung: e.request && e.request.quality, buffer_s: player.getBufferLength("video")}));
   player.on(E.ERROR, e => { extra.errors = (extra.errors || []).concat([String(JSON.stringify(e.error || e))]); });
   const wait = START_AT - Date.now();                              // trace second 0: the manifest request
   if (wait < 0) throw new Error(`late start: ${(-wait / 1000).toFixed(2)} s after the trace began`);

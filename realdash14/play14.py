@@ -60,7 +60,7 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
 
 
 def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14,
-         n_segments: int = 49, slice_: tuple[int, int] | None = None) -> None:
+         n_segments: int | None = None, slice_: tuple[int, int] | None = None) -> None:
     import harness14 as h
     done: set[int] = set()
     if out.exists():
@@ -68,8 +68,8 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
     todo = [j for j in range(len(wins)) if idx[j] not in done and (slice_ is None or j % slice_[1] == slice_[0])]
     if not todo:
         return
-    h.H.stage()
-    server = h.H.SegmentServer()
+    h.stage()
+    server = h.SegmentServer()
     ctx = mp.get_context("spawn")
     jobs, results = ctx.Queue(), ctx.Queue()
     for j in todo:

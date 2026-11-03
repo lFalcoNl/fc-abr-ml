@@ -1,30 +1,20 @@
 // Arms of the dash.js harness. Every arm plays through the same unmodified dash.js with the same player settings; only the
 // bitrate logic differs:
-//   dashjs_throughput : dash.js ThroughputRule (settings only: BOLA off); dash.js defaults otherwise, incl. AbandonRequestsRule
-//   dashjs_bola       : dash.js BolaRule (settings only: ThroughputRule off); dash.js defaults otherwise, incl. AbandonRequestsRule
+//   dashjs_throughput : dash.js ThroughputRule (ABRStrategy abrThroughput); dash.js defaults otherwise, incl. AbandonRequestsRule
+//   dashjs_bola       : dash.js BolaRule (ABRStrategy abrBola); dash.js defaults otherwise, incl. AbandonRequestsRule
 //   svc:<policy>      : a custom quality-switch rule (official custom-rule API) that passes dash.js's measurements to a
 //                       decision service and returns the rung it names (RobustMPC / Fugu: Puffer's released code, no abandonment;
 //                       the ML: its own custom abandon rule, asked at every whole second of a download)
 // The custom rules only move data in and out; every built-in quality and abandon rule is switched off for them.
 (function () {
   const FCABR = window.FCABR = {};
-  // identical for every arm (harness level; see third_party/.. comparator_defaults14.json "harness": 15 s buffer as Puffer/the ML)
-  const BUFFER_S = 15;
-  const PLAYER = {
-    streaming: {
-      buffer: {bufferTimeDefault: BUFFER_S, bufferTimeAtTopQuality: BUFFER_S, bufferTimeAtTopQualityLongForm: BUFFER_S},
-      abr: {initialBitrate: {video: 200}},        // chunk 0 at the lowest rung for every arm (owner Q11)
-    },
-  };
+  // dash.js 4.7.4 with its own default buffer settings (stableBufferTime 12 s, bufferTimeAtTopQuality 30 s) for ALL arms: nothing
+  // is set per arm except the ABR strategy (native arms) or the switch off of the built-in rules (custom-rule arms).
   FCABR.settings = function (arm) {
-    const s = JSON.parse(JSON.stringify(PLAYER));
-    if (arm === "dashjs_throughput") s.streaming.abr.rules = {bolaRule: {active: false}};
-    else if (arm === "dashjs_bola") s.streaming.abr.rules = {throughputRule: {active: false}};
-    else if (arm.startsWith("svc:")) {
-      s.streaming.abr.rules = {throughputRule: {active: false}, bolaRule: {active: false}, insufficientBufferRule: {active: false},
-                               switchHistoryRule: {active: false}, droppedFramesRule: {active: false}, abandonRequestsRule: {active: false}};
-    } else throw new Error("unknown arm " + arm);
-    return s;
+    if (arm === "dashjs_throughput") return {streaming: {abr: {ABRStrategy: "abrThroughput"}}};
+    if (arm === "dashjs_bola") return {streaming: {abr: {ABRStrategy: "abrBola"}}};
+    if (arm.startsWith("svc:")) return {streaming: {abr: {useDefaultABRRules: false}}};
+    throw new Error("unknown arm " + arm);
   };
 
   const bufLen = () => { const b = FCABR.player.getBufferLength("video"); return Number.isFinite(b) ? b : 0; };
@@ -44,7 +34,7 @@
     player.on(E.FRAGMENT_LOADING_STARTED, e => {
       const r = e.request;
       if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
-      if (!(r.index in st.firstStart)) st.firstStart[r.index] = +r.startDate || Date.now();
+      if (!(r.index in st.firstStart)) st.firstStart[r.index] = +r.requestStartDate || Date.now();
       st.attempts[r.index] = (st.attempts[r.index] || 0) + 1;
       st.bufAtReq[r.index] = bufLen();
     });
@@ -56,8 +46,8 @@
     player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
       const r = e.request;
       if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
-      st.done.push({index: r.index, rung: r.representation.absoluteIndex, bytes: r.bytesLoaded, start: +r.startDate,
-                    first_byte: +r.firstByteDate, end: +r.endDate, attempts: st.attempts[r.index] || 1});
+      st.done.push({index: r.index, rung: r.quality, bytes: r.bytesLoaded, start: +r.requestStartDate,
+                    first_byte: +r.firstByteDate, end: +r.requestEndDate, attempts: st.attempts[r.index] || 1});
     });
     let cached = null;                              // one decision per segment (dash.js may ask more than once)
     function QualityRule() {
@@ -67,8 +57,7 @@
         sr.rule = this.getClassName();
         if (rc.getMediaType() !== "video") return sr;
         const k = st.done.length;
-        const reps = rc.getAbrController().getPossibleVoRepresentations(rc.getMediaInfo(), true);
-        if (!cached || cached.k !== k) {
+                if (!cached || cached.k !== k) {
           let last = null;
           if (k > 0) {
             const d = st.done[k - 1];
@@ -81,8 +70,8 @@
           st.check[k] = !!ans.check;
           ctl.extra.decisions.push({k, rung: ans.rung, check: ans.check, buffer_s: bufLen(), ms: cached.ms});
         }
-        sr.representation = reps[cached.rung];
-        sr.priority = SwitchRequest.PRIORITY ? SwitchRequest.PRIORITY.STRONG : 1;
+        sr.quality = cached.rung;
+        sr.priority = 1;
         sr.reason = {message: `[${policy}] rung ${cached.rung}`};
         return sr;
       }
@@ -97,20 +86,19 @@
         const sr = SwitchRequest(context).create();
         sr.rule = this.getClassName();
         const req = rc.getCurrentRequest();
-        if (!req || isNaN(req.index) || !st.check[req.index] || !req.startDate) return sr;
+        if (!req || isNaN(req.index) || !st.check[req.index] || !req.requestStartDate) return sr;
         if ((st.attempts[req.index] || 1) > 1) return sr;                     // the refetch is never abandoned
-        const k = Math.floor((Date.now() - req.startDate.getTime()) / 1000);
+        const k = Math.floor((Date.now() - req.requestStartDate.getTime()) / 1000);
         if (k < 1 || k <= (st.lastK[req.index] || 0)) return sr;
         st.lastK[req.index] = k;
-        const ttfb = req.firstByteDate ? (req.firstByteDate - req.startDate) / 1000 : null;
+        const ttfb = req.firstByteDate ? (req.firstByteDate - req.requestStartDate) / 1000 : null;
         const ans = postSync("/progress", {sid: ctl.sid, sec: k, got_kbit: req.bytesLoaded * 8 / 1000, ttfb_s: ttfb,
                                            buffer_s: st.bufAtReq[req.index]});
         ctl.extra.ml_checks.push({index: req.index, k, got_kbit: req.bytesLoaded * 8 / 1000, ttfb_s: ttfb, abandon: ans.abandon, rung: ans.rung,
                                   prob: ans.prob === undefined ? null : ans.prob, t: performance.now()});
         if (ans.abandon) {
-          const reps = rc.getAbrController().getPossibleVoRepresentations(rc.getMediaInfo(), true);
-          sr.representation = reps[ans.rung || 0];
-          sr.priority = SwitchRequest.PRIORITY ? SwitchRequest.PRIORITY.STRONG : 1;
+                    sr.quality = ans.rung || 0;
+          sr.priority = 1;
           sr.reason = {message: "ml abandon"};
         }
         return sr;
