@@ -47,7 +47,7 @@ def test_p1203_input():
     i = p1203_inputs.p1203_input(make())
     assert i["IGen"]["displaySize"] == "1920x1080" and i["I11"]["segments"] == []
     assert [s["bitrate"] for s in i["I13"]["segments"]] == [200, 200, 800]
-    assert i["I13"]["segments"][0]["codec"] == "vp9" and i["I13"]["segments"][2]["start"] == 8.0
+    assert i["I13"]["segments"][0]["codec"] == "h264" and i["I13"]["segments"][0]["resolution"] == "416x174" and i["I13"]["segments"][2]["start"] == 8.0
     assert i["I23"]["stalling"] == [[0.0, 1.0], [4.0, 2.0]]       # startup at 0; stall after 4 s of media
 
 

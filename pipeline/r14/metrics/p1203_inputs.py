@@ -4,8 +4,8 @@ Per played segment: codec, fps, resolution, bitrate = delivered bytes*8/media du
 Stalls come from the CTA-2066 stall list; startup is an initial-loading stall at media time 0.
 Display: 1920x1080 PC. AUDIO CHOICE: the served media have no audio track, so I11 (audio) is empty and the score is
 a video-only P.1203 (O.46 as the reference code computes it with no audio segments); stated in METRICS.md.
-RENDITIONS: by default the ACTUAL coded format of the served media (manifest: vp9, 320x180); pass `renditions`
-to score a different (e.g. 1080p-ladder) assumption explicitly.
+RENDITIONS: by default the ACTUAL coded format of the R14 media (H.264, 24 fps, per-rung resolution from
+pipeline/r14/media/vmaf_table.json; the old vp9 320x180 media is not used and P.1203 mode 0 does not accept vp9).
 """
 from __future__ import annotations
 
@@ -13,14 +13,17 @@ from typing import Any
 
 import cta2066
 
-DEFAULT_REND = {"codec": "vp9", "fps": 29.97, "resolution": "320x180"}
+R14_RES = {0: "416x174", 1: "640x266", 2: "768x320", 3: "768x320", 4: "960x400", 5: "1280x534", 6: "1280x534",
+           7: "1920x800"}
+DEFAULT_REND = {"codec": "h264", "fps": 24.0, "resolution": "1920x800"}
 
 
 def p1203_input(log: list[dict[str, Any]], renditions: dict[int, dict[str, Any]] | None = None) -> dict[str, Any]:
     segs: list[dict[str, Any]] = []
     t = 0.0
     for e in cta2066.played_segments(log):
-        r = {**DEFAULT_REND, **(renditions or {}).get(int(e["rung"]), {})}
+        r = {**DEFAULT_REND, "resolution": R14_RES.get(int(e["rung"]), DEFAULT_REND["resolution"]),
+             **(renditions or {}).get(int(e["rung"]), {})}
         d = float(e["media_duration_s"])
         segs.append({"bitrate": round(e["bytes"] * 8 / d / 1e3, 3), "codec": r["codec"], "duration": round(d, 6),
                      "fps": r["fps"], "resolution": r["resolution"], "start": round(t, 6)})
