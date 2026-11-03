@@ -24,7 +24,10 @@ GRID = list(itertools.product((1.5, 1.75, 2.0, 2.25, 2.5, 3.0), (math.inf, 0.0, 
 
 
 def load(tag: str) -> dict[str, np.ndarray]:
-    return dict(np.load(OUT / f"checks_{tag}.npz"))
+    ds = dict(np.load(OUT / f"checks_{tag}.npz"))
+    if tag == "r11c_pilot":              # the r11c controller's rule threshold is already seed threshold x 1.5
+        ds["thr"] = ds["thr"] / 1.5
+    return ds
 
 
 def held(ds: dict[str, np.ndarray], ts: float, g: float, smk: float, m: float) -> np.ndarray:

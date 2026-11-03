@@ -1,0 +1,15 @@
+{
+ "base": "pipeline/p10_specs/cand_r10b.json",
+ "abandon": "learned11",
+ "abandon11": {
+  "thr_scale": 2.0,
+  "steady_min_k": 3.0,
+  "persist": 1,
+  "min_k": 1.0,
+  "guard_s": "inf",
+  "margin_s": 1.0,
+  "fill": 0.5
+ },
+ "status": "REJECTED on development data (R14 T1; LEDGER hypothesis 039efc2 on main). Not a candidate for any look.",
+ "why": "R14 T1: r11c's learned11 rule (abandon9c nets unchanged) with browser-calibrated knobs picked by 5-fold window-grouped CV on the observe-only real run r10b_obs (modal pick of the folds and the all-data pick). Held-out CV: false abandonments 258 -> 158 (-38.8%), but stalled-download misses 2 -> 3 and on the closed-loop r11c pilot misses 2 -> 19 (pessimistic, censored scoring): the pre-registered rule fails. See pipeline/r14/t1/T1_REPORT.md."
+}
