@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T14:40Z",
+  "updated_utc": "2026-11-03T14:48Z",
   "controller": "session_01DiwyE24NoSTbHSzsEbVvJB (Fable 5.1, R14 re-audit) on branch claude/r14-fable; coordinator session_01N7LgNujEPt2h6HbLCt3xfW keeps RP13 final analysis and the D3/D4 queue",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "R14F phase A: independent re-audit (workflow wf_7fb1b782-d05: 7 finders + 2 verifiers per batch)",
-  "current_milestone": "A: AUDIT_R14F.md. Then B: docs/tooling/PREREG draft/candidate attempts. Then C: tests, sim dev runs (rp9; trainsel after the train6 cache build), browser pilot if capacity.",
+  "current_milestone": "A: all 7 finders done (98 findings); verifiers running (2 lenses per batch of 5); then AUDIT_R14F.md. RP13 FAIL 58/60 on main (merged). train6 cache built (trainsel available). R14F-dev-1 planner ablation running (nice 19, 3 workers).",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -31,6 +31,6 @@
     "self check-in trig_013W8KFBTP1FvgLUW6GQ2RCw 15:27Z (re-armed hourly)",
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25"
   ],
-  "next_action": "when the re-audit workflow returns: synthesize pipeline/AUDIT_R14F.md; then phase B (docs, tooling M=50, PREREG draft, candidate attempts with LEDGER hypothesis first), phase C tests. Push origin only: add_repo for ghostCODERWEB/fc-abr was denied by the classifier (owner to decide).",
+  "next_action": "finish verification, write pipeline/AUDIT_R14F.md, then phase B (docs, tooling for M=50, PREREG draft, candidate attempts with LEDGER hypothesis first) and phase C tests; report to the owner ~3-hourly.",
   "last_checkin": "2026-11-03T05:03Z"
 }
