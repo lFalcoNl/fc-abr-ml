@@ -90,8 +90,6 @@ def kill_all(proc: Path = Path("/proc"), marks: tuple[str, ...] = MARKS, keepers
 def self_test() -> int:
     import subprocess
     import tempfile
-    scratch = Path("/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill")
-    scratch.mkdir(parents=True, exist_ok=True)
     fails = 0
 
     def check(name: str, got: object, want: object) -> None:
@@ -100,7 +98,7 @@ def self_test() -> int:
         fails += not ok
         print(("ok   " if ok else f"FAIL ") + name + ("" if ok else f": got {got!r} expected {want!r}"))
 
-    with tempfile.TemporaryDirectory(dir=scratch) as td:
+    with tempfile.TemporaryDirectory() as td:
         fake = Path(td)
 
         def mk(pid: int, args: str, ppid: int = 1) -> None:

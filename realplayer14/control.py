@@ -39,7 +39,23 @@ from abr.config import Config  # noqa: E402
 from abr.eval.simulator import PlayerState, build_state, sizes_ahead  # noqa: E402
 from abr.policy.lcb import ConformalLCB  # noqa: E402
 
-COMPARATORS = ("fugu", "bba", "mpc", "robustmpc", "bola", "pensieve_puffer")       # R13's pool (specs13.POOL); must equal claim14.COMPARATORS (gate_r14 refuses otherwise). TODO(D2): TTP-MPC and the conservative settings join here and in pipeline/gate_r14.py pool_specs
+COMPARATORS_R13 = ("fugu", "bba", "mpc", "robustmpc", "bola", "pensieve_puffer")      # R13's pool (specs13.POOL)
+CONSERVATIVE_LABELS = ("robustmpc_h8", "mpc_h8", "bola_bt12")                       # from_findings14.CONSERVATIVE's keys
+FALLBACK_COMPARATORS = COMPARATORS_R13 + ("ttp_mpc",) + CONSERVATIVE_LABELS
+
+
+def _comparators() -> tuple[str, ...]:
+    """The roster the browser plays: ``claim14.comparators()`` (R13's six, TTP-MPC and the three stall-conservative specs;
+    the claim and this harness cannot differ). While claim14 has no ``comparators()`` (or cannot be imported) the same
+    ten names are used here; gate_r14 refuses a roster that differs from claim14's."""
+    try:
+        import claim14
+        return tuple(claim14.comparators())
+    except (ImportError, AttributeError):
+        return FALLBACK_COMPARATORS
+
+
+COMPARATORS = _comparators()
 CANDIDATE = os.environ.get("RP14_ML", "r11c")      # the ML candidate (pipeline/cand13.py); a gate pins it
 SERVER = "http://127.0.0.1:8800"                   # the segment server, on the host loopback (not the emulated link)
 
@@ -52,7 +68,20 @@ def policy_names() -> list[str]:
 def _specs() -> dict[str, dict[str, Any]]:
     import cand13
     import specs13
-    return {**cand13.specs(CANDIDATE), **specs13.pool()}
+    out = {**cand13.specs(CANDIDATE), **specs13.pool()}
+    extra = [c for c in COMPARATORS if c not in out]
+    if extra:
+        import from_findings14 as from_f
+        import specs8
+
+        for c in extra:
+            if c == "ttp_mpc":
+                out[c] = specs8.comparators()["ttp_mpc"]
+            elif c in from_f.CONSERVATIVE:
+                out[c] = from_f.CONSERVATIVE[c]
+            else:
+                raise ValueError(f"comparator {c!r} has no spec: add it to control._specs")
+    return out
 
 
 ABANDON_KEYS = ("abandon", "abandon_net", "abandon_threshold")      # the keys that make a spec run the ML's own rule

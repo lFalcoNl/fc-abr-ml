@@ -61,7 +61,13 @@ status() {
   case $M in ''|*[!0-9]*) echo "WARNING: MACHINES is not a plain integer in $GATE ('$M')"; return 1 ;; esac
   case $N in ''|*[!0-9]*) N=6000 ;; esac
   per=$((N / M))
-  seg=50
+  PE=$(gate_const PUSH_EVERY)
+  case $PE in
+    *'*MACHINES') seg=${PE%\*MACHINES} ;;                      # 50*MACHINES: windows per machine per segment
+    ''|*[!0-9]*) seg=0 ;;
+    *) seg=$((PE / M)) ;;                                      # PUSH_EVERY = 3000 with M = 50: 60
+  esac
+  case $seg in ''|*[!0-9]*|0) seg=60 ;; esac
   total=0; present=0; missing=""; counts=""; oldest=""; now=$(date +%s)
   k=0
   while [ "$k" -lt "$M" ]; do
@@ -87,9 +93,18 @@ status() {
     k=$((k + 1))
   done
   echo "age of committed heartbeats (pushed with each shard, so up to one segment old is normal):${hb:- none yet}"
+  # machine 0 is played by this clone: its LOCAL heartbeat is rewritten every keeper tick (2 min); older than 10 min = dead keeper
+  lh=$(head -n 1 pipeline/p14_runs/rp14_ops/m0/heartbeat 2> /dev/null | cut -d' ' -f1)
+  if [ -n "$lh" ] && lt=$(date -u -d "$lh" +%s 2> /dev/null); then
+    la=$(( (now - lt) / 60 ))
+    if [ "$la" -gt 10 ]; then ls="STALE: the keeper of machine 0 is dead"; else ls=ok; fi
+    echo "local heartbeat of machine 0 (this clone): ${la}min old ($ls)"
+  else
+    echo "local heartbeat of machine 0 (this clone): none"
+  fi
   echo "coordinator.log lines on $REF: $(git show "$REF:pipeline/p14_runs/rp14_ops/coordinator.log" 2> /dev/null | wc -l | tr -d ' ')"
   echo "final RP14 result on $REF: $(git show "$REF:pipeline/TEST_LOOKS.jsonl" 2> /dev/null | grep -c '"kind": "rp14", "final": true')"
-  echo "poller processes: $(script_procs rp14_final_poller.sh)   keeper/shard processes here (must be 0): $(( $(script_procs keeper_r14.sh) + $(script_procs gate_r14.py shard) ))"
+  echo "poller processes: $(script_procs rp14_final_poller.sh)   keeper processes here (machine 0 plays on this clone, expect 1 until it finishes): $(script_procs keeper_r14.sh)   shard processes: $(script_procs gate_r14.py shard)"
   echo "disk: $(df -h / | tail -1 | awk '{print $4" free, "$5" used"}')"
   [ -f pipeline/p14_runs/rp14_ops/coordinator.log ] && echo "coordinator.log tail: $(tail -n 2 pipeline/p14_runs/rp14_ops/coordinator.log | tr '\n' ' ' | cut -c1-200)"
   return 0
@@ -97,10 +112,8 @@ status() {
 
 # ------------------------------------------------------------------------------------------------- self-test
 self_test() {
-  fake=${STATUS_SELFTEST_DIR:-/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill/status_selftest}
-  case $fake in /tmp/claude-0/*/scratchpad/r14/*) ;; *) echo "self-test directory must be under the scratch directory"; return 1 ;; esac
-  rm -rf "$fake"
-  mkdir -p "$fake"
+  fake=${STATUS_SELFTEST_DIR:-$(mktemp -d)}
+  mkdir -p "$fake"; rm -rf "$fake/origin.git" "$fake/work"
   git init -q --bare "$fake/origin.git" 2> /dev/null
   git clone -q "$fake/origin.git" "$fake/work" 2> /dev/null
   cd "$fake/work" || return 1
@@ -120,6 +133,7 @@ self_test() {
   t_fail=0
   check() { if printf '%s\n' "$out" | grep -q -F -e "$2"; then echo "ok   $1"; else echo "FAIL $1: '$2' not in output"; t_fail=$((t_fail + 1)); fi; }
   check "windows and shards counted" "windows pushed: 4 / 600   shards: 2 / 3   windows per machine: 200 (segments of 50: 4)"
+  check "local heartbeat of machine 0 shown with its age" "local heartbeat of machine 0 (this clone): 90min old (STALE"
   check "rows per shard" "rows per shard: m0=3 m2=1"
   check "missing worker listed" "workers without a shard yet: 1"
   check "heartbeat age (90 min, +-1)" "m0=9"
@@ -131,6 +145,12 @@ self_test() {
   git commit -q -am final && git push -q origin main 2> /dev/null
   out=$(FCABR_REPO=$fake/work STATUS_REF=origin/main sh "$SELF" 2>&1)
   check "final result counted" "final RP14 result on origin/main: 1"
+  # M = 50 and PUSH_EVERY = 3000 (the owner's layout): 120 windows per machine, segments of 60
+  printf 'MACHINES = 50\nPUSH_EVERY = 3000\nRP_WINDOWS = 6000\n' > pipeline/gate_r14.py; git commit -q -am m50 && git push -q origin main 2> /dev/null
+  printf '%s rows=3\n' "$(date -u -d '3 minutes ago' +%FT%TZ)" > pipeline/p14_runs/rp14_ops/m0/heartbeat
+  out=$(FCABR_REPO=$fake/work STATUS_REF=origin/main sh "$SELF" 2>&1)
+  check "M = 50: shards out of 50, 120 per machine, segments of 60" "shards: 2 / 50   windows per machine: 120 (segments of 60: 2)"
+  check "fresh local heartbeat is ok" "local heartbeat of machine 0 (this clone): 3min old (ok)"
   # a non-integer MACHINES is reported, not guessed
   printf 'MACHINES = None\n' > pipeline/gate_r14.py; git commit -q -am bad && git push -q origin main 2> /dev/null
   out=$(FCABR_REPO=$fake/work STATUS_REF=origin/main sh "$SELF" 2>&1)
