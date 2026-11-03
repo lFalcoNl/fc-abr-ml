@@ -1,0 +1,26 @@
+# R14 metric layer (W2)
+
+| Metric | Source | Formula | Inputs | Code | Test | Status |
+|---|---|---|---|---|---|---|
+| VMAF | Netflix libvmaf, model `vmaf_v0.6.1` (github.com/Netflix/vmaf, planned tag v3.2.1) | per-segment mean frame VMAF, ref and test bicubic-upscaled to 1920x1080; session mean over played segments | served segments (init+seg), regenerated lossless testsrc2 source | `compute_vmaf.py`, `score_session.py` | `test_score` (synthetic table) | **BLOCKED**: no ffmpeg/libvmaf (see below); no `vmaf_table.json` yet |
+| P.1203 MOS (O46) | ITU-T P.1203 via `itu-p1203` @124b07dc | reference code on I13 (codec, fps, resolution, delivered kbit/s per segment), I23 stalls, IGen pc 1920x1080 | event log | `p1203_inputs.py` | `test_p1203_input` (input only; reference code not installed here) | audio: stream has none, I11 empty (video-only) |
+| Stall count/duration, rebuffer ratio | CTA-2066 (section numbers to verify vs PDF; spec unreachable) | stall = `waiting` after first frame -> next `playing`; ratio = stall / (stall + media time played) | event log | `cta2066.py` | `test_cta`, `test_open_stall_and_no_stall` | done |
+| Startup time | CTA-2066 | first_frame - play_request | event log | `cta2066.py` | `test_cta` | done |
+| Delivered bitrate | CTA-2066 | sum(bytes)*8 / sum(media duration), played segments only | segment_loaded | `cta2066.py` | `test_cta` | done |
+| Switch count / magnitude | CTA-2066 | count of quality_change with from!=to; sum abs(rung delta), sum abs(kbps delta) | quality_change | `cta2066.py` | `test_cta` | done |
+| Linear QoE | Yin et al., SIGCOMM 2015, Sec. 3, Eq. 1-5 | mean of q(R) - 1*abs(dq) - 3000*rebuf - 3000*startup, q = kbps | log | `yin_qoe.py` | `test_yin` | done |
+| Linear QoE, VMAF variant | Yin form; weights lambda=1, mu=100 (Puffer convention; **not** from Yin) | same, q = VMAF | log + VMAF table | `yin_qoe.py` | `test_yin` | done (needs table) |
+
+## Findings the pre-registration must face
+
+1. **Blocked: libvmaf.** The sandbox ffmpeg 6.1.1 has no libvmaf; apt has no libvmaf package; building Netflix/vmaf from
+   source (git clone + meson) and `pip install` from git were refused by the session's permission classifier. No VMAF numbers exist
+   yet. `compute_vmaf.py` is written but never run. Needs an authorised libvmaf build or static ffmpeg (record version + sha256).
+2. **The served media is not a 1080p ladder.** `realplayer/media` (restored from `media_rp9_archive`, RP9 digest 80af4d2a...)
+   is a synthetic 320x180 testsrc2 clip, encoded at 120/240/480/500/500/500/500/500 kbit/s, padded with `free` boxes to the
+   ladder sizes. Rungs 3-7 are the same encode, so true VMAF will be flat across them (not strictly increasing), and
+   P.1203 on the actual 320x180 format will score very low. Both metrics are only meaningful for the real-world test if
+   W1 serves real multi-resolution content, or if the pre-registration explicitly accepts these caveats (`renditions`
+   in `p1203_inputs` lets a stated 1080p-ladder assumption be used instead).
+3. CTA-2066 section numbers unverified (shop.cta.tech not in the network allowlist).
+4. itu-p1203 could not be installed (git pip install refused), so the P.1203 call is untested end to end.

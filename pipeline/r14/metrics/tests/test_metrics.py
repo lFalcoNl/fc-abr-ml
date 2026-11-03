@@ -1,0 +1,58 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import cta2066
+import p1203_inputs
+import score_session
+import yin_qoe
+
+
+def seg(i, rung, nbytes, t):
+    return {"t": t, "type": "segment_loaded", "index": i, "rung": rung, "bytes": nbytes, "media_duration_s": 4.0, "t_request_ms": t - 100}
+
+
+def make():
+    # play at 0, first frame 1000ms; stall 5000->7000 ms; switch 0->2; end at media 12 s (3 segs played, 4th fetched only)
+    return [{"t": 0, "type": "play_request"}, {"t": 1000, "type": "first_frame"}, {"t": 1000, "type": "playing"},
+            seg(0, 0, 100000, 900), seg(1, 0, 100000, 2000), {"t": 5000, "type": "waiting"}, {"t": 7000, "type": "playing"},
+            {"t": 7100, "type": "quality_change", "from_rung": 0, "to_rung": 2}, seg(2, 2, 400000, 7000), seg(3, 2, 400000, 8000),
+            {"t": 20000, "type": "session_end", "media_time_s": 12.0}]
+
+
+def test_cta():
+    m = cta2066.metrics(make(), [200, 400, 800])
+    assert m["startup_time_s"] == 1.0
+    assert m["stall_count"] == 1 and m["stall_duration_s"] == 2.0
+    assert m["rebuffer_ratio"] == pytest.approx(2 / 14)
+    assert m["delivered_bitrate_kbps"] == pytest.approx((100000 * 2 + 400000) * 8 / 12 / 1e3)   # seg 3 not played
+    assert m["switch_count"] == 1 and m["switch_magnitude_rungs"] == 2 and m["switch_magnitude_kbps"] == 600
+
+
+def test_open_stall_and_no_stall():
+    log = make()[:-1] + [{"t": 9000, "type": "waiting"}, {"t": 20000, "type": "session_end", "media_time_s": 12.0}]
+    assert cta2066.stalls(log)[-1] == (9.0, 11.0)
+    assert cta2066.metrics([e for e in make() if e["type"] not in ("waiting",)])["stall_count"] == 0
+
+
+def test_yin():
+    assert yin_qoe.linear_qoe([1000, 3000], 0, 0, 1, 3000, 3000) == (4000 - 2000) / 2
+    assert yin_qoe.yin_bitrate_qoe([1000], 1.0, 0.5) == 1000 - 3000 * 1.5
+    assert yin_qoe.yin_vmaf_qoe([80, 90], 1.0, 0.0) == (170 - 10 - 100) / 2
+
+
+def test_p1203_input():
+    i = p1203_inputs.p1203_input(make())
+    assert i["IGen"]["displaySize"] == "1920x1080" and i["I11"]["segments"] == []
+    assert [s["bitrate"] for s in i["I13"]["segments"]] == [200, 200, 800]
+    assert i["I13"]["segments"][0]["codec"] == "vp9" and i["I13"]["segments"][2]["start"] == 8.0
+    assert i["I23"]["stalling"] == [[0.0, 1.0], [4.0, 2.0]]       # startup at 0; stall after 4 s of media
+
+
+def test_score():
+    v = {"per_segment": {"0": [50.0] * 60, "2": [70.0] * 60}}
+    m = score_session.score(make(), v)
+    assert m["vmaf_mean"] == pytest.approx((50 + 50 + 70) / 3)
+    assert m["yin_qoe_vmaf"] is not None and m["stall_count"] == 1
