@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "rp13risk-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced exactly. The RP9 rows' 'sim' column is physics v4 (ML stalled 0.0037), while R13 v5 gives 0.0083 and the browser 0.0090. R14 code labels v5 (play.py:10,34), and PREREG_R14 gives the physics label only inside the D12 [[...]] placeholder. Caveat: the v4 column is r10b and the v5 column is r11c, so the v4-vs-v5 difference mixes physics with the model change. That supports labelling each column but does not isolate physics.",
+   "evidence": "I rewrote the hard-coded paths in pipeline/r14/rp13risk_gap_v5.py and ran it in scratch. Output: 'stalled real 0.0090 | v4 0.0037 | v5 unit 0.0083 | v5 mean 0.0074'. diff against the committed rp13risk_gap_v5.out: identical. grep physics: realplayer14/play.py:10 'the simulator column is R13's physics v5', :34 '(physics v5, fill 0.5...'; PREREG_R14.md:124 'the physics label of each simulator column' inside the [[D12: ...]] block (lines 122-125). AUDIT_R14.md:137/841 rp13risk-6 confirmed, low."
+  },
+  {
+   "id": "F-rp13risk-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "All cited numbers match. p1203_14 is 1080p plus study-ladder resolutions plus audio 5.0, which is D7's recommendation. In D1 the ML loses p1203_14 to BBA, BOLA, Pensieve and cons_robustmpc_h8 with p of about 1.000 already in the simulator. Closed form: P(pass) is about 6e-6 for BBA under D7, and 0.428 for the registered input with mu 0.0036. RP13's final result (4900 windows) failed P.1203 vs BBA at diff +0.0032, p 0.209, which supports treating the BBA P.1203 test as the main risk.",
+   "evidence": "from_findings14.py:362 \"p1203_14\": p1203_o46(p1203_input14(session, display=\"1920x1080\", res_by_rung=res, audio_o21=5.0)). PREREG_R14.md:26 D7 recommends '1080p display, study ladder resolutions, explicit constant audio'. score.txt:34 'vs a1_bba lost 2 of 12: p1203_14 -0.076 p1.000, p1203_1080 -0.066 p1.000'; :37 bola -0.021 p1.000; :38 pensieve -0.023 p0.999; :49 cons_robustmpc_h8 p1203_14 -0.037 p1.000. score.txt ml_s* p1203 4.2440-4.2477 (mean 4.2461), a1_bba 4.2075. Closed form with tau 0.017926, se_shift 0.02, SE 0.0052: P(-0.111) = 6.2e-06, P(0.0036) = 0.428. final.json real bba p1203 diff 0.00316 p 0.2088 pass False."
+  },
+  {
+   "id": "F-rp13risk-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Closed form reproduced from the rp13risk_risk.json inputs. Small rounding differences: 9000 gives 0.662 (finder 0.661), 12000 gives 0.675 (finder 0.674), and the margin needed for P >= 0.9 is 0.0436 (finder 0.045). The seed counts and seed-weighted margins match exactly. The all-60 product of 0.30 is a scaling and was not verified. The realised RP13 margin (+0.0032, far below the projected 0.0183) supports the claim that the failure comes from the size of the browser margin, not from power.",
+   "evidence": "rp13risk_risk.json bba/p1203: mu 0.018313, tau 0.017926, se_shift 0.02, se_b6000 0.005198, p 0.639. My closed form (z 1.645): n 4900 0.626 (SE 0.00575), 6000 0.639, 9000 0.662, 12000 0.675, infinite 0.752; NI 0.02 -> 0.862, 0.05 -> 0.986; brentq margin for P = 0.9 -> 0.04361. Counter(i%5 for i<6000 if i%60 not in {7,8,51..59}) -> 4900 {0:1100,1:1000,2:900,3:900,4:1000}. sealed_test13/look.json units s0..s4 equal-weight vs seed-weighted: bba p1203 0.0533/0.0532, ssim_db -0.1455/-0.1454, robustmpc stall_count 0.0126/0.0126. rp13risk_risk.out:70 'product over groups = 0.314'. The 0.30 figure at 4900 is not verified."
+  },
+  {
+   "id": "F-rp13risk-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed: the R14 harness, gate and claim compute and score only the registered key 'p1203' (metrics4). The P.1203 variants appear only in development scripts. One citation is imprecise: r13.py:115 is the SHOW tuple. The keys come from play_one (r13.py:51-65), which returns {**metrics4(s), **session_ssim(s)}. The substance is unchanged.",
+   "evidence": "grep -n p1203 pipeline/r14/realplayer14/*.py pipeline/r14/gate_r14.py -> no output (rc 1). play.py:43-47 _real_metrics = {**metrics4(s), **session_ssim(s)}; _sim_metrics returns r13.play_one(...). r13.py:65 'return {**metrics4(s), **session_ssim(s)}'. claim14.py:48 SUPERIOR = (..., \"p1203\"). grep p1203_14|p1203_variants|p1203_input14 hits only exp_from_findings.py:165,178,181 (and from_findings14.py / test_from_findings14.py), none in realplayer14, claim14 or gate_r14."
+  },
+  {
+   "id": "F-rp13risk-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Confirmed. pilot13 has BBA and Fugu but no TTP-MPC and runs on the R13 harness. pilot14's slots are only ml, a1, ttpt, ttpa, rmpct and rmpc. Its 'ablation' set is 238 windows: 160 outcome-selected windows (real ML abandons > sim abandons, i >= 1024) plus 78 others. PIPELINE_R14.md:88 says realplayer14 has never run in a real browser. The arm tests pass, and control.py has a trig:fugu|bba branch that no pilot uses. So no R14 tool measures AUDIT 5.1's ML-minus-BBA browser shift; only the R13-harness pilot13 could. RP13 then failed exactly on P.1203 vs BBA, so high severity is justified.",
+   "evidence": "realplayer13/pilot13.py:42 --slots default 'fugu,bba,mpc,robustmpc,bola,pensieve_puffer'. pilot14.py:38-44 slots ml, a1, ttpt, ttpa, rmpct, rmpc; pilot14.py:30-32 ablation = r10b_extra.indices | range(18,3000,37). python: len(extra) 160, step37 81, union 238, overlap 3. realplayer11/pilot11.py:31-33 'r[\"i\"] >= 1024 and r[\"real\"][\"ml\"][\"abandons\"] > r[\"sim\"][\"ml\"][\"abandons\"]'. PIPELINE_R14.md:88 '... but has never run in a real browser'. control.py:149 'if spec.get(\"kind\") in (\"fugu13\", \"bba13\") and \"abandon\" in spec: # ablation arm \"trig:fugu|bba:s<k>\"'. pytest test_control14_arms.py -> '20 passed in 12.78s'. AUDIT_R14.md:794 'ML-minus-BBA P.1203 shift within 0.02 on a committed pilot.' git status clean after the run."
+  }
+ ]
+}

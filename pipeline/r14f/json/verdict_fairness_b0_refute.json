@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "fairness-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "NOTE: the brief pipeline/r14f/briefs/verify/verify_fairness_b0_refute.md does not exist (no find_fairness.json either). I rebuilt batch b0 as the first 5 findings of pipeline/r14f/reaudit_fairness.md (fairness-1..5), the way the other areas are batched. The refutation attempt failed. The chosen settings are the QoE-max points under the stated rule, and the conservative points cost QoE and reduce stalls as claimed. Nothing in the R14 registering code adds them yet. One overstatement: 'stall-worst end' holds for BOLA (worst of 10) and RobustMPC (3rd-worst of 18), but MPC is only 6th-worst of 18. The RP13 final result supports the finding: stall_count vs RobustMPC failed (p 0.074) even against the QoE-max setting.",
+   "evidence": "comparators8.json:218 rule 'max pooled linear QoE on dev-select-6 positions 0..1499'; chosen robustmpc|h3|mu16|lowest 11.4117, mpc|h3|mu32|lowest 12.0388, bola|bt6|lowest 11.4612; robustmpc|h8|mu16|own 10.8180. The finder's tune8_means.json (its QoE equals comparators8 exactly): stalled robustmpc h3mu16low 0.0273 -> h8mu16own 0.012; mpc 0.1193 -> h8mu24low 0.046; bola bt6 0.024 -> bt12 0.020. Stall rank of the chosen point (1 = worst): robustmpc 3/18, mpc 6/18, bola 1/10. pipeline/r14/claim14.py:46 EXTRA_COMPARATORS = () with TODO(D2); gate_r14.py pool_specs docstring 'TODO(D2, D3): TTP-MPC and the stall-conservative settings join here'; realplayer14/control.py:42 TODO(D2). score.txt:49 'vs cons_robustmpc_h8 lost 7 of 12: rebuffer_s +0.011 p0.051, rebuffer_ratio p0.052, stall_count p0.260, longest_stall_s p0.050, stalled p0.243, p1203_14, p1203_1080'; :51 'vs cons_bola_bt12 lost 1 of 12: stalled +0.003 p0.120'. TEST_LOOKS.jsonl last line: rp13 FAIL 58/60, n_windows 4900."
+  },
+  {
+   "id": "fairness-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "(Brief missing; batch rebuilt as fairness-1..5.) The refutation attempt failed. A1 adds a projected-stall condition ('projected remaining time exceeds the buffer left'). It refetches the highest rung whose real size fits the remaining buffer at 0.9 x est. It has no stable-buffer skip and no bytesRemaining > estimateOtherBytesTotal check. So it is not dash.js's AbandonRequestsRule, yet abandon.py, the report and the R14 player page still label it as dash.js. The only dash.js transcription is simulator-side (from_findings14.make_fetch_dashjs, which documents differences i-iv from A1), and player.html mentions dash only in comments. In D1 the ML loses all 5 stall tests vs the dj_* conservative arms. I did not rerun the property test (command 3).",
+   "evidence": "abr_v2/src/abr/eval/abandon.py:1 'dash.js AbandonRequestsRule semantics at dash.js defaults', :8-12 rule text with the projected-stall condition; pipeline/r14/from_findings14.py:68-108 make_fetch_dashjs docstring '(i) skipped while buffer > stable_buffer_s ... (iii) no projected-stall condition ... (iv) nominal bitrate <= safety x estimate ... bytesRemaining > estimateOtherBytesTotal'. grep -n dash realplayer14/player.html -> only :17 'A1 (dash.js' and :51 '\"a1\" (dash.js A1, decided here)'. pipeline/FINAL_REPORT_2026.md:71 'comparators run under dash.js's standard abandonment rule (A1)', :107 'The comparators run as in dash.js (rule A1).' score.txt:54 'vs dj_cons_robustmpc_h8 lost 5 of 12' (p 0.37-0.88), :56 'vs dj_cons_bola_bt12 lost 5 of 12'."
+  },
+  {
+   "id": "fairness-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "(Brief missing; batch rebuilt as fairness-1..5.) The numbers check out. The title wording is off: Fugu's TTP under-predicts transfer time (is optimistic) in every size bin, most of all in the smallest bin (<500 pkts, pred/actual 0.651), and the correction leaves bins 0-1 alone by design. So 'optimistic on large chunks' misplaces where the optimism is largest. It is immaterial to the claim: the ML loses 0 of 12 tests vs both a1_fugu and a1_fugu_bc. still_true and low are right.",
+   "evidence": "p13/tcp_stats.json:13-17 size_pkts_q50_q99_max [439.9, 2163.3, 6924.5]; inflight_over_cwnd 0.0, inflight_zero_share 0.972. results_from_findings/full/fugu_bias.json eval pred/actual before [0.651,0.823,0.81,0.829,0.829,0.801] after [0.651,0.82,1.002,1.001,0.986,1.017]; note 'bins with n < 8 or predicted < 0.5 s keep factor 1'. exp_from_findings.py:49-56 eval_pos even / fit_pos odd of the same 3000 positions. fugu13.py:134-135 rate from trace bandwidth at t_dec[k]-1e-3. score.txt:8 a1_fugu 4.7231 / 0.1909, :30 a1_fugu_bc 4.7123 / 0.1445; :33 and :67 'lost 0 of 12: none'."
+  },
+  {
+   "id": "fairness-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "(Brief missing; batch rebuilt as fairness-1..5.) The refutation attempt failed. TTP-MPC is out of the R13/R14 primary pool, NI_OVERRIDES is empty, and in the browser TTP-MPC exists only as an ablation arm. On D1 the ML loses P.1203 superiority to a1_ttp_mpc (p 0.080) while passing QoE (13.698 vs 13.619). Not verified: the seed i%5 figure p 0.054 (it needs the finder's 1.5-min unit_check run, which I did not rerun).",
+   "evidence": "pipeline/R13_DESIGN.md:14 '**TTP-MPC and TTP-MPC6 leave the pool**'; claim14.py:46 EXTRA_COMPARATORS = (), NI_OVERRIDES = {} (example comment {(\"ttp_mpc\",\"p1203\"): (0.0, 0.05)}); realplayer14/control.py:59 ABLATION_COMPARATORS = (\"ttp_mpc\",\"ttp_mpc6\"). score.txt ml_s0..s4 qoe 13.7014/13.6991/13.6930/13.6962/13.7005 (mean ~13.698), :28 a1_ttp_mpc 13.6190; :63 'vs a1_ttp_mpc lost 3 of 12: p1203 +0.006 p0.080, p1203_14 -0.020, p1203_1080 -0.017'. comparators8 chosen ttp_mpc = 'ttp_mpc_p4|h5|mu16|lowest'."
+  },
+  {
+   "id": "fairness-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "(Brief missing; batch rebuilt as fairness-1..5.) The refutation attempt failed. The report title still has no rule-A1 qualifier. The browser ablation arms are built and their tests pass, so AUDIT_R14's 'specified, not built' is stale. The arms appear in PREREG_R14 only as an open D6 decision, so needs_registration is the right label.",
+   "evidence": "pipeline/FINAL_REPORT_2026.md:1 '# FC-ABR: final report. The ML controller beats six ABR algorithms in simulation and in a real browser'. realplayer14/control.py ablation_spec docstring resolves 'trig:<comp>:s<k>', 'a1:<cand>:ml_s<k>', 'a1:ttp_mpc'. Ran (cd abr_v2; PYTHONDONTWRITEBYTECODE=1 FCABR_REPO=/home/user/fc-abr-ml PYTHONPATH=src:../pipeline python3 -m pytest -q -p no:cacheprovider ../pipeline/r14/realplayer14/tests/test_control14_arms.py) -> '20 passed in 14.29s'; git status clean afterwards. AUDIT_R14.md:311 '...variant specified, not built) and the clause \"as they run in the study's player (rule A1)\" in the title'. pipeline/r14/PREREG_R14.md:25 '| D6 | secondary tests and descriptive arms | ... | fairness-5, planner-1 |', :72 '[[D6: the descriptive arms'."
+  }
+ ]
+}

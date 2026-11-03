@@ -1,0 +1,176 @@
+{
+ "area": "fairness",
+ "note_path": "/home/user/fc-abr-ml/pipeline/r14f/reaudit_fairness.md",
+ "findings": [
+  {
+   "id": "fairness-1",
+   "title": "Comparator settings are QoE-max and sit at the stall-worst end of their grids",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "comparators8.json rule 'max pooled linear QoE on dev-select-6'. I re-derived the dev6 grid: robustmpc h3 mu16 lowest QoE 11.412, stalled 2.73% -> h8 mu16 own 10.818, 1.20%; mpc 11.93% -> h8 mu24 4.60%; bola 2.40% -> bt12 2.00%. Nothing registers the conservative settings yet: claim14.py:46 EXTRA_COMPARATORS=(), gate_r14.py:225-229 TODO, control.py:42 TODO. In D1 (my re-run of claim13.one on 1500 rp9 rows) the ML loses 5 stall tests to cons_robustmpc_h8: rebuffer_s +0.0115 p0.051, longest p0.050, stall_count p0.260, stalled p0.243. It also loses stalled to cons_bola_bt12 (p0.120).",
+   "recommendation": "Register RobustMPC h8 mu16 own, MPC h8 mu24 lowest and BOLA bt12 lowest as fixed specs. Against them, test the stall metrics as non-inferiority with a margin fixed before the draw, or state a Pareto claim. The 'beats both' default in PREREG_R14 D3 already fails on dev data."
+  },
+  {
+   "id": "fairness-2",
+   "title": "The comparators' A1 rule is not dash.js's AbandonRequestsRule",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "The wrong label is still in abandon.py:1 and FINAL_REPORT_2026.md:71,107. It was also copied into the R14 page: realplayer14/player.html:17,51 'A1 (dash.js AbandonRequestsRule at its defaults)'. make_fetch_dashjs exists in the simulator only and its property test PASS ('A1 keeps it, dash.js abandons to rung 4'). The page has no dash.js rule. D1: the ML loses all 5 stall tests vs dj_robustmpc and dj_bola (p 0.10-0.63). The refetch edge case where dash.js would not abandon but the transcription would cannot occur on this ladder: it needs a chunk at least 2x its nominal size, and the largest real/nominal ratio is 1.204.",
+   "recommendation": "Relabel A1 as the study's own rule in player.html, abandon.py and the report. Register the dash.js-rule arms as secondary in the simulator. The claim should say 'stall superiority under rule A1'. Play these arms in the browser only if a page variant and a parity test are built before the freeze."
+  },
+  {
+   "id": "fairness-3",
+   "title": "Fugu's TTP runs beyond its training chunk sizes and is optimistic on large chunks",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "tcp_stats.json size_pkts q99 = 2163.3, while the top rungs are 3.2-5.8k packets. D1 fugu_bias.json, pred/actual per size bin before -> after correction: bins 2-5 go 0.81-0.83 -> 0.99-1.02. Bins 0-1 stay at 0.651 and 0.820 because they are left uncorrected by design, so acceptance rule R4 fails. The correction is fitted on odd windows of the same week (exp_from_findings.py:51-56). It changes Fugu's QoE from 4.7231 to 4.7123; rebuffer goes from 0.191 to 0.145. The ML loses 0 of 12 tests against either version. SimTCP delivery_rate is the trace capacity (fugu13.py:134-135) and in_flight is 0.",
+   "recommendation": "Disclose the bias and keep a1_fugu_bc as a descriptive arm. The bias does not explain Fugu's deficit (its SSIM objective does), so retraining the TTP is not needed for the claim."
+  },
+  {
+   "id": "fairness-4",
+   "title": "Dropping TTP-MPC removed the closest linear-QoE competitor",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "R13_DESIGN.md:14 removes TTP-MPC from the pool. claim14.py:46 EXTRA_COMPARATORS=() and :52 NI_OVERRIDES={}. In the browser, TTP-MPC exists only as the ablation arm a1:ttp_mpc (control.py:59,71). D1: the ML wins QoE (13.698 vs 13.619) but loses P.1203 against a1_ttp_mpc: +0.0056 p0.080 on the 5-seed mean, +0.0067 p0.054 on the seed i%5 unit.",
+   "recommendation": "Put TTP-MPC (ttp_mpc_p4|h5|mu16|lowest) in the primary pool. Test P.1203 against it as non-inferiority, with the margin in section 3 and in NI_OVERRIDES."
+  },
+  {
+   "id": "fairness-5",
+   "title": "The comparator + ML trigger arm is not registered and the title omits the asymmetry",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "FINAL_REPORT_2026.md:1 title is unchanged. The browser leg is now built, so AUDIT_R14 1.5's 'not built' is stale: control.ablation_spec (control.py:77-104) resolves trig:/a1: arms, and test_control14_arms.py gives 20 passed.",
+   "recommendation": "Add the descriptive arms under PREREG_R14 D6. Add 'as they run in the study's player (rule A1)' to the title."
+  },
+  {
+   "id": "fairness-6",
+   "title": "BBA and BOLA decide on the decision-time buffer",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "D1: a1_bba QoE 12.4956 and p1203 4.2075 vs sb_bba 8.4712 and 4.1973. Rebuffer 0.318 vs 0.305 s. The decision-time BBA is the stronger opponent, so this choice is conservative for the ML. For BOLA the send-time wrapper changes nothing (see F-fairness-5).",
+   "recommendation": "Keep decision-time BBA/BOLA as primary and disclose it. Report sb_bba only."
+  },
+  {
+   "id": "fairness-7",
+   "title": "Pensieve-Puffer is this study's A2C re-implementation, trained without A1",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "grep -c abandon pensieve_rl.py -> 0. pensieve_puffer.json: physics v4, train_positions 0..8999. R13_DESIGN.md:21 still says 'the one Puffer itself deployed'. D1: stall_count 0.210 vs MPC's 0.125; stalled share 0.0593 vs MPC's 0.0653.",
+   "recommendation": "Rename it as an A2C re-implementation, drop that clause, and state the stall comparison metric by metric."
+  },
+  {
+   "id": "fairness-8",
+   "title": "BOLA's throughput safeguard and parameters differ from dash.js",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "classics.py:151-154 applies min(best_r, throughput_cap) unconditionally. The buffer target is bt6. R13_DESIGN.md:16 still says 'as dash.js runs it'. There is no dash.js-faithful BOLA arm; dj_bola changes only the abandonment rule.",
+   "recommendation": "Reword the description, or add a dash.js-faithful BOLA as a disclosed arm."
+  },
+  {
+   "id": "fairness-9",
+   "title": "tcpinfo.py cites a test that does not exist",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "realplayer14/tcpinfo.py:4 cites tests/test_tcpinfo.py, but find for test_tcpinfo* returns nothing. rp14_machine_setup.sh:69 only asserts cwnd > 0.",
+   "recommendation": "Add a bytes_acked == bytes-sent check to the machine setup, or fix the docstring."
+  },
+  {
+   "id": "fairness-10",
+   "title": "Fugu's startup rule and the TCP_INFO effect sign were settled on 30-60 windows",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "The fugu_own arm exists (comparator14.py:263) but was only run in the 20-window pilot: pilot.out:71,78 gives pool_fugu 4.4881 vs fugu_own 4.2865. It is not in D1.",
+   "recommendation": "Immaterial to any test (Fugu ~4.5 vs ML 13.7). Restate 'can only flatter' as a limit of unknown sign."
+  },
+  {
+   "id": "F-fairness-1",
+   "title": "The PREREG_R14 D7 default P.1203 input makes the ML lose P.1203 superiority to five comparators",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "from_findings14.py:362 defines p1203_14 as 1080p display, study-ladder resolutions, audio 5.0, which is the D7 default. ML minus arm (mean5; same in the seed unit, p 0.86-1.00): bba -0.0759, bola -0.0208, pensieve -0.0231, mpc -0.0072, ttp_mpc -0.0196, cons_robustmpc_h8 -0.0370.",
+   "recommendation": "Decide D7 and D5 together before the freeze. With this input as primary, P.1203 must become non-inferiority (against BBA the margin would have to exceed 0.076 MOS) or be dropped from the superiority list."
+  },
+  {
+   "id": "F-fairness-2",
+   "title": "The stall-conservative 'pre-stated rule' is post hoc and picks other points under physics v5",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "audit_fairness.md:50,68 chose h8 mu16 own and computed r9i against it before the rule appeared (:94 'e.g.'). The comment at from_findings14.py:113 'frozen BEFORE any ML number' holds for r11c only. Re-applied to the v5 trainsel grid (1000 windows) the rule picks robustmpc h8|mu24|lowest (stalled 0.008) instead of h8|mu16|own (0.009), and mpc h8|mu32|lowest (0.044) instead of h8|mu24 (0.046). h8 is the edge of the grid. AUDIT 1.1's 'tune14 not written' is stale: exp_from_findings.py:124-152 --stage grid already did this replay.",
+   "recommendation": "Register the conservative arms as fixed specs. Disclose that they were chosen after r9i numbers were seen, and report the v5 replay."
+  },
+  {
+   "id": "F-fairness-3",
+   "title": "The R14 browser harness and claim cannot play the arms the fairness fixes add",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "high",
+   "evidence": "control.py:42 COMPARATORS = R13's six (TODO D2). gate_r14.py:225-229 pool_specs = specs13.pool() (TODO). claim14.py:46,52 are empty. player.html only has the rules a1 and ml (:51). There is no dash.js page rule and no parity test.",
+   "recommendation": "Before the freeze, either wire the chosen arms into control.py, gate_r14, claim14 and the page with a sim-vs-page parity test, or register them as simulator-only."
+  },
+  {
+   "id": "F-fairness-4",
+   "title": "D1's ML unit (5-seed mean) is stronger than the registered units, so D1's loss counts are lower bounds",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "exp_from_findings.py:187 takes mlcol as the mean over seeds. With the browser unit (seed i%5) I get an extra loss vs cons_bola_bt12 (stall_count +0.0047 p0.087), and a1_ttp_mpc P.1203 moves to p0.054. Per-seed units were not run.",
+   "recommendation": "Compute any dev evidence used for margins or pool choice in the registered units."
+  },
+  {
+   "id": "F-fairness-5",
+   "title": "The send-time BOLA arm does nothing at bt6, and send-time BOLA bt12 can never reach the top rung",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "BOLA reaches the top rung at a buffer of 5.89 s (bt6) and 11.54 s (bt12). The send-time limit is 10.996 s. D1: sb_bola is identical to a1_bola in every printed column. SendTimeBuffer is only tested with an Echo policy (test_from_findings14.py:328-340).",
+   "recommendation": "Drop sb_bola from reports or say it equals BOLA. Do not wrap bt12."
+  },
+  {
+   "id": "F-fairness-6",
+   "title": "The dash.js arm's stable-buffer exemption can never fire in this player",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "from_findings14.py:93 skips the rule when more than 12 s of buffer is left. Downloads start at no more than 10.996 s (simulator.py:154-160), so the exemption never applies. The test case with 14 s (test_from_findings14.py:223) cannot happen in play. D1 abandons per window: dj_robustmpc 1.52 vs 0.28 under A1; dj_bba 2.93 vs 1.10. QoE cost about 1.0-1.6.",
+   "recommendation": "Describe the arm as dash.js's rule in a 15 s-buffer player."
+  },
+  {
+   "id": "F-fairness-7",
+   "title": "The fairness tooling is hard-wired to a checkout path that does not exist here",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "comparator14.py:35, from_findings14.py:46 and planner_ablation.py:49 set MAIN=/home/user/fc-abr. pytest test_comparator14.py fails with ModuleNotFoundError 'abr'. With the path patched in scratch copies: 7 passed, and 3 repo tests PASS.",
+   "recommendation": "Take the repo root from an env var or __file__ before these tests are cited as launch evidence."
+  }
+ ],
+ "not_verified": [
+  "The dash.js v4.7.4 source (no copy on this machine): sample averaging, grace-time origin and the top-quality buffer target are taken from AUDIT_R14 1.2.",
+  "Per-seed simulator units against the D1 arms, and behaviour at n > 1500.",
+  "D3/D4 results (they are running on another machine).",
+  "Browser behaviour of dash.js-rule, conservative or TTP-MPC primary arms (not built).",
+  "The v5 grid ordering on rp9 rather than trainsel, and horizons or mu beyond h8.",
+  "Fugu in the real browser, and whether the in-week bias fit transfers to a new week."
+ ],
+ "decision_proposals": [
+  "D2: TTP-MPC (ttp_mpc_p4|h5|mu16|lowest) in the primary pool, with P.1203 against it as non-inferiority (D1 p0.080 on the 5-seed mean, p0.054 on the seed i%5 unit).",
+  "D3: register RobustMPC h8 mu16 own, MPC h8 mu24 lowest and BOLA bt12 lowest as fixed specs, with the stall metrics against them as non-inferiority (margin fixed before the draw) or a Pareto claim. 'Beats both' fails on D1: 5 stall losses vs cons_robustmpc_h8.",
+  "D4: keep A1 as primary, relabelled as the study's rule, with the dash.js-rule arms as simulator secondaries. The claim says 'stall superiority under A1'. Report that under the dash.js rule the ML loses 5 of 5 stall tests vs dj_robustmpc and dj_bola, and is not Pareto-dominant on stalled share vs the dj_cons arms (0.0095 vs 0.0067).",
+  "D5+D7: if the study-ladder 1080p P.1203 input is primary, P.1203 cannot be a superiority test vs BBA, BOLA, MPC, Pensieve or TTP-MPC (D1 deficits -0.007 to -0.076).",
+  "D6: keep decision-time BBA/BOLA as primary and report sb_bba only. The comparator + ML-trigger arms are descriptive; their browser leg is built (20 tests pass).",
+  "D12 limits list: the A1 label, Pensieve provenance, BOLA wording, the Fugu TTP bias (immaterial to the tests), the dash.js arm's stable-buffer exemption that never fires, and the conservative points chosen after r9i numbers were seen.",
+  "Compute every dev number used for margins or pool choice in the registered units (seed i%5 and per seed)."
+ ]
+}
