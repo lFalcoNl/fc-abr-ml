@@ -190,6 +190,11 @@ def play(split: str, pos: list[int], arms: dict[str, dict[str, Any]], out: Path,
     (d / "positions.json").write_text(json.dumps(pos))
     done = {k: done_windows(d / f"{k}.jsonl") for k in arms}
     todo = [j for j, i in enumerate(pos) if any(i not in done[k] for k in arms)]
+    sl = os.environ.get("R14_SLICE")   # "k/N": this process plays only every N-th pending window from k (parallel runners)
+    if sl:
+        k_, n_ = (int(x) for x in sl.split("/"))
+        todo = todo[k_::n_]
+        say(f"[play {split}] slice {sl}: {len(todo)} pending windows for this process")
     if not todo:
         say(f"[play {split}] every arm complete on {len(pos)} windows")
         return
@@ -643,11 +648,21 @@ def main() -> None:
     t_all = time.time()
     say(f"[exp_tcpinfo_planner] {'DRY' if a.dry else 'FULL'}: seeds {seeds}, out {out}, code/inputs from {MAIN}")
     n_tr, n_va, ep = (4, 1, 2) if a.dry else (FULL["train_windows"], FULL["val_windows"], FULL["epochs"])
-    stage_prepare(out, seeds)
-    # toy / full training
-    ex_cache = out / "examples.npz"
-    tr = stage_train(out, seeds, n_tr, n_va, ep, a.workers)
-    stage_marginals(out)
+    tr: dict[str, Any] = {}
+    if os.environ.get("R14_PLAY_ONLY"):   # parallel runners: the nets were trained elsewhere and committed
+        missing_nets = [str(net_path(out, v, k)) for v in VARIANTS for k in seeds if not net_path(out, v, k).exists()]
+        if missing_nets:
+            raise SystemExit(f"R14_PLAY_ONLY: nets missing: {missing_nets[:3]}...")
+        say("[play-only] prepare/train/marginals skipped (nets present)")
+    else:
+        stage_prepare(out, seeds)
+        # toy / full training
+        ex_cache = out / "examples.npz"
+        tr = stage_train(out, seeds, n_tr, n_va, ep, a.workers)
+        stage_marginals(out)
+        if os.environ.get("R14_TRAIN_ONLY"):
+            say("[train-only] nets and marginals written; play skipped")
+            return
     play_splits = ["rp9"] if a.dry else splits
     timing: dict[str, Any] = {}
     for sp in play_splits:
@@ -670,7 +685,10 @@ def main() -> None:
                 for k, s in r["secs"].items():
                     agg["ctrl" if k.startswith("ctrl") else "pool" if k.startswith("pool") else "tcp"].append(s)
             timing["sec_per_window_arm"] = {k: float(sum(v) / max(1, len(v))) for k, v in agg.items()}
-        stage_score(sp, out, seeds, full_target=not a.dry)
+        if os.environ.get("R14_SLICE"):
+            say(f"[play {sp}] slice run: scoring skipped (score after merging the slices)")
+        else:
+            stage_score(sp, out, seeds, full_target=not a.dry)
     if a.dry:
         n_ex = tr["n_train"] / tr["n_train_windows"]
         ep_s = max(1e-9, sum(v["seconds"] for v in tr["nets"].values())) / max(1, len(tr["nets"])) / \
