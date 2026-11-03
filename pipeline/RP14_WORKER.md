@@ -54,7 +54,7 @@ while :; do git fetch -q origin main 2>/dev/null; if git cat-file -e origin/main
 2. `L=$(grep -v '^[[:space:]]*$' pipeline/p14_runs/rp14_ops/LAUNCH | tail -n 1 | sed 's/^LAUNCH[[:space:]]*//' | awk '{print $1}')`
    and `C=$(grep -v '^[[:space:]]*$' pipeline/p14_runs/rp14_ops/LAUNCH | tail -n 1 | awk '{print $4}')`. If a launch message gave
    you a sha or a cache hash, they must equal `L` (prefix) and `C`; if not, send `m<K> BLOCKED version` and end the turn.
-3. `git merge-base --is-ancestor $L HEAD` must succeed (exit 0: your `HEAD` contains the launch commit; `HEAD` is NOT equal to
+3. `git merge-base --is-ancestor LAUNCH HEAD`, that is `git merge-base --is-ancestor $L HEAD`, must succeed (exit 0: your `HEAD` contains the launch commit; `HEAD` is NOT equal to
    it, because the `LAUNCH` file is committed after it and every pushed shard moves `main` further), and
    `grep -E '^(MACHINES|PUSH_EVERY)' pipeline/gate_r14.py` must show `MACHINES = 50`. If either fails, `git pull` again; if it
    still fails, send `m<K> BLOCKED version` (a clone from before an amendment plays the wrong windows). The keeper repeats the
