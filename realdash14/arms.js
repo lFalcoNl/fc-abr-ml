@@ -13,7 +13,7 @@
   FCABR.settings = function (arm) {
     if (arm === "dashjs_throughput") return {streaming: {abr: {ABRStrategy: "abrThroughput"}}};
     if (arm === "dashjs_bola") return {streaming: {abr: {ABRStrategy: "abrBola"}}};
-    if (arm.startsWith("svc:")) return {streaming: {abr: {useDefaultABRRules: false}}};
+    if (arm.startsWith("svc:")) return {streaming: {abr: {useDefaultABRRules: false, initialBitrate: {video: 1}}}};   // chunk 0 at the lowest rung, as these algorithms start
     throw new Error("unknown arm " + arm);
   };
 
@@ -52,9 +52,8 @@
     let cached = null;                              // one decision per segment (dash.js may ask more than once)
     function QualityRule() {
       const context = this.context;
-      function getSwitchRequest(rc) {
+      function getMaxIndex(rc) {
         const sr = SwitchRequest(context).create();
-        sr.rule = this.getClassName();
         if (rc.getMediaType() !== "video") return sr;
         const k = st.done.length;
                 if (!cached || cached.k !== k) {
@@ -75,7 +74,7 @@
         sr.reason = {message: `[${policy}] rung ${cached.rung}`};
         return sr;
       }
-      return {getSwitchRequest};
+      return {getMaxIndex};
     }
     QualityRule.__dashjs_factory_name = "FcabrQualityRule";
     player.addABRCustomRule("qualitySwitchRules", "fcabrQuality", factory.getClassFactory(QualityRule));
@@ -84,7 +83,6 @@
       const context = this.context;
       function shouldAbandon(rc) {
         const sr = SwitchRequest(context).create();
-        sr.rule = this.getClassName();
         const req = rc.getCurrentRequest();
         if (!req || isNaN(req.index) || !st.check[req.index] || !req.requestStartDate) return sr;
         if ((st.attempts[req.index] || 1) > 1) return sr;                     // the refetch is never abandoned
