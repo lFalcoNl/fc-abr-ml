@@ -111,6 +111,10 @@ decide() {
   d_running=$1; d_now=$2; d_last=$3; d_built=$4
   if [ "$d_running" != 1 ]; then
     if [ "$(last_exit)" = "=== exit 0" ]; then echo FINISHED; return 0; fi
+    # gate_r14.py exit 4: "gate changed after pull; restart required" (restart at once, not a failure); exit 5: the
+    # gate refused because a shard is still running here ("wait": nothing to restart)
+    if [ "$(last_exit)" = "=== exit 4" ]; then echo GATE_CHANGED; return 0; fi
+    if [ "$(last_exit)" = "=== exit 5" ]; then echo WAIT; return 0; fi
     echo "shard not running ($(last_exit))"
     return 0
   fi
@@ -222,7 +226,11 @@ tick() {
   if proc_matches "$GATE_PY shard"; then t_run=1; else t_run=0; fi
   t_why=$(decide "$t_run" "$(now_s)" "$last_t" "$built")
   case $t_why in
-    "") ;;
+    ""|WAIT) ;;
+    GATE_CHANGED)
+      # a pull brought a new gate/claim14/from_findings14: restart at once; this is no failed restart (noprog unchanged)
+      log_ops "machine $K: gate changed after pull; restarting the shard at once"
+      start_shard "gate changed after pull" || verdict=refused ;;
     FINISHED)
       log_ops "machine $K finished its windows at $(rows) rows"
       verdict=finished ;;
@@ -308,6 +316,10 @@ self_test() {
   check "not running, exit 0: finished" "$(decide 0 1 0 1)" FINISHED
   printf '=== start q\n=== exit 3\n' > "$LOG"
   check "not running, exit 3" "$(decide 0 1 0 1)" "shard not running (=== exit 3)"
+  printf '=== start q\n=== exit 4\n' > "$LOG"
+  check "exit 4 (gate changed after pull): restart at once" "$(decide 0 1 0 1)" GATE_CHANGED
+  printf '=== start q\n=== exit 5\n' > "$LOG"
+  check "exit 5 (final refused, shard running): wait" "$(decide 0 1 0 1)" WAIT
   printf '=== start q\na lane process exited\n' > "$LOG"
   check "running with a dead lane" "$(decide 1 1 0 1)" "lane failure"
 
@@ -388,6 +400,12 @@ self_test() {
   check "tick refuses to restart on a different Chromium" "$verdict" refused
   check "refusal logged" "$(grep -c 'restart refused: Chromium differs' "$OPS/interruptions.log")" 1
   PREFLIGHT=0
+  # exit 4 of the gate restarts at once and does not count as a restart without progress; exit 5 waits
+  CHROME_SHA=$(sha256sum "$CHROME" | awk '{print $1}')
+  FAKE_RUN=0; : > "$OPS/interruptions.log"; printf '=== start q\n=== exit 4\n' > "$LOG"; noprog=2; tick
+  check "tick: exit 4 restarts at once, noprog unchanged" "$noprog $(grep -c 'gate changed after pull; restarting' "$OPS/interruptions.log")" "2 1"
+  FAKE_RUN=0; : > "$OPS/interruptions.log"; printf '=== start q\n=== exit 5\n' > "$LOG"; noprog=2; tick
+  check "tick: exit 5 waits (no restart, noprog unchanged)" "$noprog $(grep -c '(re)started' "$OPS/interruptions.log")" "2 0"
 
   # 8. SOCK_GLOB matches the decider socket name of the R14 harness (cleared before every start, so a mismatch leaves
   #    stale sockets from the killed deciders)
