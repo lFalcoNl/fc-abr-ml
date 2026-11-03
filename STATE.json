@@ -55,7 +55,7 @@
     "ghost mirror push blocked: add_repo ghostCODERWEB/fc-abr denied by the auto-mode classifier in the Fable session"
    ]
   },
-  "updated_utc": "2026-11-03T21:00Z",
+  "updated_utc": "2026-11-03T21:07Z",
   "running_agents": {
    "T4 speed-ups (sonnet)": "gate build-cache, RP14_WORKER.md pre-setup"
   },
@@ -122,6 +122,11 @@
    "candidate": "r11c stays the R14 candidate",
    "evidence": "CV pick (thr x2.0, steady test from second 3, margin 1 s) cuts held-out false abandonments 258->158 on r10b_obs but misses rise 2->3 and 2->19 on r11c_pilot (censored, upper bound); RP13 logs have no per-second progress (descriptive: 0.263 abandons/window real vs 0.195 sim replay)",
    "commits": "claude/r14-t1 36a5100; LEDGER dev_result 46c31ca on main"
-  }
+  },
+  "rp13_week_cache": "datasets/puffer/windows6_rp13.npz (+.json), commit ba219389, 6000 windows, sha256 90dceff0...16c9f7; T1 session informed",
+  "carry_over_work_running": [
+   "T4: committed week cache command + worker pre-setup brief (sonnet)"
+  ],
+  "D4": "landed 21:04Z on main (26869652): no effect, not accepted; r11c stays"
  }
 }
