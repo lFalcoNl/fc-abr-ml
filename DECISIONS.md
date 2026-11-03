@@ -5,3 +5,4 @@
 - 2026-11-03 00:47Z: audit workflow interrupted by a user interrupt at 00:45:36Z (both running agents "Request interrupted by user"); resumed from cache.
 - 2026-11-03 00:55Z: controller prompt (pipeline/CONTROLLER_PROMPT.md) adopted with its filled FC-ABR goal; the R14 audit counts as step 1's audit; PLAN.md is written from AUDIT_R14.md when it lands.
 - 2026-11-03 01:00Z: owner set the goal "ML significantly winning in metric and worth publishing paper results". Interpreted under the project rules: success = registered PASS in simulator and browser on never-read weeks + audit findings resolved + paper/artifact; if RP13 or the audit shows a weakness, the fix goes to a new candidate and a new registration (R14), never a rerun or a changed claim.
+- 2026-11-03 00:53Z: audit interrupted a second time by user interrupts (00:50-00:53Z, model switch to Fable); resumed from cache; Fable 5.1 is the session model from here on.
