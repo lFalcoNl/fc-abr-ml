@@ -123,3 +123,8 @@ Hourly check-in re-created; the D4 watcher doubles as the keep-alive wait. Owner
 - Kept running because it carries over to either plan: Puffer vendoring + upstream-diff test + C++ shim + released14.py (Fugu, RobustMPC),
   the T4 committed-week-cache command and worker pre-setup brief, the RP13-week window cache build. Paused to save tokens: the Sabre BOLA
   side track (dash.js BOLA replaces it in the new plan; its partial files stay on disk, LEDGER R14F-dev-sabre-parity stays unused).
+
+## 2026-11-03 21:02Z: T1 decision recorded (REJECT; r11c stays)
+- T1 session: the cross-validated trigger recalibration cuts false abandonments by 39% on r10b_obs but raises missed stalls (2->3; 2->19
+  on the r11c pilot, censored upper bound); REJECT, r11c stays the candidate (LEDGER dev_result 46c31ca on main). The pre-approval's
+  "T1 decision recorded" condition is met; the pre-approval itself stays suspended by the 20:58Z HOLD.

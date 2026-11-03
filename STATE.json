@@ -116,6 +116,12 @@
     "rp14_machine_setup.sh: apt libyaml-cpp-dev nlohmann-json3-dev cmake g++; released14.py build; vendor14.py fetch+verify",
     "lock_r14 covers manifest14.json, puffer_shim/** (not build/), comparator_defaults14.json, released14.py"
    ]
+  },
+  "T1_decision": {
+   "verdict": "REJECT (T1 session_01DiwyE4e6dnFJUcwPwZBN52, 21:00Z)",
+   "candidate": "r11c stays the R14 candidate",
+   "evidence": "CV pick (thr x2.0, steady test from second 3, margin 1 s) cuts held-out false abandonments 258->158 on r10b_obs but misses rise 2->3 and 2->19 on r11c_pilot (censored, upper bound); RP13 logs have no per-second progress (descriptive: 0.263 abandons/window real vs 0.195 sim replay)",
+   "commits": "claude/r14-t1 36a5100; LEDGER dev_result 46c31ca on main"
   }
  }
 }
