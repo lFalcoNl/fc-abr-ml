@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Check PREREG_R14.md before the freeze (PIPELINE_R14.md checklist item 15a): no open `[[Dn ...]]` decision marker,
+decisions D1-D12 all present in the register, and the constants in section 8 equal the constants in the code.
+
+    python3 pipeline/r14/prereg14_check.py PREREG_R14.md [--gate gate_r14.py] [--claim claim14.py] [--freeze]
+    python3 pipeline/r14/prereg14_check.py --self-test
+
+Exit 0 only when nothing is open and every constant agrees. ``--freeze`` also requires ``DRAFT = False`` in the gate.
+Reads text only (the code is parsed with ``ast``, never imported or run); touches no sealed data.
+"""
+from __future__ import annotations
+
+import ast
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+MARK = re.compile(r"\[\[D\d+")
+CONST_KEYS = ("machines", "push_every", "order_seed", "lanes", "rp_windows", "confirm_windows", "test_windows",
+              "bootstrap_seed_decide", "bootstrap_seed_report", "alpha", "candidate")
+
+
+def module_consts(path: Path) -> dict[str, object]:
+    """Top-level NAME = <literal or arithmetic on earlier names> and tuple targets, evaluated without running the module."""
+    env: dict[str, object] = {}
+    for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.Assign):
+            try:
+                val = eval(compile(ast.Expression(node.value), str(path), "eval"), {"__builtins__": {}}, dict(env))  # noqa: S307
+            except Exception:                                   # noqa: BLE001 - non-constant right-hand side
+                continue
+            for tgt in node.targets:
+                if isinstance(tgt, ast.Name):
+                    env[tgt.id] = val
+                elif isinstance(tgt, ast.Tuple) and isinstance(val, tuple) and len(tgt.elts) == len(val):
+                    for t, v in zip(tgt.elts, val, strict=True):
+                        if isinstance(t, ast.Name):
+                            env[t.id] = v
+    return env
+
+
+def prereg_block(text: str) -> dict[str, str]:
+    m = re.search(r"PREREG_CONSTANTS\n(.*?)```", text, re.S)
+    out: dict[str, str] = {}
+    if m:
+        for line in m.group(1).splitlines():
+            if "=" in line:
+                k, v = line.split("=", 1)
+                out[k.strip()] = v.strip()
+    return out
+
+
+def check(prereg: Path, gate: Path, claim: Path, freeze: bool = False) -> list[str]:
+    text = prereg.read_text()
+    problems: list[str] = []
+    for n, line in enumerate(text.splitlines(), 1):
+        if MARK.search(line):
+            problems.append(f"{prereg.name}:{n}: open decision {MARK.search(line).group(0)}]]")        # type: ignore[union-attr]
+    for d in range(1, 13):
+        if not re.search(rf"^\| D{d} \|", text, re.M):
+            problems.append(f"decision D{d} is missing from the register table")
+    block = prereg_block(text)
+    for k in CONST_KEYS:
+        if k not in block:
+            problems.append(f"section 8 has no constant {k!r}")
+    g, c = module_consts(gate), module_consts(claim)
+    want = {"machines": g.get("MACHINES"), "push_every": g.get("PUSH_EVERY"), "order_seed": g.get("ORDER_SEED"),
+            "rp_windows": g.get("RP_WINDOWS"), "confirm_windows": (g.get("SIM_WEEKS") or {}).get("confirm14"),   # type: ignore[union-attr]
+            "test_windows": (g.get("SIM_WEEKS") or {}).get("test14"),                                           # type: ignore[union-attr]
+            "bootstrap_seed_decide": c.get("SEED_DECIDE"), "bootstrap_seed_report": c.get("SEED_REPORT"),
+            "alpha": c.get("ALPHA"), "candidate": g.get("CAND_NAME")}
+    for k, code_val in want.items():
+        if k not in block or MARK.search(block[k]):
+            continue                                              # already reported as open / missing
+        try:
+            reg = float(block[k]) if k == "alpha" else (block[k] if k == "candidate" else int(block[k]))
+        except ValueError:
+            problems.append(f"constant {k} = {block[k]!r} is not a plain value")
+            continue
+        if reg != code_val:
+            problems.append(f"constant {k}: PREREG says {reg!r}, code says {code_val!r}")
+    if freeze and g.get("DRAFT") is not False:
+        problems.append(f"{gate.name}: DRAFT is {g.get('DRAFT')!r}; the freeze commit sets it False")
+    return problems
+
+
+def self_test() -> int:
+    scratch = Path("/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill")
+    scratch.mkdir(parents=True, exist_ok=True)
+    fails = 0
+
+    def ok(name: str, cond: bool) -> None:
+        nonlocal fails
+        fails += not cond
+        print(("ok   " if cond else "FAIL ") + name)
+    with tempfile.TemporaryDirectory(dir=scratch) as td:
+        d = Path(td)
+        gate = d / "gate.py"
+        claim = d / "claim.py"
+        gate.write_text("DRAFT = True\nMACHINES = 12\nPUSH_EVERY = 50 * MACHINES\nORDER_SEED = 14052\nRP_WINDOWS = 6000\n"
+                        "SIM_WEEKS = {'confirm14': 1500, 'test14': 3000}\nCAND_NAME = 'r11c'\n")
+        claim.write_text("ALPHA = 0.05\nSEED_DECIDE, SEED_REPORT = 14050, 14051\n")
+        rows = "".join(f"| D{i} | x |\n" for i in range(1, 13))
+        good = ("%s\n```\nPREREG_CONSTANTS\nmachines = 12\npush_every = 600\norder_seed = 14052\nlanes = 8\nrp_windows = 6000\n"
+                "confirm_windows = 1500\ntest_windows = 3000\nbootstrap_seed_decide = 14050\nbootstrap_seed_report = 14051\n"
+                "alpha = 0.05\ncandidate = r11c\n```\n" % rows)
+        p = d / "p.md"
+        p.write_text(good)
+        ok("a complete, consistent register passes", check(p, gate, claim) == [])
+        ok("--freeze refuses DRAFT = True", any("DRAFT" in x for x in check(p, gate, claim, freeze=True)))
+        p.write_text(good.replace("machines = 12", "machines = [[D10]]"))
+        ok("an open [[D10]] marker is reported", any("open decision [[D10]]" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("machines = 12", "machines = 10"))
+        ok("a constant that differs from the gate is reported", any("machines: PREREG says 10, code says 12" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("| D7 | x |\n", ""))
+        ok("a missing decision D7 is reported", any("D7 is missing" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("alpha = 0.05\n", ""))
+        ok("a missing constant is reported", any("no constant 'alpha'" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("push_every = 600", "push_every = 500"))
+        ok("PUSH_EVERY 500 vs the code's 50 x MACHINES = 600 is reported", any("push_every" in x for x in check(p, gate, claim)))
+        ok("module_consts evaluates arithmetic and tuple targets", module_consts(gate)["PUSH_EVERY"] == 600 and module_consts(claim)["SEED_REPORT"] == 14051)
+    real = HERE / "PREREG_R14.md"
+    if real.is_file() and (HERE / "gate_r14.py").is_file():
+        probs = check(real, HERE / "gate_r14.py", HERE / "claim14.py")
+        decisions = {re.search(r"\[\[D\d+", x).group(0) for x in probs if "open decision" in x}      # type: ignore[union-attr]
+        ok("the real skeleton has no problem except open decisions D1..D12", all("open decision" in x for x in probs))
+        print(f"info the skeleton still has {sum('open decision' in x for x in probs)} open-marker lines "
+              f"covering {sorted(decisions, key=lambda s: int(s[3:]))}")
+    print("prereg14_check self-test OK" if not fails else f"prereg14_check self-test FAILED: {fails}")
+    return 1 if fails else 0
+
+
+def main() -> int:
+    a = sys.argv[1:]
+    if "--self-test" in a:
+        return self_test()
+    if not a:
+        print(__doc__)
+        return 2
+    gate = Path(a[a.index("--gate") + 1]) if "--gate" in a else HERE / "gate_r14.py"
+    claim = Path(a[a.index("--claim") + 1]) if "--claim" in a else HERE / "claim14.py"
+    problems = check(Path(a[0]), gate, claim, "--freeze" in a)
+    print("\n".join(problems) if problems else "PREREG_R14 check OK: nothing open, constants agree")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

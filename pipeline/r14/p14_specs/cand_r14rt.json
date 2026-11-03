@@ -1,0 +1,26 @@
+{
+ "base": "r11c",
+ "set_seed": {
+  "ml_s0": {
+   "abandon_net": "pipeline/r14/results_real_trigger/models/abandon14_s0.pt",
+   "abandon_threshold": 0.66088
+  },
+  "ml_s1": {
+   "abandon_net": "pipeline/r14/results_real_trigger/models/abandon14_s1.pt",
+   "abandon_threshold": 0.70887
+  },
+  "ml_s2": {
+   "abandon_net": "pipeline/r14/results_real_trigger/models/abandon14_s2.pt",
+   "abandon_threshold": 0.65241
+  },
+  "ml_s3": {
+   "abandon_net": "pipeline/r14/results_real_trigger/models/abandon14_s3.pt",
+   "abandon_threshold": 0.68164
+  },
+  "ml_s4": {
+   "abandon_net": "pipeline/r14/results_real_trigger/models/abandon14_s4.pt",
+   "abandon_threshold": 0.61806
+  }
+ },
+ "why": "R14 fix candidate 'real trigger': r11c with each seed's trigger replaced by a fine-tune on the real player's progress (observe-only run r10b_obs, 275 RP9-week windows), base threshold calibrated to the old trigger's fire count, rule unchanged (learned11, thr_scale 1.5, steady test, persist 1). OFFLINE GATE FAILED: not a candidate for a freeze (fix_real_trigger.md)."
+}

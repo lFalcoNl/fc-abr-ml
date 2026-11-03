@@ -1,0 +1,112 @@
+{
+ "split": "rp9",
+ "n": 20,
+ "arms": {
+  "b_s8_d2": {
+   "arm": "b_s8_d2",
+   "tests_lost": [
+    [
+     "s4",
+     "mpc",
+     "p1203"
+    ]
+   ],
+   "tests_gained": [
+    [
+     "s1",
+     "bba",
+     "p1203"
+    ]
+   ],
+   "weakest5_ctrl": [
+    "ttp_mpc:p1203",
+    "bola:rebuffer_s",
+    "bola:rebuffer_ratio",
+    "bola:stall_count",
+    "bola:longest_stall_s"
+   ],
+   "dz_weakest5": {
+    "ttp_mpc:p1203": -0.15877330724312644,
+    "bola:rebuffer_s": 0.0,
+    "bola:rebuffer_ratio": 0.0,
+    "bola:stall_count": 0.0,
+    "bola:longest_stall_s": 0.0
+   },
+   "dz_ssim_ni_vs_bba": 1.8459467783096954,
+   "qoe_vs_ttp_mpc": {
+    "test": "sup",
+    "diff": 0.04406122448979557,
+    "margin": 0.0,
+    "ci": [
+     -0.11367448979591854,
+     0.20298010204081568
+    ],
+    "p": 0.28957104289571045,
+    "pass": false
+   },
+   "A1_no_test_lost": false,
+   "A2_ttp_mpc_qoe_passes": false,
+   "A3_weakest_margins": true,
+   "ACCEPT": false,
+   "passed": 227,
+   "of": 420,
+   "means": {
+    "qoe_lin": 12.912056058594107,
+    "ssim_qoe": 18.713033248436847,
+    "ssim_db": 20.764639390690924,
+    "ssim_var_db": 2.094347936884378,
+    "p1203": 4.231234757853475,
+    "bitrate_mbps": 13.571489795918367,
+    "rebuffer_s": 0.0,
+    "stall_count": 0.0,
+    "longest_stall_s": 0.0,
+    "stalled": 0.0,
+    "startup_s": 0.3886408205555414,
+    "abandons": 0.23000000000000004
+   },
+   "vs_ctrl": {
+    "qoe_lin": {
+     "diff": 0.026551020408162818,
+     "lo": -0.008857142857142992,
+     "hi": 0.06100102040816287,
+     "se": 0.021233484275168954
+    },
+    "ssim_db": {
+     "diff": 0.04449001986158994,
+     "lo": 0.016859991601591354,
+     "hi": 0.07980063621115151,
+     "se": 0.019130895018103392
+    },
+    "ssim_qoe": {
+     "diff": 0.020497277919919732,
+     "lo": -0.004689433149161271,
+     "hi": 0.04964825117200508,
+     "se": 0.016516013471479137
+    },
+    "p1203": {
+     "diff": -0.002341285159114648,
+     "lo": -0.026302342194940567,
+     "hi": 0.020207655160905866,
+     "se": 0.014136777311807427
+    },
+    "rebuffer_s": {
+     "diff": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "se": 0.0
+    },
+    "stalled": {
+     "diff": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "se": 0.0
+    }
+   }
+  }
+ },
+ "ctrl": {
+  "passed": 227,
+  "of": 420
+ },
+ "ACCEPTED": []
+}

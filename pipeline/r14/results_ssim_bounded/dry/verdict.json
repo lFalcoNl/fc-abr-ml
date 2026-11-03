@@ -1,0 +1,328 @@
+{
+ "split": "rp9",
+ "n": 5,
+ "arms": {
+  "b_s8_d2": {
+   "arm": "b_s8_d2",
+   "tests_lost": [
+    [
+     "mean",
+     "mpc",
+     "p1203"
+    ],
+    [
+     "mean",
+     "ttp_mpc",
+     "p1203"
+    ],
+    [
+     "s0",
+     "pensieve_puffer",
+     "ssim_db"
+    ],
+    [
+     "s0",
+     "ttp_mpc",
+     "qoe_lin"
+    ],
+    [
+     "s0",
+     "ttp_mpc",
+     "p1203"
+    ],
+    [
+     "s0",
+     "ttp_mpc",
+     "ssim_db"
+    ],
+    [
+     "s2",
+     "pensieve_puffer",
+     "ssim_db"
+    ],
+    [
+     "s2",
+     "ttp_mpc",
+     "qoe_lin"
+    ],
+    [
+     "s2",
+     "ttp_mpc",
+     "p1203"
+    ],
+    [
+     "s2",
+     "ttp_mpc",
+     "ssim_db"
+    ],
+    [
+     "s4",
+     "robustmpc",
+     "p1203"
+    ],
+    [
+     "s4",
+     "bola",
+     "p1203"
+    ],
+    [
+     "s4",
+     "pensieve_puffer",
+     "p1203"
+    ],
+    [
+     "s4",
+     "ttp_mpc",
+     "p1203"
+    ]
+   ],
+   "tests_gained": [
+    [
+     "s3",
+     "bba",
+     "bitrate_mbps"
+    ],
+    [
+     "s3",
+     "pensieve_puffer",
+     "ssim_db"
+    ],
+    [
+     "s3",
+     "ttp_mpc",
+     "p1203"
+    ],
+    [
+     "s3",
+     "ttp_mpc",
+     "bitrate_mbps"
+    ],
+    [
+     "s3",
+     "ttp_mpc",
+     "ssim_db"
+    ]
+   ],
+   "weakest5_ctrl": [
+    "bba:ssim_db",
+    "fugu:rebuffer_ratio",
+    "fugu:rebuffer_s",
+    "fugu:longest_stall_s",
+    "fugu:stall_count"
+   ],
+   "dz_weakest5": {
+    "bba:ssim_db": 0.46213771468327725,
+    "fugu:rebuffer_ratio": 0.0,
+    "fugu:rebuffer_s": 0.0,
+    "fugu:longest_stall_s": 0.0,
+    "fugu:stall_count": 0.0
+   },
+   "dz_ssim_ni_vs_bba": 0.46213771468327725,
+   "qoe_vs_ttp_mpc": {
+    "test": "sup",
+    "diff": 0.8735879778418074,
+    "margin": 0.0,
+    "ci": [
+     0.043265306122448964,
+     2.346743494153603
+    ],
+    "p": 0.0115988401159884,
+    "pass": true
+   },
+   "A1_no_test_lost": false,
+   "A2_ttp_mpc_qoe_passes": true,
+   "A3_weakest_margins": false,
+   "ACCEPT": false,
+   "passed": 183,
+   "of": 420,
+   "means": {
+    "qoe_lin": 10.202453865034695,
+    "ssim_qoe": 17.995268359984276,
+    "ssim_db": 20.334693976698286,
+    "ssim_var_db": 2.1520097065813033,
+    "p1203": 3.6695622229477607,
+    "bitrate_mbps": 11.492326530612246,
+    "rebuffer_s": 0.5667694651541939,
+    "stall_count": 0.2,
+    "longest_stall_s": 0.5667694651541939,
+    "stalled": 0.2,
+    "startup_s": 0.42646557317705014,
+    "abandons": 0.8800000000000001
+   },
+   "vs_ctrl": {
+    "qoe_lin": {
+     "diff": -0.00800000000000054,
+     "lo": -0.07379591836734747,
+     "hi": 0.05779591836734639,
+     "se": 0.039997518764344646
+    },
+    "ssim_db": {
+     "diff": 0.0697544505347949,
+     "lo": -0.031176230633107593,
+     "hi": 0.21281707781328266,
+     "se": 0.07416209983172956
+    },
+    "ssim_qoe": {
+     "diff": 0.019623885560366004,
+     "lo": -0.088905727060218,
+     "hi": 0.12815349818095,
+     "se": 0.06597544840157082
+    },
+    "p1203": {
+     "diff": -0.034456296846517985,
+     "lo": -0.0829582288801097,
+     "hi": -0.0028075824989986843,
+     "se": 0.024361898596082378
+    },
+    "rebuffer_s": {
+     "diff": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "se": 0.0
+    },
+    "stalled": {
+     "diff": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "se": 0.0
+    }
+   }
+  },
+  "b_b12_d1": {
+   "arm": "b_b12_d1",
+   "tests_lost": [
+    [
+     "s0",
+     "mpc",
+     "p1203"
+    ],
+    [
+     "s0",
+     "ttp_mpc",
+     "p1203"
+    ]
+   ],
+   "tests_gained": [
+    [
+     "s2",
+     "bba",
+     "p1203"
+    ],
+    [
+     "s3",
+     "bba",
+     "bitrate_mbps"
+    ],
+    [
+     "s3",
+     "pensieve_puffer",
+     "ssim_db"
+    ],
+    [
+     "s3",
+     "ttp_mpc",
+     "bitrate_mbps"
+    ],
+    [
+     "s3",
+     "ttp_mpc",
+     "ssim_db"
+    ],
+    [
+     "s4",
+     "mpc",
+     "p1203"
+    ]
+   ],
+   "weakest5_ctrl": [
+    "bba:ssim_db",
+    "fugu:rebuffer_ratio",
+    "fugu:rebuffer_s",
+    "fugu:longest_stall_s",
+    "fugu:stall_count"
+   ],
+   "dz_weakest5": {
+    "bba:ssim_db": 0.41910348846390055,
+    "fugu:rebuffer_ratio": -0.0038980995755094616,
+    "fugu:rebuffer_s": -0.003798758643411837,
+    "fugu:longest_stall_s": -0.003798758643411837,
+    "fugu:stall_count": -0.11264367816091947
+   },
+   "dz_ssim_ni_vs_bba": 0.41910348846390055,
+   "qoe_vs_ttp_mpc": {
+    "test": "sup",
+    "diff": 0.9283482728187528,
+    "margin": 0.0,
+    "ci": [
+     0.03516845824225125,
+     2.3991516574189093
+    ],
+    "p": 0.0115988401159884,
+    "pass": true
+   },
+   "A1_no_test_lost": false,
+   "A2_ttp_mpc_qoe_passes": true,
+   "A3_weakest_margins": false,
+   "ACCEPT": false,
+   "passed": 196,
+   "of": 420,
+   "means": {
+    "qoe_lin": 10.257214160011642,
+    "ssim_qoe": 18.02200745278332,
+    "ssim_db": 20.301113796901557,
+    "ssim_var_db": 2.088435200542656,
+    "p1203": 3.7128847577405097,
+    "bitrate_mbps": 11.468816326530611,
+    "rebuffer_s": 0.5715660617872994,
+    "stall_count": 0.24,
+    "longest_stall_s": 0.5715660617872994,
+    "stalled": 0.24,
+    "startup_s": 0.42646557317705014,
+    "abandons": 0.9200000000000002
+   },
+   "vs_ctrl": {
+    "qoe_lin": {
+     "diff": 0.04676029497694474,
+     "lo": 0.0004593654640943967,
+     "hi": 0.09355102040816306,
+     "se": 0.028295335849260993
+    },
+    "ssim_db": {
+     "diff": 0.03617427073806354,
+     "lo": 0.00943817594630616,
+     "hi": 0.06738082722972863,
+     "se": 0.017611748110462757
+    },
+    "ssim_qoe": {
+     "diff": 0.04636297835941079,
+     "lo": 0.009165294741781339,
+     "hi": 0.08356066197704023,
+     "se": 0.022612573627738268
+    },
+    "p1203": {
+     "diff": 0.008866237946230893,
+     "lo": -0.014719022710130147,
+     "hi": 0.033012011982566224,
+     "se": 0.014507913280454823
+    },
+    "rebuffer_s": {
+     "diff": 0.0047965966331054944,
+     "lo": 0.0,
+     "hi": 0.014389789899316486,
+     "se": 0.004373796321980695
+    },
+    "stalled": {
+     "diff": 0.04,
+     "lo": 0.0,
+     "hi": 0.12000000000000002,
+     "se": 0.03647416413373861
+    }
+   }
+  }
+ },
+ "ctrl": {
+  "passed": 192,
+  "of": 420
+ },
+ "ACCEPTED": []
+}

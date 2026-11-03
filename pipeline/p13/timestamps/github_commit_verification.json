@@ -1,0 +1,16 @@
+{
+ "note": "Read-only GitHub API reads made from the R14 audit worktree session (nothing was written to GitHub). GitHub's commit object carries a 'verification' block for signed commits; verified_at is written by GitHub's server when it verified the signature after the push. It is GitHub's record that a commit with this exact id existed at that time; it is visible only to accounts with read access while the repository is private. Reproduce: gh api repos/lFalcoNl/fc-abr-ml/commits/<sha> --jq '.commit.verification'",
+ "read_utc": "2026-11-02T19:39:25Z",
+ "repository": {"html_url": "https://github.com/lFalcoNl/fc-abr-ml", "visibility": "private", "default_branch": "main", "pushed_at": "2026-11-02T19:16:36Z", "tags_on_github": 0, "releases_on_github": 0, "anonymous_fetch_of_repository_page": "HTTP 404 (also for the mirror https://github.com/ghostCODERWEB/fc-abr)"},
+ "commits": [
+  {"commit": "ece3bff4192866f128829451155bc955104b911f", "committer_date_in_commit": "2026-10-31T18:37:25+00:00", "signature": "SSH signature in the commit object", "github_verification": {"verified": true, "reason": "valid", "verified_at": "2026-10-31T18:37:27Z"}, "push_event_server_created_at": "2026-10-31T18:37:29Z (from pipeline/p13/timestamps/github_push_events.json on main, written by the coordinator)"},
+  {"commit": "85eafbeffc13e2b0512a191649caf4e2c961b80f", "committer_date_in_commit": "2026-11-02T18:13:26+00:00", "signature": "SSH signature in the commit object", "github_verification": {"verified": true, "reason": "valid", "verified_at": "2026-11-02T18:13:41Z"}, "push_event_server_created_at": "not matched in github_push_events.json (its head-only matching found ece3bff only)"},
+  {"commit": "691ca83f436bd35ab10c82ffe6a48db532106243", "committer_date_in_commit": "2026-11-02T18:44:18+00:00", "signature": "SSH signature in the commit object", "github_verification": {"verified": true, "reason": "valid", "verified_at": "2026-11-02T18:44:22Z"}, "push_event_server_created_at": "not matched in github_push_events.json (its head-only matching found ece3bff only)"}
+ ],
+ "local_unpushed_tags_in_the_coordinating_checkout": [
+  {"tag": "prereg/rp13-logged", "target": "ece3bff4192866f128829451155bc955104b911f", "tagger": "Claude", "tagger_date": "2026-11-02T19:14:22+00:00", "signed": false},
+  {"tag": "prereg/rp13-amend-1", "target": "691ca83f436bd35ab10c82ffe6a48db532106243", "tagger": "Claude", "tagger_date": "2026-11-02T19:14:22+00:00", "signed": false},
+  {"tag": "audit/r14-brief", "target": "85eafbeffc13e2b0512a191649caf4e2c961b80f", "tagger": "Claude", "tagger_date": "2026-11-02T19:14:22+00:00", "signed": false}
+ ],
+ "what_this_is_not": "not an independent third-party timestamp in the sense of TIMESTAMPS.md section 4: GitHub also hosts the repository, and the records are private while the repository is; the owner obtains the external records described there."
+}

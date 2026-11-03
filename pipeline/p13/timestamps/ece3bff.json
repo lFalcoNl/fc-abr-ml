@@ -1,0 +1,94 @@
+{
+ "schema": "fc-abr prereg_manifest v1",
+ "generated_utc": "2026-11-02T19:33:58+00:00",
+ "generator": {
+  "script": "pipeline/prereg_manifest.py",
+  "script_sha256": "d6a091cf4eb5f45ce62798ec32094c3ffcfb0314e6db73fbfa4c7799e2551b58",
+  "git_version": "git version 2.43.0",
+  "local_only": "no network access, no repository writes; the owner publishes"
+ },
+ "repository": "https://github.com/lFalcoNl/fc-abr-ml (branch main)",
+ "what": "RP13 browser look logged in TEST_LOOKS.jsonl before any window was played (PREREG_R13, candidate r11c, 6000 windows of the week 2023-12-01..07, 10 machines at this commit; amended to 60 workers by 691ca83); test13 PASS recorded in LEDGER",
+ "suggested_tag": "prereg/rp13-logged",
+ "commit": "ece3bff4192866f128829451155bc955104b911f",
+ "commit_abbrev": "ece3bff",
+ "tree": "28c5ee43ec2140e8b8147830b06b74bca235f727",
+ "parents": [
+  "b88888b90f901435901ddc89097503fd4f05910c"
+ ],
+ "author": {
+  "name": "Claude",
+  "email": "noreply@anthropic.com",
+  "date": "2026-10-31T18:37:25+00:00"
+ },
+ "committer": {
+  "name": "Claude",
+  "email": "noreply@anthropic.com",
+  "date": "2026-10-31T18:37:25+00:00"
+ },
+ "subject": "PREREG_R13: test13 PASS in LEDGER; RP13 browser test logged (r11c, 6000 windows of 2023-12-01..07, 10 machines, one final analysis), before any window is played",
+ "signature_in_commit_object": true,
+ "dates_note": "author and committer dates are written by the committing machine and are not evidence of time on their own; the external records listed in TIMESTAMPS.md are",
+ "files": [
+  {
+   "path": "pipeline/PREREG_R13.md",
+   "git_blob_sha1": "ce6690ec1527f54dd3388b159e80d5ce19c0f9cc",
+   "bytes": 5010,
+   "sha256": "f3267c4019ef9bf310451b583bca83d2fa55ae8febefb426c8e98acc2ae14714",
+   "note": "the frozen protocol (text frozen 2026-10-31; binding from the commit that wrote R13.lock)"
+  },
+  {
+   "path": "pipeline/R13.lock",
+   "git_blob_sha1": "bf65407226dd5596ebabc07671f188d057a042f0",
+   "bytes": 19674,
+   "sha256": "26778c77991c49ca3774ea904e310cd8daa9d9f1aef8e0230bef644cc6c7b509",
+   "note": "sha256 of every locked file at the freeze (utc 2026-10-31T16:42:50Z); its own sha256 is the lock_sha256 field of the rp13 look"
+  },
+  {
+   "path": "pipeline/TEST_LOOKS.jsonl",
+   "git_blob_sha1": "a60b1beb4328e09318de9fa68d03514efef03dd3",
+   "bytes": 19654,
+   "sha256": "74e44407e373b03a9d8191cb7556df307f17a93b346ddd5fc17bbb166fb0a7d2",
+   "note": "its last line is the rp13 look (candidate hash, lock hash, week 2023-12-01, draw hash, 6000 windows, 10 machines, utc 2026-10-31T18:37:23Z)"
+  },
+  {
+   "path": "pipeline/R13_DESIGN.md",
+   "git_blob_sha1": "b9faa3c91032909ce3e308f9f9081cd55975965c",
+   "bytes": 10847,
+   "sha256": "39dbc520349687ba86e0db577d45eb8c672a7873535ed4a8a2112207073fac2f",
+   "note": "design note: pool, Fugu port, metrics, the primary test list fixed before any week was drawn"
+  },
+  {
+   "path": "pipeline/p13_runs/draw_r13.json",
+   "git_blob_sha1": "3fcf964a489ad9ce0090c3086063b835bb131c45",
+   "bytes": 601,
+   "sha256": "2edd5bbb7ecdbe23cded3b1548a53434ca05cfc3bbc56ce8d785cfd994479222",
+   "note": "the R13 draw (seed 20261113; shuffled never-read months; confirm13 2023-11-01, test13 2023-02-01, rp13 2023-12-01; file metadata only); its sha256 is the draw_sha256 field of the rp13 look"
+  }
+ ],
+ "absent_at_commit": [
+  {
+   "path": "pipeline/p13/draw_r13.json",
+   "note": "the task and AMENDMENT_RP13_1.md section 2 name the draw as p13/draw_r13.json; at this commit the draw record lives at pipeline/p13_runs/draw_r13.json (hashed in this manifest); its sha256 2edd5bbb... is the draw_sha256 that TEST_LOOKS.jsonl cites"
+  }
+ ],
+ "verify": [
+  "# Verification recipe for commit ece3bff4192866f128829451155bc955104b911f",
+  "# 1. the commit exists and its tree is the recorded one",
+  "git -C <repo> cat-file -t ece3bff4192866f128829451155bc955104b911f            # prints: commit",
+  "git -C <repo> rev-parse ece3bff4192866f128829451155bc955104b911f^{tree}       # must print 28c5ee43ec2140e8b8147830b06b74bca235f727",
+  "git -C <repo> show -s --format='%aI %cI %s' ece3bff4192866f128829451155bc955104b911f",
+  "# 2. each file at that commit hashes to the recorded sha256",
+  "git -C <repo> show ece3bff4192866f128829451155bc955104b911f:pipeline/PREREG_R13.md | sha256sum   # f3267c4019ef9bf310451b583bca83d2fa55ae8febefb426c8e98acc2ae14714",
+  "git -C <repo> show ece3bff4192866f128829451155bc955104b911f:pipeline/R13.lock | sha256sum   # 26778c77991c49ca3774ea904e310cd8daa9d9f1aef8e0230bef644cc6c7b509",
+  "git -C <repo> show ece3bff4192866f128829451155bc955104b911f:pipeline/TEST_LOOKS.jsonl | sha256sum   # 74e44407e373b03a9d8191cb7556df307f17a93b346ddd5fc17bbb166fb0a7d2",
+  "git -C <repo> show ece3bff4192866f128829451155bc955104b911f:pipeline/R13_DESIGN.md | sha256sum   # 39dbc520349687ba86e0db577d45eb8c672a7873535ed4a8a2112207073fac2f",
+  "git -C <repo> show ece3bff4192866f128829451155bc955104b911f:pipeline/p13_runs/draw_r13.json | sha256sum   # 2edd5bbb7ecdbe23cded3b1548a53434ca05cfc3bbc56ce8d785cfd994479222",
+  "# 3. paths recorded as absent at the commit (expected to fail):",
+  "git -C <repo> cat-file -e ece3bff4192866f128829451155bc955104b911f:pipeline/p13/draw_r13.json || echo absent   # pipeline/p13/draw_r13.json",
+  "# 4. the manifest file itself: its sha256 is the value carried into the external record",
+  "sha256sum pipeline/p13/timestamps/ece3bff.json",
+  "# or let the script do 1-3:",
+  "python3 pipeline/prereg_manifest.py verify pipeline/p13/timestamps/ece3bff.json"
+ ]
+}

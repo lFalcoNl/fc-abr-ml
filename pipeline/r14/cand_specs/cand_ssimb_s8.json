@@ -1,0 +1,5 @@
+{
+ "base": "r11c",
+ "set": {"ssim_w": 8, "ssim_var_w": 0},
+ "why": "R14 draft (fix_ssim_bounded.md): r11c with the planner's SSIM level term (abr.policy.rcabr13, unbounded). Resolved by cand13.specs and built by specs13.build without any code change, so realplayer13/pilot13.py --ml2 ssimb_s8 plays it as is once this file is copied to pipeline/p13_specs/. The bounded variant (ssimb_core.RCABR14S) needs the realplayer14 hook described in the .md."
+}

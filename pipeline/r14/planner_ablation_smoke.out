@@ -1,0 +1,373 @@
+[planner_ablation] rp9: 20 windows x 34 arms, 3 workers, rows -> /home/user/fc-abr-r14/pipeline/r14/planner_runs_dry; code and inputs from /home/user/fc-abr
+[planner_ablation rp9] window 0 (1/20), 15 s elapsed, eta 289 s
+[planner_ablation rp9] window 150 (2/20), 16 s elapsed, eta 145 s
+[planner_ablation rp9] window 300 (3/20), 16 s elapsed, eta 93 s
+[planner_ablation rp9] window 450 (4/20), 27 s elapsed, eta 107 s
+[planner_ablation rp9] window 600 (5/20), 27 s elapsed, eta 81 s
+[planner_ablation rp9] window 750 (6/20), 28 s elapsed, eta 66 s
+[planner_ablation rp9] window 900 (7/20), 39 s elapsed, eta 73 s
+[planner_ablation rp9] window 1050 (8/20), 39 s elapsed, eta 59 s
+[planner_ablation rp9] window 1200 (9/20), 40 s elapsed, eta 49 s
+[planner_ablation rp9] window 1350 (10/20), 51 s elapsed, eta 51 s
+[planner_ablation rp9] window 1500 (11/20), 52 s elapsed, eta 42 s
+[planner_ablation rp9] window 1650 (12/20), 52 s elapsed, eta 35 s
+[planner_ablation rp9] window 1800 (13/20), 64 s elapsed, eta 34 s
+[planner_ablation rp9] window 1950 (14/20), 64 s elapsed, eta 27 s
+[planner_ablation rp9] window 2100 (15/20), 66 s elapsed, eta 22 s
+[planner_ablation rp9] window 2250 (16/20), 77 s elapsed, eta 19 s
+[planner_ablation rp9] window 2400 (17/20), 77 s elapsed, eta 14 s
+[planner_ablation rp9] window 2550 (18/20), 78 s elapsed, eta 9 s
+[planner_ablation rp9] window 2700 (19/20), 88 s elapsed, eta 5 s
+[planner_ablation rp9] window 2850 (20/20), 88 s elapsed, eta 0 s
+[planner_ablation] done in 89 s
+
+seconds per window per arm (20 timed windows, rp9):
+  full_ml_s0                  0.79 s  (max 1.0)
+  planner_a1_s0               0.74 s  (max 0.9)
+  ttpmpc_trig_s0              0.26 s  (max 0.3)
+  full_ml_s1                  0.78 s  (max 0.9)
+  planner_a1_s1               0.79 s  (max 1.1)
+  ttpmpc_trig_s1              0.28 s  (max 0.4)
+  full_ml_s2                  0.79 s  (max 0.9)
+  planner_a1_s2               0.77 s  (max 0.9)
+  ttpmpc_trig_s2              0.28 s  (max 0.4)
+  full_ml_s3                  0.75 s  (max 1.0)
+  planner_a1_s3               0.76 s  (max 1.0)
+  ttpmpc_trig_s3              0.27 s  (max 0.4)
+  full_ml_s4                  0.73 s  (max 0.8)
+  planner_a1_s4               0.75 s  (max 1.0)
+  ttpmpc_trig_s4              0.25 s  (max 0.3)
+  ttpmpc_a1                   0.24 s  (max 0.3)
+  pool_fugu                   0.12 s  (max 0.2)
+  pool_bba                    0.08 s  (max 0.1)
+  pool_mpc                    0.12 s  (max 0.2)
+  pool_robustmpc              0.11 s  (max 0.1)
+  pool_bola                   0.07 s  (max 0.1)
+  pool_pensieve_puffer        0.10 s  (max 0.2)
+  ttpmpc6_trig_s0             0.27 s  (max 0.4)
+  ttpmpc6_trig_s1             0.24 s  (max 0.3)
+  ttpmpc6_trig_s2             0.25 s  (max 0.4)
+  ttpmpc6_trig_s3             0.26 s  (max 0.3)
+  ttpmpc6_trig_s4             0.27 s  (max 0.4)
+  ttpmpc6_a1                  0.24 s  (max 0.4)
+  pool_trig_fugu_s0           0.14 s  (max 0.2)
+  pool_trig_bba_s0            0.09 s  (max 0.2)
+  pool_trig_mpc_s0            0.14 s  (max 0.2)
+  pool_trig_robustmpc_s0      0.14 s  (max 0.2)
+  pool_trig_bola_s0           0.09 s  (max 0.1)
+  pool_trig_pensieve_puffer_s0    0.11 s  (max 0.2)
+estimated full run on rp9 (3000 windows, 34 arms, 3 workers): 3.4 h wall (10.1 CPU-h)
+estimated full run on dev6 (1500 windows, 34 arms, 3 workers): 1.7 h wall (5.0 CPU-h)
+
+real	1m28.718s
+user	4m7.342s
+sys	0m3.917s
+[planner_ablation score] rp9: 20 windows, 34 arms
+
+arm                         qoe_lin rebuffer_s stall_count longest_stall_s    stalled  startup_s bitrate_mbps    ssim_db ssim_var_db   ssim_qoe      p1203   abandons
+full_ml_s0                  14.8663     0.0000     0.0000     0.0000     0.0000     0.2184    15.2923    21.0037     2.1376    18.9097     4.3694     0.0500
+planner_a1_s0               14.6806     0.0169     0.0500     0.0169     0.0500     0.2184    15.2277    20.9835     2.1550    18.8656     4.3461     0.4000
+ttpmpc_trig_s0              14.8497     0.0000     0.0000     0.0000     0.0000     0.2184    15.2757    20.9996     2.1347    18.9085     4.3664     0.1000
+full_ml_s1                  14.8596     0.0000     0.0000     0.0000     0.0000     0.2184    15.2856    21.0034     2.1377    18.9093     4.3694     0.0500
+planner_a1_s1               14.6819     0.0169     0.0500     0.0169     0.0500     0.2184    15.2281    20.9835     2.1550    18.8656     4.3461     0.4000
+ttpmpc_trig_s1              14.8497     0.0000     0.0000     0.0000     0.0000     0.2184    15.2757    20.9996     2.1347    18.9085     4.3664     0.1000
+full_ml_s2                  14.8639     0.0000     0.0000     0.0000     0.0000     0.2184    15.2899    21.0038     2.1395    18.9080     4.3696     0.0500
+planner_a1_s2               14.6841     0.0169     0.0500     0.0169     0.0500     0.2184    15.2315    20.9837     2.1576    18.8633     4.3463     0.3500
+ttpmpc_trig_s2              14.8497     0.0000     0.0000     0.0000     0.0000     0.2184    15.2757    20.9996     2.1347    18.9085     4.3664     0.1000
+full_ml_s3                  14.8602     0.0000     0.0000     0.0000     0.0000     0.2184    15.2862    21.0029     2.1358    18.9106     4.3690     0.0500
+planner_a1_s3               14.6819     0.0169     0.0500     0.0169     0.0500     0.2184    15.2281    20.9828     2.1536    18.8663     4.3466     0.3500
+ttpmpc_trig_s3              14.8497     0.0000     0.0000     0.0000     0.0000     0.2184    15.2757    20.9996     2.1347    18.9085     4.3664     0.1000
+full_ml_s4                  14.8597     0.0000     0.0000     0.0000     0.0000     0.2184    15.2857    21.0053     2.1395    18.9094     4.3721     0.0500
+planner_a1_s4               14.6856     0.0169     0.0500     0.0169     0.0500     0.2184    15.2331    20.9853     2.1576    18.8649     4.3485     0.3500
+ttpmpc_trig_s4              14.8497     0.0000     0.0000     0.0000     0.0000     0.2184    15.2757    20.9996     2.1347    18.9085     4.3664     0.1000
+ttpmpc_a1                   14.6909     0.0169     0.0500     0.0169     0.0500     0.2184    15.2265    20.9805     2.1524    18.8652     4.3515     0.4000
+pool_fugu                    5.1748     0.0169     0.0500     0.0169     0.0500     0.2184    11.0839    20.3525     1.1524    19.2168     3.0804     0.2000
+pool_bba                    13.6523     0.0000     0.0000     0.0000     0.0000     0.3446    14.6597    21.0579     2.0753    19.0250     4.3650     0.2000
+pool_mpc                    14.4044     0.0169     0.0500     0.0169     0.0500     0.2184    14.9461    20.9439     2.1252    18.8551     4.3391     0.4000
+pool_robustmpc              13.5789     0.0169     0.0500     0.0169     0.0500     0.2184    14.1298    20.8293     2.0887    18.7763     4.2277     0.3000
+pool_bola                   13.9382     0.0169     0.0500     0.0169     0.0500     0.2184    14.4979    20.8766     2.1123    18.8005     4.3039     0.3500
+pool_pensieve_puffer        14.3507     0.0169     0.0500     0.0169     0.0500     0.3349    15.0406    21.0705     2.1414    18.9659     4.3511     0.4000
+ttpmpc6_trig_s0             14.8487     0.0000     0.0000     0.0000     0.0000     0.2184    15.2869    21.0039     2.1379    18.9097     4.3701     0.0500
+ttpmpc6_trig_s1             14.8487     0.0000     0.0000     0.0000     0.0000     0.2184    15.2869    21.0039     2.1379    18.9097     4.3701     0.0500
+ttpmpc6_trig_s2             14.8487     0.0000     0.0000     0.0000     0.0000     0.2184    15.2869    21.0039     2.1379    18.9097     4.3701     0.0500
+ttpmpc6_trig_s3             14.8487     0.0000     0.0000     0.0000     0.0000     0.2184    15.2869    21.0039     2.1379    18.9097     4.3701     0.0500
+ttpmpc6_trig_s4             14.8487     0.0000     0.0000     0.0000     0.0000     0.2184    15.2869    21.0039     2.1379    18.9097     4.3701     0.0500
+ttpmpc6_a1                  14.6478     0.0169     0.0500     0.0169     0.0500     0.2184    15.2099    20.9833     2.1552    18.8652     4.3482     0.4000
+pool_trig_fugu_s0            5.2668     0.0000     0.0000     0.0000     0.0000     0.2184    11.1323    20.3730     1.1366    19.2596     3.1488     0.0500
+pool_trig_bba_s0            13.6495     0.0000     0.0000     0.0000     0.0000     0.3446    14.6698    21.0623     2.0827    19.0221     4.3623     0.1000
+pool_trig_mpc_s0            14.5201     0.0000     0.0000     0.0000     0.0000     0.2184    14.9461    20.9596     2.1080    18.8947     4.3388     0.0500
+pool_trig_robustmpc_s0      13.9701     0.0000     0.0000     0.0000     0.0000     0.2184    14.4073    20.8842     2.0976    18.8294     4.2758     0.0500
+pool_trig_bola_s0           14.1421     0.0000     0.0000     0.0000     0.0000     0.2184    14.5803    20.9006     2.1003    18.8432     4.3054     0.0500
+pool_trig_pensieve_puffer_s0    14.4675     0.0000     0.0000     0.0000     0.0000     0.3349    15.0617    21.0880     2.1252    19.0062     4.3587     0.1000
+
+claim13 simulator target (descriptive here; the registered tests' logic, alpha 0.05, seed SEED_DECIDE):
+  full_ml        168 of 360; mean-unit misses: fugu:rebuffer_s +0.0169 p0.368, fugu:rebuffer_ratio +0.0001 p0.368, fugu:stall_count +0.0500 p0.368, fugu:longest_stall_s +0.0169 p0.368, fugu:stalled +0.0500 p0.368, bba:rebuffer_s +0.0000 p1.000, bba:rebuffer_ratio +0.0000 p1.000, bba:stall_count +0.0000 p1.000, bba:longest_stall_s +0.0000 p1.000, bba:stalled +0.0000 p1.000, bba:p1203 +0.0049 p0.264, mpc:rebuffer_s +0.0169 p0.368, mpc:rebuffer_ratio +0.0001 p0.368, mpc:stall_count +0.0500 p0.368, mpc:longest_stall_s +0.0169 p0.368, mpc:stalled +0.0500 p0.368, robustmpc:rebuffer_s +0.0169 p0.368, robustmpc:rebuffer_ratio +0.0001 p0.368, robustmpc:stall_count +0.0500 p0.368, robustmpc:longest_stall_s +0.0169 p0.368, robustmpc:stalled +0.0500 p0.368, bola:rebuffer_s +0.0169 p0.368, bola:rebuffer_ratio +0.0001 p0.368, bola:stall_count +0.0500 p0.368, bola:longest_stall_s +0.0169 p0.368, bola:stalled +0.0500 p0.368, pensieve_puffer:rebuffer_s +0.0169 p0.368, pensieve_puffer:rebuffer_ratio +0.0001 p0.368, pensieve_puffer:stall_count +0.0500 p0.368, pensieve_puffer:longest_stall_s +0.0169 p0.368, pensieve_puffer:stalled +0.0500 p0.368, pensieve_puffer:p1203 +0.0188 p0.160
+  planner_a1     166 of 360; mean-unit misses: fugu:rebuffer_s +0.0000 p1.000, fugu:rebuffer_ratio -0.0000 p1.000, fugu:stall_count +0.0000 p1.000, fugu:longest_stall_s +0.0000 p1.000, fugu:stalled +0.0000 p1.000, bba:rebuffer_s -0.0169 p1.000, bba:rebuffer_ratio -0.0001 p1.000, bba:stall_count -0.0500 p1.000, bba:longest_stall_s -0.0169 p1.000, bba:stalled -0.0500 p1.000, bba:p1203 -0.0183 p0.796, mpc:rebuffer_s +0.0000 p1.000, mpc:rebuffer_ratio -0.0000 p1.000, mpc:stall_count +0.0000 p1.000, mpc:longest_stall_s +0.0000 p1.000, mpc:stalled +0.0000 p1.000, robustmpc:rebuffer_s +0.0000 p1.000, robustmpc:rebuffer_ratio -0.0000 p1.000, robustmpc:stall_count +0.0000 p1.000, robustmpc:longest_stall_s +0.0000 p1.000, robustmpc:stalled +0.0000 p1.000, bola:rebuffer_s +0.0000 p1.000, bola:rebuffer_ratio -0.0000 p1.000, bola:stall_count +0.0000 p1.000, bola:longest_stall_s +0.0000 p1.000, bola:stalled +0.0000 p1.000, pensieve_puffer:rebuffer_s +0.0000 p1.000, pensieve_puffer:rebuffer_ratio -0.0000 p1.000, pensieve_puffer:stall_count +0.0000 p1.000, pensieve_puffer:longest_stall_s +0.0000 p1.000, pensieve_puffer:stalled +0.0000 p1.000, pensieve_puffer:p1203 -0.0043 p0.674
+  ttpmpc_trig    168 of 360; mean-unit misses: fugu:rebuffer_s +0.0169 p0.368, fugu:rebuffer_ratio +0.0001 p0.368, fugu:stall_count +0.0500 p0.368, fugu:longest_stall_s +0.0169 p0.368, fugu:stalled +0.0500 p0.368, bba:rebuffer_s +0.0000 p1.000, bba:rebuffer_ratio +0.0000 p1.000, bba:stall_count +0.0000 p1.000, bba:longest_stall_s +0.0000 p1.000, bba:stalled +0.0000 p1.000, bba:p1203 +0.0014 p0.415, mpc:rebuffer_s +0.0169 p0.368, mpc:rebuffer_ratio +0.0001 p0.368, mpc:stall_count +0.0500 p0.368, mpc:longest_stall_s +0.0169 p0.368, mpc:stalled +0.0500 p0.368, robustmpc:rebuffer_s +0.0169 p0.368, robustmpc:rebuffer_ratio +0.0001 p0.368, robustmpc:stall_count +0.0500 p0.368, robustmpc:longest_stall_s +0.0169 p0.368, robustmpc:stalled +0.0500 p0.368, bola:rebuffer_s +0.0169 p0.368, bola:rebuffer_ratio +0.0001 p0.368, bola:stall_count +0.0500 p0.368, bola:longest_stall_s +0.0169 p0.368, bola:stalled +0.0500 p0.368, pensieve_puffer:rebuffer_s +0.0169 p0.368, pensieve_puffer:rebuffer_ratio +0.0001 p0.368, pensieve_puffer:stall_count +0.0500 p0.368, pensieve_puffer:longest_stall_s +0.0169 p0.368, pensieve_puffer:stalled +0.0500 p0.368, pensieve_puffer:p1203 +0.0153 p0.183
+  ttpmpc6_trig   168 of 360; mean-unit misses: fugu:rebuffer_s +0.0169 p0.368, fugu:rebuffer_ratio +0.0001 p0.368, fugu:stall_count +0.0500 p0.368, fugu:longest_stall_s +0.0169 p0.368, fugu:stalled +0.0500 p0.368, bba:rebuffer_s +0.0000 p1.000, bba:rebuffer_ratio +0.0000 p1.000, bba:stall_count +0.0000 p1.000, bba:longest_stall_s +0.0000 p1.000, bba:stalled +0.0000 p1.000, bba:p1203 +0.0051 p0.250, mpc:rebuffer_s +0.0169 p0.368, mpc:rebuffer_ratio +0.0001 p0.368, mpc:stall_count +0.0500 p0.368, mpc:longest_stall_s +0.0169 p0.368, mpc:stalled +0.0500 p0.368, robustmpc:rebuffer_s +0.0169 p0.368, robustmpc:rebuffer_ratio +0.0001 p0.368, robustmpc:stall_count +0.0500 p0.368, robustmpc:longest_stall_s +0.0169 p0.368, robustmpc:stalled +0.0500 p0.368, bola:rebuffer_s +0.0169 p0.368, bola:rebuffer_ratio +0.0001 p0.368, bola:stall_count +0.0500 p0.368, bola:longest_stall_s +0.0169 p0.368, bola:stalled +0.0500 p0.368, pensieve_puffer:rebuffer_s +0.0169 p0.368, pensieve_puffer:rebuffer_ratio +0.0001 p0.368, pensieve_puffer:stall_count +0.0500 p0.368, pensieve_puffer:longest_stall_s +0.0169 p0.368, pensieve_puffer:stalled +0.0500 p0.368, pensieve_puffer:p1203 +0.0191 p0.162
+
+contrasts (positive favours the first arm; paired recording-clustered bootstrap, 95% CI, one-sided p):
+  full_ml - planner_a1
+      qoe_lin          +0.1791 [+0.0289, +0.3802] p 0.003
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0232 [+0.0012, +0.0553] p 0.003
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0583 [+0.0068, +0.1256] p 0.003
+      ssim_db          +0.0201 [+0.0000, +0.0526] p 0.027
+      ssim_qoe         +0.0443 [-0.0020, +0.1234] p 0.049
+      ssim_var_db      +0.0177 [-0.0166, +0.0683] p 0.276
+  full_ml - ttpmpc_trig
+      qoe_lin          +0.0122 [-0.0257, +0.0580] p 0.293
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            +0.0035 [-0.0005, +0.0096] p 0.083
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0122 [-0.0257, +0.0580] p 0.292
+      ssim_db          +0.0042 [-0.0027, +0.0126] p 0.138
+      ssim_qoe         +0.0009 [-0.0054, +0.0089] p 0.436
+      ssim_var_db      -0.0033 [-0.0082, +0.0000] p 1.000
+  ttpmpc_trig - ttpmpc_a1
+      qoe_lin          +0.1588 [+0.0004, +0.3655] p 0.022
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0149 [+0.0012, +0.0313] p 0.003
+      startup_s        +0.0000 [-0.0000, +0.0000] p 0.648
+      bitrate_mbps     +0.0492 [-0.0073, +0.1202] p 0.053
+      ssim_db          +0.0191 [-0.0016, +0.0523] p 0.054
+      ssim_qoe         +0.0433 [-0.0020, +0.1220] p 0.049
+      ssim_var_db      +0.0177 [-0.0166, +0.0683] p 0.276
+  planner_a1 - ttpmpc_a1
+      qoe_lin          -0.0081 [-0.0353, +0.0118] p 0.731
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   -0.0000 [-0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            -0.0048 [-0.0171, +0.0026] p 0.736
+      startup_s        +0.0000 [-0.0000, +0.0000] p 0.648
+      bitrate_mbps     +0.0031 [-0.0271, +0.0307] p 0.405
+      ssim_db          +0.0032 [-0.0031, +0.0110] p 0.178
+      ssim_qoe         -0.0001 [-0.0064, +0.0079] p 0.549
+      ssim_var_db      -0.0034 [-0.0083, +0.0000] p 1.000
+  full_ml - ttpmpc_a1
+      qoe_lin          +0.1710 [+0.0255, +0.3755] p 0.000
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0184 [+0.0010, +0.0402] p 0.001
+      startup_s        +0.0000 [-0.0000, +0.0000] p 0.648
+      bitrate_mbps     +0.0614 [+0.0108, +0.1302] p 0.003
+      ssim_db          +0.0233 [+0.0019, +0.0608] p 0.001
+      ssim_qoe         +0.0442 [-0.0062, +0.1305] p 0.098
+      ssim_var_db      +0.0143 [-0.0197, +0.0661] p 0.330
+  full_ml - ttpmpc6_trig
+      qoe_lin          +0.0133 [-0.0042, +0.0450] p 0.333
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            -0.0003 [-0.0022, +0.0014] p 0.604
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0010 [-0.0042, +0.0081] p 0.422
+      ssim_db          -0.0001 [-0.0010, +0.0008] p 0.580
+      ssim_qoe         -0.0003 [-0.0020, +0.0011] p 0.599
+      ssim_var_db      -0.0002 [-0.0020, +0.0013] p 0.557
+  ttpmpc6_trig - ttpmpc6_a1
+      qoe_lin          +0.2009 [+0.0398, +0.4022] p 0.002
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0219 [+0.0008, +0.0522] p 0.003
+      startup_s        +0.0000 [-0.0000, +0.0000] p 0.648
+      bitrate_mbps     +0.0770 [+0.0163, +0.1514] p 0.003
+      ssim_db          +0.0206 [+0.0005, +0.0533] p 0.012
+      ssim_qoe         +0.0445 [-0.0020, +0.1236] p 0.048
+      ssim_var_db      +0.0173 [-0.0166, +0.0683] p 0.278
+  full_ml_s0 - pool_trig_fugu_s0
+      qoe_lin          +9.5996 [+9.4830, +9.6755] p 0.000
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            +1.2205 [+1.1982, +1.2360] p 0.000
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +4.1600 [+4.1179, +4.1981] p 0.000
+      ssim_db          +0.6307 [+0.6174, +0.6401] p 0.000
+      ssim_qoe         -0.3499 [-0.3573, -0.3460] p 1.000
+      ssim_var_db      -1.0010 [-1.0070, -0.9946] p 1.000
+  pool_trig_fugu_s0 - pool_fugu
+      qoe_lin          +0.0919 [+0.0068, +0.2172] p 0.011
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0684 [+0.0002, +0.1879] p 0.011
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0485 [-0.0044, +0.1269] p 0.058
+      ssim_db          +0.0205 [-0.0011, +0.0605] p 0.092
+      ssim_qoe         +0.0428 [+0.0005, +0.1137] p 0.011
+      ssim_var_db      +0.0158 [-0.0011, +0.0463] p 0.127
+  full_ml_s0 - pool_trig_bba_s0
+      qoe_lin          +1.2168 [+0.5718, +2.0374] p 0.000
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            +0.0071 [-0.0060, +0.0176] p 0.124
+      startup_s        +0.1263 [+0.0831, +0.1770] p 0.000
+      bitrate_mbps     +0.6226 [+0.3730, +0.9444] p 0.000
+      ssim_db          -0.0586 [-0.0826, -0.0286] p 1.000
+      ssim_qoe         -0.1124 [-0.1273, -0.0946] p 1.000
+      ssim_var_db      -0.0549 [-0.0744, -0.0387] p 1.000
+  pool_trig_bba_s0 - pool_bba
+      qoe_lin          -0.0028 [-0.0876, +0.0707] p 0.506
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            -0.0027 [-0.0172, +0.0084] p 0.606
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0101 [-0.0145, +0.0347] p 0.226
+      ssim_db          +0.0044 [-0.0024, +0.0116] p 0.084
+      ssim_qoe         -0.0029 [-0.0130, +0.0074] p 0.714
+      ssim_var_db      -0.0074 [-0.0228, +0.0037] p 0.871
+  full_ml_s0 - pool_trig_mpc_s0
+      qoe_lin          +0.3462 [+0.1112, +0.6982] p 0.000
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            +0.0306 [+0.0067, +0.0726] p 0.000
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.3462 [+0.1112, +0.6982] p 0.000
+      ssim_db          +0.0441 [+0.0185, +0.0752] p 0.000
+      ssim_qoe         +0.0150 [-0.0030, +0.0371] p 0.056
+      ssim_var_db      -0.0297 [-0.0433, -0.0172] p 1.000
+  pool_trig_mpc_s0 - pool_mpc
+      qoe_lin          +0.1157 [-0.2786, +0.5094] p 0.280
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            -0.0003 [-0.0238, +0.0189] p 0.485
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0000 [-0.3341, +0.2851] p 0.459
+      ssim_db          +0.0158 [-0.0175, +0.0584] p 0.218
+      ssim_qoe         +0.0395 [-0.0036, +0.1172] p 0.098
+      ssim_var_db      +0.0172 [-0.0125, +0.0621] p 0.217
+  full_ml_s0 - pool_trig_robustmpc_s0
+      qoe_lin          +0.8962 [+0.3755, +1.6081] p 0.000
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            +0.0936 [+0.0141, +0.2384] p 0.000
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.8850 [+0.3653, +1.6167] p 0.000
+      ssim_db          +0.1195 [+0.0496, +0.2071] p 0.000
+      ssim_qoe         +0.0803 [+0.0334, +0.1384] p 0.000
+      ssim_var_db      -0.0400 [-0.0714, -0.0149] p 1.000
+  pool_trig_robustmpc_s0 - pool_robustmpc
+      qoe_lin          +0.3912 [-0.0439, +1.0002] p 0.055
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0480 [-0.0064, +0.1429] p 0.109
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.2776 [-0.0955, +0.7802] p 0.100
+      ssim_db          +0.0549 [-0.0190, +0.1608] p 0.119
+      ssim_qoe         +0.0531 [-0.0081, +0.1613] p 0.138
+      ssim_var_db      -0.0089 [-0.0346, +0.0110] p 0.756
+  full_ml_s0 - pool_trig_bola_s0
+      qoe_lin          +0.7243 [+0.3357, +1.2300] p 0.000
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            +0.0639 [+0.0211, +0.1331] p 0.000
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.7120 [+0.3357, +1.2018] p 0.000
+      ssim_db          +0.1031 [+0.0534, +0.1615] p 0.000
+      ssim_qoe         +0.0665 [+0.0264, +0.1117] p 0.000
+      ssim_var_db      -0.0374 [-0.0576, -0.0215] p 1.000
+  pool_trig_bola_s0 - pool_bola
+      qoe_lin          +0.2039 [-0.0420, +0.5558] p 0.075
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0015 [-0.0388, +0.0370] p 0.429
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0824 [-0.0959, +0.3106] p 0.225
+      ssim_db          +0.0241 [-0.0120, +0.0783] p 0.176
+      ssim_qoe         +0.0427 [-0.0025, +0.1227] p 0.059
+      ssim_var_db      +0.0120 [-0.0125, +0.0448] p 0.218
+  full_ml_s0 - pool_trig_pensieve_puffer_s0
+      qoe_lin          +0.3989 [+0.0446, +0.9552] p 0.001
+      rebuffer_s       +0.0000 [+0.0000, +0.0000] p 1.000
+      rebuffer_ratio   +0.0000 [+0.0000, +0.0000] p 1.000
+      stall_count      +0.0000 [+0.0000, +0.0000] p 1.000
+      longest_stall_s  +0.0000 [+0.0000, +0.0000] p 1.000
+      stalled          +0.0000 [+0.0000, +0.0000] p 1.000
+      p1203            +0.0106 [-0.0214, +0.0532] p 0.324
+      startup_s        +0.1165 [+0.0706, +0.1703] p 0.000
+      bitrate_mbps     +0.2306 [+0.0055, +0.5476] p 0.020
+      ssim_db          -0.0843 [-0.1270, -0.0327] p 0.998
+      ssim_qoe         -0.0965 [-0.1334, -0.0532] p 1.000
+      ssim_var_db      -0.0125 [-0.0241, -0.0033] p 1.000
+  pool_trig_pensieve_puffer_s0 - pool_pensieve_puffer
+      qoe_lin          +0.1168 [-0.1130, +0.3624] p 0.162
+      rebuffer_s       +0.0169 [+0.0000, +0.0506] p 0.363
+      rebuffer_ratio   +0.0001 [+0.0000, +0.0003] p 0.363
+      stall_count      +0.0500 [+0.0000, +0.1500] p 0.363
+      longest_stall_s  +0.0169 [+0.0000, +0.0506] p 0.363
+      stalled          +0.0500 [+0.0000, +0.1500] p 0.363
+      p1203            +0.0077 [-0.0040, +0.0225] p 0.130
+      startup_s        +0.0000 [+0.0000, +0.0000] p 1.000
+      bitrate_mbps     +0.0211 [-0.1034, +0.1269] p 0.339
+      ssim_db          +0.0176 [-0.0080, +0.0544] p 0.141
+      ssim_qoe         +0.0404 [-0.0025, +0.1161] p 0.062
+      ssim_var_db      +0.0162 [-0.0153, +0.0619] p 0.241
+
+decomposition of (full ML - TTP-MPC+A1), oriented so that positive is better; shares of the planner:
+  metric               total  trig|first  plan|after  plan|first  trig|after  planner share (Shapley)
+  qoe_lin            +0.1710     +0.1588     +0.0122     -0.0081     +0.1791                     0.01
+  rebuffer_s         +0.0169     +0.0169     +0.0000     +0.0000     +0.0169                     0.00
+  rebuffer_ratio     +0.0001     +0.0001     +0.0000     -0.0000     +0.0001                    -0.00
+  stall_count        +0.0500     +0.0500     +0.0000     +0.0000     +0.0500                     0.00
+  longest_stall_s    +0.0169     +0.0169     +0.0000     +0.0000     +0.0169                     0.00
+  stalled            +0.0500     +0.0500     +0.0000     +0.0000     +0.0500                     0.00
+  p1203              +0.0184     +0.0149     +0.0035     -0.0048     +0.0232                    -0.03
+  startup_s          +0.0000     +0.0000     +0.0000     +0.0000     +0.0000                      nan
+  bitrate_mbps       +0.0614     +0.0492     +0.0122     +0.0031     +0.0583                     0.13
+  ssim_db            +0.0233     +0.0191     +0.0042     +0.0032     +0.0201                     0.16
+  ssim_qoe           +0.0442     +0.0433     +0.0009     -0.0001     +0.0443                     0.01
+  ssim_var_db        +0.0143     +0.0177     -0.0033     -0.0034     +0.0177                    -0.23
+
+written /home/user/fc-abr-r14/pipeline/r14/planner_runs_dry/rp9/score_all.json

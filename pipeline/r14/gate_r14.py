@@ -1,0 +1,563 @@
+#!/usr/bin/env python3
+"""R14 gate (DRAFT): the pre-registered simulator looks and the real-browser test of the R14 candidate
+(PREREG_R14.md; claim14.py; PIPELINE_R14.md section 2.2). gate_r13.py with the six changes of that section:
+
+  1. ``owner(i)`` is the D10 rule (``from_findings14.owner14``); ``MACHINES``, ``PUSH_EVERY``, ``ORDER_SEED`` and
+     ``RP_WINDOWS`` are logged with the look and ``_verify_look`` refuses unless the committed look's ``lock_sha256`` and
+     constants equal the current ones or a LATER committed ``amendment`` event names the new values
+     (``from_findings14.check_gate_vs_look``; R13 logged ``lock_sha256`` but never compared it);
+  2. ``LOCKS`` = the R13 tuple plus ``lock_r14.py``;
+  3. ``CANDIDATE``, ``DRAW`` (``p14/draw_r14.json``), ``PREREG = "PREREG_R14"``, ``SIM_WEEKS = {confirm14, test14}``,
+     ``RP_KIND = "rp14"``, ``OUT = p14_runs/sealed_rp14``; a session-independent commit trailer;
+  4. the harness is ``realplayer14``; the result line keeps the key order ``"prereg", "event", "kind", "final"`` that
+     keeper_r14.sh and rp14_final_poller.sh match on (checked by the self-test);
+  5. the shard commit also carries ``mK/heartbeat`` (the coordinator can see the keeper's last tick from git);
+  6. ``merged_rows`` / ``restore_own`` keep R13's foreign-window refusal, through ``from_findings14.foreign_windows``.
+Also new: failed windows (D11) leave every slot and are disclosed (``claim14.final``), the harness's comparator list must
+equal the claim's, a look is also closed by a LEDGER ``abandoned`` event, a look is logged at most once, and the protocol
+constants are checked for consistency (M divides 120, PUSH_EVERY = 50 x M, every machine rotates through the 5 seeds).
+
+DRAFT: ``DRAFT = True`` makes every sealed command refuse. The freeze commit sets it False after the TODO(D...) lines
+are settled in PREREG_R14.md. ``dry`` and ``protocol`` work in DRAFT.
+
+    python pipeline/gate_r14.py log-sim confirm14|test14                             # log a simulator look
+    cd abr_v2 && python ../pipeline/gate_r14.py dry [N]                              # code path on RP9's week, N (40) windows
+    cd abr_v2 && python ../pipeline/gate_r14.py dry [N] --compare DEV [--allow-partial]   # + zero-difference check vs
+                                                                                     # development rows (dry_compare_r14.py)
+    cd abr_v2 && python ../pipeline/gate_r14.py sim confirm14|test14                 # one simulator look each
+    python pipeline/gate_r14.py log-rp                                               # log the browser test
+    cd abr_v2 && python ../pipeline/gate_r14.py shard --machine K [--lanes 8]        # worker K of MACHINES plays
+    cd abr_v2 && python ../pipeline/gate_r14.py final                                # coordinator: the one analysis
+    python pipeline/gate_r14.py protocol                                             # print the constants and problems
+    cd abr_v2 && PYTHONPATH=../pipeline python ../pipeline/r14/gate_r14.py --self-test   # no sealed data, no git push
+"""
+from __future__ import annotations
+
+import datetime as dt
+import fcntl
+import gzip
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+
+
+def _find_repo() -> Path:
+    env = os.environ.get("FCABR_REPO")
+    if env:
+        return Path(env).resolve()
+    for p in HERE.parents:
+        if (p / "pipeline" / "lock_r13.py").is_file():
+            return p
+    raise SystemExit("cannot find the repository root (no ancestor holds pipeline/lock_r13.py)")
+
+
+REPO = _find_repo()
+PIPE = REPO / "pipeline"
+for _p in (str(PIPE), str(HERE)):                    # the pipeline modules, and this directory until the files move
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import from_findings14 as ff  # noqa: E402  (PIPELINE_R14 2.2; locked with the gate: lock_r14 NEW)
+
+DRAFT = True                                         # TODO(freeze): False in the freeze commit; sealed commands refuse while True
+LOOKS_FILE = PIPE / "TEST_LOOKS.jsonl"
+LEDGER_FILE = PIPE / "LEDGER.jsonl"
+CAND_NAME = "r11c"                                   # TODO(D1): the frozen candidate (r11c unless stage 0 accepted a successor)
+CANDIDATE = (PIPE / "p11_specs" / "cand_r11c.json") if CAND_NAME == "r11c" else \
+    (PIPE / "p14_specs" / f"cand_{CAND_NAME}.json")
+DRAW = PIPE / "p14" / "draw_r14.json"
+LOCK = PIPE / "R14.lock"
+PREREG = "PREREG_R14"
+SIM_WEEKS = {"confirm14": 1500, "test14": 3000}
+RP_KIND = "rp14"
+RP_WINDOWS = 6000
+MACHINES = 12                                        # TODO(D10): M must divide 120 (allowed 10, 12, 15, 20, 24, 30, 40, 60, 120)
+PUSH_EVERY = 50 * MACHINES                           # 50 windows per machine per segment
+ORDER_SEED = 14052                                   # TODO(D10)
+FILL = 0.5
+LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.py", "lock_rp10.py", "lock_s11.py",
+         "lock_r13.py", "lock_r14.py")
+OUT = PIPE / "p14_runs" / "sealed_rp14"
+SHARD_DIR = OUT / "shards"
+OPS_ROOT = PIPE / "p14_runs" / "rp14_ops"
+HARNESS = REPO / "realplayer14"
+SEGMENT = 50
+N_SEEDS = 5
+TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"     # session-independent (R13 hard-coded one session URL)
+
+
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def _script(name: str) -> Path:
+    """A pipeline script: next to the pipeline modules after the freeze move, else under pipeline/r14/."""
+    return PIPE / name if (PIPE / name).is_file() else PIPE / "r14" / name
+
+
+def week(kind: str) -> dt.date:
+    return dt.date.fromisoformat(json.loads(DRAW.read_text())[kind])
+
+
+def protocol_problems(machines: int | None = None, push_every: int | None = None, windows: int | None = None
+                      ) -> list[str]:
+    """Inconsistencies of the browser constants (empty = consistent)."""
+    m = MACHINES if machines is None else machines
+    pe = PUSH_EVERY if push_every is None else push_every
+    n = RP_WINDOWS if windows is None else windows
+    out = []
+    if not isinstance(m, int) or m < 1:
+        return ["MACHINES is not a positive integer"]
+    if 120 % m:
+        out.append(f"MACHINES {m} does not divide 120: machines would get unequal loads or a partial last segment")
+    if pe != SEGMENT * m:
+        out.append(f"PUSH_EVERY {pe} != {SEGMENT} x MACHINES ({SEGMENT * m}): segments are not {SEGMENT} windows per machine")
+    if n % pe:
+        out.append(f"RP_WINDOWS {n} is not a multiple of PUSH_EVERY {pe}")
+    if n % m:
+        out.append(f"RP_WINDOWS {n} is not a multiple of MACHINES {m}")
+    cov = ff.seed_coverage(m, n)
+    short = sorted(k for k, s in cov.items() if len(s) != N_SEEDS)
+    if short:
+        out.append(f"machines {short[:5]} do not rotate through all {N_SEEDS} ML seeds (machine/seed confound)")
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ looks and checks
+def _events(text: str) -> list[dict[str, Any]]:
+    return [e for e in (json.loads(x) for x in text.splitlines() if x.strip()) if e.get("prereg") == PREREG]
+
+
+def _committed(path: str) -> str:
+    return subprocess.run(["git", "-C", str(REPO), "show", f"HEAD:{path}"], capture_output=True, text=True,
+                          check=True).stdout
+
+
+def _committed_looks() -> list[dict[str, Any]]:
+    return _events(_committed("pipeline/TEST_LOOKS.jsonl"))
+
+
+def _local_looks() -> list[dict[str, Any]]:
+    return _events(LOOKS_FILE.read_text()) if LOOKS_FILE.exists() else []
+
+
+def _ledger_abandoned(kind: str) -> bool:
+    """A committed LEDGER ``abandoned`` event for this look closes it (leakage-5). Missing LEDGER = none."""
+    try:
+        text = _committed("pipeline/LEDGER.jsonl")
+    except subprocess.CalledProcessError:
+        return False
+    for x in text.splitlines():
+        try:
+            e = json.loads(x)
+        except json.JSONDecodeError:
+            continue
+        if e.get("event") == "abandoned" and e.get("prereg") == PREREG and e.get("kind") in (kind, None):
+            return True
+    return False
+
+
+def _consts(kind: str) -> dict[str, Any]:
+    if kind == RP_KIND:
+        return {"windows": RP_WINDOWS, "machines": MACHINES, "push_every": PUSH_EVERY, "order_seed": ORDER_SEED}
+    return {"windows": SIM_WEEKS[kind]}
+
+
+def _verify_look(kind: str, h: str) -> None:
+    """The committed record of the look: logged exactly once for THIS candidate and draw, not closed, bound to the
+    current lock and constants (or amended). Cheap enough to run before every segment."""
+    looks = _committed_looks()
+    ff.check_looks14(looks, kind)
+    if _ledger_abandoned(kind):
+        raise SystemExit(f"look {kind!r} is abandoned in the LEDGER: refusing")
+    idx = next(k for k, e in enumerate(looks) if e["event"] == "logged" and e.get("kind") == kind)
+    look = looks[idx]
+    if look.get("candidate_file_sha256") != h:
+        raise SystemExit(f"no committed {kind} look logged for this candidate: refusing")
+    if look.get("draw_sha256") != _sha(DRAW):
+        raise SystemExit("the draw file differs from the one logged with the look: refusing")
+    ff.check_gate_vs_look(look, looks[idx + 1:], lock_sha256=_sha(LOCK), consts=_consts(kind))
+
+
+def _checks(kind: str) -> str:
+    if DRAFT:
+        raise SystemExit("gate_r14.py is a DRAFT (DRAFT = True): it runs no sealed command until the freeze commit settles "
+                         "the TODO(D...) lines and sets DRAFT = False")
+    if kind == RP_KIND and (bad := protocol_problems()):
+        raise SystemExit("protocol constants are inconsistent: " + "; ".join(bad))
+    for lock in LOCKS:
+        if subprocess.run([sys.executable, str(_script(lock)), "check"]).returncode != 0:
+            raise SystemExit(f"{lock} check failed: refusing")
+    h = _sha(CANDIDATE)
+    _verify_look(kind, h)
+    return h
+
+
+def _week_windows(kind: str, n: int) -> list[Any]:
+    """Build (once) and load the drawn week; called only after every check."""
+    import puffer6
+    from puffer4 import CACHE
+    puffer6.FIRST_DAY[kind], puffer6.KEEP6[kind] = week(kind), n
+    puffer6.SEALED_OK = True
+    if not (CACHE / f"windows6_{kind}.npz").exists():
+        puffer6.build(kind)
+    return puffer6.load(kind, list(range(n)))
+
+
+def ml_specs() -> dict[str, Any]:
+    import cand13
+    return cand13.specs(CAND_NAME)
+
+
+def pool_specs() -> dict[str, Any]:
+    """The comparators' specs. TODO(D2, D3): TTP-MPC and the stall-conservative settings join here (specs13.pool takes
+    per-comparator overrides); until then the pool is R13's."""
+    import specs13
+    return specs13.pool()
+
+
+@contextmanager
+def git_lock() -> Iterator[None]:
+    gd = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
+    d = Path(gd.stdout.strip()) if gd.returncode == 0 and gd.stdout.strip() else REPO / ".git"
+    with open(d / "r14_git.lock", "w") as fh:        # the file rp14_final_poller.sh locks around its pull
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(fh, fcntl.LOCK_UN)
+
+
+def _branch() -> str:
+    return subprocess.run(["git", "-C", str(REPO), "branch", "--show-current"], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+def _pull() -> None:
+    subprocess.run(["git", "-C", str(REPO), "pull", "-q", "--rebase", "--autostash", "origin", _branch()])
+
+
+def _commit(msg: str, paths: list[Path]) -> None:
+    body = f"{msg}\n\n{TRAILER}"
+    with git_lock():
+        subprocess.run(["git", "-C", str(REPO), "add", "-f", *map(str, paths)], check=True)
+        if subprocess.run(["git", "-C", str(REPO), "diff", "--cached", "--quiet"]).returncode == 0:
+            return
+        subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-m", body], check=True)
+        for wait in (0, 2, 4, 8, 16):
+            time.sleep(wait)
+            _pull()
+            if subprocess.run(["git", "-C", str(REPO), "push", "-q", "-u", "origin", _branch()]).returncode == 0:
+                return
+    print("push failed after retries; the record is committed locally", flush=True)
+
+
+def _log(kind: str, extra: dict[str, Any]) -> None:
+    if DRAFT:
+        raise SystemExit("gate_r14.py is a DRAFT: nothing is logged until the freeze (DRAFT = False)")
+    if any(e["event"] == "logged" and e.get("kind") == kind for e in _local_looks()):
+        raise SystemExit(f"the {kind} look is already logged: a look is logged once")
+    import claim14
+    with LOOKS_FILE.open("a") as fh:
+        fh.write(json.dumps({"prereg": PREREG, "event": "logged", "kind": kind, "candidate": CANDIDATE.name,
+                             "candidate_file_sha256": _sha(CANDIDATE), "lock_sha256": _sha(LOCK),
+                             "week": week(kind).isoformat(), "draw_sha256": _sha(DRAW),
+                             "gate_file_sha256": _sha(Path(__file__)), "bootstrap_seeds": [claim14.SEED_DECIDE, claim14.SEED_REPORT],
+                             **extra, "utc": _now()}) + "\n")
+    print(f"logged the {kind} look; commit and push pipeline/TEST_LOOKS.jsonl before running it")
+
+
+# ------------------------------------------------------------------------------------------------ simulator
+def _sim_play(wins: list[Any], specs: dict[str, Any], path: Path) -> list[dict[str, Any]]:
+    """Every window under every spec (r13.play_one), resumable; rows {"i", "name", "m": {label: metrics}}."""
+    from concurrent.futures import ProcessPoolExecutor
+    done: dict[int, dict[str, Any]] = {}
+    if path.exists():
+        for e in (json.loads(x) for x in path.read_text().splitlines() if x.strip()):
+            done[e["i"]] = e
+    todo = [i for i in range(len(wins)) if i not in done]
+    if todo:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with ProcessPoolExecutor(int(os.environ.get("WORKERS", "4")), initializer=_sim_init,
+                                 initargs=(wins, specs)) as ex, \
+                path.open("a") as fh:
+            for i, r in zip(todo, ex.map(_sim_one, todo, chunksize=4), strict=True):
+                fh.write(json.dumps(r) + "\n")
+                fh.flush()
+                done[i] = r
+    return [done[i] for i in range(len(wins))]
+
+
+_G: dict[str, Any] = {}
+
+
+def _sim_init(wins: list[Any], specs: dict[str, Any]) -> None:
+    import torch
+
+    import specs13
+    torch.set_num_threads(1)
+    _G["wins"], _G["specs"] = wins, specs
+    _G["pols"] = {k: specs13.build(v) for k, v in _G["specs"].items()}
+    _G["tcp"] = specs13.tcp_stats()
+
+
+def _sim_one(i: int) -> dict[str, Any]:
+    import r13
+    w = _G["wins"][i]
+    return {"i": i, "name": w.name, "m": {k: r13.play_one(p, w, _G["tcp"], FILL) for k, p in _G["pols"].items()}}
+
+
+def sim_score(wins: list[Any], out: Path) -> tuple[dict[str, Any], dict[str, Any]]:
+    import claim14
+    ml = ml_specs()
+    specs = {**ml, **pool_specs()}
+    rows = _sim_play(wins, specs, out / "rows.jsonl")
+    comps = {c: c for c in claim14.COMPARATORS}
+    return (claim14.sim_target(rows, sorted(ml), comps, claim14.SEED_DECIDE),
+            claim14.sim_target(rows, sorted(ml), comps, claim14.SEED_REPORT))
+
+
+def cmd_dry(n: int = 40, compare: str = "", allow_partial: bool = False) -> None:
+    """The simulator look's code path on RP9's week (development data since R11-start), ``n`` windows (default 40);
+    not recorded. Rows go to $GATE_DRY_OUT (default p14_runs/s14_dry). With ``compare`` (a development rows file or
+    directory) the rows are then compared value by value (``dry_compare_r14``); any difference exits non-zero. The rows
+    file is resumable, so GATE_DRY_OUT must be empty for a real comparison."""
+    import r9
+    import r11  # noqa: F401  (registers rp9)
+    out = Path(os.environ.get("GATE_DRY_OUT") or PIPE / "p14_runs" / "s14_dry")
+    t1, t2 = sim_score(r9.windows("rp9", list(range(n))), out)
+    print(json.dumps({f"dry_rp9_{n}": True, "passed": t1["passed"], "of": t1["of"],
+                      "second_seed_passed": t2["passed"]}))
+    if compare:
+        import dry_compare_r14
+        rc = dry_compare_r14.run(out / "rows.jsonl", Path(compare), allow_partial=allow_partial,
+                                 out=str(out / "dry_compare.json"))
+        if rc:
+            raise SystemExit(rc)
+
+
+def cmd_sim(kind: str) -> None:
+    if kind not in SIM_WEEKS:
+        raise SystemExit(f"simulator weeks: {sorted(SIM_WEEKS)}")
+    h = _checks(kind)
+    if kind == "test14" and not any(e["event"] == "result" and e["kind"] == "confirm14" and e.get("PASS")
+                                    for e in _committed_looks()):
+        raise SystemExit("test14 runs only after a committed confirm14 PASS: refusing")
+    n = SIM_WEEKS[kind]
+    wins = _week_windows(kind, n)
+    out = PIPE / "p14_runs" / f"sealed_{kind}"
+    out.mkdir(parents=True, exist_ok=True)
+    t1, t2 = sim_score(wins, out)
+    import claim14
+    (out / "look.json").write_text(json.dumps({f"seed_{claim14.SEED_DECIDE}": t1, f"seed_{claim14.SEED_REPORT}": t2},
+                                              indent=1))
+    res = {"prereg": PREREG, "event": "result", "kind": kind, "final": True, "candidate": CANDIDATE.name,
+           "candidate_file_sha256": h, "n_windows": n, "PASS": t1["PASS"], "passed": t1["passed"],
+           "of": t1["of"], "second_seed_PASS": t2["PASS"], "second_seed_passed": t2["passed"], "utc": _now()}
+    with LOOKS_FILE.open("a") as fh:
+        fh.write(json.dumps(res) + "\n")
+    print(json.dumps(res), flush=True)
+    _commit(f"{PREREG} simulator look {kind} ({n} windows): {'PASS' if t1['PASS'] else 'FAIL'}, "
+            f"{t1['passed']} of {t1['of']} tests", [LOOKS_FILE, out / "look.json", out / "rows.jsonl"])
+
+
+# ------------------------------------------------------------------------------------------------ browser
+def owner(i: int) -> int:
+    return ff.owner14(i, MACHINES, N_SEEDS)
+
+
+def _owner2(i: int, machines: int) -> int:
+    return ff.owner14(i, machines, N_SEEDS)
+
+
+def read_rows(p: Path) -> list[dict[str, Any]]:
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
+
+
+def check_identity(rows: list[dict[str, Any]], wins: list[Any]) -> None:
+    bad = [r["i"] for r in rows if r["name"] != wins[r["i"]].name]
+    if bad:
+        raise SystemExit(f"{len(bad)} rows do not match the week's windows (first {bad[:5]}): refusing")
+
+
+def log_lines(p: Path) -> Iterator[dict[str, Any]]:
+    import gate_rp9
+    return gate_rp9.log_lines(p)
+
+
+def _rp_prepare() -> tuple[str, list[Any], dict[str, Any]]:
+    h = _checks(RP_KIND)
+    if not HARNESS.is_dir():
+        raise SystemExit(f"{HARNESS} does not exist: realplayer14 is part of the freeze (PIPELINE_R14 6.3)")
+    sys.path.insert(0, str(HARNESS))
+    os.environ["RP14_ML"] = CAND_NAME
+    import claim14
+    from control import COMPARATORS
+    if tuple(sorted(COMPARATORS)) != tuple(sorted(claim14.COMPARATORS)):
+        raise SystemExit(f"the harness plays {sorted(COMPARATORS)} but the claim tests {sorted(claim14.COMPARATORS)}")
+    wins = _week_windows(RP_KIND, RP_WINDOWS)
+    slots = {"ml": lambda i: f"ml_s{i % N_SEEDS}", **{c: c for c in COMPARATORS}}
+    OUT.mkdir(parents=True, exist_ok=True)
+    return h, wins, slots
+
+
+def _write_shard(machine: int) -> list[Path]:
+    SHARD_DIR.mkdir(parents=True, exist_ok=True)
+    mine = [r for r in read_rows(OUT / "rows.jsonl") if owner(r["i"]) == machine]
+    rows_p, logs_p = SHARD_DIR / f"m{machine}.jsonl", SHARD_DIR / f"m{machine}.logs.jsonl.gz"
+    rows_p.write_text("".join(json.dumps(r) + "\n" for r in sorted(mine, key=lambda r: r["i"])))
+    keep = {r["i"] for r in mine}
+    with gzip.open(logs_p, "wt") as fo:
+        for entry in log_lines(Path(str(OUT / "rows.jsonl") + ".logs.jsonl.gz")):
+            if entry.get("i") in keep:
+                fo.write(json.dumps(entry) + "\n")
+                keep.discard(entry["i"])
+    return [rows_p, logs_p]
+
+
+def _foreign(rows: list[dict[str, Any]], machine: int, name: str) -> None:
+    bad = ff.foreign_windows([r["i"] for r in rows], machine, MACHINES, _owner2)
+    if bad:
+        raise SystemExit(f"{name} holds window {bad[0]}, which is not machine {machine}'s: refusing")
+
+
+def restore_own(machine: int) -> int:
+    rows_p = OUT / "rows.jsonl"
+    have = {r["i"] for r in read_rows(rows_p)}
+    back = [r for r in read_rows(SHARD_DIR / f"m{machine}.jsonl") if r["i"] not in have]
+    _foreign(back, machine, f"m{machine}.jsonl")
+    if back:
+        keep = {r["i"] for r in back}
+        rows_p.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(str(rows_p) + ".logs.jsonl.gz", "at") as fo:
+            for entry in log_lines(SHARD_DIR / f"m{machine}.logs.jsonl.gz"):
+                if entry.get("i") in keep:
+                    fo.write(json.dumps(entry) + "\n")
+        with rows_p.open("a") as fh:
+            fh.write("".join(json.dumps(r) + "\n" for r in back))
+    return len(back)
+
+
+def cmd_shard(machine: int, lanes: int) -> None:
+    h, wins, slots = _rp_prepare()
+    from play import play
+    if not 0 <= machine < MACHINES:
+        raise SystemExit(f"machine {machine} is not one of the {MACHINES}")
+    print(f"machine {machine}: {restore_own(machine)} pushed rows restored", flush=True)
+    check_identity(read_rows(OUT / "rows.jsonl"), wins)
+    ops = OPS_ROOT / f"m{machine}"
+    for n in [*range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY), RP_WINDOWS]:
+        with git_lock():
+            _pull()
+        _verify_look(RP_KIND, h)
+        play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED, only=lambda i: owner(i) == machine)
+        check_identity(read_rows(OUT / "rows.jsonl"), wins)
+        extra = [p for p in (ops / "interruptions.log", ops / "heartbeat") if p.exists()]
+        _commit(f"RP14 machine {machine}: its windows below {n} played (not inspected)", _write_shard(machine) + extra)
+
+
+def merged_rows() -> dict[int, dict[str, Any]]:
+    rows: dict[int, dict[str, Any]] = {}
+    for f in sorted(SHARD_DIR.glob("m*.jsonl")):
+        machine = int(f.name[1:].split(".")[0])
+        shard = read_rows(f)
+        _foreign(shard, machine, f.name)
+        for r in shard:
+            rows.setdefault(r["i"], r)
+    return rows
+
+
+def cmd_final() -> None:
+    h, wins, _ = _rp_prepare()
+    import claim14
+    rows = merged_rows()
+    check_identity(list(rows.values()), wins)
+    missing = [i for i in range(RP_WINDOWS) if i not in rows]
+    if missing:
+        print(f"{len(missing)} of {RP_WINDOWS} windows not yet played; nothing scored", flush=True)
+        return
+    rows_l = [rows[i] for i in range(RP_WINDOWS)]
+    failed = [r["i"] for r in rows_l if r.get("failed")]          # D11: failed after the registered retries
+    good = [r for r in rows_l if not r.get("failed")]
+    real = [{"name": r["name"], "m": r["real"]} for r in good]
+    try:
+        main_ = claim14.final(real, claim14.SEED_DECIDE, RP_WINDOWS, failed)
+    except ValueError as e:
+        print(f"nothing scored: {e}", flush=True)
+        raise SystemExit(3) from None
+    second = claim14.final(real, claim14.SEED_REPORT, RP_WINDOWS, failed)
+    sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, RP_WINDOWS, failed)
+    out: dict[str, Any] = {"real": main_, "real_second_seed": second, "sim_not_registered": sim}
+    if failed:
+        out["real_sensitivity_worst_case_ml"] = claim14.final_sensitivity(
+            real, [rows[i]["name"] for i in failed], claim14.SEED_DECIDE)
+    (OUT / "final.json").write_text(json.dumps(out, indent=1))
+    (OUT / "rows_final.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows_l))
+    with LOOKS_FILE.open("a") as fh:
+        fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": RP_KIND, "final": True,
+                             "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": RP_WINDOWS,
+                             "n_excluded": len(failed), "decision": main_["decision"],
+                             "PASS": main_["decision"] == "PASS", "passed": main_["passed"], "of": main_["of"],
+                             "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
+    print(json.dumps({"n": RP_WINDOWS, "excluded": len(failed), "decision": main_["decision"],
+                      "passed": main_["passed"], "second_seed": second["decision"]}), flush=True)
+    _commit(f"RP14 final analysis ({RP_WINDOWS} windows, {len(failed)} excluded): {main_['decision']}, "
+            f"{main_['passed']} of {main_['of']} tests", [LOOKS_FILE, OUT / "final.json", OUT / "rows_final.jsonl", SHARD_DIR])
+
+
+def cmd_protocol() -> None:
+    bad = protocol_problems()
+    print(json.dumps({"DRAFT": DRAFT, "machines": MACHINES, "push_every": PUSH_EVERY, "windows": RP_WINDOWS,
+                      "order_seed": ORDER_SEED, "segments_per_machine": RP_WINDOWS // max(PUSH_EVERY, 1),
+                      "windows_per_machine": RP_WINDOWS // MACHINES, "problems": bad}))
+
+
+def main() -> None:
+    lanes = int(sys.argv[sys.argv.index("--lanes") + 1]) if "--lanes" in sys.argv else 8
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "log-sim" and len(sys.argv) == 3 and sys.argv[2] in SIM_WEEKS:
+        _log(sys.argv[2], {"windows": SIM_WEEKS[sys.argv[2]]})
+    elif cmd == "log-rp":
+        if bad := protocol_problems():
+            raise SystemExit("protocol constants are inconsistent: " + "; ".join(bad))
+        _log(RP_KIND, _consts(RP_KIND))
+    elif cmd == "dry":
+        rest = [a for a in sys.argv[2:] if a != "--allow-partial"]
+        cmp_ = ""
+        if "--compare" in rest:
+            k = rest.index("--compare")
+            if k + 1 >= len(rest):
+                raise SystemExit("--compare needs a path")
+            cmp_ = rest[k + 1]
+            del rest[k:k + 2]
+        cmd_dry(int(rest[0]) if rest else 40, cmp_, "--allow-partial" in sys.argv)
+    elif cmd == "protocol":
+        cmd_protocol()
+    elif cmd == "sim" and len(sys.argv) == 3:
+        cmd_sim(sys.argv[2])
+    elif cmd == "shard" and "--machine" in sys.argv:
+        cmd_shard(int(sys.argv[sys.argv.index("--machine") + 1]), lanes)
+    elif cmd == "final":
+        cmd_final()
+    elif cmd == "--self-test":
+        from gate_r14_selftest import run
+        raise SystemExit(run(sys.modules[__name__]))
+    else:
+        raise SystemExit(__doc__)
+
+
+if __name__ == "__main__":
+    main()
