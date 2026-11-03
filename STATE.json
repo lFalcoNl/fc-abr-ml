@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T13:50Z",
+  "updated_utc": "2026-11-03T14:22Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
-  "phase": "2-execute (PLAN.md)",
-  "current_milestone": "M2: RP13 4900/6000 (all 49 first-wave shards at 100); K=7,8,51..59 keepers running since ~13:10Z (setup OK) -> their 1100 windows ~19:30-20:30Z, then the poller scores once. M3: D2 selection 900/1000, eval on rp9 next.",
+  "phase": "2-execute (PLAN.md) + R14 Fable re-audit",
+  "current_milestone": "M2: RP13 stopped under Amendment RP13-2 (829b5bc); one final analysis on 4900 windows running (gate_r13.py final, started 14:17Z). M3: D3 running, D4 queued. R14 Fable re-audit session created 14:20Z: session_01DiwyE24NoSTbHSzsEbVvJB (prompt pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md @715ab16).",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -17,7 +17,8 @@
     "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)"
   ],
   "live_sessions": {
-    "rp13_workers": "see pipeline/p13_runs/rp13_ops/coordinator.log (Haiku, tag rp13-relaunch); old K=0..48 archived 05:26Z"
+    "r14_fable": "session_01DiwyE24NoSTbHSzsEbVvJB (claude-fable-5-1, branch claude/r14-fable)",
+    "rp13_workers": "all archived 14:15Z (Amendment RP13-2)"
   },
   "detached_jobs": [
     "rp13_final_poller.sh (coordinator)",
@@ -27,6 +28,6 @@
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25",
     "self check-in send_later ~60 min ahead (re-armed at every wake)"
   ],
-  "next_action": "hourly: rp13_status.sh, archive finished workers, dev queue (D3 running, D4 queued; commit results + LEDGER dev_result). WHEN RP13's final result is on main (poller): report it to the owner, archive all RP13 workers, then create ONE new session on model claude-fable-5-1 (create_session, source_url https://github.com/lFalcoNl/fc-abr-ml, revision main, title 'R14 Fable re-audit, fix and test', tags ['r14-fable']) whose prompt is the full text of pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md (owner's choice 2026-11-03 13:48Z: start Fable after RP13 finishes); then monitor it and keep the D3/D4 queue running.",
+  "next_action": "when gate_r13.py final finishes: verify final.json + LEDGER result + TEST_LOOKS line are committed and pushed (the gate commits itself; push if needed), report the RP13 result to the owner as is. Then: monitor the Fable session (get_session/list_events hourly; recreate if it dies), keep D3/D4 queue running and commit their results, archive runner sessions when done.",
   "last_checkin": "2026-11-03T05:03Z"
 }
