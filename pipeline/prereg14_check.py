@@ -22,7 +22,9 @@ MARK = re.compile(r"\[\[D\d+")
 # T3: constants of the claim that PREREG section 8 must state (DRAFT values in claim14.py): the pool, the P.1203 switch
 # ('none' = secondary; 'sup'; 'ni:<margin>'), the failed-window and lost-machine limits, the stall NI margins.
 NI_STALL_KEYS = ("rebuffer_s", "rebuffer_ratio", "stall_count", "longest_stall_s", "stalled")
-CLAIM_KEYS = ("pool", "primary_p1203", "max_excluded", "min_analysed", *(f"ni_stall_{m}" for m in NI_STALL_KEYS))
+# T3 (owner 20:10Z): the primary family (superiority, Holm), the per-seed rule of the simulator looks and the secondary list.
+CLAIM_KEYS = ("pool", "primary_p1203", "primary_metrics", "multiplicity", "per_seed_rule", "secondary_tests", "max_excluded",
+              "min_analysed", *(f"ni_stall_{m}" for m in NI_STALL_KEYS))
 # Phase B review M5: constants that decide the analysed sample or the play, now compared with the code too: the segment
 # deadlines (gate), the lanes (gate LANES), RETRIES (play.py), BACKOFF_S and MACHINE_CLASSES (from_findings14.py),
 # SESSION_TIMEOUT_S and QUIET_S (harness.py), the non-inferiority margins of startup / bitrate / SSIM and the NI overrides (claim14.py).
@@ -76,6 +78,9 @@ def claim_problems(block: dict[str, str], c: dict[str, object]) -> list[str]:
     """PREREG section 8's claim constants against claim14.py (T3): the text must match the code, key by key."""
     want: dict[str, str] = {"pool": ",".join(c.get("COMPARATORS") or ()),                  # type: ignore[arg-type]
                             "primary_p1203": _p1203_text(c.get("PRIMARY_P1203", "?")),
+                            "primary_metrics": ",".join(c.get("PRIMARY_METRICS") or ("?",)),              # type: ignore[arg-type]
+                            "multiplicity": str(c.get("MULTIPLICITY")), "per_seed_rule": str(c.get("PER_SEED_RULE")),
+                            "secondary_tests": ",".join(c.get("SECONDARY_TESTS") or ("?",)),              # type: ignore[arg-type]
                             "max_excluded": str(c.get("MAX_EXCLUDED")), "min_analysed": str(c.get("MIN_ANALYSED"))}
     ni = c.get("NI_STALL") or {}
     for m in NI_STALL_KEYS:
@@ -199,13 +204,15 @@ def self_test() -> int:
         harnf.write_text("SESSION_TIMEOUT_S = 1200.0\nQUIET_S = 180.0\n")
         fff.write_text("BACKOFF_S = (10.0, 30.0, 60.0)\nMACHINE_CLASSES = frozenset({'quiet_hang', 'conn_refused', 'decider_dead'})\n")
         claim.write_text("ALPHA = 0.05\nSEED_DECIDE, SEED_REPORT = 14050, 14051\nR = ('a', 'b')\nX = ('c',)\nCOMPARATORS = R + X\n"
-                         "PRIMARY_P1203 = None\nMAX_EXCLUDED: int | None = 30\nMIN_ANALYSED = 4800\n"
+                         "PRIMARY_P1203 = None\nPRIMARY_METRICS = ('qoe_lin', 'rebuffer_s')\nMULTIPLICITY = 'holm'\nPER_SEED_RULE = 'direction'\n"
+                         "SECONDARY_TESTS = ('rebuffer_ratio', 'startup_s')\nMAX_EXCLUDED: int | None = 30\nMIN_ANALYSED = 4800\n"
                          "NI_STALL = {'rebuffer_s': 0.02, 'rebuffer_ratio': 0.0001, 'stall_count': 0.01, 'longest_stall_s': 0.02, 'stalled': 0.005}\n"
                          "NI = {'startup_s': (0.10, 0.25), 'bitrate_mbps': (0.02, 0.0), 'ssim_db': (0.0, 0.2)}\nNI_OVERRIDES: dict = {}\n")
         rows = "".join(f"| D{i} | x |\n" for i in range(1, 13))
         good = ("%s\n```\nPREREG_CONSTANTS\nmachines = 12\npush_every = 600\norder_seed = 14052\nlanes = 8\nrp_windows = 6000\n"
                 "confirm_windows = 1500\ntest_windows = 3000\nbootstrap_seed_decide = 14050\nbootstrap_seed_report = 14051\n"
-                "alpha = 0.05\ncandidate = r11c\npool = a,b,c\nprimary_p1203 = none\nmax_excluded = 30\nmin_analysed = 4800\n"
+                "alpha = 0.05\ncandidate = r11c\npool = a,b,c\nprimary_p1203 = none\nprimary_metrics = qoe_lin,rebuffer_s\nmultiplicity = holm\n"
+                "per_seed_rule = direction\nsecondary_tests = rebuffer_ratio,startup_s\nmax_excluded = 30\nmin_analysed = 4800\n"
                 "ni_stall_rebuffer_s = 0.02\nni_stall_rebuffer_ratio = 0.0001\nni_stall_stall_count = 0.01\n"
                 "ni_stall_longest_stall_s = 0.02\nni_stall_stalled = 0.005\n"
                 "segment_deadline_h = 18,30\nretries = 3\nbackoff_s = 10,30,60\n"
@@ -227,6 +234,12 @@ def self_test() -> int:
         ok("a missing constant is reported", any("no constant 'alpha'" in x for x in chk()))
         p.write_text(good.replace("push_every = 600", "push_every = 500"))
         ok("PUSH_EVERY 500 vs the code's 50 x MACHINES = 600 is reported", any("push_every" in x for x in chk()))
+        for k, old, new in (("primary_metrics", "primary_metrics = qoe_lin,rebuffer_s", "primary_metrics = qoe_lin"),
+                            ("multiplicity", "multiplicity = holm", "multiplicity = bonferroni"),
+                            ("per_seed_rule", "per_seed_rule = direction", "per_seed_rule = holm"),
+                            ("secondary_tests", "secondary_tests = rebuffer_ratio,startup_s", "secondary_tests = startup_s")):
+            p.write_text(good.replace(old, new))
+            ok(f"T3: a changed {k} is reported", any(f"constant {k}:" in x for x in chk()))
         p.write_text(good.replace("max_excluded = 30", "max_excluded = 60"))
         ok("a MAX_EXCLUDED that differs from the code is reported", any("max_excluded: PREREG says '60', code says '30'" in x for x in chk()))
         p.write_text(good.replace("primary_p1203 = none", "primary_p1203 = sup"))
