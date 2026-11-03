@@ -18,7 +18,7 @@ does not allow:
 | (1) same: first-order stall seconds averted | 142.4 | 140.0 (98.3%) | met (≥98%) |
 | (2) r11c_pilot real checks (realplayer11): false abandonments | 259 | 133 | met |
 | (2) same: stalled downloads missed | 2 | **19** | **fails** |
-| (3) simulator v5, rp9, 5 seeds, claim13 vs the R13 pool | | | descriptive only; see below |
+| (3) simulator v5, rp9 (2,092 windows), 5 seeds, claim13 vs the R13 pool: tests lost that r11c wins | 0 | **2** (BOLA stall_count, stalled) | **fails** |
 
 The folds picked the same setting 4 of 5 times (fold 4 picked thr ×2.25). The same setting fitted on all of
 r10b_obs, scored in-sample, misses 2: the one extra miss comes from cross-validation.
@@ -77,4 +77,8 @@ consistent with this result.
 * Per-seed threshold calibration and a fine-tuned head (listed as options) were not run. The audit's fine-tuned head
   (`fix_real_trigger.md`) already lost to r11c at equal false alarms on r10b_obs.
 * No browser noise model was built for RP13: without RP13's per-second progress there is nothing to validate it on.
-* Simulator stage (criterion 3): run for the record only. It cannot change the verdict. SIM_PLACEHOLDER
+* Simulator stage (criterion 3, `t1_sim.py`, `results/sim_score.json`): run after the verdict, for the record. Parity:
+  our r11c replay matches D3's committed rows exactly. 5-seed means, candidate vs r11c: abandonments 0.120 -> 0.082
+  (-32%), QoE 13.998 -> 14.020, P.1203 4.291 -> 4.296, but stalled share 0.0040 -> 0.0085 and stall count 0.0078 ->
+  0.0129. The candidate loses BOLA's stall_count and stalled tests (ML margin 0.0065 -> 0.0014, p 0.27; 0.0055 ->
+  0.0011, p 0.31). So criterion 3 also fails: fewer abandonments buy a little quality and cost stalls, as r11a showed.
