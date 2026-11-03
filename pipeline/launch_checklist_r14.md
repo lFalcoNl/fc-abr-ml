@@ -35,7 +35,9 @@ UTC first). **No hand commits on the playing clone** (it holds machine 0): `coor
    machine setup OK` (it builds the media; run it before any lock check on a fresh clone); then
    `sh pipeline/keeper_r14.sh check` prints `quick check OK`.
 5. **Fix `LAUNCH`.** `git rev-parse --short origin/main` after the look is pushed; every worker must be on exactly it
-   (`RP14_WORKER.md` section 1.2). Record it.
+   (`RP14_WORKER.md` section 1.2). Record it: `echo "LAUNCH $(git rev-parse --short origin/main)" >> pipeline/p14_runs/rp14_ops/LAUNCH`
+   (the keeper refuses to start a shard unless `git rev-parse --short HEAD` equals the LAST line of this file, else `$LAUNCH`, and logs
+   `restart refused: HEAD != LAUNCH`; a committed protocol amendment that moves LAUNCH is recorded by appending a new `LAUNCH <sha>` line).
 
 ## B. Creating the sessions
 
