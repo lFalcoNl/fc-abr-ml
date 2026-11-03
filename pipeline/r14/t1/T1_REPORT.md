@@ -39,7 +39,12 @@ verdict stands without criterion 2.
   abandonment are unknown. RP13 is therefore used only descriptively: abandonments labelled with the trace
   counterfactual (`t1_rp13.py`, `results/rp13_summary.json`).
   ML: 240,100 downloads, **1,291 abandonments (0.263/window; simulator replay 0.195)**, abandonment second histogram
-  {1: 40, 2: 507, 3: 327, 4: 208, 5: 124, 6: 60, 7: 18, 8: 7}. RP13_SUMMARY_PLACEHOLDER
+  {1: 40, 2: 507, 3: 327, 4: 208, 5: 124, 6: 60, 7: 18, 8: 7}. With the RP13 week's traces rebuilt (`build_rp13_windows.py`, sha256
+  90dceff0… identical to the Fable session's independent build), **1,052 of the 1,291 abandonments (81%) would not
+  have stalled if continued** by the trace counterfactual (1,030 with the session's real/trace speed ratio applied);
+  abandoning itself stalled in 25. The trace label is conservative for stalls: on downloads that were continued
+  (all arms), it flags 0-7 false stalls per arm but misses 12-27% of real stalls, so 81% is an upper bound on the
+  false share, though not by much (the ML's continued downloads: 14 real stalls, trace finds 11).
 * **r10b_obs** (observe-only real run, RP9 week): 26,028 checks, 10,207 downloads, 270 windows, 59 stalled if
   continued (148.5 s), 568 checks where abandoning helps. Rung mismatches against the replay: 0. This reproduces the
   audit's `real_trigger14` dataset exactly. r11c's rule on it: 315 fires / 258 false / 57 stalled caught / 2 missed,
