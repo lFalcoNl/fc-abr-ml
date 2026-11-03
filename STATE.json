@@ -55,10 +55,8 @@
     "ghost mirror push blocked: add_repo ghostCODERWEB/fc-abr denied by the auto-mode classifier in the Fable session"
    ]
   },
-  "updated_utc": "2026-11-03T20:59Z",
+  "updated_utc": "2026-11-03T21:00Z",
   "running_agents": {
-   "T2 pool design (opus)": "pipeline/r14f/design_default_pool.md",
-   "T3 claims+power (sonnet)": "claim14 Holm, power14.py, PREREG s3/s8",
    "T4 speed-ups (sonnet)": "gate build-cache, RP14_WORKER.md pre-setup"
   },
   "check_in_trigger": "trig_011upqwNBoHLe7iyePv24aKy (hourly, :17)",
@@ -105,6 +103,18 @@
     "draw",
     "launch",
     "sim looks"
+   ]
+  },
+  "T2_partA_done": {
+   "commit": "3df21c50",
+   "what": "vendor14.py + manifest14.json (108 files) + test_vendor14 (--online ok); puffer_shim C++ adapter (4 arms, selftest OK); released14.py PufferArm/build_released/fetch_none/bind_sim; comparator_defaults14.json (registered: fugu, bba, mpc, robustmpc); 13 tests pass; parity on 200 rp9 windows",
+   "tarballs": "third_party/npm/dashjs-5.2.1.tgz (26 MB) and puffer-models/bbr-20220115-1.tar.gz (8 MB) are NOT in git (.gitignore *.tgz/*.tar.gz); re-fetched by `python pipeline/r14/vendor14.py fetch` and verified by sha256 (`verify`)",
+   "wiring_pending": [
+    "from_findings14.rule_for 'none' -> released14.fetch_none; _init/_one build_released + bind_sim; arms_def released arms, old arms desc_*",
+    "claim14.comparators() = released14.registered(); gate_r14.pool_specs via build_released; gate refuses table/manifest hash != lock",
+    "realplayer14/control.py make_policy/bind; player.html rule 'none'",
+    "rp14_machine_setup.sh: apt libyaml-cpp-dev nlohmann-json3-dev cmake g++; released14.py build; vendor14.py fetch+verify",
+    "lock_r14 covers manifest14.json, puffer_shim/** (not build/), comparator_defaults14.json, released14.py"
    ]
   }
  }
