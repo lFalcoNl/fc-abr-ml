@@ -50,11 +50,31 @@ class ReleasedSession(MeasuredSession):
         sc = sim_config(True)
         self.ladder = Config().ladder
         self.window = sc.feature.window
-        self.policy = released14.build_released(name)
+        spec = media_spec()
+        if spec is None:
+            self.policy = released14.build_released(name)
+        else:                                          # the R14 media: ladder, sizes and SSIM from media_spec.json
+            from dataclasses import replace
+            released14.verify_vendor()
+            c = released14.table()["comparators"][name]
+            cfg = dict(c["abr_config"])
+            if "model_dir" in cfg:
+                cfg["model_dir"] = str(ROOT / cfg["model_dir"])
+            lad = replace(self.ladder, bitrates_kbps=tuple(round(b) for b in spec["bitrates_kbps"]),
+                          segment_duration_s=spec["segment_duration_s"],
+                          real_sizes=tuple(tuple(x * 8 / 1000 for x in row) for row in spec["sizes_bytes"]))
+            self.ladder = lad
+            self.policy = released14.PufferArm(name, c["abr_name"], cfg, lad, spec["ssim"],
+                                               [list(map(int, r.split("x"))) for r in spec["resolutions"]])
         self.abandon = None
         self.ps = PlayerState(lcb=ConformalLCB(sc.policy.step_delta))
         self.policy.reset()
-        self.policy.bind(RealTCP(sid), N_SEGMENTS)
+        self.policy.bind(RealTCP(sid), (spec or {}).get("n_segments", N_SEGMENTS))
+
+
+def media_spec() -> dict | None:
+    p = os.environ.get("RD14_MEDIA_SPEC")
+    return json.loads(Path(p).read_text()) if p else None
 
 
 def make_session(policy: str, sid: str) -> MeasuredSession:
