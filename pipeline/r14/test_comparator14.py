@@ -1,6 +1,6 @@
 """Tests for comparator14.py (fix_comparator_hardening.md).
 
-    cd /home/user/fc-abr-r14/abr_v2 && python -m pytest ../pipeline/r14/test_comparator14.py -q -p no:cacheprovider
+    cd abr_v2 && FCABR_REPO=<repository> PYTHONPATH=src:../pipeline python -m pytest ../pipeline/r14/test_comparator14.py -q -p no:cacheprovider
 
 Reads the repository (read-only), writes nothing.
 """

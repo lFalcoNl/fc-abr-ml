@@ -4,7 +4,7 @@ simulation), record every repository module in sys.modules and every repository 
 with the lock keys."""
 import json, os, sys
 from pathlib import Path
-REPO = Path('/home/user/fc-abr'); PIPE = REPO / 'pipeline'
+REPO = Path(os.environ.get("FCABR_REPO") or next(q for q in Path(__file__).resolve().parents if (q / "pipeline" / "lock_r13.py").is_file())); PIPE = REPO / 'pipeline'
 gate = sys.argv[1]
 opened = set()
 def hook(ev, args):

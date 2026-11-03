@@ -236,6 +236,8 @@ def run(g: ModuleType) -> int:
         syn = claim14.synthetic(60, comps)
         wins = [SimpleNamespace(name=r["name"]) for r in syn]
 
+        real_failed: dict[int, dict[str, Any]] = {}                 # failed rows made by the harness's own play._play_job (section 7b)
+
         def write_shards(skip_machine: int | None = None, failed: tuple[int, ...] = ()) -> None:
             if g.SHARD_DIR.exists():
                 shutil.rmtree(g.SHARD_DIR)
@@ -246,6 +248,8 @@ def run(g: ModuleType) -> int:
                         "tries": [{"attempt": 0, "slot": "bba", "class": "init_fetch"}, {"attempt": 1, "slot": "ml_s2", "class": "timeout"},
                                   {"attempt": 2, "slot": "bba", "class": "init_fetch"}]} if r["i"] in failed
                        else {"i": r["i"], "name": r["name"], "real": r["m"], "sim": r["m"]})
+                if r["i"] in real_failed:
+                    row = real_failed[r["i"]]
                 per[g.owner(r["i"])].append(row)
             for k, rows in per.items():
                 if k != skip_machine:
@@ -311,6 +315,40 @@ def run(g: ModuleType) -> int:
         fs = g.failures_section(rows_syn)
         check("failures section: a failed row without tries counts as 'unknown'; recovered attempts are listed apart",
               (fs["slot_counts"], fs["recovered_slot_counts"], fs["windows_with_recovered_attempts"]), ({"unknown": 1}, {"ml_s0": 1}, 1))
+
+        # -------------------------------------------------------------- 7b. the failed-row shape end to end (harness -> gate -> claim14)
+        sys.path.insert(0, str(g.HARNESS))
+        import play as rp_play
+
+        def bad_run(decider: Any, sid: str, pol: str, bw: Any, rtt: Any, nseg: int) -> dict[str, Any]:
+            raise RuntimeError(f"player error in {sid}: Failed to fetch\n  at fetch_init player.html:118")
+        jb = {"i": 7, "name": syn[7]["name"], "n_segments": 49, "bw": [1000.0] * 5, "rtt": [40.0] * 5,
+              "order": [("ml_s2", "p"), ("bba", "q")]}
+        frow = rp_play._play_job(jb, 3, SimpleNamespace(proc=SimpleNamespace(poll=lambda: None)), bad_run, lambda r, n: {},
+                                 lambda *a: {}, retries=2, backoff=(0, 0, 0), sleep=lambda x: None)
+        check("the harness's failed row: failure.class, failure.slot, tries", (frow["failed"], sorted(frow["failure"]), len(frow["tries"]),
+              frow["failure"]["class"], frow["failure"]["slot"]), (True, ["class", "error", "slot"], 3, "init_fetch", "ml_s2"))
+        real_failed[7] = frow
+        (g.OUT / "final.json").unlink()
+        (g.OUT / "rows_final.jsonl").unlink()
+        g.LOOKS_FILE.write_text(looks_before)
+        commits.clear()
+        write_shards(failed=(7,))
+        claim14.MAX_EXCLUDED = 2
+        try:
+            with redirect_stdout(io.StringIO()):
+                g.cmd_final()
+        finally:
+            claim14.MAX_EXCLUDED = max_excluded_saved
+        fj = json.loads((g.OUT / "final.json").read_text())
+        ft = fj["real"]["failure_table"]
+        fs7 = fj["failures"]
+        check("claim14.final and the gate's failures section agree on the harness's failed row",
+              ({s: e["tries"] for s, e in ft["slots"].items()}, ft["no_tries_recorded"], fj["real"]["excluded"]),
+              (fs7["slot_counts"], 0, fs7["indices"]))
+        check("... and both read the attempts' slots and classes", (fs7["slot_counts"], fs7["class_counts"], ft["sunk_by"]),
+              ({"ml_s2": 3}, {"init_fetch": 3}, {"ml_s2": 1}))
+        del real_failed[7]
 
         # -------------------------------------------------------------- 8. machine 0 on the coordinator (F-operations-2)
         write_shards()
@@ -410,6 +448,37 @@ def run(g: ModuleType) -> int:
         check("cmd_final: a pull that changes the gate -> exit 4 and the ops log",
               (msg, "gate changed after pull; restart required" in (g.OPS_ROOT / "coordinator" / "interruptions.log").read_text()),
               (str(g.EXIT_CHANGED), True))
+        # the launch checklist's launch line is what launch_time() parses
+        import re as _re
+        import subprocess as _sp
+        cl = (Path(g.__file__).resolve().parent / "launch_checklist_r14.md").read_text()
+        mm = _re.search(r'`echo ("launch [^`]*?") >> pipeline/p14_runs/rp14_ops/coordinator.log`', cl)
+        check("the checklist's launch step writes a 'launch <ISO utc>' line", mm is not None, True)
+        if mm:
+            ld = Path(td) / "launch_ops"
+            ld.mkdir()
+            line = _sp.run(["sh", "-c", f"echo {mm.group(1).replace('$(git rev-parse --short origin/main)', 'abc1234')}"],
+                           capture_output=True, text=True).stdout
+            (ld / "coordinator.log").write_text("2026-01-01T00:00:00Z final poller: started\n" + line)
+            lt = g.launch_time(ld)
+            check("gate.launch_time() reads the checklist's line", (lt is not None, lt and lt.tzinfo is not None), (True, True))
+
+        # cmd_shard hands the lane-failure log to play() and records the browser build (F-operations-5/6)
+        files[0].write_text("# version 1\n")
+        g.BOUND_AT_IMPORT = g._bound_hashes()
+        g._pull = lambda: None
+        seen: dict[str, Any] = {}
+        sys.modules["play"] = SimpleNamespace(play=lambda *a, **k: seen.update(k) or [])
+        sys.modules["harness"] = SimpleNamespace(chrome_sha256=lambda: "ab" * 32)
+        g._verify_look = lambda kind, h_: None
+        g._write_shard = lambda machine: []
+        commits.clear()
+        g.cmd_shard(1, 8)
+        check("cmd_shard passes fail_log=<ops>/lane_failures.log to play()", seen.get("fail_log"), g.OPS_ROOT / "m1" / "lane_failures.log")
+        check("cmd_shard records the browser sha256 (commit message and ops/chrome.sha256)",
+              (any("browser sha256 " + "ab" * 32 in c for c in commits), (g.OPS_ROOT / "m1" / "chrome.sha256").read_text().strip()),
+              (True, "ab" * 32))
+        sys.modules.pop("harness", None)
         g._pull = orig_pull
         sys.modules.pop("play", None)
         g.BOUND_PATHS, g.BOUND_AT_IMPORT = saved_bound

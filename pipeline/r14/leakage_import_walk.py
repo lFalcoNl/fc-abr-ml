@@ -2,8 +2,9 @@
 """Static import-graph walk of a gate script: every repository .py file it can import (module-level and inside
 functions), resolved against the sys.path roots the gate itself uses; then lock coverage from the *.lock JSON keys."""
 import ast, json, re, sys
+import os
 from pathlib import Path
-REPO = Path('/home/user/fc-abr')
+REPO = Path(os.environ.get("FCABR_REPO") or next(q for q in Path(__file__).resolve().parents if (q / "pipeline" / "lock_r13.py").is_file()))
 PIPE = REPO / 'pipeline'
 
 def roots_for(gate):

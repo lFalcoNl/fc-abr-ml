@@ -32,6 +32,7 @@ import json
 import math
 import sys
 import time
+import os
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ sys.dont_write_bytecode = True                       # the main checkout is read
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-MAIN = Path("/home/user/fc-abr")
+MAIN = Path(os.environ.get("FCABR_REPO") or next(q for q in Path(__file__).resolve().parents if (q / "pipeline" / "lock_r13.py").is_file()))
 PIPE = MAIN / "pipeline"
 RUNS = MAIN / "realplayer11" / "runs"
 for p in (str(MAIN / "abr_v2" / "src"), str(PIPE), str(MAIN / "realplayer11")):

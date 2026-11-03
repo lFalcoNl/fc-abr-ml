@@ -26,13 +26,14 @@ No locked file is edited; this file imports the repository, it is not imported b
 from __future__ import annotations
 
 import sys
+import os
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 from numpy.typing import NDArray
 
-MAIN = Path("/home/user/fc-abr")
+MAIN = Path(os.environ.get("FCABR_REPO") or next(q for q in Path(__file__).resolve().parents if (q / "pipeline" / "lock_r13.py").is_file()))
 for _p in (str(MAIN / "abr_v2" / "src"), str(MAIN / "pipeline")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
