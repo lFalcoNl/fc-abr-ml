@@ -77,3 +77,7 @@
 ## 2026-11-03 21:55Z: faster real-world R14 (owner)
 - 2.5-minute film excerpt (sessions play ~100 s); VMAF and the browser pilot in parallel on Haiku runners; the ML runs through the same dash.js custom rule + local decision service as RobustMPC/Fugu (no in-browser ONNX port; identical path for all non-native arms; disclosed).
 - Owner RESTORES the conditional pre-approval of the R14 freeze, draw and launch: automatic once every self-test and lock check passes, prereg check clean, ML candidate decided (W3 accept/reject recorded); each step messaged to the owner; a failing simulator look stops before the browser look; the owner can stop it before the launch.
+
+## 2026-11-03 21:55Z: all 10 metrics primary (owner)
+- R14 primary metrics (each vs each of the 4 comparators, 40 tests, Holm-corrected, one-sided alpha 0.05): VMAF, ITU-T P.1203 MOS, rebuffer ratio, stall count, stall time, startup time, delivered bitrate, quality switches, Yin et al. QoE, Yin et al. QoE with VMAF. Worst-case (p90/p99 stall time, slowest startup) and per-network-regime checks stay as acceptance rules for ML changes and as reported secondary results.
+- Consequence: 40 corrected tests need larger margins or more windows than 12; W4's power analysis sizes N for >= 90% power on every primary test where the dev data allows it. If some test cannot reach that power within the 6000-window cap, W4 reports which and the owner is told before the freeze.
