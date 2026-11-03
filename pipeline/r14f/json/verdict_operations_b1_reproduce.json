@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "operations-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. The keeper's preflight hashes the pinned /opt/pw-browsers/chromium-1194 binary, but the harness plays a RAM copy made from the lexicographically last chromium-* install. It copies that only when no copy exists and never hashes it. On this container the pinned path does not exist at all; only chromium-1243 is there. So the keeper would refuse to start here, and stage() would copy 1243 without any check. Neither the gate nor the harness records a Chromium hash. rp14_m0_restore.sh has no browser check.",
+   "evidence": "keeper_r14.sh:53-54 CHROME=/opt/pw-browsers/chromium-1194/chrome-linux/chrome, CHROME_SHA=8591...; :141-150 quick_check sha256s $CHROME; harness.py:65 RAM=/dev/shm/rp, :115-116 chrome()=RAM/chromium/chrome-linux/chrome, :126-127 'if not chrome().exists(): shutil.copytree(sorted(glob.glob(\"/opt/pw-browsers/chromium-*\"))[-1], RAM/\"chromium\")'. ls /opt/pw-browsers -> chromium chromium-1243 chromium_headless_shell-1243 ffmpeg-1011; python glob -> ['/opt/pw-browsers/chromium-1243']. grep -i chrom gate_r14.py -> none; grep sha256 realplayer14/*.py -> none. rp14_m0_restore.sh:3-4 'no keeper, no shard and no Chromium to restore'."
+  },
+  {
+   "id": "operations-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. The poller writes only coordinator.log and logs the pull and gate exit codes, but it never commits. The checklist and the m0 restore script rely on the coordinator committing by hand. The point about m0 is covered under F-operations-2.",
+   "evidence": "rp14_final_poller.sh:7-9 (writes ONLY coordinator.log), :33 COORD_LOG, :53 log_c, :58-66 logs 'pull exit $c_pull; gate final exit $c_gate'; grep -n commit rp14_final_poller.sh -> no output. launch_checklist_r14.md:85 'coordinator.log | coordinator only | ... | by the coordinator after each entry'. rp14_m0_restore.sh:11 'It does not commit: the coordinator commits coordinator.log after the entry'."
+  },
+  {
+   "id": "F-operations-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced exactly. protocol_problems(50,3000,6000) returns both errors. owner14 at M=50 gives 120 windows per machine, 60 per machine in the first 3000 windows, and all 5 seeds on every machine. The 120%M rule confuses per-machine load with a divisor. The self-test hard-codes segment 50, and PREREG D10 says M = 12. Minor citation looseness: PIPELINE_R14.md:44-45 states the owner rule and a segment of 50, not M=12; M=12 appears at :771 ('12 proposed').",
+   "evidence": "gate_r14.py:83-84 MACHINES = 12, PUSH_EVERY = 50 * MACHINES; :93 SEGMENT = 50; :124-127 'if 120 % m'. cd abr_v2; python3 -c 'g.protocol_problems(50,3000,6000)' -> ['MACHINES 50 does not divide 120: machines would get unequal loads or a partial last segment', 'PUSH_EVERY 3000 != 50 x MACHINES (2500): segments are not 50 windows per machine']; protocol_problems() -> []. Counter over (i//5)%50: per-machine {120}, first 3000 {60}, seeds per machine {5}. gate_r14_selftest.py:61,63,64,75,76 assert 50*m and 'registered segment of 50'. PREREG_R14.md:29 'M = 12 (must divide 120...)'. PIPELINE_R14.md:771 '12 proposed, 10 allowed'."
+  },
+  {
+   "id": "F-operations-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced. Every cited R14 tool and document assumes the coordinator plays nothing. The owner's 14:05Z decision has it play machine 0. The m0 restore script restarts only the poller, and its self-test asserts that no m0 directory exists. DECISIONS 06:27Z records 3 container reclaims in 1.5 h that killed the detached jobs. gate final scores nothing while any window is missing. The launch checklist has no guard against CPU-heavy jobs. Small line drift: the missing-window return is at gate_r14.py:489-491.",
+   "evidence": "rp14_m0_restore.sh:3-4 quoted; :89-97 only rp14_final_poller.sh started; :123 check 'no m0 directory is created'. RP14_WORKER.md:15 'machine 0 ... plays nothing'; launch_checklist_r14.md:36-37 'it is not: the coordinator plays nothing', :89; PREREG_R14.md:100 'the coordinating session plays nothing'; PIPELINE_R14.md:43,331,773 same. DECISIONS.md:25-26 'reclaimed three times in 1.5 h (05:0x, 06:03, 06:25Z) ... killed the detached final poller and the dev queue'; DECISIONS.md 14:05Z entry: coordinator plays one machine, no CPU-heavy jobs. gate_r14.py:488-491 'if missing: print(... nothing scored); return'. grep -n -i 'cpu|nice|dev job|/proc' launch_checklist_r14.md -> no output."
+  },
+  {
+   "id": "F-operations-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced. A window that fails RETRIES+1=4 times gets a failed:true row, which is persisted and counted as done, so it is never replayed. The retry loop has no sleep or backoff. With QUIET_S=180, a hang of about 37 min gives roughly 37/(4x3) = 3 windows per lane, or about 24 per 8-lane machine. That is a derivation, not an observation. One nuance: claim14 refuses only when the excluded list is non-empty and MAX_EXCLUDED is unset, not unconditionally. In practice the first failed row blocks scoring.",
+   "evidence": "play.py:52 RETRIES = 3; :70-73 except RuntimeError -> {'failed': True, ..., 'retries': retries+1}; :120-123 done = rows in out, todo = i not in done; :145-151 fh.write(row); done[r['i']]=r. from_findings14.py:486-506 'for attempt in range(retries+1)' and an immediate retry; grep -n 'sleep|backoff' from_findings14.py -> nothing in that loop. harness.py:68 QUIET_S = 180.0. AUDIT_R14.md:1017 '36-38 min each with 0 windows'. claim14.py:60 MAX_EXCLUDED = None; :112-113 'if excluded and MAX_EXCLUDED is None: raise ValueError(...)'."
+  }
+ ]
+}

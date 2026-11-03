@@ -1,0 +1,12 @@
+{
+ "verdicts": [
+  {
+   "id": "F-statistics-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The core claim holds. The NI_OVERRIDES margin for (ttp_mpc, p1203) is not registered: claim14.py has an empty dict with only a TODO example of (0.0, 0.05), and PREREG_R14 sections D2 and 3 leave the margin as an open [[D2]] marker. The D1 dev numbers are already known (p1203 +0.006 p0.080, p1203_1080 -0.017 p1.000), so whatever margin is picked will be chosen after seeing the gap. Two parts are overstated. (1) 'It would be the only binding NI test' is wrong: startup, bitrate and ssim_db are already non-inferiority tests against every comparator (claim14.py:48, PREREG_R14.md:69). It would only be the only NI test that replaces a superiority test. (2) 'Any margin above ~0.02 passes' is not verified: score.json stores only diff and p, with no confidence bound, so the threshold cannot be derived. A margin can legitimately be set on development data before the draw (fix_comparator_hardening.md:315 says 'fixed before the R14 draw'). So this is a disclosure and justification issue, not a leak, and severity low and needs_registration are correct.",
+   "evidence": "claim14.py:50-52: '# TODO(D2) ... e.g. {(\"ttp_mpc\", \"p1203\"): (0.0, 0.05)}' and 'NI_OVERRIDES ... = {}'. claim14.py:48: 'NI = {\"startup_s\": (0.10, 0.25), \"bitrate_mbps\": (0.02, 0.0), \"ssim_db\": (0.0, 0.2)}'. PREREG_R14.md:21 (D2 row: 'non-inferiority with the margin written in section 3') and :67 ('[[D2: except the ... pairs in claim14.NI_OVERRIDES, tested as non-inferiority with the margin written here]]'): margin unwritten. results_from_findings/full/score.txt:63: 'vs a1_ttp_mpc lost 3 of 12: p1203 +0.006 p0.080, p1203_14 -0.020 p1.000, p1203_1080 -0.017 p1.000'. score.json sets['TTP-MPC (fairness-4)']['a1_ttp_mpc']: p1203 diff 0.00560 p 0.0801; p1203_1080 diff -0.01693 p 1.0; it holds only diff/p/pass fields, no CI. git log: score.txt committed 27cf1e0e 2026-11-03 09:26; claim14.py/PREREG_R14.md last changed eebdaf7f 05:21 (so no margin has been written since D1). fix_comparator_hardening.md:315: 'non-inferiority with a margin fixed before the R14 draw'."
+  }
+ ]
+}

@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "operations-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. The keeper's preflight hashes the pinned /opt path, but the harness plays a RAM copy that stage() takes from the newest /opt/pw-browsers/chromium-* (only if no copy exists yet) and never hashes. This container has chromium-1243 and no chromium-1194, so here the binary that gets staged is not the one being checked. rp14_m0_restore.sh runs no Chromium check. Whether 1194 exists on the worker machines is not verified.",
+   "evidence": "keeper_r14.sh:53-54 CHROME=/opt/pw-browsers/chromium-1194/chrome-linux/chrome, CHROME_SHA=8591...; :141-150 quick_check hashes $CHROME; :159-163 preflight calls quick_check. harness.py:65 RAM=/dev/shm/rp; :115-116 chrome() -> RAM/chromium/chrome-linux/chrome; :126-127 'if not chrome().exists(): shutil.copytree(sorted(glob.glob(\"/opt/pw-browsers/chromium-*\"))[-1], RAM/\"chromium\")'. grep sha256|85918a99|chromium-1194 in realplayer14/*.py: no match. ls /opt/pw-browsers -> chromium chromium-1243 chromium_headless_shell-1243 ffmpeg-1011. rp14_m0_restore.sh:3-4 'no keeper, no shard and no Chromium to restore'."
+  },
+  {
+   "id": "operations-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed as half fixed. The poller writes only coordinator.log and logs the pull and gate exit codes, which fixes the shared-m0-path part. Nothing commits coordinator.log automatically: the poller has no commit, the gate's add list covers only mK/interruptions.log and heartbeat, and the m0 restore and checklist leave the commit to the coordinator by hand. The impact is cosmetic.",
+   "evidence": "rp14_final_poller.sh:7-9 (writes ONLY coordinator.log), :33 COORD_LOG, :53 log_c, :59-66 logs pull/gate exit; grep -n commit rp14_final_poller.sh -> no output. gate_r14.py:468 extra=[ops/interruptions.log, ops/heartbeat]. rp14_m0_restore.sh:11 'It does not commit: the coordinator commits coordinator.log after the entry'. launch_checklist_r14.md:85 table row: coordinator.log committed 'by the coordinator after each entry'."
+  },
+  {
+   "id": "F-operations-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. The gate's protocol check rejects M=50 with PUSH_EVERY=3000, and the self-test hard-codes M dividing 120 and a 50-window segment. owner14 at M=50 gives 120 windows per machine, 60 in the first segment, and all 5 seeds. The gate is still a DRAFT (TODO D10), so the failure is loud rather than silent, but it blocks the owner's layout until the code and the D10 text change.",
+   "evidence": "gate_r14.py:83-84 MACHINES=12, PUSH_EVERY=50*MACHINES; :93 SEGMENT=50; :124-127 '120 % m' and 'pe != SEGMENT*m' checks. Run: protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120: ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500): ...']; protocol_problems(50,2500,6000) -> ['...does not divide 120...', 'RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500']; protocol_problems() -> []. owner14=(i//n_seeds)%machines; per-machine counts at M=50: {120} over 6000 and {60} over 3000; seed_coverage(50,6000) lengths {5}. gate_r14_selftest.py:60-63 (allowed list 10..120 with 50*m; 48 and 49 refused), :76 asserts PUSH_EVERY//MACHINES == 50. PREREG_R14.md:29 'M = 12 (must divide 120...)'; PIPELINE_R14.md:44-45 (segments of 50 per machine), :771 (M divides 120, 12 proposed)."
+  },
+  {
+   "id": "F-operations-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. The R14 tooling and docs all assume the coordinator plays nothing, which contradicts the owner's layout where the coordinator plays m0. The m0 restore restarts only the poller and asserts that no m0 directory exists. The coordinator container was reclaimed 3 times in 1.5 h. If m0's windows are missing, the gate scores nothing. The launch checklist has no CPU or dev-job guard. I lower it to medium because the failure stalls the test (the gate waits, and the keeper can be restarted by hand); it does not corrupt data.",
+   "evidence": "rp14_m0_restore.sh:3-4 'plays nothing, so there is no keeper, no shard and no Chromium to restore'; :89-97 restarts only rp14_final_poller.sh; :123 check 'no m0 directory is created' == no. RP14_WORKER.md:15 'machine 0 ... plays nothing'. launch_checklist_r14.md:36-37 'it is not: the coordinator plays nothing'; :89 'the coordinator never writes into mK/'. PREREG_R14.md:100 'the coordinating session plays nothing'. gate_r14.py:488-490 'if missing: ... nothing scored; return'. DECISIONS.md:25-26 'reclaimed three times in 1.5 h (05:0x, 06:03, 06:25Z) ... killed the detached final poller and the dev queue'. grep -i 'cpu|nice|heavy|dev job' launch_checklist_r14.md -> no output. PIPELINE_R14.md:43,331,773 not separately checked."
+  },
+  {
+   "id": "F-operations-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Confirmed. A window that fails RETRIES+1 times becomes a permanent failed row. The done dict includes failed rows, so a restart never replays it. Retries run back to back with no backoff and no machine-level fault split. MAX_EXCLUDED is None, so any failure blocks scoring until D11 is amended. RP10's class-B hang (36-38 min after a restart) shows that machine-level faults do happen. The derived ~3 windows per lane and ~24 per machine per event are not verified.",
+   "evidence": "play.py:52 RETRIES=3 (TODO D11); :68-73 RuntimeError -> {'failed': True, ..., 'retries': retries+1}; :121-123 done=all rows in out, todo excludes done; :149-150 failed row written and put in done. from_findings14.py:480-505 run_window_with_retry: 'for attempt in range(retries+1)' with no sleep between attempts (grep sleep|backoff in from_findings14.py/play.py: no match); :468-469 classes quiet_hang, conn_refused exist but only label the failure. gate_r14.py:493 failed rows are excluded. claim14.py:60 MAX_EXCLUDED=None; :112-113 raise when excluded and MAX_EXCLUDED is None. AUDIT_R14.md:1016-1017 class B: 7 TimeoutExpired after container restarts, '36-38 min each with 0 windows'."
+  }
+ ]
+}
