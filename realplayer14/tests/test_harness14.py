@@ -58,11 +58,28 @@ def test_stage_copies_the_pinned_build_only_and_records_the_hash(world: SimpleNa
     assert not (world.ram / "chromium" / "chromium-9999").exists()
 
 
-def test_stage_refuses_a_ram_copy_of_another_build(world: SimpleNamespace) -> None:
+def test_stage_remakes_a_ram_copy_of_another_build_from_the_pinned_one(world: SimpleNamespace) -> None:
+    """L5 (phase B review): a stale or altered RAM copy used to make every lane exit while the keeper's preflight (which
+    hashes /opt, not /dev/shm) passed, so the loop ran to give-up. stage() now makes the copy again from the pinned build."""
     (world.ram / "chromium" / "chrome-linux").mkdir(parents=True)
     (world.ram / "chromium" / "chrome-linux" / "chrome").write_bytes(b"NEWER-BUILD")      # a stale copy from an earlier run
+    harness.stage()
+    assert harness.chrome().read_bytes() == b"PINNED-BUILD" and harness.chrome_sha256() == world.sha
+
+
+def test_stage_still_refuses_when_the_pinned_source_itself_differs(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    (world.ram / "chromium" / "chrome-linux").mkdir(parents=True)
+    (world.ram / "chromium" / "chrome-linux" / "chrome").write_bytes(b"NEWER-BUILD")
+    monkeypatch.setattr(harness, "CHROME_SRC", world.other)                               # source is not the pinned build either
     with pytest.raises(harness.ChromeMismatch, match="refusing to start a session"):
         harness.stage()
+
+
+def test_an_environment_override_of_the_pin_is_visible(monkeypatch: pytest.MonkeyPatch) -> None:
+    """L5: RP14_CHROME_SRC / RP14_CHROME_SHA replace the pin only for tests; chrome_override() says so (the gate refuses)."""
+    assert harness.chrome_override() is False
+    monkeypatch.setattr(harness, "CHROME_SHA", "0" * 64)
+    assert harness.chrome_override() is True
 
 
 def test_stage_refuses_when_the_pinned_build_is_not_installed(world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:

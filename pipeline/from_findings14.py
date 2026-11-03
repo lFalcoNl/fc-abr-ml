@@ -23,6 +23,7 @@ Repository code is imported from the read-only main checkout (``use_repo``); not
 """
 from __future__ import annotations
 
+import calendar
 import dataclasses
 import hashlib
 import json
@@ -417,17 +418,19 @@ def p1203_o46(inp: dict[str, Any]) -> float:
         return float(P1203Standalone(inp, quiet=True).calculate_complete()["O46"])
 
 
-def p1203_variants(session: Any) -> dict[str, float]:
+def p1203_variants(session: Any, which: Sequence[str] | None = None) -> dict[str, float]:
     """O46 under (reg) the registered input, (v1080) registered ladder on a 1080p display, (ssimres) the study's
-    ladder resolutions on the registered 4K display, (v14) R14's input: study ladder + 1080p + explicit audio."""
+    ladder resolutions on the registered 4K display, (v14) R14's input: study ladder + 1080p + explicit audio.
+    ``which`` (L8) computes only the named variants (each O46 call is about 40 ms); default: all four."""
     import ssim13
     res = ssim13.RES
-    return {
-        "p1203_reg": p1203_o46(p1203_input14(session, display="3840x2160", audio_o21=None, codec="h264")),
-        "p1203_1080": p1203_o46(p1203_input14(session, display="1920x1080", audio_o21=None)),
-        "p1203_ssimres": p1203_o46(p1203_input14(session, display="3840x2160", res_by_rung=res, audio_o21=None)),
-        "p1203_14": p1203_o46(p1203_input14(session, display="1920x1080", res_by_rung=res, audio_o21=5.0)),
+    make: dict[str, Callable[[], float]] = {
+        "p1203_reg": lambda: p1203_o46(p1203_input14(session, display="3840x2160", audio_o21=None, codec="h264")),
+        "p1203_1080": lambda: p1203_o46(p1203_input14(session, display="1920x1080", audio_o21=None)),
+        "p1203_ssimres": lambda: p1203_o46(p1203_input14(session, display="3840x2160", res_by_rung=res, audio_o21=None)),
+        "p1203_14": lambda: p1203_o46(p1203_input14(session, display="1920x1080", res_by_rung=res, audio_o21=5.0)),
     }
+    return {k: f() for k, f in make.items() if which is None or k in which}
 
 
 # =====================================================================================================  C. protocol
@@ -561,10 +564,15 @@ FAIL_CLASSES = (("init_fetch", re.compile(r"Failed to fetch")), ("timeout", re.c
                 ("no_result", re.compile(r"produced no result")),
                 ("conn_refused", re.compile(r"ConnectionRefused|Connection refused")),
                 ("player_error", re.compile(r"player error in")))
-# D11 draft: a fault of the MACHINE (the session hung or timed out, the network or the decider is gone) must not become a
+# D11 draft: a fault of the MACHINE (the session went quiet, the network or the decider is gone) must not become a
 # failed row: the lane raises, the keeper restarts the shard and the window replays unseen (F-operations-3). Only a
-# fault of the WINDOW (init fetch after the retries, a player error, anything unclassified) becomes a failed row.
-MACHINE_CLASSES = frozenset({"quiet_hang", "timeout", "conn_refused", "decider_dead"})
+# fault of the WINDOW (init fetch after the retries, a player error, a session that kept reporting but hit the hard
+# limit = 'timeout', anything unclassified) becomes a failed row. Phase B review M1 (2026-11-03): 'timeout' moved from
+# the machine classes to the window classes, because replaying "unseen" a window whose stalliest slot needs more than the
+# hard limit censors that slot's worst draws; a sick machine is caught by the escalation below instead.
+MACHINE_CLASSES = frozenset({"quiet_hang", "conn_refused", "decider_dead"})
+ESCALATE_LANES = 2                  # M1: this many distinct lanes with a failure ...
+ESCALATE_WINDOW_S = 600.0           # ... within this many seconds stop the shard (machine-level escalation)
 BACKOFF_S = (10.0, 30.0, 60.0)      # D11 draft: pause before whole-window attempt 1, 2, 3
 
 
@@ -590,6 +598,56 @@ def classify_failure(text: str) -> str:
         if pat.search(text):
             return name
     return "other"
+
+
+def lane_escalation(log_path: Path | str | None, since: float = 0.0, now: float | None = None,
+                    lanes: int = ESCALATE_LANES, window_s: float = ESCALATE_WINDOW_S) -> list[int]:
+    """M1: the distinct lanes that recorded ANY failure (every line of the keeper's ``lane_failures.log`` is
+    ``<UTC> lane L window i attempt a slot S class C``) within the last ``window_s`` seconds and not before ``since``
+    (the start of this play, so a restart does not re-fire on the lines that caused it). Returns the lanes when at least
+    ``lanes`` of them failed (the machine is sick: the caller stops the shard), else []. A missing log, or a line that
+    does not parse, counts for nothing."""
+    if not log_path or not Path(log_path).is_file():
+        return []
+    now = time.time() if now is None else now
+    seen: set[int] = set()
+    for line in Path(log_path).read_text(errors="replace").splitlines():
+        m = re.match(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ) lane (\d+) ", line)
+        if not m:
+            continue
+        t = calendar.timegm(time.strptime(m.group(1), "%Y-%m-%dT%H:%M:%SZ"))
+        if t >= since and now - t <= window_s:
+            seen.add(int(m.group(2)))
+    return sorted(seen) if len(seen) >= lanes else []
+
+
+def repair_jsonl(path: Path) -> int:
+    """L3: cut a half-written last line (a process killed mid-write) off a JSON-lines file; returns the bytes removed.
+    Without it every restart would crash on the truncated line and the next append would glue onto it."""
+    if not path.is_file():
+        return 0
+    data = path.read_bytes()
+    if not data or data.endswith(b"\n"):
+        return 0
+    cut = data.rfind(b"\n") + 1
+    path.write_bytes(data[:cut])
+    return len(data) - cut
+
+
+def read_jsonl(path: Path) -> list[dict[str, Any]]:
+    """The complete lines of a JSON-lines file; a truncated LAST line is ignored (L3), a bad line elsewhere raises."""
+    if not path.is_file():
+        return []
+    lines = [x for x in path.read_text().splitlines() if x.strip()]
+    out = []
+    for k, x in enumerate(lines):
+        try:
+            out.append(json.loads(x))
+        except json.JSONDecodeError:
+            if k == len(lines) - 1 and not path.read_text().endswith("\n"):
+                continue
+            raise
+    return out
 
 
 def run_window_with_retry(run_slot: Callable[[str, str], Any], order: Sequence[tuple[str, str]], wid: str, *,
@@ -678,7 +736,7 @@ def sha256_file(p: Path) -> str:
 
 
 # =====================================================================================================  E. simulator arms
-STAGES = HERE / "results_from_findings"
+STAGES = HERE / "r14" / "results_from_findings"      # L4: D1 lives under pipeline/r14 (exp_from_findings.py writes there)
 SHOW = ("qoe_lin", "rebuffer_s", "stall_count", "longest_stall_s", "stalled", "startup_s", "bitrate_mbps", "ssim_db",
         "ssim_qoe", "p1203", "p1203_14", "p1203_1080", "p1203_ssimres", "abandons")
 _S: dict[str, Any] = {}

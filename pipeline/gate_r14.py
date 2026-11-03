@@ -39,7 +39,9 @@ are settled in PREREG_R14.md. ``dry`` and ``protocol`` work in DRAFT.
     python pipeline/gate_r14.py log-rp                                               # log the browser test
     cd abr_v2 && python ../pipeline/gate_r14.py shard --machine K [--lanes 8]        # worker K of MACHINES plays
     cd abr_v2 && python ../pipeline/gate_r14.py final [--require-local-shard]        # coordinator: the one analysis
-                                                                                     # (refuses while this host's own shard runs)
+                                                                                     # (refuses while this host's own shard runs;
+                                                                                     # rp14_final_poller.sh runs it in a SEPARATE
+                                                                                     # worktree, never in the playing clone)
     python pipeline/gate_r14.py protocol                                             # print the constants and problems
     cd abr_v2 && PYTHONPATH=../pipeline python ../pipeline/gate_r14.py --self-test   # no sealed data, no git push
 """
@@ -51,12 +53,13 @@ import gzip
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
 import zlib
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -96,7 +99,11 @@ RP_KIND = "rp14"
 RP_WINDOWS = 6000
 MACHINES = 50                                        # TODO(D10): the owner's layout of 2026-11-03: coordinator = machine 0 + 49 workers
 PUSH_EVERY = 3000                                    # 2 segments; each machine plays 60 windows per segment (12 per ML seed)
+SEGMENT_DEADLINE_H = (18, 30)                        # DRAFT (D11, phase B review H2): hours after the launch line by which segment 1
+                                                     # and segment 2 of EVERY machine must be on origin/main; a machine-segment that is
+                                                     # not there when its deadline has passed is excluded whole (claim14.exclude_lost)
 ORDER_SEED = 14052                                   # TODO(D10) draft
+LANES = 8                                            # default lanes per machine (--lanes overrides; the keeper passes its own LANES)
 FILL = 0.5
 LOCKS = ("lock6.py", "lock7.py", "lock8.py", "lock8d.py", "lock9.py", "lock_rp9.py", "lock_rp10.py", "lock_s11.py",
          "lock_r13.py", "lock_r14.py")
@@ -112,6 +119,8 @@ HARNESS = REPO / "realplayer14"
 SEGMENT = PUSH_EVERY // MACHINES
 N_SEEDS = 5
 TRAILER = "Co-Authored-By: Claude <noreply@anthropic.com>"     # session-independent (R13 hard-coded one session URL)
+PUSH_WAITS = (0, 2, 4, 8, 16)                       # seconds before each push attempt of _commit
+SNAPSHOT_FILES = ("interruptions.log", "heartbeat", "lane_failures.log", "chrome.sha256", "environment.json")   # M4: local files the gate copies into a commit
 
 
 def _sha(p: Path) -> str:
@@ -122,15 +131,45 @@ def _now() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-# ---- self-binding (leakage-1): the process must be the code the pull delivered --------------------------------------
-BOUND_PATHS = (Path(__file__).resolve(), Path(ff.__file__).resolve(), PIPE / "claim14.py")   # fixed at import
+# ---- self-binding (leakage-1, phase B review H3a): the process must be the code the pull delivered --------------------
+_THREE = (Path(__file__).resolve(), Path(ff.__file__).resolve(), PIPE / "claim14.py")
+
+
+def locked_paths() -> tuple[Path, ...]:
+    """Every file of lock_r14's locked set (``lock_r14.real_cfg().files()``: the R14 modules, the import closure incl.
+    abr_v2/src/abr, the harness directory, the ops scripts, RP14_WORKER.md ...), plus this file, from_findings14.py and
+    claim14.py (which are in the set once the freeze has moved them). Cheap: about 300 small files."""
+    import lock_r14
+    cfg = lock_r14.real_cfg()
+    try:
+        names = cfg.files()
+    except FileNotFoundError as e:
+        raise SystemExit(f"cannot list the locked set: {e.filename} is missing in {cfg.repo}") from None
+    return tuple(dict.fromkeys([*_THREE, *(cfg.repo / f for f in names)]))
+
+
+try:
+    BOUND_PATHS = locked_paths()                     # fixed at import
+    BOUND_FULL = True
+except SystemExit:                                   # a sparse checkout: dry / protocol / log commands still work, play and score do not
+    BOUND_PATHS, BOUND_FULL = _THREE, False
+
+
+_BOUND_ROOT = REPO.resolve()                         # the checkout the binding keys are relative to (REPO may be swapped by the self-test)
+
+
+def _key(p: Path) -> str:
+    try:
+        return p.resolve().relative_to(_BOUND_ROOT).as_posix()
+    except ValueError:
+        return p.name
 
 
 def _bound_hashes(paths: tuple[Path, ...] | None = None) -> dict[str, str]:
-    return {p.name: (_sha(p) if p.is_file() else "") for p in (BOUND_PATHS if paths is None else paths)}
+    return {_key(p): (_sha(p) if p.is_file() else "") for p in (BOUND_PATHS if paths is None else paths)}
 
 
-BOUND_AT_IMPORT = _bound_hashes()                   # sha256 of this file, from_findings14.py and claim14.py as imported
+BOUND_AT_IMPORT = _bound_hashes()                   # sha256 of every locked file (and the gate, from_findings14, claim14) as imported
 EXIT_CHANGED = 4                                    # "gate changed after pull; restart required": the keeper restarts it
 EXIT_LOCAL_SHARD = 5                                # final refused: this host's own shard is still running
 
@@ -143,9 +182,10 @@ def _ops_log(name: str, text: str) -> None:
 
 
 def check_bound(ops: str, bound: dict[str, str] | None = None) -> None:
-    """After a pull: if the gate, from_findings14.py or claim14.py now differ from what this process imported, log
-    'gate changed after pull; restart required' to the ops log and exit 4 (a process holding pre-amendment code or
-    constants must not play or score). ``bound`` is for the self-test."""
+    """After a pull: if ANY file of the locked set (BOUND_PATHS: the harness, the claim, the specs, the abr package ...)
+    differs from what this process imported, log 'gate changed after pull; restart required' to the ops log and exit 4
+    (a process holding pre-amendment code or constants must not play or score; the keeper restarts it and its lock check
+    then decides). ``bound`` is for the self-test."""
     now = _bound_hashes()
     was = BOUND_AT_IMPORT if bound is None else bound
     changed = sorted(k for k in was if was[k] != now.get(k))
@@ -176,8 +216,8 @@ def local_shard_procs(proc: Path = Path("/proc")) -> list[tuple[int, list[str]]]
 
 
 def _script(name: str) -> Path:
-    """A pipeline script: next to the pipeline modules after the freeze move, else under pipeline/r14/."""
-    return PIPE / name if (PIPE / name).is_file() else PIPE / "r14" / name
+    """A pipeline script (all of them live next to the pipeline modules since the layout move)."""
+    return PIPE / name
 
 
 def week(kind: str) -> dt.date:
@@ -203,6 +243,10 @@ def protocol_problems(machines: int | None = None, push_every: int | None = None
     elif (pe // m) % N_SEEDS:
         out.append(f"the per-machine segment PUSH_EVERY // MACHINES = {pe // m} is not a multiple of {N_SEEDS} seeds: "
                    "a machine-seed cell would be split across segments")
+    if n % pe == 0 and len(SEGMENT_DEADLINE_H) != n // pe:
+        out.append(f"SEGMENT_DEADLINE_H {SEGMENT_DEADLINE_H} has {len(SEGMENT_DEADLINE_H)} entries but there are {n // pe} segments")
+    if list(SEGMENT_DEADLINE_H) != sorted(SEGMENT_DEADLINE_H) or any(h <= 0 for h in SEGMENT_DEADLINE_H):
+        out.append(f"SEGMENT_DEADLINE_H {SEGMENT_DEADLINE_H} must be positive and increasing")
     if n % m:
         out.append(f"RP_WINDOWS {n} is not a multiple of MACHINES {m}: unequal loads")
     else:
@@ -327,9 +371,15 @@ def pool_specs() -> dict[str, Any]:
 
 @contextmanager
 def git_lock() -> Iterator[None]:
-    gd = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
-    d = Path(gd.stdout.strip()) if gd.returncode == 0 and gd.stdout.strip() else REPO / ".git"
-    with open(d / "r14_git.lock", "w") as fh:        # the file rp14_final_poller.sh locks around its pull
+    """The git lock of this clone (<git dir>/r14_git.lock, the file rp14_final_poller.sh locks around its fetch). The final
+    poller's worktree sets $RP14_GIT_LOCK to the playing clone's lock, so a fetch there and a pull here never overlap."""
+    env = os.environ.get("RP14_GIT_LOCK")
+    if env:
+        d = Path(env)
+    else:
+        gd = subprocess.run(["git", "-C", str(REPO), "rev-parse", "--absolute-git-dir"], capture_output=True, text=True)
+        d = (Path(gd.stdout.strip()) if gd.returncode == 0 and gd.stdout.strip() else REPO / ".git") / "r14_git.lock"
+    with open(d, "w") as fh:
         fcntl.flock(fh, fcntl.LOCK_EX)
         try:
             yield
@@ -337,28 +387,72 @@ def git_lock() -> Iterator[None]:
             fcntl.flock(fh, fcntl.LOCK_UN)
 
 
+def _git(*a: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["git", "-C", str(REPO), *a], capture_output=True, text=True)
+
+
 def _branch() -> str:
-    return subprocess.run(["git", "-C", str(REPO), "branch", "--show-current"], capture_output=True, text=True,
-                          check=True).stdout.strip()
+    """The branch of this clone; in the final poller's detached worktree $RP14_BRANCH (the poller sets it), else 'main'."""
+    b = subprocess.run(["git", "-C", str(REPO), "branch", "--show-current"], capture_output=True, text=True,
+                       check=True).stdout.strip()
+    return b or os.environ.get("RP14_BRANCH") or "main"
 
 
-def _pull() -> None:
-    subprocess.run(["git", "-C", str(REPO), "pull", "-q", "--rebase", "--autostash", "origin", _branch()])
+EXIT_PUSH = 6                                       # the last push failed after the retries: the record is committed locally only
+EXIT_GIT = 7                                        # a pull failed (conflict, ref lock, no network): rebase aborted, nothing played
 
 
-def _commit(msg: str, paths: list[Path]) -> None:
+def _pull(strict: bool = True) -> bool:
+    """``git pull --rebase --autostash`` with its exit status checked (phase B review M4). On failure the rebase is aborted
+    (a half-done rebase would leave later commits on a detached HEAD) and, if ``strict``, the gate exits 7 (the keeper
+    restarts it); with ``strict=False`` (inside the push retries) False is returned."""
+    r = _git("pull", "-q", "--rebase", "--autostash", "origin", _branch())
+    if r.returncode == 0:
+        return True
+    _git("rebase", "--abort")
+    print(f"git pull failed (exit {r.returncode}): {(r.stderr or r.stdout).strip()[:300]}", flush=True)
+    if strict:
+        raise SystemExit(EXIT_GIT)
+    return False
+
+
+def _ahead() -> bool:
+    """True if HEAD holds commits that origin/<branch> lacks (or origin/<branch> is unknown)."""
+    r = _git("rev-list", "--count", f"origin/{_branch()}..HEAD")
+    return r.returncode != 0 or int(r.stdout.strip() or 0) > 0
+
+
+def _commit(msg: str, paths: list[Path], copies: Sequence[tuple[Path, Path]] = ()) -> None:
+    """Commit exactly ``paths`` (pathspec commit, L10: anything else staged on the clone stays out) and push, retrying after
+    a pull. ``copies`` = (local file, committed copy): under the lock each existing local file is copied onto its
+    committed path first (M4: heartbeat, lane_failures.log ... stay untracked on the clone and never meet an autostash).
+    A push that still fails exits 6 (M2): the shard is NOT finished, the keeper re-runs it and the commit is pushed then;
+    a commit already made locally is pushed too when nothing new is staged."""
     body = f"{msg}\n\n{TRAILER}"
     with git_lock():
-        subprocess.run(["git", "-C", str(REPO), "add", "-f", *map(str, paths)], check=True)
-        if subprocess.run(["git", "-C", str(REPO), "diff", "--cached", "--quiet"]).returncode == 0:
+        allp = [*paths]
+        for src, dst in copies:
+            if src.is_file():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+                allp.append(dst)
+        r = _git("add", "-f", "--", *map(str, allp))
+        if r.returncode != 0:
+            raise SystemExit(f"git add failed: {r.stderr.strip()[:300]}")
+        changed = _git("diff", "--cached", "--quiet", "--", *map(str, allp)).returncode != 0
+        if changed:
+            r = _git("commit", "-q", "-m", body, "--", *map(str, allp))
+            if r.returncode != 0:
+                raise SystemExit(f"git commit failed: {(r.stderr or r.stdout).strip()[:300]}")
+        elif not _ahead():
             return
-        subprocess.run(["git", "-C", str(REPO), "commit", "-q", "-m", body], check=True)
-        for wait in (0, 2, 4, 8, 16):
+        for wait in PUSH_WAITS:
             time.sleep(wait)
-            _pull()
-            if subprocess.run(["git", "-C", str(REPO), "push", "-q", "-u", "origin", _branch()]).returncode == 0:
+            _pull(strict=False)
+            if _git("push", "-q", "origin", f"HEAD:refs/heads/{_branch()}").returncode == 0:
                 return
-    print("push failed after retries; the record is committed locally", flush=True)
+    print("push failed after retries; the record is committed locally; exit 6 (the keeper re-runs the shard)", flush=True)
+    raise SystemExit(EXIT_PUSH)
 
 
 def _log(kind: str, extra: dict[str, Any]) -> None:
@@ -382,8 +476,12 @@ def _sim_play(wins: list[Any], specs: dict[str, Any], path: Path) -> list[dict[s
     from concurrent.futures import ProcessPoolExecutor
     done: dict[int, dict[str, Any]] = {}
     if path.exists():
-        for e in (json.loads(x) for x in path.read_text().splitlines() if x.strip()):
+        ff.repair_jsonl(path)                                     # L3
+        for e in ff.read_jsonl(path):
             done[e["i"]] = e
+        bad = [i for i, e in done.items() if i >= len(wins) or e.get("name") != wins[i].name]
+        if bad:                                                   # L6: a resumed file must belong to this week
+            raise SystemExit(f"{path} holds {len(bad)} rows that do not match this week's windows (first {sorted(bad)[:5]}): refusing")
     todo = [i for i in range(len(wins)) if i not in done]
     if todo:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -485,7 +583,8 @@ def _owner2(i: int, machines: int) -> int:
 
 
 def read_rows(p: Path) -> list[dict[str, Any]]:
-    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()] if p.exists() else []
+    """The complete rows of a JSON-lines file; a half-written last line (a killed process) is ignored (L3)."""
+    return ff.read_jsonl(p)
 
 
 def check_identity(rows: list[dict[str, Any]], wins: list[Any]) -> None:
@@ -540,6 +639,8 @@ def log_lines(p: Path) -> Iterator[dict[str, Any]]:
 
 def _rp_prepare() -> tuple[str, list[Any], dict[str, Any]]:
     h = _checks(RP_KIND)
+    if not BOUND_FULL:
+        raise SystemExit("the locked set could not be listed at import (a file is missing): the gate cannot bind its code; refusing")
     if not HARNESS.is_dir():
         raise SystemExit(f"{HARNESS} does not exist: realplayer14 is part of the freeze (PIPELINE_R14 6.3)")
     sys.path.insert(0, str(HARNESS))
@@ -558,13 +659,19 @@ def _write_shard(machine: int) -> list[Path]:
     SHARD_DIR.mkdir(parents=True, exist_ok=True)
     mine = [r for r in read_rows(OUT / "rows.jsonl") if owner(r["i"]) == machine]
     rows_p, logs_p = SHARD_DIR / f"m{machine}.jsonl", SHARD_DIR / f"m{machine}.logs.jsonl.gz"
+    lost = sorted({r["i"] for r in read_rows(rows_p)} - {r["i"] for r in mine})          # M3: never overwrite pushed rows
+    if lost:
+        raise SystemExit(f"{rows_p.name} on disk holds windows {lost[:5]} that rows.jsonl lacks: refusing to overwrite "
+                         "pushed rows (a clone behind origin? pull first)")
     rows_p.write_text("".join(json.dumps(r) + "\n" for r in sorted(mine, key=lambda r: r["i"])))
     keep = {r["i"] for r in mine}
+    last: dict[int, dict[str, Any]] = {}
+    for entry in log_lines(Path(str(OUT / "rows.jsonl") + ".logs.jsonl.gz")):
+        if entry.get("i") in keep:
+            last[entry["i"]] = entry                     # L2: the LAST entry of a window is the play its row came from
     with gzip.open(logs_p, "wt") as fo:
-        for entry in log_lines(Path(str(OUT / "rows.jsonl") + ".logs.jsonl.gz")):
-            if entry.get("i") in keep:
-                fo.write(json.dumps(entry) + "\n")
-                keep.discard(entry["i"])
+        for i in sorted(last):
+            fo.write(json.dumps(last[i]) + "\n")
     return [rows_p, logs_p]
 
 
@@ -576,6 +683,7 @@ def _foreign(rows: list[dict[str, Any]], machine: int, name: str) -> None:
 
 def restore_own(machine: int) -> int:
     rows_p = OUT / "rows.jsonl"
+    ff.repair_jsonl(rows_p)                                       # L3: no append onto a half-written line
     have = {r["i"] for r in read_rows(rows_p)}
     back = [r for r in read_rows(SHARD_DIR / f"m{machine}.jsonl") if r["i"] not in have]
     _foreign(back, machine, f"m{machine}.jsonl")
@@ -600,28 +708,48 @@ def browser_sha256() -> str:
         return f"unavailable ({type(e).__name__})"
 
 
+def _environment() -> dict[str, Any]:
+    """Python version, package versions and the sha256 of `pip freeze` (lock_r14.environment_record): every shard commit
+    carries it (PREREG_R14 section 5)."""
+    import lock_r14
+    return lock_r14.environment_record()
+
+
+def _sync(machine: int, h: str) -> None:
+    """Pull (under the git lock, exit status checked), then refuse if any locked file changed under this process (exit 4)
+    or the look no longer binds this gate."""
+    with git_lock():
+        _pull()
+    check_bound(f"m{machine}")
+    _verify_look(RP_KIND, h)
+
+
 def cmd_shard(machine: int, lanes: int) -> None:
     h, wins, slots = _rp_prepare()
     from play import play
     if not 0 <= machine < MACHINES:
         raise SystemExit(f"machine {machine} is not one of the {MACHINES}")
+    import harness
+    if harness.chrome_override():                                  # L5: the pin comes from the code, never from the environment
+        raise SystemExit("RP14_CHROME_SRC / RP14_CHROME_SHA override the pinned Chromium: refusing to play")
+    ops = OPS_ROOT / f"m{machine}"
+    ops.mkdir(parents=True, exist_ok=True)
+    _sync(machine, h)                                              # M3: pull BEFORE restore_own, so pushed rows are restored
     print(f"machine {machine}: {restore_own(machine)} pushed rows restored", flush=True)
     check_identity(read_rows(OUT / "rows.jsonl"), wins)
-    ops = OPS_ROOT / f"m{machine}"
-    for n in [*range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY), RP_WINDOWS]:
-        with git_lock():
-            _pull()
-        check_bound(f"m{machine}")
-        _verify_look(RP_KIND, h)
-        ops.mkdir(parents=True, exist_ok=True)
+    segments = [*range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY), RP_WINDOWS]
+    for k, n in enumerate(segments):
+        if k:
+            _sync(machine, h)
         play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED, only=lambda i: owner(i) == machine,
              fail_log=ops / "lane_failures.log")
         check_identity(read_rows(OUT / "rows.jsonl"), wins)
         chrome_sha = browser_sha256()
         (ops / "chrome.sha256").write_text(chrome_sha + "\n")
-        extra = [p for p in (ops / "interruptions.log", ops / "heartbeat", ops / "lane_failures.log", ops / "chrome.sha256") if p.exists()]
+        (ops / "environment.json").write_text(json.dumps({**_environment(), "chrome_sha256": chrome_sha}, indent=1) + "\n")   # L9
+        copies = [(ops / name, ops / "committed" / name) for name in SNAPSHOT_FILES]
         _commit(f"RP14 machine {machine}: its windows below {n} played (not inspected); browser sha256 {chrome_sha}",
-                _write_shard(machine) + extra)
+                _write_shard(machine), copies)
 
 
 def merged_rows() -> dict[int, dict[str, Any]]:
@@ -635,30 +763,61 @@ def merged_rows() -> dict[int, dict[str, Any]]:
     return rows
 
 
-LOST_DEADLINE_H = 30.0                              # DRAFT: hours after the launch record by which a machine must have pushed a segment
-
-
 def launch_time(ops_root: Path | None = None) -> dt.datetime | None:
-    """The launch time the coordinator recorded: the first 'launch <ISO utc>' line of ops/coordinator.log (the poller and the launch checklist write there)."""
-    p = (OPS_ROOT if ops_root is None else ops_root) / "coordinator.log"
-    if p.is_file():
-        for x in p.read_text().splitlines():
-            parts = x.split()
-            if len(parts) >= 2 and parts[0] == "launch":
-                return dt.datetime.fromisoformat(parts[1].replace("Z", "+00:00"))
+    """The launch time the coordinator recorded: the first 'launch <ISO utc>' line of ops/coordinator.log (the poller commits
+    the coordinator's local lines there) or, before the poller has synced, of ops/coordinator.local.log (the launch checklist
+    writes it there, untracked on the playing clone)."""
+    root = OPS_ROOT if ops_root is None else ops_root
+    for name in ("coordinator.log", "coordinator.local.log"):
+        p = root / name
+        if p.is_file():
+            for x in p.read_text().splitlines():
+                parts = x.split()
+                if len(parts) >= 2 and parts[0] == "launch":
+                    return dt.datetime.fromisoformat(parts[1].replace("Z", "+00:00"))
     return None
 
 
-def lost_machines(rows: dict[int, dict[str, Any]], now: dt.datetime | None = None) -> list[int]:
-    """LOST_MACHINE_RULE (claim14): whole machines that pushed no row at all by the deadline (LOST_DEADLINE_H after the
-    recorded launch time) are lost; a machine that pushed anything keeps its windows (the rest count as failed, D11).
-    No launch record, or the deadline not yet passed: none is lost (the final waits)."""
+def _claim_matches() -> None:
+    """The claim's lost-segment arithmetic must use the gate's layout (claim14.PUSH_EVERY / MACHINES / RP_WINDOWS)."""
+    import claim14
+    now = (claim14.MACHINES, claim14.PUSH_EVERY, claim14.RP_WINDOWS)
+    if now != (MACHINES, PUSH_EVERY, RP_WINDOWS):
+        raise SystemExit(f"claim14 (MACHINES, PUSH_EVERY, RP_WINDOWS) = {now} differs from the gate's "
+                         f"{(MACHINES, PUSH_EVERY, RP_WINDOWS)}: refusing")
+
+
+def segment_windows(machine: int, segment: int) -> list[int]:
+    """The windows machine ``machine`` plays in segment ``segment`` (segment = i // PUSH_EVERY)."""
+    return [i for i in range(segment * PUSH_EVERY, min(RP_WINDOWS, (segment + 1) * PUSH_EVERY)) if owner(i) == machine]
+
+
+def lost_segments(rows: dict[int, dict[str, Any]], now: dt.datetime | None = None) -> list[tuple[int, int]]:
+    """LOST_MACHINE_RULE (claim14, phase B review H2): the (machine, segment) pairs whose windows are not all on origin/main
+    when the segment's deadline (SEGMENT_DEADLINE_H[s] hours after the recorded launch time) has passed. They are excluded
+    whole. No launch record, or the deadline of a segment not yet passed: that segment is never lost (the final waits).
+    A segment that has arrived by the time the final runs is kept, whenever it was pushed."""
     t0 = launch_time()
     now = now or dt.datetime.now(dt.timezone.utc)
-    if t0 is None or now < t0 + dt.timedelta(hours=LOST_DEADLINE_H):
+    if t0 is None:
         return []
-    have = {owner(i) for i in rows}
-    return [k for k in range(MACHINES) if k not in have]
+    out = []
+    for s_, hours in enumerate(SEGMENT_DEADLINE_H):
+        if now < t0 + dt.timedelta(hours=hours):
+            continue
+        out += [(k, s_) for k in range(MACHINES) if any(i not in rows for i in segment_windows(k, s_))]
+    return out
+
+
+def lost_machines(rows: dict[int, dict[str, Any]], now: dt.datetime | None = None) -> list[int]:
+    """The machines that lost every segment (the old whole-machine special case of ``lost_segments``)."""
+    pairs = set(lost_segments(rows, now))
+    return [k for k in range(MACHINES) if all((k, s_) in pairs for s_ in range(len(SEGMENT_DEADLINE_H)))]
+
+
+def ff_comparators() -> tuple[str, ...]:
+    import claim14
+    return claim14.comparators()
 
 
 def failures_section(rows_l: list[dict[str, Any]]) -> dict[str, Any]:
@@ -680,7 +839,13 @@ def failures_section(rows_l: list[dict[str, Any]]) -> dict[str, Any]:
             class_counts[str(t.get("class", "unknown"))] += 1
     recovered: Counter[str] = Counter(str(t.get("slot", "unknown")) for r in rows_l if not r.get("failed")
                                       for t in (r.get("tries") or []))
+    n_slots = len(ff_comparators()) + 1
+    ml_tries = sum(c for sl, c in slot_counts.items() if sl.startswith("ml"))
+    all_tries = sum(slot_counts.values())
+    conc = {"ml_failed_tries": ml_tries, "all_failed_tries": all_tries, "expected_share": 1.0 / n_slots,
+            "concentrated": bool(ml_tries >= 3 and all_tries and ml_tries / all_tries > 1.0 / n_slots)}   # PREREG D11, L9
     return {"count": len(failed), "indices": [r["i"] for r in failed], "slot_counts": dict(sorted(slot_counts.items())),
+            "ml_concentration": conc,
             "class_counts": dict(sorted(class_counts.items())), "recovered_slot_counts": dict(sorted(recovered.items())),
             "windows_with_recovered_attempts": sum(1 for r in rows_l if not r.get("failed") and r.get("tries"))}
 
@@ -696,34 +861,39 @@ def cmd_final(require_local_shard: bool = False) -> None:
     check_bound("coordinator")
     h, wins, _ = _rp_prepare()
     import claim14
+    _claim_matches()
     rows = merged_rows()
     check_identity(list(rows.values()), wins)
     missing = [i for i in range(RP_WINDOWS) if i not in rows]
-    lost = lost_machines(rows) if missing else []
-    missing = [i for i in missing if owner(i) not in lost]
+    lost = lost_segments(rows) if missing else []
+    dead = set(lost)
+    missing = [i for i in missing if (owner(i), i // PUSH_EVERY) not in dead]
     if missing:
         print(f"{len(missing)} of {RP_WINDOWS} windows not yet played; nothing scored", flush=True)
         return
     try:
-        expected = claim14.exclude_lost_machines(lost)["n"] if lost else RP_WINDOWS       # ValueError below MIN_ANALYSED
-    except ValueError as e:
+        expected = claim14.exclude_lost(lost, MACHINES, RP_WINDOWS, N_SEEDS, push_every=PUSH_EVERY)["n"] if lost else RP_WINDOWS
+    except ValueError as e:                                       # below MIN_ANALYSED, or unbalanced seeds
         print(f"nothing scored: {e}", flush=True)
         raise SystemExit(3) from None
-    rows_l = [rows[i] for i in sorted(rows) if owner(i) not in lost]
+    lost_m = lost_machines(rows) if lost else []
+    rows_l = [rows[i] for i in sorted(rows) if (owner(i), i // PUSH_EVERY) not in dead]
     failed_rows = [r for r in rows_l if r.get("failed")]          # D11: failed after the registered retries (with their tries)
     failed = [r["i"] for r in failed_rows]
     good = [r for r in rows_l if not r.get("failed")]
+    scored = [r["i"] for r in good]                               # L1: the accounting checks the sets, not only the counts
     real = [{"name": r["name"], "m": r["real"]} for r in good]
+    kw = {"lost_segments": lost, "scored": scored}
     try:
-        main_ = claim14.final(real, claim14.SEED_DECIDE, expected, failed_rows, lost_machines=lost)
+        main_ = claim14.final(real, claim14.SEED_DECIDE, expected, failed_rows, **kw)
     except ValueError as e:
         print(f"nothing scored: {e}", flush=True)
         raise SystemExit(3) from None
-    second = claim14.final(real, claim14.SEED_REPORT, expected, failed_rows, lost_machines=lost)
-    sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, expected, failed_rows,
-                       lost_machines=lost)
+    second = claim14.final(real, claim14.SEED_REPORT, expected, failed_rows, **kw)
+    sim = claim14.final([{"name": r["name"], "m": r["sim"]} for r in good], claim14.SEED_DECIDE, expected, failed_rows, **kw)
+    lost_l = [[k, s_] for k, s_ in lost]
     out: dict[str, Any] = {"real": main_, "real_second_seed": second, "sim_not_registered": sim,
-                           "failures": failures_section(rows_l), "lost_machines": lost}
+                           "failures": failures_section(rows_l), "lost_machines": lost_m, "lost_segments": lost_l}
     if failed:
         out["real_sensitivity_worst_case_ml"] = claim14.final_sensitivity(
             real, [rows[i]["name"] for i in failed], claim14.SEED_DECIDE)
@@ -732,13 +902,14 @@ def cmd_final(require_local_shard: bool = False) -> None:
     with LOOKS_FILE.open("a") as fh:
         fh.write(json.dumps({"prereg": PREREG, "event": "result", "kind": RP_KIND, "final": True,
                              "candidate": CANDIDATE.name, "candidate_file_sha256": h, "n_windows": expected,
-                             "lost_machines": lost, "n_excluded": len(failed), "decision": main_["decision"],
-                             "PASS": main_["decision"] == "PASS", "passed": main_["passed"], "of": main_["of"],
-                             "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
-    print(json.dumps({"n": expected, "lost_machines": lost, "excluded": len(failed), "decision": main_["decision"],
-                      "passed": main_["passed"], "second_seed": second["decision"]}), flush=True)
-    _commit(f"RP14 final analysis ({expected} windows, {len(lost)} machines lost, {len(failed)} excluded): {main_['decision']}, "
-            f"{main_['passed']} of {main_['of']} tests", [LOOKS_FILE, OUT / "final.json", OUT / "rows_final.jsonl", SHARD_DIR])
+                             "lost_machines": lost_m, "lost_segments": lost_l, "n_excluded": len(failed),
+                             "decision": main_["decision"], "PASS": main_["decision"] == "PASS", "passed": main_["passed"],
+                             "of": main_["of"], "second_seed_decision": second["decision"], "utc": _now()}) + "\n")
+    print(json.dumps({"n": expected, "lost_machines": lost_m, "lost_segments": lost_l, "excluded": len(failed),
+                      "decision": main_["decision"], "passed": main_["passed"], "second_seed": second["decision"]}), flush=True)
+    _commit(f"RP14 final analysis ({expected} windows, {len(lost)} machine-segments lost, {len(failed)} excluded): "
+            f"{main_['decision']}, {main_['passed']} of {main_['of']} tests",
+            [LOOKS_FILE, OUT / "final.json", OUT / "rows_final.jsonl", SHARD_DIR])
 
 
 def cmd_protocol() -> None:
@@ -752,7 +923,7 @@ def cmd_protocol() -> None:
 
 
 def main() -> None:
-    lanes = int(sys.argv[sys.argv.index("--lanes") + 1]) if "--lanes" in sys.argv else 8
+    lanes = int(sys.argv[sys.argv.index("--lanes") + 1]) if "--lanes" in sys.argv else LANES
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "log-sim" and len(sys.argv) == 3 and sys.argv[2] in SIM_WEEKS:
         _log(sys.argv[2], {"windows": SIM_WEEKS[sys.argv[2]]})

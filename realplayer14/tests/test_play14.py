@@ -82,14 +82,76 @@ def test_a_window_that_always_fails_becomes_a_failed_row() -> None:
     assert row["i"] == 7 and row["name"] == "rec7#w" and "failed 3 times (no_result)" in row["failure"]["error"]
 
 
-def test_timeout_is_machine_level_and_stops_the_lane() -> None:
+def test_timeout_is_window_level_a_failed_row_after_the_retries() -> None:
+    """Phase B review M1: a session that hit the hard limit while the page kept reporting is a WINDOW failure (a failed
+    row after the retries), not a machine fault: replaying it "unseen" would censor the stalliest slot's worst draws."""
     import subprocess
+    n = {"calls": 0}
 
     def run(decider: Any, sid: str, pol: str, bw: Any, rtt: Any, nseg: int) -> dict[str, Any]:
+        n["calls"] += 1
         raise subprocess.TimeoutExpired("mm-delay", 1200)
-    with pytest.raises(ff.MachineFault) as ei:
-        play._play_job(job(), 0, FakeDecider(), run, REAL, SIM, sleep=NOSLEEP)
-    assert ei.value.tries[0]["class"] == "timeout" and len(ei.value.tries) == 1
+    row = play._play_job(job(), 0, FakeDecider(), run, REAL, SIM, retries=2, sleep=NOSLEEP)
+    assert row["failed"] is True and row["failure"]["class"] == "timeout" and n["calls"] == 3
+    assert [t["class"] for t in row["tries"]] == ["timeout"] * 3 and "timeout" not in ff.MACHINE_CLASSES
+
+
+def _stamp(t: float) -> str:
+    import time
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def test_two_lanes_failing_within_ten_minutes_escalate_to_the_machine(tmp_path: Path) -> None:
+    """M1: any failure of a second lane within 10 minutes (lane_failures.log) stops the shard (MachineFault)."""
+    import time
+    log = tmp_path / "lane_failures.log"
+    now = time.time()
+    log.write_text(f"{_stamp(now - 120)} lane 5 window 21 attempt 0 slot bba class init_fetch\n")
+
+    def run(decider: Any, sid: str, pol: str, bw: Any, rtt: Any, n: int) -> dict[str, Any]:
+        if pol == "pol_bba":
+            raise RuntimeError("Failed to fetch")
+        return good_result(pol)
+    j = {**job(), "fail_log": str(log), "since": now - 600}
+    with pytest.raises(ff.MachineFault, match="machine-level escalation: lanes \\[2, 5\\]"):
+        play._play_job(j, 2, FakeDecider(), run, REAL, SIM, retries=3, sleep=NOSLEEP)
+    assert len(log.read_text().splitlines()) == 2                                 # lane 2's own line was written first
+
+
+def test_one_lane_failing_repeatedly_and_old_lines_do_not_escalate(tmp_path: Path) -> None:
+    import time
+    log = tmp_path / "lane_failures.log"
+    now = time.time()
+    log.write_text(f"{_stamp(now - 3600)} lane 5 window 21 attempt 0 slot bba class init_fetch\n"      # older than 10 min
+                   f"{_stamp(now - 100)} lane 6 window 22 attempt 0 slot bba class init_fetch\n")      # before this play started
+
+    def run(decider: Any, sid: str, pol: str, bw: Any, rtt: Any, n: int) -> dict[str, Any]:
+        if pol == "pol_bba":
+            raise RuntimeError("Failed to fetch")
+        return good_result(pol)
+    row = play._play_job({**job(), "fail_log": str(log), "since": now - 50}, 2, FakeDecider(), run, REAL, SIM, retries=3,
+                         sleep=NOSLEEP)
+    assert row["failed"] is True and len(row["tries"]) == 4                       # one lane, four attempts: a failed window
+
+
+def test_p1203_variants_must_agree_with_metrics4(monkeypatch: pytest.MonkeyPatch) -> None:
+    """L8: the registered variant recomputed on the same session equals metrics4's p1203, else the run stops."""
+    monkeypatch.setattr(ff, "p1203_variants", lambda s, which=None: {"p1203_reg": 3.0, "p1203_14": 3.1, "p1203_1080": 3.2})
+    assert play._p1203_extra(object(), 3.0) == {"p1203_14": 3.1, "p1203_1080": 3.2}
+    with pytest.raises(ValueError, match="P.1203 consistency"):
+        play._p1203_extra(object(), 3.5)
+
+
+def test_play_repairs_a_truncated_rows_file(tmp_path: Path) -> None:
+    """L3: a half-written last line is cut, complete lines are read (no JSONDecodeError on every restart)."""
+    f = tmp_path / "rows.jsonl"
+    f.write_text('{"i": 1}\n{"i": 2}\n{"i": 3, "na')
+    assert [r["i"] for r in ff.read_jsonl(f)] == [1, 2]
+    assert ff.repair_jsonl(f) == len('{"i": 3, "na') and f.read_text() == '{"i": 1}\n{"i": 2}\n'
+    assert ff.repair_jsonl(f) == 0
+    f.write_text('{"i": 1}\nnot json\n{"i": 2}\n')
+    with pytest.raises(ValueError):                                              # a bad line in the middle is a real error
+        ff.read_jsonl(f)
 
 
 def test_a_dead_decider_kills_the_lane() -> None:
@@ -116,7 +178,6 @@ def test_no_window_metric_reaches_stdout(capsys: pytest.CaptureFixture[str]) -> 
 
 # ----------------------------------------------------------------------------------------------- T2 additions
 @pytest.mark.parametrize("err,cls", [("session w7-ml: no player event for 180 s", "quiet_hang"),
-                                     ("session w7-ml did not finish in 1100.0 s", "timeout"),
                                      ("player error in w7-ml: ConnectionRefusedError: [Errno 111]", "conn_refused"),
                                      ("the decider of /tmp/rp14_decider0.sock is dead (exit -9)", "decider_dead")])
 def test_machine_level_class_raises_and_writes_no_failed_row(err: str, cls: str, tmp_path: Path) -> None:
