@@ -591,7 +591,7 @@ self_test() {
   #     and every restart (launch_check) refuses without the installed, matching cache
   CACHE_SRC=$fake/cache_src; CACHE_DST=$fake/cache_dst; CACHE_CHECK=1; mkdir -p "$CACHE_SRC"; rm -rf "$CACHE_DST"
   printf 'fake npz\n' > "$CACHE_SRC/windows6_rp14.npz"; printf '{"fake": 1}\n' > "$CACHE_SRC/windows6_rp14.json"
-  check "install-cache without a record refuses" "$(install_cache | cut -c1-26)" "week cache record is missing"
+  check "install-cache without a record refuses" "$(install_cache | cut -c1-28)" "week cache record is missing"
   (cd "$CACHE_SRC" && sha256sum windows6_rp14.npz windows6_rp14.json > windows6_rp14.sha256)
   cs=$(sha256sum "$CACHE_SRC/windows6_rp14.npz" | awk '{print $1}')
   check "launch_check refuses before the cache is installed" "$(launch_check | cut -c1-37)" "week cache differs or is not installe"
@@ -606,7 +606,7 @@ self_test() {
   printf 'tampered\n' >> "$CACHE_SRC/windows6_rp14.json"
   check "install-cache refuses a committed cache that differs from its record" "$(install_cache | cut -c1-44)" "committed week cache differs from its record"
   rm -f "$CACHE_SRC/windows6_rp14.sha256"
-  check "launch_check refuses without a committed record" "$(launch_check | cut -c1-27)" "week cache record is missing"
+  check "launch_check refuses without a committed record" "$(launch_check | cut -c1-28)" "week cache record is missing"
   CACHE_CHECK=0
 
   # 8. SOCK_GLOB matches the decider socket name of the R14 harness (cleared before every start, so a mismatch leaves
