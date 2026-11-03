@@ -11,7 +11,9 @@
 #     commits that (`git add -f`), so a pull's autostash never meets a file somebody is appending to. rp14_ops/LAUNCH is
 #     tracked (the launch checklist commits it);
 #   - the R14 harness tests (realplayer14/tests: test_play14.py, test_session14.py) replace RP13's; the Fugu and TCP_INFO checks of R13 are kept;
-#   - no sealed data is read by any step.
+#   - no sealed data is read by any step; T4: it is safe BEFORE the freeze (no R14.lock, no draw, no week cache needed: the
+#     lock_r14 check is skipped while pipeline/R14.lock is absent and done after LAUNCH), and it never builds the drawn week
+#     (the coordinator builds and commits it once: gate_r14.py build-cache; workers run `keeper_r14.sh install-cache`).
 #
 #     sh pipeline/rp14_machine_setup.sh            # from the repository root; prints "RP14 machine setup OK" at the end
 #     sh pipeline/rp14_machine_setup.sh --plan     # print the steps that would run and the exclude lines; run nothing
@@ -68,6 +70,12 @@ setup() {
   cd "$R"
   sh pipeline/rp9_machine_setup.sh
   for l in $LOCKS; do
+    # T4 pre-setup: while the freeze is pending there is no R14.lock (and no draw, no week cache) on main; lock_r14's check
+    # is then done by the post-LAUNCH verification (RP14_WORKER.md section 2) and by the keeper before every (re)start.
+    if [ "$l" = lock_r14 ] && [ ! -f pipeline/R14.lock ]; then
+      echo "pipeline/R14.lock absent (freeze pending): lock_r14 check deferred to the post-LAUNCH verification"
+      continue
+    fi
     python3 "pipeline/$l.py" check
   done
   add_excludes "$(git rev-parse --git-path info/exclude)" > /dev/null
@@ -83,6 +91,7 @@ setup() {
 plan() {
   echo "1. sh pipeline/rp9_machine_setup.sh"
   for l in $LOCKS; do echo "2. python3 pipeline/$l.py check"; done
+  echo "   (lock_r14 only when pipeline/R14.lock exists: a pre-freeze pre-setup defers it; no draw table or week cache is read or built)"
   echo "3. exclude lines ($(exclude_lines | wc -l | tr -d ' ')):"; exclude_lines | sed 's/^/     /'
   echo "4. git identity if unset; 5. sha256 of $CHROME == $CHROME_SHA"
   echo "6. Fugu tests (pipeline/tests13), TCP_INFO probe (realplayer14/tcpinfo.py), realplayer14/tests/test_play14.py and test_session14.py"

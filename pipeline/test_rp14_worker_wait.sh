@@ -41,6 +41,20 @@ rm -f "$H"
 sh -c "$cmd" > "$d/out4" 2>&1 & w=$!
 for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$w" 2> /dev/null || break; sleep 1; done
 check "a missing heartbeat ends the wait after the limit" "$(grep -c 'KEEPER DEAD' "$d/out4")" 1
+# 4b. T4: the pre-LAUNCH wait (RP14_WORKER.md section 2) against a local bare origin; `sleep 120` shortened to 1 s
+lcmd=$(awk '/LAUNCH-POLL-BEGIN/{f=1;next} /LAUNCH-POLL-END/{f=0} f && !/^```/' "$doc" | sed "s/sleep 120/sleep 1/")
+[ -n "$lcmd" ] || { echo "FAIL: LAUNCH wait command not found in RP14_WORKER.md"; fail=$((fail + 1)); }
+git init -q --bare "$d/origin.git" 2> /dev/null; git clone -q "$d/origin.git" "$d/seed" 2> /dev/null
+( cd "$d/seed" && git config user.name t && git config user.email t@t && git checkout -q -b main 2> /dev/null && echo a > a.txt && git add a.txt && git commit -q -m one && git push -q origin main 2> /dev/null )
+git clone -q -b main "$d/origin.git" "$d/wk" 2> /dev/null
+( cd "$d/wk" && sh -c "$lcmd" > "$d/outl" 2>&1 ) & w=$!
+sleep 3
+check "T4: the LAUNCH wait keeps waiting while the LAUNCH file is absent" "$(kill -0 "$w" 2> /dev/null && echo running || echo ended)" running
+( cd "$d/seed" && mkdir -p pipeline/p14_runs/rp14_ops && printf 'LAUNCH aaaaaaa WEEKCACHE %s\n\nLAUNCH bbbbbbb WEEKCACHE cccc\n' dddd > pipeline/p14_runs/rp14_ops/LAUNCH \
+  && git add -f pipeline/p14_runs/rp14_ops/LAUNCH && git commit -q -m launch && git push -q origin main 2> /dev/null )
+for i in 1 2 3 4 5 6 7 8; do kill -0 "$w" 2> /dev/null || break; sleep 1; done
+check "T4: the LAUNCH file ends the wait" "$(kill -0 "$w" 2> /dev/null && echo running || echo ended)" ended
+check "T4: it prints the LAST non-empty line" "$(cat "$d/outl")" "LAUNCH bbbbbbb WEEKCACHE cccc"
 # 5. the document gives the model pin and the stop rule
 check "model pin stated" "$(grep -c 'claude-haiku-5-5' "$doc")" 1
 check "workers never commit is stated in the Never section and the setup section" "$(grep -c 'not yours to commit' "$doc")" 2
