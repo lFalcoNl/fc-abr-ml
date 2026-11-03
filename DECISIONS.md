@@ -102,3 +102,15 @@ Hourly check-in re-created; the D4 watcher doubles as the keep-alive wait. Owner
   bbr-20220115-1; Q9 Puffer arms never abandon; Q11 chunk 0 at rung 0 for all, StartupLowest removed; Q12 I/O-only stand-in headers.
 - LEDGER R14F-dev-pool-parity (descriptive) committed before the parity replay; implementation part A (vendor, manifest + hash test,
   C++ shim/adapter, released14.py, parity) launched on Opus; wiring (claim14/gate/harness) waits for T3 and T4 to finish their edits.
+
+## 2026-11-03 20:55Z: T3 landed; owner's short-look rules (Fable session)
+- T3 (claim14 Holm family, RP13 shrinkage, power): adopted PER_SEED_RULE = direction (5-seed mean passes all primary tests after Holm and
+  every seed's estimate is positive; costs no power), shrinkage credited at min(shrink, 1), 230 s lane-time per slot-window from the RP13
+  logs (not the 100 s in my brief). Numbers for the old 10-arm pool only; re-run once T2's released-code margins exist.
+- Owner (20:40Z, via coordinator; verified on main): primary = qoe_lin superiority vs each released-code comparator, plus rebuffer_s
+  superiority only where the discounted simulator margin gives >= 90% predicted power at N; Holm over the primary set; N = smallest
+  multiple of 3000 (whole 60-window segments on M=50) with >= 90% power for every primary claim, cap 6000; pool = released code only
+  (Puffer bba, mpc, robustmpc, + fugu if built by 03:00Z; no dash.js, Q14 confirmed); simulator looks sliced on Haiku runners;
+  Sonnet/Haiku for implementation, one verifier only for freeze-deciding items. Predicted power per primary claim goes into PREREG_R14.
+- Still to set together after the margin run: RP_WINDOWS / MIN_ANALYSED / segments in gate_r14 + claim14 + PREREG s8; confirm14/test14
+  sizes (T3 suggests 3000-3500 for 90% in the simulator); stale register rows D3/D5/D9.
