@@ -100,3 +100,12 @@
 - One buffer policy for every arm, set by the player, not by the rule: dash.js v4.7.4 defaults, unchanged: stableBufferTime 12 s (normal target), bufferTimeAtTopQuality 30 s (when on the top rung); bufferTimeAtTopQualityLongForm (60 s) does not apply to a 150-s clip. Reason: real-world default of the unmodified player, and the setting dash.js ThroughputRule and BOLA are tuned for.
 - Disclosed: Puffer's RobustMPC and Fugu were designed for Puffer's 15-s cap (WebSocketClient::MAX_BUFFER_S); their released code runs as-is and receives the real buffer level. W1 checks how their code handles buffer > 15 s (clamp or not) and reports it; no edits.
 - The ML was trained with a 15-s cap (abr_v2 config buffer_cap_s 15.0). W3 retrains/retunes it for the dash.js buffer behaviour before the dev gate.
+
+## 2026-11-03 22:40Z: faster pipeline, no mistakes, disk (owner: "optimize pipeline to make it all faster with no mistakes and optimize disk")
+- Parallel instead of serial: W4 (Opus) starts now and builds analysis14.py, power14.py, the PREREG template and a one-command freeze_draw14.sh while the ML loop runs, so freeze -> draw -> launch takes minutes after the gate passes (freeze/draw/launch stay owner pre-approved, conditional on the gate).
+- ML loop: 3-5 candidate fixes per round in parallel; cheap screen on ~300 dev-train windows, only the best 1-2 go to the full dev-train + dev-holdout gate; extra CPU via Haiku runner sessions on request.
+- Media: exact segments published on branch r14-media (75084ad) with fetch_media.sh (sha256-checked); runners download instead of re-encoding (ffmpeg-master builds are not bit-reproducible, so rebuilding could silently change the test media).
+- Runner setup becomes one script (W1) with a 1-window self-check of all 5 arms; the 49 runners are created as soon as W1/W3 sessions free slots, so the final test starts right after the freeze.
+- No-mistakes checks: 0 decision disagreements between shim and Puffer's released code; the same analysis code for the dev gate and the final look; hash + LEDGER line before every candidate run; freeze_draw14.sh refuses a dirty tree or any hash mismatch.
+- Disk: every session keeps >= 3 GB free and deletes its own intermediates after scoring and committing. Coordinator: freed the D4 examples cache (1.1 GB, regenerable) and the uv cache; a full git gc was stopped because its temporary pack nearly filled the disk.
+- Remote fix: the coordinator's origin had been reset to the ghost mirror; 5b38859/4f2bee6 were re-applied on lFalcoNl main as 3539d46.
