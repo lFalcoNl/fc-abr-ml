@@ -1,5 +1,11 @@
 # AUDIT_R14: independent audit of FC-ABR (what is wrong, why the ML could fail, what to change, what to run)
 
+> **Superseded (2026-11-03, branch claude/r14-fable).** This Opus audit is kept as history. The audit of record for R14 is
+> `pipeline/AUDIT_R14F.md` (Fable re-audit: every finding below re-checked by a finder and two skeptical verifiers, 52 new
+> findings, RP13's registered result read in). Statements here about files being "not built" or gates being "pre-stated"
+> are stale; `AUDIT_R14F.md` section 5 gives the status of the four open critic gaps and section 2 the status of each finding.
+
+
 Written 2026-11-03 for the R14 audit (brief: `pipeline/AUDIT_PROMPT_R14.md`), branch `claude/r14-audit`. The audited
 checkout is `main` at 691ca83 (the brief's commit); later `main` commits up to 0118091 (2026-11-03T03:52:47Z) add only coordinator logs, STATE
 check-ins and timestamp files (`git log` of the main checkout; `git show --stat 0118091` -> `STATE.json` only; the head read at
