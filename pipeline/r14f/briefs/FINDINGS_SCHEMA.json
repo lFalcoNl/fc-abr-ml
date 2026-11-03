@@ -1,0 +1,87 @@
+{
+ "type": "object",
+ "properties": {
+  "area": {
+   "type": "string"
+  },
+  "note_path": {
+   "type": "string"
+  },
+  "findings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string",
+      "description": "Opus id (e.g. fairness-3) for an existing finding, or F-<area>-<n> for a new one"
+     },
+     "title": {
+      "type": "string"
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "existing",
+       "new"
+      ]
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "still_true",
+       "fixed",
+       "refuted",
+       "needs_registration"
+      ]
+     },
+     "severity": {
+      "type": "string",
+      "enum": [
+       "high",
+       "medium",
+       "low"
+      ]
+     },
+     "evidence": {
+      "type": "string",
+      "description": "file:line cites and the commands with their actual output"
+     },
+     "recommendation": {
+      "type": "string",
+      "description": "what R14 must do about it (fix, registration text, disclosure)"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "kind",
+     "status",
+     "severity",
+     "evidence",
+     "recommendation"
+    ]
+   }
+  },
+  "not_verified": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  },
+  "decision_proposals": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   },
+   "description": "proposed PREREG_R14 decisions your area supports, each with its evidence"
+  }
+ },
+ "required": [
+  "area",
+  "note_path",
+  "findings",
+  "not_verified",
+  "decision_proposals"
+ ]
+}
