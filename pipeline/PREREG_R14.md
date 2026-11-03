@@ -1,4 +1,4 @@
-# PREREG_R14: SKELETON (not binding; stage 0 must settle every decision marked `[[Dn ...]]` before the freeze)
+# PREREG_R14: DRAFT, not frozen (registers nothing; stage 0 must settle every decision marked `[[Dn ...]]` before the freeze)
 
 **Status: DRAFT SKELETON, written 2026-11-03 under `pipeline/r14/`. It registers nothing.** It becomes `pipeline/PREREG_R14.md`
 in the freeze commit (PIPELINE_R14.md section 0.3) and is binding only from the commit that writes `R14.lock`
