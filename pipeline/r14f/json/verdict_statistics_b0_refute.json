@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "statistics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I tried to refute this and could not. The look numbers match, and my own Monte Carlo reproduces the finder's bias and power figures to 3 decimals. No report mentions early stopping. The R14 caveat is still an unfilled placeholder, so the fix is still to be registered. One small error: the D12 limits placeholder starts at PREREG_R14.md line 123, not 125. The 'corrected ~0.0235 s' is the effect size whose expected estimate given a stop at look 2 equals the observed +0.0348; it is not an exact bias-corrected estimate.",
+   "evidence": "python json pipeline/p11_runs/sealed_rp10/look1.json real.comparators.robustmpc.rebuffer_s: diff 0.018053, p 0.09239, pass False, look 1 passed 43/48 CONTINUE. look2.json: diff 0.034811, ci [0.005817, 0.069117], p 0.0025, 48/48 PASS. My MC (400k runs, SE from p, OBF z for nominal alpha 0.00068/0.01609): theta 0 E[est|stop2]=0.0309; theta 0.0235 E=0.0347, fixed-6000 power 0.752; theta 0.0348 E=0.0384, power 0.964. grep -ciE 'early stop|bias' = 0 in pipeline/FINAL_REPORT_2026.md, pipeline/PARTB8_REPORT.md, abr_v2/FINAL_REPORT.md. FINAL_REPORT_2026.md:88 says 'rebuffer time +0.035 s, p 0.0025'. PREREG_R14.md:28 D9 says 'one fixed-size look each; no interim'. PREREG_R14.md:123-126 [[D12 ... the early-stop caveat on RP10 ...]] placeholder."
+  },
+  {
+   "id": "statistics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The p-value is a percentile-bootstrap tail count. claim14 imports it, and nothing in gate_r14 or claim14 co-reports a sign-flip or t reference: the only 'sensitivity' code there imputes failed windows. My small synthetic check agrees on direction but shows a modest effect that is not uniform. In 3 of 6 near-boundary replicates the percentile p was not the smallest. 'Most favourable' is therefore a tendency, not a rule. The finder already flagged the 2.4-2.6x magnitude as unverified.",
+   "evidence": "pipeline/common.py:241-242 'lo, hi = np.quantile(means,...)'; 'p_sup = (1 + int(np.sum(means <= 0.0))) / (BOOT + 1)'. pipeline/r14/claim14.py:43 'from common import BOOT, clustered_bootstrap, recording_of'. grep -nE 'sign.?flip|cluster.robust|ttest|sensitivity' gate_r14.py/claim14.py: only final_sensitivity (worst-case ML imputation, claim14.py:124-144, gate_r14.py:505). pipeline/r14/statistics_sensitivity.py exists but neither file wires it in. PREREG_R14.md:27 D8 names the bootstrap only. Synthetic (n 1500, B 1e4, zero-inflated, unclustered) pct/basic/flip p: (0.0609,0.0694,0.071), (0.0001,0.0005,0.0004), (0.0902,0.0843,0.0936), (0.0332,0.0433,0.038), (0.1293,0.1278,0.1342), (0.3824,0.3434,0.3724). Magnitude on RP9 rows: not verified (registered rows not opened)."
+  },
+  {
+   "id": "statistics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The core claim holds: S11 has a 'logged' line in TEST_LOOKS but no abandoned or result line, the abandonment is recorded only in the LEDGER, and the append file was never applied. One detail is stale: TEST_LOOKS now has 41 lines, because the RP13 final result has been appended. open_looks now returns ['s11'] alone, not ['s11','rp13']. R14 is not blocked, as the finder says.",
+   "evidence": "wc -l pipeline/TEST_LOOKS.jsonl = 41. grep -n -i s11 TEST_LOOKS.jsonl: only line 35 event 'logged' kind 's11'. Last line: PREREG_R13 event 'result' kind 'rp13' final true n_windows 4900. python from_findings14.open_looks(TEST_LOOKS) -> ['s11']. LEDGER.jsonl:382 event 'abandoned' prereg 'PREREG_S11' by owner. git ls-files: pipeline/r14/results_from_findings/TEST_LOOKS_append_s11.jsonl exists but is not appended. grep -c -i S11 = 0 in the 3 reports. gate_r14.py:157 _ledger_abandoned; line 168 matches e.get('prereg') == PREREG only."
+  },
+  {
+   "id": "statistics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed on the test13 and RP10 summaries. Every NI test sits at the p floor. Several startup NI tests have a zero-width CI, and the closest NI (SSIM vs BBA) is a measured loss of 0.1455 dB inside the 0.2 margin. claim14.final returns a single passed/of count. My margin/SE range was about 8-122 against the finder's 6.3-102; the difference comes from the SE definition, and either way NI is far from binding.",
+   "evidence": "pipeline/p13_runs/sealed_test13/look.json seed_13050: passed 360 of 360; 108 NI tests, set of NI p = {0.0001}. units.mean: bba ssim_db diff -0.1455 ci [-0.1557,-0.1355] margin 0.2. startup_s vs bola/fugu/mpc/robustmpc diff -0.0 ci [-0.0, 0.0]. (diff+margin)/SE(90%) min 8.3 (s1 bba ssim_db), max finite 122.2. RP10 look2 ttp_mpc NI bitrate diff -0.04674 ci [-0.06056,-0.03181] margin 0.27619 p 0.0001. pipeline/r14/claim14.py:117-120: passed = sum(...), of = len(comparators)*len(TESTS), single 'decision'."
+  },
+  {
+   "id": "statistics-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "All the code and document claims check out, and the MC standard errors are correct. B is still undecided between PREREG D8 (10,000) and the audit fix (100,000). The memory scaling follows from the code: three arrays of shape (BOOT, n_clusters), about 0.25 GB each at 1e4. I did not re-measure the 2.7 s timing or the 0.53 GB maxrss, so those are not verified. One addition: the CI is the two-sided 1-alpha quantile interval. Its level therefore varies with alpha (for example nominal 0.016 at RP10 look 2), which makes the fixed '95% CI' labels in PARTB8 doubtful.",
+   "evidence": "pipeline/common.py:36 'BOOT = 10000'; common.py:238 pick = rng.integers(0, len(ids), size=(BOOT, len(ids))); common.py:241 np.quantile(means, [alpha/2, 1-alpha/2]). git ls-files '*.lock' | xargs grep -l common.py | wc -l = 15. PREREG_R14.md:27 D8 '10,000 resamples'. AUDIT_R14.md:580 'Fix: BOOT = 100,000 in R14'. claim14.py:179-181 format_p -> ff.fmt_p(p, BOOT). claim14.py:189 prints 'CI [..]' with no level. grep -c '95% CI' PARTB8_REPORT.md = 3. sqrt(.05*.95/1e4)=0.00218, /1e5=0.00069. Timing, maxrss and the chunked-stream equality: not verified."
+  }
+ ]
+}

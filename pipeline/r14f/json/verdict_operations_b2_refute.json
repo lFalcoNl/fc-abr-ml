@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-operations-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Survives refutation. The wait matches its pattern against the whole interruptions.log. The gate commits that log with every shard, and a take-over re-runs section 1 on a fresh clone, so after a 'giving up' or 'restart refused' the new worker's wait exits at once. The wait has no liveness test. The heartbeat is rewritten every 120 s but committed only with shards, which is 2 commits per machine at 60-window segments. Checklist D says heartbeat is 'no (local)', which contradicts the gate docstring and gate:468. The ~4.3 h to first commit is an estimate: 1 h week build + 60/8 x 25 min = 3.1 h, so about 4.1 h after keeper start.",
+   "evidence": "RP14_WORKER.md:49-50 `until grep -qE 'finished its windows|stopped: the RP14 analysis|giving up|restart refused' .../mK/interruptions.log`; :53-54 only says re-arm on timeout. gate_r14.py:468 `extra = [p for p in (ops / \"interruptions.log\", ops / \"heartbeat\") if p.exists()]`, then _commit per segment (:462-469). gate_r14.py:14 'the shard commit also carries mK/heartbeat'. keeper_r14.sh:45 TICK_S=120, :196 writes $OPS/heartbeat; keeper only appends (log_ops :92 '>>'; truncation ': >' only in the self-test :303,365). launch_checklist_r14.md:87 '`mK/heartbeat` ... | no (local; `.git/info/exclude`)'. RP14_WORKER.md:95 take-over = new session 'section 1 onward'."
+  },
+  {
+   "id": "F-operations-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Confirmed. No missing or late-machine rule is registered anywhere. The checklist defers to 'only if PREREG_R14 allows it', and PREREG_R14 says nothing about it. The RP13 loss of 1100 windows (11 machines x 100) is documented as concurrency cap plus classifier blocks and was resolved only by Amendment RP13-2. Every cited checklist conflict with the owner's layout is real. One more: checklist :37 says 'the coordinator plays nothing', but the owner's plan has it play m0. The finder's grep list for 'archive' is incomplete (it also matches :52 and :73), but none of those lines is an archive-first step.",
+   "evidence": "grep -n -i 'missing|late machine|absent' PREREG_R14.md gate_r14.py claim14.py -> only gate:488-490 ('windows not yet played; nothing scored'), claim14:263 (missing window refused), checklist:54,98. AMENDMENT_RP13_2.md: 'Machines 7, 8, 51..59 are stopped ... started 7 h late because the platform caps concurrent sessions'. DECISIONS.md:18-20 (06:00Z): 'the auto-mode classifier blocks such messages from starting processes ... K=7 and 8 ... archived and recreated'. launch_checklist_r14.md:49 'in one pass, without waiting'; :53-55 'created again once ... If it fails again, stop creating'; :30-31 'Keep M at or below ... (49)'; :37 'the coordinator plays nothing'; :66 one send_message to resume; :14-16 durations for M=10/12 only. grep -n -i archive -> 29,32,52,73,96."
+  },
+  {
+   "id": "F-operations-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The mechanism is real. _commit runs 'git add -f' and then a commit of the whole index under r14_git.lock, and the poller takes the same lock. The checklist's hand commits of coordinator.log take no lock, so a hand commit and a gate commit can sweep each other's staged files. The cost is commit attribution and messages, not lost rows. The risk applies only under the owner's layout, where the coordinator plays m0; the current checklist (:37) has the coordinator play nothing. Low severity.",
+   "evidence": "gate_r14.py:232-241 git_lock flock on <gitdir>/r14_git.lock; :252-258 add -f paths, diff --cached, 'git commit -q -m body' (no pathspec). rp14_final_poller.sh:44-45 '( flock 9; git pull ... ) 9> \"$(git_dir)/r14_git.lock\"'. launch_checklist_r14.md:85 coordinator.log 'committed by the coordinator after each entry' (no lock). RP14_WORKER.md:106-107 forbids hand commits: 'a hand commit can collide with it'."
+  },
+  {
+   "id": "F-operations-7",
+   "holds": false,
+   "status_ok": false,
+   "severity": "low",
+   "reason": "Overstated. The ordering at :59-63 is real, but the cheap lock checks for lock6..lock_rp9 already run early inside rp9_machine_setup.sh (:32), right after pip install and before the long train6 build and pytest. The recommended fix is also unsafe: on a fresh clone the media-covering locks fail until rp9_machine_setup.sh restores realplayer/media from the archive (:28-30). This happened on this machine (DECISIONS.md 14:40Z). At most lock_r14 and the MACHINES grep could move earlier, and the MACHINES grep already runs before setup (RP14_WORKER.md step 2). The '49 x 45-60 min' waste only follows if a lock failure that only lock_r14 detects is common, which is not shown.",
+   "evidence": "rp14_machine_setup.sh:59 'sh pipeline/rp9_machine_setup.sh', :60-63 lock loop over LOCKS (:22 includes lock_rp10 lock_s11 lock_r13 lock_r14). rp9_machine_setup.sh:26-27 pip install; :28-30 'if ! lock_rp9 check ... rm -rf realplayer/media; ... media_rp9.tar.xz ... tar -xf'; :32 'for l in lock6 lock7 lock8 lock8d lock9 lock_rp9; do python3 pipeline/$l.py check'; :49 train6 build; :50 pytest. lock_r13.py:42 includes 'realplayer/media/*' digest. DECISIONS.md 14:40Z: 'lock checks printed MISMATCH on realplayer/media/* in the fresh container; ... restored ... as rp9_machine_setup.sh does'. RP14_WORKER.md:26-27 MACHINES grep is step 2, before setup (step 3)."
+  },
+  {
+   "id": "F-operations-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. With the pipeline paths on sys.path, run_all() gives 14/16 with exactly the two failures the finder cites. Both come from the hard-coded MAIN=/home/user/fc-abr, which does not exist here, even though p8_runs/tune8* exists in this checkout. AUDIT_R14 says 16/16. Run without those sys.path entries it is 10/16 (extra ModuleNotFoundError failures). The other path claims also check out: the operations counter hard-codes the same root, the self-tests only accept the implementer's scratch layout, the gate and keeper paths assume the post-move layout, the move is a manual PIPELINE_R14 step, and the setup excludes still list final_poller.log.",
+   "evidence": "ls -d /home/user/fc-abr -> No such file or directory. from_findings14.py:45 'MAIN = Path(\"/home/user/fc-abr\")'; test_from_findings14.py:22 LOOKS = ff.MAIN/... ; run_all() with sys.path [pipeline/r14, pipeline, abr_v2/src] -> '14 / 16; test_abandoned_look_is_closed FileNotFoundError: ... /home/user/fc-abr/pipeline/TEST_LOOKS.jsonl; repo_conservative_selection ValueError: max() iterable argument is empty'. AUDIT_R14.md:1155,1381,1496 '16 of 16'. operations_count_interruptions.py:2 'R=\"/home/user/fc-abr/pipeline\"'. keeper_r14.sh:252-253, rp14_m0_restore.sh:107-108, rp14_machine_setup.sh:83-84: case guards on /tmp/claude-0/*/scratchpad/r14/... . ls realplayer14 pipeline/gate_r14.py pipeline/rp14_kill.py -> No such file (3x). gate_r14.py:92 HARNESS = REPO/'realplayer14'; rp14_machine_setup.sh:70 ../realplayer14/tests. PIPELINE_R14.md:71,205,685 the move is a manual checklist item. rp14_machine_setup.sh:34 'pipeline/p14_runs/rp14_ops/final_poller.log'; grep final_poller.log in launch_checklist_r14.md -> none."
+  }
+ ]
+}

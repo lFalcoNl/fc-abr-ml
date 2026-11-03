@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "leakage-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. r11c loads abandon9c, stall10, rc8_g8c and ttp8_parity s5-9, and none of the abandon10 files. abandon9c and stall10 are in R13.lock. The R14 documents name abandon9c, and only the historical AUDIT_PROMPT_R14.md:24 still says abandon10. Labelling the brief error 'fixed' is fair for R14. One loose end remains: p10_models/abandon10_s0-4.pt still exist and are in no lock. They are harmless because nothing loads them.",
+   "evidence": "python3 -c 'cand13.specs(\"r11c\")' -> ml_s0 {'net_path':'pipeline/p8_models/rc8_g8c_s0.pt','ttp_net':'pipeline/p8_models/ttp8_parity_s5.npz','stall_net':'pipeline/p10_models/stall10_s0.pt','abandon_net':'pipeline/p9_models/abandon9c_s0.pt'} ... ml_s4 (rc8_g8c_s4, ttp8_parity_s9, stall10_s4, abandon9c_s4). r10.py:111-112 uses abandon10_s only when net_tag=='10'. R13.lock:107-109 abandon9c_s0-2, :137-138 stall10_s0-1. grep: PREREG_R14.md:45 and PIPELINE_R14.md:19 'p9_models/abandon9c_s0-4.pt'; AUDIT_PROMPT_R14.md:24 'the triggers pipeline/p10_models/abandon10_s*.pt'. ls p10_models -> abandon10_s0..s4.pt present."
+  },
+  {
+   "id": "F-leakage-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced exactly. 'bad' is built only from differences against the look and only for keys present in the look. Two consequences: (1) a gate still on the old constants is accepted by any later amendment that names the current lock; (2) a look missing a constant key passes. gate_r14._verify_look calls this function (gate_r14.py:192), and the self-test asserts the stale case as intended.",
+   "evidence": "synthetic calls of from_findings14.check_gate_vs_look: look{lock OLD,machines 12,push_every 600} + amendment{lock NEW,machines 50,push_every 3000}, gate lock NEW consts{12,600} -> 'stale ACCEPTED'; same with consts{50,3000} -> 'new ACCEPTED'; look{lock L} consts{machines 99}, no amendments -> 'missingkey ACCEPTED'. Code at from_findings14.py:401 'if k in look and look[k] != v' and :404-407. gate_r14_selftest.py:146-147: 'back at the logged constants the earlier lock amendment suffices' expects NO ERROR. gate_r14.py:192 ff.check_gate_vs_look(... consts=_consts(kind))."
+  },
+  {
+   "id": "F-leakage-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Reproduced. The draft gate has M=12/PUSH_EVERY=600 and refuses the owner's layout (M=50, PUSH_EVERY 3000). Under owner14 that layout is balanced: 60 windows per machine per segment and 12 per machine-seed. The gate fails closed, so this blocks the launch rather than leaking. Some line citations are off: the '120 % m' rule is at gate_r14.py:124 (finder :111), and _checks is at :195 with its protocol_problems call at :199 (finder :183). log-rp's check at :534 and SEGMENT=50 at :93 are correct.",
+   "evidence": "python3 gate_r14.py protocol -> {\"DRAFT\": true, \"machines\": 12, \"push_every\": 600, \"windows\": 6000, ... \"problems\": []}. protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120: ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500): ...']; (50,2500,6000) -> ['MACHINES 50 does not divide 120 ...', 'RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500']. Counter over i<3000 of (owner14(i,50), i%5) -> values {12}, 250 cells; per machine {60}. grep: gate_r14.py:82-83 MACHINES = 12 # TODO(D10), PUSH_EVERY = 50 * MACHINES; :93 SEGMENT = 50; protocol_problems called at :199, :522, :534. launch_checklist_r14.md:15 'M = 10 gives 31.3 h, M = 12 gives 26.0 h'."
+  },
+  {
+   "id": "F-leakage-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. lock_r14 status reports 24 problems, including the walk's own non-constant importlib call. Dynamic calls go only to g.dynamic and never enter the pruned list, and with strict_dynamic every one of them is fatal. So no PRUNE entry can clear it, and R14.lock (not present yet) cannot be written as designed. Minor discrepancy: strict_dynamic=True is at lock_r14.py:139, not :134.",
+   "evidence": "python3 lock_r14.py status -> 'import-graph test on the files to lock: FAIL (24 problems)' ... 'unresolved dynamic import: pipeline/r14/import_graph.py:401: importlib.import_module(name)'. import_graph.py:318-322 a non-constant arg goes to g.dynamic.append (not to mods, so the prune test at :324 never sees it); :482-483 'if strict_dynamic: bad += g.dynamic'; lock_r14.py:40 'import import_graph'; :139 check_graph(..., strict_dynamic=True, prune=...). gate_r14.py:87-88 LOCKS includes 'lock_r14.py'. ls pipeline/R14.lock -> No such file."
+  },
+  {
+   "id": "F-leakage-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. HARNESS points to a directory that does not exist (REPO/realplayer14), and the lock's HARNESS is a TODO. The walk's search roots include realplayer9 and no realplayer14, so the gate's 'from control import COMPARATORS' and 'from play import play' resolve to the RP9 files. realplayer14/control.py is reached only as a script reference from the self-test. pilot14 defaults its repository root to /home/user/fc-abr.",
+   "evidence": "ls realplayer14 -> 'No such file or directory'; ls -d pipeline/r14/realplayer14 -> exists. gate_r14.py:92 HARNESS = REPO / \"realplayer14\"; :405 sys.path.insert(0, str(HARNESS)); lock_r14.py:79 HARNESS = \"TODO:realplayer14\"; gate_rp9.py:142 inserts realplayer9. check_graph(gate_r14.py) -> roots ['pipeline/r14','pipeline','abr_v2/src','realplayer9','abr_v2','analysis_nistall']; reached realplayer files: realplayer14/control.py <- gate_r14_selftest.py:263 'script-ref'; realplayer9/play.py <- gate_r14.py:456 import; realplayer9/control.py <- gate_r14.py:408 import; plus realplayer9 decider, harness, server, session. ambiguous []. realplayer14/pilot14.py:24 ROOT = ... or \"/home/user/fc-abr\"."
+  }
+ ]
+}

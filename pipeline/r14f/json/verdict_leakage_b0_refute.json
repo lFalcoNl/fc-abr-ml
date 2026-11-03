@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "leakage-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "I could not refute it. MACHINES and PUSH_EVERY are module constants set when the gate is imported. cmd_shard calls _pull() at the start of each segment, but nothing re-execs the gate afterwards, and keeper_r14.sh only fetches. I confirmed the hole in check_gate_vs_look directly: after a pull, the lock hash on disk is the new one. The changed-constants set is empty because the stale constants still equal the look's. So any amendment that carries the new lock hash accepts the stale process. Two of the cited line numbers have drifted: _pull is at :464 (cited :460) and _foreign at :431-434 (cited :428-431). The substance is unchanged.",
+   "evidence": "grep -c pull pipeline/r14/keeper_r14.sh -> 0; keeper_r14.sh:197 'git -C \"$R\" fetch -q origin \"$BRANCH\"'. gate_r14.py:83-84 MACHINES=12 / PUSH_EVERY=50*MACHINES; :462-465 loop: with git_lock(): _pull(); _verify_look(RP_KIND,h). grep of gate_r14.py/keeper for rev-parse HEAD or LAUNCH -> none (only :234 --absolute-git-dir). gate_file_sha256 is written only at :278 and never checked. Scratch test: ff.check_gate_vs_look(look{lock:OLD,machines:12}, [amendment{lock:NEW,machines:50}], lock_sha256='NEW', consts={machines:12}) -> 'stale consts after pull: PASSES'. RP14_WORKER.md:25-27 manual pull and HEAD==LAUNCH step confirmed."
+  },
+  {
+   "id": "leakage-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "I reproduced the status output exactly: 5 TODO markers, 207 files, PREREG_R14.md missing, 24 problems (23 not covered plus 1 dynamic import). NEW does not list from_findings14.py, even though the comment at gate_r14.py:69 says it does. video_sizes.json is tracked and read by chunk_sizes.py:29, but no lock or lock_r14.py mentions it. One point is slightly overstated: realplayer14/control.py and the candidate policy modules may be picked up once the HARNESS and CANDIDATE_FILES TODO placeholders are filled. lock_r14 write refuses while the problems remain (lock_r14.py:163-165), so the risk applies at freeze time; it does not exist now. The data-file gap is not caught by that refusal.",
+   "evidence": "cd abr_v2 && python ../pipeline/r14/lock_r14.py status -> 'open TODO markers: 5', 'files to lock: 207; listed but missing: 1 [pipeline/PREREG_R14.md]', 'import-graph test ... FAIL (24 problems)', 23 'not covered' lines (abr __init__s, chunk_sizes, real_traces, scenarios, traces, abandon13, features/*, policy/{conformal,lcb,lookahead,rcabr13,rcabr8,riskctl}, dry_compare_r14, from_findings14, gate_r14_selftest, realplayer14/control.py) plus 'unresolved dynamic import: pipeline/r14/import_graph.py:401'. grep -n from_findings14 lock_r14.py -> none; NEW at lock_r14.py:57-67. grep -c video_sizes pipeline/*.lock lock_r14.py -> 0 everywhere; git ls-files shows _work/scopus/pensieve/video_sizes.json tracked; chunk_sizes.py:29 _MANIFEST. import_graph.py:471 prints 'information only'. .gitignore:192 realplayer/media/; RP9.lock and R13.lock both 'realplayer/media/*': 80af4d2a...; lock_rp9.py:45-50 media_digest."
+  },
+  {
+   "id": "leakage-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The draft binding exists and the gate self-test passes. gate_r13 records the lock hash but never compares it, and the RP13 record matches what the finder says. The cited line ranges have drifted: _verify_look is at :179-192 (cited :191-204) and the _log record at :272-279. The finder itself discloses the hole tracked as leakage-1. The status 'fixed' is acceptable for a draft fix with that disclosure.",
+   "evidence": "gate_r14.py:179-192 _verify_look ends in ff.check_gate_vs_look(look, looks[idx+1:], lock_sha256=_sha(LOCK), consts=_consts(kind)); from_findings14.py:395-408. :536 _log(RP_KIND,_consts(RP_KIND)) -> windows/machines/push_every/order_seed. cd abr_v2 && python ../pipeline/r14/gate_r14.py --self-test -> 'gate_r14 self-test OK'. TEST_LOOKS.jsonl:40 lock_sha256 26778c77..., machines 10; sha256sum pipeline/R13.lock -> 5906ef80217a; git log -1 -- R13.lock -> 829b5bcc Amendment RP13-2. grep lock_sha gate_r13.py -> only :163 (logging)."
+  },
+  {
+   "id": "leakage-4",
+   "holds": true,
+   "status_ok": false,
+   "severity": "low",
+   "reason": "I reproduced the owner14 arithmetic for M=50. Calling it 'fixed' overstates where things stand. MACHINES is still 12 (TODO D10). protocol_problems rejects the owner's layout of M=50 with PUSH_EVERY=3000, because it requires M to divide 120 and PUSH_EVERY=50xM. So the gate cannot currently run the planned layout. The rule is drafted but unregistered and blocked, so 'needs_registration' fits better.",
+   "evidence": "gate_r14.py:378-379 owner -> ff.owner14(i, MACHINES, N_SEEDS); from_findings14.py:411-414 (i//n_seeds)%machines. Scratch run M=50: seed_coverage all 5 seeds -> True; each segment 0-2999 / 3000-5999: per-machine min=max=60 over 50 machines, per (machine,seed) min=max=12 over 250 cells. g.protocol_problems(machines=50,push_every=3000) -> ['MACHINES 50 does not divide 120 ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500) ...']. gate_r14.py:83 MACHINES = 12 # TODO(D10)."
+  },
+  {
+   "id": "leakage-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "It holds. gate_s11 closes only on an S11 'result' line, and S11 is still the one open look. The finder's counts are stale because the RP13 final result has since been appended: TEST_LOOKS now has 41 lines and open_looks returns only ['s11'], where the finder had ['s11','rp13']. That does not change the conclusion. As the finder notes, an appended 'abandoned' line would not stop gate_s11, so disclosure is required.",
+   "evidence": "gate_s11.py:66-70 check_looks refuses only on no logged look or any 'result'. wc -l TEST_LOOKS.jsonl -> 41; grep -n -i s11 -> only :35 (logged, kind s11); :41 is PREREG_R13 result rp13 n_windows 4900. python ff.open_looks(TEST_LOOKS) -> ['s11']. LEDGER.jsonl:382 {event: abandoned, prereg: PREREG_S11, ...}. from_findings14.py:367-376 check_looks14 closes on result/abandoned; gate_r14.py _ledger_abandoned also checks the LEDGER."
+  }
+ ]
+}

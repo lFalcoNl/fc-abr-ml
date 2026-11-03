@@ -1,0 +1,36 @@
+{
+ "verdicts": [
+  {
+   "id": "F-leakage-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "This holds. R13.lock's only ops-script key is realplayer13/kill13.py, which is there because the lock takes realplayer13 with rglob. lock_r13 does not lock pipeline/rp13_machine_keeper.sh, rp13_machine_setup.sh, rp13_final_poller.sh or rp13_kill.py. lock_r14 NEW does not list the R14 ops scripts either, and they sit in pipeline/r14/, outside the HARNESS directory (still 'TODO:realplayer14'), so the harness rglob would not pick them up. One small error in the evidence: gate_r14_selftest.py:225 is a selftest that reads the two .sh files to check they match the gate's result line. It is not an import_graph listing of 'unlocked data refs'. The gap itself is real.",
+   "evidence": "grep -n 'kill13\\|\\.sh\\|keeper\\|poller\\|setup' pipeline/R13.lock -> only 190: realplayer13/kill13.py; grep 'rp13_' pipeline/R13.lock -> nothing; lock_r13.py:28 HARNESS='realplayer13', :35 rglob; lock_r14.py:59-68 NEW has no keeper/poller/setup/kill/RP14_WORKER; lock_r14.py:79 HARNESS='TODO:realplayer14'; git ls-files: pipeline/r14/{keeper_r14.sh,rp14_final_poller.sh,rp14_kill.py,rp14_machine_setup.sh}; gate_r14_selftest.py:224-226 is check(f'{sh} matches the gate's result line', FINAL_SH in text)"
+  },
+  {
+   "id": "F-leakage-6",
+   "holds": false,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Overstated. Chrome is pinned by hash, not by path only: rp14_machine_setup.sh fixes CHROME_SHA and checks it with sha256sum -c, and keeper_r14.sh quick_check refuses a Chromium whose sha256 differs. torch and numpy are pinned in abr_v2/requirements-lock.txt (torch==2.2.2, numpy==1.26.4) and pyproject.toml. itu-p1203 1.11.0 is pinned by git commit in pipeline/rp9_machine_setup.sh:27, a setup script rather than a requirements/toml file. What is still true: rp14_machine_setup.sh installs no Python packages; this environment drifts from the lock (torch 2.14.1+cu130, numpy 2.5.3); and nothing records pip freeze or the Python version per shard. needs_registration fits that remainder. Severity stays medium because the ML decisions depend on the torch version.",
+   "evidence": "python3 -c 'import torch' -> 2.14.1+cu130; numpy 2.5.3; pip show itu-p1203 -> 1.11.0 in /usr/local/lib/python3.13/site-packages; from_findings14.py:345 'from itu_p1203 import P1203Standalone'; abr_v2/requirements-lock.txt:24 numpy==1.26.4, :49 torch==2.2.2; abr_v2/pyproject.toml:15 torch==2.2.2; pipeline/rp9_machine_setup.sh:27 pip install git+...itu-p1203.git@124b07dc... # 1.11.0; rp14_machine_setup.sh:21 CHROME_SHA=85918a99..., :67 sha256sum -c; keeper_r14.sh:143-145 refuses on Chromium sha mismatch; grep 'pip install' rp14_machine_setup.sh keeper_r14.sh -> none; git grep 'pip freeze' pipeline -> only r14f brief/reaudit text"
+  },
+  {
+   "id": "F-leakage-7",
+   "holds": false,
+   "status_ok": false,
+   "severity": "low",
+   "reason": "No longer true. RP13's final result is now committed and merged: TEST_LOOKS.jsonl has 41 lines, and the last one is the rp13 final result (FAIL 58/60, n_windows 4900, utc 2026-11-03T14:43:02Z). R13.lock, gate_r13.py and claim13.py have not changed since 829b5bc. R13.lock hashes to 5906ef80..., which matches the LEDGER lock event at line 403, and lock_r13 check prints OK. R14.lock does not exist yet, so the recommended order (write R14.lock after RP13's result is on main) is already met. Only one point is still open: PREREG_R14 should cite R13.lock 5906ef80 as part of the locked base. The needs_registration label rested on 'RP13 final pending', which is no longer the case.",
+   "evidence": "wc -l pipeline/TEST_LOOKS.jsonl -> 41; last line {\"event\":\"result\",\"kind\":\"rp13\",\"final\":true,...\"n_windows\":4900,\"decision\":\"FAIL\",\"passed\":58,\"of\":60,\"utc\":\"2026-11-03T14:43:02+00:00\"}; sha256sum pipeline/R13.lock -> 5906ef80217aad1c...; git log -4 -- pipeline/R13.lock gate_r13.py claim13.py -> newest 829b5bcc (RP13-2); python3 pipeline/lock_r13.py check -> R13.lock OK; LEDGER.jsonl:403 lock event utc 2026-11-03T14:16:10 lock_sha256 5906ef80...; ls pipeline/R14.lock -> No such file"
+  },
+  {
+   "id": "F-leakage-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. The clone is shallow at f769e61a, the root commit dated 2026-10-30 that adds the whole tree (6026 files, chunk_sizes.py included). The cited AUDIT_R14.md command now returns f769e61a for chunk_sizes.py instead of nothing, so the 'unchanged since 2026-10-02' history claims cannot be re-derived here. The commit count has moved from 644 to 666 as the branch advanced, which does not change the finding.",
+   "evidence": "cat .git/shallow -> f769e61a0e4e...; git log --reverse | head -1 -> f769e61a 2026-10-30 RP10 machine 0: its windows below 2000 played (not inspected); git show --stat f769e61a | tail -1 -> 6026 files changed; git rev-list --count HEAD -> 666; git log --since=2026-10-22 -- abr_v2/src/abr/data/chunk_sizes.py -> f769e61a 2026-10-30; AUDIT_R14.md:681 cites 'git log --since=2026-10-22 main -- <files> empty'"
+  }
+ ]
+}

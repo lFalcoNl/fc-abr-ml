@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-statistics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I reproduced it. failure_row books the whole 1200 s session timeout as rebuffer and as longest stall. impute_ml_worst keeps the larger of that and the worst played value, so with any realistic played rows the imputed ML window gets rebuffer 1200, longest 1200 and QoE -391.64. At n 6000 that one window moves the ML mean rebuffer by about 1200/6001 = 0.19997 s. That is far larger than the smallest committed RP10 browser rebuffer margin (+0.0348 s vs robustmpc), so a single imputation flips every rebuffer and longest-stall sensitivity test. It is still only a draft sensitivity (MAX_EXCLUDED is None and it is not a registered rule), so low severity is right.",
+   "evidence": "from_findings14.py:437-446: reb=float(timeout_s), qoe=lowest_mbps-16*reb/n_segments, longest_stall_s=reb. claim14.py:123 impute_ml_worst(timeout_s=1200.0). Ran impute_ml_worst on 600 synthetic rows (values in [0,1)): {'rebuffer_s': 1200.0, 'longest_stall_s': 1200.0, 'qoe_lin': -391.63673469387754, 'stall_count': 1.0}; 1200/6001=0.19997; MAX_EXCLUDED None. look2.json real: robustmpc rebuffer_s diff 0.0348, longest 0.0421. harness.py:67 SESSION_TIMEOUT_S = 1200.0; puffer.py:29 WINDOW_S = 240."
+  },
+  {
+   "id": "F-statistics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The cited code says what the finding claims. A failed window leaves every slot (claim14 final docstring; PREREG D11). The retry replays the whole window on the same lane in the same order, so a failure caused by the policy tends to happen again, and dropping the window removes the failing policy's worst case: informative missingness. One small overstatement: the failed row's error string still names the slot and class of the last attempt. Only the per-attempt list (tries) is dropped. MAX_EXCLUDED is still unset, so the rule and its disclosure need registering.",
+   "evidence": "claim14.py:101-107 ('D11: they leave every slot, ML and comparators alike, and are disclosed'); PREREG_R14.md:30 D11 default 'the window leaves all slots...'; from_findings14.py:479-483 docstring 'replay the WHOLE window (same lane, same order)'; :467-469 FAIL_CLASSES init_fetch/timeout/quiet_hang/no_result/conn_refused; :506 RuntimeError f'window {wid}: slot {tries[-1][slot]} failed ... ({class})'; play.py:72-73 failed row = {i,name,lane,order,failed,failure:{error:str(e)[:300]},retries}, so the tries list is not kept; session.py:4-6 quiet watchdog with a loopback /ping every 5 s; claim14 MAX_EXCLUDED None."
+  },
+  {
+   "id": "F-statistics-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "The numbers are copied correctly from score.txt but mislabelled: the quoted p1203_1080 is 1080p display only. The D7 default input (1080p display, study ladder, constant audio) is p1203_14 (from_findings14.py:360-362), and it loses by more: vs a1_bba -0.076 p1.000, a1_mpc -0.007 p0.911, a1_bola -0.021, a1_pensieve -0.023 p0.999, a1_ttp_mpc -0.020, cons_robustmpc_h8 -0.037, cons_mpc_h8 -0.024. So the conclusion is stronger, not weaker. The R13 input mean is 4.2461 vs BBA 4.2075. 'Beats both' fails vs cons_robustmpc_h8 (rebuffer p0.051, stall_count p0.260, stalled p0.243). The per-seed ties are exact, and the simulator claim does test per-seed units (claim13 sim_target units s0..s4). These are simulator results at n 1500; the browser is not verified.",
+   "evidence": "pipeline/r14/results_from_findings/full/score.txt:3-7 ml_s0..s4 p1203 4.2456/4.2440/4.2477/4.2474/4.2460 (mean 4.2461); :9 a1_bba p1203 4.2075; :34 vs a1_bba 'p1203_14 -0.076 p1.000, p1203_1080 -0.066 p1.000'; :35 a1_mpc 'p1203_14 -0.007 p0.911, p1203_1080 -0.004 p0.783'; :49 cons_robustmpc_h8 'rebuffer_s +0.011 p0.051 ... stall_count +0.002 p0.260 ... stalled +0.002 p0.243, p1203_14 -0.037'; :21 cons_robustmpc_h8 stall_count 0.0167 stalled 0.0113 = ml_s0/ml_s3 0.0167, ml_s3 stalled 0.0113. from_findings14.py:360 p1203_1080 = display 1080 with no ladder; :362 p1203_14 = 1080 + res_by_rung + audio 5.0. claim13.py:92 per-seed units."
+  },
+  {
+   "id": "F-statistics-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "I reproduced the plug-in power (z from the D1 p-value at n 1500, scaled by sqrt(n/1500), one-sided alpha 0.05) to within rounding at every point. The joint product at 6000 for the four dj_robustmpc tests is 0.13; the minimum is 0.45. Caveats: '3 x 0.8 = 0.51' means 0.8^3. These are simulator-based plug-in estimates, not browser power. The D4 default already keeps the dash.js arms secondary, which the recommendation acknowledges.",
+   "evidence": "scipy run: djr reb [0.48,0.55,0.80]; djr sc [0.75,0.82,0.98]; djr long [0.40,0.45,0.70]; djr st [0.58,0.66,0.89]; djb reb [0.33,0.38,0.60]; cons reb [0.90,0.95,1.00]; cons sc [0.31,0.36,0.57]; consbola st [0.68,0.76,0.95]; 0.8**3=0.512. Inputs from score.txt:44 (dj_robustmpc p .188/.100/.222/.153), :45 (dj_bola .251), :49 (cons .051/.260), :51 (cons_bola_bt12 stalled .120). PREREG_R14.md D4 default: dash.js arm = disclosed secondary; D9 looks 1500 -> 3000 -> 6000."
+  },
+  {
+   "id": "F-statistics-7",
+   "holds": true,
+   "status_ok": false,
+   "severity": "low",
+   "reason": "Every number reproduces, and per-seed RP13 browser numbers are confounded with machine (machine i mod 60, seed i mod 5). The 'needs_registration' label is overstated, though. The realised seed counts are already disclosed in AMENDMENT_RP13_2.md:16. R14's owner14 = (i//5)%M already removes the machine-seed confound by design. RP13 is closed (FAIL 58/60) and cannot be amended. The only open item is the claim wording ('uniform mixture of 5 seeds'). The estimand shift is negligible. This is better labelled a disclosure note than a registration gap.",
+   "evidence": "AMENDMENT_RP13_1.md:15 'window i on worker i mod 60'; :35 'window i plays seed i mod 5'; AMENDMENT_RP13_2.md:16 'seed 0: 1100, seeds 1 and 4: 1000 each, seeds 2 and 3: 900 each'; claim13.py:34 RP_ANALYSED = 4900. python: machines 0..6,9..50 -> [1100,1000,900,900,1000] sum 4900; weights [0.2245,0.2041,0.1837,0.1837,0.2041]; half-L1 0.0327; shift reb 9.06e-05, sc 4.61e-05, p1203 -6.86e-05; sqrt(6000/4900)=1.1066. from_findings14.py:411-414 owner14 '(i // n_seeds) % machines ... RP10/RP13's i % machines is confounded with the seed'. p13_runs/sealed_rp13/final.json real (summary keys only): n_windows 4900, passed 58 of 60, FAIL."
+  }
+ ]
+}

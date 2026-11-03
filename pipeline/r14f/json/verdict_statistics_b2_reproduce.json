@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "F-statistics-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. failure_row puts the whole 1200 s timeout into rebuffer and longest stall, and the ML mean shift per failed window at n 6000 matches the finding. Against the RP10 browser margins, one imputed window wipes out the rebuffer and longest-stall margins against robustmpc, bola and ttp_mpc. 'Every test flips' is a slight overstatement: the margins against mpc (0.216) and pensieve (0.312) are larger than the 0.2 mean shift. Those would still very likely fail, because the single 1200-s outlier adds about 0.2 s of bootstrap SD (my estimate, not run). So the sensitivity check is degenerate in substance. The window is 240 s (puffer.py:29, WINDOW_S = 240). The imputed stall_count is the worst played value (3.0), not 1.",
+   "evidence": "from_findings14.py:437-445 failure_row: reb=timeout_s, qoe=0.2-16*reb/49. claim14.py:123 impute_ml_worst(timeout_s=1200.0). Run: claim14._synthetic(600,('fugu','bba','mpc')) -> impute_ml_worst gives {'rebuffer_s':1200.0,'longest_stall_s':1200.0,'qoe_lin':-391.6367,'stall_count':3.0,'stalled':1.0}; shift/6000 rebuffer 0.19990, qoe -0.06695. look2.json real: robustmpc rebuffer diff 0.0348, longest 0.0421; bola 0.0563/0.0575; ttp_mpc 0.1992/0.1693; mpc 0.2163/0.1662; pensieve 0.312/0.1813. harness.py:67 SESSION_TIMEOUT_S = 1200.0."
+  },
+  {
+   "id": "F-statistics-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The code matches the finding. A failed window leaves every slot (claim14 final, PREREG D11). A retry replays the whole window on the same lane in the same order. The failure classes include init_fetch, timeout and no_result. The quiet watchdog is a liveness check fed by a 5-s ping, so it does not depend on the outcome. So if the ML's slot causes a failure, the ML's worst windows are removed, and that biases the result towards the ML. Whether such failures actually recur under replay is an inference I did not check (it needs the browser). Small correction: the failed row does record the slot of the last failed attempt inside its error string ('slot X failed N times'). What it drops is the per-attempt list of tries.",
+   "evidence": "claim14.py:101-107 (final docstring: failed windows 'leave every slot'). PREREG_R14.md:30 D11 default 'the window leaves all slots and is disclosed'. from_findings14.py:467 FAIL_CLASSES, 479-481 run_window_with_retry 'replay the WHOLE window (same lane, same order)'. The RuntimeError names the slot and class. realplayer14/session.py:4-6 quiet watchdog with a /ping every 5 s. play.py:72 failed row {i,name,lane,order,failed,failure:{error},retries}: no 'tries' list. harness.py:67-68 SESSION_TIMEOUT_S 1200, QUIET_S 180."
+  },
+  {
+   "id": "F-statistics-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Every number I checked matches D1 score.txt. One discrepancy the finder left out: on the registered R13 P.1203 input, the ML also loses against a1_ttp_mpc (+0.006, p 0.080). So the recommendation to make the R13 input primary does not on its own clear the TTP-MPC comparator, which R14 adds. Also, D2's default makes P.1203 against TTP-MPC a non-inferiority test, so listing the a1_ttp_mpc p1203_1080 loss (-0.017) as a superiority failure depends on the NI margin. The 'beats both' default (D3) does fail against cons_robustmpc_h8: rebuffer p 0.051, and per-seed stall ties. These are simulator results; the browser was not verified.",
+   "evidence": "pipeline/r14/results_from_findings/full/score.txt: vs a1_bba p1203_1080 -0.066 p1.000; a1_mpc -0.004 p0.783; a1_bola -0.015 p1.000; a1_pensieve_puffer -0.013 p0.965; a1_ttp_mpc p1203 +0.006 p0.080, p1203_1080 -0.017 p1.000; cons_robustmpc_h8 rebuffer_s +0.011 p0.051, stall_count +0.002 p0.260, stalled +0.002 p0.243, p1203_1080 -0.027 p1.000; cons_mpc_h8 p1203_1080 -0.019 p1.000. Means: ML p1203 seeds 4.2456/4.2440/4.2477/4.2474/4.2460 (mean 4.24614) vs a1_bba 4.2075; stall_count cons_robustmpc_h8 0.0167 = ml_s0 0.0167 = ml_s3 0.0167; stalled cons 0.0113 = ml_s3 0.0113. PREREG_R14.md:21 (D2 NI vs TTP-MPC), :22 (D3 beats both), :26 (D7)."
+  },
+  {
+   "id": "F-statistics-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "I recomputed the plug-in power as Phi(z_p*sqrt(n/1500)-1.645) and every figure matches the finding exactly. The joint lower bound of ~0.13 matches the product over the four stall metrics. With rebuffer_ratio included as a fifth factor the product drops to 0.073, while the minimum is 0.45. 0.8^3 = 0.512. Caveat: plug-in power from observed simulator p-values is noisy and optimistic or pessimistic depending on the case. It does not predict browser power, where the RP10 margin against robustmpc on rebuffer was 0.035 s.",
+   "evidence": "python (scipy norm): djr reb [0.48,0.55,0.80]; djr stall_count [0.75,0.82,0.98]; djr longest [0.40,0.45,0.70]; djr stalled [0.58,0.66,0.89]; dj_bola reb [0.33,0.38,0.60]; cons reb [0.91,0.95,1.00]; cons stall_count [0.31,0.36,0.57]; cons_bola stalled [0.68,0.76,0.95] at n 4900/6000/12000. Joint vs dj_robustmpc at 6000: product of 5 tests incl. ratio 0.0733, min 0.4546; 4 tests 0.55*0.82*0.45*0.66 = 0.134. Inputs from score.txt lines 44-50."
+  },
+  {
+   "id": "F-statistics-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced exactly. Keeping windows with i mod 60 not in {7,8,51..59} gives 4900 windows, with seeds (i mod 5) at 1100/1000/900/900/1000 and machines per seed 11/10/9/9/10. Because 60 is divisible by 5, each machine plays only one seed, so seed and machine are fully aliased. The estimand shift is negligible. The 1.107 SE factor comes from the smaller n (sqrt(6000/4900)); the unequal weights add only 1.003. This is RP13-only. Under the owner's R14 layout, owner (i//5)%50, every machine plays all 5 seeds, so the aliasing does not carry over to R14.",
+   "evidence": "AMENDMENT_RP13_2.md:16-17 (seed counts, excluded i mod 60 in {7,8,51..59}); claim13.py:34 RP_ANALYSED = 4900; gate_r13.py:56 MACHINES = 60, :253 owner(i)=i % MACHINES; PREREG_R13.md:50 'window i plays seed i mod 5'. python: n 4900; counts [1100 1000 900 900 1000]; weights .2245/.2041/.1837/.1837/.2041; half-L1 0.03265; machines/seed [11,10,9,9,10]; SE factor sqrt(6000/4900) = 1.1066, weight factor 1.0029; shift with D1 seed means: rebuffer 9.06e-05, stall_count 4.61e-05, p1203 -6.86e-05, bound 0.0327*range(reb) = 2.32e-04."
+  }
+ ]
+}
