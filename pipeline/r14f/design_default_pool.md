@@ -39,7 +39,12 @@ pinned commits; `manifest_draft.txt` holds their sha256), `.../t2design/dl/` (da
   4300 kb/s, `test/rl_no_training.py:13,16,35,123`) and the Pensieve-repo MPC/RobustMPC (6 hard-coded rungs, the Envivio
   video's chunk sizes inlined, `rl_server/robust_mpc_server.py:21,47-58`; `test/mpc.py:14,82,203`, `curr_buffer += 4`), both
   Python 2 / TF 1.1. These leave the registered pool unless the owner changes the study's media (Q10).
-- **Recommended registered pool (realistic in ~2 days):** `fugu` (Puffer puffer_ttp + released TTP), `bba` (Puffer
+- **Under the owner's 20:34Z addendum (simulator-only margins, freeze Tue 4 Nov 08:00 UTC; section 7 supersedes the
+  two-day plan below):** realistic registered pool = the four Puffer arms `bba`, `robustmpc`, `mpc` (high feasibility) and
+  `fugu` (medium: libtorch build); dash.js cannot have simulator margins by 08:00 (its released code needs the real
+  AbrController/ThroughputController in a Node shim, 16-24 h), so it is out of the R14 registered pool unless the owner moves
+  the freeze (Q14).
+- **Recommended registered pool (original two-day estimate):** `fugu` (Puffer puffer_ttp + released TTP), `bba` (Puffer
   linear_bba), `robustmpc` (Puffer robust_mpc), `mpc` (Puffer mpc), all without abandonment (their published behaviour), in
   simulator and browser through one C++ adapter; plus `dashjs` (dash.js 5.2.1 player at defaults: dynamic BOLA/Throughput,
   InsufficientBuffer, SwitchHistory, AbandonRequestsRule) in the browser only, unless the Node shim and its parity test pass
@@ -386,3 +391,69 @@ All new files; nothing locked is edited (check `lock_rp10/s11/r13 check` before 
 
 Draft LEDGER hypothesis lines are not written here: the first runs (parity replay, simulator dev run) are T2's next step and
 need the coordinator's committed lines first.
+
+---------------------------------------------------------------------------------------------------------------------------
+
+## 7. Owner's 20:34Z addendum: simulator-only margins, freeze Tue 4 Nov 08:00 UTC
+
+Binding changes: margins are measured in the SIMULATOR only (rp9 + the burned RP13 week, 5 ML seeds, runner slices as in D3),
+discounted by T3's browser-vs-simulator shrinkage from RP13's burned rows; no browser pilot; the browser only needs a 20-window
+smoke of the new comparator code on a burned week with one worker. So the simulator adapter is the critical path.
+
+### 7.1 Feasibility ranking (now ~20:40Z Mon -> 08:00Z Tue = ~11 h)
+
+| rank | comparator | released code | simulator path | in the registered pool by 08:00? |
+|---|---|---|---|---|
+| 1 | bba (Puffer `linear_bba`) | yes, runnable unmodified | shim + adapter, no libtorch | **yes** (high) |
+| 2 | robustmpc (Puffer `robust_mpc`) | yes | same build | **yes** (high), if Q2 is answered "Puffer's counts" |
+| 3 | mpc (Puffer `mpc`) | yes | same build (abr_name switch) | **yes** (high), same condition |
+| 4 | fugu (Puffer `puffer_ttp` + released TTP) | yes | needs libtorch from the torch wheel (CXX11 ABI flags) + model tarball | **likely** (medium); fallback: if the build fails by ~03:00Z, Fugu leaves the registered pool (no substitute: our port stays descriptive) |
+| 5 | dashjs (5.2.1 defaults) | yes | Node shim with the REAL AbrController, ThroughputController/Model, Settings, rules; fakes only for metrics/stream/playback objects; 16-24 h | **no** (cannot have simulator margins in time); descriptive later, or the freeze moves (Q14) |
+| - | pensieve (released) | yes, but 6-rung model | not runnable on our media | **no** (leaves the pool, section 2.5) |
+
+### 7.2 Minimal browser adapter
+
+The Puffer arms are decided on the host, so the existing loop works: `decider.py` -> `control.make_policy(name)` returns
+`released14.build_released(name)`; `MeasuredSession.record` forwards the last download (bytes, fetch_s, final_s, ttfb) plus the
+server TCP_INFO to `ack`. One page change is unavoidable: `player.html:156` applies A1 to every non-ML arm
+(`d.rule === "ml" ? ... : (r > 0 ? "a1" : null)`); add a rule value `"none"` that maps to `null` (no abandonment), returned by
+the decider for Puffer arms. Smoke: 20 RP9-week (or RP13-week) windows x 4 arms on one worker, acceptance = every window
+completes, decided == played rung for every segment, zero abandonments on Puffer arms, the decider's per-decision latency below
+100 ms (logged by `RP14_CHECKLOG`). No dash.js page before the freeze.
+
+### 7.3 Ordered implementation plan (hours are wall-clock for one Sonnet implementer; CPU-heavy steps nice 19, <= 2 at once)
+
+| # | UTC (target) | h | step | done when |
+|---|---|---|---|---|
+| 0 | 20:45-21:00 | 0.25 | owner answers Q1, Q2, Q3, Q9, Q11, Q12 (defaults in brackets are used if no answer: Puffer linear_bba; Puffer mpc/robust_mpc; `bbr-20220115-1`; no abandonment; chunk 0 forced to rung 0 for all, StartupLowest removed; shim headers OK) | answers in DECISIONS |
+| 1 | 21:00-21:45 | 0.75 | `vendor14.py fetch/verify`, `third_party/manifest14.json`, `test_vendor14.py`; apt `libyaml-cpp-dev nlohmann-json3-dev` | hash test passes; flipping one byte fails it |
+| 2 | 21:45-23:15 | 1.5 | Puffer shim headers + `adapter.cc` + CMake; build `linear_bba`, `mpc`, `robust_mpc` first, then `puffer_ttp` with torch's libtorch | `puffer_adapter --selftest` decides on a canned observation for all four |
+| 3 | 23:15-00:15 | 1.0 | `released14.py` (PufferArm, build_released, observation_from_state, SimTCP binding for Fugu) + `comparator_defaults14.json` (from the draft, owner answers applied) + `test_defaults14.py` + pass-through test | tests pass |
+| 4 | 00:15-01:00 | 0.75 | parity replay (port vs released) on 200 rp9 windows: BBA (expect 0), Fugu (released weights in both); coordinator commits the LEDGER hypothesis line BEFORE (draft below) | disagreement counts written; not an acceptance gate for the pool |
+| 5 | 01:00-01:30 | 0.5 | wire into `from_findings14.arms_def` / a new `exp_released14.py play/score` (D3-style slices, resumable), `claim14.comparators()` from the table, `gate_r14.pool_specs` via `build_released`; LEDGER hypothesis for the margin run committed by the coordinator | dry run on 5 windows |
+| 6 | 01:30-05:30 | 4.0 (CPU) | simulator margin run: r11c 5 seeds vs bba, mpc, robustmpc, fugu on rp9 (3000) + RP13 week (its windows), as runner slices; Fugu C++ ~ms per decision, so ~4 arms x 2 splits fits on 3-4 runners | rows + score with the R14 primary design |
+| 7 | 02:00-03:00 (parallel to 6) | 1.0 | `control.py`/`decider.py` binding + `player.html` rule "none" + `realplayer14/tests` update | tests pass |
+| 8 | 03:00-04:00 (parallel) | 1.0 | browser smoke, 20 windows x 4 arms, one worker, burned week (LEDGER line first) | acceptance of 7.2 |
+| 9 | 05:30-07:00 | 1.5 | T3 applies the shrinkage, sets n and margins; PREREG_R14 pool section; lock covers `third_party/**`, the adapter binary's build recipe and the defaults table | prereg14_check passes |
+| 10 | 07:00-08:00 | 1.0 | gate self-test, lock checks, owner review | freeze-ready |
+
+Slack: ~1 h. Critical path: steps 1-6. Decision point 03:00Z: if `puffer_ttp` is not built and parity-checked, Fugu is
+dropped from the registered pool (disclosed) and the margin run proceeds with three arms.
+
+### 7.4 Draft LEDGER hypothesis lines (for the coordinator to commit before each run; not committed by T2)
+
+- R14F-dev-pool-parity: "run: pipeline/r14/released14.py parity --split rp9 --n 200 (released puffer_adapter vs the fugu13/LinearBBA
+  ports, released TTP weights in both; development data). Acceptance: none (descriptive); reported: disagreements per 1000
+  decisions per arm, with every Fugu disagreement's Q-value gap. The released binary is the registered arm whatever the count."
+- R14F-dev-released-margins: "run: exp_released14.py play+score on rp9 (3000) and the burned RP13 week, r11c 5 seeds vs the
+  released bba, mpc, robustmpc, fugu (no abandonment for them), physics v5, R14 primary design (claim14, seed i%5 unit).
+  Acceptance: none (margins for T3's power analysis); reported per comparator and metric: mean diff, CI, p in the registered
+  unit. Nothing here selects any comparator parameter (all come from the committed defaults table)."
+- R14F-smoke-released: "run: realplayer14 pilot, one worker, 20 burned-week windows x {bba, mpc, robustmpc, fugu}. Acceptance:
+  every window completes; decided == played for every segment; 0 abandonments on these arms; decider latency < 100 ms."
+
+### 7.5 Added owner question
+
+14. **dash.js in R14:** with simulator-only margins and the 08:00Z freeze, dash.js (BOLA/Throughput/Dynamic +
+    AbandonRequestsRule) cannot be in the registered pool. Accept an R14 pool of the Puffer-released arms only (dash.js
+    descriptive or absent), or move the freeze by about one day to build and parity-test the Node shim?
