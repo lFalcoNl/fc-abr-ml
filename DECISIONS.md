@@ -18,3 +18,6 @@
 ## 2026-11-03 06:00Z: RP13 pending workers
 - K=51..59 are pending because of platform concurrency (51 sessions run at once). PLAN M2 says to archive them and hand each K to worker K-49 as a second keeper. That handover must reach a running worker as a peer message, and the auto-mode classifier blocks such messages from starting processes: it blocked setup in K=3,5,6,7,8,15..19 after a peer correction. So the pending sessions are left pending. They start on their own when slots free up: workers 0..50 finish after about 8 h, and K=7/8 replacements also wait in the queue. Fallback: if they are still pending when the first workers finish, recreate them then.
 - K=7 and 8 were blocked by the classifier when they retried setup, so both were archived and recreated with the corrected brief.
+
+## 2026-11-03 06:06Z: publication workflow (M5) deferred until RP13 shards are in
+- The 5-hour account limit killed the previous RP13 run, and the worker containers died with it. Reruns of the publication workflow (reference verification, paper sections, critic) are token-heavy multi-agent runs, so they wait until the RP13 keepers have pushed their shards, or at least the first segment. The RP13 relaunch and the CPU-only dev queue go first.
