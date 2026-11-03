@@ -44,6 +44,7 @@ simulated result:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -63,6 +64,8 @@ sys.path.insert(0, str(HERE))
 ROOT = Path(os.environ.get("FCABR_REPO") or HERE.parent)   # FCABR_REPO: tests staged elsewhere
 MEDIA = ROOT / "realplayer" / "media"       # RP1's media, read only
 RAM = Path("/dev/shm/rp")
+CHROME_SRC = Path(os.environ.get("RP14_CHROME_SRC") or "/opt/pw-browsers/chromium-1194")   # the PINNED build, nothing else
+CHROME_SHA = os.environ.get("RP14_CHROME_SHA") or "85918a9937192b78da8edb51c38a7af4920ac6bd9ba19939ecb0bb724d5a1a95"
 SERVER_PORT = 8800
 SESSION_TIMEOUT_S = 1200.0
 QUIET_S = 180.0                 # R14: a session with no player event for this long is ended (R13: only the 1200 s limit)
@@ -116,15 +119,54 @@ def chrome() -> Path:
     return RAM / "chromium" / "chrome-linux" / "chrome"
 
 
+class ChromeMismatch(SystemExit):
+    """The RAM copy of Chromium is not the pinned build (operations-6): no session may start. A SystemExit, so that no
+    retry loop swallows it: the lane stops and the keeper's pre-flight check reports the build."""
+
+
+_SHA_CACHE: dict[tuple[str, int, int, int], str] = {}
+
+
+def chrome_sha256() -> str:
+    """sha256 of the RAM Chromium binary (cached while the file is unchanged: path, inode, size, mtime). Each row's logs
+    carry it and the gate's shard commit can record it."""
+    p = chrome()
+    st = p.stat()
+    key = (str(p), st.st_ino, st.st_size, st.st_mtime_ns)
+    if key not in _SHA_CACHE:
+        h = hashlib.sha256()
+        with p.open("rb") as fh:
+            for block in iter(lambda: fh.read(1 << 20), b""):
+                h.update(block)
+        _SHA_CACHE.clear()
+        _SHA_CACHE[key] = h.hexdigest()
+    return _SHA_CACHE[key]
+
+
+def verify_chrome() -> str:
+    """The RAM Chromium's sha256, or ChromeMismatch if it is not ``CHROME_SHA`` (or is missing)."""
+    if not chrome().exists():
+        raise ChromeMismatch(f"no Chromium at {chrome()}: run stage()")
+    got = chrome_sha256()
+    if got != CHROME_SHA:
+        raise ChromeMismatch(f"the RAM Chromium {chrome()} has sha256 {got}, the pinned build has {CHROME_SHA}: refusing to "
+                             f"start a session (rebuild /dev/shm/rp from the pinned chromium-1194 via the machine setup)")
+    return got
+
+
 def stage() -> None:
-    """Media, Chromium and the player manifest in RAM, the media checked byte for byte against the repository's."""
+    """Media, Chromium and the player manifest in RAM, the media checked byte for byte against the repository's. Chromium
+    is copied from ``CHROME_SRC`` (the pinned chromium-1194) ONLY, and the RAM copy is checked against ``CHROME_SHA``
+    whether it was just made or already existed (operations-6)."""
     import filecmp
-    import glob
     RAM.mkdir(parents=True, exist_ok=True)
     if not (RAM / "media").exists():
         shutil.copytree(MEDIA, RAM / "media")
     if not chrome().exists():
-        shutil.copytree(sorted(glob.glob("/opt/pw-browsers/chromium-*"))[-1], RAM / "chromium")
+        if not CHROME_SRC.is_dir():
+            raise ChromeMismatch(f"the pinned Chromium {CHROME_SRC} is not installed: run the machine setup")
+        shutil.copytree(CHROME_SRC, RAM / "chromium")
+    (RAM / "chrome.sha256").write_text(verify_chrome() + "\n")
     names = sorted(str(p.relative_to(MEDIA)) for p in MEDIA.rglob("*") if p.is_file())
     match, bad, err = filecmp.cmpfiles(MEDIA, RAM / "media", names, shallow=False)
     if bad or err:
@@ -201,6 +243,9 @@ def cpu_busy(a: tuple[int, int], b: tuple[int, int]) -> float:
 def run_session(decider: Decider, sid: str, policy_name: str, bw_kbps: list[float], rtt_ms: list[float],
                 n_segments: int) -> dict[str, Any]:
     """Play ``n_segments`` over the window with the controller ``policy_name``; the player's log and the server's."""
+    verify_chrome()                                     # operations-6: never play in an unpinned browser
+    if decider.proc.poll() is not None:                 # a dead decider fails every session: name it (class decider_dead)
+        raise RuntimeError(f"the decider of {decider.socket} is dead (exit {decider.proc.returncode})")
     work = Path(tempfile.mkdtemp(prefix=f"rp_{sid}_"))
     os.chmod(work, 0o777)
     try:
@@ -223,7 +268,7 @@ def run_session(decider: Decider, sid: str, policy_name: str, bw_kbps: list[floa
     if "error" in res:
         raise RuntimeError(f"player error in {sid}: {res['error']}")
     res.update(server=SegmentServer.log(sid), policy=policy_name, cpu_busy=cpu_busy(cpu0, cpu_times()),
-               link={"delay_ms": delay, "queue_bytes": queue})
+               link={"delay_ms": delay, "queue_bytes": queue}, chrome_sha256=chrome_sha256())
     return res
 
 

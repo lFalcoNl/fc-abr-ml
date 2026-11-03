@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """R14 fix candidate "comparator hardening" (fix_comparator_hardening.md): experiment.
 
-    cd /home/user/fc-abr-r14/abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --dry      # <= 5 windows (works now)
-    cd /home/user/fc-abr-r14/abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --pilot    # 20 windows, indicative only
-    cd /home/user/fc-abr-r14/abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --full     # prints estimate + command
-    cd /home/user/fc-abr-r14/abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --score full [--split rp9]
+    cd abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --dry      # <= 5 windows (works now)
+    cd abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --pilot    # 20 windows, indicative only
+    cd abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --full     # prints estimate + command
+    cd abr_v2 && python ../pipeline/r14/exp_comparator_hardening.py --score full [--split rp9]
 
 What it plays (simulator physics v5, fill 0.5, rule A1 for comparators and the ML's own learned11 rule for the ML and
 for "comparator + ML trigger" arms; ``r13.play_one``: metrics4 + metrics13 SSIM + P.1203; Fugu on the simulator's
@@ -484,13 +484,13 @@ def main() -> None:
     total = estimate(None, a.workers)
     n = MODES["full"]["n_eval"]
     wall = total * n / a.workers / 3600
-    cmd = (f"cd /home/user/fc-abr-r14/abr_v2 && nohup setsid python {HERE}/exp_comparator_hardening.py --full --go "
+    cmd = (f"cd abr_v2 && nohup setsid python {HERE}/exp_comparator_hardening.py --full --go "
            f"--workers {a.workers} > {RESULTS}/full.log 2>&1 &")
     if not a.go:
         print(f"\n[full] {n} eval windows (rp9 positions {EVAL_RANGE[0]}..{EVAL_RANGE[1] - 1}) + fit on {FIT_RANGE}; "
               f"estimated {wall:.1f} h wall on {a.workers} workers (resumable: rerun the same command after a kill).")
         print("[full] detached launch command:\n" + cmd)
-        print(f"[full] afterwards: cd /home/user/fc-abr-r14/abr_v2 && python {HERE}/exp_comparator_hardening.py --score full")
+        print(f"[full] afterwards: cd abr_v2 && python {HERE}/exp_comparator_hardening.py --score full")
         return
     RESULTS.mkdir(parents=True, exist_ok=True)
     run("full", a.workers)

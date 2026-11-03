@@ -1,6 +1,9 @@
+import os, pathlib
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = os.environ.get("FCABR_REPO") or str(next(q for q in HERE.parents if (q / "pipeline" / "lock_r13.py").is_file()))
 """RP9 week (2024-07, burned): real vs simulator, per window, r10b and the 6 comparators (rows_look3.jsonl, 3000 windows)."""
 import json, sys, numpy as np
-f='/home/user/fc-abr/pipeline/p9_runs/sealed_rp9/rows_look3.jsonl'
+f=REPO+'/pipeline/p9_runs/sealed_rp9/rows_look3.jsonl'
 rows=[json.loads(l) for l in open(f)]
 print('rows',len(rows))
 ctrls=['ml','ttp_mpc','ttp_mpc6','mpc','robustmpc','bola','pensieve_puffer']

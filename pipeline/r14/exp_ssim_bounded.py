@@ -2,9 +2,9 @@
 """R14 fix candidate: an SSIM term in the planner's objective, bounded so linear QoE stays above TTP-MPC's
 (fix_ssim_bounded.md). Resumable, detached-friendly experiment on development data.
 
-    cd /home/user/fc-abr/abr_v2 && python /home/user/fc-abr-r14/pipeline/r14/exp_ssim_bounded.py --dry
-    python /home/user/fc-abr-r14/pipeline/r14/exp_ssim_bounded.py --full         # prints the runtime + the detached command
-    python /home/user/fc-abr-r14/pipeline/r14/exp_ssim_bounded.py --pilot        # <= 20 hard windows, indicative only
+    cd abr_v2 && python ../pipeline/r14/exp_ssim_bounded.py --dry
+    python ../pipeline/r14/exp_ssim_bounded.py --full         # prints the runtime + the detached command
+    python ../pipeline/r14/exp_ssim_bounded.py --pilot        # <= 20 hard windows, indicative only
 
 Stages (each resumable by (arm, window); rows -> results_ssim_bounded/<split>/<arm>.jsonl):
   baseline  r11c's lead over TTP-MPC and the pool on RP9's week from rows already in the repository (no replay):
@@ -51,7 +51,8 @@ sys.dont_write_bytecode = True
 logging.disable(logging.WARNING)                      # the P.1203 "O21 has no scores" warning is printed per session
 
 HERE = Path(__file__).resolve().parent
-MAIN = Path(os.environ.get("SSIMB_REPO", "/home/user/fc-abr"))        # read-only: code, models, windows, old rows
+MAIN = Path(os.environ.get("SSIMB_REPO") or os.environ.get("FCABR_REPO") or next(
+    (q for q in HERE.parents if (q / "pipeline" / "lock_r13.py").is_file()), HERE.parent.parent))        # read-only: code, models, windows, old rows
 PIPE = MAIN / "pipeline"
 for p in (str(MAIN / "abr_v2" / "src"), str(PIPE), str(HERE)):
     if p in sys.path:
@@ -457,7 +458,7 @@ def estimate(workers: int, out: Path, n_sel: int, n_eval: int) -> tuple[float, f
     n_b = sum(1 for g in GRID if g[3] is not None)
     sel_cpu = n_sel * (len(SEL_SEEDS) * ((1 + len(GRID) - n_b) * t["ml"] + n_b * t["bounded"]) + t["comps"])
     conf_cpu = n_eval * (5 * 2 * t["bounded"] + 5 * t["ml"] + t["comps"])               # ctrl + 2 selected (bounded worst case)
-    cmd = (f"cd /home/user/fc-abr/abr_v2 && nohup setsid python {HERE}/exp_ssim_bounded.py --full --go --workers {workers} "
+    cmd = (f"cd abr_v2 && nohup setsid python {HERE}/exp_ssim_bounded.py --full --go --workers {workers} "
            f"--n-sel {n_sel} --n-eval {n_eval} "
            f"> {RES}/full.log 2>&1 &")
     return sel_cpu / workers / 3600, conf_cpu / workers / 3600, cmd

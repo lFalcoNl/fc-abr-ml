@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """R14 experiment "outage forecast": would a better forecast of link collapses improve r11c?  Development data only.
 
-    cd /home/user/fc-abr/abr_v2 && python3 -I /home/user/fc-abr-r14/pipeline/r14/exp_outage_forecast.py --dry
+    cd abr_v2 && python3 -I ../pipeline/r14/exp_outage_forecast.py --dry
     python3 -I .../exp_outage_forecast.py --full                  # estimated runtime + the exact detached command
     python3 -I .../exp_outage_forecast.py --run info              # E1  trace-level information ceiling (no simulator; ~6 min)
     python3 -I .../exp_outage_forecast.py --run ceiling           # E2  controller-level foresight bounds, 20 windows

@@ -1,7 +1,10 @@
+import os, pathlib
+HERE = pathlib.Path(__file__).resolve().parent
+REPO = os.environ.get("FCABR_REPO") or str(next(q for q in HERE.parents if (q / "pipeline" / "lock_r13.py").is_file()))
 """realplayer11/runs pilots (RP9-week development windows, ML only): real vs sim for the ML; join with RP9 real comparator rows."""
 import json, numpy as np
-R='/home/user/fc-abr/realplayer11/runs/'
-rp9=[json.loads(l) for l in open('/home/user/fc-abr/pipeline/p9_runs/sealed_rp9/rows_look3.jsonl')]
+R=REPO+'/realplayer11/runs/'
+rp9=[json.loads(l) for l in open(REPO+'/pipeline/p9_runs/sealed_rp9/rows_look3.jsonl')]
 byname={r['name']:r for r in rp9}
 byi={r['i']:r for r in rp9}
 mets=['qoe_lin','p1203','rebuffer_s','stall_count','longest_stall_s','stalled','bitrate_mbps','startup_s','abandons','switches']

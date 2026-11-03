@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """R14 audit, task 6: the planner's contribution. Ablation "ML planner + A1" vs "TTP-MPC + ML trigger" vs full ML.
 
-    cd /home/user/fc-abr-r14/abr_v2 && python ../pipeline/r14/planner_ablation.py play  --split rp9 --dry
-    cd /home/user/fc-abr-r14/abr_v2 && python ../pipeline/r14/planner_ablation.py score --split rp9 --dry
+    cd abr_v2 && python ../pipeline/r14/planner_ablation.py play  --split rp9 --dry
+    cd abr_v2 && python ../pipeline/r14/planner_ablation.py score --split rp9 --dry
     nohup python ../pipeline/r14/planner_ablation.py play --split rp9 --arms all --workers 4 > planner_full.log 2>&1 &
 
 Simulator physics v5 (fill 0.5, ``abr.eval.physics5.penalized`` on every fetch rule, A1 included), R13's pool and
@@ -46,7 +46,9 @@ os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
 sys.dont_write_bytecode = True
 
 HERE = Path(__file__).resolve().parent                       # <worktree>/pipeline/r14: rows and scores go here
-MAIN = Path("/home/user/fc-abr")                              # the read-only main checkout (imports and inputs only)
+MAIN = Path(os.environ.get("FCABR_REPO") or next(
+    (q for q in HERE.parents if (q / "pipeline" / "lock_r13.py").is_file()), HERE.parent.parent)).resolve()
+# the repository root (imports and inputs; $FCABR_REPO or the ancestor holding pipeline/lock_r13.py)
 
 
 def repo_default() -> Path:

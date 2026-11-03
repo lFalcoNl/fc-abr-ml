@@ -26,7 +26,7 @@ audit-hook run of the real code path) remains the cross-check; this test is the 
 ``write`` and ``check`` runs.
 
     python import_graph.py GATE [GATE ...] [--repo R] [--locks lock6,lock7,...] [--strict] [--data]
-                           [--strict-dynamic] [--prune IMPORTER::MODULE ...] [--json OUT] [--md OUT]
+                           [--strict-dynamic] [--strict-ambiguous] [--prune IMPORTER::MODULE ...] [--json OUT] [--md OUT]
     python import_graph.py --self-test
 
 GATE is a path (absolute, or relative to the repository root, or a bare name in <repo>/pipeline). Read-only: it
@@ -229,7 +229,8 @@ def walk(entry: Path, repo: Path, cwd: Path | None = None, extra_roots: Iterable
     """Static walk from ``entry`` (a script run as ``python entry`` with ``cwd``; sys.path[0] is its directory).
 
     ``prune`` holds ``"<importer rel path>::<module or script name>"`` entries: that import (or script reference) in
-    that file is declared not executed on the gate's code path and is not followed. Each use is listed in the report.
+    that file is declared not executed on the gate's code path and is not followed. ``"<file>::syspath:<text>"``
+    declares a ``sys.path`` edit whose argument contains ``<text>`` as not executed (no search root is added). Each use is listed in the report.
     """
     entry, repo = entry.resolve(), repo.resolve()
     cwd = (cwd or repo / "abr_v2").resolve()
@@ -283,6 +284,11 @@ def walk(entry: Path, repo: Path, cwd: Path | None = None, extra_roots: Iterable
                 if arg is None:
                     continue
                 where = f"{g.rel(f)}:{n.lineno}"
+                skip = [k for k in pruned if k.startswith(f"{g.rel(f)}::syspath:") and
+                        k.split("::syspath:", 1)[1] in ast.unparse(arg)]
+                if skip:                                   # declared: this sys.path edit is in a function the gate never calls
+                    g.pruned.append(f"{where}: sys.path {ast.unparse(arg)}")
+                    continue
                 try:
                     g.roots.setdefault(pe.path(arg), f"sys.path at {where}")
                 except Unresolved as e:
@@ -344,6 +350,7 @@ def walk(entry: Path, repo: Path, cwd: Path | None = None, extra_roots: Iterable
                             p = (b / tok).resolve()
                             if isfile(p) and _under(repo, p):
                                 add(p, f"{rel}:{c.lineno}", "script-ref")
+                                break                      # a relative script name resolves against the first base only
                 for tok in DATA_REF.findall(c.value):
                     for b in bases:
                         p = (b / tok).resolve()
@@ -398,7 +405,7 @@ def load_lock_files(repo: Path, names: Iterable[str]) -> dict[str, set[str]]:
             if not (repo / "pipeline" / f"{name}.py").is_file():
                 out[name] = set()
                 continue
-            mod = importlib.import_module(name)
+            mod = importlib.import_module(name)         # the walker's own dynamic import (declared in lock_r14.DYNAMIC_OK)
             if Path(mod.__file__).resolve().parent != repo / "pipeline":
                 raise SystemExit(f"{name} was imported from {mod.__file__}, not from {repo}/pipeline: refusing")
             if hasattr(mod, "files"):
@@ -432,21 +439,44 @@ class Report:
     unchecked_only: list[str]
     data_unlocked: list[str]
     lines: list[str]
+    dynamic_open: list[str] = field(default_factory=list)      # unresolved dynamic imports not declared in dynamic_ok
+    dynamic_exempt: list[str] = field(default_factory=list)    # ... declared in dynamic_ok (file, line, reason)
+    data_exempt: list[str] = field(default_factory=list)       # unlocked data refs declared in data_ok
+
+
+def _is_covered(path: str, covered: set[str]) -> bool:
+    """Covered by name, or under a wildcard entry such as ``realplayer/media/*`` (a digest of a whole directory)."""
+    return path in covered or any(c.endswith("/*") and path.startswith(c[:-1]) for c in covered)
 
 
 def check_graph(gate: Path, repo: Path, covered_by: dict[str, set[str]], *, strict: bool = False, data: bool = False,
                 strict_dynamic: bool = False, prune: Iterable[str] = (), extra_roots: Iterable[Path] = (),
-                cwd: Path | None = None) -> tuple[int, Report]:
-    """Walk ``gate``; return (exit status, report). ``covered_by`` maps a lock name to the files it covers."""
+                cwd: Path | None = None, dynamic_ok: Iterable[tuple[str, int, str]] = (),
+                data_ok: dict[str, str] | None = None, strict_ambiguous: bool = False) -> tuple[int, Report]:
+    """Walk ``gate``; return (exit status, report). ``covered_by`` maps a lock name to the files it covers.
+
+    ``dynamic_ok`` holds declared, justified exemptions ``(repo-relative file, line, reason)`` for an unresolved dynamic
+    import (an exemption that matches nothing is itself reported, so a stale list cannot hide a new site);
+    ``data_ok`` maps an unlocked data file to the reason it is not read on the gate's path;
+    ``strict_ambiguous`` makes a module name found under two search roots fatal.
+    """
     g = walk(gate, repo, cwd=cwd, extra_roots=extra_roots, prune=prune)
     covered = set().union(*covered_by.values()) if covered_by else set()
+    ok_sites = {f"{f}:{ln}": why for f, ln, why in dynamic_ok}
+    dyn_open = [d for d in g.dynamic if d.rsplit(": ", 1)[0] not in ok_sites and
+                not any(d.startswith(k + ":") for k in ok_sites)]
+    dyn_exempt = [f"{d}   [declared: {ok_sites[k]}]" for d in g.dynamic for k in ok_sites if d.startswith(k + ":")]
+    dyn_stale = [k for k in ok_sites if not any(d.startswith(k + ":") for d in g.dynamic)]
     files = g.files()
-    uncovered = [f for f in files if f not in covered]
+    uncovered = [f for f in files if not _is_covered(f, covered)]
     checked = [x for x in gate_locks(gate) if x in covered_by]
     own = set().union(*(covered_by[x] for x in checked)) if checked else covered
     unchecked_only = [f for f in files if f in covered and f not in own]
     data_rel = {g.rel(p): w for p, w in g.data_refs.items()}
-    data_unlocked = [d for d in sorted(data_rel) if d not in covered and not MUTABLE.search(d)]
+    data_ok = data_ok or {}
+    data_all = [d for d in sorted(data_rel) if not _is_covered(d, covered) and not MUTABLE.search(d)]
+    data_unlocked = [d for d in data_all if d not in data_ok]
+    data_exempt = [f"{d}   [declared: {data_ok[d]}]" for d in data_all if d in data_ok]
     L: list[str] = []
     L.append(f"== {g.rel(gate.resolve()) if _under(g.repo, gate.resolve()) else gate}: {len(files)} repository .py "
              f"files reachable (import / sys.path / script reference) ==")
@@ -461,7 +491,9 @@ def check_graph(gate: Path, repo: Path, covered_by: dict[str, set[str]], *, stri
         L.append(f"\n== ambiguous module names (same dotted name under several roots; all candidates followed) ==")
         L += [f"  {w}: {m} -> {', '.join(c)}" for w, m, c in g.ambiguous]
     for title, items in (("sys.path expressions that could not be evaluated", g.bad_syspath),
-                         ("unresolved dynamic imports (non-constant argument)", g.dynamic),
+                         ("unresolved dynamic imports (non-constant argument), NOT declared", dyn_open),
+                         ("unresolved dynamic imports declared in DYNAMIC_OK (justified exemptions)", dyn_exempt),
+                         ("DYNAMIC_OK entries that match no dynamic import (stale; counted)", dyn_stale),
                          ("files that did not parse", g.parse_fail),
                          ("pruned imports (declared not executed; justify each in the lock)", g.pruned)):
         if items:
@@ -470,6 +502,9 @@ def check_graph(gate: Path, repo: Path, covered_by: dict[str, set[str]], *, stri
     L.append(f"\n== data files referenced by string constant, immutable, covered by no lock "
              f"({'COUNTED' if data else 'information only'}): {len(data_unlocked)} ==")
     L += [f"  {d}   <- {data_rel[d]}" for d in data_unlocked]
+    if data_exempt:
+        L.append(f"  declared not read on the gate's path (data_ok): {len(data_exempt)}")
+        L += [f"    {d}" for d in data_exempt]
     if gate_locks(gate):
         L.append(f"\n== covered only by locks the gate does not run (LOCKS = {gate_locks(gate)}): "
                  f"{len(unchecked_only)} {'(COUNTED, --strict)' if strict else '(information)'} ==")
@@ -480,13 +515,16 @@ def check_graph(gate: Path, repo: Path, covered_by: dict[str, set[str]], *, stri
     if data:
         bad += data_unlocked
     if strict_dynamic:
-        bad += g.dynamic
+        bad += dyn_open + dyn_stale
+    if strict_ambiguous:
+        bad += [f"ambiguous {m}" for _, m, _ in g.ambiguous]
     L.append(f"\n== UNCOVERED modules (in the gate's import graph, in no lock): {len(uncovered)} ==")
     L += [f"  {f}   <- {g.reached[g.repo / f][0]}" for f in uncovered]
     L.append("RESULT: " + ("FAIL - the lock does not cover the gate's import graph" if bad else "OK - every reachable "
                                                                                             "module is covered"))
     return (1 if bad else 0), Report(g.rel(gate.resolve()) if _under(g.repo, gate.resolve()) else str(gate), g,
-                                     covered, uncovered, unchecked_only, data_unlocked, L)
+                                     covered, uncovered, unchecked_only, data_unlocked, L, dyn_open + dyn_stale,
+                                     dyn_exempt, data_exempt)
 
 
 # --------------------------------------------------------------------------------------------------------- CLI
@@ -563,6 +601,22 @@ def late():
         # prune: declare the (never executed) tail import
         g2 = walk(repo / "pipeline" / "gate.py", repo, prune=["pipeline/mod_c.py::tail_mod"])
         assert "pipeline/tail_mod.py" not in g2.files() and g2.pruned, (g2.files(), g2.pruned)
+        # declared dynamic-import exemption (file, line, reason) and a stale one; data_ok; wildcard coverage
+        ln = next(i for i, t in enumerate((repo / "pipeline/gate.py").read_text().splitlines(), 1) if "import_module(name)" in t)
+        full = {"lockA": want | {"data/*"}}
+        rc, rep_ = check_graph(repo / "pipeline" / "gate.py", repo, full, strict_dynamic=True,
+                               dynamic_ok=[("pipeline/gate.py", ln, "test")])
+        assert rc == 0 and not rep_.dynamic_open and len(rep_.dynamic_exempt) == 1, rep_.dynamic_open
+        rc, rep_ = check_graph(repo / "pipeline" / "gate.py", repo, full, strict_dynamic=True,
+                               dynamic_ok=[("pipeline/gate.py", ln + 1, "test")])
+        assert rc == 1 and len(rep_.dynamic_open) == 2, rep_.dynamic_open                # wrong line: still open + stale
+        rc, rep_ = check_graph(repo / "pipeline" / "gate.py", repo, {"lockA": want}, data=True,
+                               dynamic_ok=[("pipeline/gate.py", ln, "t")], data_ok={"data/table.json": "not read"})
+        assert rc == 0 and rep_.data_exempt, rep_.data_unlocked
+        w("harness2/tool.py", "")
+        rc, rep_ = check_graph(repo / "pipeline" / "gate.py", repo, {"lockA": want}, extra_roots=[repo / "harness2"],
+                               strict_ambiguous=True)
+        assert rc == 1 and rep_.graph.ambiguous, "two tool.py candidates must fail with strict_ambiguous"
         # the evaluator
         t = ast.parse("A = Path(__file__).resolve().parent.parent\nB = str(A / 'x' / 'y')\nC = f'{A}/z'\n"
                       "D = os.path.join(os.path.dirname(__file__), '..', 'q')\n")
@@ -578,7 +632,8 @@ def main(argv: list[str]) -> int:
         self_test()
         return 0
     opts: dict[str, Any] = {"repo": None, "locks": None, "json": None, "md": None, "prune": [], "root": []}
-    flags = {"--strict": False, "--data": False, "--strict-dynamic": False, "--quiet": False}
+    flags = {"--strict": False, "--data": False, "--strict-dynamic": False, "--quiet": False,
+             "--strict-ambiguous": False}
     gates: list[str] = []
     i = 0
     while i < len(argv):
@@ -609,6 +664,7 @@ def main(argv: list[str]) -> int:
         gate = _resolve_gate(gname, repo)
         rc, rep = check_graph(gate, repo, covered_by, strict=flags["--strict"], data=flags["--data"],
                               strict_dynamic=flags["--strict-dynamic"], prune=opts["prune"],
+                              strict_ambiguous=flags["--strict-ambiguous"],
                               extra_roots=[Path(r) for r in opts["root"]])
         status |= rc
         if not flags["--quiet"]:

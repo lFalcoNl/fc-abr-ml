@@ -32,7 +32,18 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-MAIN = Path("/home/user/fc-abr")
+def _find_repo() -> Path:
+    import os
+    env = os.environ.get("FCABR_REPO")
+    if env:
+        return Path(env).resolve()
+    for q in Path(__file__).resolve().parents:
+        if (q / "pipeline" / "lock_r13.py").is_file():
+            return q
+    raise SystemExit("cannot find the repository root (no ancestor holds pipeline/lock_r13.py; set FCABR_REPO)")
+
+
+MAIN = _find_repo()
 for _p in (str(MAIN / "abr_v2" / "src"), str(MAIN / "pipeline")):
     if _p not in sys.path:
         sys.path.insert(0, _p)

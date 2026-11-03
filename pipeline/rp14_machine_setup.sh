@@ -31,7 +31,7 @@ exclude_lines() {
     'pipeline/p14_runs/rp14_ops/m*/keeper.out' \
     'pipeline/p14_runs/rp14_ops/m*/cleanup.log' \
     'pipeline/p14_runs/rp14_ops/m*/dry.log' \
-    'pipeline/p14_runs/rp14_ops/final_poller.log'
+    'pipeline/p14_runs/rp14_ops/m*/lane_failures.log'
 }
 
 # add_excludes FILE : append every line of exclude_lines that FILE does not have yet (idempotent, line by line);
@@ -41,25 +41,26 @@ add_excludes() {
   mkdir -p "$(dirname "$ae_file")"
   touch "$ae_file"
   ae_added=0
-  for ae_i in 1 2 3 4 5 6 7 8; do
-    ae_line=$(exclude_lines | sed -n "${ae_i}p")
+  ae_all=$(exclude_lines)
+  while IFS= read -r ae_line; do
+    [ -n "$ae_line" ] || continue
     if ! grep -q -x -F -e "$ae_line" "$ae_file"; then
       printf '%s\n' "$ae_line" >> "$ae_file"
       ae_added=$((ae_added + 1))
     fi
-  done
+  done << EOF
+$ae_all
+EOF
   echo "$ae_added"
 }
 
 setup() {
   set -e
   R=$(cd "$(dirname "$0")/.." && pwd)
-  [ -f "$R/pipeline/lock_r13.py" ] || R=$(cd "$(dirname "$0")/../.." && pwd)        # run from pipeline/r14/ before the move
   cd "$R"
   sh pipeline/rp9_machine_setup.sh
   for l in $LOCKS; do
-    lp=pipeline/$l.py; [ -f "$lp" ] || lp=pipeline/r14/$l.py
-    python3 "$lp" check
+    python3 "pipeline/$l.py" check
   done
   add_excludes "$(git rev-parse --git-path info/exclude)" > /dev/null
   git config user.name > /dev/null 2>&1 || git config user.name "Claude"
@@ -80,14 +81,14 @@ plan() {
 }
 
 self_test() {
-  fake=${SETUP_SELFTEST_DIR:-/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill/setup_selftest}
-  case $fake in /tmp/claude-0/*/scratchpad/r14/*) ;; *) echo "self-test directory must be under the scratch directory"; return 1 ;; esac
-  rm -rf "$fake"; mkdir -p "$fake"
+  fake=${SETUP_SELFTEST_DIR:-$(mktemp -d)}
+  mkdir -p "$fake"
   git -C "$fake" init -q 2> /dev/null
   t_fail=0
   check() { if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: got '$2' expected '$3'"; t_fail=$((t_fail + 1)); fi; }
   n=$(exclude_lines | wc -l | tr -d ' ')
-  check "exclude_lines has the 8 lines add_excludes loops over" "$n" 8
+  check "exclude_lines has 8 lines" "$n" 8
+  check "final_poller.log is not excluded (the coordinator's files are committed by the poller)" "$(exclude_lines | grep -c 'final_poller.log\|coordinator.log')" 0
   ex=$(git -C "$fake" rev-parse --git-path info/exclude)
   case $ex in /*) ;; *) ex=$fake/$ex ;; esac
   check "first add_excludes adds every line" "$(add_excludes "$ex")" "$n"
@@ -101,7 +102,8 @@ self_test() {
   : > "$fake/pipeline/p14_runs/rp14_ops/m3/gate_run.log"
   : > "$fake/pipeline/p14_runs/rp14_ops/m3/interruptions.log"
   : > "$fake/pipeline/p14_runs/rp14_ops/m3/heartbeat"
-  check "rows.jsonl and gate_run.log are ignored (2)" "$(git -C "$fake" status --short --ignored -uall | grep -c '^!!' | tr -d ' ')" 2
+  : > "$fake/pipeline/p14_runs/rp14_ops/m3/lane_failures.log"
+  check "rows.jsonl, gate_run.log and lane_failures.log are ignored (3)" "$(git -C "$fake" status --short --ignored -uall | grep -c '^!!' | tr -d ' ')" 3
   check "the shard, interruptions.log and heartbeat stay visible to git" "$(git -C "$fake" status --short -uall | grep -c 'm3')" 3
   # the plan lists every lock script, with R14.lock after R13.lock, and the Chromium check
   p=$(plan)
