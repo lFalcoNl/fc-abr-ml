@@ -1,0 +1,21 @@
+{
+  "updated_utc": "2026-11-03T00:55Z",
+  "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
+  "goal": "pipeline/CONTROLLER_PROMPT.md, 'Filled goal for FC-ABR': finish the R14 audit (AUDIT_R14.md, PIPELINE_R14.md), apply fixes accepted on development data, then complete RP13 (6000 windows, Amendment RP13-1, single final analysis) and report it in FINAL_REPORT_2026.md",
+  "phase": "1-audit",
+  "current_milestone": "M1: R14 audit workflow wf_c1531b42-027 (resumed 00:47Z after an interrupt; task wym6fx2bp); ETA 05:30-06:00Z",
+  "completed": [
+    "Amendment RP13-1 registered before any window (691ca83)",
+    "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
+    "audit sections 1-7 drafted (worktree /home/user/fc-abr-r14, branch claude/r14-audit, pipeline/r14/audit_*.md)",
+    "publication partials in the worktree: ARTIFACT.md, zenodo.json, OSF_REGISTRATION_R14.md, REGISTERED_TESTS.md, figs/flow_*.svg, paper_uk/VENUES.md (not yet committed)"
+  ],
+  "open_failures": [
+    "RP13: 0/6000 windows on main; 49 worker sessions (K=0..48) stopped by the account 5-hour limit ~20:20Z Nov 2; keeper state on their containers unknown; K=49..59 sessions never started (archived), reassigned as second keepers to K=0..10 (LEDGER R13-ops-1); RP13 paused by the owner until the audit finishes",
+    "publication workflow wf_8d41e1e2-890: related-work verification, paper sections and critic failed on the usage limit; to rerun after the audit"
+  ],
+  "live_sessions": {"rp13_workers": "K=0..48 session ids in LEDGER/coordinator notes; all idle/failed on the limit; not to be woken until the audit is done"},
+  "detached_jobs": ["rp13_final_poller.sh on the coordinator (20-min cycle)"],
+  "scheduled": ["status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25", "self check-in send_later ~60 min ahead (re-armed at every wake)"],
+  "next_action": "on audit completion: review AUDIT_R14.md/PIPELINE_R14.md, commit on claude/r14-audit + push, write PLAN.md from it (milestones: accepted fixes on dev data -> RP13 relaunch on Haiku runners -> final report -> publication package), then execute"
+}
