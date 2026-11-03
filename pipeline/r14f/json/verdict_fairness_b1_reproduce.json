@@ -1,0 +1,12 @@
+{
+ "verdicts": [
+  {
+   "id": "brief_missing",
+   "holds": false,
+   "status_ok": false,
+   "severity": "low",
+   "reason": "No verification was done. The brief /home/user/fc-abr-ml/pipeline/r14f/briefs/verify/verify_fairness_b1_reproduce.md does not exist, so there is no list of findings to verify. The fairness finder's JSON (pipeline/r14f/json/find_fairness.json) also does not exist, so the batch-1 finding list cannot be rebuilt without guessing. The finder's prose note pipeline/r14f/reaudit_fairness.md has findings fairness-1 onward, but the way they are split into batches is unknown, so I did not pick any of them myself. To fix: commit find_fairness.json and the fairness verifier briefs (b0, b1, ...), the same way the other areas were done, then re-run this verifier.",
+   "evidence": "cat pipeline/r14f/briefs/verify/verify_fairness_b1_reproduce.md -> 'No such file or directory'. ls pipeline/r14f/briefs/verify -> verify briefs exist only for leakage, metrics, operations, planner, rp13risk and statistics (none for fairness). ls pipeline/r14f/json -> find_{leakage,metrics,operations,planner,rp13risk,statistics}.json, no find_fairness.json. git log --all -- 'pipeline/r14f/briefs/verify/verify_fairness*' -> empty (never committed, never deleted). git fetch origin; git ls-tree -r origin/claude/r14-fable and origin/main | grep fairness -> only pipeline/r14f/briefs/finder_fairness.md and pipeline/r14f/reaudit_fairness.md under r14f. find / -name 'verify_fairness*' -> only pipeline/r14/verify_fairness_{reproduce,refute}.md (older R14 Opus-audit notes, not this brief). No sealed or registered rows were opened and nothing was written."
+  }
+ ]
+}
