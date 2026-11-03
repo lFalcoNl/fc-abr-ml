@@ -30,3 +30,6 @@
 
 ## 2026-11-03 14:05Z: R14 browser layout (owner)
 - The owner set the next browser run to 50 sessions at most: the coordinator plays one machine itself and 49 worker sessions play the rest, so nothing waits in the platform's 50-session queue. Added to `FABLE_R14_AUDIT_FIX_PROMPT.md` with these details: M=50, 120 windows per machine in 2 segments of 60 (`PUSH_EVERY` 3000), owner rule `(i//5)%50`, and no CPU-heavy coordinator jobs while it plays. All other sessions are archived before launch, and pending or blocked workers are recreated within 15 minutes. It becomes part of PREREG_R14 before the draw. RP13 is unchanged.
+
+## 2026-11-03 14:20Z: Fable re-audit session started (owner)
+- The owner switched this session to Fable and asked to start the Fable audit now (before the RP13 result lands; the RP13 workers are already archived under RP13-2, so the usage-limit risk to them is gone). Created session_01DiwyE24NoSTbHSzsEbVvJB on claude-fable-5-1 with pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md (715ab16: RP13-2 status added, M=50 in the protocol line). A stray empty session created by a Haiku helper was archived at once. This coordinator session keeps RP13's final analysis, the D3/D4 dev queue and the check-ins.
