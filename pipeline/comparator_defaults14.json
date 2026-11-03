@@ -1,0 +1,1212 @@
+{
+ "status": "COMMITTED DEFAULTS TABLE (built by T2 implementer 2026-11-03 from the draft with the owner's default answers); becomes binding at the R14 freeze",
+ "rule": "FABLE_R14_AUDIT_FIX_PROMPT.md section 7; DECISIONS 16:35Z/16:40Z; owner addenda 20:15Z (vendored upstream, manifest, hash test) and 20:34Z (simulator-only margins, freeze 2026-11-04 08:00Z)",
+ "classes": {
+  "published_default": "the upstream code's own default at the pinned commit",
+  "no_published_default_fixed_before_draw": "no published default; fixed before the draw and disclosed",
+  "harness_level": "harness-level; identical for every arm including the ML"
+ },
+ "owner_answers": {
+  "Q1": "Puffer linear_bba is BBA (default answer)",
+  "Q2": "Puffer mpc / robust_mpc count as released (default answer)",
+  "Q3": "Fugu TTP = bbr-20220115-1 (default answer)",
+  "Q9": "Puffer arms never abandon (default answer)",
+  "Q11": "chunk 0 at rung 0 for every arm, no StartupLowest (default answer)",
+  "Q12": "I/O-only stand-in headers accepted (default answer)",
+  "source": "coordinator brief 2026-11-03 (design_default_pool.md 7.3 step 0 defaults)"
+ },
+ "pins": {
+  "dash.js": "v5.2.1 a9a8542cd7e6257116be4046ebf16ac49e1cec91 (npm dashjs@5.2.1, 2026-08-17)",
+  "puffer": "7694567162669c9067123bcf09c7f1a712f42e7e",
+  "fugu_ttp_model": "bbr-20220115-1",
+  "pensieve": "1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c (reference only)"
+ },
+ "manifest": "third_party/manifest14.json",
+ "adapter": "third_party/puffer_shim",
+ "harness": {
+  "ladder_kbps": {
+   "value": [
+    200,
+    400,
+    800,
+    1500,
+    3000,
+    6000,
+    10000,
+    16000
+   ],
+   "source": "abr_v2/src/abr/config.py:18",
+   "class": "harness_level"
+  },
+  "segment_duration_s": {
+   "value": 4.004,
+   "source": "abr_v2/src/abr/config.py:52",
+   "class": "harness_level"
+  },
+  "buffer_cap_s": {
+   "value": 15.0,
+   "source": "abr_v2/src/abr/config.py:53; equals Puffer WebSocketClient::MAX_BUFFER_S StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/media-server/ws_client.hh:129",
+   "class": "harness_level"
+  },
+  "startup_buffer_s": {
+   "value": 6.0,
+   "source": "abr_v2/src/abr/config.py:54",
+   "class": "harness_level",
+   "note": "dash.js whole player has its own startup (owner Q6)"
+  },
+  "chunk0_rung": {
+   "value": 0,
+   "source": "abr_v2/src/abr/eval/simulator.py:309-310",
+   "class": "harness_level",
+   "note": "owner Q11 default (brief 2026-11-03): chunk 0 at rung 0 for every arm incl. the ML; no StartupLowest on any registered arm"
+  },
+  "real_time_full_buffer_wait": {
+   "value": true,
+   "source": "abr_v2/src/abr/eval/simulator.py:154-160; config.py:333",
+   "class": "harness_level"
+  },
+  "segment_sizes": {
+   "value": "encode manifest (real sizes)",
+   "source": "abr_v2/src/abr/config.py:55-65; realplayer/media/manifest.json",
+   "class": "harness_level"
+  },
+  "segment_ssim": {
+   "value": "pipeline/p13/ssim_ladder.json",
+   "source": "pipeline/ssim13.py",
+   "class": "harness_level",
+   "note": "the Puffer algorithms are handed the SSIM INDEX (ssim_ladder.json 'ssim') and convert it with their own ssim_db (abr_algo.cc:6-13)"
+  },
+  "tcp_info_simulator": {
+   "value": {
+    "source": "SimTCP",
+    "cwnd_over_bdp": 4.501237100495903,
+    "inflight_over_cwnd": 0.0
+   },
+   "source": "abr_v2/src/abr/policy/fugu13.py:95-139; pipeline/p13/tcp_stats.json",
+   "class": "harness_level",
+   "note": "owner Q4 default: SimTCP estimate in the simulator, bound per session as fugu13 does (from_findings14.py:808-810)"
+  },
+  "tcp_info_browser": {
+   "value": "segment server socket TCP_INFO",
+   "source": "realplayer14/server.py /tcpinfo; realplayer14/control.py:221-244",
+   "class": "harness_level"
+  },
+  "server_congestion_control": {
+   "value": "bbr",
+   "source": "sysctl net.ipv4.tcp_congestion_control on the host",
+   "class": "harness_level"
+  },
+  "abandonment_physics_v5_fill": {
+   "value": 0.5,
+   "source": "abr_v2/src/abr/eval/physics5.py:28",
+   "class": "harness_level",
+   "note": "cost of an abandonment; applies only to arms whose own code abandons (dash.js, ML)"
+  },
+  "abandonment_registered_comparators": {
+   "value": "none",
+   "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/abr_algo.hh:15-46 (no abort in the interface)",
+   "class": "harness_level",
+   "note": "owner Q9 default; simulator fetch rule released14.fetch_none (the no-abandon branch of abandon.fetch_a1, abandon.py:84-85)"
+  },
+  "media_timescale": {
+   "value": {
+    "timescale": 90000,
+    "vduration": 360360
+   },
+   "source": "4.004 s = 360360 / 90000 (Puffer's own timescale 90000, vduration 180180 for its 2.002 s chunks)",
+   "class": "harness_level"
+  },
+  "video_formats": {
+   "value": "'<width>x<height>-<rung>' per rung (media_formats.cc:10-25 format string); crf field carries the rung index so the three 1920x1080 rungs are distinct formats",
+   "source": "pipeline/p13/ssim_ladder.json 'res'",
+   "class": "harness_level"
+  }
+ },
+ "comparators": {
+  "bba": {
+   "registered": true,
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "LinearBBA, abr_name 'linear_bba' (ws_client.cc:206-207)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/linear_bba.hh",
+    "src/abr/linear_bba.cc"
+   ],
+   "adapter": "third_party/puffer_shim (puffer_adapter)",
+   "startup_wrapper": null,
+   "fetch_rule": "none (no abandonment)",
+   "abr_config": {},
+   "abr_name": "linear_bba",
+   "params": {
+    "lower_reservoir": {
+     "value": 0.2,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/linear_bba.hh:15",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/linear_bba.hh",
+      "lines": [
+       15,
+       15
+      ],
+      "tokens": [
+       "LOWER_RESERVOIR = 0.2"
+      ]
+     },
+     "class": "published_default"
+    },
+    "upper_reservoir": {
+     "value": 0.8,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/linear_bba.hh:16",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/linear_bba.hh",
+      "lines": [
+       16,
+       16
+      ],
+      "tokens": [
+       "UPPER_RESERVOIR = 0.8"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_buffer_s": {
+     "value": 15.0,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/media-server/ws_client.hh:129",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/media-server/ws_client.hh",
+      "lines": [
+       129,
+       129
+      ],
+      "tokens": [
+       "MAX_BUFFER_S = 15.0"
+      ]
+     },
+     "class": "published_default",
+     "note": "read by linear_bba.cc:21; the stand-in ws_client.hh keeps this value"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/abr_algo.hh:15-46",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/abr_algo.hh",
+      "lines": [
+       15,
+       46
+      ],
+      "tokens": [
+       "virtual void video_chunk_acked(Chunk &&) {}",
+       "virtual VideoFormat select_video_format() = 0;"
+      ],
+      "absent_tokens": [
+       "abort",
+       "abandon",
+       "cancel"
+      ]
+     },
+     "class": "published_default",
+     "note": "Puffer's ABR interface (ABRAlgo) has a chunk-acked callback and a format choice only: no way to abort a chunk in flight; owner Q9 default: no abandonment for every Puffer arm"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28; mpc.cc:10-27; linear_bba.cc:10-16; puffer_ttp.cc:11-66",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML key is given (except model_dir for puffer_ttp), so every header default applies; Puffer's deployed YAML is not in the repository"
+    }
+   },
+   "owner_question": "Q1 (Puffer linear BBA vs BBA-0 paper vs Pensieve bb.py)"
+  },
+  "robustmpc": {
+   "registered": true,
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "MPC, abr_name 'robust_mpc' (ws_client.cc:210-211; mpc.cc:29-31)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/mpc.hh",
+    "src/abr/mpc.cc"
+   ],
+   "adapter": "third_party/puffer_shim (puffer_adapter)",
+   "startup_wrapper": null,
+   "fetch_rule": "none (no abandonment)",
+   "abr_config": {},
+   "abr_name": "robust_mpc",
+   "params": {
+    "rebuffer_length_coeff": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:21",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       21,
+       21
+      ],
+      "tokens": [
+       "REBUFFER_LENGTH_COEFF = 20"
+      ]
+     },
+     "class": "published_default"
+    },
+    "ssim_diff_coeff": {
+     "value": 1,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:22",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       22,
+       22
+      ],
+      "tokens": [
+       "SSIM_DIFF_COEFF = 1"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_lookahead_horizon": {
+     "value": 10,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:19",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       19,
+       19
+      ],
+      "tokens": [
+       "MAX_LOOKAHEAD_HORIZON = 10"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_num_past_chunks": {
+     "value": 5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:18",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       18,
+       18
+      ],
+      "tokens": [
+       "MAX_NUM_PAST_CHUNKS = 5"
+      ]
+     },
+     "class": "published_default"
+    },
+    "dis_buf_length": {
+     "value": 100,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:20",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       20,
+       20
+      ],
+      "tokens": [
+       "MAX_DIS_BUF_LENGTH = 100"
+      ]
+     },
+     "class": "published_default"
+    },
+    "high_sending_time": {
+     "value": 10000,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:24",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       24,
+       24
+      ],
+      "tokens": [
+       "HIGH_SENDING_TIME = 10000"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_buffer_s": {
+     "value": 15.0,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/media-server/ws_client.hh:129",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/media-server/ws_client.hh",
+      "lines": [
+       129,
+       129
+      ],
+      "tokens": [
+       "MAX_BUFFER_S = 15.0"
+      ]
+     },
+     "class": "published_default",
+     "note": "read by mpc.cc:33 (unit_buf_length_ = MAX_BUFFER_S / dis_buf_length_)"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/abr_algo.hh:15-46",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/abr_algo.hh",
+      "lines": [
+       15,
+       46
+      ],
+      "tokens": [
+       "virtual void video_chunk_acked(Chunk &&) {}",
+       "virtual VideoFormat select_video_format() = 0;"
+      ],
+      "absent_tokens": [
+       "abort",
+       "abandon",
+       "cancel"
+      ]
+     },
+     "class": "published_default",
+     "note": "Puffer's ABR interface (ABRAlgo) has a chunk-acked callback and a format choice only: no way to abort a chunk in flight; owner Q9 default: no abandonment for every Puffer arm"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28; mpc.cc:10-27; linear_bba.cc:10-16; puffer_ttp.cc:11-66",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML key is given (except model_dir for puffer_ttp), so every header default applies; Puffer's deployed YAML is not in the repository"
+    },
+    "vready_frontier": {
+     "value": "last segment of the session (VOD: all segments ready)",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:62-68; mpc.cc:74-80",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "live-TV concept; with VOD it sets the lookahead to min(horizon, remaining segments)"
+    },
+    "robust": {
+     "value": true,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.cc:29-31",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.cc",
+      "lines": [
+       29,
+       31
+      ],
+      "tokens": [
+       "abr_name_ == \"robust_mpc\"",
+       "is_robust_ = true;"
+      ]
+     },
+     "class": "published_default",
+     "derived": "abr_name 'robust_mpc' sets is_robust_"
+    }
+   },
+   "owner_question": "Q2 (Puffer's implementation, SSIM objective; Yin et al. released no code found; Pensieve-repo MPC not runnable on our media)"
+  },
+  "mpc": {
+   "registered": true,
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "MPC, abr_name 'mpc' (ws_client.cc:208-209)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/mpc.hh",
+    "src/abr/mpc.cc"
+   ],
+   "adapter": "third_party/puffer_shim (puffer_adapter)",
+   "startup_wrapper": null,
+   "fetch_rule": "none (no abandonment)",
+   "abr_config": {},
+   "abr_name": "mpc",
+   "params": {
+    "rebuffer_length_coeff": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:21",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       21,
+       21
+      ],
+      "tokens": [
+       "REBUFFER_LENGTH_COEFF = 20"
+      ]
+     },
+     "class": "published_default"
+    },
+    "ssim_diff_coeff": {
+     "value": 1,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:22",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       22,
+       22
+      ],
+      "tokens": [
+       "SSIM_DIFF_COEFF = 1"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_lookahead_horizon": {
+     "value": 10,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:19",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       19,
+       19
+      ],
+      "tokens": [
+       "MAX_LOOKAHEAD_HORIZON = 10"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_num_past_chunks": {
+     "value": 5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:18",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       18,
+       18
+      ],
+      "tokens": [
+       "MAX_NUM_PAST_CHUNKS = 5"
+      ]
+     },
+     "class": "published_default"
+    },
+    "dis_buf_length": {
+     "value": 100,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:20",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       20,
+       20
+      ],
+      "tokens": [
+       "MAX_DIS_BUF_LENGTH = 100"
+      ]
+     },
+     "class": "published_default"
+    },
+    "high_sending_time": {
+     "value": 10000,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:24",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       24,
+       24
+      ],
+      "tokens": [
+       "HIGH_SENDING_TIME = 10000"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_buffer_s": {
+     "value": 15.0,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/media-server/ws_client.hh:129",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/media-server/ws_client.hh",
+      "lines": [
+       129,
+       129
+      ],
+      "tokens": [
+       "MAX_BUFFER_S = 15.0"
+      ]
+     },
+     "class": "published_default",
+     "note": "read by mpc.cc:33 (unit_buf_length_ = MAX_BUFFER_S / dis_buf_length_)"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/abr_algo.hh:15-46",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/abr_algo.hh",
+      "lines": [
+       15,
+       46
+      ],
+      "tokens": [
+       "virtual void video_chunk_acked(Chunk &&) {}",
+       "virtual VideoFormat select_video_format() = 0;"
+      ],
+      "absent_tokens": [
+       "abort",
+       "abandon",
+       "cancel"
+      ]
+     },
+     "class": "published_default",
+     "note": "Puffer's ABR interface (ABRAlgo) has a chunk-acked callback and a format choice only: no way to abort a chunk in flight; owner Q9 default: no abandonment for every Puffer arm"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28; mpc.cc:10-27; linear_bba.cc:10-16; puffer_ttp.cc:11-66",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML key is given (except model_dir for puffer_ttp), so every header default applies; Puffer's deployed YAML is not in the repository"
+    },
+    "vready_frontier": {
+     "value": "last segment of the session (VOD: all segments ready)",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:62-68; mpc.cc:74-80",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "live-TV concept; with VOD it sets the lookahead to min(horizon, remaining segments)"
+    },
+    "robust": {
+     "value": false,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/mpc.hh:47",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/mpc.hh",
+      "lines": [
+       47,
+       47
+      ],
+      "tokens": [
+       "bool is_robust_ {false};"
+      ]
+     },
+     "class": "published_default"
+    }
+   },
+   "owner_question": "Q2"
+  },
+  "fugu": {
+   "registered": true,
+   "upstream": "https://github.com/StanfordSNR/puffer",
+   "commit": "7694567162669c9067123bcf09c7f1a712f42e7e",
+   "entry": "PufferTTP, abr_name 'puffer_ttp' (src/media-server/ws_client.cc:218-219)",
+   "files": [
+    "src/abr/abr_algo.hh",
+    "src/abr/abr_algo.cc",
+    "src/abr/puffer.hh",
+    "src/abr/puffer.cc",
+    "src/abr/puffer_ttp.hh",
+    "src/abr/puffer_ttp.cc"
+   ],
+   "adapter": "third_party/puffer_shim (puffer_adapter)",
+   "startup_wrapper": null,
+   "fetch_rule": "none (no abandonment)",
+   "abr_config": {
+    "model_dir": "third_party/puffer-models/puffer-ttp/bbr-20220115-1"
+   },
+   "abr_name": "puffer_ttp",
+   "params": {
+    "rebuffer_length_coeff": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:22",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+      "lines": [
+       22,
+       22
+      ],
+      "tokens": [
+       "REBUFFER_LENGTH_COEFF = 20"
+      ]
+     },
+     "class": "published_default"
+    },
+    "ssim_diff_coeff": {
+     "value": 1,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:23",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+      "lines": [
+       23,
+       23
+      ],
+      "tokens": [
+       "SSIM_DIFF_COEFF = 1"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_lookahead_horizon": {
+     "value": 5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:20",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+      "lines": [
+       20,
+       20
+      ],
+      "tokens": [
+       "MAX_LOOKAHEAD_HORIZON = 5"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_num_past_chunks": {
+     "value": 8,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:19",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+      "lines": [
+       19,
+       19
+      ],
+      "tokens": [
+       "MAX_NUM_PAST_CHUNKS = 8"
+      ]
+     },
+     "class": "published_default"
+    },
+    "unit_buf_length_s": {
+     "value": 0.5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:25",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+      "lines": [
+       25,
+       25
+      ],
+      "tokens": [
+       "UNIT_BUF_LENGTH = 0.5"
+      ]
+     },
+     "class": "published_default"
+    },
+    "max_dis_sending_time_bins": {
+     "value": 20,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:26",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+      "lines": [
+       26,
+       26
+      ],
+      "tokens": [
+       "MAX_DIS_SENDING_TIME = 20"
+      ]
+     },
+     "class": "published_default"
+    },
+    "st_prob_eps": {
+     "value": 1e-05,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.hh:27",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.hh",
+      "lines": [
+       27,
+       27
+      ],
+      "tokens": [
+       "ST_PROB_EPS = 1e-5"
+      ]
+     },
+     "class": "published_default"
+    },
+    "ban_prob": {
+     "value": 0.5,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer_ttp.hh:15",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer_ttp.hh",
+      "lines": [
+       15,
+       15
+      ],
+      "tokens": [
+       "BAN_PROB_ = 0.5"
+      ]
+     },
+     "class": "published_default"
+    },
+    "ttp_input_dim": {
+     "value": 62,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer_ttp.hh:16",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer_ttp.hh",
+      "lines": [
+       16,
+       16
+      ],
+      "tokens": [
+       "TTP_INPUT_DIM = 62"
+      ]
+     },
+     "class": "published_default"
+    },
+    "dis_buf_length": {
+     "value": 30,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:30-31",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer.cc",
+      "lines": [
+       30,
+       31
+      ],
+      "tokens": [
+       "discretize_buffer(WebSocketClient::MAX_BUFFER_S)"
+      ]
+     },
+     "class": "published_default",
+     "derived": "min(MAX_DIS_BUF_LENGTH 100, discretize(MAX_BUFFER_S 15 / 0.5)) = 30"
+    },
+    "max_buffer_s": {
+     "value": 15.0,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/media-server/ws_client.hh:129",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/media-server/ws_client.hh",
+      "lines": [
+       129,
+       129
+      ],
+      "tokens": [
+       "MAX_BUFFER_S = 15.0"
+      ]
+     },
+     "class": "published_default"
+    },
+    "blur_params": {
+     "value": null,
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer_ttp.cc:40",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/puffer_ttp.cc",
+      "lines": [
+       40,
+       40
+      ],
+      "tokens": [
+       "if (abr_config[\"blur_params\"]) {"
+      ]
+     },
+     "class": "published_default",
+     "derived": "absent from abr_config = no blur (kernel_size_ 0, puffer_ttp.hh:37)"
+    },
+    "abandonment": {
+     "value": "none",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/abr_algo.hh:15-46",
+     "check": {
+      "file": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e/src/abr/abr_algo.hh",
+      "lines": [
+       15,
+       46
+      ],
+      "tokens": [
+       "virtual void video_chunk_acked(Chunk &&) {}",
+       "virtual VideoFormat select_video_format() = 0;"
+      ],
+      "absent_tokens": [
+       "abort",
+       "abandon",
+       "cancel"
+      ]
+     },
+     "class": "published_default",
+     "note": "Puffer's ABR interface (ABRAlgo) has a chunk-acked callback and a format choice only: no way to abort a chunk in flight; owner Q9 default: no abandonment for every Puffer arm"
+    },
+    "abr_config_overrides": {
+     "value": {},
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:16-28; mpc.cc:10-27; linear_bba.cc:10-16; puffer_ttp.cc:11-66",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "no YAML key is given (except model_dir for puffer_ttp), so every header default applies; Puffer's deployed YAML is not in the repository"
+    },
+    "vready_frontier": {
+     "value": "last segment of the session (VOD: all segments ready)",
+     "source": "StanfordSNR/puffer@7694567162669c9067123bcf09c7f1a712f42e7e:src/abr/puffer.cc:62-68; mpc.cc:74-80",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "live-TV concept; with VOD it sets the lookahead to min(horizon, remaining segments)"
+    },
+    "model_dir": {
+     "value": "third_party/puffer-models/puffer-ttp/bbr-20220115-1",
+     "source": "gs://puffer-models/puffer-ttp/bbr-20220115-1.tar.gz (sha256 a21361291a2586356357bab3cfffc8dd83c7a88c339f57c8038f2215c7a953b4, third_party/manifest14.json)",
+     "class": "no_published_default_fixed_before_draw",
+     "note": "owner Q3 default: the released daily model bbr-20220115-1 (complete: cpp-0..4.pt + cpp-meta-0..4.json); required by puffer_ttp.cc:11-21,65-66"
+    }
+   }
+  },
+  "dashjs": {
+   "registered": false,
+   "upstream": "https://github.com/Dash-Industry-Forum/dash.js",
+   "commit": "a9a8542cd7e6257116be4046ebf16ac49e1cec91",
+   "tag": "v5.2.1",
+   "entry": "MediaPlayer at default settings (ABR: ABRRulesCollection + AbrController dynamic strategy)",
+   "files": [
+    "src/core/Settings.js",
+    "src/streaming/rules/abr/ABRRulesCollection.js",
+    "src/streaming/rules/abr/BolaRule.js",
+    "src/streaming/rules/abr/ThroughputRule.js",
+    "src/streaming/rules/abr/InsufficientBufferRule.js",
+    "src/streaming/rules/abr/SwitchHistoryRule.js",
+    "src/streaming/rules/abr/DroppedFramesRule.js",
+    "src/streaming/rules/abr/AbandonRequestsRule.js",
+    "src/streaming/controllers/AbrController.js",
+    "src/streaming/controllers/ThroughputController.js",
+    "src/streaming/models/ThroughputModel.js",
+    "src/streaming/models/MediaPlayerModel.js",
+    "src/streaming/rules/SwitchRequest.js",
+    "src/streaming/rules/RulesContext.js"
+   ],
+   "params": {
+    "hybridSwitchBufferTime_s": {
+     "value": 12,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1420",
+     "class": "published_default",
+     "note": "dynamic: BOLA at >= 12 s, throughput below 6 s (AbrController.js:993-1000)",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1420,
+       1420
+      ],
+      "tokens": [
+       "hybridSwitchBufferTime: 12"
+      ]
+     }
+    },
+    "throughputRule.active": {
+     "value": true,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1423",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1423,
+       1423
+      ],
+      "tokens": [
+       "active: true"
+      ]
+     }
+    },
+    "bolaRule.active": {
+     "value": true,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1427",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1427,
+       1427
+      ],
+      "tokens": [
+       "active: true"
+      ]
+     }
+    },
+    "insufficientBufferRule": {
+     "value": {
+      "active": true,
+      "throughputSafetyFactor": 0.7,
+      "segmentIgnoreCount": 2
+     },
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1431-1435",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1431,
+       1435
+      ],
+      "tokens": [
+       "active: true",
+       "throughputSafetyFactor: 0.7",
+       "segmentIgnoreCount: 2"
+      ]
+     }
+    },
+    "switchHistoryRule": {
+     "value": {
+      "active": true,
+      "sampleSize": 8,
+      "switchPercentageThreshold": 0.075
+     },
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1439-1443",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1439,
+       1443
+      ],
+      "tokens": [
+       "active: true",
+       "sampleSize: 8",
+       "switchPercentageThreshold: 0.075"
+      ]
+     }
+    },
+    "droppedFramesRule.active": {
+     "value": false,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1447",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1447,
+       1447
+      ],
+      "tokens": [
+       "active: false"
+      ]
+     }
+    },
+    "abandonRequestsRule": {
+     "value": {
+      "active": true,
+      "abandonDurationMultiplier": 1.8,
+      "minSegmentDownloadTimeThresholdInMs": 500,
+      "minThroughputSamplesThreshold": 6
+     },
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1455-1460",
+     "class": "published_default",
+     "note": "skipped while buffer > bufferTimeDefault (AbandonRequestsRule.js:72-75)",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1455,
+       1460
+      ],
+      "tokens": [
+       "active: true",
+       "abandonDurationMultiplier: 1.8",
+       "minSegmentDownloadTimeThresholdInMs: 500",
+       "minThroughputSamplesThreshold: 6"
+      ]
+     }
+    },
+    "l2ARule/loLPRule.active": {
+     "value": false,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1464,1468",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1464,
+       1468
+      ],
+      "tokens": [
+       "active: false"
+      ]
+     }
+    },
+    "throughput.averageCalculationMode": {
+     "value": "EWMA",
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1473",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1473,
+       1473
+      ],
+      "tokens": [
+       "THROUGHPUT_CALCULATION_MODES.EWMA"
+      ]
+     }
+    },
+    "throughput.ewma": {
+     "value": {
+      "throughputSlowHalfLifeSeconds": 8,
+      "throughputFastHalfLifeSeconds": 3,
+      "latencySlowHalfLifeCount": 2,
+      "latencyFastHalfLifeCount": 1,
+      "weightDownloadTimeMultiplicationFactor": 0.0015
+     },
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1491-1497",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1491,
+       1497
+      ],
+      "tokens": [
+       "throughputSlowHalfLifeSeconds: 8",
+       "throughputFastHalfLifeSeconds: 3",
+       "latencySlowHalfLifeCount: 2",
+       "latencyFastHalfLifeCount: 1",
+       "weightDownloadTimeMultiplicationFactor: 0.0015"
+      ]
+     }
+    },
+    "throughput.bandwidthSafetyFactor": {
+     "value": 0.9,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1481",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1481,
+       1481
+      ],
+      "tokens": [
+       "bandwidthSafetyFactor: 0.9"
+      ]
+     }
+    },
+    "throughput.useDeadTimeLatency": {
+     "value": true,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1480",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1480,
+       1480
+      ],
+      "tokens": [
+       "useDeadTimeLatency: true"
+      ]
+     }
+    },
+    "throughput.sampleSettings": {
+     "value": {
+      "live": 3,
+      "vod": 4,
+      "decreaseScale": 0.7,
+      "increaseScale": 1.3,
+      "maxMeasurementsToKeep": 20,
+      "averageLatencySampleAmount": 4
+     },
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1482-1489",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1482,
+       1489
+      ],
+      "tokens": [
+       "live: 3",
+       "vod: 4",
+       "decreaseScale: 0.7",
+       "increaseScale: 1.3",
+       "maxMeasurementsToKeep: 20",
+       "averageLatencySampleAmount: 4"
+      ]
+     }
+    },
+    "buffer.bufferTimeDefault_s": {
+     "value": 18,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1288",
+     "class": "published_default",
+     "note": "collides with harness cap 15 s (owner Q6)",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1288,
+       1288
+      ],
+      "tokens": [
+       "bufferTimeDefault: 18"
+      ]
+     }
+    },
+    "buffer.bufferTimeAtTopQuality_s": {
+     "value": 30,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1285",
+     "class": "published_default",
+     "note": "owner Q6",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1285,
+       1285
+      ],
+      "tokens": [
+       "bufferTimeAtTopQuality: 30"
+      ]
+     }
+    },
+    "buffer.bufferTimeAtTopQualityLongForm_s": {
+     "value": 60,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1286",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1286,
+       1286
+      ],
+      "tokens": [
+       "bufferTimeAtTopQualityLongForm: 60"
+      ]
+     }
+    },
+    "buffer.stallThreshold_s": {
+     "value": 0.3,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/core/Settings.js:1290",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/core/Settings.js",
+      "lines": [
+       1290,
+       1290
+      ],
+      "tokens": [
+       "stallThreshold: 0.3"
+      ]
+     }
+    },
+    "bola.minimum_buffer_s": {
+     "value": 10,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/streaming/rules/abr/BolaRule.js:54",
+     "class": "published_default",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/BolaRule.js",
+      "lines": [
+       54,
+       54
+      ],
+      "tokens": [
+       "MINIMUM_BUFFER_S = 10"
+      ]
+     }
+    },
+    "bola.minimum_buffer_per_level_s": {
+     "value": 2,
+     "source": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91:src/streaming/rules/abr/BolaRule.js:55",
+     "class": "published_default",
+     "note": "target = max(18, 10+2x8) = 26 s for 8 rungs (BolaRule.js:257-265)",
+     "check": {
+      "file": "Dash-Industry-Forum/dash.js@a9a8542cd7e6257116be4046ebf16ac49e1cec91/src/streaming/rules/abr/BolaRule.js",
+      "lines": [
+       55,
+       55
+      ],
+      "tokens": [
+       "MINIMUM_BUFFER_PER_BITRATE_LEVEL_S = 2"
+      ]
+     }
+    }
+   },
+   "owner_question": "Q6, Q7, Q8, Q14",
+   "reason": "not in the R14 registered pool by the 2026-11-04 08:00Z freeze (no simulator path; Node shim 16-24 h; and the npm tarball ships dist/ only, no src/): owner Q14 open; vendored for the later browser page / Node shim"
+  },
+  "pensieve": {
+   "registered": false,
+   "reason": "released model is a 6-action net for the 300..4300 kb/s Envivio ladder (test/rl_no_training.py:13,16,35,123), TF 1.1/TFLearn; cannot run on the study's media unmodified; descriptive re-implementation pensieve_puffer only",
+   "upstream": "https://github.com/hongzimao/pensieve",
+   "commit": "1120bb173958dc9bc9f2ebff1a8fe688b6f4e93c",
+   "owner_question": "Q10"
+  }
+ },
+ "registered": [
+  "fugu",
+  "bba",
+  "mpc",
+  "robustmpc"
+ ],
+ "descriptive_arms": [
+  "pensieve_puffer",
+  "ttp_mpc",
+  "bola (classics.BOLAPolicy bt6)",
+  "mpc8 h3 mu32",
+  "robustmpc8 h3 mu16",
+  "cons_robustmpc_h8",
+  "cons_mpc_h8",
+  "cons_bola_bt12",
+  "dj_*",
+  "dj_cons_*",
+  "sb_bba",
+  "sb_bola",
+  "a1_*",
+  "a1_fugu_bc",
+  "fugu13 port",
+  "trig:<comp>:s<k>",
+  "a1:<cand>:ml_s<k>",
+  "a1:ttp_mpc",
+  "mpc8 / robustmpc8 ports",
+  "LinearBBA port (fugu13)"
+ ]
+}
