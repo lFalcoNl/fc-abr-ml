@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T20:36Z",
+  "updated_utc": "2026-11-03T21:10Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
-  "phase": "3-R14 development (owner: win significantly; RP13 data burned for dev)",
-  "current_milestone": "R14 tracks: T1 real-browser trigger recalibration on burned RP13 data; T2 released-code comparator pool + dev margins; T3 PREREG_R14 claims + power; T4 R14 look (owner yes). Fable session resumed 20:10Z. D4 scoring rerunning detached.",
+  "phase": "R14 real-world (PLAN_REALWORLD.md)",
+  "current_milestone": "W1 harness (fresh Sonnet session after Fable handoff), W2 metrics (session_01DiwyE3hRXofNpQVnLDmK7s, Sonnet), W3 ML (session_01DiwyE4e6dnFJUcwPwZBN52, Opus), W4 prereg later (Opus). Fable session writing HANDOFF_W1.md, then archived.",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -19,8 +19,9 @@
     "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)"
   ],
   "live_sessions": {
-    "r14_fable": "session_01DiwyE24NoSTbHSzsEbVvJB (T2, T3)",
-    "r14_t1": "session_01DiwyE4e6dnFJUcwPwZBN52 (T1 trigger, branch claude/r14-t1)"
+    "fable_r14": "session_01DiwyE24NoSTbHSzsEbVvJB (handing off, then archive)",
+    "w2_metrics": "session_01DiwyE3hRXofNpQVnLDmK7s (Sonnet)",
+    "w3_ml": "session_01DiwyE4e6dnFJUcwPwZBN52 (Opus)"
   },
   "detached_jobs": [
     "d4 slice 0 (dev_slice.sh d4 0 9 4; log pipeline/r14/dev_queue/d4_slice0.log in the r14 worktree)",
@@ -30,6 +31,6 @@
     "3-hourly report trig_015F1aftGsG5fBpu6bpW8gEb re-enabled 20:10Z",
     "hourly check-in via send_later"
   ],
-  "next_action": "commit D4 verdict when its scoring ends (LEDGER dev_result); monitor the Fable session (it owns T1-T3); hourly check-ins; report every 3 h",
+  "next_action": "on Fable's 'handoff <sha>': archive it, create the W1 Sonnet session from pipeline/r14f/HANDOFF_W1.md + PLAN_REALWORLD.md, tell W2 the W1 session id; then event-driven monitoring (3-hourly report)",
   "last_checkin": "2026-11-03T05:03Z"
 }
