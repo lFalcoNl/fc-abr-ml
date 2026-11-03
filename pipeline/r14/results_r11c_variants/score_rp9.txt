@@ -1,0 +1,6 @@
+[score rp9] n=1500 windows; r11c passed 536 of 540; abandons 0.196
+  v_thr20   passed 523/540  lost 13  dz_stall(cons_rmpc) -0.32  dz_qoe(ttp) +0.38  abandons 0.184  -> REJECT
+  v_pers2   passed 483/540  lost 20  dz_stall(cons_rmpc) -1.35  dz_qoe(ttp) +2.15  abandons 0.121  -> REJECT
+  v_sw32    passed 532/540  lost 4  dz_stall(cons_rmpc) -0.01  dz_qoe(ttp) -0.25  abandons 0.187  -> REJECT
+  v_sp15    passed 538/540  lost 1  dz_stall(cons_rmpc) +0.12  dz_qoe(ttp) -0.37  abandons 0.187  -> REJECT
+rule: A1 no R14 primary test lost (any unit, any comparator); A2 mean z of the 5 stall tests vs cons_robustmpc_h8 up by >= 0.5 and QoE z vs ttp_mpc down by at most 0.25 (5-seed mean unit); A3 abandons/window <= 1.10 x r11c; A4 then confirm A1 on trainsel.
