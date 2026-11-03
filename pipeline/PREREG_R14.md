@@ -232,7 +232,7 @@ or reads them.
   per machine-seed per segment), 8 lanes per machine, play order ORDER_SEED 14052. Each segment's rows, player logs,
   `interruptions.log` and `heartbeat` are pushed to `p14_runs/sealed_rp14/shards/mK.*`. Every slot of a window is played back
   to back on one machine, so every paired difference is within-machine. A window in flight at an interruption replays from
-  scratch. Chromium pinned by sha256 (`keeper_r14.sh` `CHROME_SHA`; operations-6 asks that the staged copy that is played be the one hashed: not yet verified in the draft scripts), mahimahi f1346c3, the locked media.
+  scratch. Chromium pinned by sha256 (`keeper_r14.sh` `CHROME_SHA`; operations-6: the harness stages only the pinned build and sha256-checks the RAM copy it plays, refusing on a mismatch (realplayer14/harness.py, TESTS.md); the hash is recorded with each shard), mahimahi f1346c3, the locked media.
   The coordinator runs nothing CPU-heavy while it plays (no development job, a /proc guard) and keeps a run_in_background wait
   armed; machine 0 has the keeper-restore path `rp14_m0_restore.sh`.
 - **Launch protocol** (`launch_checklist_r14.md`): archive every other session first; create the workers in batches of 10
@@ -256,7 +256,7 @@ or reads them.
   failed under D11). The analysed n must be at least `MIN_ANALYSED` = 4800 windows (40 machines); fewer is no analysis. Under
   owner14 a whole-machine exclusion keeps the five seeds exactly balanced. The final analysis runs once, when every
   non-excluded window is accounted for (pushed or failed).
-- **Operations:** setup `rp14_machine_setup.sh`, keeper `keeper_r14.sh K` (must check HEAD == LAUNCH; the draft keeper has no such check yet, `grep HEAD pipeline/keeper_r14.sh` is empty: a tooling item before the freeze), kill `rp14_kill.py`,
+- **Operations:** setup `rp14_machine_setup.sh`, keeper `keeper_r14.sh K` (checks HEAD == LAUNCH before every shard start against pipeline/p14_runs/rp14_ops/LAUNCH, refusing with 'restart refused: HEAD != LAUNCH'; self-tested, TESTS.md), kill `rp14_kill.py`,
   machine-0 restore `rp14_m0_restore.sh`, status `rp14_status.sh`, final poller `rp14_final_poller.sh` (writes only
   `coordinator.log`), worker instructions `RP14_WORKER.md`, launch checklist `launch_checklist_r14.md`. None changes a
   registered quantity. Each shard carries an environment record (pip freeze hash, Python version, Chromium hash).
@@ -276,7 +276,7 @@ F-leakage-7, leakage-5, statistics-3.**
   hash.
 - A gate run is valid only if its constants equal those of the latest committed amendment (else the look's) and the lock hash
   matches; the gate refuses an abandoned look; the gate restarts itself after a pull that changes its own file; the keeper
-  checks HEAD == LAUNCH (tooling still to be written, section 5).
+  checks HEAD == LAUNCH (built and self-tested, section 5).
 - **S11 is declared closed:** burned (2024-08), never run; an abandoned line is in the record (`LEDGER.jsonl:382`).
 - Each shard records its environment (pip freeze hash, Python version, Chromium hash).
 - Failures are reported honestly in the LEDGER and in the report.
