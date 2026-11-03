@@ -33,3 +33,10 @@
 
 ## 2026-11-03 14:20Z: Fable re-audit session started (owner)
 - The owner switched this session to Fable and asked to start the Fable audit now (before the RP13 result lands; the RP13 workers are already archived under RP13-2, so the usage-limit risk to them is gone). Created session_01DiwyE24NoSTbHSzsEbVvJB on claude-fable-5-1 with pipeline/FABLE_R14_AUDIT_FIX_PROMPT.md (715ab16: RP13-2 status added, M=50 in the protocol line). A stray empty session created by a Haiku helper was archived at once. This coordinator session keeps RP13's final analysis, the D3/D4 dev queue and the check-ins.
+
+## 2026-11-03 14:40Z: Fable R14 re-audit session (session_01DiwyE24NoSTbHSzsEbVvJB)
+- Branch `claude/r14-fable` created from `claude/r14-audit` and merged with `main` (f25620d) so that the R14 drafts and RP13-2 (Amendment, R13.lock rewrite, 4900-window shards) are in one tree. RP13 files are not touched; sealed rows are never opened.
+- The three lock checks printed MISMATCH on `realplayer/media/*` in the fresh container; the media was restored from `realplayer/media_rp9_archive` (as `rp9_machine_setup.sh` does), after which `RP10.lock OK`, `S11.lock OK`, `R13.lock OK`.
+- This machine had no torch/scipy; the worker stack of `rp9_machine_setup.sh` (torch 2.14.1, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5, itu-p1203) is installed in the background, then `puffer6.py build train6` (needed for `trainsel`, absent here; TRAIN 2022-01 is open data) runs detached at nice 19.
+- Mirror `ghostCODERWEB/fc-abr`: `add_repo` with push access was denied by the auto-mode classifier. Pushes go to origin only; the owner decides on the mirror.
+- Phase A runs as a workflow (wf_7fb1b782-d05): one Opus finder per audit area writes `pipeline/r14f/reaudit_<area>.md`; every finding is then judged by two independent Opus skeptics (refute lens, reproduce lens) in batches of 5. The Opus audit is treated as a claim to verify.
