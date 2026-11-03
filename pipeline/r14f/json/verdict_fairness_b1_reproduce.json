@@ -1,12 +1,44 @@
 {
  "verdicts": [
   {
-   "id": "brief_missing",
-   "holds": false,
-   "status_ok": false,
+   "id": "fairness-6",
+   "holds": true,
+   "status_ok": true,
    "severity": "low",
-   "reason": "No verification was done. The brief /home/user/fc-abr-ml/pipeline/r14f/briefs/verify/verify_fairness_b1_reproduce.md does not exist, so there is no list of findings to verify. The fairness finder's JSON (pipeline/r14f/json/find_fairness.json) also does not exist, so the batch-1 finding list cannot be rebuilt without guessing. The finder's prose note pipeline/r14f/reaudit_fairness.md has findings fairness-1 onward, but the way they are split into batches is unknown, so I did not pick any of them myself. To fix: commit find_fairness.json and the fairness verifier briefs (b0, b1, ...), the same way the other areas were done, then re-run this verifier.",
-   "evidence": "cat pipeline/r14f/briefs/verify/verify_fairness_b1_reproduce.md -> 'No such file or directory'. ls pipeline/r14f/briefs/verify -> verify briefs exist only for leakage, metrics, operations, planner, rp13risk and statistics (none for fairness). ls pipeline/r14f/json -> find_{leakage,metrics,operations,planner,rp13risk,statistics}.json, no find_fairness.json. git log --all -- 'pipeline/r14f/briefs/verify/verify_fairness*' -> empty (never committed, never deleted). git fetch origin; git ls-tree -r origin/claude/r14-fable and origin/main | grep fairness -> only pipeline/r14f/briefs/finder_fairness.md and pipeline/r14f/reaudit_fairness.md under r14f. find / -name 'verify_fairness*' -> only pipeline/r14/verify_fairness_{reproduce,refute}.md (older R14 Opus-audit notes, not this brief). No sealed or registered rows were opened and nothing was written."
+   "reason": "D1 numbers reproduce exactly. Decision-time BBA has the higher QoE and P.1203, so it is the stronger opponent. On rebuffer it is slightly worse (0.318 vs 0.305 s) and its stall_count is about the same, so calling it 'conservative for the ML' is true for QoE/P.1203. sb_bola is identical to a1_bola on every metric, so the send-time wrapper changes nothing for BOLA. The finding about sb_bba is right, although its QoE drop to 8.47 is large and not explained.",
+   "evidence": "pipeline/r14/results_from_findings/full/score.txt:9 'a1_bba 12.4956 0.3178 0.2700 0.0567 13.7540 20.8930 4.2075 ...'; :26 'sb_bba 8.4712 0.3049 0.2673 0.0513 9.1218 20.5166 4.1973'; :12 and :27 a1_bola and sb_bola both '12.9344 0.0480 0.0247 0.0173 ... 4.1837'; from_findings14.py:577-578 sb_bba/sb_bola = pool spec + wrap 'sendbuf'."
+  },
+  {
+   "id": "fairness-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Every cited item reproduces. The checkpoint was trained with no abandonment logic, it uses physics v4 and positions 0..8999, and the 'one Puffer itself deployed' wording is still there. In D1 Pensieve has more stalls than MPC by count but a smaller stalled share, so the comparison has to be stated metric by metric.",
+   "evidence": "grep -c abandon abr_v2/src/abr/training/pensieve_rl.py -> 0; pipeline/p4_models/pensieve_puffer.json -> {'physics': 'v4', 'train_positions': '0..8999'}; R13_DESIGN.md:21 '...the standard deep-RL baseline and the one Puffer itself deployed'; score.txt:13 a1_pensieve_puffer stall_count 0.2100 stalled 0.0593; :10 a1_mpc stall_count 0.1253 stalled 0.0653."
+  },
+  {
+   "id": "fairness-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The safeguard is applied unconditionally (the code says so on purpose). The buffer target is bt6, and R13_DESIGN still says 'as dash.js runs it'. The only dash.js-labelled BOLA arm (dj_bola) changes the abandonment rule and nothing else. There is no dash.js-faithful BOLA arm.",
+   "evidence": "classics.py:151-154 comment 'dash.js safeguard, applied unconditionally' and ':154 return min(best_r, self._throughput_cap(state))'; comparators8.json:46 'label': 'bola|bt6|lowest'; R13_DESIGN.md:16 '**BOLA** stays as dash.js runs it'; from_findings14.py arm list: bola variants are a1/dj/sb/cons_bola_bt12 only."
+  },
+  {
+   "id": "fairness-9",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The docstring points to a test file that exists nowhere. The machine-setup smoke check only asserts cwnd > 0. It does not compare bytes_acked with the bytes sent.",
+   "evidence": "pipeline/r14/realplayer14/tcpinfo.py:4 '(checked in ``tests/test_tcpinfo.py`` against bytes_acked on a loopback transfer)'; find / -name 'test_tcpinfo*' -> no output; rp14_machine_setup.sh:69 '... t = tcpinfo.read(a); assert t and t['cwnd'] > 0, t'."
+  },
+  {
+   "id": "fairness-10",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The fugu_own arm exists but was run only in the 20-window pilot, and it is absent from D1. R13_DESIGN bases the startup choice on 30 windows and still says the TCP_INFO estimate 'can only flatter' Fugu's predictor. Immaterial to any test: Fugu scores about 4.5-4.7 against the ML's 13.7.",
+   "evidence": "comparator14.py:263 '\"fugu_own\": fugu_spec(\"ssim\", startup=\"own\")'; results_comparator_hardening/pilot.out:43 '[pilot] 20 eval windows x 46 arms', :71 'pool_fugu 4.4881', :78 'fugu_own 4.2865'; grep -c fugu_own results_from_findings/full/score.txt -> 0; R13_DESIGN.md:79 'so it can only flatter Fugu's predictor', :83 '4.56 against 4.36 ... 30 RP9-week windows'; score.txt a1_fugu 4.7231 vs ml_s* ~13.70."
   }
  ]
 }
