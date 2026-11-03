@@ -27,6 +27,7 @@
     return s;
   };
 
+  const bufLen = () => { const b = FCABR.player.getBufferLength("video"); return Number.isFinite(b) ? b : 0; };
   function postSync(path, body) {
     const x = new XMLHttpRequest();
     x.open("POST", path, false);                   // synchronous: dash.js rules return their answer at once
@@ -36,6 +37,7 @@
   }
 
   FCABR.installRules = function (player, arm, cfg, ctl) {
+    FCABR.player = player;
     const E = dashjs.MediaPlayer.events;
     const st = {playing: false, firstStart: {}, bufAtReq: {}, check: {}, lastK: {}, attempts: {}};
     FCABR.state = st;
@@ -44,7 +46,7 @@
       if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
       if (!(r.index in st.firstStart)) st.firstStart[r.index] = +r.startDate || Date.now();
       st.attempts[r.index] = (st.attempts[r.index] || 0) + 1;
-      st.bufAtReq[r.index] = player.getBufferLength("video");
+      st.bufAtReq[r.index] = bufLen();
     });
     ctl.video.addEventListener("playing", () => { st.playing = true; });
     if (!arm.startsWith("svc:")) return;
@@ -74,10 +76,10 @@
                     ttfb_s: (d.first_byte - d.start) / 1000, abandoned: d.attempts > 1};
           }
           const t0 = performance.now();
-          const ans = postSync("/decide", {sid: ctl.sid, k, buffer_s: player.getBufferLength("video"), playing: st.playing, last});
+          const ans = postSync("/decide", {sid: ctl.sid, k, buffer_s: bufLen(), playing: st.playing, last});
           cached = {k, rung: ans.rung, check: ans.check, ms: performance.now() - t0};
           st.check[k] = !!ans.check;
-          ctl.extra.decisions.push({k, rung: ans.rung, check: ans.check, buffer_s: player.getBufferLength("video"), ms: cached.ms});
+          ctl.extra.decisions.push({k, rung: ans.rung, check: ans.check, buffer_s: bufLen(), ms: cached.ms});
         }
         sr.representation = reps[cached.rung];
         sr.priority = SwitchRequest.PRIORITY ? SwitchRequest.PRIORITY.STRONG : 1;
