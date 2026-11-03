@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "rp13risk-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed. The committed rp13risk_gap_v5.out (RP9 week) gives ML stalled share: real 0.0090, v4 0.0037, v5 0.0083. realplayer14 labels its simulator column v5. PREREG_R14 names the physics label only inside the D12 [[...]] placeholder, so registration text is still needed. The numbers come from the committed .out file; I did not re-run the script, which reads RP9 rows.",
+   "evidence": "sed -n 214,240p r14/audit_rp13risk.md; head r14/rp13risk_gap_v5.out -> 'stalled real 0.0090 | v4 0.0037 | v5 unit 0.0083'. realplayer14/play.py:10 'the simulator column is R13's physics v5', :34 '(physics v5, fill 0.5 ...'. PREREG_R14.md:122-125 '[[D12: ... the physics label of each simulator column ...]]'. p4.py:76 '\"physics\": \"v4\"'. PARTB8_REPORT.md:793 has a 'Simulator, same windows' column."
+  },
+  {
+   "id": "F-rp13risk-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Cited lines match. Under D7's recommended input (1080p, study ladder, audio 5.0) the ML loses P.1203 to BBA in the simulator; under the registered 4K input it wins. One nuance: the registered ladder on a 1080p display (p1203_1080) also loses (-0.066), so the 1080p display drives most of the loss, not the study ladder. RP13's committed final.json supports the browser-shift assumption: BBA P.1203 is sim +0.0347 against real +0.0032 (p 0.209), a shift of -0.0315, inside -0.035+-0.020. D1 is n=1500 and descriptive.",
+   "evidence": "from_findings14.py:362 '\"p1203_14\": ... display=\"1920x1080\", res_by_rung=res, audio_o21=5.0'. PREREG_R14.md:26 D7 '1080p display, study ladder resolutions, explicit constant audio'. score.txt:34 'vs a1_bba lost 2 of 12: p1203_14 -0.076 p1.000, p1203_1080 -0.066 p1.000'; a1_bola -0.021 p1.000; a1_pensieve_puffer -0.023 p0.999; cons_robustmpc_h8 p1203_14 -0.037 p1.000. ML p1203 (registered input) about 4.246 vs a1_bba 4.2075 -> +0.0386. Closed form (SE 0.0052, tau 0.0179, sh 0.020): mu 0.0386-0.035 -> P 0.428; mu -0.111 -> P 6e-6. final.json real bba p1203 0.0032 p 0.2088 False; sim_not_registered 0.0347 p 0.0001 True."
+  },
+  {
+   "id": "F-rp13risk-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "I reproduced every closed-form number, the RP13-2 seed counts and the 4900 total. One small error: the margin needed for P>=0.9 is 0.0436, not 0.045. RP13's committed result supports the claim that this is not a power problem: at 4900 windows the BBA P.1203 diff was only +0.0032 (p 0.209), so more windows would not have rescued it. The seed-weighted test13 margins and the 0.314 -> 0.30 all-60 product are not verified (the product is labelled as scaled).",
+   "evidence": "python closed form Phi((mu-1.645SE)/sqrt(tau^2+sh^2+SE^2)), mu 0.0183: 4900 0.626, 6000 0.639, 9000 0.661, 12000 0.674, inf 0.752; NI 0.02 0.862, 0.05 0.986; brentq margin for 0.9 -> 0.0436. Counter(i%5 for i<6000 if i%60 not in {7,8,51..59}) -> {0:1100,1:1000,4:1000,2:900,3:900}, total 4900. final.json real: n_windows 4900, passed 58 of 60, FAIL; bba p1203 diff 0.0032 p 0.2088; robustmpc stall_count 0.0033 p 0.0742."
+  },
+  {
+   "id": "F-rp13risk-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. realplayer14 and gate_r14 contain no P.1203 variant code: the real column uses metrics4 + session_ssim and the sim column uses r13.play_one. claim14 scores only 'p1203'. p1203_14 and p1203_variants appear only in the dev scripts. One citation is loose: r13.py:115 is the SHOW display tuple, not the return keys of play_one (which uses metrics4 at r13.py:49-64). The substance is unchanged.",
+   "evidence": "grep -n p1203 r14/realplayer14/*.py r14/gate_r14.py -> no output (rc=1). claim14.py:48 SUPERIOR = (..., 'p1203'). grep -rln 'p1203_14|p1203_variants' --include=*.py -> exp_from_findings.py, from_findings14.py, test_from_findings14.py only. realplayer14/play.py:32-48 _sim_metrics -> r13.play_one, _real_metrics -> {**metrics4(s), **session_ssim(s)}. r13.py:114-115 SHOW tuple contains 'p1203' only."
+  },
+  {
+   "id": "F-rp13risk-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Confirmed. pilot13 (R13 harness) defaults to the six R13 comparators, and realplayer13/control.py has no ttp_mpc. pilot14 slots are fixed at ml, a1, ttpt, ttpa, rmpct, rmpc (no --slots option, no BBA, no Fugu). Its 'ablation' set is 160 outcome-selected r10b windows plus 81 step-37 windows minus 3 overlaps = 238, so 78 are ordinary. PIPELINE_R14 says realplayer14 never ran in a real browser. control.py does resolve trig:bba|fugu arms, and the 20 arm tests pass. No rp14_* script provides a pilot mode.",
+   "evidence": "realplayer13/pilot13.py:42 '--slots default=fugu,bba,mpc,robustmpc,bola,pensieve_puffer'; grep ttp realplayer13/control.py -> only 'http'. realplayer14/pilot14.py:38-44 slots_for; add_argument only --windows, --tag, --lanes, --ml. realplayer11/pilot11.py:32 r['real']['ml']['abandons'] > r['sim']['ml']['abandons']. python: len(r10b_extra)=160, union with range(18,3000,37) = 238, step37 = 81, overlap 3. PIPELINE_R14.md:88 '...but has never run in a real browser'. control.py:149 'ablation arm \"trig:fugu|bba:s<k>\"'. FCABR_REPO=... pytest -q tests/test_control14_arms.py -> '20 passed in 10.70s'. AUDIT_R14.md:794 'ML-minus-BBA P.1203 shift within 0.02 on a committed pilot'."
+  }
+ ]
+}
