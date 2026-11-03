@@ -63,7 +63,7 @@ Each step has its acceptance rule committed in the LEDGER before it runs; anythi
 ## 4. How the fair, significant win is shown
 
 - **Pre-registration (frozen before any test data exists):** candidate (frozen model files and hashes), comparators (pinned), metrics, tests, sample size, analysis code, random seeds. Timestamped (git push events; OSF if the owner allows the upload).
-- **Primary hypotheses, per comparator:** H1 composite QoE superiority; H2 rebuffer ratio superiority; H3 mean VMAF superiority (or non-inferiority with a pre-stated margin where development data says superiority is not powered). Holm correction across all primary tests; one-sided alpha 0.05.
+- **Primary hypotheses, per comparator (owner, 22:20Z):** H1 composite QoE (Yin et al. 2015) superiority; H2 rebuffer ratio superiority; H3 mean VMAF superiority. 12 tests, Holm-corrected, one-sided alpha 0.05. All other metrics of 2b are secondary: reported for every arm to show each comparator's behaviour, not part of the claim.
 - **Sample size:** smallest N giving >= 90% power for every primary hypothesis, from the development browser-pilot margins; capped at 6000 windows (about 6-8 h on 50 machines: coordinator plus 49 workers).
 - **Data:** a never-read Puffer week, drawn with a seed committed before the draw.
 - **Analysis:** one look; paired, recording-clustered bootstrap; all secondary metrics and ablations reported (planner-only and trigger-only contributions, comparators given the ML's trigger), plus every earlier result (RP10 pass, RP13 fail). Nothing re-run, nothing re-chosen after the look.
