@@ -186,6 +186,11 @@ def play(d: Path, pos: list[int], specs: dict[str, Any], workers: int, tag: str)
         (d / f"{k}.spec.json").write_text(json.dumps(v, indent=1))
     missing = {k: v for k, v in specs.items() if any(i not in done[k] for i in pos)}
     todo = [j for j, i in enumerate(pos) if any(i not in done[k] for k in missing)]
+    sl = os.environ.get("R14_SLICE")   # "k/N": this process plays only every N-th pending window from k (parallel runners)
+    if sl:
+        k_, n_ = (int(x) for x in sl.split("/"))
+        todo = todo[k_::n_]
+        print(f"[{tag}] slice {sl}: {len(todo)} pending windows for this process", flush=True)
     if not todo:
         print(f"[{tag}] every arm complete on {len(pos)} windows", flush=True)
         return
