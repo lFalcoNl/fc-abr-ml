@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T14:48Z",
+  "updated_utc": "2026-11-03T15:15Z",
   "controller": "session_01DiwyE24NoSTbHSzsEbVvJB (Fable 5.1, R14 re-audit) on branch claude/r14-fable; coordinator session_01N7LgNujEPt2h6HbLCt3xfW keeps RP13 final analysis and the D3/D4 queue",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
-  "phase": "R14F phase A: independent re-audit (workflow wf_7fb1b782-d05: 7 finders + 2 verifiers per batch)",
-  "current_milestone": "A: all 7 finders done (98 findings); verifiers running (2 lenses per batch of 5); then AUDIT_R14F.md. RP13 FAIL 58/60 on main (merged). train6 cache built (trainsel available). R14F-dev-1 planner ablation running (nice 19, 3 workers).",
+  "phase": "R14F phase A synthesis (AUDIT_R14F writer running) + phase B fixes (T1-T5 implementers)",
+  "current_milestone": "98 findings verified (2 lenses each; 3 verdict files still being redone after the 15:00Z usage limit). Layout moved to final places (187e9ef1). Phase B: T1 gate, T2 harness, T3 claim, T4 ops, T5 lock; then docs (PIPELINE_R14F, PREREG draft), candidate attempts, phase C tests.",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -22,15 +22,13 @@
     "rp13_workers": "all archived 14:15Z (Amendment RP13-2)"
   },
   "detached_jobs": [
-    "setup_and_build.sh (pip torch 2.14.1 stack, then puffer6 build train6) log scratchpad/jobs/setup_and_build.log",
-    "keep-alive wait (run_in_background)",
-    "rp13_final_poller.sh (coordinator)",
-    "/home/user/fc-abr-r14/pipeline/r14/dev_queue.sh (D1..D4, log dev_queue/queue.log; rerun the same command to resume)"
+    "R14F-dev-1 planner ablation (pipeline/r14/planner_runs, 3 workers nice 19; log scratchpad/jobs/planner_ablation.log)",
+    "keep-alive wait (run_in_background)"
   ],
   "scheduled": [
     "self check-in trig_013W8KFBTP1FvgLUW6GQ2RCw 15:27Z (re-armed hourly)",
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25"
   ],
-  "next_action": "finish verification, write pipeline/AUDIT_R14F.md, then phase B (docs, tooling for M=50, PREREG draft, candidate attempts with LEDGER hypothesis first) and phase C tests; report to the owner ~3-hourly.",
+  "next_action": "collect T1-T5 reports, run all self-tests, write PIPELINE_R14F.md and the PREREG_R14 draft from AUDIT_R14F decisions, LEDGER hypothesis for candidate attempts before running them, phase C.",
   "last_checkin": "2026-11-03T05:03Z"
 }
