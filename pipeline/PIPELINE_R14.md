@@ -1,3 +1,7 @@
+> **Superseded (2026-11-03).** The pipeline plan of record for R14 is now `pipeline/PIPELINE_R14F.md` (branch `claude/r14-fable`).
+> This file is kept unchanged below as history; several of its statements (coordinator plays nothing, M divides 120, segments of 50,
+> files moved in the freeze commit) are no longer true of the tree.
+
 # PIPELINE_R14: the full test pipeline of the next registered test (stage 0 to stage 5)
 
 Deliverable of `pipeline/AUDIT_PROMPT_R14.md` section 5 ("Full test pipeline"), read with its sections 1, 2 and 6.
