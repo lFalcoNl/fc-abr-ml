@@ -185,8 +185,33 @@ preflight() {
 }
 
 # ------------------------------------------------------------------------------------------------ start / one tick
+# launch_expected : the LAUNCH commit this machine must run (D12): the LAST line of $OPS_ROOT/LAUNCH ("<sha>" or "LAUNCH <sha>";
+# a committed amendment that moved LAUNCH appends a new line), else $LAUNCH from the environment; empty = none recorded.
+launch_expected() {
+  le_f=$OPS_ROOT/LAUNCH
+  if [ -s "$le_f" ]; then
+    grep -v '^[[:space:]]*$' "$le_f" | tail -n 1 | sed 's/^[[:space:]]*LAUNCH[[:space:]]*//' | awk '{print $1}'
+  else
+    echo "${LAUNCH:-}"
+  fi
+}
+head_sha() { git -C "$R" rev-parse --short HEAD 2> /dev/null; }
+# launch_check : refuse (exit 1, message) unless HEAD equals the LAUNCH commit (prefix match, so 7 and 12 characters agree).
+launch_check() {
+  lc_want=$(launch_expected)
+  [ -n "$lc_want" ] || return 0
+  lc_have=$(head_sha)
+  case $lc_have in "") ;; *) case $lc_want in "$lc_have"*) return 0 ;; esac; case $lc_have in "$lc_want"*) return 0 ;; esac ;; esac
+  echo "HEAD != LAUNCH (HEAD ${lc_have:-unknown}, LAUNCH $lc_want)"
+  return 1
+}
+
 start_shard() {
   st_why=$1
+  if ! st_msg=$(launch_check); then
+    log_ops "machine $K restart refused: $st_msg"
+    return 1
+  fi
   if ! st_msg=$(preflight); then
     log_ops "machine $K restart refused: $st_msg"
     return 1
@@ -400,6 +425,20 @@ self_test() {
   check "tick refuses to restart on a different Chromium" "$verdict" refused
   check "refusal logged" "$(grep -c 'restart refused: Chromium differs' "$OPS/interruptions.log")" 1
   PREFLIGHT=0
+  # HEAD == LAUNCH (D12): refuse to start on any other commit; the last line of the LAUNCH file wins (amendment)
+  head_sha() { echo abc1234; }
+  LAUNCH=""; rm -f "$OPS_ROOT/LAUNCH"
+  launch_check > /dev/null && r=ok || r=fail; check "no LAUNCH recorded: no check" "$r" ok
+  LAUNCH=abc1234; launch_check > /dev/null && r=ok || r=fail; check "HEAD == LAUNCH (env): ok" "$r" ok
+  LAUNCH=abc1234def0; launch_check > /dev/null && r=ok || r=fail; check "12-character LAUNCH, 7-character HEAD: ok" "$r" ok
+  LAUNCH=999aaaa; check "HEAD != LAUNCH: refused with a message" "$(launch_check)" "HEAD != LAUNCH (HEAD abc1234, LAUNCH 999aaaa)"
+  printf 'LAUNCH 999aaaa\n' > "$OPS_ROOT/LAUNCH"; printf 'LAUNCH abc1234 amendment\n' >> "$OPS_ROOT/LAUNCH"
+  launch_check > /dev/null && r=ok || r=fail; check "an amendment line moves LAUNCH (last line wins; the file beats the env)" "$r" ok
+  printf 'LAUNCH 999aaaa\n' > "$OPS_ROOT/LAUNCH"
+  FAKE_RUN=0; : > "$OPS/interruptions.log"; printf '=== start q\n=== exit 3\n' > "$LOG"; noprog=0; tick
+  check "tick refuses to start on HEAD != LAUNCH" "$verdict $(grep -c 'restart refused: HEAD != LAUNCH' "$OPS/interruptions.log")" "refused 1"
+  rm -f "$OPS_ROOT/LAUNCH"; LAUNCH=""; unset -f head_sha; head_sha() { git -C "$R" rev-parse --short HEAD 2> /dev/null; }
+  noprog=0
   # exit 4 of the gate restarts at once and does not count as a restart without progress; exit 5 waits
   CHROME_SHA=$(sha256sum "$CHROME" | awk '{print $1}')
   FAKE_RUN=0; : > "$OPS/interruptions.log"; printf '=== start q\n=== exit 4\n' > "$LOG"; noprog=2; tick
