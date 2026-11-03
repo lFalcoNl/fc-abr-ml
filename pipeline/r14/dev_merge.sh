@@ -4,11 +4,10 @@
 EXP=$1; N=$2
 R=$(cd "$(dirname "$0")" && pwd)
 case "$EXP" in
-  d3) D=$R/results_comparator_hardening/full/rp9 ;;
-  d4) D=$R/results_tcpinfo_planner/rp9 ;;
+  d3) D=$R/results_comparator_hardening/full/rp9; REL=pipeline/r14/results_comparator_hardening/full/rp9 ;;
+  d4) D=$R/results_tcpinfo_planner/rp9; REL=pipeline/r14/results_tcpinfo_planner/rp9 ;;
   *) echo "usage: dev_merge.sh d3|d4 N"; exit 2 ;;
 esac
-REL=${D#$R/../../}
 cd "$R/../.."
 k=1; while [ $k -lt $N ]; do git fetch -q origin "claude/$EXP-slice-$k" || echo "slice $k: no branch yet"; k=$((k+1)); done
 python3 - "$D" "$REL" "$EXP" "$N" <<'PY'
@@ -26,8 +25,8 @@ for lab in labels:
     for k in range(1, N):
         try:
             out = subprocess.run(["git", "show", f"origin/claude/{EXP}-slice-{k}:{REL}/{lab}.jsonl"], capture_output=True, text=True, check=True).stdout
-        except subprocess.CalledProcessError:
-            continue
+        except subprocess.CalledProcessError as e:
+            print(f"slice {k}: {lab}: git show failed ({e.stderr.strip()[:80]})"); continue
         for line in out.splitlines():
             if line.strip():
                 r = json.loads(line); rows.setdefault(r["i"], r)
