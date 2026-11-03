@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import math
 import sys
+import os
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +31,7 @@ sys.dont_write_bytecode = True
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-MAIN = Path("/home/user/fc-abr")
+MAIN = Path(os.environ.get("FCABR_REPO") or next(q for q in Path(__file__).resolve().parents if (q / "pipeline" / "lock_r13.py").is_file()))
 PIPE = MAIN / "pipeline"
 for _p in (str(MAIN / "abr_v2" / "src"), str(PIPE), str(MAIN / "realplayer11")):
     if _p not in sys.path:

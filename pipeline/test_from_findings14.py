@@ -154,12 +154,12 @@ def test_retry_keeps_lane_alive() -> str:
             raise RuntimeError("player error in w7-b: Failed to fetch\n  at fetch_init player.html:118")
         return f"ok:{pol}"
 
-    res, tries = ff.run_window_with_retry(run_slot, [("a", "x"), ("b", "y"), ("c", "z")], "w7", retries=3)
+    res, tries = ff.run_window_with_retry(run_slot, [("a", "x"), ("b", "y"), ("c", "z")], "w7", retries=3, sleep=lambda s: None)
     assert set(res) == {"a", "b", "c"} and len(tries) == 1 and tries[0]["class"] == "init_fetch" and tries[0]["slot"] == "b"
     assert calls == ["w7-a", "w7-b", "w7-a-r1", "w7-b-r1", "w7-c-r1"], calls
     try:                                                                # persistent failure surfaces after 1 + retries tries
         ff.run_window_with_retry(lambda s, p: (_ for _ in ()).throw(RuntimeError("session produced no result")), [("a", "x")],
-                                 "w8", retries=2)
+                                 "w8", retries=2, sleep=lambda s: None)
         raise AssertionError("no raise")
     except RuntimeError as e:
         assert "failed 3 times" in str(e)
