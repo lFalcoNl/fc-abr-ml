@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T15:58Z",
+  "updated_utc": "2026-11-03T16:30Z",
   "controller": "session_01DiwyE24NoSTbHSzsEbVvJB (Fable 5.1, R14 re-audit) on branch claude/r14-fable; coordinator session_01N7LgNujEPt2h6HbLCt3xfW keeps RP13 final analysis and the D3/D4 queue",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "R14F phase B done for tooling/audit/PREREG draft; phase C in progress (adversarial code review of phase B; PIPELINE_R14F writer; dev runs)",
-  "current_milestone": "Committed: AUDIT_R14F.md, PREREG_R14.md DRAFT (check OK), T1-T5 + integration, TESTS.md (29 commands pass). Running: review_phaseB (Opus), PIPELINE_R14F writer (Opus), R14F-dev-1 ablation (~2000/3000), R14F-dev-2 variants queued.",
+  "current_milestone": "A done (AUDIT_R14F). B: tooling T1-T5 + integration committed; adversarial review (3 high, 5 medium, 11 low) being fixed by a Sonnet fixer; PREREG_R14 DRAFT (check OK); PIPELINE_R14F.md committed. D3 merged from claude/r14-audit. Dev: R14F-dev-1 scoring; dev-2 (variants) playing; dev-3 (readiness) queued. Browser-machine setup done here (rp user, mahimahi, chromium-1194 sha OK); pilot after the sim runs.",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -22,13 +22,15 @@
     "rp13_workers": "all archived 14:15Z (Amendment RP13-2)"
   },
   "detached_jobs": [
-    "R14F-dev-1 planner ablation (pipeline/r14/planner_runs, 3 workers nice 19; log scratchpad/jobs/planner_ablation.log)",
-    "keep-alive wait (run_in_background)"
+    "R14F-dev-1 planner ablation score (scratchpad/jobs/planner_ablation.log)",
+    "R14F-dev-2 variants (scratchpad/jobs/variants.log)",
+    "R14F-dev-3 readiness queued (scratchpad/jobs/readiness.log)",
+    "keep-alive wait (run_in_background, 2 h, re-armed 16:27Z)"
   ],
   "scheduled": [
     "self check-in trig_013W8KFBTP1FvgLUW6GQ2RCw 15:27Z (re-armed hourly)",
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25"
   ],
-  "next_action": "fix review findings; commit PIPELINE_R14F.md; when dev-1 ends: score, commit rows tgz + LEDGER dev_result; dev-2 play+score, LEDGER dev_result; phase C sim run of r11c vs the R14 pool with claim14 on rp9 3000 + trainsel (rule committed first); owner report ~17:20Z; browser pilot: not possible here (no rp user / pinned Chromium), state it.",
+  "next_action": "commit review fixes + TESTS.md rerun; LEDGER dev_result for dev-1 (+rows tgz); owner report at 17:30Z check-in; dev-2/dev-3 results + LEDGER; browser pilot (LEDGER hypothesis first) after dev-3; final report.",
   "last_checkin": "2026-11-03T05:03Z"
 }
