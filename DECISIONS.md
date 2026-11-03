@@ -115,3 +115,11 @@ Hourly check-in re-created; the D4 watcher doubles as the keep-alive wait. Owner
   Sonnet/Haiku for implementation, one verifier only for freeze-deciding items. Predicted power per primary claim goes into PREREG_R14.
 - Still to set together after the margin run: RP_WINDOWS / MIN_ANALYSED / segments in gate_r14 + claim14 + PREREG s8; confirm14/test14
   sizes (T3 suggests 3000-3500 for 90% in the simulator); stale register rows D3/D5/D9.
+
+## 2026-11-03 21:00Z: HOLD on the R14 freeze/draw/launch (coordinator relaying the owner; verified on main d838bd82)
+- The owner is deciding on PLAN_REALWORLD.md (unmodified dash.js player for every arm, ML in-browser through dash.js's custom ABR-rule
+  API, comparators dash.js Dynamic / dash.js BOLA / RobustMPC / Fugu from released code, VMAF metrics). The 20:40Z pre-approval is
+  suspended: no freeze, draw, simulator look or launch from this session until further notice.
+- Kept running because it carries over to either plan: Puffer vendoring + upstream-diff test + C++ shim + released14.py (Fugu, RobustMPC),
+  the T4 committed-week-cache command and worker pre-setup brief, the RP13-week window cache build. Paused to save tokens: the Sabre BOLA
+  side track (dash.js BOLA replaces it in the new plan; its partial files stay on disk, LEDGER R14F-dev-sabre-parity stays unused).

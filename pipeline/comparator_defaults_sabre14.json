@@ -1,0 +1,35 @@
+{
+ "_doc": "Sabre (UMass-LIDS/sabre) defaults as run by `python sabre.py` with no flags. Every line is in third_party/sabre@09b03bb0f4f90660a2504a6b2fb48d2f06333706/src/sabre.py (the pinned, unmodified file). class: published_default = value the authors' CLI/class sets; adapter_units = unit conversion only; env_mismatch = Sabre's value differs from our player, kept at Sabre's value and disclosed.",
+ "repo": "UMass-LIDS/sabre",
+ "commit": "09b03bb0f4f90660a2504a6b2fb48d2f06333706",
+ "file": "src/sabre.py",
+ "variant_default": {"abr": "bolae", "class": "BolaEnh", "value_line": 958, "cli_default_line": 1246,
+   "note": "abr_default = 'bolae' (line 958) is the CLI --abr default (line 1246): BOLA-E, i.e. class BolaEnh (lines 725-957, registered at 957). Plain BOLA (class Bola, 605-723) is `-a bola`; the registered arm is sabre_bolae."},
+ "params": {
+  "abr": {"value": "bolae", "line": 958, "class": "published_default"},
+  "moving_average": {"value": "ewma", "line": 603, "cli_line": 1257, "class": "published_default"},
+  "half_life_s": {"value": [3, 8], "line": 1264, "class": "published_default", "note": "Ewma multiplies by 1000 (line 566) -> [3000, 8000] ms"},
+  "gamma_p": {"value": 5, "line": 1252, "class": "published_default", "note": "passed in config; BolaEnh ignores it unless no_ibr (line 747-749)"},
+  "max_buffer_s": {"value": 25, "line": 1274, "class": "env_mismatch", "note": "Sabre player buffer 25 s; our player caps the buffer at 15 s (LadderConfig.buffer_cap_s). BolaEnh uses max(10000 + 2000*n_rungs, buffer_size) = 26000 ms for our 8 rungs (lines 751-754), so the 25 s value does not bind; the BOLA-E target (26 s) exceeds our 15 s cap"},
+  "abr_osc": {"value": false, "line": 1341, "cli_line": 1250, "class": "published_default"},
+  "abr_basic": {"value": false, "line": 1342, "cli_line": 1248, "class": "published_default"},
+  "no_insufficient_buffer_rule": {"value": false, "line": 1343, "cli_line": 1254, "class": "published_default"},
+  "no_abandon": {"value": false, "line": 1426, "cli_line": 1276, "class": "published_default", "note": "abandonment is ON: abr.check_abandon (BolaEnh.check_abandon, lines 926-958) is passed to the network model; it is Sabre's own rule, played only through fetch_rule"},
+  "replace": {"value": "none", "line": 1272, "class": "published_default", "note": "no segment replacement (NoReplace)"},
+  "minimum_buffer_ms": {"value": 10000, "line": 727, "class": "published_default"},
+  "minimum_buffer_per_level_ms": {"value": 2000, "line": 728, "class": "published_default"},
+  "low_buffer_safety_factor": {"value": 0.5, "line": 729, "class": "published_default"},
+  "low_buffer_safety_factor_init": {"value": 0.9, "line": 730, "class": "published_default"},
+  "min_progress_size_bits": {"value": 12000, "line": 208, "class": "published_default", "note": "abandonment check cadence of Sabre's network model (NetworkModel.download, lines 373-440)"},
+  "min_progress_time_ms": {"value": 50, "line": 209, "class": "published_default"},
+  "segment_time_ms": {"value": 4004, "class": "adapter_units", "note": "our ladder's segment_duration_s * 1000 (Sabre reads it from movie.json)"},
+  "bitrates_kbps": {"value": [200, 400, 800, 1500, 3000, 6000, 10000, 16000], "class": "adapter_units", "note": "our ladder (Sabre reads bitrates_kbps from movie.json, line 1317)"}
+ },
+ "unhonoured_sabre_assumptions": [
+  "Sabre's player starts playing at once; ours has a startup fill to 6 s (nothing drains before): during startup the adapter passes Sabre buffer_s unchanged and Sabre's abandonment still runs.",
+  "Sabre's buffer cap is 25 s and its 'full buffer delay' (lines 1402-1409) never triggers under our 15 s cap; our player idles by its own rule, and the adapter does not call report_delay for it.",
+  "BolaEnh decides from nominal bitrates and ignores segment sizes (get_quality_delay, 816-883); our VBR sizes only enter through the simulated download.",
+  "Sabre's main loop sets `abandon_to_quality` but reads `abandoned_to_quality` (set at line 1488 and 1417, read at 1411 and 1415, initialised at 1387): the typo means an abandoned segment is simply re-decided by get_quality_delay. The adapter reproduces what the code does, not what the comment intends.",
+  "download time cap: the simulator's 600 s per-segment cap is kept (Sabre has none)."
+ ]
+}
