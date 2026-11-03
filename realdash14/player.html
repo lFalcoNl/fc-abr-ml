@@ -46,10 +46,10 @@ async function main() {
     const r = e.request;
     if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
     const o = {index: r.index, rung: r.representation.absoluteIndex, bytes: r.bytesLoaded, media_duration_s: r.duration,
-               t_request_ms: (r.requestStartDate ? r.requestStartDate.getTime() - performance.timeOrigin : null)};
+               t_request_ms: (r.startDate ? r.startDate.getTime() - performance.timeOrigin : null)};
     ev("segment_loaded", o);
-    extra.requests.push({index: r.index, rung: o.rung, bytes: o.bytes, start: +r.requestStartDate, first_byte: +r.firstByteDate,
-                         end: +r.requestEndDate, t_end: t(), buffer_s: player.getBufferLength("video")});
+    extra.requests.push({index: r.index, rung: o.rung, bytes: o.bytes, start: +r.startDate, first_byte: +r.firstByteDate,
+                         end: +r.endDate, t_end: t(), buffer_s: player.getBufferLength("video")});
     if (++done >= N) setTimeout(finish, 250);
   });
   player.on(E.FRAGMENT_LOADING_ABANDONED, e => extra.abandons.push({t: t(), index: e.request && e.request.index,
