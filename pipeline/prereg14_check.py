@@ -2,8 +2,8 @@
 """Check PREREG_R14.md before the freeze (PIPELINE_R14.md checklist item 15a): no open `[[Dn ...]]` decision marker,
 decisions D1-D12 all present in the register, and the constants in section 8 equal the constants in the code.
 
-    python3 pipeline/r14/prereg14_check.py PREREG_R14.md [--gate gate_r14.py] [--claim claim14.py] [--freeze]
-    python3 pipeline/r14/prereg14_check.py --self-test
+    python3 pipeline/prereg14_check.py pipeline/PREREG_R14.md [--gate gate_r14.py] [--claim claim14.py] [--freeze]
+    python3 pipeline/prereg14_check.py --self-test
 
 Exit 0 only when nothing is open and every constant agrees. ``--freeze`` also requires ``DRAFT = False`` in the gate.
 Reads text only (the code is parsed with ``ast``, never imported or run); touches no sealed data.
@@ -18,14 +18,21 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MARK = re.compile(r"\[\[D\d+")
+# T3: constants of the claim that PREREG section 8 must state (DRAFT values in claim14.py): the pool, the P.1203 switch
+# ('none' = secondary; 'sup'; 'ni:<margin>'), the failed-window and lost-machine limits, the stall NI margins.
+NI_STALL_KEYS = ("rebuffer_s", "rebuffer_ratio", "stall_count", "longest_stall_s", "stalled")
+CLAIM_KEYS = ("pool", "primary_p1203", "max_excluded", "min_analysed", *(f"ni_stall_{m}" for m in NI_STALL_KEYS))
 CONST_KEYS = ("machines", "push_every", "order_seed", "lanes", "rp_windows", "confirm_windows", "test_windows",
-              "bootstrap_seed_decide", "bootstrap_seed_report", "alpha", "candidate")
+              "bootstrap_seed_decide", "bootstrap_seed_report", "alpha", "candidate",
+              *CLAIM_KEYS)
 
 
 def module_consts(path: Path) -> dict[str, object]:
     """Top-level NAME = <literal or arithmetic on earlier names> and tuple targets, evaluated without running the module."""
     env: dict[str, object] = {}
     for node in ast.parse(path.read_text()).body:
+        if isinstance(node, ast.AnnAssign) and node.value is not None and isinstance(node.target, ast.Name):
+            node = ast.Assign(targets=[node.target], value=node.value)            # NAME: type = literal
         if isinstance(node, ast.Assign):
             try:
                 val = eval(compile(ast.Expression(node.value), str(path), "eval"), {"__builtins__": {}}, dict(env))  # noqa: S307
@@ -49,6 +56,33 @@ def prereg_block(text: str) -> dict[str, str]:
             if "=" in line:
                 k, v = line.split("=", 1)
                 out[k.strip()] = v.strip()
+    return out
+
+
+def _p1203_text(v: object) -> str:
+    return "none" if v is None else (f"ni:{v[1]:g}" if isinstance(v, tuple) else str(v))
+
+
+def claim_problems(block: dict[str, str], c: dict[str, object]) -> list[str]:
+    """PREREG section 8's claim constants against claim14.py (T3): the text must match the code, key by key."""
+    want: dict[str, str] = {"pool": ",".join(c.get("COMPARATORS") or ()),                  # type: ignore[arg-type]
+                            "primary_p1203": _p1203_text(c.get("PRIMARY_P1203", "?")),
+                            "max_excluded": str(c.get("MAX_EXCLUDED")), "min_analysed": str(c.get("MIN_ANALYSED"))}
+    ni = c.get("NI_STALL") or {}
+    for m in NI_STALL_KEYS:
+        want[f"ni_stall_{m}"] = f"{ni.get(m):g}" if isinstance(ni, dict) and m in ni else "?"      # type: ignore[union-attr]
+    out = []
+    for k in CLAIM_KEYS:
+        if k not in block or MARK.search(block[k]):
+            continue                                              # reported elsewhere (missing / open)
+        got = block[k].replace(" ", "")
+        if k.startswith("ni_stall_"):
+            try:
+                got = f"{float(got):g}"
+            except ValueError:
+                pass
+        if got != want[k]:
+            out.append(f"constant {k}: PREREG says {block[k]!r}, code says {want[k]!r}")
     return out
 
 
@@ -81,31 +115,34 @@ def check(prereg: Path, gate: Path, claim: Path, freeze: bool = False) -> list[s
             continue
         if reg != code_val:
             problems.append(f"constant {k}: PREREG says {reg!r}, code says {code_val!r}")
+    problems += claim_problems(block, c)
     if freeze and g.get("DRAFT") is not False:
         problems.append(f"{gate.name}: DRAFT is {g.get('DRAFT')!r}; the freeze commit sets it False")
     return problems
 
 
 def self_test() -> int:
-    scratch = Path("/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill")
-    scratch.mkdir(parents=True, exist_ok=True)
     fails = 0
 
     def ok(name: str, cond: bool) -> None:
         nonlocal fails
         fails += not cond
         print(("ok   " if cond else "FAIL ") + name)
-    with tempfile.TemporaryDirectory(dir=scratch) as td:
+    with tempfile.TemporaryDirectory() as td:
         d = Path(td)
         gate = d / "gate.py"
         claim = d / "claim.py"
         gate.write_text("DRAFT = True\nMACHINES = 12\nPUSH_EVERY = 50 * MACHINES\nORDER_SEED = 14052\nRP_WINDOWS = 6000\n"
                         "SIM_WEEKS = {'confirm14': 1500, 'test14': 3000}\nCAND_NAME = 'r11c'\n")
-        claim.write_text("ALPHA = 0.05\nSEED_DECIDE, SEED_REPORT = 14050, 14051\n")
+        claim.write_text("ALPHA = 0.05\nSEED_DECIDE, SEED_REPORT = 14050, 14051\nR = ('a', 'b')\nX = ('c',)\nCOMPARATORS = R + X\n"
+                         "PRIMARY_P1203 = None\nMAX_EXCLUDED: int | None = 30\nMIN_ANALYSED = 4800\n"
+                         "NI_STALL = {'rebuffer_s': 0.02, 'rebuffer_ratio': 0.0001, 'stall_count': 0.01, 'longest_stall_s': 0.02, 'stalled': 0.005}\n")
         rows = "".join(f"| D{i} | x |\n" for i in range(1, 13))
         good = ("%s\n```\nPREREG_CONSTANTS\nmachines = 12\npush_every = 600\norder_seed = 14052\nlanes = 8\nrp_windows = 6000\n"
                 "confirm_windows = 1500\ntest_windows = 3000\nbootstrap_seed_decide = 14050\nbootstrap_seed_report = 14051\n"
-                "alpha = 0.05\ncandidate = r11c\n```\n" % rows)
+                "alpha = 0.05\ncandidate = r11c\npool = a,b,c\nprimary_p1203 = none\nmax_excluded = 30\nmin_analysed = 4800\n"
+                "ni_stall_rebuffer_s = 0.02\nni_stall_rebuffer_ratio = 0.0001\nni_stall_stall_count = 0.01\n"
+                "ni_stall_longest_stall_s = 0.02\nni_stall_stalled = 0.005\n```\n" % rows)
         p = d / "p.md"
         p.write_text(good)
         ok("a complete, consistent register passes", check(p, gate, claim) == [])
@@ -120,12 +157,24 @@ def self_test() -> int:
         ok("a missing constant is reported", any("no constant 'alpha'" in x for x in check(p, gate, claim)))
         p.write_text(good.replace("push_every = 600", "push_every = 500"))
         ok("PUSH_EVERY 500 vs the code's 50 x MACHINES = 600 is reported", any("push_every" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("max_excluded = 30", "max_excluded = 60"))
+        ok("a MAX_EXCLUDED that differs from the code is reported", any("max_excluded: PREREG says '60', code says '30'" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("primary_p1203 = none", "primary_p1203 = sup"))
+        ok("a P.1203 switch that differs from the code is reported", any("primary_p1203" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("ni_stall_stalled = 0.005", "ni_stall_stalled = 0.01"))
+        ok("a changed NI stall margin is reported", any("ni_stall_stalled" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("pool = a,b,c", "pool = a,b"))
+        ok("a pool that differs from the code is reported", any("pool: PREREG" in x for x in check(p, gate, claim)))
+        p.write_text(good.replace("max_excluded = 30\n", ""))
+        ok("a missing claim constant is reported", any("no constant 'max_excluded'" in x for x in check(p, gate, claim)))
         ok("module_consts evaluates arithmetic and tuple targets", module_consts(gate)["PUSH_EVERY"] == 600 and module_consts(claim)["SEED_REPORT"] == 14051)
     real = HERE / "PREREG_R14.md"
     if real.is_file() and (HERE / "gate_r14.py").is_file():
         probs = check(real, HERE / "gate_r14.py", HERE / "claim14.py")
         decisions = {re.search(r"\[\[D\d+", x).group(0) for x in probs if "open decision" in x}      # type: ignore[union-attr]
-        ok("the real skeleton has no problem except open decisions D1..D12", all("open decision" in x for x in probs))
+        ok("the real skeleton has no problem except open decisions and not-yet-written claim constants (T3 keys)",
+           all("open decision" in x or any(f"no constant {k!r}" in x for k in CLAIM_KEYS) for x in probs))
+        print(f"info {sum('no constant' in x for x in probs)} claim constants are not yet in PREREG section 8")
         print(f"info the skeleton still has {sum('open decision' in x for x in probs)} open-marker lines "
               f"covering {sorted(decisions, key=lambda s: int(s[3:]))}")
     print("prereg14_check self-test OK" if not fails else f"prereg14_check self-test FAILED: {fails}")
