@@ -122,3 +122,77 @@
 ### rc=0 4s
 ### nice -n 19 python3 -B retrain14.py --toy bank abandon --variant V1 --tag c --max-parts 1
 [retrain14 23:27:42] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:29:04] abandonbank9c/part_10000.npz done in 83s
+[retrain14 23:29:04] 1 parts in 83s
+### rc=0 85s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag c --seed 0
+[retrain14 23:29:07] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 0 trained
+[retrain14 23:29:08] abandonc seed 0 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag c --seed 1
+[retrain14 23:29:10] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 1 trained
+[retrain14 23:29:11] abandonc seed 1 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag c --seed 2
+[retrain14 23:29:15] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 2 trained
+[retrain14 23:29:16] abandonc seed 2 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag c --seed 3
+[retrain14 23:29:19] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 3 trained
+[retrain14 23:29:20] abandonc seed 3 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag c --seed 4
+[retrain14 23:29:23] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 4 trained
+[retrain14 23:29:24] abandonc seed 4 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy eval abandon --variant V1 --tag c
+[retrain14 23:29:27] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+/home/user/fc-abr-ml/pipeline/stallnet8.py:80: RuntimeWarning: invalid value encountered in scalar divide
+  return float((rk[y].sum() - p * (p + 1) / 2) / (p * (len(y) - p)))
+/home/user/fc-abr-ml/pipeline/abandonnet9.py:196: RuntimeWarning: Mean of empty slice
+  print(f"  threshold {th}: stalling downloads caught {flagged[ys].mean():.3f}; "
+/usr/local/lib/python3.13/site-packages/numpy/_core/_methods.py:142: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+held-out: 34 checks, 33 downloads above the lowest rung in 5 windows; 0 of them stall if continued (0.000 a window)
+seed 0: per-check AUC nan
+  threshold 0.1: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.2: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.3: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.5: stalling downloads caught nan; false alarms 0.200 a window
+  threshold 0.7: stalling downloads caught nan; false alarms 0.000 a window
+seed 1: per-check AUC nan
+  threshold 0.1: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.2: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.3: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.5: stalling downloads caught nan; false alarms 2.000 a window
+  threshold 0.7: stalling downloads caught nan; false alarms 0.000 a window
+seed 2: per-check AUC nan
+  threshold 0.1: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.2: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.3: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.5: stalling downloads caught nan; false alarms 0.000 a window
+  threshold 0.7: stalling downloads caught nan; false alarms 0.000 a window
+seed 3: per-check AUC nan
+  threshold 0.1: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.2: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.3: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.5: stalling downloads caught nan; false alarms 0.000 a window
+  threshold 0.7: stalling downloads caught nan; false alarms 0.000 a window
+seed 4: per-check AUC nan
+  threshold 0.1: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.2: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.3: stalling downloads caught nan; false alarms 6.600 a window
+  threshold 0.5: stalling downloads caught nan; false alarms 0.000 a window
+  threshold 0.7: stalling downloads caught nan; false alarms 0.000 a window
+
+### rc=0 2s
+### nice -n 19 python3 -B retrain14.py --toy verify --variant V1
+[retrain14 23:29:29] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:29:29] rc: d_in 28 hidden 256 grid 12; ttp: 8 steps; stall net loaded (prob on zeros 0.000)
+[retrain14 23:29:31] played window 0 with RCABR10: 100 segments, rebuffer 0.00s, mean rung 6.79
+### rc=0 5s
