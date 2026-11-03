@@ -85,3 +85,15 @@ R14F-dev-2: all four r11c variants rejected under the pre-committed rule, r11c s
 (pipeline/r14f/briefs/resume/): T2 pool design (Opus, design only), T1 trigger analysis on the burned RP13 data (Opus, no training
 before a LEDGER hypothesis line), phase-B fix follow-up (Sonnet: verify, triage item 15, re-sweep), T3 claim set + power (Sonnet).
 Hourly check-in re-created; the D4 watcher doubles as the keep-alive wait. Owner report sent in the chat at 20:25Z.
+
+## 2026-11-03 20:50Z: T2 pool under the released-code rule (Fable session; owner's defaults applied, coordinator informed)
+- T2 design (pipeline/r14f/design_default_pool.md): none of the 10 current arms is released code at published defaults. Upstream pins:
+  Puffer 7694567 (linear_bba, mpc, robust_mpc, puffer_ttp; C++, runnable unmodified on our 8-rung media), released Fugu TTP weights
+  bbr-20220115-1, dash.js 5.2.1 a9a8542c, Pensieve 1120bb1 (its released model is 6-action/4300 kb/s: cannot run unmodified).
+- Registered pool aimed at the 08:00Z freeze: Puffer's bba, mpc, robustmpc (+ fugu if the libtorch build and parity check are done by
+  03:00Z). dash.js needs a 16-24 h Node shim: out unless the owner moves the freeze (Q14). Pensieve, TTP-MPC, our BOLA, cons_*, dj_*,
+  sb_*, a1_*, and every comparator + ML-trigger arm become descriptive.
+- Default answers used until the owner says otherwise: Q1 Puffer linear_bba; Q2 Puffer MPC/RobustMPC count as released; Q3 TTP
+  bbr-20220115-1; Q9 Puffer arms never abandon; Q11 chunk 0 at rung 0 for all, StartupLowest removed; Q12 I/O-only stand-in headers.
+- LEDGER R14F-dev-pool-parity (descriptive) committed before the parity replay; implementation part A (vendor, manifest + hash test,
+  C++ shim/adapter, released14.py, parity) launched on Opus; wiring (claim14/gate/harness) waits for T3 and T4 to finish their edits.
