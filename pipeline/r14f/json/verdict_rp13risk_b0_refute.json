@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "rp13risk-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "I could not refute this, and the RP13 result now confirms it. RP13 FAILED P.1203 vs BBA: diff +0.0032, CI [-0.0044, 0.0108], p 0.209, on both seeds. The browser and simulator numbers the finder quotes match the committed output, and so does the LEDGER pilot line. The RP9 margin of +0.0386 matches score.txt. The cited PREREG_R14.md:44-48 is the D1 placeholder, not a sentence that keeps r11c. It only says r11c stays 'if not' accepted, so the finder's wording is slightly loose. Not verified: the closed-form P of 0.639/0.626. 0.639 appears in rp13risk_risk.out; 0.626 at 4900 is not in any committed output.",
+   "evidence": "final.json real/comparators/bba/tests/p1203: sup diff 0.0032 ci [-0.0044,0.0108] p 0.2088 pass False (second seed p 0.212 False); TEST_LOOKS last line: rp13 n_windows 4900 decision FAIL passed 58 of 60. rp13risk_gap_v5.out:3 'p1203 real 4.1900 | v4 4.2574 | v5 unit 4.2529'; :12 abandons real 0.3023 v5 0.1763 (1.71); :85 'ML P.1203 real-v5: all -0.0628; windows with extra real abandons -0.3322 (n 258)'. LEDGER.jsonl:389 'Pooled with pilot1, P.1203 vs BBA about +0.006 ... refetch at rung 0 after an abandonment'. score.txt ml_s0..s4 p1203 4.2456/4.2440/4.2477/4.2474/4.2460 (mean 4.2461), a1_bba 4.2075. rp13risk_risk.out bba p1203 P 0.639."
+  },
+  {
+   "id": "rp13risk-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "The rows of the R13 browser pilots (pilot1/2/3, LEDGER 387/389/391, played with realplayer13/pilot13.py) are not in the repo and never were in git history. PIPELINE_R14.md:116 plans to write 'realplayer13/runs/<tag>.jsonl, committed', but no such run exists. D7 (PREREG_R14.md:26) uses that pilot as its evidence. One nuance: older pilot rows are committed (realplayer11/runs/r10b_extra*.jsonl, the r10b ML), but none of them are from the r11c/R13 pool pilots.",
+   "evidence": "ls realplayer13/runs pipeline/p13_runs/rp9 -> 'No such file or directory' (both); git ls-files | grep -c realplayer13/runs -> 0; git log --all --oneline -- realplayer13/runs pipeline/p13_runs/rp9 -> empty; realplayer13/ holds only code (control.py ... pilot13.py, server.py); PIPELINE_R14.md:116 '| browser pilot, R13 pool (rp13risk-2) | python ../realplayer13/pilot13.py --windows step10 ... | realplayer13/runs/<tag>.jsonl, **committed** |'; git show 08d1218e:pipeline/r14/PREREG_R14.md line 26 = D7 row citing that pilot."
+  },
+  {
+   "id": "rp13risk-3",
+   "holds": false,
+   "status_ok": false,
+   "severity": "high",
+   "reason": "The RP13 result refutes the finder's 'refuted' label. stall_count vs RobustMPC is one of the two tests that failed in RP13: diff +0.0033, CI [-0.0010, 0.0075], p 0.074, failing on both seeds. A risk the finder put at 11-14% happened, so it cannot be called refuted or low. The finder's P values of 0.888/0.865/0.805/0.785 are not in the committed outputs. The committed rp13risk_risk.out gives P 0.807 for this test, which is closer to the 'one in five' risk the finder set out to refute. The recommendation on the dash.js and conservative comparators still makes sense, but the main claim does not hold.",
+   "evidence": "final.json real/comparators/robustmpc/tests/stall_count: sup diff 0.0033 margin 0.0 ci [-0.0010,0.0075] p 0.0742 pass False; real_second_seed p 0.0749 False. rp13risk_risk.out row 'robustmpc stall_count sup 0.0126 0.0212 -0.0026 0.0028 0.0100 0.0024 0.0060 0.995 0.807'. grep 0.888|0.865|0.805|0.785 in rp13risk_risk.out / rp13risk_sensitivity.out -> no match. rp13risk_sensitivity.out:20-22 mu_sim 0.0126 gives P(tau .006) 0.89/0.80/0.70."
+  },
+  {
+   "id": "rp13risk-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The numbers check out, and the RP13 result supports the stated headroom. The SSIM NI vs BBA test passed there with diff -0.1398, CI lower bound -0.1462 against a 0.2 margin. That leaves 0.054-0.06 dB of headroom, inside the finder's 0.05-0.09 range. The test13 seed-unit values and the D1 gap match. It is right to call this a disclosure item: the test passed in RP13 and no fix exists.",
+   "evidence": "final.json real/comparators/bba/tests/ssim_db: NI diff -0.1398 margin 0.2 ci [-0.1462,-0.1335] pass True. sealed_test13/look.json (committed summary) seed_13050 units s0..s4 bba ssim_db -0.1447/-0.1478/-0.1467/-0.1442/-0.1439, mean -0.1455. score.txt ml ssim_db ~20.789 vs a1_bba 20.8930 (-0.104). rp13risk_risk.out 'bba ssim_db NI ... P 0.803'. P 0.797 at 4900: not verified."
+  },
+  {
+   "id": "rp13risk-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The figures match the committed rp13risk_gap_v5.out, and the decider.py lines say what the finder claims. It logs every /decide and /progress body with its reply, while the reply holds only rung/rule/check or abandon/rung, so the planner's throughput estimate is not logged. The file is unchanged from 08d1218e. I found no script that analyses the comparators' gap. pipeline/r11_gap.py reads the player logs, but it only explains the ML-vs-TTP-MPC gap.",
+   "evidence": "rp13risk_gap_v5.out:23 'robustmpc qoe_lin real 11.2704 | v4 12.8329 | v5 12.7810'; :24 'robustmpc p1203 real 3.9317 ... v5 4.1583'; :56 'robustmpc qoe_lin 2.0471 0.9148 ...'. realplayer14/decider.py:90-96 rec = {sid, policy, t, **body, **reply} written to LOG; answer() returns {'abandon','rung'} (l.47) or {'rung','rule','check'} (l.53). diff vs git show 08d1218e:pipeline/r14/realplayer14/decider.py -> SAME. r11_gap.py docstring: 'why the real player costs the ML more QoE than TTP-MPC'."
+  }
+ ]
+}

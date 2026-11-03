@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "rp13risk-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "Re-ran rp13risk_gap_v5.py with paths rewritten to this checkout. rp9.jsonl is present locally, so git show was not needed. The output is byte-identical to the committed .out, including the cited lines. The closed-form P(pass) re-derives as 0.639 at 6000 windows and 0.626 at 4900. LEDGER:389 says pooled P.1203 ML-BBA is about +0.006. The D1 margin is ML 5-seed mean 4.2461 minus a1_bba 4.2075 = +0.0386, and +0.0386-0.045 is about -0.006. The risk has now happened: RP13 final.json shows p1203 vs BBA diff +0.0032, CI [-0.0044, 0.0108], p 0.2088, pass false. That is the test that failed RP13. Not verified: that the real-trigger and outage-forecast fix gates failed (the result JSONs have no gate or verdict field). PREREG_R14.md:44-48 is a D1 placeholder that says r11c stays if no fix is accepted. It is a default by template, not a decision.",
+   "evidence": "python3 -I scratch/gap.py > gap.out; diff gap.out pipeline/r14/rp13risk_gap_v5.out -> IDENTICAL ('p1203 real 4.1900 | v4 4.2574 | v5 unit 4.2529'; 'all -0.0628; ... -0.3322 (n 258)'; abandons real 0.3023 v5 0.1763 = 1.71x). scratch/calc.py: 'bba p1203 P6000 0.639 P4900 0.626'. LEDGER.jsonl:389 '...Pooled with pilot1, P.1203 vs BBA about +0.006'. score.txt:3-9 ml_s0..4 p1203 4.2456/4.2440/4.2477/4.2474/4.2460, a1_bba 4.2075. final.json real.comparators.bba.p1203: sup diff 0.0032 ci [-0.0044,0.0108] p 0.2088 pass False. results_ssim_bounded/full/summary.txt: 'selected NONE -> none feasible ... r11c stays'."
+  },
+  {
+   "id": "rp13risk-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Neither directory exists, git tracks nothing under realplayer13/runs, and git log --all on both paths is empty. PIPELINE_R14.md:116 does not claim the rows are committed. It tells the operator to commit them (output column 'realplayer13/runs/<tag>.jsonl, **committed**'). PIPELINE_R14.md:126-128 itself says the R13 browser pilots were left local and are lost. So the evidence gap is real, but the finder's phrase \"says rows 'committed'\" misreads an instruction as a claim. D7 is at PREREG_R14.md:26 and depends on that committed full-pool pilot.",
+   "evidence": "ls realplayer13/runs pipeline/p13_runs/rp9 -> 'No such file or directory' (both); git ls-files | grep -c realplayer13/runs -> 0; git log --all --oneline -- realplayer13/runs pipeline/p13_runs/rp9 -> (empty); grep -n '^| D7' pipeline/PREREG_R14.md -> 26: '...realplayer13/pilot13.py --windows step10, committed rows...'; PIPELINE_R14.md:128 'browser pilots behind the freeze were left \"(local)\" and are lost'."
+  },
+  {
+   "id": "rp13risk-3",
+   "holds": false,
+   "status_ok": false,
+   "severity": "high",
+   "reason": "The refutation does not hold. (a) The SEs are wrong. claim13's CIs are two-sided 1-alpha quantiles (common.py:241, alpha 0.05), so the SE is width/(2*1.96) = 0.0044/0.0049. The finder's 0.0053/0.0059 equal width/(2*1.645). With the correct SEs, Q is 3.98 and DL tau 0.0040 (not 3.05/0.0033), and P is 0.868/0.846. The finder's own inputs reproduce as Q 3.05, tau 0.0034, P 0.890/0.867. (b) The finder's own tau=0.006 case gives P 0.807/0.787, a risk of 19-21%, which is 'one in five'. Calling the claim refuted is internally inconsistent. (c) The risk has now happened: RP13 final.json fails stall_count vs RobustMPC, diff +0.0033, CI [-0.0010, 0.0075], p 0.0742. The model projected mu 0.0100. Under claim13.one, diff = comparator - ML for lower-is-better metrics, so +0.0033 favours the ML but is not significant. LEDGER:405's 'against the ML' gets the sign wrong. R14 keeps R13's primary list (PREREG_R14 D5), so this is a demonstrated failure mode for R14.",
+   "evidence": "python3 -I scratch/risk.py; diff vs rp13risk_risk.out -> IDENTICAL; risk.json robustmpc stall_count weeks [0.0126,0.0212,0.00967] mu 0.0100 se_b6000 0.00238. common.py:241 'lo, hi = np.quantile(means, [alpha / 2, 1 - alpha / 2])'. scratch/calc.py: test13 SE 0.00442, confirm13 SE 0.00494 (z 1.96). scratch/dl.py: [0.0053,0.0059,0.003] Q 3.05 tau 0.0034 P [0.89,0.867,0.807,0.787]; [0.00442,0.00494,0.003] Q 3.98 tau 0.0040 P [0.868,0.846,0.807,0.787]. final.json real.comparators.robustmpc.stall_count: sup diff 0.0033 ci [-0.001,0.0075] p 0.0742 pass False. claim13.py:40 'diff = (a - b) if HIGHER.get(m) else (b - a)'."
+  },
+  {
+   "id": "rp13risk-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The seed-unit ssim_db diffs vs BBA in test13 look.json run from -0.1439 to -0.1478 (mean -0.1455), so headroom to the 0.2 margin is 0.052-0.056 dB in test13 and 0.093 in confirm13. The closed-form P re-derives as 0.803 at 6000 and 0.797 at 4900. D1 gives ML mean 20.789 vs a1_bba 20.893, a gap of -0.104 dB. D2 had no feasible arm. RP13 final: ssim_db vs BBA diff -0.1398, CI [-0.1462, -0.1335], NI passed with about 0.06 dB to spare. The risk is real but did not happen. Disclosure or registration is the right label.",
+   "evidence": "scratch/calc.py: 'units t13 ssim vs bba [mean -0.1455, s0 -0.1447, s1 -0.1478, s2 -0.1467, s3 -0.1442, s4 -0.1439]'; 'bba ssim_db P6000 0.803 P4900 0.797'. score.txt ml_s0..4 ssim_db 20.7884..20.7912, a1_bba 20.8930. summary.txt 'feasible []; selected NONE'. final.json bba ssim_db NI diff -0.1398 margin 0.2 pass True."
+  },
+  {
+   "id": "rp13risk-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "The re-run gap output is byte-identical. robustmpc qoe_lin is real 11.2704 vs v5 12.7810 (ratio 0.88, the lowest of the comparators). p1203 is real 3.9317 vs v5 4.1583. The ML QoE margin over RobustMPC is +2.0471 in the browser vs +0.9148 in v5, a shift of 1.1323 with z 48.30. realplayer14/decider.py:91-96 logs body+reply for /decide and /progress (unchanged from 08d1218e). The /decide reply is {rung, rule, check} (decider.py:53), so the planner's throughput estimate is not logged. No replay or analysis script exists under pipeline/r14. PREREG_R14 D12 (lines ~122-125) lists 'the comparators' unexplained simulator-to-browser gap'.",
+   "evidence": "diff scratch/gap.out pipeline/r14/rp13risk_gap_v5.out -> IDENTICAL ('robustmpc qoe_lin real 11.2704 | v4 12.8329 | v5 12.7810'; 'robustmpc p1203 real 3.9317 ... v5 4.1583'; 'robustmpc qoe_lin 2.0471 0.9148 1.1323 0.0234 48.30'). grep -n realplayer14/decider.py: 53 'return {\"rung\": rung, \"rule\": ms.rule, \"check\": ms.checking}', 91-96 LOG write. ls pipeline/r14 | grep -i replay -> none."
+  }
+ ]
+}
