@@ -434,9 +434,14 @@ def cmd_dry(n: int = 40, compare: str = "", allow_partial: bool = False, allow_n
     import r9
     import r11  # noqa: F401  (registers rp9)
     out = Path(os.environ.get("GATE_DRY_OUT") or PIPE / "p14_runs" / "s14_dry")
-    t1, t2 = sim_score(r9.windows("rp9", list(range(n))), out)
-    print(json.dumps({f"dry_rp9_{n}": True, "passed": t1["passed"], "of": t1["of"],
-                      "second_seed_passed": t2["passed"]}))
+    split = os.environ.get("GATE_DRY_SPLIT", "rp9")               # development splits only (r9.windows refuses others)
+    if split not in ("rp9", "dev6", "devcheck", "trainsel"):
+        raise SystemExit(f"GATE_DRY_SPLIT {split!r} is not a development split")
+    t1, t2 = sim_score(r9.windows(split, list(range(n))), out)
+    summary = {f"dry_{split}_{n}": True, "passed": t1["passed"], "of": t1["of"], "second_seed_passed": t2["passed"],
+               "sup_passed": t1.get("sup_passed"), "sup_of": t1.get("sup_of"), "ni_passed": t1.get("ni_passed"), "ni_of": t1.get("ni_of")}
+    print(json.dumps(summary))
+    (out / "summary.json").write_text(json.dumps({"summary": summary, "decide": t1, "report": t2}, indent=1, default=str))
     if compare:
         import dry_compare_r14
         rc = dry_compare_r14.run(out / "rows.jsonl", Path(compare), allow_partial=allow_partial, allow_new_metrics=allow_new_metrics,
