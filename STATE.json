@@ -1,60 +1,61 @@
 {
- "updated_utc": "2026-11-03T16:41Z",
- "controller": "session_01DiwyE24NoSTbHSzsEbVvJB (Fable 5.1, R14 re-audit) on branch claude/r14-fable; coordinator session_01N7LgNujEPt2h6HbLCt3xfW keeps RP13 final analysis and the D3/D4 queue",
+ "updated_utc": "2026-11-03T20:10Z",
+ "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
  "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
- "phase": "R14F phase B done for tooling/audit/PREREG draft; phase C in progress (adversarial code review of phase B; PIPELINE_R14F writer; dev runs)",
- "current_milestone": "A done (AUDIT_R14F). B: tooling T1-T5 + integration committed; adversarial review (3 high, 5 medium, 11 low) being fixed by a Sonnet fixer; PREREG_R14 DRAFT (check OK); PIPELINE_R14F.md committed. D3 merged from claude/r14-audit. Dev: R14F-dev-1 scoring; dev-2 (variants) playing; dev-3 (readiness) queued. Browser-machine setup done here (rp user, mahimahi, chromium-1194 sha OK); pilot after the sim runs.",
+ "phase": "3-R14 development (owner: win significantly; RP13 data burned for dev)",
+ "current_milestone": "R14 tracks: T1 real-browser trigger recalibration on burned RP13 data; T2 released-code comparator pool + dev margins; T3 PREREG_R14 claims + power; T4 R14 look (owner yes). Fable session resumed 20:10Z. D4 scoring rerunning detached.",
  "completed": [
   "Amendment RP13-1 registered before any window (691ca83)",
   "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
   "audit sections 1-7 drafted (worktree /home/user/fc-abr-r14, branch claude/r14-audit, pipeline/r14/audit_*.md)",
   "publication partials in the worktree: ARTIFACT.md, zenodo.json, OSF_REGISTRATION_R14.md, REGISTERED_TESTS.md, figs/flow_*.svg, paper_uk/VENUES.md (not yet committed)",
   "M1: audit committed on claude/r14-audit eebdaf7; PLAN.md c0e141b",
-  "M3/D1 exp_from_findings done (claude/r14-audit 27cf1e0)"
+  "M3/D1 exp_from_findings done (claude/r14-audit 27cf1e0)",
+  "M2: RP13 final analysis FAIL 58/60 on 4900 windows (9a8f3bc), LEDGER result line",
+  "M3/D2 ssim_bounded: no feasible arm (81d0d44); M3/D3 comparator hardening done (b6ab733)"
  ],
- "open_failures": [
-  "publication workflow wf_8d41e1e2-890: related-work verification, paper sections and critic failed on the usage limit; to rerun after the audit",
-  "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)",
-  "ghost mirror push blocked: add_repo ghostCODERWEB/fc-abr denied by the auto-mode classifier in the Fable session"
+ "still_running_cpu_only": [
+  "planner_ablation.py score (R14F-dev-1) -> pipeline/r14/planner_score_rp9.txt",
+  "run_variants.sh (R14F-dev-2, queued behind the score)",
+  "fixB/sweep.py (TESTS.md rerun, scratchpad only)",
+  "keep-alive wait"
  ],
  "live_sessions": {
   "r14_fable": "session_01DiwyE24NoSTbHSzsEbVvJB (claude-fable-5-1, branch claude/r14-fable)",
   "rp13_workers": "all archived 14:15Z (Amendment RP13-2)"
  },
  "detached_jobs": [
-  "R14F-dev-1 planner ablation score (scratchpad/jobs/planner_ablation.log)",
-  "R14F-dev-2 variants (scratchpad/jobs/variants.log)",
-  "R14F-dev-3 readiness queued (scratchpad/jobs/readiness.log)",
-  "keep-alive wait (run_in_background, 2 h, re-armed 16:27Z)"
+  "d4 slice 0 (dev_slice.sh d4 0 9 4; log pipeline/r14/dev_queue/d4_slice0.log in the r14 worktree)",
+  "keep-alive wait for D4 completion"
  ],
  "scheduled": [
-  "self check-in trig_013W8KFBTP1FvgLUW6GQ2RCw 15:27Z (re-armed hourly)",
-  "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25"
+  "3-hourly report trig_015F1aftGsG5fBpu6bpW8gEb re-enabled 20:10Z",
+  "hourly check-in via send_later"
  ],
- "next_action": "commit review fixes + TESTS.md rerun; LEDGER dev_result for dev-1 (+rows tgz); owner report at 17:30Z check-in; dev-2/dev-3 results + LEDGER; browser pilot (LEDGER hypothesis first) after dev-3; final report.",
+ "next_action": "commit D4 verdict when its scoring ends (LEDGER dev_result); monitor the Fable session (it owns T1-T3); hourly check-ins; report every 3 h",
  "last_checkin": "2026-11-03T05:03Z",
- "paused": {
-  "utc": "2026-11-03T16:41Z",
-  "reason": "owner near usage limit: 'pause the possible', 'leave only d4 running'",
-  "stopped": [
-   "agent a1229e6d67e570682 (pool designer; partial pipeline/r14f/design_default_pool.md)",
-   "agent ad6d3ae714ae68fcf (phase-B review fixer; partial edits in WIP commits + scratchpad/r14f/fixB)",
-   "check-in trigger trig_01Wc62a7ocgeuGsk9DcNG2Z3 (deleted)",
-   "SCORE_DONE waiter"
+ "fable_session": {
+  "session": "session_01DiwyE24NoSTbHSzsEbVvJB",
+  "branch": "claude/r14-fable",
+  "resumed_utc": "2026-11-03T20:12Z",
+  "tracks": {
+   "T1": "real-browser trigger recalibration on burned RP13 data (LEDGER hypothesis before training)",
+   "T2": "released-code comparator pool + adapter + dev margins",
+   "T3": "PREREG_R14 claims (QoE_lin, rebuffer_s vs each comparator, Holm) + power from T2 margins x RP13 shrinkage",
+   "phaseB": "review fixes H1-H3/M1-M5/lows then TESTS.md rerun"
+  },
+  "done": [
+   "Phase A AUDIT_R14F.md (98 findings)",
+   "Phase B tooling T1-T5 + 29-command TESTS.md sweep",
+   "R14F-dev-1 planner ablation (descriptive; trigger carries the gains)",
+   "R14F-dev-2 variants: all REJECT, r11c stays"
   ],
-  "still_running_cpu_only": [
-   "planner_ablation.py score (R14F-dev-1) -> pipeline/r14/planner_score_rp9.txt",
-   "run_variants.sh (R14F-dev-2, queued behind the score)",
-   "fixB/sweep.py (TESTS.md rerun, scratchpad only)",
-   "keep-alive wait"
-  ],
-  "watching": "origin/main for the D4 (exp_tcpinfo_planner) dev_result LEDGER line; report once when it lands",
-  "resume": [
-   "relaunch pool designer from design_default_pool.md",
-   "relaunch review fixer (H1-H3, M1-M5, lows) then rerun TESTS.md",
-   "commit dev-1/dev-2 results + LEDGER dev_result lines",
-   "re-queue readiness run (new LEDGER line, released-code pool)",
-   "re-arm check-in"
-  ]
+  "extra_keys_from_session": {
+   "open_failures": [
+    "publication workflow wf_8d41e1e2-890: related-work verification, paper sections and critic failed on the usage limit; to rerun after the audit",
+    "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)",
+    "ghost mirror push blocked: add_repo ghostCODERWEB/fc-abr denied by the auto-mode classifier in the Fable session"
+   ]
+  }
  }
 }
