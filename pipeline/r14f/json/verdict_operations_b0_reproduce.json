@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "operations-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "I reproduced the core claims: the resetsAt decode, the launch_decision defaults of 12/4, keeper restart by the worker only, and the RP13 cut of 4900 of 6000 windows (11 of 60 machines, 18.3%). Two discrepancies. First, '10-12 workers' is item 2 of fix_from_findings.md (line 151), not item 4. Second, the RP13 cut came from the platform's concurrent-session cap (AMENDMENT_RP13_2.md:7), not from a usage limit, so it shows a capacity risk but does not show that the usage limit caused the cut. The registered side is further behind than the finding says: PREREG_R14.md D10 and gate_r14.py still hold M=12 ('must divide 120; 10-12 recommended'), and protocol_problems() rejects the owner's M=50. needs_registration is the right status. Severity high: one usage limit already stopped 49 sessions in about 46 minutes (fix_from_findings.md:152), and M=50 raises that exposure.",
+   "evidence": "date -u -d @1793664000 -> Tue Nov 3 00:00:00 UTC 2026. from_findings14.py:452 'def launch_decision(... ceiling: int = 12, batch: int = 4'; :721-722 CLI defaults 12/4. RP14_WORKER.md:71-85 section 4 'After a container restart' ... '5. Start the keeper'. AMENDMENT_RP13_2.md:6 'K = 0..6, 9..50', :7 'Machines 7, 8, 51..59 ... platform caps concurrent sessions'. fix_from_findings.md:151 'Use 10-12 long-lived workers'. gate_r14.py:83 'MACHINES = 12  # TODO(D10): M must divide 120'. python3 -c 'g.protocol_problems(50,3000)' -> ['MACHINES 50 does not divide 120 ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500) ...']. PREREG_R14.md:29 D10 'M = 12 (must divide 120; 10-12 recommended)'."
+  },
+  {
+   "id": "operations-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I reproduced the in-lane whole-window retry, QUIET_S=180, the tests (12 passed) and the three run_all functions (all True). The residuals are as stated: a dead decider raises at play.py:71 and ends the lane, and lane-death raises at play.py:109 and :159. The outer subprocess.run timeout of SESSION_TIMEOUT_S=1200 covers the whole mm-delay/mm-link wrapper, so a hang before session.py starts reaches only that limit. 'fixed' is acceptable for a fix that is drafted but has not run live.",
+   "evidence": "PYTHONDONTWRITEBYTECODE=1 pytest -q -p no:cacheprovider realplayer14/tests/test_play14.py test_session14.py -> '12 passed in 0.58s'. test_retry_keeps_lane_alive True '1 failure -> 1 retry recorded init_fetch, lane alive...'; test_quiet_watchdog True. harness.py:67 SESSION_TIMEOUT_S = 1200.0, :68 QUIET_S = 180.0, :217 subprocess.run(... timeout=SESSION_TIMEOUT_S). play.py:71 'the decider of lane {lane} died', :109 'a lane process exited', :159 'lane process exited with'. from_findings14.py:479 run_window_with_retry."
+  },
+  {
+   "id": "operations-3",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. gate_r14.py:462-466 calls play() once per segment, and play() joins every lane at play.py:155. With (i//5)%50, each machine gets [60,60] windows per segment at PUSH_EVERY=3000: 16 rounds where 15 would do, 6.25 h vs 6.67 h, 200 idle lane-minutes. At PUSH_EVERY=2000 it gets [40,40,40]: 15 rounds. Caveat: the current code cannot take either layout. SEGMENT=50 and M=12 are hard-coded, and protocol_problems rejects both 3000 and 2000 for M=50, so the recommendation also needs the D10 constants and the check changed. PIPELINE_R14.md:46 discloses a different cost (50-window segments with M=12), not the owner's 60-window layout.",
+   "evidence": "gate_r14.py:462 'for n in [*range(PUSH_EVERY, RP_WINDOWS, PUSH_EVERY), RP_WINDOWS]:' ... :465 play(...only=lambda i: owner(i) == machine). Counting machine 0's windows per segment: '3000 [60, 60] rounds/seg 8 total 16 ideal 15'; '2000 [40, 40, 40] rounds/seg 5 total 15 ideal 15'. python3 -c 'print(120*25/8/60,16*25/60,(16*8-120)*25)' -> 6.25 6.666666666666667 200. gate_r14.py:93 SEGMENT = 50, :84 PUSH_EVERY = 50 * MACHINES."
+  },
+  {
+   "id": "operations-4",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced, with small differences: the work dir is created at harness.py:204 (not :203), and df shows 63% used (not 62%). The profile is created inside the work dir, there is a SIGTERM cleanup, the keeper removes rp_* older than CLEAN_MIN=180 min, and the preflight 10 GB guard is there. The test passes. 'fixed' is fine for a drafted fix that has not run live.",
+   "evidence": "session.py:127 def on_term, :129 signal.signal(signal.SIGTERM, on_term), :139 mkdtemp(prefix='rp_profile_', dir=os.getcwd()). harness.py:204 mkdtemp(prefix=f'rp_{sid}_'), :222 shutil.rmtree(work). keeper_r14.sh:115-129 cleanup_profiles (find -name 'rp_*' -mmin +$CLEAN_MIN), :11 CLEAN_MIN=180, :158-167 preflight MIN_FREE_GB. test_profile_cleanup_and_disk True 'removed [rp_profile_old1, rp_profile_old2] ... (16 GB free)'. df -h / -> '/dev/vda 252G 24G 15G 63% /'."
+  },
+  {
+   "id": "operations-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. Rows carry tries[].class, but the committed interruptions.log only gets 'restart N: lane failure' with no failure class or sid. The counter hard-codes a path that does not exist, has no p14 glob, and its classifier has no case for 'restart refused' or 'giving up' (both fall through to 'other note').",
+   "evidence": "from_findings14.py:502 tries.append({... 'class': classify_failure(...)}). keeper_r14.sh:105 'if lane_failed; then echo \"lane failure\"', :222 start_shard \"restart $noprog: $t_why\", :177 log_ops '... (re)started at $(rows) rows ($st_why)', :174 'restart refused', :219 'giving up'. operations_count_interruptions.py:2 R=\"/home/user/fc-abr/pipeline\"; ls -> 'No such file or directory'; globs only rp10_ops / rp13_ops / coordinator.log; classify() has no refused/giving-up branch."
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+{
+ "verdicts": [
+  {
+   "id": "F-statistics-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I reproduced the main numbers. claim14.py:50-52 has the example NI_OVERRIDES {('ttp_mpc','p1203'): (0.0, 0.05)} with the dict empty (TODO D2). PREREG_R14.md:21 and :66-68 leave the D2 margin as an open marker. In D1 the ML minus a1_ttp_mpc gaps are p1203 +0.0056 p0.080, p1203_1080 -0.0169 p1.000 and p1203_14 -0.0196 p1.000. The finder left out p1203_14, which ML also loses. My cheap clustered bootstrap gives 5% lower bounds of -0.0010 (p1203), -0.0243 (p1203_1080) and -0.0283 (p1203_14). So any margin above about 0.001 passes the registered mode-0 p1203 test. A 1080p input under D7 needs about 0.025, a little more than the finder's '~0.02'. The example margin of 0.05 passes all three. Two corrections. (a) 'It would be the only binding NI test' is wrong as written: startup, bitrate and SSIM are also binding NI tests (claim14.py:49, PREREG:69). It would only be the one NI override. (b) PREREG:21 quotes the audit's +0.0039 p0.062, not D1's +0.006 p0.080, so the stage-0 evidence it cites is stale. Setting a margin from burned dev data is acceptable if it is frozen before any look and disclosed. needs_registration is the right status and the severity is low.",
+   "evidence": "sed -n 47-52 pipeline/r14/claim14.py -> NI_OVERRIDES = {} plus the comment example {(\"ttp_mpc\",\"p1203\"): (0.0, 0.05)}; PREREG_R14.md:21 'the audit quotes +0.0039, p 0.062 ... not re-derived'; PREREG_R14.md:67 '[[D2: except the pairs in claim14.NI_OVERRIDES ... margin written here]]'; score.txt:63 'vs a1_ttp_mpc lost 3 of 12: p1203 +0.006 p0.080, p1203_14 -0.020 p1.000, p1203_1080 -0.017 p1.000'; score.json a1_ttp_mpc p1203 diff 0.005597 p 0.0801, p1203_1080 diff -0.016933 p 1.0, p1203_14 diff -0.019596 p 1.0; ML seed means of p1203 (4.2456, 4.2440, 4.2477, 4.2474, 4.2460) average 4.2461, minus 4.2405 = 0.0056. Scratch bootstrap on arms_rows.tgz (ml_s0-4 and a1_ttp_mpc, 1500 windows, 1297 recording clusters, 4000 resamples, clustered on the name prefix before '#', not common.recording_of): p1203 diff 0.0056 lower5% -0.0010; p1203_14 diff -0.0196 lower5% -0.0283; p1203_1080 diff -0.0169 lower5% -0.0243."
+  }
+ ]
+}
