@@ -1,0 +1,28 @@
+{
+ "verdicts": [
+  {
+   "id": "F-rp13risk-5",
+   "holds": true,
+   "status_ok": true,
+   "severity": "high",
+   "reason": "I could not refute it. gate_r14.py still has MACHINES=12 and SEGMENT=50, and PUSH_EVERY=50*MACHINES. protocol_problems rejects the owner's M=50 / PUSH_EVERY=3000 layout, and also rejects 2500. Four documents still say the coordinator plays nothing. owner14 at M=50 gives every (machine,seed) cell 24 windows; RP13's i%60 tied each machine to one seed. The RP13-2 seed imbalance of 1100/900 is confirmed. One small citation slip: PREREG_R14.md:28 is the D10 row (M = 12, PUSH_EVERY = 50 M); the 'plays nothing' text is at line 100. The finding is still true and blocks the launch until the lock is amended.",
+   "evidence": "gate_r14.py:83 'MACHINES = 12  # TODO(D10): M must divide 120', :84 'PUSH_EVERY = 50 * MACHINES', :93 'SEGMENT = 50', :124-129 checks. python3 -c protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120: ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500): ...']; (50,2500,6000) -> [..., 'RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500']. Counter(((i//5)%50, i%5)) -> 250 cells, every cell {24}; Counter((i%60, i%5)) -> 60 machines, 60 cells (one seed per machine). gate_r13.py:252-253 'return i % MACHINES', :279 'ml_s{i % 5}'. AMENDMENT_RP13_2.md:16 'seed 0: 1100, seeds 1 and 4: 1000 each, seeds 2 and 3: 900 each'. PREREG_R14.md:100, RP14_WORKER.md:15, launch_checklist_r14.md:37, PIPELINE_R14.md:43 and :331 all say the coordinator plays nothing."
+  },
+  {
+   "id": "F-rp13risk-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. In RP13 only K=0..48 started, so 49 workers plus the coordinator made 50 sessions. R14's coordinator plus 49 workers is exactly that number. PIPELINE_R14 says never to go above 49 workers. launch_checklist_r14 section C has a take-over procedure. PREREG_R14 has no registered rule for lost or never-started machines and no minimum analysed n: grep finds no match for lost or take-over. D11 covers only failed windows. 'needs_registration' is the right label.",
+   "evidence": "LEDGER.jsonl:398 R13-ops-1: '11 of the 60 RP13 worker sessions (K=49..59) never started (... platform concurrency)... Workers K=0..48 are playing'. p13_runs/rp13_ops/coordinator.log:3 '49 workers playing'. PIPELINE_R14.md:331 'never above what ran together before (49 on RP13 ...)'. grep -c -i 'lost|never.start|take.over|taken over' r14/PREREG_R14.md -> 0. launch_checklist_r14.md:59 'C. If sessions are lost: resume procedure' (take-over only). TEST_LOOKS.jsonl:41 rp13 n_windows 4900, amendment RP13-2."
+  },
+  {
+   "id": "F-rp13risk-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Partly refuted. The core claim holds: the hard-coded path counts are exactly as stated, neither /home/user/fc-abr nor /home/user/fc-abr-r14 exists, and pilot14.py defaults ROOT to /home/user/fc-abr. The cited line is :24, not :22. The claim that rp9.jsonl is missing is false on this checkout: the file is present and git status shows it clean. I did not check the 'byte-identical after rewrite' claim, because it needs a re-run.",
+   "evidence": "for f in rp13risk_*.py realplayer14/pilot14.py; grep -c '/home/user/fc-abr/|/home/user/fc-abr-r14' -> gap_v5 4, pilots 2, risk 3, rp9_gap 1. ls -d /home/user/fc-abr /home/user/fc-abr-r14 -> 'No such file or directory' (both). realplayer14/pilot14.py:24 'ROOT = Path(os.environ.get(\"FCABR_REPO\") or \"/home/user/fc-abr\")'. git ls-files pipeline/p11_runs/t15_rp9/rp9.jsonl -> tracked; ls -la -> '-rw-r--r-- 6860714 Oct 31 18:39 rp9.jsonl'; git status --short -> empty (present, unmodified). Byte-identity: not verified."
+  }
+ ]
+}
