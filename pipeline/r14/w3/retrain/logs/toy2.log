@@ -1,0 +1,124 @@
+### nice -n 19 python3 -B retrain14.py --toy train ttp --variant V1 --seed 0 --max-parts 1 --allow-partial
+[retrain14 23:25:08] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:25:08] ttp examples0 (train): 114600 rows from 1 parts
+[retrain14 23:25:09] ttp examples1 (val): 114600 rows from 1 parts
+[ttp8 parity14] 114600 training examples (0 s)
+[ttp8 parity14] sets [5] done, tail_s 10.23 (2 s)
+[retrain14 23:25:10] ttp set 5 trained in 2s (training only if examples existed)
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train ttp --variant V1 --seed 1 --max-parts 1 --allow-partial
+[retrain14 23:25:12] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[ttp8 parity14] 114600 training examples (0 s)
+[ttp8 parity14] sets [6] done, tail_s 10.23 (2 s)
+[retrain14 23:25:14] ttp set 6 trained in 2s (training only if examples existed)
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train ttp --variant V1 --seed 2 --max-parts 1 --allow-partial
+[retrain14 23:25:16] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[ttp8 parity14] 114600 training examples (0 s)
+[ttp8 parity14] sets [7] done, tail_s 10.23 (2 s)
+[retrain14 23:25:18] ttp set 7 trained in 2s (training only if examples existed)
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train ttp --variant V1 --seed 3 --max-parts 1 --allow-partial
+[retrain14 23:25:20] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[ttp8 parity14] 114600 training examples (0 s)
+[ttp8 parity14] sets [8] done, tail_s 10.23 (2 s)
+[retrain14 23:25:22] ttp set 8 trained in 2s (training only if examples existed)
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train ttp --variant V1 --seed 4 --max-parts 1 --allow-partial
+[retrain14 23:25:24] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[ttp8 parity14] 114600 training examples (0 s)
+[ttp8 parity14] sets [9] done, tail_s 10.23 (2 s)
+[retrain14 23:25:26] ttp set 9 trained in 2s (training only if examples existed)
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy eval ttp --variant V1
+[retrain14 23:25:28] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:25:29] new_s5: val CE mean 2.4760 (step1 2.2858, step8 2.4490)
+[retrain14 23:25:29] new_s6: val CE mean 2.5020 (step1 2.4519, step8 2.5565)
+[retrain14 23:25:29] new_s7: val CE mean 2.4779 (step1 2.4998, step8 2.6013)
+[retrain14 23:25:29] new_s8: val CE mean 2.4250 (step1 2.3730, step8 2.3943)
+[retrain14 23:25:29] new_s9: val CE mean 2.5082 (step1 2.5068, step8 2.3848)
+[retrain14 23:25:29] old_r11c_s5: val CE mean 0.5394 (step1 0.4603, step8 0.5915)
+[retrain14 23:25:29] old_r11c_s6: val CE mean 0.5441 (step1 0.4586, step8 0.6204)
+[retrain14 23:25:29] old_r11c_s7: val CE mean 0.5438 (step1 0.4759, step8 0.5911)
+[retrain14 23:25:30] old_r11c_s8: val CE mean 0.5414 (step1 0.4569, step8 0.5985)
+[retrain14 23:25:30] old_r11c_s9: val CE mean 0.5495 (step1 0.4681, step8 0.5875)
+### rc=0 3s
+### nice -n 19 python3 -B retrain14.py --toy train stall --variant V1 --seed 0
+[retrain14 23:25:32] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[stallnet10] seed 0 epoch 1 of 1
+[stallnet10] seed 0 trained
+[retrain14 23:25:34] stall seed 0 [V1] trained in 2s
+### rc=0 5s
+### nice -n 19 python3 -B retrain14.py --toy train stall --variant V1 --seed 1
+[retrain14 23:25:36] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[stallnet10] seed 1 epoch 1 of 1
+[stallnet10] seed 1 trained
+[retrain14 23:25:38] stall seed 1 [V1] trained in 2s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train stall --variant V1 --seed 2
+[retrain14 23:25:41] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[stallnet10] seed 2 epoch 1 of 1
+[stallnet10] seed 2 trained
+[retrain14 23:25:43] stall seed 2 [V1] trained in 2s
+### rc=0 5s
+### nice -n 19 python3 -B retrain14.py --toy train stall --variant V1 --seed 3
+[retrain14 23:25:46] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[stallnet10] seed 3 epoch 1 of 1
+[stallnet10] seed 3 trained
+[retrain14 23:25:47] stall seed 3 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train stall --variant V1 --seed 4
+[retrain14 23:25:50] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[stallnet10] seed 4 epoch 1 of 1
+[stallnet10] seed 4 trained
+[retrain14 23:25:51] stall seed 4 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy eval stall --variant V1
+[retrain14 23:25:54] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+/home/user/fc-abr-ml/pipeline/stallnet8.py:80: RuntimeWarning: invalid value encountered in scalar divide
+  return float((rk[y].sum() - p * (p + 1) / 2) / (p * (len(y) - p)))
+[retrain14 23:25:54] new_s0: held-out AUC nan mean predicted 0.0093
+[retrain14 23:25:54] new_s1: held-out AUC nan mean predicted 0.0061
+[retrain14 23:25:54] new_s2: held-out AUC nan mean predicted 0.0099
+[retrain14 23:25:54] new_s3: held-out AUC nan mean predicted 0.0098
+[retrain14 23:25:54] new_s4: held-out AUC nan mean predicted 0.0077
+[retrain14 23:25:54] old_r11c_s0: held-out AUC nan mean predicted 0.0001
+[retrain14 23:25:54] old_r11c_s1: held-out AUC nan mean predicted 0.0001
+[retrain14 23:25:54] old_r11c_s2: held-out AUC nan mean predicted 0.0001
+[retrain14 23:25:54] old_r11c_s3: held-out AUC nan mean predicted 0.0001
+[retrain14 23:25:54] old_r11c_s4: held-out AUC nan mean predicted 0.0001
+### rc=0 3s
+### nice -n 19 python3 -B retrain14.py --toy bank abandon --variant V1 --tag b --max-parts 1
+[retrain14 23:25:57] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+/home/user/fc-abr-ml/abr_v2/src/abr/policy/stallnet.py:54: RuntimeWarning: overflow encountered in exp
+  return 1.0 / (1.0 + np.exp(-h[:, 0]))
+[retrain14 23:27:19] abandonbank9b/part_00000.npz done in 82s
+[retrain14 23:27:19] 1 parts in 82s
+### rc=0 85s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag b --seed 0
+[retrain14 23:27:22] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 0 trained
+[retrain14 23:27:23] abandonb seed 0 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag b --seed 1
+[retrain14 23:27:26] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 1 trained
+[retrain14 23:27:27] abandonb seed 1 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag b --seed 2
+[retrain14 23:27:30] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 2 trained
+[retrain14 23:27:31] abandonb seed 2 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag b --seed 3
+[retrain14 23:27:34] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 3 trained
+[retrain14 23:27:35] abandonb seed 3 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy train abandon --variant V1 --tag b --seed 4
+[retrain14 23:27:38] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[abandonnet9] seed 4 trained
+[retrain14 23:27:39] abandonb seed 4 [V1] trained in 1s
+### rc=0 4s
+### nice -n 19 python3 -B retrain14.py --toy bank abandon --variant V1 --tag c --max-parts 1
+[retrain14 23:27:42] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]

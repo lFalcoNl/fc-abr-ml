@@ -1,0 +1,155 @@
+### nice -n 19 python3 -B retrain14.py --toy merge forecaster --allow-partial
+[retrain14 23:19:57] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:19:57] forecaster_r1.npz merged from 1 parts
+### rc=0 2s
+### nice -n 19 python3 -B retrain14.py --toy train forecaster --variant V1 --seed 0 --round 1
+[retrain14 23:19:59] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[forecast8 g8c14r1 s0] [capacity6] epoch 1 held-out pinball 0.0608 coverage at tau 0.1/0.5/0.9/0.99: 0.038/0.548/0.980/0.996
+[forecast8 g8c14r1 s0] [capacity6] epoch 2 held-out pinball 0.0505 coverage at tau 0.1/0.5/0.9/0.99: 0.097/0.437/0.977/1.000
+[forecast8 g8c14r1 s0] [capacity6] epoch 3 held-out pinball 0.0436 coverage at tau 0.1/0.5/0.9/0.99: 0.109/0.457/0.877/1.000
+[forecast8 g8c14r1 s0] [capacity6] epoch 4 held-out pinball 0.0423 coverage at tau 0.1/0.5/0.9/0.99: 0.104/0.481/0.880/0.999
+[forecast8 g8c14r1 s0] [capacity6] epoch 5 held-out pinball 0.0416 coverage at tau 0.1/0.5/0.9/0.99: 0.107/0.470/0.867/0.999
+[forecast8 g8c14r1 s0] [capacity6] epoch 6 held-out pinball 0.0409 coverage at tau 0.1/0.5/0.9/0.99: 0.118/0.476/0.865/0.997
+[forecast8 g8c14r1 s0] [capacity6] epoch 7 held-out pinball 0.0406 coverage at tau 0.1/0.5/0.9/0.99: 0.123/0.493/0.880/0.997
+[forecast8 g8c14r1 s0] [capacity6] epoch 8 held-out pinball 0.0405 coverage at tau 0.1/0.5/0.9/0.99: 0.118/0.468/0.845/0.996
+[forecast8 g8c14r1 s0] [capacity6] epoch 9 held-out pinball 0.0403 coverage at tau 0.1/0.5/0.9/0.99: 0.122/0.474/0.856/0.995
+[forecast8 g8c14r1 s0] [capacity6] epoch 10 held-out pinball 0.0402 coverage at tau 0.1/0.5/0.9/0.99: 0.121/0.481/0.858/0.995
+[forecast8 g8c14r1 s0] [capacity6] epoch 11 held-out pinball 0.0401 coverage at tau 0.1/0.5/0.9/0.99: 0.124/0.487/0.857/0.994
+[forecast8 g8c14r1 s0] [capacity6] epoch 12 held-out pinball 0.0399 coverage at tau 0.1/0.5/0.9/0.99: 0.128/0.496/0.865/0.994
+[forecast8 g8c14r1 s0] [capacity6] epoch 13 held-out pinball 0.0399 coverage at tau 0.1/0.5/0.9/0.99: 0.122/0.479/0.852/0.994
+[forecast8 g8c14r1 s0] [capacity6] epoch 14 held-out pinball 0.0399 coverage at tau 0.1/0.5/0.9/0.99: 0.126/0.483/0.855/0.994
+[forecast8 g8c14r1 s0] [capacity6] epoch 15 held-out pinball 0.0399 coverage at tau 0.1/0.5/0.9/0.99: 0.125/0.481/0.854/0.994
+[forecast8 g8c14r1 s0] [capacity6] epoch 16 held-out pinball 0.0399 coverage at tau 0.1/0.5/0.9/0.99: 0.126/0.483/0.855/0.994
+[retrain14 23:20:03] forecaster g8c14r1 s0 [V1] done in 4s, val pinball 0.0399
+### rc=0 7s
+### nice -n 19 python3 -B retrain14.py --toy bank forecaster --stage dag --max-parts 1
+[retrain14 23:20:06] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:21:28] forecaster_dag/part_00000.npz done in 81s
+[retrain14 23:21:28] 1 parts in 81s
+### rc=0 84s
+### nice -n 19 python3 -B retrain14.py --toy merge forecaster --stage dag --allow-partial
+[retrain14 23:21:30] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:21:30] forecaster_dag.npz merged from 1 parts
+### rc=0 2s
+### nice -n 19 python3 -B retrain14.py --toy train forecaster --variant V1 --seed 0 --round 2
+[retrain14 23:21:32] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[forecast8 g8c14 s0] [capacity6] epoch 1 held-out pinball 0.0574 coverage at tau 0.1/0.5/0.9/0.99: 0.038/0.432/0.995/1.000
+[forecast8 g8c14 s0] [capacity6] epoch 2 held-out pinball 0.0441 coverage at tau 0.1/0.5/0.9/0.99: 0.109/0.419/0.870/1.000
+[forecast8 g8c14 s0] [capacity6] epoch 3 held-out pinball 0.0420 coverage at tau 0.1/0.5/0.9/0.99: 0.111/0.485/0.877/0.999
+[forecast8 g8c14 s0] [capacity6] epoch 4 held-out pinball 0.0413 coverage at tau 0.1/0.5/0.9/0.99: 0.121/0.487/0.876/0.998
+[forecast8 g8c14 s0] [capacity6] epoch 5 held-out pinball 0.0408 coverage at tau 0.1/0.5/0.9/0.99: 0.125/0.486/0.855/0.997
+[forecast8 g8c14 s0] [capacity6] epoch 6 held-out pinball 0.0406 coverage at tau 0.1/0.5/0.9/0.99: 0.138/0.515/0.873/0.995
+[forecast8 g8c14 s0] [capacity6] epoch 7 held-out pinball 0.0404 coverage at tau 0.1/0.5/0.9/0.99: 0.118/0.457/0.840/0.993
+[forecast8 g8c14 s0] [capacity6] epoch 8 held-out pinball 0.0399 coverage at tau 0.1/0.5/0.9/0.99: 0.130/0.498/0.862/0.993
+[forecast8 g8c14 s0] [capacity6] epoch 9 held-out pinball 0.0396 coverage at tau 0.1/0.5/0.9/0.99: 0.129/0.471/0.849/0.992
+[forecast8 g8c14 s0] [capacity6] epoch 10 held-out pinball 0.0395 coverage at tau 0.1/0.5/0.9/0.99: 0.128/0.446/0.850/0.991
+[forecast8 g8c14 s0] [capacity6] epoch 11 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.138/0.475/0.849/0.990
+[forecast8 g8c14 s0] [capacity6] epoch 12 held-out pinball 0.0398 coverage at tau 0.1/0.5/0.9/0.99: 0.129/0.459/0.844/0.988
+[forecast8 g8c14 s0] [capacity6] epoch 13 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.137/0.472/0.849/0.989
+[forecast8 g8c14 s0] [capacity6] epoch 14 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.134/0.471/0.848/0.988
+[forecast8 g8c14 s0] [capacity6] epoch 15 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.136/0.474/0.849/0.988
+[forecast8 g8c14 s0] [capacity6] epoch 16 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.136/0.472/0.850/0.988
+[retrain14 23:21:37] forecaster g8c14 s0 [V1] done in 5s, val pinball 0.0395
+### rc=0 8s
+### nice -n 19 python3 -B retrain14.py --toy train forecaster --variant V1 --seed 1 --round 2
+[retrain14 23:21:40] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[forecast8 g8c14 s1] [capacity6] epoch 1 held-out pinball 0.1087 coverage at tau 0.1/0.5/0.9/0.99: 0.112/0.514/0.990/1.000
+[forecast8 g8c14 s1] [capacity6] epoch 2 held-out pinball 0.0927 coverage at tau 0.1/0.5/0.9/0.99: 0.170/0.625/0.949/1.000
+[forecast8 g8c14 s1] [capacity6] epoch 3 held-out pinball 0.0861 coverage at tau 0.1/0.5/0.9/0.99: 0.142/0.581/0.948/0.999
+[forecast8 g8c14 s1] [capacity6] epoch 4 held-out pinball 0.0844 coverage at tau 0.1/0.5/0.9/0.99: 0.161/0.554/0.933/0.998
+[forecast8 g8c14 s1] [capacity6] epoch 5 held-out pinball 0.0836 coverage at tau 0.1/0.5/0.9/0.99: 0.168/0.611/0.944/0.998
+[forecast8 g8c14 s1] [capacity6] epoch 6 held-out pinball 0.0812 coverage at tau 0.1/0.5/0.9/0.99: 0.156/0.551/0.929/0.997
+[forecast8 g8c14 s1] [capacity6] epoch 7 held-out pinball 0.0807 coverage at tau 0.1/0.5/0.9/0.99: 0.170/0.571/0.940/0.997
+[forecast8 g8c14 s1] [capacity6] epoch 8 held-out pinball 0.0802 coverage at tau 0.1/0.5/0.9/0.99: 0.168/0.579/0.930/0.996
+[forecast8 g8c14 s1] [capacity6] epoch 9 held-out pinball 0.0797 coverage at tau 0.1/0.5/0.9/0.99: 0.170/0.560/0.932/0.996
+[forecast8 g8c14 s1] [capacity6] epoch 10 held-out pinball 0.0792 coverage at tau 0.1/0.5/0.9/0.99: 0.165/0.562/0.930/0.996
+[forecast8 g8c14 s1] [capacity6] epoch 11 held-out pinball 0.0794 coverage at tau 0.1/0.5/0.9/0.99: 0.175/0.571/0.928/0.996
+[forecast8 g8c14 s1] [capacity6] epoch 12 held-out pinball 0.0797 coverage at tau 0.1/0.5/0.9/0.99: 0.177/0.592/0.930/0.996
+[forecast8 g8c14 s1] [capacity6] epoch 13 held-out pinball 0.0790 coverage at tau 0.1/0.5/0.9/0.99: 0.172/0.580/0.930/0.996
+[forecast8 g8c14 s1] [capacity6] epoch 14 held-out pinball 0.0789 coverage at tau 0.1/0.5/0.9/0.99: 0.171/0.574/0.927/0.995
+[forecast8 g8c14 s1] [capacity6] epoch 15 held-out pinball 0.0790 coverage at tau 0.1/0.5/0.9/0.99: 0.171/0.573/0.928/0.995
+[forecast8 g8c14 s1] [capacity6] epoch 16 held-out pinball 0.0791 coverage at tau 0.1/0.5/0.9/0.99: 0.173/0.575/0.928/0.995
+[retrain14 23:21:45] forecaster g8c14 s1 [V1] done in 5s, val pinball 0.0789
+### rc=0 8s
+### nice -n 19 python3 -B retrain14.py --toy train forecaster --variant V1 --seed 2 --round 2
+[retrain14 23:21:47] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[forecast8 g8c14 s2] [capacity6] epoch 1 held-out pinball 0.0788 coverage at tau 0.1/0.5/0.9/0.99: 0.052/0.484/0.992/1.000
+[forecast8 g8c14 s2] [capacity6] epoch 2 held-out pinball 0.0610 coverage at tau 0.1/0.5/0.9/0.99: 0.128/0.472/0.857/0.999
+[forecast8 g8c14 s2] [capacity6] epoch 3 held-out pinball 0.0605 coverage at tau 0.1/0.5/0.9/0.99: 0.127/0.527/0.907/0.996
+[forecast8 g8c14 s2] [capacity6] epoch 4 held-out pinball 0.0604 coverage at tau 0.1/0.5/0.9/0.99: 0.160/0.580/0.896/0.992
+[forecast8 g8c14 s2] [capacity6] epoch 5 held-out pinball 0.0578 coverage at tau 0.1/0.5/0.9/0.99: 0.135/0.521/0.891/0.991
+[forecast8 g8c14 s2] [capacity6] epoch 6 held-out pinball 0.0581 coverage at tau 0.1/0.5/0.9/0.99: 0.158/0.569/0.905/0.991
+[forecast8 g8c14 s2] [capacity6] epoch 7 held-out pinball 0.0580 coverage at tau 0.1/0.5/0.9/0.99: 0.152/0.517/0.886/0.987
+[forecast8 g8c14 s2] [capacity6] epoch 8 held-out pinball 0.0570 coverage at tau 0.1/0.5/0.9/0.99: 0.145/0.505/0.876/0.985
+[forecast8 g8c14 s2] [capacity6] epoch 9 held-out pinball 0.0571 coverage at tau 0.1/0.5/0.9/0.99: 0.152/0.525/0.891/0.986
+[forecast8 g8c14 s2] [capacity6] epoch 10 held-out pinball 0.0570 coverage at tau 0.1/0.5/0.9/0.99: 0.158/0.522/0.885/0.986
+[forecast8 g8c14 s2] [capacity6] epoch 11 held-out pinball 0.0571 coverage at tau 0.1/0.5/0.9/0.99: 0.154/0.518/0.882/0.986
+[forecast8 g8c14 s2] [capacity6] epoch 12 held-out pinball 0.0569 coverage at tau 0.1/0.5/0.9/0.99: 0.153/0.505/0.876/0.984
+[forecast8 g8c14 s2] [capacity6] epoch 13 held-out pinball 0.0570 coverage at tau 0.1/0.5/0.9/0.99: 0.154/0.508/0.876/0.985
+[forecast8 g8c14 s2] [capacity6] epoch 14 held-out pinball 0.0569 coverage at tau 0.1/0.5/0.9/0.99: 0.154/0.508/0.876/0.985
+[forecast8 g8c14 s2] [capacity6] epoch 15 held-out pinball 0.0568 coverage at tau 0.1/0.5/0.9/0.99: 0.152/0.505/0.876/0.985
+[forecast8 g8c14 s2] [capacity6] epoch 16 held-out pinball 0.0568 coverage at tau 0.1/0.5/0.9/0.99: 0.153/0.506/0.876/0.985
+[retrain14 23:21:52] forecaster g8c14 s2 [V1] done in 5s, val pinball 0.0568
+### rc=0 7s
+### nice -n 19 python3 -B retrain14.py --toy train forecaster --variant V1 --seed 3 --round 2
+[retrain14 23:21:55] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[forecast8 g8c14 s3] [capacity6] epoch 1 held-out pinball 0.0798 coverage at tau 0.1/0.5/0.9/0.99: 0.064/0.539/0.992/1.000
+[forecast8 g8c14 s3] [capacity6] epoch 2 held-out pinball 0.0689 coverage at tau 0.1/0.5/0.9/0.99: 0.154/0.540/0.917/1.000
+[forecast8 g8c14 s3] [capacity6] epoch 3 held-out pinball 0.0627 coverage at tau 0.1/0.5/0.9/0.99: 0.122/0.567/0.938/0.999
+[forecast8 g8c14 s3] [capacity6] epoch 4 held-out pinball 0.0609 coverage at tau 0.1/0.5/0.9/0.99: 0.123/0.593/0.931/0.997
+[forecast8 g8c14 s3] [capacity6] epoch 5 held-out pinball 0.0602 coverage at tau 0.1/0.5/0.9/0.99: 0.121/0.538/0.920/0.995
+[forecast8 g8c14 s3] [capacity6] epoch 6 held-out pinball 0.0589 coverage at tau 0.1/0.5/0.9/0.99: 0.120/0.534/0.917/0.994
+[forecast8 g8c14 s3] [capacity6] epoch 7 held-out pinball 0.0589 coverage at tau 0.1/0.5/0.9/0.99: 0.120/0.585/0.922/0.994
+[forecast8 g8c14 s3] [capacity6] epoch 8 held-out pinball 0.0580 coverage at tau 0.1/0.5/0.9/0.99: 0.128/0.567/0.913/0.993
+[forecast8 g8c14 s3] [capacity6] epoch 9 held-out pinball 0.0574 coverage at tau 0.1/0.5/0.9/0.99: 0.119/0.573/0.913/0.993
+[forecast8 g8c14 s3] [capacity6] epoch 10 held-out pinball 0.0573 coverage at tau 0.1/0.5/0.9/0.99: 0.124/0.536/0.905/0.992
+[forecast8 g8c14 s3] [capacity6] epoch 11 held-out pinball 0.0569 coverage at tau 0.1/0.5/0.9/0.99: 0.126/0.552/0.915/0.992
+[forecast8 g8c14 s3] [capacity6] epoch 12 held-out pinball 0.0570 coverage at tau 0.1/0.5/0.9/0.99: 0.123/0.541/0.913/0.992
+[forecast8 g8c14 s3] [capacity6] epoch 13 held-out pinball 0.0570 coverage at tau 0.1/0.5/0.9/0.99: 0.126/0.543/0.912/0.992
+[forecast8 g8c14 s3] [capacity6] epoch 14 held-out pinball 0.0568 coverage at tau 0.1/0.5/0.9/0.99: 0.124/0.533/0.910/0.992
+[forecast8 g8c14 s3] [capacity6] epoch 15 held-out pinball 0.0569 coverage at tau 0.1/0.5/0.9/0.99: 0.126/0.541/0.913/0.992
+[forecast8 g8c14 s3] [capacity6] epoch 16 held-out pinball 0.0569 coverage at tau 0.1/0.5/0.9/0.99: 0.126/0.539/0.912/0.992
+[retrain14 23:22:00] forecaster g8c14 s3 [V1] done in 5s, val pinball 0.0568
+### rc=0 8s
+### nice -n 19 python3 -B retrain14.py --toy train forecaster --variant V1 --seed 4 --round 2
+[retrain14 23:22:03] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[forecast8 g8c14 s4] [capacity6] epoch 1 held-out pinball 0.0725 coverage at tau 0.1/0.5/0.9/0.99: 0.053/0.670/0.992/1.000
+[forecast8 g8c14 s4] [capacity6] epoch 2 held-out pinball 0.0520 coverage at tau 0.1/0.5/0.9/0.99: 0.185/0.686/0.948/1.000
+[forecast8 g8c14 s4] [capacity6] epoch 3 held-out pinball 0.0463 coverage at tau 0.1/0.5/0.9/0.99: 0.120/0.674/0.961/0.999
+[forecast8 g8c14 s4] [capacity6] epoch 4 held-out pinball 0.0421 coverage at tau 0.1/0.5/0.9/0.99: 0.100/0.551/0.949/0.997
+[forecast8 g8c14 s4] [capacity6] epoch 5 held-out pinball 0.0411 coverage at tau 0.1/0.5/0.9/0.99: 0.107/0.543/0.959/0.997
+[forecast8 g8c14 s4] [capacity6] epoch 6 held-out pinball 0.0406 coverage at tau 0.1/0.5/0.9/0.99: 0.105/0.567/0.965/0.998
+[forecast8 g8c14 s4] [capacity6] epoch 7 held-out pinball 0.0403 coverage at tau 0.1/0.5/0.9/0.99: 0.121/0.566/0.968/0.998
+[forecast8 g8c14 s4] [capacity6] epoch 8 held-out pinball 0.0396 coverage at tau 0.1/0.5/0.9/0.99: 0.120/0.553/0.965/0.998
+[forecast8 g8c14 s4] [capacity6] epoch 9 held-out pinball 0.0398 coverage at tau 0.1/0.5/0.9/0.99: 0.119/0.556/0.963/0.998
+[forecast8 g8c14 s4] [capacity6] epoch 10 held-out pinball 0.0398 coverage at tau 0.1/0.5/0.9/0.99: 0.127/0.546/0.963/0.999
+[forecast8 g8c14 s4] [capacity6] epoch 11 held-out pinball 0.0399 coverage at tau 0.1/0.5/0.9/0.99: 0.128/0.549/0.959/0.998
+[forecast8 g8c14 s4] [capacity6] epoch 12 held-out pinball 0.0398 coverage at tau 0.1/0.5/0.9/0.99: 0.132/0.555/0.963/0.998
+[forecast8 g8c14 s4] [capacity6] epoch 13 held-out pinball 0.0398 coverage at tau 0.1/0.5/0.9/0.99: 0.133/0.558/0.964/0.999
+[forecast8 g8c14 s4] [capacity6] epoch 14 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.132/0.547/0.961/0.999
+[forecast8 g8c14 s4] [capacity6] epoch 15 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.132/0.546/0.959/0.999
+[forecast8 g8c14 s4] [capacity6] epoch 16 held-out pinball 0.0397 coverage at tau 0.1/0.5/0.9/0.99: 0.132/0.545/0.959/0.999
+[retrain14 23:22:08] forecaster g8c14 s4 [V1] done in 5s, val pinball 0.0396
+### rc=0 8s
+### nice -n 19 python3 -B retrain14.py --toy bank forecaster --stage eval --max-parts 1
+[retrain14 23:22:11] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:23:06] forecaster_eval/part_20000.npz done in 55s
+[retrain14 23:23:06] 1 parts in 55s
+### rc=0 57s
+### nice -n 19 python3 -B retrain14.py --toy merge forecaster --stage eval --allow-partial
+[retrain14 23:23:08] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:23:08] forecaster_eval.npz merged from 1 parts
+### rc=0 3s
+### nice -n 19 python3 -B retrain14.py --toy eval forecaster --variant V1
+[retrain14 23:23:10] ladder14 installed (8 rungs, 2.0s), windows /home/user/fc-abr/datasets/puffer, out /home/user/fc-abr-ml/pipeline/r14/w3/retrain/out/toy [toy]
+[retrain14 23:23:11] new_s0: pinball 0.0546 cover@.1/.5/.9 0.116/0.461/0.837
+[retrain14 23:23:11] new_s1: pinball 0.0539 cover@.1/.5/.9 0.128/0.490/0.843
+[retrain14 23:23:11] new_s2: pinball 0.0548 cover@.1/.5/.9 0.132/0.486/0.835
+[retrain14 23:23:11] new_s3: pinball 0.0551 cover@.1/.5/.9 0.130/0.484/0.844
+[retrain14 23:23:11] new_s4: pinball 0.0550 cover@.1/.5/.9 0.115/0.486/0.848
+[retrain14 23:23:11] old_r11c_s0: pinball 0.0524 cover@.1/.5/.9 0.107/0.494/0.877
+[retrain14 23:23:12] old_r11c_s1: pinball 0.0526 cover@.1/.5/.9 0.110/0.490/0.876
+[retrain14 23:23:12] old_r11c_s2: pinball 0.0516 cover@.1/.5/.9 0.122/0.512/0.881
+[retrain14 23:23:12] old_r11c_s3: pinball 0.0525 cover@.1/.5/.9 0.109/0.484/0.875
+[retrain14 23:23:12] old_r11c_s4: pinball 0.0514 cover@.1/.5/.9 0.111/0.498/0.878
+### rc=0 4s
