@@ -55,7 +55,7 @@
     "ghost mirror push blocked: add_repo ghostCODERWEB/fc-abr denied by the auto-mode classifier in the Fable session"
    ]
   },
-  "updated_utc": "2026-11-03T20:38Z",
+  "updated_utc": "2026-11-03T20:59Z",
   "running_agents": {
    "T2 pool design (opus)": "pipeline/r14f/design_default_pool.md",
    "T3 claims+power (sonnet)": "claim14 Holm, power14.py, PREREG s3/s8",
@@ -88,6 +88,24 @@
     "launch 50-machine browser look (hand off / archive so 49 slots are free; coordinator plays m0)"
    ],
    "rules": "log each step in LEDGER/DECISIONS; one line to the coordinator per step; any failed condition -> no freeze; a FAILED simulator look -> no browser launch without the owner"
+  },
+  "HOLD": {
+   "utc": "2026-11-03T20:59Z",
+   "what": "R14 freeze, draw and launch on HOLD; the owner's 20:40Z pre-approval is SUSPENDED (coordinator 20:58Z; PLAN_REALWORLD.md on main d838bd82: unmodified dash.js player for every arm, ML in-browser via the custom ABR-rule API, comparators dash.js Dynamic, dash.js BOLA, RobustMPC, Fugu from released code, VMAF metrics)",
+   "carry_over_work_running": [
+    "T2 part A: Puffer vendoring (manifest, upstream-diff test, C++ shim, released14.py) + tests",
+    "T4: committed week cache command + worker pre-setup brief",
+    "RP13-week window cache build (CPU)"
+   ],
+   "paused": [
+    "Sabre BOLA side track (not in the new plan's pool; partial files on disk; resume if the owner keeps the current R14 plan)"
+   ],
+   "not_to_do": [
+    "freeze",
+    "draw",
+    "launch",
+    "sim looks"
+   ]
   }
  }
 }
