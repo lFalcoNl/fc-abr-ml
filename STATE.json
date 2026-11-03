@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T14:48Z",
+  "updated_utc": "2026-11-03T15:27Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "2-execute (PLAN.md) + R14 Fable re-audit",
-  "current_milestone": "M2 DONE: RP13 result FAIL 58/60 (9a8f3bc; Amendment RP13-2, 4900 windows); failed p1203 vs BBA and stall_count vs RobustMPC. M3: D3 split into 9 slices (coordinator + 8 Haiku runners), D4 training here then play slices. R14 Fable re-audit running (session_01DiwyE24NoSTbHSzsEbVvJB).",
+  "current_milestone": "M3: D3 slices 0,1,2,3,5,8 done (4,6,7 pending); D4 training stage fine-tuning nets (then play slices on runners). Fable R14 session: 98 findings verified, AUDIT_R14F.md being written, phase B fixes running ($101 spent).",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -22,8 +22,8 @@
     "rp13_workers": "all archived 14:15Z (Amendment RP13-2)"
   },
   "detached_jobs": [
-    "rp13_final_poller.sh (coordinator)",
-    "/home/user/fc-abr-r14/pipeline/r14/dev_queue.sh (D1..D4, log dev_queue/queue.log; rerun the same command to resume)"
+    "d4_train (exp_tcpinfo_planner R14_TRAIN_ONLY, 3 workers, log pipeline/r14/dev_queue/d4_train.log in the r14 worktree)",
+    "keep-alive wait watching the D3 slice branches"
   ],
   "scheduled": [
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25",
