@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T16:42Z",
+  "updated_utc": "2026-11-03T20:10Z",
   "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
-  "phase": "PAUSED (owner, near usage limit) except D4 local slice",
-  "current_milestone": "M3: D1, D2, D3 done (D3 b6ab733 / LEDGER e78eb0c: r11c passes all 10 tests vs every hardened comparator; stall edge = the trigger). D4: all 8 runner slices pushed, local slice 0 playing (~10 min), then merge+score. Fable R14 session running (phase B fixes).",
+  "phase": "3-R14 development (owner: win significantly; RP13 data burned for dev)",
+  "current_milestone": "R14 tracks: T1 real-browser trigger recalibration on burned RP13 data; T2 released-code comparator pool + dev margins; T3 PREREG_R14 claims + power; T4 R14 look (owner yes). Fable session resumed 20:10Z. D4 scoring rerunning detached.",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -27,9 +27,9 @@
     "keep-alive wait for D4 completion"
   ],
   "scheduled": [
-    "hourly check-in: cancelled 16:41Z (pause)",
-    "3-hourly report trig_015F1aftGsG5fBpu6bpW8gEb: disabled 16:41Z (pause)"
+    "3-hourly report trig_015F1aftGsG5fBpu6bpW8gEb re-enabled 20:10Z",
+    "hourly check-in via send_later"
   ],
-  "next_action": "PAUSED by the owner at 16:41Z (near usage limit): only the D4 local slice runs (then merge+score+commit when it ends, that is cheap). Fable session asked to commit and wait for RESUME. On the owner's go: send RESUME to session_01DiwyE24NoSTbHSzsEbVvJB, re-enable trig_015F1aftGsG5fBpu6bpW8gEb, re-arm the hourly check-in, archive D4 runners (scratchpad d4_runners.tsv).",
+  "next_action": "commit D4 verdict when its scoring ends (LEDGER dev_result); monitor the Fable session (it owns T1-T3); hourly check-ins; report every 3 h",
   "last_checkin": "2026-11-03T05:03Z"
 }

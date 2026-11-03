@@ -45,3 +45,8 @@
 
 ## 2026-11-03 16:41Z: pause (owner, near usage limit)
 - Everything that costs tokens is paused: the Fable R14 session was told to commit, push and wait for RESUME; the hourly check-in is cancelled and the 3-hourly report disabled. Only the D4 local slice (CPU, no tokens) keeps running; its merge, score and commit are cheap and go ahead when it ends. Resume steps are in STATE.json next_action.
+
+## 2026-11-03 20:10Z: plan to win significantly; RP13 data burned for development (owner)
+- Owner: "I need to win significantly" -> plan: T1 recalibrate the ML's abandonment trigger on real-browser data (the ML's known weakness: the trigger fires about 2x as often in the browser as in the simulator); T2 build the comparator pool from released, unmodified code (owner rule 16:35/16:40Z) and measure the ML's margins against it on dev data (simulator + browser pilot on a burned week); T3 register R14 with a small primary claim set (QoE and rebuffering vs each comparator, multiplicity-corrected; P.1203 and the rest secondary) and a sample size from a power analysis on T2's margins discounted by RP13's browser-vs-simulator shrinkage (target >= 90% power); T4 run R14 on a never-read week (freeze, draw and launch only with the owner's yes).
+- Owner approved using RP13's finished data (rows and per-second browser logs) as development data (LEDGER "burn" event). The RP13 week can never again be a test week.
+- Owner: resume the Fable R14 session now (it owns T1-T3); check-ins and the 3-hourly report re-enabled.
