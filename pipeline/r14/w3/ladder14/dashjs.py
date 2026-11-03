@@ -35,7 +35,7 @@ BANDWIDTH_SAFETY = 0.9                      # Settings.js:~1474 abr.throughput.b
 EWMA_FAST, EWMA_SLOW = 3.0, 8.0             # Settings.js:~1482 ewma.throughputFastHalfLifeSeconds / SlowHalfLifeSeconds
 EWMA_WEIGHT_PER_MS = 0.0015                 # ewma.weightDownloadTimeMultiplicationFactor (ThroughputModel.js addEntry)
 IBR_SAFETY, IBR_IGNORE = 0.7, 2             # insufficientBufferRule.parameters throughputSafetyFactor / segmentIgnoreCount
-BUFFER_TIME_DEFAULT = 18.0                  # Settings.js:1288 streaming.buffer.bufferTimeDefault (MediaPlayerModel.js:305)
+BUFFER_TIME_DEFAULT = 12.0                  # stableBufferTime per coordinator (DECISIONS 22:45Z); v5 Settings.js:1288 bufferTimeDefault is 18
 MINIMUM_BUFFER_S, MINIMUM_BUFFER_PER_BITRATE_LEVEL_S = 10.0, 2.0     # BolaRule.js:48-49
 PLACEHOLDER_BUFFER_DECAY = 0.99             # BolaRule.js:53
 ABANDON_MULT, ABANDON_MIN_MS, ABANDON_MIN_SAMPLES = 1.8, 500.0, 6    # abandonRequestsRule.parameters
@@ -111,8 +111,9 @@ class _DashBase:
     def _wait_s(self, state: Any) -> float:
         """Idle time before the request: the player waits until one more segment fits under the cap (simulator.player_step)."""
         lad = self._lad
-        if state.playing and state.buffer_s + lad.segment_duration_s > lad.buffer_cap_s:
-            return state.buffer_s + lad.segment_duration_s - lad.buffer_cap_s
+        tgt = L.target_s(int(state.last_rung), lad.n_rungs)      # 12 s, 30 s on the top rung (ladder14 docstring)
+        if state.playing and state.buffer_s > tgt:
+            return state.buffer_s - tgt
         return 0.0
 
     def _insufficient_buffer(self, buffer_s: float) -> int | None:

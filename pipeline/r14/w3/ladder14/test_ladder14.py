@@ -24,6 +24,34 @@ def test_ladder() -> None:
     assert sa[0][4] == c.real_sizes[4][75] and sa[1][4] == c.real_sizes[4][0]          # loops after 76
 
 
+def test_buffer_target() -> None:
+    import r13  # noqa: F401
+    import r9
+    from p4 import sim_config
+
+    from abr.eval.simulator import simulate
+
+    class Fixed:
+        def __init__(self, r: int) -> None:
+            self.r = r
+            self.name = f"fixed{r}"
+
+        def reset(self) -> None:
+            pass
+
+        def decide(self, state: object) -> int:
+            return self.r
+
+    w = r9.windows("rp9", [0])[0]
+    for r, cap in ((0, 12.0 + 2.0), (7, 30.0 + 2.0)):
+        s = simulate(Fixed(r), w, lad, sim_config(False))
+        mb = max(s.buffer_before_s)
+        print(f"fixed rung {r}: max buffer at decision {mb:.2f} (limit {cap})")
+        assert mb <= cap + 1e-6
+    s = simulate(Fixed(0), w, lad, sim_config(False))
+    assert max(s.buffer_before_s) > 11.0
+
+
 def test_metrics_hand() -> None:
     from abr.eval.metrics import Session
 
@@ -55,6 +83,7 @@ def test_dashjs() -> None:
 if __name__ == "__main__":
     test_ladder()
     test_metrics_hand()
+    test_buffer_target()
     if (Path(__file__).parent / "dashjs.py").exists():
         test_dashjs()
     print("OK")

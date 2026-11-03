@@ -14,9 +14,18 @@ c6f41c3b...; 76 segments x 8 rungs, segment_s 2.0, VMAF vmaf_v0.6.1, sizes_bytes
     real_sizes     = sizes_bytes * 8 / 1000 (kbit) per segment; the simulator indexes ``segment_index % 76`` (it plays ~100
                      segments of a 240 s window, so the 76-segment excerpt loops once; the VMAF table is indexed the same way).
     segment_duration_s = 2.0.
-    buffer_cap_s / startup_buffer_s: OPEN ASSUMPTION. No W1 (dash.js harness) config exists on any origin branch, so these keep
-                     the current Config's 15.0 / 6.0. dash.js defaults (v5 Settings.js: bufferTimeDefault 18, bufferTimeAtTopQuality
-                     30) are larger; ``make_ladder(buffer_cap_s=..., startup_buffer_s=...)`` takes both.
+    buffer scheduling (DECISIONS 22:45Z, coordinator): all arms use dash.js default limits: the player requests the next segment only
+                     while buffer < target, target = BUFFER_TARGET_S (12, stableBufferTime) or TOP_TARGET_S (30,
+                     bufferTimeAtTopQuality) when the last rung played is the top rung. Implemented by wrapping
+                     simulator.player_step (not editing it): the original is called with a ladder whose buffer_cap_s = target + seg_s,
+                     so its "wait until one more segment fits" rule waits until buffer <= target and the buffer after a download is
+                     <= target + seg. Source: the vendored tree has Settings.js only (streaming.buffer.bufferTimeAtTopQuality 30,
+                     bufferTimeDefault 18 in the v5 line); ScheduleController/BufferController (v4 _shouldScheduleNextRequest /
+                     getBufferTarget: top quality -> bufferTimeAtTopQuality, else stableBufferTime) are NOT vendored, so the
+                     12/30 values and the "wait until buffer < target" rule are the coordinator's statement, not verified here.
+                     The ML PLANNER (rcabr9/stallnet read Config().ladder.buffer_cap_s) is told cap = 12 (the Config ladder
+                     carries buffer_cap_s = 12.0); at the top rung the true limit is 30 and the planner does not know: OPEN ITEM.
+                     startup_buffer_s keeps 6.0 (open assumption).
 
 Assumptions in the existing code that are tied to the OLD media (4.004-s segments, 200..16000 kb/s ladder, 59-segment
 sessions) are listed in ASSUMPTIONS below and in README_ladder14.md.
@@ -45,7 +54,7 @@ ASSUMPTIONS = [
      "generic; works unchanged with 2.0 s and 76-entry rows"),
     ("simulator.n_segments_for: int((duration - 40) / seg_s): 100 segments for a 240 s window (49 at 4.004 s)",
      "generic; sessions loop the 76-segment excerpt once; metrics are per-segment means. m50 = first 50 segments (~100 s)"),
-    ("simulator REAL_TIME_PLAYBACK full-buffer wait uses ladder.buffer_cap_s", "generic; cap 15 s is an open assumption"),
+    ("simulator REAL_TIME_PLAYBACK full-buffer wait uses ladder.buffer_cap_s", "OVERRIDDEN by install(): player_step wrapped, target 12 s / 30 s at top rung; planners see cap 12 (open item)"),
     ("features/schema.py: FeatureSpec('bitrate_kbps', scale 16000), next_size_kbit scale, throughput scales", "NOT handled: ML nets get "
      "inputs in a different range (top rung 5.9 Mb/s vs 16 Mb/s). Pilot = unchanged nets; this is the out-of-distribution risk"),
     ("rcabr9/rcabr8/rcabr10: q = bitrates_kbps/1000 Mb/s in the planning QoE with stall_weight 24 / stall_price 458.1 / "
@@ -104,12 +113,27 @@ def make_ladder(buffer_cap_s: float | None = None, startup_buffer_s: float | Non
 
 
 _INSTALLED: dict[str, Any] = {}
+BUFFER_TARGET_S, TOP_TARGET_S = 12.0, 30.0
+
+
+def target_s(last_rung: int, n_rungs: int) -> float:
+    return TOP_TARGET_S if last_rung == n_rungs - 1 else BUFFER_TARGET_S
 
 
 def install(buffer_cap_s: float | None = None, startup_buffer_s: float | None = None) -> Any:
     """Make ``Config()`` (without explicit ladder) carry the R14 ladder, for the rest of this process. Idempotent."""
     import abr.config as C
-    lad = make_ladder(buffer_cap_s, startup_buffer_s)
+    lad = make_ladder(BUFFER_TARGET_S if buffer_cap_s is None else buffer_cap_s, startup_buffer_s)
+    if "step" not in _INSTALLED:
+        import abr.eval.simulator as SIM
+        _INSTALLED["step"] = SIM.player_step
+        step = _INSTALLED["step"]
+
+        def player_step(ps: Any, trace: Any, ladder: Any, rung: int, abandon: bool = False) -> Any:
+            tgt = target_s(ps.last_rung, ladder.n_rungs)
+            return step(ps, trace, replace(ladder, buffer_cap_s=tgt + ladder.segment_duration_s), rung, abandon)
+
+        SIM.player_step = player_step         # simulate() resolves player_step from the module globals
     if "orig" not in _INSTALLED:
         _INSTALLED["orig"] = C.Config.__init__
         orig = _INSTALLED["orig"]
