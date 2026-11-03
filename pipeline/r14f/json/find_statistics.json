@@ -1,0 +1,167 @@
+{
+ "area": "statistics",
+ "note_path": "/home/user/fc-abr-ml/pipeline/r14f/reaudit_statistics.md",
+ "findings": [
+  {
+   "id": "statistics-1",
+   "title": "RP10 margins carry early-stopping bias",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "look1.json robustmpc rebuffer_s diff +0.01805 p 0.09239 (43/48); look2.json +0.03481 p 0.00250 ci [0.00582,0.06912]. Own MC (200k runs/theta, OBF looks 2000/4000/6000): E[est|stop2]=0.0308 at theta 0, 0.0347 at theta 0.0235, 0.0384 at 0.0348; fixed-6000 power 0.751 (0.0235) vs 0.964 (0.0348). grep -ci 'early stop|bias' = 0 in FINAL_REPORT_2026.md, PARTB8_REPORT.md, abr_v2/FINAL_REPORT.md; FINAL_REPORT_2026.md:88 still quotes +0.035 s p 0.0025. PREREG_R14 D9 (line 28) already one fixed-size look; caveat only a [[D12]] placeholder (line 125).",
+   "recommendation": "Fill D12 limits with the caveat and corrected ~0.0235 s; never size R14 from RP10 margins."
+  },
+  {
+   "id": "statistics-2",
+   "title": "Percentile bootstrap p most favourable on thin stall tests",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "common.py:242 unchanged; claim14.py:43 imports it; PREREG_R14 D8 (lines 27,78) names no co-reported reference; no sign-flip/t co-report in gate_r14/claim14 (grep). Synthetic re-derivation (zero-inflated stall diffs, n 1500, B 1e4, 10 near-boundary reps): median basic/pct 1.18, flip/pct 1.05, 1/10 pass pct-only. Direction confirmed; 2.4-2.6x magnitude needs RP9 registered rows (not opened).",
+   "recommendation": "Register a non-decisive robustness table (cluster sign-flip, cluster-robust t via statistics_sensitivity.py) and add it to gate_r14 final output."
+  },
+  {
+   "id": "statistics-3",
+   "title": "Abandoned S11 missing from record of registered tests",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "open_looks(TEST_LOOKS.jsonl) -> ['s11','rp13'] (40 lines, s11 only 'logged' at line 35); LEDGER.jsonl:382 abandoned PREREG_S11; TEST_LOOKS_append_s11.jsonl not appended; grep -c S11 = 0 in 3 reports. R14 not blocked: gate_r14._ledger_abandoned (157-185) matches prereg==PREREG_R14 only.",
+   "recommendation": "Coordinator appends the abandoned line; R14 report lists S11 and the burned 2024-08 week."
+  },
+  {
+   "id": "statistics-4",
+   "title": "NI tests add almost no evidence; counts overstate",
+   "kind": "existing",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "test13 look.json (360/360): NI margin/SE 6.3-102; startup vs fugu/mpc/robustmpc/bola diff -0.0000 ci [-0,0]; closest ssim_db vs bba -0.1455 ci [-0.1557,-0.1355] margin 0.2. RP10 look2 bitrate vs ttp_mpc -0.0467 ci [-0.0606,-0.0318] margin 0.2762; all NI p at floor 0.00010. claim14.final (117-120) reports a single passed/of.",
+   "recommendation": "Count superiority and NI separately in claim14/report; state SSIM-vs-BBA loss within margin. Becomes medium if D2's P.1203 NI override is adopted (binding NI test)."
+  },
+  {
+   "id": "statistics-5",
+   "title": "Bootstrap resolution and interval labels",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "common.py:36 BOOT=10000, common.py in 15 *.lock files so it cannot change; PREREG_R14 D8 keeps 10,000 (contradicts audit fix 100,000). format_p fixed (claim14.py:179-181, self-test 'p < 0.00010' ok); report_lines (claim14.py:189) prints 'CI' without level; PARTB8 still 3x '95% CI'. MC SE at p 0.05: 0.0022 (1e4) vs 0.00069 (1e5). Measured: clustered_bootstrap on 6000 windows/3192 clusters 2.7 s, maxrss 0.53 GB at 1e4 -> ~5 GB per call at 1e5 unless chunked; row-chunked default_rng.integers stream identical: True.",
+   "recommendation": "Decide B in D8. If 1e5: new chunked bootstrap in claim14 (not common.py), self-test equality with common at 1e4, run final only after coordinator's machine 0 stops playing; print CI level per line."
+  },
+  {
+   "id": "statistics-6",
+   "title": "ML seed confounded with machine",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "gate_r14.py:378-379 owner = ff.owner14 = (i//5)%M (from_findings14.py:411-414). Computed M=50, 6000, PUSH_EVERY 3000: loads 120..120; machine x seed 24..24 (250 cells); each segment load 60..60, machine x seed 12..12. Old i%50: 1 seed/machine. Window order = sha256 hash order (puffer6.py:49,75; puffer._order_key), so 5-blocks are not one recording.",
+   "recommendation": "None beyond F-statistics-1 (gate check rejects the owner's M)."
+  },
+  {
+   "id": "statistics-7",
+   "title": "Per-window metrics in worker logs",
+   "kind": "existing",
+   "status": "fixed",
+   "severity": "low",
+   "evidence": "realplayer14/play.py:152-153 prints only 'played (n retries)'/'FAILED after retries'; tests/test_play14.py:110-115 asserts no qoe/rebuf; pytest -q -> 7 passed; RP14_WORKER.md:110-112 forbids inspecting sealed_rp14, allows only interruptions.log/cleanup.log/heartbeat.",
+   "recommendation": "None."
+  },
+  {
+   "id": "statistics-8",
+   "title": "No rule for repeated window failure",
+   "kind": "existing",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "play.py:52 RETRIES=3 TODO(D11); failed row {failed:true, failure:{error}, retries:4} (play.py:72-73); claim14.py:60 MAX_EXCLUDED=None and :112-113 raise on any failure -> gate_r14.py:496-499 'nothing scored' exit 3; PREREG_R14:106 placeholder. play.py:68 calls run_window_with_retry without log=; failed rows drop earlier attempts' (slot,class).",
+   "recommendation": "D11 states N, MAX_EXCLUDED, primary rule and sensitivity; store every attempt's slot/class in the failed row."
+  },
+  {
+   "id": "F-statistics-1",
+   "title": "Drafted gate rejects the owner's layout M=50/PUSH_EVERY=3000; PREREG D10 stale",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "medium",
+   "evidence": "gate_r14.protocol_problems(50,3000,6000) -> ['MACHINES 50 does not divide 120 ...','PUSH_EVERY 3000 != 50 x MACHINES (2500) ...']; (50,2500) also fails; (12,600),(60,3000) -> []. gate_r14.py:93 SEGMENT=50, :124-127; PIPELINE_R14.md:42,45 and PREREG_R14 D10 line 29 / sec.5 lines 100-104 say M=12, PUSH_EVERY=50M, coordinator plays nothing.",
+   "recommendation": "D10: M=50, SEGMENT=60, PUSH_EVERY=3000, coordinator=machine 0; change check to RP_WINDOWS % (M*SEGMENT)==0 and SEGMENT%5==0 plus seed coverage, before lock."
+  },
+  {
+   "id": "F-statistics-2",
+   "title": "No pre-registered rule for machines that never finish",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "gate_r14.py:488-491 scores nothing until all 6000 exist; RP13 needed AMENDMENT_RP13_2 (4900/6000). Under owner14 machine-level loss keeps exact seed balance: drop {7} -> 5880 (1176x5); {7,8} -> 5760 (1152x5); 10 machines -> 4800 (960x5); 10 machines lose seg 2 -> 1080x5. RP13's i%60 gave 1100/1000/900/900/1000.",
+   "recommendation": "Register an outcome-blind drop-out rule (count-based deadline/capacity trigger; whole machines or segments excluded; minimum analysed n, e.g. >=4800; same tests)."
+  },
+  {
+   "id": "F-statistics-3",
+   "title": "D11 worst-case sensitivity is degenerate",
+   "kind": "new",
+   "status": "still_true",
+   "severity": "low",
+   "evidence": "failure_row (from_findings14.py:437-446) rebuffer=longest=1200 s, qoe_lin 0.2-16*1200/49; impute_ml_worst on 600 synthetic rows -> rebuffer 1200.0, qoe -391.637; ML mean shift per failed window at n 6000: rebuffer +0.1999 s, QoE -0.0669, vs RP10 browser margin +0.0348 s (look2.json): one failure flips every rebuffer/longest-stall sensitivity test. 1200 s exceeds the 240-s window (puffer.py:29).",
+   "recommendation": "Use a tipping-point report (number of ML-worst imputations that flips each test) or impute the ML's worst played value."
+  },
+  {
+   "id": "F-statistics-4",
+   "title": "Excluding a failed window from all slots favours the failing slot",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "claim14.py:101-107, PREREG D11 default (line 30): failed window leaves every slot. Replays are deterministic (same trace, lane, order; from_findings14.py:479-484), so policy-induced failures (init_fetch/timeout/no_result, :467-470) recur and remove that policy's worst windows. Quiet watchdog not outcome-driven (session.py:5-7, 5-s ping); hard 1200-s timeout and fetch errors can be. Failed row keeps no per-attempt slot (play.py:72-73).",
+   "recommendation": "Register per-attempt slot logging, a failure-by-slot disclosure table, and a rule that ML-slot-concentrated failures (> its share and >=3) put the tipping-point result next to the decision; keep MAX_EXCLUDED small."
+  },
+  {
+   "id": "F-statistics-5",
+   "title": "D3/D7 defaults make the registered R14 claim fail on development evidence",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "high",
+   "evidence": "D1 score.txt (rp9 1500, sim): with D7 input ML loses p1203_1080 vs a1_bba -0.066 p1.000, a1_bola -0.015 p1.000, a1_pensieve -0.013 p0.965, a1_mpc -0.004 p0.783, a1_ttp_mpc -0.017 p1.000, cons_robustmpc_h8 -0.027 p1.000, cons_mpc_h8 -0.019 p1.000; registered R13 input wins vs BBA (4.2461 vs 4.2075). D3 'beats both': cons_robustmpc_h8 rebuffer +0.011 p0.051, stall_count p0.260, stalled p0.243 for the 5-seed mean, and per-seed IU units tie: stall_count cons 0.0167 = ml_s0 = ml_s3; stalled cons 0.0113 = ml_s3 -> superiority p~0.5, confirm14 fails near-certainly. Browser not verified.",
+   "recommendation": "Before the lock, choose the claim structure with D1 on the table: R13 P.1203 input primary + D7 input secondary, or D7 P.1203 as NI/secondary; stall-conservative settings as Pareto/descriptive, not superiority; state in PREREG that the choice followed D1."
+  },
+  {
+   "id": "F-statistics-6",
+   "title": "Power of the single 6000-window look and the 3-look chain",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "medium",
+   "evidence": "Plug-in power from D1 p (SE scaled sqrt(1500/n)) at 4900/6000/12000: dj_robustmpc rebuffer 0.48/0.55/0.80, stall_count 0.75/0.82/0.98, longest 0.40/0.45/0.70, stalled 0.58/0.66/0.89; dj_bola rebuffer 0.33/0.38/0.60; cons_robustmpc_h8 rebuffer 0.91/0.95/1.00, stall_count 0.31/0.36/0.57; cons_bola_bt12 stalled 0.68/0.76/0.95. Joint vs dj_robustmpc between ~0.13 (product) and 0.45 (min). IU chain confirm14->test14->rp14 multiplies (3 x 0.8 = 0.51). Lost tests have power ~0 at any n.",
+   "recommendation": "PREREG power table per primary test from dev rows; keep dash.js-rule arms secondary at 6000 (D4 default); if a near-tie comparator must be primary, 12000 windows or a narrower primary family."
+  },
+  {
+   "id": "F-statistics-7",
+   "title": "RP13-2 reweights the ML-slot estimand; per-seed browser numbers stay machine-confounded",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "Index rule reproduces n 4900, seeds 1100/1000/900/900/1000, machines per seed 11/10/9/9/10 (AMENDMENT_RP13_2.md:16; claim13.py:34). Weights .2245/.2041/.1837/.1837/.2041 (half-L1 0.0327). Estimand shift with D1 seed means as proxy: rebuffer +9.1e-05 (bound 2.3e-4), stall_count +4.6e-05, p1203 -6.9e-05: negligible. SE x1.107. Machine x policy interaction aliased with seed.",
+   "recommendation": "Report realised seed weights and machine confounding of per-seed browser numbers; word the claim as 'a uniform mixture of 5 trained seeds'."
+  },
+  {
+   "id": "F-statistics-8",
+   "title": "P.1203 NI margin vs TTP-MPC would be set after seeing the dev gap",
+   "kind": "new",
+   "status": "needs_registration",
+   "severity": "low",
+   "evidence": "claim14.py:50-52 example {('ttp_mpc','p1203'): (0.0, 0.05)}; PREREG D2 line 21 margin unwritten. D1: ML-a1_ttp_mpc p1203 +0.006 p0.080, p1203_1080 -0.017 p1.000; any margin above ~0.02 passes; it would be the only binding NI test.",
+   "recommendation": "Justify the margin from an external quantity (published P.1203/MOS JND), disclose it was set after D1, report the superiority p too."
+  }
+ ],
+ "not_verified": [
+  "statistics-2 magnitude (2.4-2.6x ratio, 5-14% disagreement): needs RP9 registered rows, not opened",
+  "All power numbers are simulator plug-in estimates from D1; no browser data for D3/D4 arms here",
+  "How many windows would fail 4 times in realplayer14 (no R14 pilot failure counts read)",
+  "Cluster count of a 6000-window rp14 week (rp9 has 3000 windows/2309 clusters); 5 GB at B=1e5 assumes ~3000-4000 clusters",
+  "Whether realplayer14/control.py resolves trig:/a1: arms (outside this area)",
+  "RP13's final result (not on this branch, not fetched)"
+ ],
+ "decision_proposals": [
+  "D10: M=50, SEGMENT=60, PUSH_EVERY=3000, owner (i//5)%50, coordinator plays machine 0 and runs final only after its shard is done; fix gate_r14.protocol_problems (evidence: protocol_problems(50,3000,6000) refuses; computed 120/machine, 24 per seed per machine, 12 per seed per segment)",
+  "Register an outcome-blind machine/segment drop-out rule with a minimum analysed n (evidence: owner14 keeps exact seed balance under any machine-level exclusion; RP13 needed RP13-2)",
+  "D11: N=3 retries, small MAX_EXCLUDED, per-attempt failing slot stored, failure-by-slot table, tipping-point sensitivity instead of the 1200-s imputation (evidence: +0.1999 s ML mean shift per failure vs +0.0348 s RP10 margin)",
+  "D7/D3/D2: fix the P.1203 input and the role of stall-conservative comparators with D1 on the table and say so; do not register superiority tests the ML loses with p~1 on dev data (evidence: D1 p1203_1080 losses p 0.78-1.000 vs 7 comparators; per-seed stall ties vs cons_robustmpc_h8)",
+  "Add a power table per primary test; keep dash.js-rule arms secondary at 6000 (evidence: plug-in power 0.38-0.82 per stall test vs dj arms)",
+  "D8: state B explicitly; if 100,000 use a chunked R14 bootstrap checked equal to common.clustered_bootstrap at 10,000; CI level on every line; co-report cluster sign-flip and cluster-robust t as non-decisive",
+  "D12 limits: RP10 early-stop caveat with corrected ~0.0235 s; superiority and NI counted separately; S11 listed as abandoned; RP13-2 seed weights and per-seed machine confounding"
+ ]
+}
