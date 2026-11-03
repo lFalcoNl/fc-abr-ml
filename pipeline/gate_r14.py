@@ -586,6 +586,15 @@ def restore_own(machine: int) -> int:
     return len(back)
 
 
+def browser_sha256() -> str:
+    """The sha256 of the RAM Chromium that played (realplayer14 harness.chrome_sha256); 'unavailable' if it cannot be hashed."""
+    try:
+        import harness
+        return harness.chrome_sha256()
+    except Exception as e:  # noqa: BLE001  (a missing browser is reported, the keeper's quick_check refuses to play without it)
+        return f"unavailable ({type(e).__name__})"
+
+
 def cmd_shard(machine: int, lanes: int) -> None:
     h, wins, slots = _rp_prepare()
     from play import play
@@ -599,10 +608,15 @@ def cmd_shard(machine: int, lanes: int) -> None:
             _pull()
         check_bound(f"m{machine}")
         _verify_look(RP_KIND, h)
-        play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED, only=lambda i: owner(i) == machine)
+        ops.mkdir(parents=True, exist_ok=True)
+        play(wins[:n], slots, lanes, OUT / "rows.jsonl", order_seed=ORDER_SEED, only=lambda i: owner(i) == machine,
+             fail_log=ops / "lane_failures.log")
         check_identity(read_rows(OUT / "rows.jsonl"), wins)
-        extra = [p for p in (ops / "interruptions.log", ops / "heartbeat") if p.exists()]
-        _commit(f"RP14 machine {machine}: its windows below {n} played (not inspected)", _write_shard(machine) + extra)
+        chrome_sha = browser_sha256()
+        (ops / "chrome.sha256").write_text(chrome_sha + "\n")
+        extra = [p for p in (ops / "interruptions.log", ops / "heartbeat", ops / "lane_failures.log", ops / "chrome.sha256") if p.exists()]
+        _commit(f"RP14 machine {machine}: its windows below {n} played (not inspected); browser sha256 {chrome_sha}",
+                _write_shard(machine) + extra)
 
 
 def merged_rows() -> dict[int, dict[str, Any]]:

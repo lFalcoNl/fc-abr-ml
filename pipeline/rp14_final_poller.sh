@@ -46,7 +46,7 @@ default_pull() {
   ( flock 9; git -C "$R" pull -q --rebase --autostash origin "$dp_branch" ) 9> "$(git_dir)/r14_git.lock" > /dev/null 2>&1
 }
 default_gate() {
-  ( cd "$R/abr_v2" && python ../pipeline/gate_r14.py final ) 2>&1
+  ( cd "$R/abr_v2" && python ../pipeline/gate_r14.py final --require-local-shard ) 2>&1
 }
 : "${COMMIT_COORD:=1}"                          # 0: do not commit coordinator.log (self-test only)
 : "${PUSH_WAITS:=0 2 4 8 16}"                  # seconds before each push attempt

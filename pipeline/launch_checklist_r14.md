@@ -39,6 +39,12 @@ UTC first). **No hand commits on the playing clone** (it holds machine 0): `coor
 
 ## B. Creating the sessions
 
+0. **Record the launch time, once, before the first session is created** (the gate's lost-machine deadline `LOST_DEADLINE_H`
+   counts from it; `gate_r14.launch_time()` reads the first line of `coordinator.log` whose FIRST word is `launch`, followed by
+   an ISO UTC time; this one line does not start with the UTC stamp the other lines use):
+   `echo "launch $(date -u +%FT%TZ) LAUNCH $(git rev-parse --short origin/main)" >> pipeline/p14_runs/rp14_ops/coordinator.log`
+   (do not commit it by hand: the final poller commits `coordinator.log`). Check it: `cd abr_v2 && python3 -c "import sys;
+   sys.path.insert(0,'../pipeline'); import gate_r14; print(gate_r14.launch_time())"` prints the time, not `None`.
 1. Prepare 49 prompts: the text of `RP14_WORKER.md` with `K`, `M` = 50, `LAUNCH` substituted. The opening prompt holds the
    whole brief; no peer message is needed to start anything. Use the title `RP14 worker K`, the tag `rp14`, and the model
    `claude-haiku-5-5`.
