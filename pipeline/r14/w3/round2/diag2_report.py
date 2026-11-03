@@ -18,7 +18,7 @@ OUT = HERE / "diag"
 TOP = 7
 CMPS = ["released_mpc", "released_bba"]
 BINS = [(0, 2), (2, 4), (4, 8), (8, 12), (12, 20), (20, 99)]
-CFS = ["noprice", "nochance", "tau02", "mu0", "mu24", "sw0", "sw2", "sw4", "lam2", "lam4", "mu24lam2", "cap_real", "cap_real_lam2"]
+CFS = ["noprice", "nochance", "tau02", "mu0", "mu24", "sw0", "sw2", "sw4", "lam2", "lam4", "mu24lam2", "cap_real", "cap_real_lam2", "nodrain"]
 
 
 def vm(r: int, k: int) -> float:
@@ -46,7 +46,9 @@ def osc(r: list[int]) -> tuple[int, int, int]:
 
 
 def main() -> None:
-    rows = [json.loads(x) for x in (OUT / "dec.jsonl").read_text().splitlines() if x.strip()]
+    import gzip
+    p = OUT / "dec.jsonl.gz"
+    rows = [json.loads(x) for x in (gzip.open(p, "rt") if p.exists() else (OUT / "dec.jsonl").open()) if x.strip()]
     W = len(rows)
     md = [f"# Round 2 Step A: g8 (seed 0) vs released_mpc / released_bba, 'hard' even windows (n {W})\n"]
     js: dict = {"n_windows": W}
@@ -163,11 +165,27 @@ def main() -> None:
                 ex["switch cost"] += 1
             elif cf["cap_real"] >= t:
                 ex["12-s planning cap"] += 1
+            elif cf["nodrain"] >= t:
+                ex["low-rung no-drain cap (low_dl_ratio 0.75)"] += 1
             elif cf["lam4"] >= t:
                 ex["only a larger VMAF weight (lam x4) flips"] += 1
             else:
                 ex["none of the single changes flips it"] += 1
         md.append(f"### vs {c}: {len(bl)} below-comparator decisions\n")
+        md.append("By g8 buffer bin: share of below-comparator decisions whose exclusive blocker is stall_weight / stall_price / none-single, and mu0 flip share\n")
+        md.append("| buffer | n below | stall_weight | stall_price | switch | none of single | mu0 flips | lam4 flips | sw4 flips |\n|---|---|---|---|---|---|---|---|---|")
+        for j in range(len(BINS)):
+            bb = [s for s in bl if bin_of(s["gbuf"]) == j]
+            if not bb:
+                continue
+            def ex1(s: dict) -> str:
+                cf, t = s["d"]["cf"], T(s)
+                return ("chance" if not s["d"]["chance"][t] and cf["nochance"] >= t else "price" if cf["noprice"] >= t else "mu" if cf["mu0"] >= t
+                        else "sw" if cf["sw0"] >= t else "cap" if cf["cap_real"] >= t else "drain" if cf["nodrain"] >= t else "lam" if cf["lam4"] >= t else "none")
+            e = Counter(ex1(s) for s in bb)
+            md.append(f"| {bname(j)} | {len(bb)} | {e['mu'] / len(bb):.3f} | {e['price'] / len(bb):.3f} | {e['sw'] / len(bb):.3f} | {(e['none'] + e['lam'] + e['cap'] + e['drain']) / len(bb):.3f} ({e['drain'] / len(bb):.3f} of them: no-drain cap) | "
+                      f"{np.mean([s['d']['cf']['mu0'] >= T(s) for s in bb]):.3f} | {np.mean([s['d']['cf']['lam4'] >= T(s) for s in bb]):.3f} | {np.mean([s['d']['cf']['sw4'] >= T(s) for s in bb]):.3f} |")
+        md.append("")
         md.append("exclusive attribution (in this order): " + ", ".join(f"{k}: {v} ({v / len(bl):.3f})" for k, v in ex.most_common()) + "\n")
         md.append("| counterfactual | flips to >= T (share) | argmax rung up (share of all playing decisions) | down | mean VMAF change at the decision (all playing) |\n|---|---|---|---|---|")
         js["blockers"][c] = {"n": len(bl), "exclusive": dict(ex), "flip": {}}

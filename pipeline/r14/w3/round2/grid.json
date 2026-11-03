@@ -1,0 +1,1504 @@
+{
+ "round": "R14 W3 round 2, Step B grid (development only; dev-train = EVEN positions)",
+ "base": "g8 of round1/grid.json = cand13.specs('r11c') + startup dp6 + stall_weight 12 + stall_price x0.5 + VMAF-aware q (lam 0.09441); every variant below is a delta from g8; nets unchanged",
+ "reference": {
+  "id": "g8",
+  "note": "round-1 pick, rows reused from round1/runs (g8_s0..s4.jsonl.gz); spec sha256 = round1 grid.json's",
+  "sha256": "7b95ad4fcf0db777ede9822ef01c61b68b00d7b6a62e6d458d671821e95da9a1",
+  "variant": {
+   "startup": "dp6",
+   "lam": 0.09441
+  },
+  "overrides": {
+   "stall_weight": 12.0
+  },
+  "price_scale": 0.5
+ },
+ "variants": [
+  {
+   "id": "h1",
+   "why": "Step A: lam x2 flips 7-10% of the below-comparator decisions up (4.3% of all decisions up, 0.3% down), +0.58 VMAF per decision",
+   "delta_from_g8": {
+    "lam": 0.18882
+   },
+   "overrides": {
+    "stall_weight": 12.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.18882
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt"
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt"
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt"
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt"
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt"
+    }
+   },
+   "sha256": "01835c1ee2f2f56f12f02fb5d95c866585dd022e21c449c65ed65737b00fddd3"
+  },
+  {
+   "id": "h2",
+   "why": "Step A: lam x4 flips 14-19% of below-comparator decisions up (8.6% up, 0.4% down), +0.95 VMAF per decision",
+   "delta_from_g8": {
+    "lam": 0.37764
+   },
+   "overrides": {
+    "stall_weight": 12.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.37764
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt"
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt"
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt"
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt"
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt"
+    }
+   },
+   "sha256": "c53886b30f256ad922a89dc5ff7ea46ca671caea575207c17648502800553f5f"
+  },
+  {
+   "id": "h3",
+   "why": "Step A: switch_weight x2: 17% of g8's switching decisions stay on the last rung (fewer of the 7.7 reversals/session), +0.33 VMAF/decision",
+   "delta_from_g8": {
+    "overrides": {
+     "switch_weight": 2.0
+    }
+   },
+   "overrides": {
+    "stall_weight": 12.0,
+    "switch_weight": 2.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.09441
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt",
+     "switch_weight": 2.0
+    }
+   },
+   "sha256": "0b1950408ac7f4ec325694ebe86c56759dcd79d6ac0c739e9491c9e82b599b09"
+  },
+  {
+   "id": "h4",
+   "why": "Step A: switch_weight x4: 26% of switching decisions held, +0.42 VMAF/decision (switch cost also stops down-switches)",
+   "delta_from_g8": {
+    "overrides": {
+     "switch_weight": 4.0
+    }
+   },
+   "overrides": {
+    "stall_weight": 12.0,
+    "switch_weight": 4.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.09441
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt",
+     "switch_weight": 4.0
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt",
+     "switch_weight": 4.0
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt",
+     "switch_weight": 4.0
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt",
+     "switch_weight": 4.0
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt",
+     "switch_weight": 4.0
+    }
+   },
+   "sha256": "409046b0a69e266c522cce040fbd8c09ebd62197fbf2d4e6f4d19dd8bc85d890"
+  },
+  {
+   "id": "h5",
+   "why": "safe end: stall_weight back to 24 (round-1 g0 value) with lam x2; Step A mu24lam2 flips 4-5% up, 3.4% down",
+   "delta_from_g8": {
+    "overrides": {
+     "stall_weight": 24.0
+    },
+    "lam": 0.18882
+   },
+   "overrides": {
+    "stall_weight": 24.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.18882
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 24.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt"
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 24.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt"
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 24.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt"
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 24.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt"
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 24.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt"
+    }
+   },
+   "sha256": "73d0d541201029a75ee673732a72bb2427985b81b3dc364cb01c6a86ffb0c97c"
+  },
+  {
+   "id": "h6",
+   "why": "Step A: the RC-ABR 10 low-rung no-drain cap (rungs <= 1500 kb/s need median dl <= 0.75 seg) is the blocker of 14%/8% of below-MPC/BBA decisions and 45%/25% of those at buffer 12-20 s (slow-link plateau); no-cap counterfactual +2.98 VMAF/decision; ratio 1.0 is RC-ABR 10's own default",
+   "delta_from_g8": {
+    "overrides": {
+     "low_dl_ratio": 1.0
+    }
+   },
+   "overrides": {
+    "stall_weight": 12.0,
+    "low_dl_ratio": 1.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.09441
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt"
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt"
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt"
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt"
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt"
+    }
+   },
+   "sha256": "73a8f920c9b2df2493b24af8efa739d2991264bbe458adcdb978a0a2d4f2cd03"
+  },
+  {
+   "id": "h7",
+   "why": "lam x4 with switch_weight 2: VMAF weight up and fewer oscillations",
+   "delta_from_g8": {
+    "overrides": {
+     "switch_weight": 2.0
+    },
+    "lam": 0.37764
+   },
+   "overrides": {
+    "stall_weight": 12.0,
+    "switch_weight": 2.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.37764
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 0.75,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt",
+     "switch_weight": 2.0
+    }
+   },
+   "sha256": "1df1f2205fda3ee5df62af5c2b3dfa0eb7933bb6ee814cd89085c0d209e713ae"
+  },
+  {
+   "id": "h8",
+   "why": "h7 plus the relaxed low-rung cap (all three Step A levers)",
+   "delta_from_g8": {
+    "overrides": {
+     "switch_weight": 2.0,
+     "low_dl_ratio": 1.0
+    },
+    "lam": 0.37764
+   },
+   "overrides": {
+    "stall_weight": 12.0,
+    "switch_weight": 2.0,
+    "low_dl_ratio": 1.0
+   },
+   "price_scale": 0.5,
+   "variant": {
+    "startup": "dp6",
+    "lam": 0.37764
+   },
+   "specs": {
+    "ml_s0": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 229.05,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+     "stall_net": "pipeline/p10_models/stall10_s0.pt",
+     "abandon_threshold": 0.24,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s0.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s1": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 308.9,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+     "stall_net": "pipeline/p10_models/stall10_s1.pt",
+     "abandon_threshold": 0.2,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s1.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s2": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 360.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+     "stall_net": "pipeline/p10_models/stall10_s2.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s2.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s3": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 158.0,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+     "stall_net": "pipeline/p10_models/stall10_s3.pt",
+     "abandon_threshold": 0.22,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s3.pt",
+     "switch_weight": 2.0
+    },
+    "ml_s4": {
+     "kind": "ml10",
+     "horizon": 12,
+     "risk_tau": 0.1,
+     "stall_weight": 12.0,
+     "stall_weight_after": 24.0,
+     "ttp_mix": 0.75,
+     "stall_cap": 1.0,
+     "stall_cap_after": 1.0,
+     "max_dl_ratio": 100.0,
+     "stall_price": 224.25,
+     "low_kbps": 1500.0,
+     "low_dl_ratio": 1.0,
+     "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+     "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+     "stall_net": "pipeline/p10_models/stall10_s4.pt",
+     "abandon_threshold": 0.19,
+     "abandon": [
+      "learned11",
+      [
+       1.5,
+       0.0,
+       0.5,
+       Infinity,
+       1.0,
+       1.0,
+       1
+      ]
+     ],
+     "abandon_net": "pipeline/p9_models/abandon9c_s4.pt",
+     "switch_weight": 2.0
+    }
+   },
+   "sha256": "393c692d3f6f4c5e98853f4231c6e3ed645e5e15899713d2197b1d26cd257e2e"
+  }
+ ],
+ "dropped_after_step_a": {
+  "risk_tau 0.2": "Step A: the chance constraint forbids the comparator's rung T in 2.1% (MPC) / 3.4% (BBA) of below-comparator decisions; tau 0.2 flips 1.0%/1.4%; nochance 1.4%/1.7% -> not a lever",
+  "planner told the real buffer cap (30 s at top, 12 otherwise)": "Step A: cap_real flips 1.3%/2.0% of below-comparator decisions, moves 5.7% of all decisions DOWN (1.7% up in the 18.5% of decisions with buffer > 12 s), mean VMAF -0.14 per decision -> makes the planner more conservative, not a lever (cap_real+lam2 is dominated by lam2)",
+  "stall_weight < 12 / price x0": "mu0 flips 73-76% of below-comparator decisions (+5.2 VMAF/decision) but removes the stall term entirely; rebuffer is the metric g8 already ties; not tried in this round (lead's list does not include it)"
+ },
+ "sample": {
+  "file": "../round1/devtrain_sample.json",
+  "sha256": "b039ac17d386d3e49e0dd4bdaf786064246531c5f663c3e84fc9b136d14f8c89",
+  "note": "unchanged from round 1: 150 'all' + 150 'hard' even-position windows"
+ },
+ "arms": {
+  "ml": "variant x seed",
+  "comparators": [
+   "dashjs_throughput",
+   "dashjs_bola",
+   "released_robustmpc",
+   "released_fugu"
+  ],
+  "descriptive_only": [
+   "released_bba",
+   "released_mpc"
+  ],
+  "reused_rows": {
+   "dashjs_*, g8_s0..s4": "pipeline/r14/w3/round1/runs/*.jsonl.gz",
+   "released_*": "pipeline/r14/w3/released_l14/rows/*.jsonl.gz (all 300 sample cells present, checked)"
+  }
+ },
+ "stages": {
+  "1": "8 variants x seed 0 x 300 windows; est. 8 x 300 x 1.4 s = ~3400 CPU-s, 3 workers nice 19 (~20 min). No new comparator rows needed.",
+  "2": "the stage-1 selected variant on seeds 1-4 (4 x 300 x 1.4 s = ~1700 CPU-s); g8 seeds 1-4 reused from round 1. Reported as 5-seed means, selected vs g8 vs all six comparators.",
+  "workers": 3,
+  "nice": 19
+ },
+ "metrics": "pipeline/r14/w3/ladder14/real_metrics.metrics14 (full session ~100 segments); primary yin_qoe, vmaf_mean, rebuffer_ratio",
+ "selection_rule": "Stage 1 (seed 0, 300 windows). Per stratum s in {all, hard}, comparator c in {dashjs_throughput, dashjs_bola, released_robustmpc, released_fugu}, primary p in {yin_qoe, vmaf_mean, -rebuffer_ratio}: d = paired per-window diff (ML minus comparator), z = sign_p * mean(d)/SD(d), cells with SD(d)=0 skipped. score(variant) = min over the 24 cells of z. A cell is 'losing' if its 95% window-bootstrap CI (4000 resamples, rng seed 14) of mean(d) lies wholly on the comparator's side (yin_qoe, vmaf_mean: hi < 0; rebuffer_ratio: lo > 0). feasible = no losing cell. Selected = the feasible variant with max score; if none is feasible, the variant with max score overall (losing cells reported). Pool = the 8 new variants (g8 is the reference, scored and shown, never 'selected'). released_bba and released_mpc cells are computed and reported but do not enter score or feasibility. Stage 2: the selected variant on seeds 1-4 plus g8 seeds 1-4 (reused); the same table on the 5-seed mean.",
+ "code_sha256": {
+  "build_grid2.py": "24c2ae82b5515f0231e05a7a51459c84cc4e89a2f915f965ae34add80fa16a48",
+  "grid_run2.py": "b27a68aa7019183f863735de262062d19f3dd1c2421c0520daeb8bcaa33c0d09",
+  "grid_analyze2.py": "996a155b4d290e20f28548295c7cef264b893de3f1301cd2ca60c3d9087b3732",
+  "diag2.py": "05e62c6dfeef6ebcc8fdc8422b108b536c8f3205ed15dbf1d476420dbd7157ce",
+  "diag2_report.py": "186a676dcc66f13ad5c0820996b70486c8c6e37a9357a409d231274ed3646796"
+ },
+ "round1_code_sha256": {
+  "r1common.py": "30fa1a5cc62a4c43d7ebc82ea0a53a14870d18edda0818d490ddcae6a014a3e1",
+  "variants.py": "60d9334c1638297d24a4a2294a32ed7c76c28a55690c2baa39cee029f7daaf83",
+  "grid_run.py": "708f06919f1a561efa40d6cacbba3bfdb6b38f6f4d67b24937f4a2c58690c7f3",
+  "grid_analyze.py": "56ee8686e4e2ca2a6f1452a329b4adc820877adb3061bb5e857f95e16ebf0e15"
+ },
+ "released_code_sha256": {
+  "released_l14.py": "4ac41ff75e266759d8b06a02d095ac662951cb4fa4b0d94b43ecab598dbcd3d9"
+ },
+ "ladder14_sha256": {
+  "ladder14.py": "c32dfece0fb8d0cd99e299c711026ed297fa5ccfdd19b45f2d94e813d65a8a14",
+  "pilot.py": "97b4ab2d2b3f32da2a6b779ae314d6894e91f801c8b314055ed17f5666304c3a",
+  "real_metrics.py": "f5f634be879a335067096fcc54305194dea0008a00e0c71abc664636b670fce5",
+  "dashjs.py": "2673462d6f7034f00952b4550060b7108dd564db3d8b294947cbdbb333f56ce0",
+  "vmaf_table.json": "c6f41c3ba249f9f054ccd70a34e47390563410710136c59522f1b6ea5364567e"
+ },
+ "status": "NOT RUN: awaiting LEDGER line"
+}
