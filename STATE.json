@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-11-03T15:15Z",
+  "updated_utc": "2026-11-03T16:00Z",
   "controller": "session_01DiwyE24NoSTbHSzsEbVvJB (Fable 5.1, R14 re-audit) on branch claude/r14-fable; coordinator session_01N7LgNujEPt2h6HbLCt3xfW keeps RP13 final analysis and the D3/D4 queue",
   "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
   "phase": "R14F phase A synthesis (AUDIT_R14F writer running) + phase B fixes (T1-T5 implementers)",
-  "current_milestone": "98 findings verified (2 lenses each; 3 verdict files still being redone after the 15:00Z usage limit). Layout moved to final places (187e9ef1). Phase B: T1 gate, T2 harness, T3 claim, T4 ops, T5 lock; then docs (PIPELINE_R14F, PREREG draft), candidate attempts, phase C tests.",
+  "current_milestone": "A done: AUDIT_R14F.md committed (98 findings, 94 kept). B: T1 gate, T3 claim, T4 ops, T5 lock done and committed; T2 harness running; PREREG_R14 draft writer running; then integration + TESTS.md, PIPELINE_R14F.md. Dev: R14F-dev-1 ablation ~1900/3000; R14F-dev-2 variants queued.",
   "completed": [
     "Amendment RP13-1 registered before any window (691ca83)",
     "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -29,6 +29,6 @@
     "self check-in trig_013W8KFBTP1FvgLUW6GQ2RCw 15:27Z (re-armed hourly)",
     "status trigger trig_015F1aftGsG5fBpu6bpW8gEb every 3 h at :25"
   ],
-  "next_action": "collect T1-T5 reports, run all self-tests, write PIPELINE_R14F.md and the PREREG_R14 draft from AUDIT_R14F decisions, LEDGER hypothesis for candidate attempts before running them, phase C.",
+  "next_action": "when T2 lands: integration agent (keeper exit codes 4/5, poller --require-local-shard, lane_failures path, tries in failed rows), full test sweep -> pipeline/r14f/TESTS.md; PIPELINE_R14F.md writer; owner report at ~17:20Z.",
   "last_checkin": "2026-11-03T05:03Z"
 }
