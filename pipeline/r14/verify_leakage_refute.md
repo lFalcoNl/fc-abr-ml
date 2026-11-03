@@ -1,0 +1,30 @@
+# verify_leakage_refute (lens: refute) - section 4 Leakage and integrity
+
+Read-only checks on /home/user/fc-abr (main, 1db849d); no sealed data opened; no process signalled. Scratch: /tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/verify_leakage_refute/.
+
+## leakage-1 (stale clone / amendment before push): holds=false, severity high -> low
+- Timeline is right (LEDGER.jsonl:397 sessions created 18:25-18:40Z; coordinator.log:2 pushed 18:44:34Z; commit 691ca83 18:44:18Z).
+- But "no step pulls" is wrong. RP13_WORKER.md:5 (and ece3bff version, same line) step 1 is `git clone ..., git checkout main, git pull`, step 5 (after any restart) is `git pull`. Sessions were created 18:25-18:40 but the work (clone/pull, setup, keeper) started later: coordinator.log:3 "49 workers playing since ~19:05-19:20Z", i.e. after the 18:44 push. A worker that follows step 1 gets 691ca83.
+- Direct evidence the amended gate is running on the K>=10 workers: gate_r13.py:~319 `if not 0 <= machine < MACHINES: raise SystemExit` (MACHINES is 60 only in 691ca83+). 49 workers (K=0..48) are reported playing, 39 of them K>=10; on a stale gate they would exit at once and the keeper would give up after 30 restarts (rp13_machine_keeper.sh last lines). Not verified: per-worker HEAD (worker logs are not in the repo; origin was reset by the restarts).
+- Blast radius if one K<10 worker were stale: gate_r13.py:~335 merged_rows / restore_own refuse foreign windows (`owner(i) != machine`), so the damage is a refused final, not a bias; the keeper also fetches/stops on a final. Also play() keeps all slots of a window on one lane/machine, so no statistical bias.
+- Residual (real but small): nothing in setup/keeper/gate *enforces* HEAD == origin/main; the gate pulls (gate_r13.py:326-327) only after constants are loaded. Proposed gate_r14 check is a good hardening, rate low. The "19:57Z no shard on origin/main" is expected: PUSH_EVERY 3000 -> first push after 50 windows per machine.
+
+## leakage-2 (lock misses 12 modules + video_sizes.json): holds=true, severity medium -> low
+- Re-ran leakage_dyn_imports.py (copy writing to scratchpad; `cd abr_v2 && python .../dyn.py gate_r13`): "imported modules NOT in R13.lock" lists exactly the 12 reported (abr/__init__, data/__init__, chunk_sizes, traces, eval/__init__, features/__init__, pipeline, schema, policy/__init__, conformal, lcb, training/__init__), all "in NO lock"; opened non-.py list has `UNLOCKED _work/scopus/pensieve/video_sizes.json`. R13.lock has 196 keys; its only draw entry is pipeline/draw_r13.py (no draw_r13.json) - confirmed with python over R13.lock.
+- grep of lock*.py for lcb|conformal|chunk_sizes|video_sizes: no hit (only docstring words in lock_rp9/10/s11).
+- Mitigations the auditor did not weigh: `git log -1` per file: all 12 + video_sizes.json last changed 2026-07-20..2026-10-02, before every R13 look (earliest 2026-10-31); `git log --since=2026-10-22 -- abr_v2/src _work` touches only other files; git commit hashes bind the whole tree (pipeline/p13/timestamps/README.md: "A commit sha covers its whole tree"), and ece3bff/691ca83 are tagged/manifested; draw_r13.json is bound by the look's draw_sha256 (gate_r13.py:104-105, TEST_LOOKS ece3bff rp13 line draw_sha256 2edd5bbb). So tamper-evident via git, not gate-enforced. No result is affected. Finding is real as a lock-coverage gap; impact low.
+
+## leakage-3 (gate does not bind look's lock hash / constants): holds=true, severity medium -> low
+- gate_r13.py:162 writes lock_sha256 into the look, gate_r13.py:380 writes machines; `_checks` (lines ~95-106) compares only candidate sha, event/kind/final, draw sha. sha256sum R13.lock = f5bef5dc; `git show ece3bff:pipeline/R13.lock | sha256sum` = 26778c77 (= the logged value). Confirmed the stale/new lock mismatch is not checked.
+- Counter-evidence: lock_r13.py write (lines ~46-55) is not silent: it appends a `lock` event with the changed-file list to LEDGER.jsonl automatically (LEDGER 396 and 398-ish show it for the amendment), AMENDMENT_RP13_1.md sections 1 and 4 disclose the rewrite and the un-relogged look. So a re-lock is auditable, just not blocked. Same design in all earlier gates. Low.
+
+## leakage-4 (seed confounded with machine): holds=true, severity low
+- gate_r13.py:252-253 `owner(i) = i % MACHINES`; :278 `"ml": lambda i: f"ml_s{i % 5}"`. Computed in python: for M in (10, 60) every machine sees exactly 1 seed ({1}); machines per seed 2 (M=10) and 12 (M=60). gate_rp10.py:150,155-157 same.
+- Registered tests are pooled ML slot vs each comparator, paired within window (claim13.py:15 and PREREG_R13.md:50-51), so unaffected. No existing doc mentions the confound (grep); PARTB8_REPORT.md:908-909 per-machine descriptive numbers in RP10 are therefore per-seed too. Low, as rated.
+
+## leakage-5 (abandoned S11 still executable): holds=true, severity low
+- gate_s11.py:68-72 check_looks refuses only on no logged look / existing result; cmd_run (line 108-) has no abandonment check; TEST_LOOKS.jsonl:35 is the logged S11 line with no result; the only `abandoned` record is LEDGER.jsonl:382 (event abandoned, by owner, week 2024-08 burned). datasets/puffer/windows6_s11.{json,npz} exist. I did NOT run gate_s11 run. Impact stays a stray bogus result on an already-burned week; nothing in draw_r13 uses 2024-08.
+
+## leakage-6 (trigger file names): holds=true, severity low (cosmetic, only the brief is wrong)
+- r11.py:68 `r10.ml_specs(..., "learned10:0.2,0,0.5", "c")`; r10.py:112-113 net_tag "c" -> `pipeline/p9_models/abandon9c_s{seed}.pt` (only tag "10" -> p10_models/abandon10_s*). python over all *.lock: abandon9c_s0-4 locked True, abandon10_s0-4 False, stall10_s0-4 True. grep: abandon10_s only in r10.py/abandonnet10.py, not in specs.
+- Registered documents already name the right files: PREREG9.md:93-97, 114 (`abandon9c_s{k}.pt`). Only AUDIT_PROMPT_R14.md:24 names abandon10_s*; no report or paper text found with the wrong name. Real, but a brief typo; the manifest suggestion is still useful for the artifact.

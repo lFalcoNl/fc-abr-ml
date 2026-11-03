@@ -1,0 +1,72 @@
+comp             metric            T    test13 confirm13    shift    se_sh   mu_proj   SE6000      tau   P_nov       P
+bba              p1203           sup    0.0533    0.0280  -0.0350   0.0200    0.0183   0.0052   0.0179   0.970   0.639  pilot (LEDGER prose): pilot1 40 w: ML real-sim -0.054 vs BBA
+bba              ssim_db          NI   -0.1455   -0.1069  -0.0120   0.0300   -0.1575   0.0047   0.0273   1.000   0.803  pilot (LEDGER prose): pilot2 81 w: browser -0.13 dB vs simul
+robustmpc        stall_count     sup    0.0126    0.0212  -0.0026   0.0028    0.0100   0.0024   0.0060   0.995   0.807  RP9 per-window; RP10 look2 real-sim(v4)
+bola             stall_count     sup    0.0153    0.0185  -0.0012   0.0038    0.0141   0.0024   0.0065   1.000   0.899  RP9 per-window; RP10 look2 real-sim(v4)
+bola             stalled         sup    0.0111    0.0145   0.0001   0.0026    0.0112   0.0020   0.0048   1.000   0.912  RP9 per-window; RP10 look2 real-sim(v4)
+fugu             rebuffer_s      sup    0.6433    0.2095   0.0000   0.1930    0.6433   0.0799   0.3067   1.000   0.916  ASSUMED shift 0 +- 30% of margin (no browser data)
+bba              longest_stall_s sup    0.3586    0.1260   0.0000   0.1076    0.3586   0.0408   0.1645   1.000   0.927  ASSUMED shift 0 +- 30% of margin (no browser data)
+fugu             rebuffer_ratio  sup    0.0028    0.0010   0.0000   0.0008    0.0028   0.0003   0.0013   1.000   0.931  ASSUMED shift 0 +- 30% of margin (no browser data)
+bba              rebuffer_s      sup    0.9943    0.3865   0.0000   0.2983    0.9943   0.1180   0.4298   1.000   0.932  ASSUMED shift 0 +- 30% of margin (no browser data)
+fugu             longest_stall_s sup    0.3518    0.1369   0.0000   0.1055    0.3518   0.0391   0.1520   1.000   0.936  ASSUMED shift 0 +- 30% of margin (no browser data)
+bba              rebuffer_ratio  sup    0.0042    0.0017   0.0000   0.0013    0.0042   0.0004   0.0018   1.000   0.942  ASSUMED shift 0 +- 30% of margin (no browser data)
+robustmpc        stalled         sup    0.0137    0.0172  -0.0007   0.0027    0.0130   0.0020   0.0039   1.000   0.970  RP9 per-window; RP10 look2 real-sim(v4)
+bba              stall_count     sup    0.5533    0.2865   0.0000   0.1660    0.5533   0.0432   0.1886   1.000   0.971  ASSUMED shift 0 +- 30% of margin (no browser data)
+fugu             stall_count     sup    0.2713    0.1405   0.0000   0.0814    0.2713   0.0200   0.0924   1.000   0.972  ASSUMED shift 0 +- 30% of margin (no browser data)
+robustmpc        rebuffer_s      sup    0.0807    0.0311   0.0065   0.0058    0.0872   0.0107   0.0332   1.000   0.975  RP9 per-window; RP10 look2 real-sim(v4)
+robustmpc        rebuffer_ratio  sup    0.0004    0.0002   0.0000   0.0000    0.0004   0.0000   0.0002   1.000   0.978  RP9 per-window; RP10 look2 real-sim(v4)
+robustmpc        longest_stall_s sup    0.0870    0.0294   0.0102   0.0058    0.0972   0.0098   0.0371   1.000   0.982  RP9 per-window; RP10 look2 real-sim(v4)
+bba              stalled         sup    0.0761    0.0439   0.0000   0.0228    0.0761   0.0043   0.0228   1.000   0.983  ASSUMED shift 0 +- 30% of margin (no browser data)
+bola             rebuffer_s      sup    0.0945    0.0402   0.0099   0.0073    0.1044   0.0098   0.0391   1.000   0.984  RP9 per-window; RP10 look2 real-sim(v4)
+bola             rebuffer_ratio  sup    0.0004    0.0002   0.0000   0.0000    0.0005   0.0000   0.0002   1.000   0.985  RP9 per-window; RP10 look2 real-sim(v4)
+bola             longest_stall_s sup    0.0867    0.0345   0.0120   0.0053    0.0986   0.0099   0.0360   1.000   0.986  RP9 per-window; RP10 look2 real-sim(v4)
+fugu             stalled         sup    0.0944    0.0639   0.0000   0.0283    0.0944   0.0048   0.0216   1.000   0.992  ASSUMED shift 0 +- 30% of margin (no browser data)
+mpc              rebuffer_s      sup    0.4071    0.1961   0.0381   0.0173    0.4452   0.0166   0.1528   1.000   0.997  RP9 per-window; RP10 look2 real-sim(v4)
+mpc              longest_stall_s sup    0.2785    0.1315   0.0331   0.0157    0.3116   0.0137   0.1037   1.000   0.997  RP9 per-window; RP10 look2 real-sim(v4)
+mpc              rebuffer_ratio  sup    0.0019    0.0010   0.0002   0.0001    0.0021   0.0001   0.0007   1.000   0.997  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  rebuffer_s      sup    0.5403    0.2605   0.0052   0.0382    0.5455   0.0214   0.1627   1.000   0.999  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  longest_stall_s sup    0.2671    0.1362   0.0293   0.0204    0.2964   0.0143   0.0855   1.000   0.999  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  rebuffer_ratio  sup    0.0026    0.0013   0.0000   0.0002    0.0026   0.0001   0.0008   1.000   0.999  RP9 per-window; RP10 look2 real-sim(v4)
+fugu             p1203           sup    1.2420    1.2584   0.0000   0.3726    1.2420   0.0072   0.1242   1.000   0.999  ASSUMED shift 0 +- 30% of margin (no browser data)
+bba              startup_s        NI    0.5366    0.3104   0.0000   0.1610    0.5366   0.0329   0.1600   1.000   0.999  ASSUMED shift 0 +- 30% of margin (no browser data)
+pensieve_puffer  stall_count     sup    0.4323    0.2379  -0.0297   0.0290    0.4026   0.0189   0.1079   1.000   0.999  RP9 per-window; RP10 look2 real-sim(v4)
+fugu             bitrate_mbps     NI    3.4521    3.7100   0.0000   1.0356    3.4521   0.0202   0.3452   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+mpc              stall_count     sup    0.2389    0.1625   0.0206   0.0084    0.2596   0.0087   0.0697   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+bba              qoe_lin         sup    1.7180    1.3047   0.0000   0.3000    1.7180   0.0415   0.2923   1.000   1.000  pilot (LEDGER prose): pilot2 +1.23 / pilot3 +1.24 on 81 w vs
+mpc              stalled         sup    0.0974    0.0745   0.0125   0.0043    0.1099   0.0041   0.0234   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  stalled         sup    0.0864    0.0645   0.0095   0.0041    0.0959   0.0038   0.0199   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+fugu             ssim_db          NI    0.4931    0.5557   0.0000   0.1479    0.4931   0.0062   0.0493   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+bba              bitrate_mbps     NI    0.5503    0.5372   0.0000   0.1651    0.5503   0.0111   0.0550   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+robustmpc        ssim_db          NI    0.2215    0.1743   0.0000   0.0665    0.2215   0.0078   0.0334   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+pensieve_puffer  p1203           sup    0.1171    0.0825   0.0507   0.0045    0.1678   0.0036   0.0222   1.000   1.000  RP9 per-window
+bola             ssim_db          NI    0.1504    0.1311   0.0000   0.0451    0.1504   0.0053   0.0150   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+fugu             qoe_lin         sup    8.5176    8.8911   0.0000   0.5000    8.5176   0.0371   0.8518   1.000   1.000  pilot (LEDGER prose): pilot1 40 w: Fugu browser QoE 4.76 vs 
+fugu             startup_s        NI   -0.0000   -0.0000   0.0000   0.0000   -0.0000   0.0000   0.0000   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+mpc              qoe_lin         sup    0.4631    0.3232   0.6404   0.0182    1.1035   0.0139   0.0822   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+mpc              p1203           sup    0.0435    0.0309   0.0477   0.0038    0.0912   0.0024   0.0082   1.000   1.000  RP9 per-window
+mpc              startup_s        NI   -0.0000   -0.0000   0.0029   0.0026    0.0029   0.0019   0.0000   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+mpc              bitrate_mbps     NI    0.3121    0.2438   0.6575   0.0143    0.9696   0.0116   0.0362   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+mpc              ssim_db          NI    0.0027    0.0174   0.0000   0.0008    0.0027   0.0044   0.0104   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+robustmpc        qoe_lin         sup    1.1405    0.9369   1.1559   0.0236    2.2964   0.0230   0.1244   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+robustmpc        p1203           sup    0.1264    0.0907   0.1637   0.0053    0.2902   0.0035   0.0196   1.000   1.000  RP9 per-window
+robustmpc        startup_s        NI   -0.0000   -0.0000   0.0020   0.0033    0.0020   0.0020   0.0000   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+robustmpc        bitrate_mbps     NI    1.2452    1.0042   1.1929   0.0237    2.4382   0.0236   0.1527   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+bola             qoe_lin         sup    0.9825    0.8066   0.4679   0.0158    1.4504   0.0191   0.1177   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+bola             p1203           sup    0.0747    0.0596   0.1082   0.0039    0.1829   0.0027   0.0085   1.000   1.000  RP9 per-window
+bola             startup_s        NI   -0.0000   -0.0000   0.0036   0.0025    0.0036   0.0019   0.0000   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+bola             bitrate_mbps     NI    1.0517    0.8503   0.4827   0.0150    1.5344   0.0194   0.1378   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  qoe_lin         sup    0.5410    0.4347   0.1098   0.0354    0.6508   0.0135   0.0569   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  startup_s        NI    0.1058    0.1057  -0.0919   0.0033    0.0139   0.0022   0.0106   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  bitrate_mbps     NI    0.3012    0.2704   0.1710   0.0150    0.4722   0.0089   0.0301   1.000   1.000  RP9 per-window; RP10 look2 real-sim(v4)
+pensieve_puffer  ssim_db          NI    0.0069   -0.0199   0.0000   0.0021    0.0069   0.0069   0.0189   1.000   1.000  ASSUMED shift 0 +- 30% of margin (no browser data)
+
+joint (independent comparator groups; within a comparator the 5 stall tests counted once by their minimum):
+  fugu             stall-family 0.916  others 1.000 0.999 1.000 1.000 1.000  group 0.915
+  bba              stall-family 0.927  others 1.000 0.639 0.999 1.000 0.803  group 0.475
+  mpc              stall-family 0.997  others 1.000 1.000 1.000 1.000 1.000  group 0.997
+  robustmpc        stall-family 0.807  others 1.000 1.000 1.000 1.000 1.000  group 0.807
+  bola             stall-family 0.899  others 1.000 1.000 1.000 1.000 1.000  group 0.899
+  pensieve_puffer  stall-family 0.999  others 1.000 1.000 1.000 1.000 1.000  group 0.999
+  product over groups = 0.314 ; min over all tests = 0.639
+
+browser/sim SE ratios (RP9 look3, median over old comparators): {'qoe_lin': 0.98, 'rebuffer_s': 1.39, 'rebuffer_ratio': 1.39, 'stall_count': 1.09, 'longest_stall_s': 1.4, 'stalled': 1.13, 'startup_s': 1.34, 'bitrate_mbps': 0.9, 'p1203': 1.3, 'ssim_db': 1.3}

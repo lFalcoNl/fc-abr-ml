@@ -1,0 +1,101 @@
+{
+  "metadata": {
+    "title": "FC-ABR: a machine-learning adaptive-bitrate controller with a learned chunk-abandonment rule, under pre-registered one-look tests on Puffer traces in a trace-driven simulator and in a real Chromium browser (code, locks, pre-registrations, draws, committed rows, LEDGER, TEST_LOOKS, reports)",
+    "upload_type": "software",
+    "publication_date": "<YYYY-MM-DD of the deposit; set by the owner>",
+    "version": "<git tag of the deposited commit, e.g. r13-final; main was at f1c3c35 when this file was prepared on 2026-11-02>",
+    "language": "eng",
+    "access_right": "open",
+    "license": "<LICENSE-TO-BE-CONFIRMED by the owner: the repository has no LICENSE file and abr_v2/pyproject.toml says 'Proprietary (research)'; Zenodo expects an identifier such as cc-by-4.0, mit or apache-2.0>",
+    "creators": [
+      {
+        "name": "<Owner>",
+        "affiliation": "<Owner affiliation>",
+        "orcid": "<Owner ORCID, optional>"
+      }
+    ],
+    "description": "<p>Reproducibility package of FC-ABR, one machine-learning adaptive-bitrate (ABR) controller for DASH video: candidate r11c, a learned planner (RC-ABR 10) with a stall classifier, learned prices and a learned chunk-abandonment rule (abandon11), trained on Puffer traces (Stanford Puffer data release, TRAIN days 2022-01-01..14). It was evaluated against a comparator pool (a port of Puffer's Fugu with real TCP_INFO in the browser, BBA, MPC, RobustMPC, BOLA, Pensieve retrained on Puffer; earlier registrations used TTP-MPC and TTP-MPC6, this study's Fugu approximations) under pre-registered, hash-locked, one-look tests on Puffer weeks that no part of the study had read, in a trace-driven simulator (physics v5) and in a real Chromium 141.0.7390.37 browser under mahimahi network emulation.</p><p>Metrics: linear QoE, rebuffer time, rebuffer ratio, stall count, longest stall, share of windows with a stall, startup, bitrate, ITU-T P.1203 (mode 0), mean SSIM, Puffer's SSIM-QoE and SSIM variation. Statistics: one-sided recording-clustered paired bootstrap (10,000 resamples), intersection-union over every test, non-inferiority margins (startup max(10%, 0.25 s), bitrate 2%, mean SSIM 0.2 dB), Lan-DeMets O'Brien-Fleming group-sequential looks (RP9, RP10) or a single final analysis at one-sided 0.05 (R13).</p><p>Recorded results (pipeline/TEST_LOOKS.jsonl, pipeline/FINAL_REPORT_2026.md): simulator PREREG9 PASS 288 of 288 tests on two sealed weeks (1500 and 3000 windows); real browser RP10 PASS 48 of 48 on 4000 windows at look 2 of 3; simulator PREREG_R13 looks confirm13 and test13 PASS 360 of 360 each against the pool with the Fugu port; failures kept in the record: RP1 (FAIL), PREREG8C/8D (FAIL), RP9 (FAIL, 47 of 48). The real-browser test RP13 (6000 windows, one final analysis): &lt;RP13: pending&gt;.</p><p>Contents: the simulator and controllers (abr_v2/), the registration machinery (pipeline/: protocols PREREG*.md and R13_DESIGN.md, amendments, sha256 locks and their checkers, gates, claims, draws, data builders, trainers, ops scripts), the real-browser harness (realplayer13/, realplayer11/, realplayer9/, realplayer/), the committed per-window rows and look files of every registered look, pipeline/LEDGER.jsonl (every iteration, decision, lock and amendment) and pipeline/TEST_LOOKS.jsonl (every registered look, logged before it ran), the trained components (abandonment triggers, stall classifiers, Fugu's TTP networks, the SSIM table, TCP statistics), restore archives of the exact Chromium build (binary sha256 85918a9937192b78da8edb51c38a7af4920ac6bd9ba19939ecb0bb724d5a1a95) and of the media, the reports and the paper draft. pipeline/ARTIFACT.md explains how every analysis is re-run from the committed rows without playing anything, how the simulator and browser runs are reproduced (environment, data download from the Puffer bucket, time cost), the data source and its terms, the integrity chain (lock sha256, look logged before its result, one look per sealed week) and the known limitations.</p><p>Data: derived from the Puffer data release (https://puffer.stanford.edu/data-description/); the raw Puffer files are not included and are streamed from https://storage.googleapis.com/puffer-data-release by the data builders. &lt;Owner: insert the Puffer terms of use and requested citation verbatim after checking the page.&gt;</p>",
+    "keywords": [
+      "adaptive bitrate streaming",
+      "ABR",
+      "DASH",
+      "video streaming",
+      "quality of experience",
+      "QoE",
+      "machine learning",
+      "download abandonment",
+      "pre-registration",
+      "group sequential design",
+      "non-inferiority",
+      "clustered paired bootstrap",
+      "Puffer",
+      "Fugu",
+      "mahimahi",
+      "Chromium",
+      "ITU-T P.1203",
+      "SSIM",
+      "BOLA",
+      "MPC",
+      "Pensieve",
+      "reproducibility"
+    ],
+    "related_identifiers": [
+      {
+        "identifier": "https://github.com/lFalcoNl/fc-abr-ml",
+        "relation": "isSupplementTo",
+        "resource_type": "software"
+      },
+      {
+        "identifier": "https://puffer.stanford.edu/data-description/",
+        "relation": "isDerivedFrom",
+        "resource_type": "dataset"
+      },
+      {
+        "identifier": "https://storage.googleapis.com/puffer-data-release",
+        "relation": "isDerivedFrom",
+        "resource_type": "dataset"
+      },
+      {
+        "identifier": "https://www.usenix.org/conference/nsdi20/presentation/yan",
+        "relation": "cites",
+        "resource_type": "publication-conferencepaper"
+      },
+      {
+        "identifier": "https://github.com/StanfordSNR/puffer",
+        "relation": "isDerivedFrom",
+        "resource_type": "software"
+      },
+      {
+        "identifier": "https://github.com/ravinet/mahimahi",
+        "relation": "requires",
+        "resource_type": "software"
+      },
+      {
+        "identifier": "https://github.com/itu-p1203/itu-p1203",
+        "relation": "requires",
+        "resource_type": "software"
+      },
+      {
+        "identifier": "<DOI of the journal article, when assigned>",
+        "relation": "isSupplementTo",
+        "resource_type": "publication-article"
+      },
+      {
+        "identifier": "<OSF registration URL of R14, when created; see pipeline/OSF_REGISTRATION_R14.md>",
+        "relation": "isSupplementTo",
+        "resource_type": "publication-other"
+      }
+    ],
+    "references": [
+      "Yan F. Y., Ayers H., Zhu C., Fouladi S., Hong J., Zhang K., Levis P., Winstein K. Learning in situ: a randomized experiment in video streaming. Proc. USENIX NSDI, 2020. (Puffer; not verified at its primary page in this session)",
+      "Netravali R., Sivaraman A., Das S., Goyal A., Winstein K., Mickens J., Balakrishnan H. Mahimahi: Accurate Record-and-Replay for HTTP. Proc. USENIX ATC, 2015. (not verified at its primary page in this session)",
+      "Yin X., Jindal A., Sekar V., Sinopoli B. A Control-Theoretic Approach for Dynamic Adaptive Video Streaming over HTTP. Proc. ACM SIGCOMM, 2015. (not verified at its primary page in this session)",
+      "Spiteri K., Urgaonkar R., Sitaraman R. K. BOLA: Near-Optimal Bitrate Adaptation for Online Videos. Proc. IEEE INFOCOM, 2016. (not verified at its primary page in this session)",
+      "Huang T.-Y., Johari R., McKeown N., Trunnell M., Watson M. A Buffer-Based Approach to Rate Adaptation: Evidence from a Large Video Streaming Service. Proc. ACM SIGCOMM, 2014. (not verified at its primary page in this session)",
+      "Mao H., Netravali R., Alizadeh M. Neural Adaptive Video Streaming with Pensieve. Proc. ACM SIGCOMM, 2017. (not verified at its primary page in this session)",
+      "Lan K. K. G., DeMets D. L. Discrete sequential boundaries for clinical trials. Biometrika, 1983. (not verified at its primary page in this session)",
+      "O'Brien P. C., Fleming T. R. A multiple testing procedure for clinical trials. Biometrics, 1979. (not verified at its primary page in this session)"
+    ],
+    "notes": "Prepared 2026-11-02 from the repository record only; no deposit was made. Placeholders in angle brackets must be filled by the owner: creators, license, version, publication_date, the journal DOI and the OSF URL. The real-browser test RP13 was running without a result when this file was written; do not publish the deposit before RP13's final analysis is recorded in pipeline/TEST_LOOKS.jsonl and the description is updated. The GitHub repository was private at the time of writing. The Zenodo metadata field names and the relation vocabulary used here were not verified against developers.zenodo.org in this session (the host was not reachable); the GitHub repository is listed with the relation Zenodo's own GitHub integration uses (isSupplementTo). The Puffer data terms and the requested citation were not verified at their primary pages in this session and must be checked before publishing."
+  }
+}

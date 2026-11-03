@@ -1,0 +1,86 @@
+joined windows 3000 of 3000
+
+== ML means: browser (r10b, RP9) | v4 sim (RP9 rows) | v5 r11c seed i mod 5 | v5 r11c 5-seed mean
+qoe_lin        real  13.3175 | v4  13.6921 | v5 unit  13.6958 | v5 mean  13.6961 | real/v5  0.97
+p1203          real   4.1900 | v4   4.2574 | v5 unit   4.2529 | v5 mean   4.2522 | real/v5  0.99
+rebuffer_s     real   0.0300 | v4   0.0154 | v5 unit   0.0236 | v5 mean   0.0233 | real/v5  1.27
+rebuffer_ratio real   0.0001 | v4   0.0001 | v5 unit   0.0001 | v5 mean   0.0001 | real/v5  1.27
+stall_count    real   0.0170 | v4   0.0100 | v5 unit   0.0150 | v5 mean   0.0139 | real/v5  1.13
+longest_stall_s real   0.0199 | v4   0.0069 | v5 unit   0.0148 | v5 mean   0.0147 | real/v5  1.34
+stalled        real   0.0090 | v4   0.0037 | v5 unit   0.0083 | v5 mean   0.0074 | real/v5  1.08
+bitrate_mbps   real  14.0728 | v4  14.2646 | v5 unit  14.2665 | v5 mean  14.2662 | real/v5  0.99
+startup_s      real   0.7401 | v4   0.3183 | v5 unit   0.3183 | v5 mean   0.3183 | real/v5  2.33
+abandons       real   0.3023 | v4   0.2030 | v5 unit   0.1763 | v5 mean   0.1786 | real/v5  1.71
+
+== comparator means: browser | v4 | v5 | real/v5
+mpc              qoe_lin      real  12.3768 | v4  13.4082 | v5  13.3773 | real/v5  0.93
+mpc              p1203        real   4.1142 | v4   4.2328 | v5   4.2247 | real/v5  0.97
+mpc              rebuffer_s   real   0.1607 | v4   0.0972 | v5   0.1336 | real/v5  1.20
+mpc              stall_count  real   0.1367 | v4   0.0970 | v5   0.1147 | real/v5  1.19
+mpc              stalled      real   0.0713 | v4   0.0523 | v5   0.0590 | real/v5  1.21
+mpc              bitrate_mbps real  13.1726 | v4  14.0364 | v5  14.0095 | real/v5  0.94
+mpc              abandons     real   0.6403 | v4   0.6383 | v5   0.5800 | real/v5  1.10
+robustmpc        qoe_lin      real  11.2704 | v4  12.8329 | v5  12.7810 | real/v5  0.88
+robustmpc        p1203        real   3.9317 | v4   4.1735 | v5   4.1583 | real/v5  0.95
+robustmpc        rebuffer_s   real   0.0553 | v4   0.0293 | v5   0.0412 | real/v5  1.34
+robustmpc        stall_count  real   0.0250 | v4   0.0197 | v5   0.0247 | real/v5  1.01
+robustmpc        stalled      real   0.0177 | v4   0.0130 | v5   0.0177 | real/v5  1.00
+robustmpc        bitrate_mbps real  11.9411 | v4  13.3561 | v5  13.3040 | real/v5  0.90
+robustmpc        abandons     real   0.3180 | v4   0.2963 | v5   0.2750 | real/v5  1.16
+bola             qoe_lin      real  12.1058 | v4  12.9573 | v5  12.9369 | real/v5  0.94
+bola             p1203        real   4.0215 | v4   4.1984 | v5   4.1926 | real/v5  0.96
+bola             rebuffer_s   real   0.0656 | v4   0.0241 | v5   0.0421 | real/v5  1.56
+bola             stall_count  real   0.0257 | v4   0.0140 | v5   0.0210 | real/v5  1.22
+bola             stalled      real   0.0167 | v4   0.0070 | v5   0.0133 | real/v5  1.25
+bola             bitrate_mbps real  12.8170 | v4  13.4952 | v5  13.4784 | real/v5  0.95
+bola             abandons     real   0.3460 | v4   0.2963 | v5   0.2833 | real/v5  1.22
+pensieve_puffer  qoe_lin      real  12.7901 | v4  13.2573 | v5  13.2429 | real/v5  0.97
+pensieve_puffer  p1203        real   4.0635 | v4   4.1797 | v5   4.1770 | real/v5  0.97
+pensieve_puffer  rebuffer_s   real   0.2536 | v4   0.2477 | v5   0.2802 | real/v5  0.91
+pensieve_puffer  stall_count  real   0.2123 | v4   0.2590 | v5   0.2690 | real/v5  0.79
+pensieve_puffer  stalled      real   0.0663 | v4   0.0480 | v5   0.0550 | real/v5  1.21
+pensieve_puffer  bitrate_mbps real  13.6561 | v4  14.0112 | v5  14.0057 | real/v5  0.98
+pensieve_puffer  abandons     real   0.5650 | v4   0.5220 | v5   0.5057 | real/v5  1.12
+
+== margins (positive = ML better): browser (r10b real) | v5 (r11c unit i mod 5) | shift = browser - v5 (clustered SE, z) | v5 5-seed mean | v4
+comp             metric             browser   v5_unit     shift        se      z   v5_mean        v4
+mpc              qoe_lin             0.9407    0.3185    0.6222    0.0173  35.86    0.3188    0.2839
+mpc              p1203               0.0759    0.0281    0.0477    0.0038  12.58    0.0275    0.0246
+mpc              rebuffer_s          0.1308    0.1101    0.0207    0.0105   1.96    0.1103    0.0819
+mpc              rebuffer_ratio      0.0006    0.0005    0.0001    0.0001   1.97    0.0005    0.0004
+mpc              stall_count         0.1197    0.0997    0.0200    0.0084   2.39    0.1007    0.0870
+mpc              longest_stall_s     0.0956    0.0782    0.0174    0.0087   2.01    0.0783    0.0609
+mpc              stalled             0.0623    0.0507    0.0117    0.0043   2.70    0.0516    0.0487
+mpc              bitrate_mbps        0.9002    0.2570    0.6432    0.0135  47.48    0.2567    0.2281
+mpc              startup_s           0.0016    0.0000    0.0016    0.0026   0.64   -0.0000    0.0000
+robustmpc        qoe_lin             2.0471    0.9148    1.1323    0.0234  48.30    0.9151    0.8592
+robustmpc        p1203               0.2583    0.0946    0.1637    0.0053  30.70    0.0940    0.0839
+robustmpc        rebuffer_s          0.0253    0.0176    0.0077    0.0058   1.33    0.0179    0.0139
+robustmpc        rebuffer_ratio      0.0001    0.0001    0.0000    0.0000   1.31    0.0001    0.0001
+robustmpc        stall_count         0.0080    0.0097   -0.0017    0.0028  -0.59    0.0107    0.0097
+robustmpc        longest_stall_s     0.0253    0.0178    0.0075    0.0058   1.31    0.0179    0.0139
+robustmpc        stalled             0.0087    0.0093   -0.0007    0.0027  -0.25    0.0103    0.0093
+robustmpc        bitrate_mbps        2.1317    0.9625    1.1692    0.0206  56.79    0.9622    0.9085
+robustmpc        startup_s          -0.0014    0.0000   -0.0014    0.0026  -0.54   -0.0000    0.0000
+bola             qoe_lin             1.2117    0.7589    0.4528    0.0158  28.68    0.7592    0.7348
+bola             p1203               0.1685    0.0603    0.1082    0.0039  27.69    0.0597    0.0590
+bola             rebuffer_s          0.0357    0.0185    0.0172    0.0055   3.13    0.0187    0.0087
+bola             rebuffer_ratio      0.0002    0.0001    0.0001    0.0000   3.12    0.0001    0.0000
+bola             stall_count         0.0087    0.0060    0.0027    0.0023   1.14    0.0071    0.0040
+bola             longest_stall_s     0.0327    0.0175    0.0152    0.0053   2.89    0.0177    0.0083
+bola             stalled             0.0077    0.0050    0.0027    0.0021   1.25    0.0059    0.0033
+bola             bitrate_mbps        1.2558    0.7880    0.4677    0.0116  40.16    0.7878    0.7694
+bola             startup_s           0.0024    0.0000    0.0024    0.0025   0.97   -0.0000    0.0000
+pensieve_puffer  qoe_lin             0.5274    0.4529    0.0744    0.0152   4.90    0.4532    0.4348
+pensieve_puffer  p1203               0.1265    0.0759    0.0507    0.0045  11.34    0.0752    0.0777
+pensieve_puffer  rebuffer_s          0.2236    0.2566   -0.0330    0.0223  -1.48    0.2568    0.2323
+pensieve_puffer  rebuffer_ratio      0.0011    0.0012   -0.0001    0.0001  -1.42    0.0012    0.0011
+pensieve_puffer  stall_count         0.1953    0.2540   -0.0587    0.0245  -2.39    0.2551    0.2490
+pensieve_puffer  longest_stall_s     0.1152    0.1063    0.0089    0.0089   1.00    0.1064    0.0831
+pensieve_puffer  stalled             0.0573    0.0467    0.0107    0.0041   2.60    0.0476    0.0443
+pensieve_puffer  bitrate_mbps        0.4167    0.2608    0.1560    0.0089  17.47    0.2605    0.2534
+pensieve_puffer  startup_s           0.0080    0.0995   -0.0914    0.0033 -27.91    0.0995    0.0995
+
+windows where real abandons > v5 abandons: 258 (8.6%); mean real abandons there 2.57 vs v5 0.88
+ML P.1203 real-v5: all -0.0628; windows with extra real abandons -0.3322 (n 258); others -0.0375
+ML QoE real-v5: all -0.3783; extra-abandon windows -1.6706; others -0.2567

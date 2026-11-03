@@ -1,0 +1,166 @@
+== dry run: 5 rp9 eval windows [0, 163, 861, 1693, 1800], fit windows [101, 701, 1301, 1901, 2501]; code and inputs from /home/user/fc-abr (read-only)
+== self-tests (pure + repository)
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+[1;33mWARNING[1;0m - p1203Pq - O21 has no scores, will assume constant high quality audio.
+  PASS test_abandoned_look_is_closed :: open before ['s11', 'rp13'], after ['rp13']; s11 and confirm13 refused, rp13 allowed
+  PASS test_gate_binds_lock_and_constants :: lock/constant edit refused without an amendment event; accepted with a matching one
+  PASS test_owner_rule_covers_all_seeds :: old rule: seeds per machine [1]; new: [5]; 100 windows each
+  PASS test_pvalue_floor_label :: p at the 1/10001 floor prints as 'p < 0.00010'
+  PASS test_failure_row :: worst-case imputed row qoe -391.6 (sensitivity only; primary rule = exclusion + disclosure)
+  PASS test_launch_check_refuses_429 :: 429 -> 0 sessions; ok -> batch 4; ceiling 12 -> 0; old 429 (> 6 h) does not block
+  PASS test_launch_check_cli :: fabricated 429 -> 'STOP limit signal at t-5 min (429): wait for the cooldown' (exit 3); clean log -> 'GO 4'; disk guard exit 4 below limit
+  PASS test_retry_keeps_lane_alive :: 1 failure -> 1 retry recorded init_fetch, lane alive, 3 slots present; persistent failure raises after 3 tries
+  PASS test_failure_classes :: 6 synthetic tracebacks classified
+  PASS test_quiet_watchdog :: silent session -> 'quiet' in under 3 s (limit 0.6 s here, 180 s proposed); reporting session -> 'done'; hard limit -> 'timeout'
+  PASS test_profile_cleanup_and_disk :: removed ['rp_profile_old1', 'rp_profile_old2']; kept the fresh profile and unrelated dirs; disk guard refuses an impossible 1e9 GB (4 GB free)
+  PASS repo_play_parity :: max |difference| over 4 arms x 3 windows x all metrics = 0.0
+  PASS repo_dashjs_rule_properties :: fast link: no abandon; slow, buffer 8 s: abandon at 0.54 s to rung 3; buffer 14 s: at 2.04 s; 16 Mb/s rung over 6 Mb/s with 12 s buffer: A1 keeps it, dash.js abandons to rung 4
+  PASS repo_p1203_parity_and_silence :: parity exact on 3 sessions; O46 {"top": {"p1203_reg": 4.595, "p1203_1080": 4.595, "p1203_ssimres": 4.29, "p1203_14": 4.595}, "low": {"p1203_reg": 1.857, "p1203_1080": 1.945, "p1203_ssimres": 1.857, "p1203_14": 2.093}, "mixed_stall": {"p1203_reg": 3.216, "p1203_1080": 3.637, "p1203_ssimres": 3.192, "p1203_14": 3.637}}; warnings registered path 1, explicit O21 0
+  PASS repo_conservative_selection :: robustmpc: robustmpc|h3|mu16|lowest -> robustmpc|h8|mu16|own; mpc: mpc|h3|mu32|lowest -> mpc|h8|mu24|lowest; bola: bola|bt6|lowest -> bola|bt12|lowest
+  PASS repo_binned_ttp_and_sendbuf :: identity at c=1; c=1.3 stretches the top-bin mean time x1.30, mass conserved; send-time buffer limit 10.996 s
+[proposal] append-only line for the coordinator to add to TEST_LOOKS.jsonl (NOT appended here): /home/user/fc-abr-r14/pipeline/r14/results_from_findings/TEST_LOOKS_append_s11.jsonl
+
+== fairness-1: tune8 grid on dev6 (physics v4, 1500 windows) and the pre-stated selection rule
+  point                            qoe  stalled  rebuf s  stalls
+  robustmpc|h3|mu16|lowest      11.412   0.0273   0.5876  0.1207   <- QoE-max (frozen in PREREG9)
+  robustmpc|h8|mu16|own         10.818   0.0120   0.5470  0.1040   <- stall-conservative (new)
+  mpc|h3|mu32|lowest            12.039   0.1193   0.7435  0.3033   <- QoE-max (frozen in PREREG9)
+  mpc|h8|mu24|lowest            11.865   0.0460   0.6208  0.1573   <- stall-conservative (new)
+  bola|bt6|lowest               11.461   0.0240   0.5702  0.1187   <- QoE-max (frozen in PREREG9)
+  bola|bt12|lowest              10.943   0.0200   0.5681  0.1140   <- stall-conservative (new)
+
+== fairness-3: Fugu TTP bias probe (fit windows -> factors; eval windows before/after)
+[probe fit] 5 windows, 480 (size, predicted, actual) pairs
+[probe eval, TTP as shipped] 5 windows, 375 (size, predicted, actual) pairs
+[probe eval, corrected TTP] 5 windows, 384 (size, predicted, actual) pairs
+size bin (packets)      fit n  fit ratio  factor | eval n  ratio before -> after
+        <500           131      2.205   1.000 |    142    0.846 -> 0.878
+    500-1000            34      1.632   1.000 |     39    1.018 -> 1.116
+   1000-2000            44      1.196   1.000 |     38    1.077 -> 1.131
+   2000-3200            38      1.174   1.174 |     30    1.023 -> 0.871
+   3200-4500            59      1.153   1.153 |     34    1.121 -> 1.025
+      >=4500           174      1.347   1.347 |     92    1.235 -> 0.904
+
+== arms: ML r11c seed 0 and every comparator arm, 5 windows, physics v5
+[from_findings rp9] window 0 (1/5), 10 s, eta 41 s
+[from_findings rp9] window 163 (2/5), 20 s, eta 29 s
+[from_findings rp9] window 861 (3/5), 29 s, eta 19 s
+[from_findings rp9] window 1693 (4/5), 38 s, eta 10 s
+[from_findings rp9] window 1800 (5/5), 48 s, eta 0 s
+
+== grid: 4 sub-grid points, 5 trainsel windows (code path only)
+[from_findings trainsel] window 0 (1/5), 1 s, eta 2 s
+[from_findings trainsel] window 200 (2/5), 1 s, eta 1 s
+[from_findings trainsel] window 400 (3/5), 1 s, eta 1 s
+[from_findings trainsel] window 600 (4/5), 2 s, eta 0 s
+[from_findings trainsel] window 800 (5/5), 2 s, eta 0 s
+
+[grid] physics v5 + A1 on trainsel, 5 windows (v4 dev6 means are in tune8_means; this is the v5 replay)
+  grid point                       qoe  stalled  rebuf s  stalls  longest   Mb/s
+  robustmpc|h3|mu16|lowest       8.952   0.0000   0.0000  0.0000    0.000   9.77
+  robustmpc|h8|mu16|own         10.059   0.0000   0.0000  0.0000    0.000  11.04
+  bola|bt6|lowest               10.340   0.0000   0.0000  0.0000    0.000  11.40
+  bola|bt12|lowest               9.587   0.0000   0.0000  0.0000    0.000  11.14
+
+[score] 5 windows (rp9), ML = mean of 1 seed(s); per-arm means
+  arm                         qoe_lin rebuffer_sstall_count    stalledbitrate_mbps    ssim_db      p1203   p1203_14   abandons
+  ml_s0                        7.5623     0.0000     0.0000     0.0000     8.8861    19.1636     3.2735     3.4752     1.2000
+  a1_fugu                     -0.2763     7.3431     2.6000     0.6000     6.6927    18.8906     2.1305     2.4874    11.0000
+  a1_bba                       4.8026     4.1903     2.2000     0.6000     8.5743    19.4967     2.9173     3.5169    13.6000
+  a1_mpc                       5.5327     3.9404     0.8000     0.6000     7.8804    19.0863     3.0026     3.4150     3.8000
+  a1_robustmpc                 5.6526     1.5733     0.8000     0.6000     6.9710    18.7118     2.9520     3.1292     1.6000
+  a1_bola                      5.9268     1.6875     0.6000     0.6000     7.3747    19.0020     2.9895     3.3321     1.8000
+  a1_pensieve_puffer           6.1559     2.3247     0.4000     0.2000     8.0731    19.0196     3.1448     3.5663     2.4000
+  dj_fugu                      0.1375     7.1233     3.2000     0.6000     6.7882    19.0525     2.1022     2.7068    11.0000
+  dj_bba                       3.8285    10.0184     7.0000     0.6000     8.9061    19.6220     3.2163     3.5847    11.6000
+  dj_mpc                       5.7509     3.9047     0.8000     0.6000     8.2420    19.2127     3.2125     3.6058     3.2000
+  dj_robustmpc                 5.4320     1.4739     0.4000     0.4000     6.9441    18.7906     2.8963     3.1900     2.2000
+  dj_bola                      5.7900     1.4739     0.4000     0.4000     7.3735    19.0227     3.0473     3.5371     1.8000
+  dj_pensieve_puffer           5.7758     4.6412     0.8000     0.4000     8.4159    19.0759     3.1697     3.5439     1.4000
+  cons_robustmpc_h8            5.6940     1.3235     0.2000     0.2000     7.0890    18.8202     2.9983     3.2295     1.0000
+  cons_mpc_h8                  5.7522     2.4797     0.8000     0.6000     7.5078    18.9342     3.0190     3.3986     2.2000
+  cons_bola_bt12               5.8676     1.6875     0.6000     0.6000     7.3033    18.9658     2.9526     3.3169     1.6000
+  dj_cons_robustmpc_h8         5.7469     1.2615     0.2000     0.2000     7.1253    18.8297     3.0125     3.1924     1.2000
+  dj_cons_mpc_h8               5.4287     3.1428     0.6000     0.4000     7.6180    19.0133     3.1088     3.6390     2.8000
+  dj_cons_bola_bt12            5.7088     1.4739     0.4000     0.4000     7.2694    18.9675     3.0009     3.4322     1.8000
+  sb_bba                       2.7611     4.1661     2.0000     0.6000     6.2857    19.2986     3.0893     3.5403    13.6000
+  sb_bola                      5.9268     1.6875     0.6000     0.6000     7.3747    19.0020     2.9895     3.3321     1.8000
+  a1_ttp_mpc                   6.0084     4.0799     1.0000     0.6000     8.8433    19.3981     3.1411     3.4810     2.8000
+  dj_ttp_mpc                   6.3386     3.4113     0.8000     0.6000     8.9445    19.4170     3.2190     3.5622     2.4000
+  a1_fugu_bc                   0.3663     5.5901     2.0000     0.6000     6.6771    18.9602     2.1370     2.7215     9.2000
+
+  set: A1 pool (registered status quo)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=5 windows plumbing only)
+    vs a1_fugu                lost 0 of 12: none
+    vs a1_bba                 lost 3 of 12: p1203_14 -0.042 p0.662, p1203_1080 -0.010 p0.558, ssim_db -0.333 p0.913
+    vs a1_mpc                 lost 2 of 12: p1203_14 +0.060 p0.318, p1203_1080 +0.082 p0.309
+    vs a1_robustmpc           lost 0 of 12: none
+    vs a1_bola                lost 1 of 12: p1203_14 +0.143 p0.318
+    vs a1_pensieve_puffer     lost 8 of 12: rebuffer_s +2.325 p0.333, rebuffer_ratio +0.011 p0.333, stall_count +0.400 p0.333, longest_stall_s +2.240 p0.333, stalled +0.200 p0.333, p1203 +0.129 p0.077, p1203_14 -0.091 p0.936, p1203_1080 -0.078 p0.899
+
+  set: dash.js rule  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=5 windows plumbing only)
+    vs dj_fugu                lost 1 of 12: ssim_db +0.111 p0.102
+    vs dj_bba                 lost 5 of 12: p1203 +0.057 p0.350, p1203_14 -0.110 p0.706, p1203_1080 -0.083 p0.697, bitrate_mbps -0.020 p0.163, ssim_db -0.458 p0.964
+    vs dj_mpc                 lost 4 of 12: p1203 +0.061 p0.283, p1203_14 -0.131 p0.910, p1203_1080 -0.109 p0.845, ssim_db -0.049 p0.137
+    vs dj_robustmpc           lost 6 of 12: rebuffer_s +1.474 p0.078, rebuffer_ratio +0.007 p0.078, stall_count +0.400 p0.078, longest_stall_s +1.474 p0.078, stalled +0.400 p0.078, p1203_14 +0.285 p0.068
+    vs dj_bola                lost 7 of 12: rebuffer_s +1.474 p0.078, rebuffer_ratio +0.007 p0.078, stall_count +0.400 p0.078, longest_stall_s +1.474 p0.078, stalled +0.400 p0.078, p1203_14 -0.062 p0.869, p1203_1080 -0.017 p0.614
+    vs dj_pensieve_puffer     lost 8 of 12: rebuffer_s +4.641 p0.077, rebuffer_ratio +0.022 p0.077, stall_count +0.800 p0.077, longest_stall_s +3.411 p0.077, stalled +0.400 p0.077, p1203 +0.104 p0.077, p1203_14 -0.069 p0.992, p1203_1080 -0.053 p0.933
+
+  set: stall-conservative (A1)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=5 windows plumbing only)
+    vs cons_robustmpc_h8      lost 8 of 12: rebuffer_s +1.324 p0.333, rebuffer_ratio +0.007 p0.333, stall_count +0.200 p0.333, longest_stall_s +1.324 p0.333, stalled +0.200 p0.333, p1203 +0.275 p0.077, p1203_14 +0.246 p0.077, p1203_1080 +0.256 p0.077
+    vs cons_mpc_h8            lost 1 of 12: p1203_14 +0.077 p0.259
+    vs cons_bola_bt12         lost 1 of 12: p1203_14 +0.158 p0.153
+
+  set: stall-conservative (dash.js)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=5 windows plumbing only)
+    vs dj_cons_robustmpc_h8   lost 8 of 12: rebuffer_s +1.262 p0.333, rebuffer_ratio +0.006 p0.333, stall_count +0.200 p0.333, longest_stall_s +1.262 p0.333, stalled +0.200 p0.333, p1203 +0.261 p0.077, p1203_14 +0.283 p0.077, p1203_1080 +0.293 p0.077
+    vs dj_cons_mpc_h8         lost 7 of 12: rebuffer_s +3.143 p0.078, rebuffer_ratio +0.015 p0.078, stall_count +0.600 p0.078, longest_stall_s +2.362 p0.078, stalled +0.400 p0.078, p1203_14 -0.164 p0.761, p1203_1080 -0.131 p0.682
+    vs dj_cons_bola_bt12      lost 5 of 12: rebuffer_s +1.474 p0.078, rebuffer_ratio +0.007 p0.078, stall_count +0.400 p0.078, longest_stall_s +1.474 p0.078, stalled +0.400 p0.078
+
+  set: send-time buffer BBA/BOLA  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=5 windows plumbing only)
+    vs sb_bba                 lost 3 of 12: p1203_14 -0.065 p0.771, p1203_1080 -0.035 p0.609, ssim_db -0.135 p0.338
+    vs sb_bola                lost 1 of 12: p1203_14 +0.143 p0.318
+
+  set: TTP-MPC (fairness-4)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=5 windows plumbing only)
+    vs a1_ttp_mpc             lost 3 of 12: p1203_14 -0.006 p0.602, p1203_1080 +0.010 p0.434, ssim_db -0.235 p0.570
+    vs dj_ttp_mpc             lost 5 of 12: p1203 +0.054 p0.189, p1203_14 -0.087 p0.991, p1203_1080 -0.073 p0.991, bitrate_mbps -0.058 p0.285, ssim_db -0.253 p0.665
+
+  set: bias-corrected Fugu  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=5 windows plumbing only)
+    vs a1_fugu_bc             lost 0 of 12: none
+
+== seconds per window per arm (this dry run): ml_s0 1.01, a1_fugu 0.30, dj_fugu 0.30, a1_bba 0.31, dj_bba 0.32, a1_mpc 0.36, dj_mpc 0.37, a1_robustmpc 0.39, dj_robustmpc 0.43, a1_bola 0.37, dj_bola 0.36, a1_pensieve_puffer 0.36, dj_pensieve_puffer 0.37, a1_ttp_mpc 0.47, dj_ttp_mpc 0.47, cons_robustmpc_h8 0.43, dj_cons_robustmpc_h8 0.50, cons_mpc_h8 0.53, dj_cons_mpc_h8 0.44, cons_bola_bt12 0.34, dj_cons_bola_bt12 0.34, sb_bba 0.30, sb_bola 0.32, a1_fugu_bc 0.31
+
+[full] 28 arms x 1500 rp9 even windows (13.7 s per window over all arms incl. P.1203 variants) / 3 workers = 1.90 h
+[full] grid: 46 points x 1000 trainsel windows x 0.11 s / 3 workers = 0.47 h; probe 0.10 h
+[full] estimated wall time on this machine: 2.5 h  (CPU-hours 7.4)
+[full] NOTE: ~8 CPU-hours of simulator work; launch it on a machine that is not coordinating RP13, or when the owner agrees
+[full] launch (detached, resumable; re-run the same line after any kill):
+  cd /home/user/fc-abr/abr_v2 && mkdir -p /home/user/fc-abr-r14/pipeline/r14/results_from_findings && \
+  nohup setsid python -B /home/user/fc-abr-r14/pipeline/r14/exp_from_findings.py --run --stage all --workers 3 \
+    > /home/user/fc-abr-r14/pipeline/r14/results_from_findings/run.log 2>&1 < /dev/null &
+[full] browser pilot (NOT part of this script; needs a worker machine with Chromium and mahimahi, about 15 h):
+  cd /home/user/fc-abr/abr_v2 && python ../realplayer13/pilot13.py --windows step5 --tag r14_pool_rp9 --lanes 8   # 600 RP9-week windows, 7 slots (rp13risk-2)
+
+== dry run done in 77 s; self-tests ALL PASS

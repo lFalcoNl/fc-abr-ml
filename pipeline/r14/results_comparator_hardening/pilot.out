@@ -1,0 +1,173 @@
+[fit] window 6 (1/40), 2 s elapsed, eta 86 s
+[fit] window 18 (2/40), 2 s elapsed, eta 45 s
+[fit] window 31 (3/40), 3 s elapsed, eta 31 s
+[fit] window 43 (4/40), 3 s elapsed, eta 23 s
+[fit] window 56 (5/40), 3 s elapsed, eta 18 s
+[fit] window 68 (6/40), 3 s elapsed, eta 15 s
+[fit] window 81 (7/40), 3 s elapsed, eta 13 s
+[fit] window 93 (8/40), 3 s elapsed, eta 11 s
+[fit] window 106 (9/40), 3 s elapsed, eta 10 s
+[fit] window 118 (10/40), 3 s elapsed, eta 9 s
+[fit] window 131 (11/40), 3 s elapsed, eta 8 s
+[fit] window 143 (12/40), 3 s elapsed, eta 7 s
+[fit] window 156 (13/40), 3 s elapsed, eta 7 s
+[fit] window 168 (14/40), 3 s elapsed, eta 6 s
+[fit] window 181 (15/40), 3 s elapsed, eta 5 s
+[fit] window 193 (16/40), 3 s elapsed, eta 5 s
+[fit] window 206 (17/40), 3 s elapsed, eta 5 s
+[fit] window 218 (18/40), 3 s elapsed, eta 4 s
+[fit] window 231 (19/40), 4 s elapsed, eta 4 s
+[fit] window 243 (20/40), 4 s elapsed, eta 4 s
+[fit] window 256 (21/40), 4 s elapsed, eta 3 s
+[fit] window 268 (22/40), 4 s elapsed, eta 3 s
+[fit] window 281 (23/40), 4 s elapsed, eta 3 s
+[fit] window 293 (24/40), 4 s elapsed, eta 3 s
+[fit] window 306 (25/40), 4 s elapsed, eta 2 s
+[fit] window 318 (26/40), 4 s elapsed, eta 2 s
+[fit] window 331 (27/40), 4 s elapsed, eta 2 s
+[fit] window 343 (28/40), 4 s elapsed, eta 2 s
+[fit] window 356 (29/40), 4 s elapsed, eta 2 s
+[fit] window 368 (30/40), 4 s elapsed, eta 1 s
+[fit] window 381 (31/40), 4 s elapsed, eta 1 s
+[fit] window 393 (32/40), 4 s elapsed, eta 1 s
+[fit] window 406 (33/40), 4 s elapsed, eta 1 s
+[fit] window 418 (34/40), 4 s elapsed, eta 1 s
+[fit] window 431 (35/40), 4 s elapsed, eta 1 s
+[fit] window 443 (36/40), 5 s elapsed, eta 1 s
+[fit] window 456 (37/40), 5 s elapsed, eta 0 s
+[fit] window 468 (38/40), 5 s elapsed, eta 0 s
+[fit] window 481 (39/40), 5 s elapsed, eta 0 s
+[fit] window 493 (40/40), 5 s elapsed, eta 0 s
+[fit] fugu: 1773 chunks, stretch per size bin [1.0, 1.276, 1.0, 1.331, 1.209], shift s [0.02, 0.0, 0.0, 0.0, 0.0] (n [306, 248, 0, 207, 1012])
+[fit] fugulin: 1707 chunks, stretch per size bin [0.993, 1.0, 1.0, 1.0, 1.265], shift s [0.0, 0.0, 0.0, 0.0, 0.0] (n [87, 10, 0, 4, 1606])
+[pilot] 20 eval windows x 46 arms, 4 workers -> /home/user/fc-abr-r14/pipeline/r14/results_comparator_hardening/pilot
+[pilot] window 709 (1/20), 15 s elapsed, eta 281 s
+[pilot] window 899 (2/20), 15 s elapsed, eta 133 s
+[pilot] window 912 (3/20), 15 s elapsed, eta 85 s
+[pilot] window 1209 (4/20), 15 s elapsed, eta 60 s
+[pilot] window 1280 (5/20), 36 s elapsed, eta 108 s
+[pilot] window 1304 (6/20), 36 s elapsed, eta 84 s
+[pilot] window 1376 (7/20), 36 s elapsed, eta 67 s
+[pilot] window 1499 (8/20), 36 s elapsed, eta 54 s
+[pilot] window 1523 (9/20), 59 s elapsed, eta 72 s
+[pilot] window 1554 (10/20), 60 s elapsed, eta 60 s
+[pilot] window 1725 (11/20), 62 s elapsed, eta 51 s
+[pilot] window 1736 (12/20), 63 s elapsed, eta 42 s
+[pilot] window 1986 (13/20), 81 s elapsed, eta 44 s
+[pilot] window 2161 (14/20), 82 s elapsed, eta 35 s
+[pilot] window 2265 (15/20), 84 s elapsed, eta 28 s
+[pilot] window 2407 (16/20), 84 s elapsed, eta 21 s
+[pilot] window 2498 (17/20), 99 s elapsed, eta 17 s
+[pilot] window 2532 (18/20), 99 s elapsed, eta 11 s
+[pilot] window 2965 (19/20), 101 s elapsed, eta 5 s
+[pilot] window 2969 (20/20), 101 s elapsed, eta 0 s
+[pilot] played in 106 s
+[score pilot] rp9 eval slice (500, 3000): 20 windows, 46 arms, 20 recordings
+
+arm                            qoe_lin  rebuffer_s stall_count     stalled bitrate_mbps     ssim_db    ssim_qoe       p1203    abandons
+ML(5-seed)                     13.3586      0.0000      0.0000      0.0000     13.9388     20.8558     18.8111      4.3354      0.0800
+planner_a1(5)                  13.2282      0.0016      0.0200      0.0200     13.8629     20.8592     18.8366      4.3299      0.4800
+ttpmpc_a1                      13.2563      0.0040      0.0500      0.0500     13.9536     20.8721     18.8521      4.3226      0.6000
+pool_fugu                       4.4881      0.0362      0.1000      0.1000     10.4418     20.2730     19.1454      2.9205      0.9000
+pool_bba                       11.0310      0.0000      0.0000      0.0000     12.9821     20.9149     18.9420      4.3302      0.3000
+pool_mpc                       12.8108      0.0097      0.1500      0.1500     13.5263     20.7706     18.7787      4.2591      0.7500
+pool_robustmpc                 11.6106      0.0000      0.0000      0.0000     12.1862     20.5064     18.6087      4.1659      0.4000
+pool_bola                      11.5977      0.0000      0.0000      0.0000     12.2069     20.5759     18.6393      4.1844      0.2000
+pool_pensieve_puffer           12.6731      0.7379      0.6000      0.2000     13.6165     20.8024     18.5281      4.0874      0.5500
+fugu_rec                        4.4881      0.0362      0.1000      0.1000     10.4418     20.2730     19.1454      2.9205      0.9000
+fugu_own                        4.2865      0.1255      0.1500      0.1000     10.5719     20.4946     19.3276      2.9352      1.1500
+fugu_bc                         4.4683      0.0200      0.0500      0.0500     10.4355     20.2646     19.1572      2.9244      0.8500
+fugulin                        11.6685      3.0303      2.7500      0.2500     13.9566     20.8162     17.5144      3.9137      4.9000
+fugulin_mu32                   11.6009      3.7913      3.0000      0.3000     14.0276     20.8272     17.2412      3.8544      3.3500
+fugulin_bc                     12.1919      2.9584      2.6000      0.2500     14.0937     20.8571     17.5935      3.9615      1.8500
+mpc_h8                         12.5118      0.0040      0.0500      0.0500     13.0683     20.6860     18.7218      4.2497      0.5000
+robustmpc_h8                   10.7847      0.0000      0.0000      0.0000     11.4831     20.5407     18.7023      4.1742      0.3000
+bola_bt12                      10.8620      0.0000      0.0000      0.0000     11.8559     20.4825     18.5762      4.1149      0.1500
+bba_send                        8.7575      0.0000      0.0000      0.0000      9.3189     20.6118     18.8036      4.3169      0.2000
+bola_send                      11.5977      0.0000      0.0000      0.0000     12.2069     20.5759     18.6393      4.1844      0.2000
+pool_trig_fugu_s0..1            4.3267      0.0000      0.0000      0.0000     10.4228     20.1671     18.8454      2.9154      0.7750
+pool_trig_bba_s0..1            11.0413      0.0000      0.0000      0.0000     12.9992     20.9117     18.9348      4.2806      0.0500
+pool_trig_mpc_s0..1            12.6855      0.0027      0.0250      0.0250     13.3348     20.7387     18.7294      4.2361      0.3250
+pool_trig_robustmpc_s0..1      11.8424      0.0000      0.0000      0.0000     12.3665     20.4901     18.5774      4.1839      0.0500
+pool_trig_bola_s0..1           11.6090      0.0000      0.0000      0.0000     12.1995     20.5553     18.6181      4.1646      0.0500
+pool_trig_pensieve_puffer_s0..1     12.7654      0.0000      0.0000      0.0000     13.5048     20.7512     18.7164      4.1331      0.5000
+ttpmpc_trig_s0..1              13.2723      0.0000      0.0000      0.0000     13.9615     20.8247     18.7373      4.2739      0.3250
+fugulin_trig_s0..1             11.4223      0.1245      0.2500      0.1500     13.4937     20.3060     17.6974      3.7955      4.2750
+robustmpc_h8_trig_s0..1        11.0532      0.0000      0.0000      0.0000     11.7062     20.5276     18.6698      4.1901      0.0500
+
+[parity] FuguObjective(ssim) vs specs13 Fugu: max |diff| over 20 metrics x 20 windows = 0.00e+00 OK
+
+[tests] ML 5-seed mean (r11c) vs each comparator: claim13's 10 tests, recording-clustered paired bootstrap 10,000 resamples, one-sided 0.05 (20 windows; diff>0 favours the ML)
+  -- R13 pool
+     vs pool_fugu       5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0362 (margin 0.000) p0.125, rebuffer_ratio +0.0002 (margin 0.000) p0.125, stall_count +0.1000 (margin 0.000) p0.125
+     vs pool_bba        4/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled', 'p1203']; weakest: rebuffer_s +0.0000 (margin 0.000) p1.000, rebuffer_ratio +0.0000 (margin 0.000) p1.000, stall_count +0.0000 (margin 0.000) p1.000
+     vs pool_mpc       10/10 pass; fails: none; weakest: rebuffer_s +0.0097 (margin 0.000) p0.038, rebuffer_ratio +0.0000 (margin 0.000) p0.038, stall_count +0.1500 (margin 0.000) p0.038
+     vs pool_robustmpc  5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0000 (margin 0.000) p1.000, rebuffer_ratio +0.0000 (margin 0.000) p1.000, stall_count +0.0000 (margin 0.000) p1.000
+     vs pool_bola       5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0000 (margin 0.000) p1.000, rebuffer_ratio +0.0000 (margin 0.000) p1.000, stall_count +0.0000 (margin 0.000) p1.000
+     vs pool_pensieve_puffer 10/10 pass; fails: none; weakest: rebuffer_s +0.7379 (margin 0.000) p0.011, rebuffer_ratio +0.0037 (margin 0.000) p0.011, stall_count +0.6000 (margin 0.000) p0.011
+  -- R14 primary additions (fairness-4)
+     vs ttpmpc_a1       3/10 pass; fails: ['qoe_lin', 'rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled', 'p1203']; weakest: rebuffer_s +0.0040 (margin 0.000) p0.365, rebuffer_ratio +0.0000 (margin 0.000) p0.365, stall_count +0.0500 (margin 0.000) p0.365
+     vs fugulin         9/10 pass; fails: ['bitrate_mbps']; weakest: bitrate_mbps -0.0179 (margin 0.279) p0.061, rebuffer_s +3.0303 (margin 0.000) p0.003, rebuffer_ratio +0.0138 (margin 0.000) p0.003
+  -- stall-conservative settings (fairness-1)
+     vs mpc_h8          5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0040 (margin 0.000) p0.365, rebuffer_ratio +0.0000 (margin 0.000) p0.365, stall_count +0.0500 (margin 0.000) p0.365
+     vs robustmpc_h8    5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0000 (margin 0.000) p1.000, rebuffer_ratio +0.0000 (margin 0.000) p1.000, stall_count +0.0000 (margin 0.000) p1.000
+     vs bola_bt12       5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0000 (margin 0.000) p1.000, rebuffer_ratio +0.0000 (margin 0.000) p1.000, stall_count +0.0000 (margin 0.000) p1.000
+  -- Fugu hardening (fairness-3/10)
+     vs fugu_own        5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.1255 (margin 0.000) p0.125, rebuffer_ratio +0.0006 (margin 0.000) p0.125, stall_count +0.1500 (margin 0.000) p0.125
+     vs fugu_bc         5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0200 (margin 0.000) p0.355, rebuffer_ratio +0.0001 (margin 0.000) p0.355, stall_count +0.0500 (margin 0.000) p0.355
+     vs fugulin_mu32    9/10 pass; fails: ['bitrate_mbps']; weakest: bitrate_mbps -0.0888 (margin 0.281) p0.128, rebuffer_s +3.7913 (margin 0.000) p0.001, rebuffer_ratio +0.0170 (margin 0.000) p0.001
+     vs fugulin_bc      9/10 pass; fails: ['bitrate_mbps']; weakest: bitrate_mbps -0.1549 (margin 0.282) p0.126, rebuffer_s +2.9584 (margin 0.000) p0.003, rebuffer_ratio +0.0132 (margin 0.000) p0.003
+  -- BBA/BOLA on the send-time buffer (fairness-6)
+     vs bba_send        4/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled', 'p1203']; weakest: rebuffer_s +0.0000 (margin 0.000) p1.000, rebuffer_ratio +0.0000 (margin 0.000) p1.000, stall_count +0.0000 (margin 0.000) p1.000
+     vs bola_send       5/10 pass; fails: ['rebuffer_s', 'rebuffer_ratio', 'stall_count', 'longest_stall_s', 'stalled']; weakest: rebuffer_s +0.0000 (margin 0.000) p1.000, rebuffer_ratio +0.0000 (margin 0.000) p1.000, stall_count +0.0000 (margin 0.000) p1.000
+
+[sim_target] R13 pool + TTP-MPC + Fugu-linear, units mean + s0..s4: 309 of 480
+   misses: [('mean', 'pool_fugu', 'rebuffer_s', 0.0362, 0.125), ('mean', 'pool_fugu', 'rebuffer_ratio', 0.0002, 0.125), ('mean', 'pool_fugu', 'stall_count', 0.1, 0.125), ('mean', 'pool_fugu', 'longest_stall_s', 0.0362, 0.125), ('mean', 'pool_fugu', 'stalled', 0.1, 0.125), ('mean', 'pool_bba', 'rebuffer_s', 0.0, 1.0), ('mean', 'pool_bba', 'rebuffer_ratio', 0.0, 1.0), ('mean', 'pool_bba', 'stall_count', 0.0, 1.0), ('mean', 'pool_bba', 'longest_stall_s', 0.0, 1.0), ('mean', 'pool_bba', 'stalled', 0.0, 1.0), ('mean', 'pool_bba', 'p1203', 0.0053, 0.346), ('mean', 'pool_robustmpc', 'rebuffer_s', 0.0, 1.0)] ...
+
+[trigger] seeds 0..1. (a) comparator + trigger minus comparator (the trigger's gain, positive = better); (b) ML minus comparator + trigger (what the ML keeps once the comparator has the trigger)
+   pool_trig_fugu         (a) qoe_lin -0.1613 p0.959  rebuffer_s +0.0362 p0.124  stall_count +0.1000 p0.124  stalled +0.1000 p0.124
+                          (b) qoe_lin +9.0319 p0.000  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000  p1203 +1.4201 p0.000  ssim_db +0.6888 p0.000
+   pool_trig_bba          (a) qoe_lin +0.0103 p0.399  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000
+                          (b) qoe_lin +2.3173 p0.000  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000  p1203 +0.0548 p0.127  ssim_db -0.0559 p0.998
+   pool_trig_mpc          (a) qoe_lin -0.1254 p0.868  rebuffer_s +0.0070 p0.040  stall_count +0.1250 p0.040  stalled +0.1250 p0.040
+                          (b) qoe_lin +0.6731 p0.000  rebuffer_s +0.0027 p0.367  stall_count +0.0250 p0.367  stalled +0.0250 p0.367  p1203 +0.0994 p0.000  ssim_db +0.1171 p0.000
+   pool_trig_robustmpc    (a) qoe_lin +0.2317 p0.091  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000
+                          (b) qoe_lin +1.5162 p0.000  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000  p1203 +0.1515 p0.000  ssim_db +0.3658 p0.000
+   pool_trig_bola         (a) qoe_lin +0.0113 p0.437  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000
+                          (b) qoe_lin +1.7496 p0.000  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000  p1203 +0.1708 p0.000  ssim_db +0.3005 p0.000
+   pool_trig_pensieve_puffer (a) qoe_lin +0.0923 p0.200  rebuffer_s +0.7379 p0.012  stall_count +0.6000 p0.012  stalled +0.2000 p0.012
+                          (b) qoe_lin +0.5933 p0.000  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000  p1203 +0.2024 p0.000  ssim_db +0.1046 p0.092
+   ttpmpc_trig            (a) qoe_lin +0.0160 p0.409  rebuffer_s +0.0040 p0.367  stall_count +0.0500 p0.367  stalled +0.0500 p0.367
+                          (b) qoe_lin +0.0863 p0.077  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000  p1203 +0.0616 p0.009  ssim_db +0.0311 p0.050
+   fugulin_trig           (a) qoe_lin -0.2462 p0.719  rebuffer_s +2.9058 p0.011  stall_count +2.5000 p0.003  stalled +0.1000 p0.124
+                          (b) qoe_lin +1.9363 p0.000  rebuffer_s +0.1245 p0.040  stall_count +0.2500 p0.040  stalled +0.1500 p0.040  p1203 +0.5400 p0.000  ssim_db +0.5499 p0.001
+   robustmpc_h8_trig      (a) qoe_lin +0.2685 p0.041  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000
+                          (b) qoe_lin +2.3055 p0.000  rebuffer_s +0.0000 p1.000  stall_count +0.0000 p1.000  stalled +0.0000 p1.000  p1203 +0.1453 p0.001  ssim_db +0.3282 p0.001
+   ML planner + A1 minus comparator (planner alone, positive = better):
+      vs pool_fugu        qoe_lin +8.7401  rebuffer_s +0.0346  stall_count +0.0800  stalled +0.0800  p1203 +1.4094  ssim_db +0.5862
+      vs ttpmpc_a1        qoe_lin -0.0280  rebuffer_s +0.0024  stall_count +0.0300  stalled +0.0300  p1203 +0.0074  ssim_db -0.0129
+      vs fugulin          qoe_lin +1.5597  rebuffer_s +3.0287  stall_count +2.7300  stalled +0.2300  p1203 +0.4162  ssim_db +0.0429
+      vs pool_robustmpc   qoe_lin +1.6176  rebuffer_s -0.0016  stall_count -0.0200  stalled -0.0200  p1203 +0.1640  ssim_db +0.3527
+
+[bias] TTP-predicted mean / actual transmission time, per size bin (1000.0, 2200.0, 3000.0, 4000.0) packets (1.0 = unbiased; the audit's probe: 0.78-0.80 on the top rungs):
+   fugu_rec     raw  0.687(n122)  0.828(n151)    nan(n0)  0.738(n123)  0.750(n506)
+                corr  0.687  0.828    nan  0.738  0.750
+   fugu_bc      raw  0.693(n124)  0.829(n158)    nan(n0)  0.734(n111)  0.745(n510)
+                corr  0.763  1.055    nan  0.975  0.896
+   fugulin      raw  0.847(n3)  1.094(n20)    nan(n0)  0.827(n8)  0.703(n794)
+                corr  0.847  1.094    nan  0.827  0.703
+   fugulin_bc   raw  0.924(n4)  1.009(n10)    nan(n0)  0.726(n110)  0.707(n761)
+                corr  0.917  1.009    nan  0.726  0.894
+
+[rule] acceptance (fix_comparator_hardening.md section 7; fixed before any result):
+   R1 parity (identical rungs/metrics to the pool's Fugu): True
+   R2 ML passes all 10 tests (mean unit) vs each added primary comparator: {'ttpmpc_a1': False, 'fugulin': False}
+   R3 ML passes all 10 tests vs BOTH settings of each planning comparator: {'mpc': False, 'robustmpc': False, 'bola': False}
+   R4 bias-corrected Fugu within 0.95-1.05 in every bin with n>=30: False
+   R5 the ML's own rows are untouched (same arms as r13.py / planner_ablation.py): by construction
+
+written /home/user/fc-abr-r14/pipeline/r14/results_comparator_hardening/pilot/rp9/score.json
+
+real	1m48.210s
+user	4m43.798s
+sys	0m3.211s

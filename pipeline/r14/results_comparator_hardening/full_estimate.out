@@ -1,0 +1,7 @@
+[estimate] 73 arms, 31.0 CPU-s per window (timings from the pilot run; 27 arms not timed at the mean)
+[estimate] eval 2500 windows: 5.4 h wall on 4 workers (21.5 CPU-h); fit stage ~1 min
+
+[full] 2500 eval windows (rp9 positions 500..2999) + fit on (0, 500); estimated 5.4 h wall on 4 workers (resumable: rerun the same command after a kill).
+[full] detached launch command:
+cd /home/user/fc-abr-r14/abr_v2 && nohup setsid python /home/user/fc-abr-r14/pipeline/r14/exp_comparator_hardening.py --full --go --workers 4 > /home/user/fc-abr-r14/pipeline/r14/results_comparator_hardening/full.log 2>&1 &
+[full] afterwards: cd /home/user/fc-abr-r14/abr_v2 && python /home/user/fc-abr-r14/pipeline/r14/exp_comparator_hardening.py --score full

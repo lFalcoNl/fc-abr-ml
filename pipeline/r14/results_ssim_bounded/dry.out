@@ -1,0 +1,54 @@
+[baseline] RP9's week, physics v5 fill 0.5, 3000 windows, ML = r11c 5-seed mean (QoE 13.6961)
+  vs ttp_mpc          QoE lead +0.0697 [+0.0554, +0.0839] (90% CI)   rebuffer lead +0.0859 s   P.1203 lead +0.0039
+  vs ttp_mpc6         QoE lead +0.0745 [+0.0606, +0.0886] (90% CI)   rebuffer lead +0.0649 s   P.1203 lead -0.0003
+  vs mpc              QoE lead +0.3188 [+0.2964, +0.3416] (90% CI)   rebuffer lead +0.1103 s   P.1203 lead +0.0275
+  vs robustmpc        QoE lead +0.9151 [+0.8677, +0.9615] (90% CI)   rebuffer lead +0.0179 s   P.1203 lead +0.0940
+  vs bola             QoE lead +0.7592 [+0.7214, +0.7968] (90% CI)   rebuffer lead +0.0187 s   P.1203 lead +0.0597
+  vs pensieve_puffer  QoE lead +0.4532 [+0.4166, +0.4919] (90% CI)   rebuffer lead +0.2568 s   P.1203 lead +0.0752
+[baseline] linear-QoE budget for the SSIM term = 0.5 x 0.0697 = 0.0349
+[windows] selection trainsel: 5 windows [17, 26, 99, 525, 737]...; evaluation rp9: 5
+[loader] fast_windows == puffer6.load on window 17: True
+[parity] d0 vs ctrl: max |diff| over 12 metrics x 5 windows = 0.00e+00  OK
+[parity] dinf vs r13: max |diff| over 12 metrics x 5 windows = 0.00e+00  OK
+[play trainsel] 5 windows to go, 13 arms, 4 workers
+[play trainsel] 1/5 windows, 9 s, eta 36 s
+[play trainsel] 2/5 windows, 10 s, eta 16 s
+[play trainsel] 3/5 windows, 10 s, eta 7 s
+[play trainsel] 4/5 windows, 10 s, eta 3 s
+[play trainsel] 5/5 windows, 15 s, eta 0 s
+[frontier trainsel] 5 windows, seeds [0]; linear QoE vs SSIM-QoE (Pareto: * = non-dominated in (QoE, SSIM-QoE), + in (QoE, SSIM dB))
+  arm           ws  wv delta |      QoE     dQoE  vsTTP lo | SSIM-QoE  SSIM dB  var dB  P.1203  rebuf s  stalled | bind% chg%
+  ctrl           0   0     - |   9.5826  +0.0000   -0.5020 |  18.3903  20.2343  1.8824  3.7654   0.0000   0.0000 |     -    -
+  u_s4           4   0   inf |   9.5013  -0.0812   -0.4318 |  18.3705  20.3090  1.9788  3.7388   0.0000   0.0000 |     -    -+
+  u_b4           4   4   inf |   9.5042  -0.0784   -0.3992 |  18.5202  20.2518  1.7678  3.7198   0.0000   0.0000 |     -    -  *
+  u_b12         12  12   inf |   8.5552  -1.0273   -1.2918 |  18.6596  20.1506  1.5221  3.4017   0.0000   0.0000 |     -    -  *
+  b_b12_d1      12  12   1.0 |   9.5842  +0.0016   -0.4841 |  18.4263  20.2628  1.8747  3.7719   0.0000   0.0000 |  15.3  5.5  *+
+  b_s8_d2        8   0   2.0 |   9.5544  -0.0282   -0.3714 |  18.3965  20.2940  1.9370  3.7711   0.0000   0.0000 |   3.8  6.0+
+  ref fugu             |   2.8781  -6.7044           |  18.5139  19.8470  1.1745  2.5128   0.4473   0.4000
+  ref bba              |   7.0093  -2.5733           |  18.3420  20.3834  1.8060  3.5995   0.6673   0.2000
+  ref mpc              |   8.5344  -1.0482           |  18.3951  20.1578  1.7994  3.8323   0.0000   0.0000
+  ref robustmpc        |   7.5968  -1.9857           |  18.2913  19.9459  1.6891  3.7119   0.0000   0.0000
+  ref bola             |   7.5626  -2.0200           |  18.1975  19.8479  1.6848  3.5142   0.0000   0.0000
+  ref pensieve_puffer  |   8.2298  -1.3528           |  17.8295  19.8774  1.7929  3.4783   0.7142   0.2000
+  ref ttp_mpc          |   9.3348  -0.2478           |  18.4718  20.2841  1.8501  3.7658   0.0000   0.0000
+[select] QoE budget 0.1239 (half of r11c's lead +0.2478 over TTP-MPC); stall gaps to the nearest pool comparator: rebuffer_s +0.0000, stalled +0.0000, stall_count +0.0000
+  u_s4         F1 1 F2 1 F3 0  dQoE -0.0812  vsTTP lo -0.4318  dSSIM dB +0.0747 (lo +0.0180)
+  u_b4         F1 1 F2 1 F3 0  dQoE -0.0784  vsTTP lo -0.3992  dSSIM dB +0.0176 (lo +0.0018)
+  u_b12        F1 0 F2 1 F3 0  dQoE -1.0273  vsTTP lo -1.2918  dSSIM dB -0.0837 (lo -0.1441)
+  b_b12_d1     F1 1 F2 1 F3 1  dQoE +0.0016  vsTTP lo -0.4841  dSSIM dB +0.0285 (lo +0.0075)
+  b_s8_d2      F1 1 F2 1 F3 1  dQoE -0.0282  vsTTP lo -0.3714  dSSIM dB +0.0597 (lo +0.0238)
+[select] feasible ['b_s8_d2', 'b_b12_d1']; selected ['b_s8_d2', 'b_b12_d1'] -> select
+[play rp9] 5 windows to go, 22 arms, 4 workers
+[play rp9] 1/5 windows, 24 s, eta 96 s
+[play rp9] 2/5 windows, 24 s, eta 36 s
+[play rp9] 3/5 windows, 24 s, eta 16 s
+[play rp9] 4/5 windows, 24 s, eta 6 s
+[play rp9] 5/5 windows, 39 s, eta 0 s
+[score rp9] r11c (ctrl) vs pool + TTP-MPC: 192 of 420 tests
+[score rp9] b_s8_d2: 183 of 420 tests; lost vs r11c: [('mean', 'mpc', 'p1203'), ('mean', 'ttp_mpc', 'p1203'), ('s0', 'pensieve_puffer', 'ssim_db'), ('s0', 'ttp_mpc', 'qoe_lin'), ('s0', 'ttp_mpc', 'p1203'), ('s0', 'ttp_mpc', 'ssim_db'), ('s2', 'pensieve_puffer', 'ssim_db'), ('s2', 'ttp_mpc', 'qoe_lin'), ('s2', 'ttp_mpc', 'p1203'), ('s2', 'ttp_mpc', 'ssim_db'), ('s4', 'robustmpc', 'p1203'), ('s4', 'bola', 'p1203'), ('s4', 'pensieve_puffer', 'p1203'), ('s4', 'ttp_mpc', 'p1203')]; dz(SSIM NI vs BBA) +0.46; QoE vs TTP-MPC +0.8736 p 0.012 -> REJECT
+[score rp9] b_b12_d1: 196 of 420 tests; lost vs r11c: [('s0', 'mpc', 'p1203'), ('s0', 'ttp_mpc', 'p1203')]; dz(SSIM NI vs BBA) +0.42; QoE vs TTP-MPC +0.9283 p 0.012 -> REJECT
+[verdict] accepted: none; r11c stays the candidate
+
+real	1m56.786s
+user	2m38.193s
+sys	0m24.275s

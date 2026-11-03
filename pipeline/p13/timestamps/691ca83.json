@@ -1,0 +1,79 @@
+{
+ "schema": "fc-abr prereg_manifest v1",
+ "generated_utc": "2026-11-02T19:33:58+00:00",
+ "generator": {
+  "script": "pipeline/prereg_manifest.py",
+  "script_sha256": "d6a091cf4eb5f45ce62798ec32094c3ffcfb0314e6db73fbfa4c7799e2551b58",
+  "git_version": "git version 2.43.0",
+  "local_only": "no network access, no repository writes; the owner publishes"
+ },
+ "repository": "https://github.com/lFalcoNl/fc-abr-ml (branch main)",
+ "what": "Amendment RP13-1 registered with 0 RP13 rows played or pushed: 60 worker sessions (window i on worker i mod 60), the coordinating session plays nothing; gate_r13.py MACHINES 10->60 and PUSH_EVERY 500->3000 (the only change to a locked file); R13.lock rewritten; LEDGER lock and amendment events",
+ "suggested_tag": "prereg/rp13-amend-1",
+ "commit": "691ca83f436bd35ab10c82ffe6a48db532106243",
+ "commit_abbrev": "691ca83",
+ "tree": "4297bcc62c5c8993bc79f33a86db3f6eec45f964",
+ "parents": [
+  "85eafbeffc13e2b0512a191649caf4e2c961b80f"
+ ],
+ "author": {
+  "name": "Claude",
+  "email": "noreply@anthropic.com",
+  "date": "2026-11-02T18:44:18+00:00"
+ },
+ "committer": {
+  "name": "Claude",
+  "email": "noreply@anthropic.com",
+  "date": "2026-11-02T18:44:18+00:00"
+ },
+ "subject": "Amendment RP13-1 (before any window): 60 worker machines, coordinator does not play; gate MACHINES 60, PUSH_EVERY 3000; R13.lock rewritten; worker instructions; LEDGER",
+ "signature_in_commit_object": true,
+ "dates_note": "author and committer dates are written by the committing machine and are not evidence of time on their own; the external records listed in TIMESTAMPS.md are",
+ "files": [
+  {
+   "path": "pipeline/AMENDMENT_RP13_1.md",
+   "git_blob_sha1": "74c70e281c2f25c5377c788167575b828d335ce8",
+   "bytes": 4726,
+   "sha256": "122a01167a2668ce9ea2429198e6ee79df3a21d3641f88718d60633224692c05",
+   "note": "the amendment text (execution only; registered 2026-11-02 18:42 UTC before any window)"
+  },
+  {
+   "path": "pipeline/gate_r13.py",
+   "git_blob_sha1": "7ef4c9e31752c7297441175c9929b7d115c603f2",
+   "bytes": 18250,
+   "sha256": "9c31e309653b8b8ab1ea1cdc181efcab7afb8486a94a2fe173fdeaa4c1991a3b",
+   "note": "the gate after the amendment: MACHINES = 60, PUSH_EVERY = 3000; otherwise byte-identical to ece3bff's gate_r13.py"
+  },
+  {
+   "path": "pipeline/R13.lock",
+   "git_blob_sha1": "61ab59127bef5eddfe456deada63a7f4800b4c8f",
+   "bytes": 19674,
+   "sha256": "f5bef5dce30a81c79ad3860742ee44be4c5c1709e3a3a6e0a2cbc74e8c0c7e5f",
+   "note": "rewritten 2026-11-02T18:42:43Z by lock_r13.py write; the only changed entry is pipeline/gate_r13.py"
+  },
+  {
+   "path": "pipeline/LEDGER.jsonl",
+   "git_blob_sha1": "6ffd9dff35bf72ff8ceb425d97cd215788ec92b1",
+   "bytes": 318646,
+   "sha256": "0f17d54cdc5d3ec0f00e54fd691dd2b96087f7ba82e5f0dd2c6e68c5f374114f",
+   "note": "its last two lines are the lock event (lock_sha256 f5bef5dc...) and the R13-amend-1 amendment event"
+  }
+ ],
+ "absent_at_commit": [],
+ "verify": [
+  "# Verification recipe for commit 691ca83f436bd35ab10c82ffe6a48db532106243",
+  "# 1. the commit exists and its tree is the recorded one",
+  "git -C <repo> cat-file -t 691ca83f436bd35ab10c82ffe6a48db532106243            # prints: commit",
+  "git -C <repo> rev-parse 691ca83f436bd35ab10c82ffe6a48db532106243^{tree}       # must print 4297bcc62c5c8993bc79f33a86db3f6eec45f964",
+  "git -C <repo> show -s --format='%aI %cI %s' 691ca83f436bd35ab10c82ffe6a48db532106243",
+  "# 2. each file at that commit hashes to the recorded sha256",
+  "git -C <repo> show 691ca83f436bd35ab10c82ffe6a48db532106243:pipeline/AMENDMENT_RP13_1.md | sha256sum   # 122a01167a2668ce9ea2429198e6ee79df3a21d3641f88718d60633224692c05",
+  "git -C <repo> show 691ca83f436bd35ab10c82ffe6a48db532106243:pipeline/gate_r13.py | sha256sum   # 9c31e309653b8b8ab1ea1cdc181efcab7afb8486a94a2fe173fdeaa4c1991a3b",
+  "git -C <repo> show 691ca83f436bd35ab10c82ffe6a48db532106243:pipeline/R13.lock | sha256sum   # f5bef5dce30a81c79ad3860742ee44be4c5c1709e3a3a6e0a2cbc74e8c0c7e5f",
+  "git -C <repo> show 691ca83f436bd35ab10c82ffe6a48db532106243:pipeline/LEDGER.jsonl | sha256sum   # 0f17d54cdc5d3ec0f00e54fd691dd2b96087f7ba82e5f0dd2c6e68c5f374114f",
+  "# 4. the manifest file itself: its sha256 is the value carried into the external record",
+  "sha256sum pipeline/p13/timestamps/691ca83.json",
+  "# or let the script do 1-3:",
+  "python3 pipeline/prereg_manifest.py verify pipeline/p13/timestamps/691ca83.json"
+ ]
+}

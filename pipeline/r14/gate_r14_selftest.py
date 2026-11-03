@@ -1,0 +1,267 @@
+"""Self-test of gate_r14.py (run through ``python gate_r14.py --self-test``). No sealed data is read, no week is built, no
+real git remote is touched: every git operation runs in a throw-away repository under the scratch directory with a
+local bare repository as ``origin``. Kept out of gate_r14.py so that the gate stays the code the lock covers.
+
+    cd abr_v2 && PYTHONPATH=/home/user/fc-abr/abr_v2/src:/home/user/fc-abr/pipeline \
+        python ../pipeline/r14/gate_r14.py --self-test
+"""
+from __future__ import annotations
+
+import io
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from collections import Counter
+from collections.abc import Callable
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from typing import Any
+
+SCRATCH = Path("/tmp/claude-0/-home-user/dc0a7165-d29c-5627-b023-e9a831434174/scratchpad/r14/gapfill")
+FINAL_PLAIN = '"prereg": "PREREG_R14", "event": "result", "kind": "rp14", "final": true'
+FINAL_SH = FINAL_PLAIN.replace('"', '\\"')
+
+
+def _git(repo: Path, *a: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), *a], capture_output=True, text=True, check=True).stdout
+
+
+def _other_kind(g: ModuleType, h: str) -> None:
+    """Look logged at lock L1, lock now L2, and the only amendment is for another kind: refused."""
+    g.ff.check_gate_vs_look({"kind": "rp14", "lock_sha256": "L1"}, [{"event": "amendment", "kind": "confirm14", "lock_sha256": "L2"}],
+                            lock_sha256="L2", consts={})
+
+
+def run(g: ModuleType) -> int:
+    SCRATCH.mkdir(parents=True, exist_ok=True)
+    fails = 0
+
+    def check(name: str, got: object, want: object) -> None:
+        nonlocal fails
+        ok = got == want
+        fails += not ok
+        print(("ok   " if ok else "FAIL ") + name + ("" if ok else f": got {got!r} expected {want!r}"))
+
+    def raises(fn: Callable[[], Any]) -> str:
+        try:
+            fn()
+        except SystemExit as e:
+            return str(e.code)
+        except ValueError as e:
+            return str(e)
+        return "NO ERROR"
+
+    # ------------------------------------------------------------------ 1. protocol constants
+    check("draft constants are consistent", g.protocol_problems(), [])
+    check("DRAFT is True in the draft", g.DRAFT, True)
+    for m in (10, 12, 15, 20, 24, 30, 40, 60, 120):
+        check(f"M={m} allowed", g.protocol_problems(m, 50 * m, 6000), [])
+    for m in (7, 48, 49):
+        check(f"M={m} refused (does not divide 120)", any("does not divide 120" in p for p in g.protocol_problems(m, 50 * m, 6000)), True)
+    check("PUSH_EVERY != 50 x M refused", any("PUSH_EVERY" in p for p in g.protocol_problems(12, 500, 6000)), True)
+    # the R13 rule i % M would have confounded machine and seed whenever 5 divides M (PIPELINE_R14 10.5)
+    cov13 = g.ff.seed_coverage(60, 6000, owner=lambda i, m: i % m)
+    check("R13's owner rule gives one seed per machine at M=60", {len(s) for s in cov13.values()}, {1})
+    cov14 = g.ff.seed_coverage(60, 6000)
+    check("R14's owner rule gives all 5 seeds to every machine at M=60", {len(s) for s in cov14.values()}, {5})
+    # ------------------------------------------------------------------ 2. owner: equal loads, segments of 50
+    cnt = Counter(g.owner(i) for i in range(g.RP_WINDOWS))
+    check("every machine owns RP_WINDOWS / M windows", set(cnt.values()), {g.RP_WINDOWS // g.MACHINES})
+    seg_ok = all(sum(1 for i in range(n) if g.owner(i) == k) == n // g.MACHINES
+                 for n in range(g.PUSH_EVERY, g.RP_WINDOWS + 1, g.PUSH_EVERY) for k in (0, g.MACHINES - 1))
+    check("each segment gives a machine exactly PUSH_EVERY / M = 50 new windows", seg_ok, True)
+    check("PUSH_EVERY / MACHINES is the registered segment of 50", g.PUSH_EVERY // g.MACHINES, 50)
+    # ------------------------------------------------------------------ 3. DRAFT refuses every sealed command
+    check("_checks refuses while DRAFT", "DRAFT" in raises(lambda: g._checks("rp14")), True)
+    check("_log refuses while DRAFT", "DRAFT" in raises(lambda: g._log("confirm14", {})), True)
+    check("the real commands are wired", sorted(g.SIM_WEEKS) == ["confirm14", "test14"] and g.RP_KIND == "rp14", True)
+    check("LOCKS = R13's tuple + lock_r14.py", g.LOCKS[-2:] == ("lock_r13.py", "lock_r14.py") and len(g.LOCKS) == 10, True)
+    check("lock_r14.py is found", g._script("lock_r14.py").is_file(), True)
+
+    # ------------------------------------------------------------------ 4. looks, lock binding, amendments (real git)
+    saved = {k: getattr(g, k) for k in ("REPO", "PIPE", "LOOKS_FILE", "LEDGER_FILE", "DRAW", "LOCK", "OUT", "SHARD_DIR",
+                                        "OPS_ROOT", "CANDIDATE", "DRAFT", "MACHINES", "PUSH_EVERY", "RP_WINDOWS")}
+    with tempfile.TemporaryDirectory(dir=SCRATCH) as td:
+        root = Path(td)
+        subprocess.run(["git", "init", "-q", "--bare", str(root / "origin.git")], check=True)
+        repo = root / "work"
+        subprocess.run(["git", "clone", "-q", str(root / "origin.git"), str(repo)], check=True, capture_output=True)
+        _git(repo, "checkout", "-q", "-b", "main")
+        _git(repo, "config", "user.name", "t")
+        _git(repo, "config", "user.email", "t@t")
+        pipe = repo / "pipeline"
+        (pipe / "p14").mkdir(parents=True)
+        (pipe / "p11_specs").mkdir()
+        (pipe / "R14.lock").write_text('{"sha256": {"a": "1"}}\n')
+        (pipe / "p14" / "draw_r14.json").write_text('{"confirm14": "2023-04-01", "test14": "2022-08-01", "rp14": "2022-05-01"}\n')
+        (pipe / "p11_specs" / "cand_r11c.json").write_text('{"fake": true}\n')
+        (pipe / "TEST_LOOKS.jsonl").write_text("")
+        (pipe / "LEDGER.jsonl").write_text("")
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-q", "-m", "init")
+        _git(repo, "push", "-q", "-u", "origin", "main")
+        g.REPO, g.PIPE = repo, pipe
+        g.LOOKS_FILE, g.LEDGER_FILE = pipe / "TEST_LOOKS.jsonl", pipe / "LEDGER.jsonl"
+        g.DRAW, g.LOCK, g.CANDIDATE = pipe / "p14" / "draw_r14.json", pipe / "R14.lock", pipe / "p11_specs" / "cand_r11c.json"
+        g.OUT, g.SHARD_DIR, g.OPS_ROOT = pipe / "p14_runs" / "sealed_rp14", pipe / "p14_runs" / "sealed_rp14" / "shards", pipe / "p14_runs" / "rp14_ops"
+
+        def commit_looks(*events: dict[str, Any], ledger: tuple[dict[str, Any], ...] = ()) -> None:
+            with g.LOOKS_FILE.open("a") as fh:
+                fh.write("".join(json.dumps({"prereg": "PREREG_R14", **e}) + "\n" for e in events))
+            with g.LEDGER_FILE.open("a") as fh:
+                fh.write("".join(json.dumps(e) + "\n" for e in ledger))
+            _git(repo, "add", "-A")
+            _git(repo, "commit", "-q", "--allow-empty", "-m", "looks")
+
+        h = g._sha(g.CANDIDATE)
+
+        def logged(kind: str = "rp14", **over: Any) -> dict[str, Any]:
+            base = {"event": "logged", "kind": kind, "candidate_file_sha256": h, "lock_sha256": g._sha(g.LOCK),
+                    "draw_sha256": g._sha(g.DRAW), **g._consts(kind)}
+            return {**base, **over}
+
+        check("no logged look: refused", "exactly once" in raises(lambda: g._verify_look("rp14", h)), True)
+        commit_looks(logged())
+        check("a logged look bound to this lock, draw, candidate and constants passes", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
+        check("a different candidate hash is refused", "no committed rp14 look logged for this candidate" in raises(lambda: g._verify_look("rp14", "0" * 64)), True)
+        # an UNCOMMITTED edit of the looks file does not count (the gate reads HEAD)
+        with g.LOOKS_FILE.open("a") as fh:
+            fh.write(json.dumps({"prereg": "PREREG_R14", **logged()}) + "\n")
+        check("an uncommitted second 'logged' line is invisible to the gate (HEAD is read)", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
+        _git(repo, "checkout", "--", "pipeline/TEST_LOOKS.jsonl")
+        # the lock changed after the look was logged
+        g.LOCK.write_text('{"sha256": {"a": "2"}}\n')
+        _git(repo, "commit", "-q", "-am", "lock rewritten")
+        check("a lock rewritten after the look is refused (R13 never compared lock_sha256)", "does not match the committed look" in raises(lambda: g._verify_look("rp14", h)), True)
+        commit_looks({"event": "amendment", "kind": "rp14", "lock_sha256": g._sha(g.LOCK)})
+        check("a later committed amendment naming the new lock hash is accepted", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
+        # a constant changed (M 12 -> 10) after the look was logged
+        g.MACHINES, g.PUSH_EVERY = 10, 500
+        check("a changed MACHINES is refused", "constants differ" in raises(lambda: g._verify_look("rp14", h)), True)
+        commit_looks({"event": "amendment", "kind": "rp14", "lock_sha256": g._sha(g.LOCK), "machines": 10, "push_every": 500})
+        check("... until an amendment names the new constants", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
+        g.MACHINES, g.PUSH_EVERY = saved["MACHINES"], saved["PUSH_EVERY"]
+        check("back at the logged constants the earlier lock amendment suffices", raises(lambda: g._verify_look("rp14", h)), "NO ERROR")
+        check("an amendment for another kind is no amendment", "does not match the committed look" in raises(lambda: _other_kind(g, h)), True)
+        # the draw differs from the logged one
+        g.DRAW.write_text('{"confirm14": "2023-04-02"}\n')
+        check("a different draw file is refused", "draw file differs" in raises(lambda: g._verify_look("rp14", h)), True)
+        _git(repo, "checkout", "--", "pipeline/p14/draw_r14.json")
+        # closed looks
+        commit_looks({"event": "result", "kind": "rp14", "final": True})
+        check("a look with a result is closed", "is closed" in raises(lambda: g._verify_look("rp14", h)), True)
+        commit_looks(logged("confirm14"))
+        check("a fresh sim look passes", raises(lambda: g._verify_look("confirm14", h)), "NO ERROR")
+        commit_looks({"event": "abandoned", "kind": "confirm14"})
+        check("an abandoned look (TEST_LOOKS) is closed", "is closed" in raises(lambda: g._verify_look("confirm14", h)), True)
+        commit_looks(logged("test14"))
+        check("test14 passes before any ledger event", raises(lambda: g._verify_look("test14", h)), "NO ERROR")
+        commit_looks(ledger=({"event": "abandoned", "prereg": "PREREG_R14", "kind": "test14"},))
+        check("an abandoned look (LEDGER) is closed", "abandoned in the LEDGER" in raises(lambda: g._verify_look("test14", h)), True)
+
+        # -------------------------------------------------------------- 5. the commit trailer, and a real commit + push
+        check("trailer has no session URL", "Claude-Session" not in g.TRAILER and g.TRAILER.startswith("Co-Authored-By: Claude"), True)
+        (pipe / "x.txt").write_text("x\n")
+        g._commit("RP14 test commit", [pipe / "x.txt"])
+        body = _git(repo, "log", "-1", "--format=%B")
+        check("_commit wrote the message with the trailer", body.strip().endswith(g.TRAILER) and body.startswith("RP14 test commit"), True)
+        check("_commit pushed to origin", _git(repo, "rev-parse", "HEAD") == _git(root / "origin.git", "rev-parse", "main"), True)
+        check("the gate's git lock lives in the git directory", (repo / ".git" / "r14_git.lock").is_file(), True)
+
+        # -------------------------------------------------------------- 6. shards: foreign windows are refused
+        g.MACHINES, g.PUSH_EVERY, g.RP_WINDOWS = 3, 150, 60
+        g.SHARD_DIR.mkdir(parents=True)
+        own = [i for i in range(60) if g.owner(i) == 1][:3]
+        (g.SHARD_DIR / "m1.jsonl").write_text("".join(json.dumps({"i": i, "name": f"w{i}"}) + "\n" for i in [*own, 0]))
+        check("merged_rows refuses a shard that holds another machine's window", "which is not machine 1's" in raises(g.merged_rows), True)
+        check("restore_own refuses the same", "which is not machine 1's" in raises(lambda: g.restore_own(1)), True)
+        (g.SHARD_DIR / "m1.jsonl").write_text("".join(json.dumps({"i": i, "name": f"w{i}"}) + "\n" for i in own))
+        check("a clean shard is merged", sorted(g.merged_rows()), sorted(own))
+        check("restore_own restores only the machine's own rows", g.restore_own(1), 3)
+
+        # -------------------------------------------------------------- 7. the final analysis on synthetic rows
+        import claim14
+        shutil.rmtree(g.SHARD_DIR)
+        comps = claim14.COMPARATORS
+        syn = claim14._synthetic(60, comps)
+        wins = [SimpleNamespace(name=r["name"]) for r in syn]
+
+        def write_shards(skip_machine: int | None = None, failed: tuple[int, ...] = ()) -> None:
+            if g.SHARD_DIR.exists():
+                shutil.rmtree(g.SHARD_DIR)
+            g.SHARD_DIR.mkdir(parents=True)
+            per: dict[int, list[dict[str, Any]]] = {0: [], 1: [], 2: []}
+            for r in syn:
+                row = ({"i": r["i"], "name": r["name"], "failed": True, "failure": {"class": "init_fetch"}} if r["i"] in failed
+                       else {"i": r["i"], "name": r["name"], "real": r["m"], "sim": r["m"]})
+                per[g.owner(r["i"])].append(row)
+            for k, rows in per.items():
+                if k != skip_machine:
+                    (g.SHARD_DIR / f"m{k}.jsonl").write_text("".join(json.dumps(x) + "\n" for x in rows))
+
+        commits: list[str] = []
+        g._rp_prepare = lambda: (h, wins, {})                       # no checks, no week: the rows are synthetic
+        g._commit = lambda msg, paths: commits.append(msg)
+        g.OUT.mkdir(parents=True, exist_ok=True)
+        looks_before = g.LOOKS_FILE.read_text()
+        write_shards(skip_machine=2)
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            g.cmd_final()
+        check("a missing machine: 'not yet played; nothing scored'", "windows not yet played; nothing scored" in buf.getvalue(), True)
+        check("... and nothing is written", (g.LOOKS_FILE.read_text(), (g.OUT / "final.json").exists(), commits), (looks_before, False, []))
+
+        write_shards()
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            g.cmd_final()
+        line = g.LOOKS_FILE.read_text().splitlines()[-1]
+        res = json.loads(line)
+        check("all windows: PASS on a clear synthetic win", (res["decision"], res["passed"], res["of"], res["n_excluded"]), ("PASS", 60, 60, 0))
+        check("the result line keeps the key order the keeper and the poller match on", FINAL_PLAIN in line, True)
+        for sh in ("keeper_r14.sh", "rp14_final_poller.sh"):
+            text = (Path(__file__).resolve().parent / sh).read_text()
+            check(f"{sh} matches the gate's result line", FINAL_SH in text, True)
+        check("final.json, rows_final.jsonl and one commit", ((g.OUT / "final.json").exists(), (g.OUT / "rows_final.jsonl").exists(), len(commits)), (True, True, 1))
+        fj = json.loads((g.OUT / "final.json").read_text())
+        check("final.json carries the real, second-seed and simulator analyses", sorted(fj), ["real", "real_second_seed", "sim_not_registered"])
+
+        # failed windows (D11): refused while unset, scored and disclosed when registered
+        (g.OUT / "final.json").unlink()
+        (g.OUT / "rows_final.jsonl").unlink()
+        g.LOOKS_FILE.write_text(looks_before)
+        commits.clear()
+        write_shards(failed=(7,))
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            msg = raises(g.cmd_final)
+        check("a failed window with D11 unset: nothing scored, exit 3", (msg, "D11" in buf.getvalue(), g.LOOKS_FILE.read_text(), commits), ("3", True, looks_before, []))
+        claim14.MAX_EXCLUDED = 2
+        try:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                g.cmd_final()
+        finally:
+            claim14.MAX_EXCLUDED = None
+        res = json.loads(g.LOOKS_FILE.read_text().splitlines()[-1])
+        fj = json.loads((g.OUT / "final.json").read_text())
+        check("with MAX_EXCLUDED=2 the window is excluded and disclosed", (res["n_excluded"], fj["real"]["excluded"], fj["real"]["n_windows"]), (1, [7], 59))
+        check("the worst-case-ML sensitivity is recorded next to it", "real_sensitivity_worst_case_ml" in fj, True)
+
+    for k, v in saved.items():
+        setattr(g, k, v)
+    # ------------------------------------------------------------------ 8. the harness and the claim list the same comparators
+    ctrl = next((c for c in (Path(g.HARNESS) / "control.py", Path(__file__).resolve().parent / "realplayer14" / "control.py")
+                 if c.is_file()), Path("/nonexistent"))
+    if ctrl.is_file():
+        m = re.search(r"^COMPARATORS\s*=\s*\(([^)]*)\)", ctrl.read_text(), re.M)
+        names = sorted(x.strip(" \"'\n") for x in m.group(1).split(",") if x.strip(" \n")) if m else None
+        import claim14 as c14
+        check("realplayer14/control.py COMPARATORS == claim14.COMPARATORS", names, sorted(c14.COMPARATORS))
+    else:
+        print("skip harness comparator comparison (no realplayer14/control.py in this checkout)")
+    print("gate_r14 self-test OK" if not fails else f"gate_r14 self-test FAILED: {fails}")
+    return 1 if fails else 0

@@ -1,0 +1,5 @@
+[full] selection trainsel 1000 windows x seeds [0, 1] x 22 arms + pool: ~4.0 h on 4 workers
+[full] confirmation rp9 3000 windows x 5 seeds x (r11c + 2 selected) + pool: ~4.5 h
+[full] total ~8.5 h; rows are resumable by (arm, window): re-run the same command to resume
+[full] detached command:
+  cd /home/user/fc-abr/abr_v2 && nohup setsid python /home/user/fc-abr-r14/pipeline/r14/exp_ssim_bounded.py --full --go --workers 4 --n-sel 1000 --n-eval 3000 > /home/user/fc-abr-r14/pipeline/r14/results_ssim_bounded/full.log 2>&1 &

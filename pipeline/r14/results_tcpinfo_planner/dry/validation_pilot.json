@@ -1,0 +1,75 @@
+{
+ "pilot": "/home/user/fc-abr-r14/pipeline/r14/results_tcpinfo_planner/dry/synthetic_pilot.jsonl.logs.jsonl.gz",
+ "n_sessions": 5,
+ "cmp": {
+  "n": 245,
+  "rate": {
+   "median_log_ratio": -0.4029466325908627,
+   "robust_sigma": 0.5807519658858524,
+   "p10": -1.2578242097361785,
+   "p90": 0.3769765042362746,
+   "median_ratio": 0.6683477663605165
+  },
+  "cwnd": {
+   "median_log_ratio": 0.06606244216850689,
+   "robust_sigma": 0.8598959734316531,
+   "p10": -1.0934221361749021,
+   "p90": 1.1711181917322318,
+   "median_ratio": 1.0682934216412345
+  },
+  "in_flight": {
+   "real_zero_share": 0.9306122448979591,
+   "sim_zero_share": 1.0
+  },
+  "min_rtt": {
+   "median_log_ratio": 0.0,
+   "robust_sigma": 0.0,
+   "p10": 0.0,
+   "p90": 0.0,
+   "median_ratio": 1.0
+  },
+  "rtt": {
+   "median_log_ratio": 0.37134032041824433,
+   "robust_sigma": 0.12521474480895636,
+   "p10": 0.1983100133152861,
+   "p90": 0.5536066623833782,
+   "median_ratio": 1.449676343906546
+  },
+  "rate_rank_corr": 0.6451558152249305,
+  "rate_weight_on_current": 0.6275764622741131
+ },
+ "validated": {
+  "checks": {
+   "rate_median_within_1.25x": false,
+   "rtt_median_within_1.25x": false,
+   "min_rtt_median_within_1.25x": true,
+   "rate_sigma_le_0.5": false,
+   "rate_rank_corr_ge_0.6": true
+  },
+  "all": false
+ },
+ "fit": {
+  "rate_bias": -0.4029466325908627,
+  "rate_sigma": 0.5807519658858524,
+  "rate_prev_mix": 0.3724235377258869,
+  "cwnd_sigma": 0.8598959734316531,
+  "rtt_sigma": 0.12521474480895636,
+  "rtt_bias": 0.37134032041824433,
+  "p_inflight_zero": 0.9306122448979591,
+  "source": "/home/user/fc-abr-r14/pipeline/r14/results_tcpinfo_planner/dry/synthetic_pilot.jsonl.logs.jsonl.gz"
+ },
+ "offline": {
+  "zero": {
+   "ce_mean_over_steps": 1.8306538636090273,
+   "pred_over_actual_time_top_third": 0.479146897209045
+  },
+  "clean": {
+   "ce_mean_over_steps": 1.8415252470316605,
+   "pred_over_actual_time_top_third": 0.47659551289523205
+  },
+  "aug": {
+   "ce_mean_over_steps": 1.836441552709768,
+   "pred_over_actual_time_top_third": 0.47997978606260383
+  }
+ }
+}
