@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "statistics-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "I could not refute it. The gate's owner() calls ff.owner14 = (i//5)%M. With M=50 and 6000 windows, every machine gets 120 windows and plays all 5 seeds, 24 windows of each. Each 3000-window segment is also balanced (60 windows per machine, 12 per seed). The old i%50 rule gives only 50 machine-seed cells, i.e. one seed per machine. Windows are cached in sha256 hash order. Caveat: the gate constant is still MACHINES=12, which F-statistics-1 covers, but the owner rule itself is fixed.",
+   "evidence": "gate_r14.py:378-379 `def owner(i): return ff.owner14(i, MACHINES, N_SEEDS)`; from_findings14.py:411,414 `return (i // n_seeds) % machines`. python Counter over owner14(i,50), i<6000: loads 120 120; (machine,seed) cells 250, min 24, max 24; seg0 60 60 12 12; seg1 60 60 12 12; old (i%50,i%5) cells 50. puffer6.py:49 docstring 'keep the first KEEP6[split] windows in hash order', :75 sorted(heap, key=_order_key); puffer.py:135 def _order_key."
+  },
+  {
+   "id": "statistics-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Confirmed fixed. The per-window print shows only 'played (n retries)' or 'FAILED after retries'. The test asserts that no qoe/rebuf text appears and it passes. The worker brief forbids inspecting sealed_rp14 and allows reading only interruptions.log, cleanup.log and heartbeat.",
+   "evidence": "realplayer14/play.py:152-153 print(... 'FAILED after retries' ... f'played ({r['retries']} retries)') # no metric; realplayer14/tests/test_play14.py:110-115 test_no_window_metric_reaches_stdout; `python3 -m pytest -q tests/test_play14.py` -> 7 passed in 0.03s; RP14_WORKER.md:110-112 forbids inspecting pipeline/p14_runs/sealed_rp14/, 'you read only interruptions.log (and cleanup.log, heartbeat)'."
+  },
+  {
+   "id": "statistics-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Every cited line checks out. N and MAX_EXCLUDED are TODO(D11). Any failed window makes claim14.final raise ValueError, and the gate then exits 3 'nothing scored'. The PREREG D11 text in sec.5 is still a placeholder. play.py calls run_window_with_retry without log=, and the failed row keeps only the last error string, so the per-attempt tries list (attempt/slot/class) is lost. Needs registration as stated.",
+   "evidence": "play.py:52 RETRIES = 3 # TODO(D11); play.py:68 run_window_with_retry(run_slot, job['order'], wid, retries=retries) (no log=); play.py:72-73 {'failed': True, 'failure': {'error': str(e)[:300]}, 'retries': retries + 1}; from_findings14.py:502-506 tries.append({attempt,slot,class,err}) then raise RuntimeError naming only tries[-1]; claim14.py:60 MAX_EXCLUDED: int | None = None # TODO(D11); claim14.py:112-113 raise ValueError('windows failed but ... D11 (MAX_EXCLUDED) is not set'); gate_r14.py:496-500 except ValueError: print('nothing scored') raise SystemExit(3); PREREG_R14.md:106 '[[D11: N, ...; MAX_EXCLUDED; ...]]'."
+  },
+  {
+   "id": "F-statistics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced exactly. The drafted gate rejects the owner's layout (M=50, PUSH_EVERY=3000) and also rejects M=50 with 2500. It accepts (12,600) and (60,3000). The gate constants and the PREREG/PIPELINE text still say M=12, PUSH_EVERY=50M and a coordinator that plays nothing, which contradicts the owner's 2026-11-03 layout. This must be changed before lock.",
+   "evidence": "python gate_r14.protocol_problems: (50,3000,6000) -> ['MACHINES 50 does not divide 120: ...', 'PUSH_EVERY 3000 != 50 x MACHINES (2500): ...']; (50,2500,6000) -> ['MACHINES 50 does not divide 120 ...', 'RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500']; (12,600,6000) -> []; (60,3000,6000) -> []. gate_r14.py:83 MACHINES = 12, :84 PUSH_EVERY = 50 * MACHINES, :93 SEGMENT = 50, :124-127 the two checks; PREREG_R14.md:29 D10 'M = 12 ... PUSH_EVERY = 50 M', :100 'the coordinating session plays nothing'; PIPELINE_R14.md:42 'M must divide 120 ... Recommended 10-12', :43 coordinator 'plays nothing', :45 'PUSH_EVERY = 50 * M'."
+  },
+  {
+   "id": "F-statistics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Confirmed. cmd_final scores nothing until all 6000 windows exist. I found no drop-out or deadline rule in PREREG_R14, gate_r14, claim14 or PIPELINE_R14. RP13 needed Amendment RP13-2 to analyse 4900 windows. The seed-balance arithmetic reproduces: owner14 stays exactly balanced under whole-machine or whole-segment loss, while RP13's i%60 gave unbalanced seed counts.",
+   "evidence": "gate_r14.py:488-490 missing=[...]; print('... windows not yet played; nothing scored'); return. grep -i 'EXCLUDED_MACHINES|never finish|drop-out|dropout|deadline' in PREREG_R14.md gate_r14.py claim14.py PIPELINE_R14.md -> no hits. AMENDMENT_RP13_2.md:6 '4900 windows of the 49 machines ... K = 0..6, 9..50'. python: drop {7} -> 5880, 1176 x5; {7,8} -> 5760, 1152 x5; machines 0..9 -> 4800, 960 x5; machines 0..9 lose seg 2 -> 1080 x5; RP13 i%60 keeping 0..6,9..50 -> 4900 [(0,1100),(1,1000),(2,900),(3,900),(4,1000)]."
+  }
+ ]
+}

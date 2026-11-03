@@ -1,0 +1,44 @@
+{
+ "verdicts": [
+  {
+   "id": "statistics-6",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. owner14=(i//5)%M at the cited lines. With M=50, N=6000, PUSH_EVERY=3000 every machine gets 120 windows, there are 250 machine x seed cells of 24 each, and each segment gives 60 windows per machine and 12 per cell. Under the old i%50 rule each machine gets 1 seed. Window order is sha256 hash order. The fix lives in code, but the live constants are still M=12 and the gate rejects M=50 (see F-statistics-1). So 'fixed' applies to the owner rule only.",
+   "evidence": "gate_r14.py:378-379 'return ff.owner14(i, MACHINES, N_SEEDS)'; from_findings14.py:411,414 'return (i // n_seeds) % machines'; my python: 'load 120 120', 'cells 250 24 24', 'seg 0 60 60 250 12 12', 'seg 1 60 60 250 12 12', 'old {1}'; puffer6.py:75 'sorted(heap, key=lambda it: _order_key(it[1]))'; puffer.py:135-137 sha256 of sid#rest."
+  },
+  {
+   "id": "statistics-7",
+   "holds": true,
+   "status_ok": true,
+   "severity": "low",
+   "reason": "Reproduced. The per-window print carries no metric. The test asserts there is no qoe/rebuf text and passes. The worker doc forbids inspecting sealed_rp14. The gate's shard commit message has no metric either.",
+   "evidence": "realplayer14/play.py:152-153 print 'FAILED after retries' / 'played ({r['retries']} retries)'; tests/test_play14.py:110-115 test_no_window_metric_reaches_stdout; 'python3 -m pytest -q tests/test_play14.py' -> '7 passed in 0.02s'; RP14_WORKER.md:110-112 'Open, print, count ... anything under pipeline/p14_runs/sealed_rp14/ ... you read only interruptions.log (and cleanup.log, heartbeat)'; gate_r14.py:469 commit msg '...played (not inspected)'."
+  },
+  {
+   "id": "statistics-8",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced exactly. RETRIES=3 is still a TODO(D11). The failed row stores only the last error string with retries=4. The call to run_window_with_retry passes no log= and discards the tries list on exception, so earlier attempts' slot/class are lost. claim14 raises on any failure while MAX_EXCLUDED is None, which the gate turns into 'nothing scored' and SystemExit(3). The PREREG D11 text is a placeholder.",
+   "evidence": "play.py:52 'RETRIES = 3 ... TODO(D11)'; play.py:68 'run_window_with_retry(run_slot, job[\"order\"], wid, retries=retries)' (no log); play.py:72-73 '\"failed\": True, \"failure\": {\"error\": str(e)[:300]}, \"retries\": retries + 1'; from_findings14.py:480 has 'log=None', :502 builds tries [{attempt,slot,class,err}], :506 raises; claim14.py:60 'MAX_EXCLUDED ... = None', :112-113 raise; gate_r14.py:496-500 'nothing scored' + SystemExit(3); PREREG_R14.md:106-107 '[[D11: N ... MAX_EXCLUDED ...]]'."
+  },
+  {
+   "id": "F-statistics-1",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced the output exactly. The check '120 % m' plus 'pe != SEGMENT*m' with SEGMENT=50 rejects the owner's layout, even though M=50/3000 gives equal 120-window loads and full seed coverage (statistics-6). The docs still say M=12, PUSH_EVERY=50M and that the coordinator plays nothing. If a lock was frozen before D10 is fixed, the owner's layout could not launch.",
+   "evidence": "python3 -c 'import gate_r14 as g; g.protocol_problems(...)': (50,3000,6000) -> ['MACHINES 50 does not divide 120: ...','PUSH_EVERY 3000 != 50 x MACHINES (2500): ...']; (50,2500,6000) -> ['MACHINES 50 does not divide 120 ...','RP_WINDOWS 6000 is not a multiple of PUSH_EVERY 2500']; (12,600,6000) -> []; (60,3000,6000) -> []. gate_r14.py:83 'MACHINES = 12', :84 'PUSH_EVERY = 50 * MACHINES', :93 'SEGMENT = 50', :124-127; PIPELINE_R14.md:42 'M must divide 120', :43 'coordinator plays nothing', :45 'PUSH_EVERY = 50 * M'; PREREG_R14.md:29 'M = 12 ... PUSH_EVERY = 50 M', :100-102."
+  },
+  {
+   "id": "F-statistics-2",
+   "holds": true,
+   "status_ok": true,
+   "severity": "medium",
+   "reason": "Reproduced. cmd_final scores nothing while any window is missing. gate_r14/claim14/PREREG_R14 contain no excluded-machine or drop-out rule. All the counts reproduce. Under owner14, dropping whole machines or whole segments keeps the seeds exactly balanced. RP13's i%60 sample gave 1100/1000/900/900/1000. Small discrepancy: the finder wrote '10 machines lose seg 2 -> 1080x5'; my run gives 5400 kept, 1080 per seed, which agrees.",
+   "evidence": "gate_r14.py:488-491 'missing = ...; if missing: print(\"... not yet played; nothing scored\"); return'; grep 'EXCLUDED_MACHINES|drop.out|dropout|never finish' over gate_r14.py claim14.py PREREG_R14.md -> no output; my python: drop {7} -> (5880, 1176 each), {7,8} -> (5760, 1152 each), machines 0-9 -> (4800, 960 each), machines 0-9 lose seg 2 -> (5400, 1080 each); RP13 K=0..6,9..50 with m%5 -> {0:11,1:10,2:9,3:9,4:10} x100 = 1100/1000/900/900/1000; AMENDMENT_RP13_2.md:6 'the 4900 windows of the 49 machines ... K = 0..6, 9..50'."
+  }
+ ]
+}
