@@ -55,6 +55,10 @@ def p1203_o46(rungs: list[int], rebuf: list[float], startup_s: float) -> float |
         from itu_p1203 import P1203Standalone
     except ImportError:
         return None
+    import logging
+    for n in list(logging.root.manager.loggerDict):
+        if "p1203" in n.lower():
+            logging.getLogger(n).setLevel(logging.ERROR)
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         return float(P1203Standalone(p1203_input(rungs, rebuf, startup_s)).calculate_complete()["O46"])
 
