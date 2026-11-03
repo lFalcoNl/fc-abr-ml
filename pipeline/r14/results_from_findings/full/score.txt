@@ -1,0 +1,68 @@
+[score] 1500 windows (rp9), ML = mean of 5 seed(s); per-arm means
+  arm                         qoe_lin rebuffer_sstall_count    stalledbitrate_mbps    ssim_db      p1203   p1203_14   abandons
+  ml_s0                       13.7014     0.0265     0.0167     0.0107    14.2754    20.7884     4.2456     4.3119     0.1960
+  ml_s1                       13.6991     0.0231     0.0147     0.0093    14.2722    20.7886     4.2440     4.3110     0.1920
+  ml_s2                       13.6930     0.0194     0.0127     0.0073    14.2717    20.7886     4.2477     4.3136     0.1980
+  ml_s3                       13.6962     0.0262     0.0167     0.0113    14.2687    20.7893     4.2474     4.3124     0.1953
+  ml_s4                       13.7005     0.0225     0.0140     0.0087    14.2768    20.7912     4.2460     4.3126     0.1967
+  a1_fugu                      4.7231     0.1909     0.1227     0.0593    10.4915    20.2262     2.9988     3.2956     1.0527
+  a1_bba                      12.4956     0.3178     0.2700     0.0567    13.7540    20.8930     4.2075     4.3882     1.0987
+  a1_mpc                      13.3612     0.1472     0.1253     0.0653    13.9894    20.7627     4.2147     4.3195     0.5847
+  a1_robustmpc                12.7671     0.0384     0.0220     0.0160    13.2821    20.6046     4.1480     4.2938     0.2820
+  a1_bola                     12.9344     0.0480     0.0247     0.0173    13.4771    20.6637     4.1837     4.3331     0.3033
+  a1_pensieve_puffer          13.2281     0.2446     0.2100     0.0593    13.9953    20.8142     4.1781     4.3354     0.5413
+  dj_fugu                      4.2714     0.2118     0.1500     0.0547    10.0895    20.1367     2.7969     3.2394     2.6353
+  dj_bba                      11.5519     0.3874     0.3313     0.0547    13.3511    20.8013     4.0688     4.3200     2.9273
+  dj_mpc                      12.2659     0.1677     0.1460     0.0707    13.5036    20.6648     4.0720     4.2420     2.1587
+  dj_robustmpc                11.2080     0.0290     0.0193     0.0127    12.1160    20.3744     3.8961     4.1807     1.5173
+  dj_bola                     11.7474     0.0276     0.0147     0.0087    12.8134    20.5446     4.0360     4.2628     1.7973
+  dj_pensieve_puffer          12.2475     0.2723     0.2113     0.0633    13.5571    20.7239     4.0479     4.2732     1.9647
+  cons_robustmpc_h8           12.4109     0.0350     0.0167     0.0113    13.0734    20.7024     4.1537     4.3493     0.2567
+  cons_mpc_h8                 13.1853     0.0903     0.0613     0.0347    13.7429    20.7098     4.2093     4.3366     0.4220
+  cons_bola_bt12              12.4927     0.0372     0.0200     0.0127    13.2014    20.5627     4.0912     4.3003     0.2600
+  dj_cons_robustmpc_h8        11.4517     0.0256     0.0120     0.0067    12.3402    20.5598     4.0057     4.2883     1.0227
+  dj_cons_mpc_h8              12.0729     0.0826     0.0527     0.0287    13.2051    20.6079     4.0698     4.2641     1.9640
+  dj_cons_bola_bt12           11.4001     0.0188     0.0127     0.0067    12.5704    20.4462     3.9555     4.2357     1.7673
+  sb_bba                       8.4712     0.3049     0.2673     0.0513     9.1218    20.5166     4.1973     4.3871     1.0160
+  sb_bola                     12.9344     0.0480     0.0247     0.0173    13.4771    20.6637     4.1837     4.3331     0.3033
+  a1_ttp_mpc                  13.6190     0.1282     0.0707     0.0480    14.2728    20.8154     4.2405     4.3319     0.5913
+  dj_ttp_mpc                  12.5362     0.1082     0.0667     0.0413    13.8210    20.7190     4.0925     4.2556     2.2380
+  a1_fugu_bc                   4.7123     0.1445     0.0820     0.0400    10.4618    20.2166     3.0007     3.3106     0.8453
+
+  set: A1 pool (registered status quo)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=1500 windows descriptive, not a registered look)
+    vs a1_fugu                lost 0 of 12: none
+    vs a1_bba                 lost 2 of 12: p1203_14 -0.076 p1.000, p1203_1080 -0.066 p1.000
+    vs a1_mpc                 lost 2 of 12: p1203_14 -0.007 p0.911, p1203_1080 -0.004 p0.783
+    vs a1_robustmpc           lost 0 of 12: none
+    vs a1_bola                lost 2 of 12: p1203_14 -0.021 p1.000, p1203_1080 -0.015 p1.000
+    vs a1_pensieve_puffer     lost 2 of 12: p1203_14 -0.023 p0.999, p1203_1080 -0.013 p0.965
+
+  set: dash.js rule  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=1500 windows descriptive, not a registered look)
+    vs dj_fugu                lost 0 of 12: none
+    vs dj_bba                 lost 2 of 12: p1203_14 -0.008 p0.798, p1203_1080 +0.006 p0.253
+    vs dj_mpc                 lost 0 of 12: none
+    vs dj_robustmpc           lost 5 of 12: rebuffer_s +0.005 p0.188, rebuffer_ratio +0.000 p0.190, stall_count +0.004 p0.100, longest_stall_s +0.004 p0.222, stalled +0.003 p0.153
+    vs dj_bola                lost 5 of 12: rebuffer_s +0.004 p0.251, rebuffer_ratio +0.000 p0.259, stall_count -0.000 p0.550, longest_stall_s +0.004 p0.256, stalled -0.001 p0.631
+    vs dj_pensieve_puffer     lost 0 of 12: none
+
+  set: stall-conservative (A1)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=1500 windows descriptive, not a registered look)
+    vs cons_robustmpc_h8      lost 7 of 12: rebuffer_s +0.011 p0.051, rebuffer_ratio +0.000 p0.052, stall_count +0.002 p0.260, longest_stall_s +0.012 p0.050, stalled +0.002 p0.243, p1203_14 -0.037 p1.000, p1203_1080 -0.027 p1.000
+    vs cons_mpc_h8            lost 2 of 12: p1203_14 -0.024 p1.000, p1203_1080 -0.019 p1.000
+    vs cons_bola_bt12         lost 1 of 12: stalled +0.003 p0.120
+
+  set: stall-conservative (dash.js)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=1500 windows descriptive, not a registered look)
+    vs dj_cons_robustmpc_h8   lost 5 of 12: rebuffer_s +0.002 p0.372, rebuffer_ratio +0.000 p0.378, stall_count -0.003 p0.884, longest_stall_s +0.002 p0.369, stalled -0.003 p0.876
+    vs dj_cons_mpc_h8         lost 0 of 12: none
+    vs dj_cons_bola_bt12      lost 5 of 12: rebuffer_s -0.005 p0.893, rebuffer_ratio -0.000 p0.893, stall_count -0.002 p0.816, longest_stall_s -0.005 p0.898, stalled -0.003 p0.872
+
+  set: send-time buffer BBA/BOLA  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=1500 windows descriptive, not a registered look)
+    vs sb_bba                 lost 2 of 12: p1203_14 -0.075 p1.000, p1203_1080 -0.069 p1.000
+    vs sb_bola                lost 2 of 12: p1203_14 -0.021 p1.000, p1203_1080 -0.015 p1.000
+
+  set: TTP-MPC (fairness-4)  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=1500 windows descriptive, not a registered look)
+    vs a1_ttp_mpc             lost 3 of 12: p1203 +0.006 p0.080, p1203_14 -0.020 p1.000, p1203_1080 -0.017 p1.000
+    vs dj_ttp_mpc             lost 0 of 12: none
+
+  set: bias-corrected Fugu  (tests are claim13's; 'lost' = a registered-type test the ML does not pass; at n=1500 windows descriptive, not a registered look)
+    vs a1_fugu_bc             lost 0 of 12: none
+[run] done in 2.97 h
