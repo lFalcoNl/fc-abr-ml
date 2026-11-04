@@ -12,6 +12,7 @@ export DEBIAN_FRONTEND=noninteractive
 LOCK=/tmp/rd14_setup.lock
 if [ -e "$LOCK" ] && kill -0 "$(cat "$LOCK" 2>/dev/null)" 2>/dev/null; then echo "another runner_setup.sh (pid $(cat $LOCK)) is running: wait for it"; exit 1; fi
 echo $$ > "$LOCK"
+rm -f "${RD14_STAMP:-/tmp/rd14_setup_ok}"     # a failed rerun must not leave an old selfcheck stamp behind
 # stale servers of an earlier attempt of THIS script: only PIDs from our own pidfile, only if the cmdline matches
 PIDF=/tmp/rd14_pids
 if [ -f "$PIDF" ]; then
@@ -69,5 +70,6 @@ if [ "$1" != "--no-selfcheck" ]; then
    RD14_MEDIA_SPEC=$OUT/media_spec.json python3 ../realdash14/replay_parity.py /tmp/rd14_selfcheck_log)    # must print DISAGREEMENTS 0
 fi
 ls third_party/puffer-models/puffer-ttp/bbr-20220115-1/cpp-0.pt > /dev/null     # Fugu TTP model (fetched + sha256-verified by vendor14)
+[ "$1" != "--no-selfcheck" ] && python3 pipeline/realdash14/launch/gate14.py stamp     # the launch gate refuses to play without this stamp (selfcheck + parity passed at this HEAD)
 rm -f "$LOCK"
 echo "RD14 runner setup OK"
