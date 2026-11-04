@@ -1,0 +1,35 @@
+{
+ "lists": {
+  "holdout14b": {
+   "slow": 750,
+   "normal": 750,
+   "total": 1500,
+   "target": 1500,
+   "recordings": 1078
+  },
+  "stageB14": {
+   "slow": 250,
+   "normal": 250,
+   "total": 500,
+   "target": 500,
+   "recordings": 431
+  },
+  "confirm14b": {
+   "slow": 311,
+   "normal": 750,
+   "total": 1061,
+   "target": 1500,
+   "recordings": 896
+  }
+ },
+ "slow_share_first40000": 0.073175,
+ "n_windows": 40000,
+ "rule": "min 8-s moving mean<1500 or median<6000 kb/s on first 100 s",
+ "sha256": {
+  "windows6_dev14x.npz": "f0257feab24f65aa3e340b2231d76a0245bff225e7878f9b7570d6a11e4d27a3",
+  "slowrule.py": "2796f5b0b65baeaa072ae0f59511dd97db2ee40132c4bf31385ca123ea2b365e",
+  "holdout14b.json": "4896d0dbae41ee2ea37a2371ac5f454ebcf9e9ae91de91b960f5073a32eae68a",
+  "stageB14.json": "c28192db8db896305e2940609cd77b7bb35177f71e4c94cf3070867ad0f6ca05",
+  "confirm14b.json": "855920e00411b3ed646fe94269f13b80f810f10f657408e5af03aefbd4e083a8"
+ }
+}
