@@ -1,0 +1,312 @@
+"""sim15 = sim14 + dash.js 4.7.4 fastSwitch REPLACEMENT (see SOURCE.md for the rule with file:line citations).  Development only.
+
+sim14 (and abr_v2/frozen sim14/*) are NOT edited: this module imports sim14 for the arms, the window loader, the ladder install and
+the pinned scoring, and owns its own session loop (simulator.simulate/player_step copied and extended).
+
+What is added (all of it switchable; ``Opts(replace=False, abandon_block=False)`` reproduces sim14 bit for bit, tested in test_sim15.py):
+  * one iteration of the loop = one media REQUEST (dash.js ScheduleController.schedule), not one new segment;
+  * a per-segment executed-rung list; on a quality increase q > last requested rung, with the executed request covering playback time
+    t + 1.5 x segment (= 3 s) of lower quality and buffer >= 3 s, the next requests are the buffered segments from that segment on, at
+    q (real transfers, buffer drains, no new media), then the new media continues; the replaced segment counts as played at q if its
+    download completes before playback reaches it;
+  * the in-flight request is aborted by the switch only if one exists; dash.js decides between requests, so none exists (0 of 7787
+    browser episodes), the abort is a no-op and nothing is wasted (SOURCE.md R5);
+  * ABR consultation: native dash.js arms (dashjs_*) are consulted before every request and ingest every download; the W1 'svc:' arms
+    (released_*, ml) are consulted once per NEW segment (arms.js getMaxIndex caches the answer until a new segment completed) and only
+    see new-segment downloads (arms.js: completed[] guard), so their cached rung runs through the replacement;
+  * AbandonRequestsRule state ABANDON_LOAD blocks quality increases for 10 s after an abandonment (AbrController checkPlaybackQuality);
+  * optional per-request overhead ``overhead_s`` (D1: ~10 ms), default 0.
+"""
+from __future__ import annotations
+
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+HERE = Path(__file__).resolve().parent
+W3 = HERE.parent
+sys.path.insert(0, str(W3 / "sim14"))
+import sim14  # noqa: E402
+
+K = sim14.K
+SAFE_FACTOR = 1.5            # StreamProcessor._prepareForFastQualitySwitch: safeBufferLevel = 1.5 x fragmentDuration
+ABANDON_LOAD_S = 10.0        # settings streaming.abandonLoadTimeout
+
+
+@dataclass(frozen=True)
+class Opts:
+    replace: bool = True           # fastSwitch replacement
+    abandon_block: bool = True     # ABANDON_LOAD blocks up-switches for 10 s (only meaningful with a fetch rule that abandons)
+    overhead_s: float = 0.0        # D1 optional per-request overhead (flag, default off)
+    qc_delay_s: float = 0.0        # dead time of a quality change (browser logs: median 0.36 s between the previous completion and the next request
+                                   # when the rung changes vs 5 ms otherwise; includes abandonment refetches); measured, not in dash.js source: flag, default off
+    port: str = "ladder14"         # native arms: "ladder14" (ladder14/dashjs.py, sim14 default) or "dashjs14" (sim14/dashjs14.py, 4.7.4 port;
+                                   # as round8/gate14 run it: BOLA pause + 500 ms polling hook, applied here per request)
+
+
+OFF = Opts(replace=False, abandon_block=False)
+ON = Opts()
+
+
+def is_native(arm: str) -> bool:
+    return arm.startswith("dashjs")
+
+
+def run_session15(pol: Any, rule: Any, w: Any, first_rung: int, native: bool, o: Opts = ON) -> Any:
+    from abr.config import Config
+    from abr.eval import abandon
+    from abr.eval.abandon9 import use
+    from abr.eval.physics5 import penalized
+    from p4 import sim_config
+    sim14.FIRST["rung"] = first_rung
+    with use(penalized(rule or abandon.fetch_a1, 0.5)):
+        return _simulate15(pol, w, Config().ladder, sim_config(True), first_rung, native, o)
+
+
+def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int, native: bool, o: Opts) -> Any:
+    import ladder14 as L
+    from abr.eval import abandon
+    from abr.eval.abandon import Fetch, _deliver
+    from abr.eval.metrics import Session
+    from abr.eval.simulator import (REAL_TIME_PLAYBACK, PlayerState, _download, _sample_at, build_state, next_segment_size)
+    from abr.features.pipeline import FeatureExtractor
+    from abr.features.schema import RawTick
+    from abr.policy.lcb import ConformalLCB
+
+    hook = None
+    if native and o.port == "dashjs14":
+        import dashjs14 as D
+        hook = D._HOOK
+        hook["extra"] = 0.0
+    extractor = FeatureExtractor(cfg.feature)
+    ps = PlayerState(lcb=ConformalLCB(cfg.policy.step_delta))
+    policy.reset()
+    extractor.reset()
+    seg_s = ladder.segment_duration_s
+    n_rungs = ladder.n_rungs
+    final: list[int | None] = [None] * K          # rung that is played
+    last_dl: list[int] = [-1] * K                 # rung of the latest executed request of the index
+    rebuf = [0.0] * K
+    buffers: list[float] = []
+    downloads: list[float] = []
+    decide_times: list[float] = []
+    startup_s = 0.0
+    nmax, ptr = -1, 0
+    cached = -1
+    consulted_n = -1
+    abandon_until = -1e18
+    pending_rebuf = 0.0
+    st = dict(requests=0, redo_requests=0, redo_kbit=0.0, total_kbit=0.0, episodes=0, applied=0, wasted_redo=0, blocked=0,
+              fast_switch_checks=0, redo_abandons=0)
+    t_last_new = 0.0
+    seq: list[tuple[int, int]] = []
+    guard = 0
+    while True:
+        guard += 1
+        if guard > 5000:
+            raise RuntimeError("sim15 loop guard")
+        first = nmax < 0
+        tail = nmax >= K - 1                       # every new segment requested: only a last ABR check remains
+        if tail and ptr >= K and (not o.replace or not native):
+            break                                  # svc arms: no decision past the last segment (arms.js k >= n_segments)
+        sample = _sample_at(trace, ps.t_s)
+        feats = extractor.window_tensor()
+        t0p = time.perf_counter()
+        if first:
+            rung = 0
+        elif native or consulted_n != nmax + 1:
+            if not native and nmax + 1 >= K:
+                rung = cached
+            else:
+                rung = policy.decide(build_state(ps, sample, cfg.feature.window, feats, cfg.physics, ladder))
+                if not native:
+                    cached, consulted_n = rung, nmax + 1
+        else:
+            rung = cached
+        decide_times.append(time.perf_counter() - t0p)
+        pre_buffer = ps.buffer_s
+        rung = max(0, min(n_rungs - 1, rung))
+        if first and first_rung:
+            rung = first_rung
+        if hook is not None and not first:             # dashjs14.install_sim player_step hook: 500 ms polling excess + BOLA pause
+            extra, hook["extra"] = hook["extra"], 0.0
+            if extra > 1e-9:
+                tgt = L.target_s(ps.last_rung, n_rungs)
+                waits = []
+                if ps.playing and ps.buffer_s > tgt + 1e-12:
+                    waits.append(ps.buffer_s - tgt)
+                waits.append(extra)
+                for d_ in waits:
+                    ps.t_s += d_
+                    if ps.playing:
+                        ps.buffer_s = max(0.0, ps.buffer_s - d_)
+                        ps.time_since_switch_s += d_
+                        ps.time_since_stall_s += d_
+        # ---- idle until the buffer is under its target (simulator.player_step, install_v14 wrapper: 12 s / 30 s at the top rung)
+        cap = L.target_s(ps.last_rung, n_rungs) + seg_s
+        if REAL_TIME_PLAYBACK and ps.playing and ps.buffer_s + seg_s > cap:
+            wait_s = ps.buffer_s + seg_s - cap
+            ps.t_s += wait_s
+            ps.buffer_s -= wait_s
+            ps.time_since_switch_s += wait_s
+            ps.time_since_stall_s += wait_s
+        # ---- AbrController.checkPlaybackQuality: an increase is refused while the abandonment state is ABANDON_LOAD
+        if o.abandon_block and not first and rung > ps.last_rung and ps.t_s < abandon_until:
+            rung = ps.last_rung
+            st["blocked"] += 1
+        # ---- StreamProcessor._prepareForFastQualitySwitch
+        idx = ptr
+        if o.replace and not first and rung > ps.last_rung and ps.playing:
+            st["fast_switch_checks"] += 1
+            pos = seg_s * (nmax + 1) - ps.buffer_s                      # playback position
+            safe = SAFE_FACTOR * seg_s
+            cov = int((pos + safe) // seg_s)
+            if 0 <= cov <= nmax and last_dl[cov] < rung and ps.buffer_s >= safe:
+                if not (idx <= nmax and idx > cov):                      # (ptr already inside the span: restart at cov anyway)
+                    pass
+                idx = cov
+                st["episodes"] += 1
+        if idx >= K:
+            break                                                        # tail check found no fast switch: done
+        is_new = idx == nmax + 1
+        assert idx <= nmax + 1, (idx, nmax)
+        if is_new:
+            buffers.append(pre_buffer)
+        # ---- dead time of a quality change (flag; browser logs: median 0.36 s between the previous completion and the next request)
+        qc_stall = 0.0
+        if o.qc_delay_s > 0 and not first and rung != ps.last_rung:
+            ps.t_s += o.qc_delay_s
+            ps.time_since_switch_s += o.qc_delay_s
+            ps.time_since_stall_s += o.qc_delay_s
+            if ps.playing:
+                qc_stall = max(0.0, o.qc_delay_s - ps.buffer_s)
+                ps.buffer_s = max(0.0, ps.buffer_s - o.qc_delay_s)
+        # ---- the request
+        sample = _sample_at(trace, ps.t_s)
+        row_sizes = [float(ladder.real_sizes[r][idx % len(ladder.real_sizes[r])]) for r in range(n_rungs)]
+        size_kbit = row_sizes[rung]
+        rtt_s = sample.rtt_ms / 1000.0 + o.overhead_s
+        abandoned = False
+        f_rung = rung
+        t_req = ps.t_s
+        if is_new or native:
+            f = abandon.fetch_a1(trace, ps.t_s, rung, row_sizes, rtt_s, seg_s, ps.buffer_s, ps.playing, REAL_TIME_PLAYBACK)
+            f_rung, abandoned, capped, dl_s = f.rung, f.abandoned, f.capped, f.time_s
+            size_kbit = row_sizes[f_rung]
+            measured_tp = size_kbit / f.final_dl_s if f.final_dl_s > 1e-9 else sample.bandwidth_kbps
+            if abandoned:
+                ps.abandons += 1
+                abandon_until = t_req + f.wasted_s + ABANDON_LOAD_S
+        else:                                                            # svc replacement: never abandoned (arms.js completed[] guard)
+            dl_s, capped = _download(trace, ps.t_s, size_kbit, rtt_s)
+            measured_tp = size_kbit / dl_s if dl_s > 1e-9 else sample.bandwidth_kbps
+        rung = f_rung
+        seq.append((idx, rung))
+        st["requests"] += 1
+        st["total_kbit"] += size_kbit
+        observe = is_new or native
+        if observe:
+            ps.capped_downloads += int(capped)
+            ps.last_rtt_ms = sample.rtt_ms
+            ps.size_history.append(size_kbit)
+            ps.dl_history.append(dl_s)
+        ps.t_s += dl_s
+        was_playing = ps.playing
+        if is_new:
+            if not ps.playing:
+                rebuffer = 0.0
+                ps.buffer_s = min(cap, ps.buffer_s + seg_s)
+                if ps.buffer_s >= ladder.startup_buffer_s:
+                    ps.playing = True
+            else:
+                rebuffer = max(0.0, dl_s - ps.buffer_s) + qc_stall
+                ps.buffer_s = min(cap, max(0.0, ps.buffer_s - dl_s) + seg_s)
+            final[idx] = rung
+            last_dl[idx] = rung
+            nmax = idx
+            t_last_new = ps.t_s
+            downloads.append(dl_s)
+        else:
+            st["redo_requests"] += 1
+            st["redo_kbit"] += size_kbit
+            if abandoned:
+                st["redo_abandons"] += 1
+            rebuffer = 0.0 if tail else max(0.0, dl_s - ps.buffer_s) + qc_stall
+            ps.buffer_s = max(0.0, ps.buffer_s - dl_s)
+            pos_end = seg_s * (nmax + 1) - ps.buffer_s
+            last_dl[idx] = rung
+            if pos_end <= seg_s * idx + 1e-9:                            # completed before playback reached the segment
+                final[idx] = rung
+                st["applied"] += 1
+            else:
+                st["wasted_redo"] += 1
+        switched = rung != ps.last_rung
+        ps.cum_switches += 1.0 if switched else 0.0
+        ps.cum_stall_events += 1.0 if rebuffer > 1e-6 else 0.0
+        ps.cum_stall_s += rebuffer
+        ps.time_since_switch_s = 0.0 if switched else ps.time_since_switch_s + dl_s
+        ps.time_since_stall_s = 0.0 if rebuffer > 1e-6 else ps.time_since_stall_s + dl_s
+        if observe:
+            ps.lcb.update(measured_tp)
+            ps.tp_history.append(measured_tp)
+        ps.last_rung = rung
+        ptr = idx + 1
+        ps.segment_index = ptr
+        if is_new:
+            if not was_playing:
+                startup_s += dl_s
+            rebuf[idx] = rebuffer + pending_rebuf
+            pending_rebuf = 0.0
+            nsize, nratio = next_segment_size(ps, ladder, rung)
+            extractor.update(RawTick(
+                next_size_kbit=nsize, next_size_ratio=nratio, throughput_kbps=measured_tp, buffer_s=ps.buffer_s,
+                rtt_ms=sample.rtt_ms, queue_delay_ms=sample.queue_delay_ms, jitter_ms=sample.jitter_ms,
+                packet_loss=sample.packet_loss, cross_traffic=sample.cross_traffic, bitrate_kbps=float(ladder.bitrates_kbps[rung]),
+                download_time_s=dl_s, stall_events=ps.cum_stall_events, stall_duration_s=ps.cum_stall_s,
+                switch_count=ps.cum_switches, time_since_switch_s=ps.time_since_switch_s, time_since_stall_s=ps.time_since_stall_s))
+        else:
+            pending_rebuf += rebuffer          # a stall while replacing ends with the next NEW segment: it is charged to it
+    assert all(x is not None for x in final), final
+    s = Session(rungs=tuple(int(x) for x in final), rebuffer_s=tuple(rebuf), ladder=ladder, scenario=trace.name, seed=trace.seed,
+                startup_s=startup_s, buffer_before_s=tuple(buffers), download_s=tuple(downloads), decide_s=tuple(decide_times),
+                wrapped_s=max(0.0, t_last_new - trace.duration_s) if REAL_TIME_PLAYBACK else 0.0,
+                capped_downloads=ps.capped_downloads, abandons=ps.abandons)
+    st["seq"] = seq
+    st["redo_bytes"] = st["redo_kbit"] * 1000 / 8
+    st["total_bytes"] = st["total_kbit"] * 1000 / 8
+    object.__setattr__(s, "sim15", st)
+    return s
+
+
+def policy_for15(arm: str, seed: int, port: str) -> tuple[Any, Any, int]:
+    if port == "dashjs14" and arm in ("dashjs_throughput", "dashjs_bola"):      # as round8/run8.py install_ml()
+        import dashjs14 as D
+        key = f"dj14_{arm}"
+        if key not in sim14._D["pols"]:
+            sim14._D["pols"][key] = D.build(arm)
+        pol = sim14._D["pols"][key]
+        return sim14._watch(pol), pol.fetch_rule, sim14.DASH_FIRST_RUNG
+    return sim14.policy_for(arm, seed)
+
+
+def session(arm: str, w: Any, seed: int = 0, o: Opts = ON) -> Any:
+    pol, rule, first = policy_for15(arm, seed, o.port)
+    if arm.startswith("released"):
+        import released14 as rel
+        rel.bind_sim(pol, w, sim14._D["C"]._W["tcp"])
+    return run_session15(pol, rule, w, first, is_native(arm), o)
+
+
+def play(arm: str, i: int, w: Any, o: Opts = ON, all_seeds: bool = False) -> dict[str, Any]:
+    sc = sim14.score14
+    def one(sd: int) -> dict[str, Any]:
+        s = session(arm, w, sd, o)
+        return {**sc.score14(s, K), "sim15": dict(s.sim15)}
+    if arm == "ml":
+        seeds = range(5) if all_seeds else [i % 5]
+        per = {str(sd): one(sd) for sd in seeds}
+        unit = per[str(i % 5)]
+        return {"arm": "ml", "i": i, "name": w.name, "seed": i % 5, "ml": unit, "m": unit, "per_seed": per}
+    return {"arm": arm, "i": i, "name": w.name, "m": one(0)}
