@@ -137,7 +137,7 @@ def z_stats(prim):
     z = {}
     for t in prim:
         se = (t["ci95"][1] - t["ci95"][0]) / (2 * 1.959964)
-        mg = 0.001 if t["type"] == "ni" else 0.0
+        mg = float(t.get("margin", 0.001 if t["type"] == "ni" else 0.0))   # the family's own NI margin (VMAF vs fugu: 1.0)
         z[f"{t['comparator']}:{t['metric']}"] = (t["advantage"] + mg) / se if se > 0 else float("inf")
     return z, min(z.values())
 
@@ -227,7 +227,7 @@ def main():
             res = A.analyse(ml_rows + comp_rows, seed=a.seed, b=a.b, tests=A.default_tests())
             pooled, regime, tail = losses_of(A, res)
             prim = [{"comparator": t["comparator"], "metric": t["metric"], "type": t["type"], "reject": bool(t["reject"]),
-                     **{k: t[k] for k in ("p_holm", "estimate", "ci95", "mean", "advantage") if k in t}} for t in res["primary"]]
+                     **{k: t[k] for k in ("p_holm", "estimate", "ci95", "mean", "advantage", "margin") if k in t}} for t in res["primary"]]
             zs, min_z = z_stats(prim)
             gt = gates_of(key, summ, "c0_gnone_q0") if "c0_gnone_q0" in summ else None
             res_all[key] = {"levers": S.VARIANTS[key], "primary_passed": res["passed"], "primary_of": res["of"], "primary": prim,
