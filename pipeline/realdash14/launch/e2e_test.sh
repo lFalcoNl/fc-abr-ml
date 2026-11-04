@@ -7,6 +7,7 @@
 # idempotent rerun after wiping the local rows (restore from the branch), merge_score, analysis14 --selftest and on the scratch rows.
 # Needs: mahimahi, Chrome for Testing, RD14_MEDIA (default /home/user/r14official), the built Puffer shim in $SHIM_FROM.
 set -u
+export PYTHONDONTWRITEBYTECODE=1
 SRC=$(cd "$(dirname "$0")/../../.." && pwd)
 T=${1:-/tmp/rd14_e2e}
 SHIM_FROM=${SHIM_FROM:-/home/user/fc-abr-ml}
