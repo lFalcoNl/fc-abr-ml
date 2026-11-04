@@ -113,8 +113,9 @@ def run(shard, n):
             w = w or sim14._D["C"].window(split, i)
             _cur[0] = a[3:]
             t0 = time.perf_counter(); n0 = sim14.STATS["not_playing"]
-            m = sim14.score14.score14(sim14.session("ml", w, i % 5), sim14.K)
-            r = {"arm": a, "split": split, "i": i, "name": w.name, "seed": i % 5, "m": m, "ml": m,
+            ss = sim14.session("ml", w, i % 5)
+            m = sim14.score14.score14(ss, sim14.K)
+            r = {"arm": a, "split": split, "i": i, "name": w.name, "seed": i % 5, "chunk0_rung": int(ss.rungs[0]), "m": m, "ml": m,
                  "not_playing_decisions": sim14.STATS["not_playing"] - n0, "secs": round(time.perf_counter() - t0, 2)}
             with files[a].open("a") as f:
                 f.write(json.dumps(r) + "\n")
