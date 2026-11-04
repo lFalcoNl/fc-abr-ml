@@ -135,7 +135,8 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
 
 
 def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14,
-         n_segments: int | None = None, slice_: tuple[int, int] | None = None, push_branch: str = "", play_s: float = 0.0) -> None:
+         n_segments: int | None = None, slice_: tuple[int, int] | None = None, push_branch: str = "", play_s: float = 0.0,
+         arm_orders: dict[int, list[str]] | None = None) -> None:
     import harness14 as h
     prepare_host()
     sync = RowSync(push_branch, out) if push_branch else None
@@ -153,6 +154,10 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
         w = wins[j]
         order = list(arms)
         random.Random(order_seed * 1_000_003 + idx[j]).shuffle(order)
+        if arm_orders and idx[j] in arm_orders:                  # per-machine arm_order from the freeze (mKK.json) wins over the seeded shuffle
+            order = list(arm_orders[idx[j]])
+            if sorted(order) != sorted(arms):
+                raise SystemExit(f"arm order of window {idx[j]} is not a permutation of the arms: {order}")
         jobs.put({"i": idx[j], "name": w.name, "order": order, "n_segments": n_segments, "play_s": play_s,
                   "bw": [x.bandwidth_kbps for x in w.samples], "rtt": [x.rtt_ms for x in w.samples]})
     lanes = [ctx.Process(target=_lane, args=(n, jobs, results)) for n in range(n_lanes)]
@@ -216,6 +221,7 @@ def main() -> None:
     ap.add_argument("--slice", default="")
     ap.add_argument("--play-s", type=float, default=0.0, help="end every session when the media time reaches this many seconds (K=50: 100)")
     ap.add_argument("--push-branch", default="", help="restore rows from / push rows to this branch every 4 windows (durable across container restarts)")
+    ap.add_argument("--arm-order-file", default="", help='JSON {"<window index>": [arm slots in play order]}; windows not listed use the seeded shuffle')
     ap.add_argument("--outdir", default=str(HERE / "runs"))
     a = ap.parse_args()
     idx = indices(a.windows, 3000 if a.week == "rp9" else 6000)
@@ -223,7 +229,8 @@ def main() -> None:
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None
     t0 = time.time()
     try:
-        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s)  # type: ignore[arg-type]
+        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s,
+             arm_orders={int(k): v for k, v in json.loads(Path(a.arm_order_file).read_text()).items()} if a.arm_order_file else None)  # type: ignore[arg-type]
     except RuntimeError as e:
         print(f"lane failure: {e}", flush=True)
         os._exit(3)
