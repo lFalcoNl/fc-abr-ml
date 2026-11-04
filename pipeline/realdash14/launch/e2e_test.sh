@@ -27,7 +27,7 @@ FROZEN=$(git rev-parse HEAD)
 python3 - "$T" "$FROZEN" <<'EOF' || fail "scratch files"
 import json, sys
 T, fz = sys.argv[1:]
-json.dump({"week": "rp13", "windows": [7 + 23 * p for p in range(255)]}, open(f"{T}/list.json", "w"))
+json.dump({"week": "rp13", "windows": [7 + 23 * p for p in range(255)], "replicate": {"windows": [11 + 17 * p for p in range(255)]}}, open(f"{T}/list.json", "w"))   # machine 0 owns 10 of the 255 replicate windows
 json.dump({"commit": fz, "note": "scratch freeze for the e2e test"}, open(f"{T}/freeze.json", "w"))
 EOF
 export RD14_BLIND=1      # final-run mode: workers push rows + hashed logs only, merge_score scores centrally
@@ -70,6 +70,20 @@ for s in 0 1; do git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.status.json | p
 ok "both segments pushed, 3/3 windows played each (blind)"
 for s in 0 1; do git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.scored.jsonl > /dev/null 2>&1 && fail "blind run pushed a scored file (segment $s)"; git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.jsonl | grep -q '"summary"' && fail "blind rows carry a summary (segment $s)"; git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.jsonl | grep -q row_sha256 || fail "rows lack row_sha256"; done
 ok "blind push is metric-free: no scored file, no summary, row_sha256 present"
+git show FETCH_HEAD:realdash14/runs/r14/m00_sr.status.json | python3 -c "import json,sys; d=json.load(sys.stdin); print({k:d[k] for k in ('segment','windows_expected','windows_played','failed_arms')}); assert d['windows_played']==d['windows_expected']==10" || fail "replicate segment status"
+git show FETCH_HEAD:realdash14/runs/r14/m00_sr.jsonl | python3 -c "
+import json,sys
+rows=[json.loads(l) for l in sys.stdin if l.strip()]
+assert len(rows)==10 and all(set(r['arms'])=={'dashjs_throughput','dashjs_bola','robustmpc','fugu','ml','dashjs_dynamic'} for r in rows), [sorted(r['arms']) for r in rows][:2]" || fail "replicate rows: 10 windows x 6 arms"
+git show FETCH_HEAD:realdash14/runs/r14/m00_s0.jsonl | python3 -c "
+import json,sys
+rows=[json.loads(l) for l in sys.stdin if l.strip()]
+assert rows and all('dashjs_dynamic' in r['arms'] for r in rows)" || fail "dashjs_dynamic missing on main windows"
+git show FETCH_HEAD:realdash14/runs/r14/m00_sr.jsonl.logs.jsonl.gz | python3 -c "
+import gzip,json,sys
+w=json.loads(gzip.decompress(sys.stdin.buffer.read()).splitlines()[0]); m=json.loads(w['logs']['ml']['extra']['meta']['settings'])
+assert m['buffer']['fastSwitchEnabled'] is False, m['buffer']" || fail "replicate ran with fastSwitch on"
+ok "replicate segment: 10 windows x 6 arms, fastSwitchEnabled=false; dashjs_dynamic also on the main windows"
 
 echo "== 4. idempotence: wipe local rows, rerun the gate (restore from branch, nothing replayed)"
 rm -rf realdash14/runs/r14
@@ -78,7 +92,8 @@ ok "restore + no replay"
 
 echo "== 5. merge_score (blind: central scoring from hashed logs; N check) + analysis14"
 python3 pipeline/realdash14/launch/merge_score.py --from-logs --list "$T/list.json" --machines 0-0 --out "$T/rows_n.jsonl" > /dev/null 2>&1 && fail "merge_score accepted 6 windows against a frozen N of 255" || ok "merge_score refuses N != frozen N"
-python3 pipeline/realdash14/launch/merge_score.py --from-logs --allow-incomplete --list "$T/list.json" --machines 0-0 --out "$T/rows.jsonl" --report "$T/report.json" || fail merge_score
+python3 pipeline/realdash14/launch/merge_score.py --from-logs --allow-incomplete --list "$T/list.json" --machines 0-0 --out "$T/rows.jsonl" --replicate-out "$T/rep_rows.jsonl" --report "$T/report.json" || fail merge_score
+[ "$(wc -l < "$T/rep_rows.jsonl")" -eq 10 ] && ok "merge_score keeps the replicate apart (10 rows, not in the primary rows)" || fail "replicate rows"
 git -C "$SRC" show origin/claude/r14-w4:pipeline/r14/w4/analysis14.py > "$T/analysis14.py" || fail "analysis14 not found"
 python3 "$T/analysis14.py" --selftest > "$T/selftest.json" 2>&1 && ok "analysis14 --selftest" || { tail -n 5 "$T/selftest.json"; fail "analysis14 selftest"; }
 python3 "$T/analysis14.py" "$T/rows.jsonl" --allow-incomplete --B 1000 --out "$T/result.json" --md "$T/result.md" > "$T/analysis.log" 2>&1 && ok "analysis14 on the scratch rows (6 windows, allow_incomplete)" || { tail -n 8 "$T/analysis.log"; fail "analysis14 run"; }
