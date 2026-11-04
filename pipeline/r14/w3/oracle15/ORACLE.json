@@ -216,34 +216,514 @@
   },
   "cells": {
    "oA_sw24_vu0": {
-    "incomplete": 132
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.7212888,
+     "rebuffer_ratio": 0.0053853660835619585,
+     "yin_qoe_bitrate": 2029.894371108707,
+     "yin_qoe_vmaf": 79.64199492140135,
+     "stall_count": 0.4666666666666667,
+     "delivered_bitrate_kbps": 2682.667888533333,
+     "switch_count": 5.13
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 96.97797976666666,
+     "rebuffer_ratio": 1.3097026705651115e-05,
+     "yin_qoe_bitrate": 4921.181926079122,
+     "yin_qoe_vmaf": 94.95225960708186,
+     "stall_count": 0.013333333333333334,
+     "delivered_bitrate_kbps": 5797.002883866666,
+     "switch_count": 1.3566666666666667
+    },
+    "pooled_yin_bitrate": 3475.5381485939142,
+    "pooled_yin_vmaf": 87.2971272642416,
+    "pooled_vmaf": 91.84963428333333,
+    "pooled_rebuffer": 0.0026992315551338047,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.5671012333333465,
+      "rebuf_slow": 0.003929641235925962,
+      "vmaf_normal": 0.2380962333333514,
+      "yin": 298.8660716538102
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.134202466666693,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw48_vu0": {
-    "incomplete": 132
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.75976856666666,
+     "rebuffer_ratio": 0.005371966227336791,
+     "yin_qoe_bitrate": 2034.9540421394136,
+     "yin_qoe_vmaf": 79.7113684446471,
+     "stall_count": 0.46166666666666667,
+     "delivered_bitrate_kbps": 2686.3587090666665,
+     "switch_count": 5.066666666666666
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 96.97472993333332,
+     "rebuffer_ratio": 1.3097026705651115e-05,
+     "yin_qoe_bitrate": 4920.695427279122,
+     "yin_qoe_vmaf": 94.94827150708186,
+     "stall_count": 0.013333333333333334,
+     "delivered_bitrate_kbps": 5796.169491466667,
+     "switch_count": 1.3583333333333334
+    },
+    "pooled_yin_bitrate": 3477.8247347092674,
+    "pooled_yin_vmaf": 87.32981997586448,
+    "pooled_vmaf": 91.86724924999999,
+    "pooled_rebuffer": 0.0026925316270212207,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.528621466666678,
+      "rebuf_slow": 0.00394304109215113,
+      "vmaf_normal": 0.23484640000000923,
+      "yin": 301.1526577691634
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.057242933333356,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw96_vu0": {
-    "incomplete": 131
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.73851086666667,
+     "rebuffer_ratio": 0.005488674167168324,
+     "yin_qoe_bitrate": 2032.8041281169988,
+     "yin_qoe_vmaf": 79.66352267278884,
+     "stall_count": 0.45,
+     "delivered_bitrate_kbps": 2684.700814266667,
+     "switch_count": 5.026666666666666
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 96.97536406666666,
+     "rebuffer_ratio": 1.277343155506634e-05,
+     "yin_qoe_bitrate": 4921.171549893736,
+     "yin_qoe_vmaf": 94.9492723720134,
+     "stall_count": 0.011666666666666667,
+     "delivered_bitrate_kbps": 5796.5950299999995,
+     "switch_count": 1.3566666666666667
+    },
+    "pooled_yin_bitrate": 3476.9878390053673,
+    "pooled_yin_vmaf": 87.30639752240111,
+    "pooled_vmaf": 91.85693746666666,
+    "pooled_rebuffer": 0.0027507237993616954,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.5498791666666705,
+      "rebuf_slow": 0.0038263331523195965,
+      "vmaf_normal": 0.2354805333333445,
+      "yin": 300.31576206526324
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.099758333333341,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw192_vu0": {
-    "incomplete": 130
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.74338180000001,
+     "rebuffer_ratio": 0.0054400046669555715,
+     "yin_qoe_bitrate": 2033.0464674674643,
+     "yin_qoe_vmaf": 79.67249768002657,
+     "stall_count": 0.45,
+     "delivered_bitrate_kbps": 2685.5749281333333,
+     "switch_count": 5.038333333333333
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 96.95295473333333,
+     "rebuffer_ratio": 1.973210228627103e-05,
+     "yin_qoe_bitrate": 4918.450989679986,
+     "yin_qoe_vmaf": 94.91757185377733,
+     "stall_count": 0.01,
+     "delivered_bitrate_kbps": 5794.202835466666,
+     "switch_count": 1.365
+    },
+    "pooled_yin_bitrate": 3475.748728573725,
+    "pooled_yin_vmaf": 87.29503476690195,
+    "pooled_vmaf": 91.84816826666668,
+    "pooled_rebuffer": 0.0027298683846209214,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.545008233333334,
+      "rebuf_slow": 0.003875002652532349,
+      "vmaf_normal": 0.2130712000000159,
+      "yin": 299.07665163362117
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.090016466666668,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw384_vu0": {
-    "incomplete": 130
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.6975484,
+     "rebuffer_ratio": 0.005490410874018239,
+     "yin_qoe_bitrate": 2030.814229616634,
+     "yin_qoe_vmaf": 79.61830682499892,
+     "stall_count": 0.4483333333333333,
+     "delivered_bitrate_kbps": 2682.2810776000006,
+     "switch_count": 5.006666666666667
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 96.9427439,
+     "rebuffer_ratio": 1.6015014853501687e-05,
+     "yin_qoe_bitrate": 4917.422619628436,
+     "yin_qoe_vmaf": 94.90423902761454,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5793.147202533333,
+     "switch_count": 1.365
+    },
+    "pooled_yin_bitrate": 3474.1184246225353,
+    "pooled_yin_vmaf": 87.26127292630673,
+    "pooled_vmaf": 91.82014615,
+    "pooled_rebuffer": 0.0027532129444358703,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.5908416333333406,
+      "rebuf_slow": 0.0038245964454696815,
+      "vmaf_normal": 0.20286036666668394,
+      "yin": 297.4463476824312
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.181683266666681,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw24_vu1": {
-    "incomplete": 130
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.5036698,
+     "rebuffer_ratio": 0.0054745025209661765,
+     "yin_qoe_bitrate": 2018.897550602672,
+     "yin_qoe_vmaf": 79.2484664423113,
+     "stall_count": 0.515,
+     "delivered_bitrate_kbps": 2691.20812,
+     "switch_count": 6.615
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 97.0231308,
+     "rebuffer_ratio": 1.6015014853501687e-05,
+     "yin_qoe_bitrate": 4922.039780028436,
+     "yin_qoe_vmaf": 95.01801336094788,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5798.825559199999,
+     "switch_count": 1.4383333333333332
+    },
+    "pooled_yin_bitrate": 3470.468665315554,
+    "pooled_yin_vmaf": 87.1332399016296,
+    "pooled_vmaf": 91.7634003,
+    "pooled_rebuffer": 0.002745258767909839,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.7847202333333456,
+      "rebuf_slow": 0.003840504798521744,
+      "vmaf_normal": 0.28324726666669164,
+      "yin": 293.79658837545
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.569440466666691,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw48_vu1": {
-    "incomplete": 130
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.50867503333333,
+     "rebuffer_ratio": 0.005395489971406316,
+     "yin_qoe_bitrate": 2018.0627806743425,
+     "yin_qoe_vmaf": 79.26218033136698,
+     "stall_count": 0.51,
+     "delivered_bitrate_kbps": 2689.530121866667,
+     "switch_count": 6.605
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 97.0231308,
+     "rebuffer_ratio": 1.6015014853501687e-05,
+     "yin_qoe_bitrate": 4922.039780028436,
+     "yin_qoe_vmaf": 95.01801336094788,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5798.825559199999,
+     "switch_count": 1.4383333333333332
+    },
+    "pooled_yin_bitrate": 3470.0512803513893,
+    "pooled_yin_vmaf": 87.14009684615743,
+    "pooled_vmaf": 91.76590291666668,
+    "pooled_rebuffer": 0.002705752493129909,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.77971500000001,
+      "rebuf_slow": 0.003919517348081604,
+      "vmaf_normal": 0.28324726666669164,
+      "yin": 293.3792034112853
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.55943000000002,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw96_vu1": {
-    "incomplete": 129
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.5139986,
+     "rebuffer_ratio": 0.005347713161802628,
+     "yin_qoe_bitrate": 2018.157717332201,
+     "yin_qoe_vmaf": 79.27843811996226,
+     "stall_count": 0.5083333333333333,
+     "delivered_bitrate_kbps": 2689.2270273333334,
+     "switch_count": 6.601666666666667
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 97.0231308,
+     "rebuffer_ratio": 1.6015014853501687e-05,
+     "yin_qoe_bitrate": 4922.039780028436,
+     "yin_qoe_vmaf": 95.01801336094788,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5798.825559199999,
+     "switch_count": 1.4383333333333332
+    },
+    "pooled_yin_bitrate": 3470.0987486803187,
+    "pooled_yin_vmaf": 87.14822574045508,
+    "pooled_vmaf": 91.7685647,
+    "pooled_rebuffer": 0.002681864088328065,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.7743914333333493,
+      "rebuf_slow": 0.0039672941576852925,
+      "vmaf_normal": 0.28324726666669164,
+      "yin": 293.4266717402147
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.5487828666666985,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw192_vu1": {
-    "incomplete": 129
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.49112613333334,
+     "rebuffer_ratio": 0.005369068653906923,
+     "yin_qoe_bitrate": 2015.7459728111419,
+     "yin_qoe_vmaf": 79.23682989370474,
+     "stall_count": 0.5066666666666667,
+     "delivered_bitrate_kbps": 2686.7964398666663,
+     "switch_count": 6.605
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 97.0231308,
+     "rebuffer_ratio": 1.6015014853501687e-05,
+     "yin_qoe_bitrate": 4922.039780028436,
+     "yin_qoe_vmaf": 95.01801336094788,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5798.825559199999,
+     "switch_count": 1.4383333333333332
+    },
+    "pooled_yin_bitrate": 3468.892876419789,
+    "pooled_yin_vmaf": 87.1274216273263,
+    "pooled_vmaf": 91.75712846666667,
+    "pooled_rebuffer": 0.002692541834380212,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.7972639000000044,
+      "rebuf_slow": 0.003945938665580998,
+      "vmaf_normal": 0.28324726666669164,
+      "yin": 292.22079947968496
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.594527800000009,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw384_vu1": {
-    "incomplete": 129
+    "slow": {
+     "n": 600,
+     "vmaf_mean": 86.52068086666667,
+     "rebuffer_ratio": 0.005367515656926477,
+     "yin_qoe_bitrate": 2016.59198057088,
+     "yin_qoe_vmaf": 79.27230671458489,
+     "stall_count": 0.505,
+     "delivered_bitrate_kbps": 2687.354875066667,
+     "switch_count": 6.6033333333333335
+    },
+    "normal": {
+     "n": 600,
+     "vmaf_mean": 97.0231308,
+     "rebuffer_ratio": 1.6015014853501687e-05,
+     "yin_qoe_bitrate": 4922.039780028436,
+     "yin_qoe_vmaf": 95.01801336094788,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5798.825559199999,
+     "switch_count": 1.4383333333333332
+    },
+    "pooled_yin_bitrate": 3469.315880299658,
+    "pooled_yin_vmaf": 87.14516003776637,
+    "pooled_vmaf": 91.77190583333334,
+    "pooled_rebuffer": 0.0026917653358899895,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.767709166666677,
+      "rebuf_slow": 0.003947491662561443,
+      "vmaf_normal": 0.28324726666669164,
+      "yin": 292.6438033595541
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.535418333333354,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 89.28839003333334,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.00931500731948792,
+      "best_comparator_normal_vmaf": 96.73988353333331,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3176.672076940104,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    }
   },
   "refs": {
@@ -452,7 +932,8 @@
     }
    }
   },
-  "any_feasible": false
+  "any_feasible": false,
+  "closest": "oA_sw48_vu0"
  },
  "gate_rule": "LEDGER 0ae41b14",
  "subB": "numpy.random.default_rng(15100); choice(sorted SEL slow window ids,150,replace=False) then choice(sorted SEL normal ids,150,replace=False); lists/sel.json window field i",
@@ -673,22 +1154,310 @@
   },
   "cells": {
    "oB_H6b1_lam5": {
-    "incomplete": 73
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 91.18118213333332,
+     "rebuffer_ratio": 0.06500209304458328,
+     "yin_qoe_bitrate": 2073.917848523513,
+     "yin_qoe_vmaf": 68.90519866633932,
+     "stall_count": 13.54,
+     "delivered_bitrate_kbps": 3317.7806122666666,
+     "switch_count": 13.433333333333334
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.98670866666667,
+     "rebuffer_ratio": 0.0008547571118935026,
+     "yin_qoe_bitrate": 5149.81375481843,
+     "yin_qoe_vmaf": 95.87323412950323,
+     "stall_count": 0.3,
+     "delivered_bitrate_kbps": 5954.529083733333,
+     "switch_count": 0.24
+    },
+    "pooled_yin_bitrate": 3611.8658016709715,
+    "pooled_yin_vmaf": 82.38921639792127,
+    "pooled_vmaf": 94.5839454,
+    "pooled_rebuffer": 0.03292842507823839,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 3.06883573333333,
+      "rebuf_slow": -0.05409796811725176,
+      "vmaf_normal": 1.1924345333333406,
+      "yin": 482.0014662603953
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 27.04898405862588,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oB_H6b1_lam10": {
-    "incomplete": 73
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 90.58837186666666,
+     "rebuffer_ratio": 0.029933433033798036,
+     "yin_qoe_bitrate": 2186.01675530697,
+     "yin_qoe_vmaf": 77.36323634134345,
+     "stall_count": 7.64,
+     "delivered_bitrate_kbps": 3140.717666666667,
+     "switch_count": 13.666666666666666
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.96986133333334,
+     "rebuffer_ratio": 0.00013244870948483461,
+     "yin_qoe_bitrate": 5139.379379847281,
+     "yin_qoe_vmaf": 96.04413748824268,
+     "stall_count": 0.12,
+     "delivered_bitrate_kbps": 5943.908593066667,
+     "switch_count": 0.44666666666666666
+    },
+    "pooled_yin_bitrate": 3662.6980675771256,
+    "pooled_yin_vmaf": 86.70368691479307,
+    "pooled_vmaf": 94.27911660000001,
+    "pooled_rebuffer": 0.015032940871641436,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 2.4760254666666697,
+      "rebuf_slow": -0.019029308106466518,
+      "vmaf_normal": 1.1755872000000096,
+      "yin": 532.8337321665495
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 9.514654053233258,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oB_H6b1_lam20": {
-    "incomplete": 73
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 89.97899306666666,
+     "rebuffer_ratio": 0.014873000358761606,
+     "yin_qoe_bitrate": 2183.7711549428204,
+     "yin_qoe_vmaf": 80.62948565364958,
+     "stall_count": 4.16,
+     "delivered_bitrate_kbps": 3008.6824736,
+     "switch_count": 14.18
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.9503648,
+     "rebuffer_ratio": 3.057321912657742e-05,
+     "yin_qoe_bitrate": 5129.079479629943,
+     "yin_qoe_vmaf": 96.14229877877585,
+     "stall_count": 0.04666666666666667,
+     "delivered_bitrate_kbps": 5932.789454399999,
+     "switch_count": 0.6
+    },
+    "pooled_yin_bitrate": 3656.425317286382,
+    "pooled_yin_vmaf": 88.38589221621271,
+    "pooled_vmaf": 93.96467893333333,
+    "pooled_rebuffer": 0.007451786788944092,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.866646666666668,
+      "rebuf_slow": -0.00396887543143009,
+      "vmaf_normal": 1.156090666666671,
+      "yin": 526.5609818758057
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 1.9844377157150448,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oB_H6b1_lam40": {
-    "incomplete": 73
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 89.38373773333333,
+     "rebuffer_ratio": 0.007686344683956584,
+     "yin_qoe_bitrate": 2206.56987011175,
+     "yin_qoe_vmaf": 82.28712631928056,
+     "stall_count": 2.526666666666667,
+     "delivered_bitrate_kbps": 2949.372842133333,
+     "switch_count": 13.98
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.90746253333333,
+     "rebuffer_ratio": 2.8100892445513034e-05,
+     "yin_qoe_bitrate": 5106.584176264981,
+     "yin_qoe_vmaf": 96.235903662166,
+     "stall_count": 0.03333333333333333,
+     "delivered_bitrate_kbps": 5918.216096533334,
+     "switch_count": 0.7533333333333333
+    },
+    "pooled_yin_bitrate": 3656.5770231883653,
+    "pooled_yin_vmaf": 89.26151499072327,
+    "pooled_vmaf": 93.64560013333333,
+    "pooled_rebuffer": 0.0038572227882010487,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.2713913333333409,
+      "rebuf_slow": 0.003217780243374932,
+      "vmaf_normal": 1.1131883999999985,
+      "yin": 526.7126877777891
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oB_H6b1_lam80": {
-    "incomplete": 72
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 88.78193906666667,
+     "rebuffer_ratio": 0.005475091026353264,
+     "yin_qoe_bitrate": 2202.1211955025074,
+     "yin_qoe_vmaf": 82.3567430323058,
+     "stall_count": 1.4066666666666667,
+     "delivered_bitrate_kbps": 2917.239085333333,
+     "switch_count": 14.16
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.83948066666666,
+     "rebuffer_ratio": 0.0,
+     "yin_qoe_bitrate": 5068.2630965343005,
+     "yin_qoe_vmaf": 96.24296182225447,
+     "stall_count": 0.0,
+     "delivered_bitrate_kbps": 5896.754312533333,
+     "switch_count": 1.0666666666666667
+    },
+    "pooled_yin_bitrate": 3635.192146018404,
+    "pooled_yin_vmaf": 89.29985242728014,
+    "pooled_vmaf": 93.31070986666666,
+    "pooled_rebuffer": 0.002737545513176632,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 0.6695926666666736,
+      "rebuf_slow": 0.005429033900978253,
+      "vmaf_normal": 1.045206533333328,
+      "yin": 505.3278106078278
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oB_H6b1_lam160": {
-    "incomplete": 72
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 88.55427546666668,
+     "rebuffer_ratio": 0.004884225941778291,
+     "yin_qoe_bitrate": 2214.575286554896,
+     "yin_qoe_vmaf": 82.41025589849654,
+     "stall_count": 1.0933333333333333,
+     "delivered_bitrate_kbps": 2916.9639813333333,
+     "switch_count": 13.82
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.73062306666667,
+     "rebuffer_ratio": 4.179972752272898e-07,
+     "yin_qoe_bitrate": 5033.913657240945,
+     "yin_qoe_vmaf": 96.15247030803148,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5878.307181866666,
+     "switch_count": 1.34
+    },
+    "pooled_yin_bitrate": 3624.2444718979204,
+    "pooled_yin_vmaf": 89.28136310326401,
+    "pooled_vmaf": 93.14244926666667,
+    "pooled_rebuffer": 0.002442321969526759,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 0.4419290666666882,
+      "rebuf_slow": 0.006019898985553226,
+      "vmaf_normal": 0.9363489333333348,
+      "yin": 494.3801364873443
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    }
   },
   "refs": {
@@ -897,7 +1666,1472 @@
     }
    }
   },
-  "any_feasible": false
+  "any_feasible": true,
+  "closest": "oB_H6b1_lam40"
+ },
+ "B_H6b4_subset300": {
+  "name": "Oracle B (H6b4), subset 150 slow + 150 normal (seed 15100)",
+  "n_windows": 300,
+  "comparators_raw": {
+   "dashjs_throughput": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.38828946666666,
+     "rebuffer_ratio": 0.013539130340028228,
+     "yin_qoe_bitrate": 1464.4523637923971,
+     "yin_qoe_vmaf": 73.57007381530212,
+     "stall_count": 1.7933333333333332,
+     "delivered_bitrate_kbps": 2161.763010666667,
+     "switch_count": 10.5
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.79427413333333,
+     "rebuffer_ratio": 0.00011151301949491862,
+     "yin_qoe_bitrate": 4805.009886879472,
+     "yin_qoe_vmaf": 94.74046366931576,
+     "stall_count": 0.05333333333333334,
+     "delivered_bitrate_kbps": 5682.818138666666,
+     "switch_count": 1.9733333333333334
+    },
+    "pooled_yin_bitrate": 3134.731125335935,
+    "pooled_yin_vmaf": 84.15526874230895,
+    "pooled_vmaf": 90.09128179999999,
+    "pooled_rebuffer": 0.006825321679761573
+   },
+   "dashjs_bola": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 74.44536413333333,
+     "rebuffer_ratio": 0.007151968200666084,
+     "yin_qoe_bitrate": 651.0961146870261,
+     "yin_qoe_vmaf": 63.867823814011984,
+     "stall_count": 1.0466666666666666,
+     "delivered_bitrate_kbps": 1167.6988517333334,
+     "switch_count": 15.593333333333334
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.09768693333332,
+     "rebuffer_ratio": 4.0050944343226254e-05,
+     "yin_qoe_bitrate": 4565.443773234123,
+     "yin_qoe_vmaf": 93.8403405211375,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5430.326769066665,
+     "switch_count": 3.1866666666666665
+    },
+    "pooled_yin_bitrate": 2608.2699439605744,
+    "pooled_yin_vmaf": 78.85408216757475,
+    "pooled_vmaf": 85.27152553333332,
+    "pooled_rebuffer": 0.0035960095725046555
+   },
+   "released_robustmpc": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.57549800000001,
+     "rebuffer_ratio": 0.04712295552283326,
+     "yin_qoe_bitrate": 1234.603194489486,
+     "yin_qoe_vmaf": 66.99751071409398,
+     "stall_count": 3.7733333333333334,
+     "delivered_bitrate_kbps": 2207.1465525333333,
+     "switch_count": 17.793333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 95.7525736,
+     "rebuffer_ratio": 0.0010063037521268392,
+     "yin_qoe_bitrate": 4614.5021605507945,
+     "yin_qoe_vmaf": 92.72214935169315,
+     "stall_count": 0.10666666666666667,
+     "delivered_bitrate_kbps": 5594.058481066666,
+     "switch_count": 7.033333333333333
+    },
+    "pooled_yin_bitrate": 2924.55267752014,
+    "pooled_yin_vmaf": 79.85983003289357,
+    "pooled_vmaf": 89.66403580000001,
+    "pooled_rebuffer": 0.02406462963748005
+   },
+   "released_fugu": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 87.61234639999999,
+     "rebuffer_ratio": 0.08568617317568884,
+     "yin_qoe_bitrate": 1342.1094436227095,
+     "yin_qoe_vmaf": 62.18531097409031,
+     "stall_count": 8.6,
+     "delivered_bitrate_kbps": 2764.3309664,
+     "switch_count": 20.86
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.24416853333332,
+     "rebuffer_ratio": 0.0019174839630735673,
+     "yin_qoe_bitrate": 4785.940823517653,
+     "yin_qoe_vmaf": 93.11301445503288,
+     "stall_count": 0.3333333333333333,
+     "delivered_bitrate_kbps": 5773.1740624,
+     "switch_count": 5.62
+    },
+    "pooled_yin_bitrate": 3064.0251335701814,
+    "pooled_yin_vmaf": 77.6491627145616,
+    "pooled_vmaf": 91.92825746666665,
+    "pooled_rebuffer": 0.0438018285693812
+   }
+  },
+  "comparators_cal": {
+   "dashjs_throughput": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.38828946666666,
+     "rebuffer_ratio": 0.014892575429134528,
+     "yin_qoe_bitrate": 1454.7187839416804,
+     "yin_qoe_vmaf": 73.24562115361158,
+     "stall_count": 1.899390681003584,
+     "delivered_bitrate_kbps": 2161.763010666667,
+     "switch_count": 10.5
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.79427413333333,
+     "rebuffer_ratio": 0.00011151301949491862,
+     "yin_qoe_bitrate": 4805.009886879472,
+     "yin_qoe_vmaf": 94.74046366931576,
+     "stall_count": 0.05333333333333334,
+     "delivered_bitrate_kbps": 5682.818138666666,
+     "switch_count": 1.9733333333333334
+    },
+    "pooled_yin_bitrate": 3129.864335410576,
+    "pooled_yin_vmaf": 83.99304241146368,
+    "pooled_vmaf": 90.09128179999999,
+    "pooled_rebuffer": 0.007502044224314723
+   },
+   "dashjs_bola": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 74.44536413333333,
+     "rebuffer_ratio": 0.012904124927331517,
+     "yin_qoe_bitrate": 605.8374458683294,
+     "yin_qoe_vmaf": 62.35920152005543,
+     "stall_count": 1.5747147147147147,
+     "delivered_bitrate_kbps": 1167.6988517333334,
+     "switch_count": 15.593333333333334
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.09768693333332,
+     "rebuffer_ratio": 4.0050944343226254e-05,
+     "yin_qoe_bitrate": 4565.443773234123,
+     "yin_qoe_vmaf": 93.8403405211375,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5430.326769066665,
+     "switch_count": 3.1866666666666665
+    },
+    "pooled_yin_bitrate": 2585.640609551226,
+    "pooled_yin_vmaf": 78.09977102059646,
+    "pooled_vmaf": 85.27152553333332,
+    "pooled_rebuffer": 0.006472087935837372
+   },
+   "released_robustmpc": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.57549800000001,
+     "rebuffer_ratio": 0.04124162199907251,
+     "yin_qoe_bitrate": 1274.5706089842588,
+     "yin_qoe_vmaf": 68.32975786391972,
+     "stall_count": 3.382988505747126,
+     "delivered_bitrate_kbps": 2207.1465525333333,
+     "switch_count": 17.793333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 95.7525736,
+     "rebuffer_ratio": 0.0010063037521268392,
+     "yin_qoe_bitrate": 4614.5021605507945,
+     "yin_qoe_vmaf": 92.72214935169315,
+     "stall_count": 0.10666666666666667,
+     "delivered_bitrate_kbps": 5594.058481066666,
+     "switch_count": 7.033333333333333
+    },
+    "pooled_yin_bitrate": 2944.5363847675267,
+    "pooled_yin_vmaf": 80.52595360780643,
+    "pooled_vmaf": 89.66403580000001,
+    "pooled_rebuffer": 0.021123962875599676
+   },
+   "released_fugu": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 87.61234639999999,
+     "rebuffer_ratio": 0.08332511952854771,
+     "yin_qoe_bitrate": 1358.4863800181856,
+     "yin_qoe_vmaf": 62.73120885393952,
+     "stall_count": 8.031802911534156,
+     "delivered_bitrate_kbps": 2764.3309664,
+     "switch_count": 20.86
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.24416853333332,
+     "rebuffer_ratio": 0.0019174839630735673,
+     "yin_qoe_bitrate": 4785.940823517653,
+     "yin_qoe_vmaf": 93.11301445503288,
+     "stall_count": 0.3333333333333333,
+     "delivered_bitrate_kbps": 5773.1740624,
+     "switch_count": 5.62
+    },
+    "pooled_yin_bitrate": 3072.2136017679195,
+    "pooled_yin_vmaf": 77.9221116544862,
+    "pooled_vmaf": 91.92825746666665,
+    "pooled_rebuffer": 0.042621301745810636
+   }
+  },
+  "cells": {
+   "oB_H6b4_lam5": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 91.53465026666667,
+     "rebuffer_ratio": 0.05549723830245618,
+     "yin_qoe_bitrate": 2209.7079516989297,
+     "yin_qoe_vmaf": 71.86933466551987,
+     "stall_count": 11.753333333333334,
+     "delivered_bitrate_kbps": 3351.664913066667,
+     "switch_count": 11.6
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.98737159999999,
+     "rebuffer_ratio": 0.0007553223068976113,
+     "yin_qoe_bitrate": 5150.741679525235,
+     "yin_qoe_vmaf": 95.89405809084116,
+     "stall_count": 0.28,
+     "delivered_bitrate_kbps": 5954.3177088,
+     "switch_count": 0.26666666666666666
+    },
+    "pooled_yin_bitrate": 3680.2248156120822,
+    "pooled_yin_vmaf": 83.88169637818052,
+    "pooled_vmaf": 94.76101093333332,
+    "pooled_rebuffer": 0.0281262803046769,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 3.422303866666681,
+      "rebuf_slow": -0.044593113375124664,
+      "vmaf_normal": 1.1930974666666572,
+      "yin": 550.3604802015061
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 22.296556687562333,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H6b4_lam10": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 91.04119426666666,
+     "rebuffer_ratio": 0.027085423024046637,
+     "yin_qoe_bitrate": 2319.589118374314,
+     "yin_qoe_vmaf": 78.69105181247711,
+     "stall_count": 6.746666666666667,
+     "delivered_bitrate_kbps": 3231.5070106666667,
+     "switch_count": 11.953333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.97426399999999,
+     "rebuffer_ratio": 8.951286595686542e-05,
+     "yin_qoe_bitrate": 5144.6123439887015,
+     "yin_qoe_vmaf": 96.05405297740116,
+     "stall_count": 0.09333333333333334,
+     "delivered_bitrate_kbps": 5946.150893866667,
+     "switch_count": 0.38
+    },
+    "pooled_yin_bitrate": 3732.1007311815074,
+    "pooled_yin_vmaf": 87.37255239493913,
+    "pooled_vmaf": 94.50772913333333,
+    "pooled_rebuffer": 0.013587467945001751,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 2.928847866666672,
+      "rebuf_slow": -0.01618129809671512,
+      "vmaf_normal": 1.1799898666666593,
+      "yin": 602.2363957709313
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 8.090649048357559,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H6b4_lam20": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 90.5308748,
+     "rebuffer_ratio": 0.012866903905908528,
+     "yin_qoe_bitrate": 2361.528164778036,
+     "yin_qoe_vmaf": 81.99099343926787,
+     "stall_count": 3.8666666666666667,
+     "delivered_bitrate_kbps": 3145.5730821333327,
+     "switch_count": 11.88
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.9558456,
+     "rebuffer_ratio": 2.3578706813539e-05,
+     "yin_qoe_bitrate": 5134.144228954383,
+     "yin_qoe_vmaf": 96.15720101847941,
+     "stall_count": 0.03333333333333333,
+     "delivered_bitrate_kbps": 5936.047050666666,
+     "switch_count": 0.5066666666666667
+    },
+    "pooled_yin_bitrate": 3747.8361968662093,
+    "pooled_yin_vmaf": 89.07409722887364,
+    "pooled_vmaf": 94.24336020000001,
+    "pooled_rebuffer": 0.006445241306361034,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 2.418528400000014,
+      "rebuf_slow": -0.001962778978577011,
+      "vmaf_normal": 1.1615714666666719,
+      "yin": 617.9718614556332
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 0.9813894892885056,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H6b4_lam40": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 89.9937172,
+     "rebuffer_ratio": 0.007402689513527244,
+     "yin_qoe_bitrate": 2376.4327768851113,
+     "yin_qoe_vmaf": 83.30656576283705,
+     "stall_count": 2.36,
+     "delivered_bitrate_kbps": 3101.4331808,
+     "switch_count": 12.566666666666666
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.91569613333333,
+     "rebuffer_ratio": 1.8602826040026754e-05,
+     "yin_qoe_bitrate": 5111.405825934217,
+     "yin_qoe_vmaf": 96.24157790447391,
+     "stall_count": 0.03333333333333333,
+     "delivered_bitrate_kbps": 5921.396629333334,
+     "switch_count": 0.72
+    },
+    "pooled_yin_bitrate": 3743.9193014096645,
+    "pooled_yin_vmaf": 89.77407183365548,
+    "pooled_vmaf": 93.95470666666667,
+    "pooled_rebuffer": 0.0037106461697836352,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.8813708000000133,
+      "rebuf_slow": 0.0035014354138042728,
+      "vmaf_normal": 1.1214219999999955,
+      "yin": 614.0549659990884
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H6b4_lam80": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 89.58854466666666,
+     "rebuffer_ratio": 0.005184407461364357,
+     "yin_qoe_bitrate": 2384.4172244068864,
+     "yin_qoe_vmaf": 83.68111060911843,
+     "stall_count": 1.3933333333333333,
+     "delivered_bitrate_kbps": 3082.7025034666667,
+     "switch_count": 12.72
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.84629759999999,
+     "rebuffer_ratio": 1.0032039968052585e-05,
+     "yin_qoe_bitrate": 5077.317764189865,
+     "yin_qoe_vmaf": 96.25023491299551,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5902.597997866666,
+     "switch_count": 0.9866666666666667
+    },
+    "pooled_yin_bitrate": 3730.8674942983753,
+    "pooled_yin_vmaf": 89.96567276105696,
+    "pooled_vmaf": 93.71742113333332,
+    "pooled_rebuffer": 0.0025972197506662045,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.476198266666671,
+      "rebuf_slow": 0.00571971746596716,
+      "vmaf_normal": 1.052023466666654,
+      "yin": 601.0031588877991
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H6b4_lam160": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 89.31530466666666,
+     "rebuffer_ratio": 0.004673884232676115,
+     "yin_qoe_bitrate": 2378.2144826385006,
+     "yin_qoe_vmaf": 83.61606799906113,
+     "stall_count": 1.04,
+     "delivered_bitrate_kbps": 3076.565640533333,
+     "switch_count": 12.773333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.73656866666667,
+     "rebuffer_ratio": 4.179972752272898e-07,
+     "yin_qoe_bitrate": 5040.432902040945,
+     "yin_qoe_vmaf": 96.1627655080315,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5882.885036799999,
+     "switch_count": 1.3333333333333333
+    },
+    "pooled_yin_bitrate": 3709.3236923397226,
+    "pooled_yin_vmaf": 89.88941675354631,
+    "pooled_vmaf": 93.52593666666667,
+    "pooled_rebuffer": 0.0023371511149756713,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.2029582666666698,
+      "rebuf_slow": 0.0062302406946554015,
+      "vmaf_normal": 0.9422945333333388,
+      "yin": 579.4593569291465
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   }
+  },
+  "refs": {
+   "f1_c1_Fnone_sw0.75": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 84.8839992,
+     "rebuffer_ratio": 0.008588992103656384,
+     "yin_qoe_bitrate": 1540.6987712406258,
+     "yin_qoe_vmaf": 77.25583705913195,
+     "stall_count": 0.7266666666666667,
+     "delivered_bitrate_kbps": 2071.1662181333336,
+     "switch_count": 2.8
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.92321906666666,
+     "rebuffer_ratio": 3.520815093151442e-05,
+     "yin_qoe_bitrate": 4823.075981274556,
+     "yin_qoe_vmaf": 94.93485887804079,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5679.007248533332,
+     "switch_count": 1.3533333333333333
+    },
+    "pooled_yin_bitrate": 3181.8873762575913,
+    "pooled_yin_vmaf": 86.09534796858637,
+    "pooled_vmaf": 90.90360913333333,
+    "pooled_rebuffer": 0.004312100127293949,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -3.2283471999999875,
+      "rebuf_slow": 0.0023151328236751326,
+      "vmaf_normal": 0.12894493333332946,
+      "yin": 52.02304084701518
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 6.456694399999975,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "f1_c1_Fnone_sw0.75_fs0.5": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.26602373333333,
+     "rebuffer_ratio": 0.010164245500072524,
+     "yin_qoe_bitrate": 1678.3107692475962,
+     "yin_qoe_vmaf": 77.01574355269767,
+     "stall_count": 0.9333333333333333,
+     "delivered_bitrate_kbps": 2275.5881621333338,
+     "switch_count": 4.266666666666667
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.93913266666665,
+     "rebuffer_ratio": 8.447598582326194e-05,
+     "yin_qoe_bitrate": 4877.323495449502,
+     "yin_qoe_vmaf": 94.94044292387234,
+     "stall_count": 0.03333333333333333,
+     "delivered_bitrate_kbps": 5742.378515733333,
+     "switch_count": 1.5066666666666666
+    },
+    "pooled_yin_bitrate": 3277.817132348549,
+    "pooled_yin_vmaf": 85.978093238285,
+    "pooled_vmaf": 91.10257819999998,
+    "pooled_rebuffer": 0.005124360742947893,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.8463226666666657,
+      "rebuf_slow": 0.0007398794272589927,
+      "vmaf_normal": 0.14485853333331988,
+      "yin": 147.95279693797283
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.692645333333331,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "c0.4_gnone_q0": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.16314200000001,
+     "rebuffer_ratio": 0.010324326181862945,
+     "yin_qoe_bitrate": 1684.1555685765838,
+     "yin_qoe_vmaf": 76.85807588588614,
+     "stall_count": 0.9533333333333334,
+     "delivered_bitrate_kbps": 2287.1089536,
+     "switch_count": 4.293333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.88626266666667,
+     "rebuffer_ratio": 0.0002975962971096501,
+     "yin_qoe_bitrate": 4864.706051237794,
+     "yin_qoe_vmaf": 94.80415863237093,
+     "stall_count": 0.06,
+     "delivered_bitrate_kbps": 5734.205804799999,
+     "switch_count": 1.4933333333333334
+    },
+    "pooled_yin_bitrate": 3274.4308099071886,
+    "pooled_yin_vmaf": 85.83111725912853,
+    "pooled_vmaf": 91.02470233333334,
+    "pooled_rebuffer": 0.0053109612394862974,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.949204399999985,
+      "rebuf_slow": 0.0005797987454685717,
+      "vmaf_normal": 0.09198853333333545,
+      "yin": 144.5664744966125
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.89840879999997,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "c0.5_gnone_q0_vu1_nr04_ct": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.531394,
+     "rebuffer_ratio": 0.011861298497268094,
+     "yin_qoe_bitrate": 1519.1187976313581,
+     "yin_qoe_vmaf": 76.76561523660084,
+     "stall_count": 1.0933333333333333,
+     "delivered_bitrate_kbps": 2076.4239589333333,
+     "switch_count": 4.586666666666667
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.98161253333333,
+     "rebuffer_ratio": 3.522641153769063e-05,
+     "yin_qoe_bitrate": 4791.0671917248965,
+     "yin_qoe_vmaf": 95.03042212416325,
+     "stall_count": 0.013333333333333334,
+     "delivered_bitrate_kbps": 5642.702213333333,
+     "switch_count": 1.3066666666666666
+    },
+    "pooled_yin_bitrate": 3155.092994678127,
+    "pooled_yin_vmaf": 85.89801868038205,
+    "pooled_vmaf": 91.25650326666667,
+    "pooled_rebuffer": 0.005948262454402892,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.580952399999987,
+      "rebuf_slow": -0.0009571735699365775,
+      "vmaf_normal": 0.18733840000000157,
+      "yin": 25.22865926755094
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 5.640491584968262,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   }
+  },
+  "any_feasible": true,
+  "closest": "oB_H6b4_lam40"
+ },
+ "B_H10b4_subset300": {
+  "name": "Oracle B (H10b4), subset 150 slow + 150 normal (seed 15100)",
+  "n_windows": 300,
+  "comparators_raw": {
+   "dashjs_throughput": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.38828946666666,
+     "rebuffer_ratio": 0.013539130340028228,
+     "yin_qoe_bitrate": 1464.4523637923971,
+     "yin_qoe_vmaf": 73.57007381530212,
+     "stall_count": 1.7933333333333332,
+     "delivered_bitrate_kbps": 2161.763010666667,
+     "switch_count": 10.5
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.79427413333333,
+     "rebuffer_ratio": 0.00011151301949491862,
+     "yin_qoe_bitrate": 4805.009886879472,
+     "yin_qoe_vmaf": 94.74046366931576,
+     "stall_count": 0.05333333333333334,
+     "delivered_bitrate_kbps": 5682.818138666666,
+     "switch_count": 1.9733333333333334
+    },
+    "pooled_yin_bitrate": 3134.731125335935,
+    "pooled_yin_vmaf": 84.15526874230895,
+    "pooled_vmaf": 90.09128179999999,
+    "pooled_rebuffer": 0.006825321679761573
+   },
+   "dashjs_bola": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 74.44536413333333,
+     "rebuffer_ratio": 0.007151968200666084,
+     "yin_qoe_bitrate": 651.0961146870261,
+     "yin_qoe_vmaf": 63.867823814011984,
+     "stall_count": 1.0466666666666666,
+     "delivered_bitrate_kbps": 1167.6988517333334,
+     "switch_count": 15.593333333333334
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.09768693333332,
+     "rebuffer_ratio": 4.0050944343226254e-05,
+     "yin_qoe_bitrate": 4565.443773234123,
+     "yin_qoe_vmaf": 93.8403405211375,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5430.326769066665,
+     "switch_count": 3.1866666666666665
+    },
+    "pooled_yin_bitrate": 2608.2699439605744,
+    "pooled_yin_vmaf": 78.85408216757475,
+    "pooled_vmaf": 85.27152553333332,
+    "pooled_rebuffer": 0.0035960095725046555
+   },
+   "released_robustmpc": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.57549800000001,
+     "rebuffer_ratio": 0.04712295552283326,
+     "yin_qoe_bitrate": 1234.603194489486,
+     "yin_qoe_vmaf": 66.99751071409398,
+     "stall_count": 3.7733333333333334,
+     "delivered_bitrate_kbps": 2207.1465525333333,
+     "switch_count": 17.793333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 95.7525736,
+     "rebuffer_ratio": 0.0010063037521268392,
+     "yin_qoe_bitrate": 4614.5021605507945,
+     "yin_qoe_vmaf": 92.72214935169315,
+     "stall_count": 0.10666666666666667,
+     "delivered_bitrate_kbps": 5594.058481066666,
+     "switch_count": 7.033333333333333
+    },
+    "pooled_yin_bitrate": 2924.55267752014,
+    "pooled_yin_vmaf": 79.85983003289357,
+    "pooled_vmaf": 89.66403580000001,
+    "pooled_rebuffer": 0.02406462963748005
+   },
+   "released_fugu": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 87.61234639999999,
+     "rebuffer_ratio": 0.08568617317568884,
+     "yin_qoe_bitrate": 1342.1094436227095,
+     "yin_qoe_vmaf": 62.18531097409031,
+     "stall_count": 8.6,
+     "delivered_bitrate_kbps": 2764.3309664,
+     "switch_count": 20.86
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.24416853333332,
+     "rebuffer_ratio": 0.0019174839630735673,
+     "yin_qoe_bitrate": 4785.940823517653,
+     "yin_qoe_vmaf": 93.11301445503288,
+     "stall_count": 0.3333333333333333,
+     "delivered_bitrate_kbps": 5773.1740624,
+     "switch_count": 5.62
+    },
+    "pooled_yin_bitrate": 3064.0251335701814,
+    "pooled_yin_vmaf": 77.6491627145616,
+    "pooled_vmaf": 91.92825746666665,
+    "pooled_rebuffer": 0.0438018285693812
+   }
+  },
+  "comparators_cal": {
+   "dashjs_throughput": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.38828946666666,
+     "rebuffer_ratio": 0.014892575429134528,
+     "yin_qoe_bitrate": 1454.7187839416804,
+     "yin_qoe_vmaf": 73.24562115361158,
+     "stall_count": 1.899390681003584,
+     "delivered_bitrate_kbps": 2161.763010666667,
+     "switch_count": 10.5
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.79427413333333,
+     "rebuffer_ratio": 0.00011151301949491862,
+     "yin_qoe_bitrate": 4805.009886879472,
+     "yin_qoe_vmaf": 94.74046366931576,
+     "stall_count": 0.05333333333333334,
+     "delivered_bitrate_kbps": 5682.818138666666,
+     "switch_count": 1.9733333333333334
+    },
+    "pooled_yin_bitrate": 3129.864335410576,
+    "pooled_yin_vmaf": 83.99304241146368,
+    "pooled_vmaf": 90.09128179999999,
+    "pooled_rebuffer": 0.007502044224314723
+   },
+   "dashjs_bola": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 74.44536413333333,
+     "rebuffer_ratio": 0.012904124927331517,
+     "yin_qoe_bitrate": 605.8374458683294,
+     "yin_qoe_vmaf": 62.35920152005543,
+     "stall_count": 1.5747147147147147,
+     "delivered_bitrate_kbps": 1167.6988517333334,
+     "switch_count": 15.593333333333334
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.09768693333332,
+     "rebuffer_ratio": 4.0050944343226254e-05,
+     "yin_qoe_bitrate": 4565.443773234123,
+     "yin_qoe_vmaf": 93.8403405211375,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5430.326769066665,
+     "switch_count": 3.1866666666666665
+    },
+    "pooled_yin_bitrate": 2585.640609551226,
+    "pooled_yin_vmaf": 78.09977102059646,
+    "pooled_vmaf": 85.27152553333332,
+    "pooled_rebuffer": 0.006472087935837372
+   },
+   "released_robustmpc": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 83.57549800000001,
+     "rebuffer_ratio": 0.04124162199907251,
+     "yin_qoe_bitrate": 1274.5706089842588,
+     "yin_qoe_vmaf": 68.32975786391972,
+     "stall_count": 3.382988505747126,
+     "delivered_bitrate_kbps": 2207.1465525333333,
+     "switch_count": 17.793333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 95.7525736,
+     "rebuffer_ratio": 0.0010063037521268392,
+     "yin_qoe_bitrate": 4614.5021605507945,
+     "yin_qoe_vmaf": 92.72214935169315,
+     "stall_count": 0.10666666666666667,
+     "delivered_bitrate_kbps": 5594.058481066666,
+     "switch_count": 7.033333333333333
+    },
+    "pooled_yin_bitrate": 2944.5363847675267,
+    "pooled_yin_vmaf": 80.52595360780643,
+    "pooled_vmaf": 89.66403580000001,
+    "pooled_rebuffer": 0.021123962875599676
+   },
+   "released_fugu": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 87.61234639999999,
+     "rebuffer_ratio": 0.08332511952854771,
+     "yin_qoe_bitrate": 1358.4863800181856,
+     "yin_qoe_vmaf": 62.73120885393952,
+     "stall_count": 8.031802911534156,
+     "delivered_bitrate_kbps": 2764.3309664,
+     "switch_count": 20.86
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.24416853333332,
+     "rebuffer_ratio": 0.0019174839630735673,
+     "yin_qoe_bitrate": 4785.940823517653,
+     "yin_qoe_vmaf": 93.11301445503288,
+     "stall_count": 0.3333333333333333,
+     "delivered_bitrate_kbps": 5773.1740624,
+     "switch_count": 5.62
+    },
+    "pooled_yin_bitrate": 3072.2136017679195,
+    "pooled_yin_vmaf": 77.9221116544862,
+    "pooled_vmaf": 91.92825746666665,
+    "pooled_rebuffer": 0.042621301745810636
+   }
+  },
+  "cells": {
+   "oB_H10b4_lam5": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 91.61559653333333,
+     "rebuffer_ratio": 0.05711395085644275,
+     "yin_qoe_bitrate": 2212.073927130213,
+     "yin_qoe_vmaf": 71.350155819896,
+     "stall_count": 11.086666666666666,
+     "delivered_bitrate_kbps": 3367.321275733333,
+     "switch_count": 10.813333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.98991146666667,
+     "rebuffer_ratio": 0.0009113862890934813,
+     "yin_qoe_bitrate": 5152.695512711719,
+     "yin_qoe_vmaf": 95.8594230370573,
+     "stall_count": 0.31333333333333335,
+     "delivered_bitrate_kbps": 5956.425149866667,
+     "switch_count": 0.22666666666666666
+    },
+    "pooled_yin_bitrate": 3682.384719920966,
+    "pooled_yin_vmaf": 83.60478942847665,
+    "pooled_vmaf": 94.802754,
+    "pooled_rebuffer": 0.029012668572768113,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 3.5032501333333386,
+      "rebuf_slow": -0.04620982592911123,
+      "vmaf_normal": 1.1956373333333374,
+      "yin": 552.5203845103897
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 23.104912964555613,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H10b4_lam10": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 90.9922944,
+     "rebuffer_ratio": 0.024407134899928077,
+     "yin_qoe_bitrate": 2342.4214073472385,
+     "yin_qoe_vmaf": 79.37422425379683,
+     "stall_count": 6.046666666666667,
+     "delivered_bitrate_kbps": 3225.9286922666665,
+     "switch_count": 10.813333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.9744936,
+     "rebuffer_ratio": 9.610146188042074e-05,
+     "yin_qoe_bitrate": 5144.376832870037,
+     "yin_qoe_vmaf": 96.04841432233454,
+     "stall_count": 0.12,
+     "delivered_bitrate_kbps": 5946.464786666667,
+     "switch_count": 0.38
+    },
+    "pooled_yin_bitrate": 3743.399120108638,
+    "pooled_yin_vmaf": 87.71131928806568,
+    "pooled_vmaf": 94.483394,
+    "pooled_rebuffer": 0.012251618180904249,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 2.879948000000013,
+      "rebuf_slow": -0.01350300997259656,
+      "vmaf_normal": 1.1802194666666708,
+      "yin": 613.5347846980617
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 6.75150498629828,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H10b4_lam20": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 90.546604,
+     "rebuffer_ratio": 0.011929610286529557,
+     "yin_qoe_bitrate": 2372.444050382993,
+     "yin_qoe_vmaf": 82.30123715498864,
+     "stall_count": 3.3266666666666667,
+     "delivered_bitrate_kbps": 3148.7472149333335,
+     "switch_count": 11.386666666666667
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.95539466666666,
+     "rebuffer_ratio": 1.9213311545257447e-05,
+     "yin_qoe_bitrate": 5136.243677620954,
+     "yin_qoe_vmaf": 96.16249824958739,
+     "stall_count": 0.03333333333333333,
+     "delivered_bitrate_kbps": 5938.325385066667,
+     "switch_count": 0.48
+    },
+    "pooled_yin_bitrate": 3754.3438640019735,
+    "pooled_yin_vmaf": 89.23186770228801,
+    "pooled_vmaf": 94.25099933333334,
+    "pooled_rebuffer": 0.005974411799037407,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 2.4342576000000093,
+      "rebuf_slow": -0.0010254853591980407,
+      "vmaf_normal": 1.1611205333333317,
+      "yin": 624.4795285913974
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 0.5127426795990203,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H10b4_lam40": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 90.00459053333334,
+     "rebuffer_ratio": 0.006851058569190658,
+     "yin_qoe_bitrate": 2388.329386854432,
+     "yin_qoe_vmaf": 83.39905013070326,
+     "stall_count": 2.1066666666666665,
+     "delivered_bitrate_kbps": 3103.0803952,
+     "switch_count": 11.9
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.91689120000001,
+     "rebuffer_ratio": 1.741621487836381e-05,
+     "yin_qoe_bitrate": 5111.174602335322,
+     "yin_qoe_vmaf": 96.24318473562181,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5922.878493866668,
+     "switch_count": 0.7
+    },
+    "pooled_yin_bitrate": 3749.751994594877,
+    "pooled_yin_vmaf": 89.82111743316253,
+    "pooled_vmaf": 93.96074086666667,
+    "pooled_rebuffer": 0.003434237392034511,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.8922441333333495,
+      "rebuf_slow": 0.004053066358140858,
+      "vmaf_normal": 1.1226170666666775,
+      "yin": 619.8876591843009
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H10b4_lam80": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 89.60511213333334,
+     "rebuffer_ratio": 0.005185384699796516,
+     "yin_qoe_bitrate": 2376.942081790533,
+     "yin_qoe_vmaf": 83.66154434412887,
+     "stall_count": 1.3533333333333333,
+     "delivered_bitrate_kbps": 3071.6085546666664,
+     "switch_count": 12.3
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.84957186666666,
+     "rebuffer_ratio": 1.5891841790327552e-05,
+     "yin_qoe_bitrate": 5078.386307781529,
+     "yin_qoe_vmaf": 96.25457058827315,
+     "stall_count": 0.013333333333333334,
+     "delivered_bitrate_kbps": 5903.831160533334,
+     "switch_count": 1.02
+    },
+    "pooled_yin_bitrate": 3727.6641947860307,
+    "pooled_yin_vmaf": 89.95805746620101,
+    "pooled_vmaf": 93.727342,
+    "pooled_rebuffer": 0.0026006382707934217,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.4927657333333428,
+      "rebuf_slow": 0.005718740227535,
+      "vmaf_normal": 1.055297733333333,
+      "yin": 597.7998593754546
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "oB_H10b4_lam160": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 89.29705279999999,
+     "rebuffer_ratio": 0.004717789771870249,
+     "yin_qoe_bitrate": 2384.956419883247,
+     "yin_qoe_vmaf": 83.6286240227749,
+     "stall_count": 1.0066666666666666,
+     "delivered_bitrate_kbps": 3072.946588266667,
+     "switch_count": 12.18
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 97.7375272,
+     "rebuffer_ratio": 4.179972752272898e-07,
+     "yin_qoe_bitrate": 5042.887979374278,
+     "yin_qoe_vmaf": 96.16361577469816,
+     "stall_count": 0.006666666666666667,
+     "delivered_bitrate_kbps": 5884.8252256,
+     "switch_count": 1.28
+    },
+    "pooled_yin_bitrate": 3713.9221996287624,
+    "pooled_yin_vmaf": 89.89611989873653,
+    "pooled_vmaf": 93.51729,
+    "pooled_rebuffer": 0.0023591038845727384,
+    "gate": {
+     "distance": {
+      "vmaf_slow": 1.184706399999996,
+      "rebuf_slow": 0.006186335155461267,
+      "vmaf_normal": 0.9432530666666707,
+      "yin": 584.0578642181863
+     },
+     "pass": {
+      "vmaf_slow": true,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 0,
+     "feasible": true,
+     "shortfall_scaled": 0.0,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   }
+  },
+  "refs": {
+   "f1_c1_Fnone_sw0.75": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 84.8839992,
+     "rebuffer_ratio": 0.008588992103656384,
+     "yin_qoe_bitrate": 1540.6987712406258,
+     "yin_qoe_vmaf": 77.25583705913195,
+     "stall_count": 0.7266666666666667,
+     "delivered_bitrate_kbps": 2071.1662181333336,
+     "switch_count": 2.8
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.92321906666666,
+     "rebuffer_ratio": 3.520815093151442e-05,
+     "yin_qoe_bitrate": 4823.075981274556,
+     "yin_qoe_vmaf": 94.93485887804079,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5679.007248533332,
+     "switch_count": 1.3533333333333333
+    },
+    "pooled_yin_bitrate": 3181.8873762575913,
+    "pooled_yin_vmaf": 86.09534796858637,
+    "pooled_vmaf": 90.90360913333333,
+    "pooled_rebuffer": 0.004312100127293949,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -3.2283471999999875,
+      "rebuf_slow": 0.0023151328236751326,
+      "vmaf_normal": 0.12894493333332946,
+      "yin": 52.02304084701518
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 6.456694399999975,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "f1_c1_Fnone_sw0.75_fs0.5": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.26602373333333,
+     "rebuffer_ratio": 0.010164245500072524,
+     "yin_qoe_bitrate": 1678.3107692475962,
+     "yin_qoe_vmaf": 77.01574355269767,
+     "stall_count": 0.9333333333333333,
+     "delivered_bitrate_kbps": 2275.5881621333338,
+     "switch_count": 4.266666666666667
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.93913266666665,
+     "rebuffer_ratio": 8.447598582326194e-05,
+     "yin_qoe_bitrate": 4877.323495449502,
+     "yin_qoe_vmaf": 94.94044292387234,
+     "stall_count": 0.03333333333333333,
+     "delivered_bitrate_kbps": 5742.378515733333,
+     "switch_count": 1.5066666666666666
+    },
+    "pooled_yin_bitrate": 3277.817132348549,
+    "pooled_yin_vmaf": 85.978093238285,
+    "pooled_vmaf": 91.10257819999998,
+    "pooled_rebuffer": 0.005124360742947893,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.8463226666666657,
+      "rebuf_slow": 0.0007398794272589927,
+      "vmaf_normal": 0.14485853333331988,
+      "yin": 147.95279693797283
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.692645333333331,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "c0.4_gnone_q0": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.16314200000001,
+     "rebuffer_ratio": 0.010324326181862945,
+     "yin_qoe_bitrate": 1684.1555685765838,
+     "yin_qoe_vmaf": 76.85807588588614,
+     "stall_count": 0.9533333333333334,
+     "delivered_bitrate_kbps": 2287.1089536,
+     "switch_count": 4.293333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.88626266666667,
+     "rebuffer_ratio": 0.0002975962971096501,
+     "yin_qoe_bitrate": 4864.706051237794,
+     "yin_qoe_vmaf": 94.80415863237093,
+     "stall_count": 0.06,
+     "delivered_bitrate_kbps": 5734.205804799999,
+     "switch_count": 1.4933333333333334
+    },
+    "pooled_yin_bitrate": 3274.4308099071886,
+    "pooled_yin_vmaf": 85.83111725912853,
+    "pooled_vmaf": 91.02470233333334,
+    "pooled_rebuffer": 0.0053109612394862974,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.949204399999985,
+      "rebuf_slow": 0.0005797987454685717,
+      "vmaf_normal": 0.09198853333333545,
+      "yin": 144.5664744966125
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 1,
+     "feasible": false,
+     "shortfall_scaled": 5.89840879999997,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   },
+   "c0.5_gnone_q0_vu1_nr04_ct": {
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.531394,
+     "rebuffer_ratio": 0.011861298497268094,
+     "yin_qoe_bitrate": 1519.1187976313581,
+     "yin_qoe_vmaf": 76.76561523660084,
+     "stall_count": 1.0933333333333333,
+     "delivered_bitrate_kbps": 2076.4239589333333,
+     "switch_count": 4.586666666666667
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.98161253333333,
+     "rebuffer_ratio": 3.522641153769063e-05,
+     "yin_qoe_bitrate": 4791.0671917248965,
+     "yin_qoe_vmaf": 95.03042212416325,
+     "stall_count": 0.013333333333333334,
+     "delivered_bitrate_kbps": 5642.702213333333,
+     "switch_count": 1.3066666666666666
+    },
+    "pooled_yin_bitrate": 3155.092994678127,
+    "pooled_yin_vmaf": 85.89801868038205,
+    "pooled_vmaf": 91.25650326666667,
+    "pooled_rebuffer": 0.005948262454402892,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.580952399999987,
+      "rebuf_slow": -0.0009571735699365775,
+      "vmaf_normal": 0.18733840000000157,
+      "yin": 25.22865926755094
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": false,
+      "vmaf_normal": true,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 5.640491584968262,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
+   }
+  },
+  "any_feasible": true,
+  "closest": "oB_H10b4_lam40"
  },
  "A_on_subset300": {
   "name": "Oracle A on the B subset (for comparison)",
@@ -1116,34 +3350,514 @@
   },
   "cells": {
    "oA_sw192_vu0": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.74206826666666,
+     "rebuffer_ratio": 0.005665384988283371,
+     "yin_qoe_bitrate": 1914.8528064974475,
+     "yin_qoe_vmaf": 78.25251270547047,
+     "stall_count": 0.74,
+     "delivered_bitrate_kbps": 2550.6654890666664,
+     "switch_count": 5.02
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.7175508,
+     "rebuffer_ratio": 3.2260459170144784e-05,
+     "yin_qoe_bitrate": 4894.897269606511,
+     "yin_qoe_vmaf": 94.58571262243926,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5774.035238933334,
+     "switch_count": 1.44
+    },
+    "pooled_yin_bitrate": 3404.8750380519796,
+    "pooled_yin_vmaf": 86.41911266395486,
+    "pooled_vmaf": 91.22980953333334,
+    "pooled_rebuffer": 0.0028488227237267578,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.370278133333329,
+      "rebuf_slow": 0.005238739939048146,
+      "vmaf_normal": -0.0767233333333337,
+      "yin": 275.01070264140344
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 4.894002933333326,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw192_vu1": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 84.86764626666665,
+     "rebuffer_ratio": 0.007803838951000008,
+     "yin_qoe_bitrate": 1870.1379986977033,
+     "yin_qoe_vmaf": 76.64396321881233,
+     "stall_count": 0.82,
+     "delivered_bitrate_kbps": 2543.9022768,
+     "switch_count": 6.8133333333333335
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.77469893333334,
+     "rebuffer_ratio": 3.2260459170144784e-05,
+     "yin_qoe_bitrate": 4892.584191739845,
+     "yin_qoe_vmaf": 94.67017608910592,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5773.5272767999995,
+     "switch_count": 1.5933333333333333
+    },
+    "pooled_yin_bitrate": 3381.361095218774,
+    "pooled_yin_vmaf": 85.65706965395913,
+    "pooled_vmaf": 90.8211726,
+    "pooled_rebuffer": 0.003918049705085077,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -3.244700133333339,
+      "rebuf_slow": 0.003100285976331508,
+      "vmaf_normal": -0.019575199999991355,
+      "yin": 251.49675980819802
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 6.528550666666661,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw24_vu0": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.79726146666668,
+     "rebuffer_ratio": 0.005906990554849529,
+     "yin_qoe_bitrate": 1918.3862301978918,
+     "yin_qoe_vmaf": 78.27456666881861,
+     "stall_count": 0.7533333333333333,
+     "delivered_bitrate_kbps": 2555.8507424,
+     "switch_count": 5.1
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.78463773333334,
+     "rebuffer_ratio": 3.605327917166296e-05,
+     "yin_qoe_bitrate": 4902.2041552822575,
+     "yin_qoe_vmaf": 94.67743644718635,
+     "stall_count": 0.02666666666666667,
+     "delivered_bitrate_kbps": 5780.7686928,
+     "switch_count": 1.44
+    },
+    "pooled_yin_bitrate": 3410.2951927400745,
+    "pooled_yin_vmaf": 86.47600155800248,
+    "pooled_vmaf": 91.2909496,
+    "pooled_rebuffer": 0.002971521917010596,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.31508493333331,
+      "rebuf_slow": 0.004997134372481987,
+      "vmaf_normal": -0.009636399999990886,
+      "yin": 280.4308573294984
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 4.6494426666666016,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw24_vu1": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 84.9640344,
+     "rebuffer_ratio": 0.007840950619924715,
+     "yin_qoe_bitrate": 1880.8172697651255,
+     "yin_qoe_vmaf": 76.79502763217084,
+     "stall_count": 0.8333333333333334,
+     "delivered_bitrate_kbps": 2555.444660266667,
+     "switch_count": 6.766666666666667
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.77469893333334,
+     "rebuffer_ratio": 3.2260459170144784e-05,
+     "yin_qoe_bitrate": 4892.584191739845,
+     "yin_qoe_vmaf": 94.67017608910592,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5773.5272767999995,
+     "switch_count": 1.5933333333333333
+    },
+    "pooled_yin_bitrate": 3386.700730752485,
+    "pooled_yin_vmaf": 85.73260186063838,
+    "pooled_vmaf": 90.86936666666668,
+    "pooled_rebuffer": 0.00393660553954743,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -3.14831199999999,
+      "rebuf_slow": 0.0030631743074068015,
+      "vmaf_normal": -0.019575199999991355,
+      "yin": 256.8363953419089
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 6.335774399999963,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw384_vu0": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.72503239999999,
+     "rebuffer_ratio": 0.005665384988283371,
+     "yin_qoe_bitrate": 1911.6940480974472,
+     "yin_qoe_vmaf": 78.24010723880379,
+     "stall_count": 0.74,
+     "delivered_bitrate_kbps": 2546.0797488,
+     "switch_count": 4.98
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.66817613333333,
+     "rebuffer_ratio": 3.2260459170144784e-05,
+     "yin_qoe_bitrate": 4889.641684006511,
+     "yin_qoe_vmaf": 94.51858248910592,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5769.013284266666,
+     "switch_count": 1.4466666666666668
+    },
+    "pooled_yin_bitrate": 3400.667866051979,
+    "pooled_yin_vmaf": 86.37934486395486,
+    "pooled_vmaf": 91.19660426666667,
+    "pooled_rebuffer": 0.0028488227237267578,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.3873140000000035,
+      "rebuf_slow": 0.005238739939048146,
+      "vmaf_normal": -0.12609799999999893,
+      "yin": 270.8035306414031
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 5.026824000000005,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw384_vu1": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 84.90107773333334,
+     "rebuffer_ratio": 0.007797626963078225,
+     "yin_qoe_bitrate": 1871.5784761366542,
+     "yin_qoe_vmaf": 76.67916996899959,
+     "stall_count": 0.8133333333333334,
+     "delivered_bitrate_kbps": 2545.4373088,
+     "switch_count": 6.8133333333333335
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.77469893333334,
+     "rebuffer_ratio": 3.2260459170144784e-05,
+     "yin_qoe_bitrate": 4892.584191739845,
+     "yin_qoe_vmaf": 94.67017608910592,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5773.5272767999995,
+     "switch_count": 1.5933333333333333
+    },
+    "pooled_yin_bitrate": 3382.0813339382494,
+    "pooled_yin_vmaf": 85.67467302905276,
+    "pooled_vmaf": 90.83788833333334,
+    "pooled_rebuffer": 0.003914943711124185,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -3.211268666666655,
+      "rebuf_slow": 0.0031064979642532915,
+      "vmaf_normal": -0.019575199999991355,
+      "yin": 252.21699852767324
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 6.461687733333292,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw48_vu0": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.6997752,
+     "rebuffer_ratio": 0.005901494857425124,
+     "yin_qoe_bitrate": 1909.1833224590737,
+     "yin_qoe_vmaf": 78.16799353974689,
+     "stall_count": 0.7466666666666667,
+     "delivered_bitrate_kbps": 2545.3248544,
+     "switch_count": 5.06
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.78481586666666,
+     "rebuffer_ratio": 3.605327917166296e-05,
+     "yin_qoe_bitrate": 4902.682874215589,
+     "yin_qoe_vmaf": 94.67925218051968,
+     "stall_count": 0.02666666666666667,
+     "delivered_bitrate_kbps": 5780.669994133333,
+     "switch_count": 1.4333333333333333
+    },
+    "pooled_yin_bitrate": 3405.9330983373316,
+    "pooled_yin_vmaf": 86.42362286013329,
+    "pooled_vmaf": 91.24229553333333,
+    "pooled_rebuffer": 0.0029687740682983934,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.412571199999988,
+      "rebuf_slow": 0.005002630069906392,
+      "vmaf_normal": -0.009458266666669601,
+      "yin": 276.0687629267554
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 4.844058933333315,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw48_vu1": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 84.82957546666667,
+     "rebuffer_ratio": 0.008035708484140846,
+     "yin_qoe_bitrate": 1868.7363326233517,
+     "yin_qoe_vmaf": 76.56310665188948,
+     "stall_count": 0.8333333333333334,
+     "delivered_bitrate_kbps": 2544.515746133334,
+     "switch_count": 6.753333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.77469893333334,
+     "rebuffer_ratio": 3.2260459170144784e-05,
+     "yin_qoe_bitrate": 4892.584191739845,
+     "yin_qoe_vmaf": 94.67017608910592,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5773.5272767999995,
+     "switch_count": 1.5933333333333333
+    },
+    "pooled_yin_bitrate": 3380.6602621815982,
+    "pooled_yin_vmaf": 85.6166413704977,
+    "pooled_vmaf": 90.8021372,
+    "pooled_rebuffer": 0.004033984471655496,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -3.2827709333333246,
+      "rebuf_slow": 0.0028684164431906703,
+      "vmaf_normal": -0.019575199999991355,
+      "yin": 250.7959267710221
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 6.604692266666632,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw96_vu0": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 85.68320826666667,
+     "rebuffer_ratio": 0.005986218316358577,
+     "yin_qoe_bitrate": 1909.6567477724507,
+     "yin_qoe_vmaf": 78.1199605613039,
+     "stall_count": 0.7466666666666667,
+     "delivered_bitrate_kbps": 2547.486189333333,
+     "switch_count": 5.033333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.7850456,
+     "rebuffer_ratio": 3.605327917166296e-05,
+     "yin_qoe_bitrate": 4902.829473682257,
+     "yin_qoe_vmaf": 94.67948191385301,
+     "stall_count": 0.02666666666666667,
+     "delivered_bitrate_kbps": 5780.842850666666,
+     "switch_count": 1.4266666666666667
+    },
+    "pooled_yin_bitrate": 3406.243110727354,
+    "pooled_yin_vmaf": 86.39972123757846,
+    "pooled_vmaf": 91.23412693333333,
+    "pooled_rebuffer": 0.00301113579776512,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -2.429138133333325,
+      "rebuf_slow": 0.0049179066109729394,
+      "vmaf_normal": -0.00922853333332796,
+      "yin": 276.37877531677805
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 4.876733333333306,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    },
    "oA_sw96_vu1": {
-    "incomplete": 33
+    "slow": {
+     "n": 150,
+     "vmaf_mean": 84.87118546666667,
+     "rebuffer_ratio": 0.007844601245726095,
+     "yin_qoe_bitrate": 1870.0819213881189,
+     "yin_qoe_vmaf": 76.65715340627061,
+     "stall_count": 0.8266666666666667,
+     "delivered_bitrate_kbps": 2544.432332266667,
+     "switch_count": 6.773333333333333
+    },
+    "normal": {
+     "n": 150,
+     "vmaf_mean": 96.77469893333334,
+     "rebuffer_ratio": 3.2260459170144784e-05,
+     "yin_qoe_bitrate": 4892.584191739845,
+     "yin_qoe_vmaf": 94.67017608910592,
+     "stall_count": 0.02,
+     "delivered_bitrate_kbps": 5773.5272767999995,
+     "switch_count": 1.5933333333333333
+    },
+    "pooled_yin_bitrate": 3381.3330565639817,
+    "pooled_yin_vmaf": 85.66366474768827,
+    "pooled_vmaf": 90.8229422,
+    "pooled_rebuffer": 0.0039384308524481205,
+    "gate": {
+     "distance": {
+      "vmaf_slow": -3.241160933333319,
+      "rebuf_slow": 0.003059523681605421,
+      "vmaf_normal": -0.019575199999991355,
+      "yin": 251.46872115340557
+     },
+     "pass": {
+      "vmaf_slow": false,
+      "rebuf_slow": true,
+      "vmaf_normal": false,
+      "yin": true
+     },
+     "n_fail": 2,
+     "feasible": false,
+     "shortfall_scaled": 6.5214722666666205,
+     "targets": {
+      "fugu_slow_vmaf_plus_0.5": 88.11234639999999,
+      "bola_cal_slow_rebuffer_minus_0.002": 0.010904124927331517,
+      "best_comparator_normal_vmaf": 96.79427413333333,
+      "best_normal_arm": "dashjs_throughput",
+      "max_comparator_pooled_yin_cal": 3129.864335410576,
+      "yin_arm": "dashjs_throughput"
+     }
+    }
    }
   },
   "refs": {
@@ -1352,6 +4066,7 @@
     }
    }
   },
-  "any_feasible": false
+  "any_feasible": false,
+  "closest": "oA_sw24_vu0"
  }
 }
