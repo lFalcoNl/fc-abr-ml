@@ -696,6 +696,11 @@ class ReplAwarePolicy:
         self._dbg = D
         self.reset()
 
+    def set_f0(self, world: Any) -> None:
+        """Program F0 only (dev): a progF/f0_blend.BlendWorld; the first rung stays the candidate's own (world.first)."""
+        self._dbg = world
+        self.reset()
+
     def search_first(self) -> int:
         """Debug only: the search's choice for k = 0 on the true trace (oracle B searches segment 0 too)."""
         D = self._dbg
@@ -717,13 +722,17 @@ class ReplAwarePolicy:
         K = self._srch.K
         sizes, dls, rtts = inner._hist.observe(state)                       # exactly once per decision, as RCABR9.scores
         D = self._dbg
-        if D is None:
+        if D is None or getattr(D, "blend", False):
             feats, lvl = features6(sizes, dls, rtts, context=True)
             table = np.sort(inner._fc(feats), axis=0)                       # (taus, horizons) log relative capacity: the planner's own forecast
             traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms))
             S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
             if self._s16:
                 self._srch.begin(inner, state, k, table, lvl, abandoned, self._first)
+            if D is not None:                                               # Program F0 (progF/f0_blend.py, dev only): paths mixed with the true trace
+                t_now = D.now(k, buf)                                       # the world's true wall clock at this decision
+                traces, t_s = D.blend_traces(traces, t_now, float(state.rtt_ms))
+                S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem, t=t_s)
         else:
             assert D.S.nmax == k - 1, (D.S.nmax, k)
             traces = [D.trace]
