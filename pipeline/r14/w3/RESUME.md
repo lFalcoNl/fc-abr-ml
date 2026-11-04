@@ -27,3 +27,8 @@ Phase 2 after these (see retrain/RUNNER.md): merge forecaster r1 -> train F2 see
 ## 06:01Z status
 - Pre-check (240 burned rp13 windows, LEDGER main 74ced66e, list 8865d7ed) sent to W1; awaiting rows. Holdout look (gate14 e2111ba0) held; freeze after the pre-check.
 - runner-7 abandon V1 done (r14-w3-runner-7 f51c90c7): simulator-labelled held-out, 606 windows but only 15 stalling downloads; AUC 0.875-0.894; thr 0.2 catches 0.27-0.47 at 0.010-0.020 false alarms/window. No comparison yet with the incumbent abandon9c on the same checks, and sim labels are not browser labels (T1). Kept in reserve: used only if the pre-check shows trigger-caused losses (then screened against the incumbent, LEDGER first).
+
+## 06:30Z W1 live synthetic sw15 (claude/r14-w1 e4fa3b54)
+- Abandon fires live 18 vs sim 22 (the trigger fires about as often as in the simulator); stalls live 34 vs sim 10, concentrated on e (2 Mb/s: 18 vs 5) and on c/d (sim 0).
+- My reading of the session JSONs: Chrome emits `waiting` with 0.10-0.12 s still buffered (the sim stalls at 0). On e the ML oscillates 3<->4 with the buffer near 0, so the browser stalls repeatedly; c ramps 2->4->7 within 2.6 s; d stalls 3 s on rung 7 at the 5-s outage (live fired once vs the sim twice).
+- Candidate levers if the pre-check shows ML rebuffer losses (new candidate + LEDGER, burned rows only): a stall-buffer offset ~0.15 s in the planner, a slower early ramp. Not acted on yet.
