@@ -22,7 +22,7 @@ W3 = HERE.parent
 sys.path[:0] = [str(HERE), str(W3 / "cand15"), str(W3 / "oracle15"), str(W3 / "search15")]
 import run15 as R  # noqa: E402
 import sim_b as B  # noqa: E402
-import srch15 as SR  # noqa: E402
+import search_b as SB  # noqa: E402
 import feat as FT  # noqa: E402
 
 DATA = HERE / "data"
@@ -82,12 +82,48 @@ class Scripted:
         return r
 
 
-def oracle_values(E, S, sr: SR.RungValues, lam: float):
+class OValues(SB.Searcher):
+    """oracle B's Searcher plus ``values``: the objective J of every first rung (oracle B's decide() is the first argmax of exactly these numbers; the loop is a
+    copy of search_b.Searcher.decide, kept here so that imit15 does not depend on search15, which is under development)."""
+
+    def values(self, S, lam):
+        E = self.E
+        seg = E.seg
+        lo = max(0, int((seg * (S.nmax + 1) - S.buf) // seg)) if S.playing else 0
+        out = []
+        for r in range(E.n):
+            S1, i1 = self.adv(S, r)
+            nodes = [(self.vsum(S1, lo) - lam * (i1.rebuf + i1.startup_inc), S1, i1.rebuf + i1.startup_inc)]
+            for _ in range(self.H):
+                if nodes[0][1].nmax >= E.K - 1:
+                    break
+                cand, seen = [], set()
+                for _, Sx, stx in nodes:
+                    for rr in dict.fromkeys((Sx.last, max(0, Sx.last - 1), min(E.n - 1, Sx.last + 1))):
+                        S2, i2 = self.adv(Sx, rr)
+                        kk = S2.key()
+                        if kk in seen:
+                            continue
+                        seen.add(kk)
+                        st2 = stx + i2.rebuf + i2.startup_inc
+                        cand.append((self.vsum(S2, lo) - lam * st2, S2, st2))
+                cand.sort(key=lambda x: -x[0])
+                nodes = cand[: self.beam]
+            out.append(nodes[0][0])
+        return out
+
+
+def oracle_values(E, S, sr, lam: float):
     return np.asarray(sr.values(S, lam), float)
 
 
 def pick(v):
-    return SR.pick(np.asarray(v))
+    """oracle B's rule: first rung with the maximal J, ties (1e-12) -> lower."""
+    best_r, best_j = 0, -1e300
+    for r, j in enumerate(np.asarray(v, float)):
+        if j > best_j + 1e-12:
+            best_j, best_r = float(j), r
+    return best_r
 
 
 def play_oracle(E, sr, lam):
@@ -168,7 +204,7 @@ def main():
         tr = mk(w["pos"])
         assert tr.name == w["name"]
         E = B.Env(tr)
-        sr = SR.RungValues(E, a.H, a.beam)
+        sr = OValues(E, a.H, a.beam)
         cand = seed_cand(w["seed"])
         for lam in need:
             t1 = time.perf_counter()
