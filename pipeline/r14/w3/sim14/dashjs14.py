@@ -393,6 +393,9 @@ class DashJs14:
         if state.playing and state.buffer_s > tgt + 1e-12:
             raw = state.buffer_s - tgt
             wait = math.ceil(raw / self.poll_s - 1e-9) * self.poll_s if self.poll_s > 0 else raw
+        wo = getattr(state, "wait_override", None)         # replay of a recorded session: the observed idle time before the request
+        if wo is not None:
+            wait = float(wo)
         b_post = float(state.buffer_s)
         b_req = max(0.0, b_post - wait) if state.playing else b_post
         self.clock += dl_total + wait
@@ -423,14 +426,20 @@ class DashJs14:
         if new_q > top:                                                    # AbrController.js:653-655
             new_q = top
         old = self.quality
-        self.sh.push(old, new_q)                                           # :657
+        fq = getattr(state, "force_quality", None)         # replay of a recorded session: apply the browser's own decision
+        applied = new_q if fq is None else fq
+        self.sh.push(old, applied)                                         # :657
+        own = old
         if new_q > NO_CHANGE and new_q != old and (not abandon_state or new_q < old):       # :659
-            self.quality = new_q
-        self.decisions.append(self.quality)
+            own = new_q
+        self.quality = own if fq is None else fq
+        self.decisions.append(own)
         self.reasons.append(",".join(f"{n}={q}" for n, q in votes) + ("|B" if self.use_bola else "|T"))
         self.prev_b_req = b_req
         self.prev_playing = bool(state.playing)
         raw_wait = (state.buffer_s - tgt) if (state.playing and state.buffer_s > tgt + 1e-12) else 0.0
+        if wo is not None:
+            raw_wait = wait
         _HOOK["extra"] = max(0.0, wait - raw_wait) + self.pending_delay        # polling-grid excess + BOLA pause (see install_sim)
         self.clock += self.pending_delay
         return self.quality
