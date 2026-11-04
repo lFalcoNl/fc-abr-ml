@@ -1,0 +1,76 @@
+# Round 8 re-baseline on sim14 (dev-train even positions; n all 150, hard 150, overall 300)
+
+## Per-arm means
+| arm | stratum | yin_qoe | rebuffer_ratio | vmaf_mean | stall_count | stall_s | bitrate_kbps | switches | p1203 | yin_qoe_vmaf | worst_stall_s | worst_segment_bitrate_kbps | worst_switch_step_rungs | worst_segment_vmaf | stall_s_p90 | stall_s_p99 | startup_s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dashjs_throughput | all | 4696 | 9.033e-05 | 96.28 | 0.02667 | 0.009141 | 5543 | 1.68 | 4.4 | 94.17 | 0.004435 | 584.4 | 4.727 | 65.46 | 0 | 0.04617 | 0.1696 |
+| dashjs_throughput | hard | 1199 | 0.01026 | 82.37 | 1.233 | 1.876 | 1806 | 6.707 | 3.207 | 72.52 | 0.1727 | 433.7 | 2.327 | 54.79 | 0.2615 | 47.34 | 1.169 |
+| dashjs_throughput | overall | 2948 | 0.005176 | 89.32 | 0.63 | 0.9426 | 3674 | 4.193 | 3.803 | 83.35 | 0.08857 | 509.1 | 3.527 | 60.12 | 0 | 11.47 | 0.6694 |
+| dashjs_bola | all | 4685 | 4.413e-05 | 95.98 | 0.01333 | 0.004435 | 5527 | 1.78 | 4.381 | 93.82 | 0.004435 | 575 | 4.74 | 63.94 | 0 | 0.04617 | 0.1696 |
+| dashjs_bola | hard | 1188 | 0.009844 | 80.3 | 1.18 | 1.832 | 1768 | 6.233 | 3.135 | 69.91 | 0.1558 | 292.1 | 2.867 | 37.92 | 0.1126 | 47.34 | 1.169 |
+| dashjs_bola | overall | 2936 | 0.004944 | 88.14 | 0.5967 | 0.918 | 3647 | 4.007 | 3.758 | 81.86 | 0.08014 | 433.5 | 3.803 | 50.93 | 0 | 10.02 | 0.6694 |
+| released_robustmpc | all | 4305 | 0 | 94.45 | 0 | 0 | 5274 | 9.133 | 4.234 | 91.25 | 0 | 116.1 | 4.64 | 16.21 | 0 | 0 | 0.1035 |
+| released_robustmpc | hard | 1422 | 0.009344 | 81.34 | 1.047 | 1.769 | 2204 | 20.46 | 3.243 | 71.96 | 0.1383 | 108.6 | 2.473 | 15.66 | 0 | 46.83 | 0.445 |
+| released_robustmpc | overall | 2863 | 0.004672 | 87.9 | 0.5233 | 0.8843 | 3739 | 14.8 | 3.738 | 81.6 | 0.06913 | 112.3 | 3.557 | 15.94 | 0 | 8.392 | 0.2742 |
+| released_fugu | all | 4677 | 0.001179 | 95.89 | 0.14 | 0.1226 | 5640 | 6.033 | 4.362 | 92.81 | 0.08927 | 116.4 | 6.813 | 16.21 | 0 | 2.37 | 0.1035 |
+| released_fugu | hard | 1102 | 0.02595 | 86.41 | 2.693 | 12.51 | 2624 | 20.01 | 3.2 | 55.55 | 2.274 | 112.2 | 4.633 | 15.88 | 4.21 | 49.75 | 0.445 |
+| released_fugu | overall | 2889 | 0.01356 | 91.15 | 1.417 | 6.316 | 4132 | 13.02 | 3.781 | 74.18 | 1.181 | 114.3 | 5.723 | 16.04 | 2.877 | 22.88 | 0.2742 |
+| released_bba | all | 4459 | 0.0001317 | 92.98 | 0.01333 | 0.01344 | 5245 | 6.067 | 4.207 | 90.03 | 0.007178 | 116.4 | 2.033 | 16.18 | 0 | 0 | 0.1035 |
+| released_bba | hard | 1630 | 0.01393 | 83.41 | 1.64 | 2.287 | 2423 | 21.26 | 3.382 | 71.21 | 0.3039 | 112.9 | 2.24 | 15.76 | 1.901 | 46.83 | 0.445 |
+| released_bba | overall | 3044 | 0.007029 | 88.2 | 0.8267 | 1.15 | 3834 | 13.66 | 3.795 | 80.62 | 0.1556 | 114.6 | 2.137 | 15.97 | 0 | 25.94 | 0.2742 |
+| released_mpc | all | 4603 | 0.0008592 | 95.58 | 0.04667 | 0.09108 | 5562 | 7.113 | 4.357 | 92.62 | 0.06411 | 116.4 | 4.607 | 16.21 | 0 | 3.282 | 0.1035 |
+| released_mpc | hard | 1680 | 0.01749 | 85.3 | 2.04 | 2.638 | 2601 | 20.75 | 3.238 | 75.01 | 0.6729 | 112.6 | 2.287 | 15.85 | 4.03 | 46.83 | 0.445 |
+| released_mpc | overall | 3142 | 0.009175 | 90.44 | 1.043 | 1.365 | 4081 | 13.93 | 3.798 | 83.81 | 0.3685 | 114.5 | 3.447 | 16.03 | 1.486 | 16.14 | 0.2742 |
+| ml_t4 | all | 4807 | 0 | 96.86 | 0 | 0 | 5663 | 1.78 | 4.456 | 94.84 | 0 | 592 | 4.687 | 66.06 | 0 | 0 | 0.1689 |
+| ml_t4 | hard | 1759 | 0.009696 | 86.31 | 1.067 | 1.823 | 2431 | 8.273 | 3.545 | 76.63 | 0.126 | 458.7 | 1.933 | 54.61 | 0 | 47.12 | 1.336 |
+| ml_t4 | overall | 3283 | 0.004848 | 91.59 | 0.5333 | 0.9114 | 4047 | 5.027 | 4 | 85.74 | 0.06302 | 525.3 | 3.31 | 60.33 | 0 | 11.72 | 0.7527 |
+| ml_u1 | all | 4668 | 6.03e-06 | 95.86 | 0.006667 | 0.0006035 | 5507 | 1.76 | 4.362 | 93.6 | 0.0006035 | 559.1 | 4.833 | 63.42 | 0 | 0 | 0.1689 |
+| ml_u1 | hard | 1803 | 0.01042 | 86.45 | 1.173 | 1.903 | 2519 | 8.527 | 3.517 | 75.91 | 0.159 | 404.6 | 2.847 | 51.03 | 0.0424 | 47.12 | 1.336 |
+| ml_u1 | overall | 3235 | 0.005215 | 91.16 | 0.59 | 0.9516 | 4013 | 5.143 | 3.94 | 84.76 | 0.07978 | 481.9 | 3.84 | 57.23 | 0 | 15.22 | 0.7527 |
+| ml_u2 | all | 4667 | 6.03e-06 | 95.85 | 0.006667 | 0.0006035 | 5506 | 1.747 | 4.361 | 93.58 | 0.0006035 | 558.1 | 4.847 | 63.15 | 0 | 0 | 0.1689 |
+| ml_u2 | hard | 1792 | 0.01056 | 86.44 | 1.173 | 1.919 | 2515 | 8.6 | 3.512 | 75.8 | 0.1597 | 395.2 | 2.927 | 50.48 | 0.1159 | 47.12 | 1.336 |
+| ml_u2 | overall | 3230 | 0.005285 | 91.15 | 0.59 | 0.96 | 4010 | 5.173 | 3.937 | 84.69 | 0.08016 | 476.6 | 3.887 | 56.81 | 0 | 16.81 | 0.7527 |
+| ml_u3 | all | 4675 | 6.03e-06 | 95.88 | 0.006667 | 0.0006035 | 5511 | 1.687 | 4.368 | 93.65 | 0.0006035 | 561.2 | 4.813 | 63.28 | 0 | 0 | 0.1689 |
+| ml_u3 | hard | 1794 | 0.01035 | 86.48 | 1.173 | 1.895 | 2516 | 8.373 | 3.508 | 75.86 | 0.1596 | 386.5 | 2.973 | 49.82 | 0.2383 | 47.12 | 1.336 |
+| ml_u3 | overall | 3234 | 0.005179 | 91.18 | 0.59 | 0.9477 | 4013 | 5.03 | 3.938 | 84.75 | 0.08009 | 473.8 | 3.893 | 56.55 | 0 | 15.3 | 0.7527 |
+| ml_u4 | all | 4670 | 6.03e-06 | 95.87 | 0.006667 | 0.0006035 | 5509 | 1.747 | 4.361 | 93.63 | 0.0006035 | 561.6 | 4.82 | 63.47 | 0 | 0 | 0.1689 |
+| ml_u4 | hard | 1812 | 0.01009 | 86.43 | 1.1 | 1.869 | 2512 | 8.127 | 3.531 | 76.17 | 0.135 | 409.5 | 2.647 | 51.39 | 0 | 47.12 | 1.336 |
+| ml_u4 | overall | 3241 | 0.00505 | 91.15 | 0.5533 | 0.9346 | 4010 | 4.937 | 3.946 | 84.9 | 0.06782 | 485.5 | 3.733 | 57.43 | 0 | 15.04 | 0.7527 |
+| ml_u5 | all | 4667 | 6.03e-06 | 95.86 | 0.006667 | 0.0006035 | 5508 | 1.767 | 4.36 | 93.61 | 0.0006035 | 558.5 | 4.84 | 63.34 | 0 | 0 | 0.1689 |
+| ml_u5 | hard | 1809 | 0.01026 | 86.47 | 1.113 | 1.886 | 2511 | 8.133 | 3.53 | 76.16 | 0.1531 | 408.6 | 2.64 | 51.48 | 0 | 47.12 | 1.336 |
+| ml_u5 | overall | 3238 | 0.005134 | 91.17 | 0.56 | 0.9432 | 4009 | 4.95 | 3.945 | 84.89 | 0.07685 | 483.6 | 3.74 | 57.41 | 0 | 15.22 | 0.7527 |
+| ml_u6 | all | 4670 | 6.03e-06 | 95.87 | 0.006667 | 0.0006035 | 5508 | 1.78 | 4.362 | 93.63 | 0.0006035 | 562.5 | 4.82 | 63.47 | 0 | 0 | 0.1689 |
+| ml_u6 | hard | 1809 | 0.01021 | 86.49 | 1.127 | 1.88 | 2512 | 8.053 | 3.534 | 76.19 | 0.1474 | 410.5 | 2.653 | 51.33 | 0 | 47.12 | 1.336 |
+| ml_u6 | overall | 3239 | 0.005106 | 91.18 | 0.5667 | 0.9404 | 4010 | 4.917 | 3.948 | 84.91 | 0.07401 | 486.5 | 3.737 | 57.4 | 0 | 15.22 | 0.7527 |
+| ml_u7 | all | 4670 | 0 | 95.88 | 0 | 0 | 5506 | 1.8 | 4.366 | 93.66 | 0 | 562.8 | 4.793 | 63.65 | 0 | 0 | 0.1689 |
+| ml_u7 | hard | 1810 | 0.00999 | 86.46 | 1.093 | 1.857 | 2503 | 8.14 | 3.552 | 76.46 | 0.1381 | 435.3 | 2.393 | 52.63 | 0 | 47.12 | 1.336 |
+| ml_u7 | overall | 3240 | 0.004995 | 91.17 | 0.5467 | 0.9286 | 4005 | 4.97 | 3.959 | 85.06 | 0.06903 | 499.1 | 3.593 | 58.14 | 0 | 15.04 | 0.7527 |
+| ml_u8 | all | 4671 | 0 | 95.88 | 0 | 0 | 5507 | 1.793 | 4.366 | 93.66 | 0 | 562.8 | 4.793 | 63.56 | 0 | 0 | 0.1689 |
+| ml_u8 | hard | 1807 | 0.01005 | 86.46 | 1.1 | 1.863 | 2503 | 8.3 | 3.544 | 76.41 | 0.1398 | 430.3 | 2.44 | 52.55 | 0 | 47.12 | 1.336 |
+| ml_u8 | overall | 3239 | 0.005024 | 91.17 | 0.55 | 0.9315 | 4005 | 5.047 | 3.955 | 85.04 | 0.06988 | 496.6 | 3.617 | 58.05 | 0 | 15.04 | 0.7527 |
+| ml_u9 | all | 4671 | 6.03e-06 | 95.88 | 0.006667 | 0.0006035 | 5506 | 1.84 | 4.364 | 93.67 | 0.0006035 | 562.9 | 4.787 | 63.65 | 0 | 0 | 0.1689 |
+| ml_u9 | hard | 1804 | 0.01019 | 86.48 | 1.12 | 1.878 | 2503 | 8.173 | 3.544 | 76.39 | 0.1547 | 427.7 | 2.473 | 52.23 | 0 | 47.12 | 1.336 |
+| ml_u9 | overall | 3237 | 0.0051 | 91.18 | 0.5633 | 0.9393 | 4004 | 5.007 | 3.954 | 85.03 | 0.07765 | 495.3 | 3.63 | 57.94 | 0 | 15.04 | 0.7527 |
+| ml_u10 | all | 4668 | 0 | 95.87 | 0 | 0 | 5502 | 1.687 | 4.367 | 93.7 | 0 | 565.7 | 4.733 | 63.7 | 0 | 0 | 0.1689 |
+| ml_u10 | hard | 1814 | 0.009786 | 86.37 | 1.067 | 1.835 | 2492 | 8.027 | 3.554 | 76.58 | 0.1243 | 442 | 2.16 | 52.83 | 0 | 47.12 | 1.336 |
+| ml_u10 | overall | 3241 | 0.004893 | 91.12 | 0.5333 | 0.9173 | 3997 | 4.857 | 3.961 | 85.14 | 0.06213 | 503.9 | 3.447 | 58.27 | 0 | 13.74 | 0.7527 |
+| ml_u11 | all | 4668 | 0 | 95.87 | 0 | 0 | 5502 | 1.713 | 4.367 | 93.7 | 0 | 565.7 | 4.733 | 63.7 | 0 | 0 | 0.1689 |
+| ml_u11 | hard | 1816 | 0.009786 | 86.4 | 1.067 | 1.835 | 2495 | 8.047 | 3.558 | 76.61 | 0.1243 | 443.2 | 2.167 | 53.06 | 0 | 47.12 | 1.336 |
+| ml_u11 | overall | 3242 | 0.004893 | 91.13 | 0.5333 | 0.9173 | 3998 | 4.88 | 3.963 | 85.16 | 0.06213 | 504.4 | 3.45 | 58.38 | 0 | 13.74 | 0.7527 |
+| ml_u12 | all | 4669 | 0 | 95.88 | 0 | 0 | 5502 | 1.727 | 4.369 | 93.73 | 0 | 565.8 | 4.713 | 63.68 | 0 | 0 | 0.1689 |
+| ml_u12 | hard | 1813 | 0.009786 | 86.41 | 1.067 | 1.835 | 2494 | 7.993 | 3.557 | 76.62 | 0.1243 | 441.8 | 2.173 | 52.93 | 0 | 47.12 | 1.336 |
+| ml_u12 | overall | 3241 | 0.004893 | 91.15 | 0.5333 | 0.9173 | 3998 | 4.86 | 3.963 | 85.17 | 0.06213 | 503.8 | 3.443 | 58.31 | 0 | 13.74 | 0.7527 |
+
+## Variants
+| variant | score (min z) | feasible | LOSS cells |
+|---|---|---|---|
+| t4 | -0.075 | False | hard/dashjs_throughput/switches, hard/dashjs_bola/switches, hard/released_fugu/bitrate_kbps |
+| u1 | -0.145 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_robustmpc/rebuffer_ratio, hard/released_robustmpc/stall_count, hard/released_robustmpc/stall_s, hard/released_robustmpc/worst_switch_step_rungs, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
+| u2 | -0.146 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/dashjs_bola/worst_switch_step_rungs, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_robustmpc/rebuffer_ratio, hard/released_robustmpc/stall_count, hard/released_robustmpc/stall_s, hard/released_robustmpc/worst_switch_step_rungs, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
+| u3 | -0.141 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_robustmpc/rebuffer_ratio, hard/released_robustmpc/stall_count, hard/released_robustmpc/stall_s, hard/released_robustmpc/worst_switch_step_rungs, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
+| u4 | -0.115 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_fugu/bitrate_kbps |
+| u5 | -0.127 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_robustmpc/stall_s, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
+| u6 | -0.122 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_robustmpc/stall_count, hard/released_robustmpc/stall_s, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
+| u7 | -0.111 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_fugu/bitrate_kbps |
+| u8 | -0.112 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_fugu/bitrate_kbps |
+| u9 | -0.123 | False | all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_segment_vmaf, all/released_fugu/bitrate_kbps, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_robustmpc/stall_count, hard/released_robustmpc/stall_s, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
