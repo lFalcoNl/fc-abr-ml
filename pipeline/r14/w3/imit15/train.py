@@ -16,13 +16,13 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE)]
 import feat as FT  # noqa: E402
-from label import unb64  # noqa: E402
+from label import unb64, DATA  # noqa: E402
 
 
 def load(globs, lam=None):
     X, J, y, rec, st, src, a = [], [], [], [], [], [], []
     for g in globs:
-        for f in sorted(glob.glob(str(HERE / g) if not Path(g).is_absolute() else g)):
+        for f in sorted(glob.glob(str(DATA / g) if not Path(g).is_absolute() else g)):
             for l in open(f):
                 r = json.loads(l)
                 if lam is not None and r["lam"] != lam:

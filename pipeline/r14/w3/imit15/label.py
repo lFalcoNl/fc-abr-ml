@@ -25,7 +25,8 @@ import sim_b as B  # noqa: E402
 import search_b as SB  # noqa: E402
 import feat as FT  # noqa: E402
 
-DATA = HERE / "data"
+import os
+DATA = Path(os.environ.get("IMIT15_DATA", "/home/user/imit15_data"))      # outside the repo (disk is tight; labels are not committed)
 LIST = HERE / "lists" / "train_windows.json"
 TRAIN6 = Path("/home/user/fc-abr/datasets/puffer/windows6_train6.npz")
 
@@ -183,7 +184,7 @@ def main():
     ap.add_argument("--tag", default=None)
     a = ap.parse_args()
     k_, n_ = map(int, a.shard.split("/"))
-    DATA.mkdir(exist_ok=True)
+    DATA.mkdir(parents=True, exist_ok=True)
     tag = a.tag or (f"oracle_b{a.beam}_{a.group}" if a.mode == "oracle" else f"learner_r{a.round}_lam{a.lam:g}_{a.group}")
     out = DATA / f"{tag}.s{k_}of{n_}.jsonl"
     lams = [float(x) for x in a.lams.split(",")] if a.mode == "oracle" else [a.lam]
