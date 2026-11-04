@@ -70,7 +70,10 @@ BASE_SHARED = W3 / "sim14" / "frozen" / "r14_shared_sw15.json"
 F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); pinned by sha256 in the frozen shared config
 LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
-              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca")
+              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
+SRCH_KEYS = ("srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
+SRCH_DIR = W3 / "search15"
 F3_KEYS = ("vu", "nr0", "mu", "md", "dd", "fu", "ct")
 VU_VALUES, NR0_VALUES, FU_VALUES = (0.0, 0.5, 1.0), (None, 4.0, 8.0), (None, 14.0, 20.0)
 F1_TAUS = (None, "P10eff", "P05eff")
@@ -156,6 +159,23 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         out["ct"] = 1
     if "nr0" in out and out["chance_eps"] is not None:
         raise ValueError("nr0 does not compose with chance_eps")
+    # L1 (search15): the non-clairvoyant search policy; present in the normalised dict only when on, so every other lever dict normalises exactly as before
+    if lv.get("srch") not in (None, 0, False, "none", "None"):
+        out["srch"] = 1
+        out["srch_lam"] = float(lv.get("srch_lam", 40.0))
+        out["srch_H"] = int(lv.get("srch_H", 6))
+        out["srch_beam"] = int(lv.get("srch_beam", 1))
+        out["srch_q"] = str(lv.get("srch_q", "P05_P20_P50"))
+        out["srch_risk"] = str(lv.get("srch_risk", "cvar"))
+        if out["srch_lam"] <= 0 or out["srch_H"] < 1 or out["srch_beam"] < 1 or out["srch_risk"] not in ("cvar", "wmean") \
+                or out["srch_q"] not in ("P05_P20_P50", "P10_P30_P50"):
+            raise ValueError(f"srch levers {out}")
+        if (out["repl_scale"] or out["repl_guard"] is not None or out["qc_s"] or out["f1"] or out["credit"] or out["floor_s"] is not None
+                or out["switch_weight"] is not None or out["chance_eps"] is not None or out["bola_floor"] is not None or out["step_up"] is not None
+                or any(x in out for x in ("f1_scale", "vu", "vs", "la", "ca", "nr0", "mu", "md", "dd", "fu", "ct"))):
+            raise ValueError("srch replaces the planner: it does not stack with the other levers")
+    elif any(lv.get(x) not in (None, 0, False, "none", "None") for x in SRCH_KEYS[1:]):
+        raise ValueError("srch_* levers need srch=1")
     out["dwell_s"] = float(lv.get("dwell_s", 0.0))
     out["step_scope"] = lv.get("step_scope", "slow")
     if out["step_scope"] not in STEP_SCOPES:
@@ -177,6 +197,13 @@ class ReplAwarePolicy:
         self.sizes = L.SIZES_KBIT if sizes is None else sizes            # sizes[rung][index % len] kbit: the planner's own size table
         self.log: list[dict[str, Any]] = []
         self.tau_cal: float | None = None
+        self._dbg: Any = None                                              # srch debug world (tests only)
+        self._srch: Any = None
+        if self.lv.get("srch"):
+            sys.path.insert(0, str(SRCH_DIR))
+            import srch15 as SRCH
+            self._SRCH = SRCH
+            self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"])
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
         if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or F3.TEST_FORCE:
@@ -209,6 +236,10 @@ class ReplAwarePolicy:
         self._prev: dict[str, Any] | None = None     # F1: the previous decision (chosen rung, last rung before it, was it refused, playhead at the check)
         if getattr(self, "lv", None) and self.lv["f1"]:
             self.inner._f1 = None
+        if getattr(self, "_dbg", None) is not None:
+            self._dbg.reset()
+            if self._dbg.first is not None:
+                self._dbg.advance(self._dbg.first)
         if hasattr(self.inner, "_f3"):
             self.inner._f3 = None
         self.k = 1
@@ -323,13 +354,15 @@ class ReplAwarePolicy:
         # ABANDON_LOAD, sim15 `abandon_block`), and then the segment is requested at the OLD rung.  The decider only sees that the played rung of
         # k-1 is not the one it chose; if it is not above the rung before the decision, the up-switch was refused: undo the replaced indices.
         pend, self._pending = self._pending, None
-        if self.lv["f1"]:
+        if self.lv["f1"] or self.lv.get("srch"):
             pend = None                                                    # F1 mirrors ABANDON_LOAD up front; an abandonment is not a refused switch
         if pend is not None and pend[0] == k - 1 and int(state.last_rung) <= pend[2] and int(state.last_rung) != pend[1]:
             for i, r in enumerate(pend[3]):
                 self.rungs[k - 1 - len(pend[3]) + i] = r
         self.rungs[k - 1] = int(state.last_rung)                           # the played rung of segment k-1 (after any abandonment)
         lv, n = self.lv, self.n_rungs
+        if lv.get("srch"):
+            return self._decide_srch(state, k, abandoned)
         if lv["f1"]:
             return self._decide_f1(state, k, abandoned)
         last = int(state.last_rung)
@@ -397,6 +430,74 @@ class ReplAwarePolicy:
         self.log.append({"k": k, "p": p, "cov": cov, "buffer_s": state.buffer_s, "last": last, "rb": rb, "rung": rung,
                          "replace": bool(will), "repl_kbit": repl_kbit[rung] if will else 0.0, "capped_from": capped_from,
                          "aug_kbit": aug[rung]})
+        self.k = k + 1
+        return rung
+
+    # ---- srch (L1): non-clairvoyant search over the forecaster's quantile scenario paths (search15/srch15.py) ---------------------------------------
+    def set_debug(self, trace: Any, mode: str) -> None:
+        """TESTS ONLY: replace the forecast by the true trace.  mode 'true_state' (exact shadow of the model state) or 'true_trace' (state rebuilt from the
+        decider's observations, true clock).  Call before decide_first()/the session."""
+        D = self._SRCH.DebugWorld(trace, mode, self._srch.K)
+        D.first = None
+        self._dbg = D
+        self.reset()
+
+    def search_first(self) -> int:
+        """Debug only: the search's choice for k = 0 on the true trace (oracle B searches segment 0 too)."""
+        D = self._dbg
+        D.reset()
+        r = self._srch.choose([D.trace], D.E.init_state())
+        D.first = r
+        self._first = r
+        return r
+
+    def _decide_srch(self, state: Any, k: int, abandoned: bool | None) -> int:
+        from abr.policy.rcabr6 import TAUS6, features6
+        SR, inner, n = self._SRCH, self.inner, self.n_rungs
+        last, buf = int(state.last_rung), float(state.buffer_s)
+        tgt = L.target_s(last, n)
+        p = F1.playhead(k, buf, tgt)
+        in_ab = self._f1_mirror(state, p, abandoned)
+        playing = bool(state.playing)
+        ab_rem = (self._ab_until - self._T) if in_ab else 0.0
+        K = self._srch.K
+        sizes, dls, rtts = inner._hist.observe(state)                       # exactly once per decision, as RCABR9.scores
+        D = self._dbg
+        if D is None:
+            feats, lvl = features6(sizes, dls, rtts, context=True)
+            table = np.sort(inner._fc(feats), axis=0)                       # (taus, horizons) log relative capacity: the planner's own forecast
+            traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms))
+            S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
+        else:
+            assert D.S.nmax == k - 1, (D.S.nmax, k)
+            traces = [D.trace]
+            S = D.S
+            if D.mode == "true_trace":
+                Sr = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem, t=D.S.t)
+                T = D.S
+                lo = max(0, int((2.0 * k - buf) // 2.0)) if playing else 0          # unplayed indices: lo..k-1
+                d = {"k": k}
+                if abs(Sr.buf - T.buf) > 1e-9 or Sr.playing != T.playing or Sr.last != T.last or Sr.nmax != T.nmax or Sr.ptr != T.ptr:
+                    d["core"] = [Sr.buf, T.buf, Sr.last, T.last]
+                if Sr.last_dl[lo:k] != T.last_dl[lo:k]:
+                    d["last_dl"] = [list(Sr.last_dl[lo:k]), list(T.last_dl[lo:k])]
+                if Sr.final[lo:k] != T.final[lo:k]:
+                    d["final"] = [list(Sr.final[lo:k]), list(T.final[lo:k])]
+                if (Sr.abandon_until > Sr.t) != (T.abandon_until > T.t):
+                    d["ab"] = [Sr.abandon_until - Sr.t, T.abandon_until - T.t]
+                D.diffs.append(d)
+                S = Sr
+        rung = max(0, min(n - 1, self._srch.choose(traces, S)))
+        n_rep, cov, ecov = F1.fs_replay(self.rungs, k, buf, last, rung, tgt, in_ab, playing)
+        if n_rep:
+            for i in range(cov, k):
+                self.rungs[i] = rung
+        self._prev = {"d": rung, "l0": last, "refused": bool(in_ab and rung > last), "p": p}
+        if D is not None:
+            D.advance(rung)
+        sl = self._srch.last
+        self.log.append({"k": k, "buffer_s": buf, "last": last, "rung": rung, "replace": bool(n_rep), "n_rep": n_rep, "in_abandon": in_ab,
+                         "J": sl["J"], "comb": sl["comb"]})
         self.k = k + 1
         return rung
 
@@ -508,6 +609,8 @@ class Candidate15:
         return self.base.first_rung()
 
     def decide_first(self) -> int:
+        if self.policy._dbg is not None:                                   # srch debug (tests only): oracle B also searches segment 0
+            return self.policy.search_first()
         return self.base.decide_first()
 
     def reset(self) -> None:
@@ -527,6 +630,11 @@ def build15(spec: str | int | dict[str, Any], levers: dict[str, Any] | None = No
 # ---- freeze format (like sim14/frozen): <name>_variant.json + r15_shared_<name>.json ---------------------------------
 def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
+
+
+def _srch_pins() -> dict[str, str]:
+    """sha256 of the srch code and of the oracle-B model it reuses (pinned in a frozen srch config)."""
+    return {f"{rel}": _sha((W3 / rel).read_bytes()) for rel in ("search15/srch15.py", "oracle15/sim_b.py", "oracle15/search_b.py")}
 
 
 def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = None, base_variant: Path = BASE_VARIANT,
@@ -551,6 +659,8 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
                   "floor_margin_s": F1.FLOOR_MARGIN_S},
            "code_sha256": {"cand15/candidate15.py": _sha(Path(__file__).read_bytes()), "cand15/rcabr15.py": _sha(Path(F1.__file__).read_bytes()),
                            "sim14/candidate14.py": _sha(Path(CAND14.__file__).read_bytes())}}
+    if lv.get("srch"):
+        cfg["code_sha256"].update(_srch_pins())
     cfg["sha256"] = CAND14.config_sha(cfg)
     sp = out / f"r15_shared_{name}.json"
     sp.write_text(json.dumps(cfg, indent=1, sort_keys=True) + "\n")
@@ -571,6 +681,10 @@ def build_frozen15(spec: str | int | dict[str, Any], variant_json: str | Path, s
     if f1 is None or _sha(F1_CONFIG.read_bytes()) != f1["config_file_sha256"] or load_f1_config()["tau_cal"] != f1["tau_cal"] or AB_FRAC != f1["ab_frac"]:
         raise RuntimeError("F1 calibration config (f1_config.json tau_cal / AB_FRAC) differs from the frozen one")
     for k, want in cfg["code_sha256"].items():
+        if k in ("search15/srch15.py", "oracle15/sim_b.py", "oracle15/search_b.py"):
+            if _sha((W3 / k).read_bytes()) != want:
+                raise RuntimeError(f"{k} differs from the frozen config")
+            continue
         if _sha(here[k].read_bytes()) != want:
             raise RuntimeError(f"{k} differs from the frozen config")
     bv, bs = W3 / var["base_variant"], W3 / var["base_shared"]

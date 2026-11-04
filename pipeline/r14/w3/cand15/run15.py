@@ -41,6 +41,8 @@ def key_of(lv: dict[str, Any]) -> str:
     if n["switch_weight"] is not None:
         k += f"_sw{n['switch_weight']:g}"
     k += suffix_f3(n)
+    if n.get("srch"):
+        k += f"_srch_l{n['srch_lam']:g}_H{n['srch_H']}_b{n['srch_beam']}_{n['srch_q']}_{n['srch_risk']}"
     return k
 
 

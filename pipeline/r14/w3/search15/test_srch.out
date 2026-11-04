@@ -1,0 +1,9 @@
+A(i) 109/109 pre-srch cells of variants15.json normalise exactly as with the pre-srch candidate15 (HEAD), no srch key
+A(ii) srch=0 vs anchors (sw15, c0.5): 6/6 sessions identical (rungs, request sequence, metrics)
+A(iii) 6/6 invalid srch lever dicts refused
+B lam40 H6 b1 true_state: decisions 250/250 equal oracle B; sessions identical 5/5; 1s
+B lam40 H6 b1 true_trace: decisions 250/250 equal oracle B; sessions identical 5/5; 1s; state-field differences (decisions) {'final': 2}
+B lam160 H6 b4 true_state: decisions 250/250 equal oracle B; sessions identical 5/5; 3s
+B lam160 H6 b4 true_trace: decisions 250/250 equal oracle B; sessions identical 5/5; 3s; state-field differences (decisions) {'final': 1}
+C forecast-mode session: deterministic=True; rungs [2, 4, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 6, 6, 4, 6]...; abandons 0; decide p50 7.3 ms max 8.6 ms
+RESULT OK

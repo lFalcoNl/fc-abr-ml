@@ -1,0 +1,204 @@
+"""srch15: L1 = a NON-clairvoyant version of the search oracle B.  Development only.
+
+Oracle B (oracle15/search_b.py, sim_b.py) searches on the TRUE trace.  srch does the same search (the same immutable sim_b model, the same
+{hold,-1,+1} continuation with beam, the same objective  J = sum VMAF[final rung] of unplayed segments - lam * (stall s + startup s)) but on K capacity
+SCENARIO paths that come from the ML's own forecaster (the table ``RCABR9.scores`` builds: log relative capacity quantiles, rates = exp(table) * level,
+cumulative capacity c(t) = grid * rate, one curve per quantile row, the very curve ``RCABR9._chance_ok`` / rcabr15.Paths roll out).  A scenario path becomes a
+synthetic 1-s-tick ``Trace`` (bw[i] = c(i+1) - c(i), floored at 1 kbit/s, tail rate beyond the 48-s grid, constant RTT = the last observed one) that starts at the
+decision time, so sim_b's physics (fastSwitch replacement, quality-change dead time, ABANDON_LOAD, A1 abandonment wrapped by physics v5, svc: one consultation
+per NEW segment) apply to it unchanged.
+
+Per decision:  J_s[r] for every first rung r and scenario s;  combined by a risk measure:
+  'wmean'  sum_s w_s J_s   with w = (0.5, 0.3, 0.2) in order of the q_set (lowest quantile first)
+  'cvar'   mean of the m = ceil(2K/3) lowest J_s (K = 3: the mean of the two worst scenarios; equal weights)
+the first rung with the maximal combined J is played (ties -> lower, as oracle B).
+
+The state of the model is rebuilt from what a decider observes (``rebuild_state``): buffer, playing, last rung, k, its own record E[] of the rung of the
+latest request of every index (= sim ``last_dl``; ``final`` is taken equal to it: a replacement that lands too late for playback is not tracked), and the
+ABANDON_LOAD mirror of candidate15 (remaining refusal time).  Nothing of the trace is used; time is rebased so that the decision is at t = 0.
+
+Debug (tests only): ``DebugWorld`` gives the true trace and a shadow of the exact sim_b state; mode 'true_state' uses the shadow state, 'true_trace' the
+rebuilt state with the true absolute clock; both with the TRUE trace as the single scenario.  They reproduce oracle B (test_srch.py).
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+W3 = HERE.parent
+sys.path[:0] = [str(W3 / "oracle15"), str(W3 / "cand15"), str(W3 / "sim15"), str(W3 / "sim14")]
+import sim_b as B  # noqa: E402
+import search_b as SB  # noqa: E402
+from abr.eval import abandon as _abandon  # noqa: E402
+
+# The model's fetch rule is the PLAYER rule A1 (+ physics v5 cost), bound HERE at import: sim15's run_session15 swaps ``abandon.fetch_a1`` for the ML's own
+# learned rule while a session runs, and an Env built inside the session would silently pick that up (the learned rule re-evaluates a network every second of
+# every simulated download: ~20x slower, and its session context is the one of the real decision, not of the rollout).
+FETCH_A1 = _abandon.fetch_a1
+assert FETCH_A1.__module__ == "abr.eval.abandon" and FETCH_A1.__name__ == "fetch_a1", "srch15 imported while the fetch rule is patched"
+
+N_TICKS = 128            # length of a scenario trace (s); beyond it the trace would wrap (sim physics): a rollout of H = 6 never gets there
+WEIGHTS = (0.5, 0.3, 0.2)
+RISKS = ("cvar", "wmean")
+Q_SETS = {"P05_P20_P50": (0.05, 0.2, 0.5), "P10_P30_P50": (0.1, 0.3, 0.5)}
+
+
+def q_levels(name: str) -> tuple[float, ...]:
+    if name not in Q_SETS:
+        raise ValueError(f"srch_q {name!r}, expected one of {sorted(Q_SETS)}")
+    return Q_SETS[name]
+
+
+def combine(J: np.ndarray, risk: str) -> np.ndarray:
+    """J: (K scenarios, n rungs) -> (n rungs,) risk-adjusted objective."""
+    K = J.shape[0]
+    if risk == "wmean":
+        w = np.asarray(WEIGHTS[:K] if K <= len(WEIGHTS) else [1.0] * K, float)
+        return (w / w.sum()) @ J
+    if risk == "cvar":
+        m = max(1, math.ceil(2 * K / 3))
+        return np.sort(J, axis=0)[:m].mean(axis=0)
+    raise ValueError(risk)
+
+
+def pick(values: np.ndarray) -> int:
+    """First rung with the maximal value, ties (1e-12) -> lower: oracle B's rule."""
+    best_r, best_j = 0, -1e300
+    for r, j in enumerate(values):
+        if j > best_j + 1e-12:
+            best_j, best_r = float(j), r
+    return best_r
+
+
+# ------------------------------------------------------------------------------------------------------------------------------
+# scenario traces from forecaster rows
+# ------------------------------------------------------------------------------------------------------------------------------
+def scenario_bw(grid: np.ndarray, rate: np.ndarray, n: int = N_TICKS) -> np.ndarray:
+    """Per-second bandwidth (kbit/s) of the cumulative-capacity curve c(t) = grid * rate (running max), t = 0..n; beyond the grid the tail rate."""
+    s = np.concatenate([[0.0], grid])
+    c = np.concatenate([[0.0], np.maximum.accumulate(grid * rate)])
+    tail = max(float(rate[-1]), 1.0)
+    t = np.arange(n + 1, dtype=np.float64)
+    ct = np.where(t > s[-1], c[-1] + (t - s[-1]) * tail, np.interp(t, s, c))
+    return np.maximum(np.diff(ct), 1.0)
+
+
+def make_trace(bw: np.ndarray, rtt_ms: float, name: str = "scenario") -> Any:
+    from abr.data.traces import Trace, TraceSample
+    r = float(rtt_ms)
+    return Trace(name=name, seed=0, samples=tuple(TraceSample(float(b), r, 0.0, 0.0, 0.0, 0.0) for b in bw))
+
+
+class ScenEnv(B.Env):
+    """sim_b.Env with the window-independent tables cached across instances (a fresh Env per scenario and decision); trace = a synthetic scenario trace."""
+
+    _static: dict[int, dict[str, Any]] = {}
+
+    def __init__(self, trace: Any, K: int = 50) -> None:           # noqa: super().__init__ deliberately not called (it rebuilds the tables)
+        from abr.eval.physics5 import penalized
+        st = ScenEnv._static.get(K)
+        if st is None:
+            super().__init__(trace, K)
+            st = ScenEnv._static[K] = {a: getattr(self, a) for a in ("ladder", "L", "seg", "n", "startup_buf", "rt", "sizes", "vmaf")}
+        self.trace, self.K = trace, K
+        self.__dict__.update(st)
+        self.fetch = penalized(FETCH_A1, 0.5)                      # own queue-size cache (keyed by id(trace))
+
+
+class RungValues(SB.Searcher):
+    """oracle B's Searcher, plus ``values``: the objective J of every first rung (decide() of oracle B is argmax of exactly these numbers)."""
+
+    def values(self, S: B.St, lam: float) -> list[float]:
+        E = self.E
+        seg = E.seg
+        lo = max(0, int((seg * (S.nmax + 1) - S.buf) // seg)) if S.playing else 0
+        out = []
+        for r in range(E.n):
+            S1, i1 = self.adv(S, r)
+            nodes = [(self.vsum(S1, lo) - lam * (i1.rebuf + i1.startup_inc), S1, i1.rebuf + i1.startup_inc)]
+            for _ in range(self.H):
+                if nodes[0][1].nmax >= E.K - 1:
+                    break
+                cand = []
+                seen = set()
+                for _, Sx, stx in nodes:
+                    for rr in dict.fromkeys((Sx.last, max(0, Sx.last - 1), min(E.n - 1, Sx.last + 1))):
+                        S2, i2 = self.adv(Sx, rr)
+                        kk = S2.key()
+                        if kk in seen:
+                            continue
+                        seen.add(kk)
+                        st2 = stx + i2.rebuf + i2.startup_inc
+                        cand.append((self.vsum(S2, lo) - lam * st2, S2, st2))
+                cand.sort(key=lambda x: -x[0])
+                nodes = cand[: self.beam]
+            out.append(nodes[0][0])
+        return out
+
+
+# ------------------------------------------------------------------------------------------------------------------------------
+# state of the model from a decider's own observations
+# ------------------------------------------------------------------------------------------------------------------------------
+def rebuild_state(K: int, k: int, buffer_s: float, playing: bool, last: int, E: list[int], ab_remaining_s: float, t: float = 0.0) -> B.St:
+    """sim_b state at the decision for new segment k.  E[i] = rung of the latest request of index i (0..k-1).  ab_remaining_s > 0: dash.js refuses an
+    increase for that much longer (ABANDON_LOAD).  t = 0 for scenario paths (time rebased to the decision)."""
+    fin = tuple(int(E[i]) if i < k else -1 for i in range(K))
+    return B.St(t=t, buf=float(buffer_s), playing=bool(playing), last=int(last), nmax=k - 1, ptr=k,
+                abandon_until=(t + ab_remaining_s) if ab_remaining_s > 1e-9 else -1e18, t_last_new=t, final=fin, last_dl=fin)
+
+
+class Srch:
+    """The search.  ``decide`` = scenarios from the forecaster rows -> J per rung per scenario -> risk -> rung."""
+
+    def __init__(self, lam: float, H: int, beam: int, q_name: str, risk: str, n_segments: int = 50) -> None:
+        if risk not in RISKS:
+            raise ValueError(risk)
+        self.lam, self.H, self.beam, self.risk, self.K = float(lam), int(H), int(beam), risk, int(n_segments)
+        self.q_name, self.taus = q_name, q_levels(q_name)
+        self.last: dict[str, Any] = {}
+
+    def row_index(self, taus6: np.ndarray) -> list[int]:
+        return [int(np.flatnonzero(np.isclose(taus6, q))[0]) for q in self.taus]
+
+    def scenario_traces(self, rates: np.ndarray, grid: np.ndarray, taus6: np.ndarray, rtt_ms: float) -> list[Any]:
+        return [make_trace(scenario_bw(grid, rates[i]), rtt_ms, f"scen{q}") for i, q in zip(self.row_index(taus6), self.taus)]
+
+    def values_on(self, traces: list[Any], S: B.St) -> np.ndarray:
+        """(K scenarios, 8) objective of every first rung on the given traces from state S (S.t on the traces' clock)."""
+        J = []
+        for tr in traces:
+            sr = RungValues(ScenEnv(tr, self.K), self.H, self.beam)
+            J.append(sr.values(S, self.lam))
+        return np.asarray(J, float)
+
+    def choose(self, traces: list[Any], S: B.St) -> int:
+        J = self.values_on(traces, S)
+        comb = combine(J, self.risk)
+        r = pick(comb)
+        self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r}
+        return r
+
+
+class DebugWorld:
+    """Tests only: the true trace and a shadow of the exact sim_b state (advanced with the policy's own choices; exact while the world executes the A1
+    abandonment rule, as oracle B's world does)."""
+
+    def __init__(self, trace: Any, mode: str, K: int = 50) -> None:
+        if mode not in ("true_state", "true_trace"):
+            raise ValueError(mode)
+        self.trace, self.mode, self.K = trace, mode, K
+        self.E = ScenEnv(trace, K)
+        self.first: int | None = None
+        self.reset()
+
+    def reset(self) -> None:
+        self.S = self.E.init_state()
+        self.diffs: list[dict[str, Any]] = []
+
+    def advance(self, rung: int) -> None:
+        self.S, _ = B.advance(self.E, self.S, int(rung))
