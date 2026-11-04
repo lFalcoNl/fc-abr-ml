@@ -48,7 +48,7 @@ W4_CODE = ["analysis14.py", "power14.py", "draw14.py", "draw_devweek14.py", "fre
 OLD_LOCKS = ["lock_rp10.py", "lock_s11.py", "lock_r13.py"]
 PLACEHOLDERS = ("CANDIDATE_HASHES", "PINNED_HASHES", "MEDIA_COMMIT", "VMAF_TABLE_SHA256", "ANALYSIS_SHA256", "N",
                 "POWER_SUMMARY", "WEEK", "EXCLUDED_MONTHS", "SEED", "ENVIRONMENT", "COMMITS")
-MAX_N, STEP = 6000, 500
+MAX_N, STEP = 12000, 500     # DECISIONS 15:00Z: N cap 12000 (was 6000)
 ORIGINS = ("https://github.com/lFalcoNl/fc-abr-ml.git", "https://github.com/lFalcoNl/fc-abr-ml")
 CHROME_VERSION = "141.0.7390.37"
 CHROME_SHA_PREFIX, CHROME_SHA_SUFFIX = "128b0505afab", "669"     # DECISIONS 23:05Z (fetch_chrome.sh)
@@ -124,8 +124,8 @@ def check_power(c: dict[str, Any], pj: dict[str, Any]) -> list[str]:
     if pj.get("mix") != {"slow": 0.5, "normal": 0.5}:
         errs.append(f"power: mix {pj.get('mix')} must be the 50/50 slow/normal composition (DECISIONS 02:35Z)")
     jp, tg = pj.get("all_12_joint_power_at_N"), pj.get("target", 0.9)
-    if jp is None or jp < tg or tg < 0.9:
-        errs.append(f"power: joint power of all 12 at N is {jp} (target {tg}, must be >= 0.9)")
+    if jp is None or jp < tg or tg < 0.99:
+        errs.append(f"power: joint power of all 12 at N is {jp} (target {tg}, must be >= 0.99; DECISIONS 15:00Z)")
     return errs
 
 

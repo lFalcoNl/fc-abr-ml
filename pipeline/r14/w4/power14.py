@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""R14 sample size: smallest N (windows) at which ALL 12 primary tests pass (Holm) with probability >= 0.9 (cap 6000).
+"""R14 sample size: smallest N (windows) at which ALL 12 primary tests pass (Holm) with probability >= 0.99 (cap 12000; owner target DECISIONS 15:00Z, was 0.9 / 6000).
 
 Family (DECISIONS 2026-11-04 14:50Z; analysis14.default_tests): 12 SUPERIORITY tests (the earlier NI margins are
 superseded; NI support stays for explicit margins=...). An NI test uses the same simulated mean advantage and cluster-robust
@@ -8,7 +8,7 @@ bootstrap distribution. The joint power (all 12 pass, Holm over the 12) is the c
 margins={"c:m": delta}) / plan(..., margins=...); default = the analysis14 family's margins by test key, else 0.
 
     python pipeline/r14/w4/power14.py ROWS.jsonl --source browser|confirm|simulator [--effect-scale S] [--sd-scale T]
-                                      [--criterion joint|per_test] [--sims 2000] [--step 500] [--cap 6000]
+                                      [--criterion joint|per_test] [--sims 2000] [--step 500] [--cap 12000]
     python pipeline/r14/w4/power14.py --diffs diffs.json --source ...   # {"clusters": [...], "tests": {"c:m": [...]}}
     python pipeline/r14/w4/power14.py --selftest
 
@@ -46,8 +46,8 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import analysis14 as A  # noqa: E402
 
-TARGET = 0.90
-CAP = 6000
+TARGET = 0.99       # DECISIONS 15:00Z (owner: every test won with ~99-100% probability); was 0.90
+CAP = 12000         # DECISIONS 15:00Z; was 6000
 STEP = 500          # 50 machines x 2 segments x blocks of 5 (draw14.owner)
 SIMS = 2000
 SEED = 14060
@@ -255,8 +255,8 @@ def selftest() -> dict[str, Any]:
     # per-test N (all 12 at once is harder than each alone); a larger sd needs a larger N; effect scale shrinks
     rj = plan(c, t, sims=500, step=500, cap=6000)
     assert rj["criterion"] == "joint" and rj["N"] is not None and rj["N"] % 500 == 0, rj["N"]
-    assert all(rj["curve"][str(N)]["all_12"] >= 0.9 for N in range(rj["N"], 6001, 500)), rj["curve"]
-    assert rj["N"] - 500 < 500 or rj["curve"][str(rj["N"] - 500)]["all_12"] < 0.9
+    assert all(rj["curve"][str(N)]["all_12"] >= rj["target"] for N in range(rj["N"], 6001, 500)), rj["curve"]
+    assert rj["N"] - 500 < 500 or rj["curve"][str(rj["N"] - 500)]["all_12"] < rj["target"]
     assert rj["N_all_per_test"] is None or rj["N"] >= rj["N_all_per_test"], (rj["N"], rj["N_all_per_test"])
     rs = plan(c, t, sims=500, step=500, cap=6000, sd_scale=2.0)
     assert rs["N"] is None or rs["N"] >= rj["N"], (rs["N"], rj["N"])
