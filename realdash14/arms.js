@@ -10,9 +10,18 @@
   const FCABR = window.FCABR = {};
   // dash.js 4.7.4 with its own default buffer settings (stableBufferTime 12 s, bufferTimeAtTopQuality 30 s) for ALL arms: nothing
   // is set per arm except the ABR strategy (native arms) or the switch off of the built-in rules (custom-rule arms).
-  FCABR.settings = function (arm) {
+  FCABR.settings = function (arm, cfg) {
+    const s = FCABR.armSettings(arm);
+    // REPLICATE MODE (review fix 3, descriptive only): fastSwitchEnabled=false for ALL arms, nothing else changes
+    if (cfg && cfg.fast_switch === false) s.streaming.buffer = Object.assign({}, s.streaming.buffer, {fastSwitchEnabled: false});
+    return s;
+  };
+  FCABR.armSettings = function (arm) {
     if (arm === "dashjs_throughput") return {streaming: {abr: {ABRStrategy: "abrThroughput"}}};
     if (arm === "dashjs_bola") return {streaming: {abr: {ABRStrategy: "abrBola"}}};
+    // dash.js's own DYNAMIC strategy (switches between ThroughputRule and BOLA by buffer level), set explicitly rather than left to the default:
+    // descriptive arm (review fix 4), play with --arms ...,dashjs_dynamic
+    if (arm === "dashjs_dynamic") return {streaming: {abr: {ABRStrategy: "abrDynamic"}}};
     if (arm.startsWith("svc:")) {
       // No initialBitrate override for ANY arm (coordinator, R14 review): the first segment's rung is dash.js 4.7.4's own default start
       // rung, identical for all five arms; the first-segment rung of every session is logged and compared in play14.

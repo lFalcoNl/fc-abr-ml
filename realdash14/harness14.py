@@ -110,7 +110,7 @@ class SegmentServer(H.SegmentServer):
         raise RuntimeError("segment server did not start")
 
 
-ARMS = ("dashjs_throughput", "dashjs_bola", "svc:robustmpc", "svc:fugu")      # + "svc:ml_s<k>" (ml)
+ARMS = ("dashjs_throughput", "dashjs_bola", "svc:robustmpc", "svc:fugu")      # + "svc:ml_s<k>" (ml); descriptive extra: "dashjs_dynamic"
 N_SEGMENTS = 49
 
 
@@ -159,6 +159,10 @@ def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: 
         shutil.rmtree(work, ignore_errors=True)
     if "error" in res:
         raise RuntimeError(f"player error in {sid}: {res['error']}")
+    cc = Path("/proc/sys/net/ipv4/tcp_congestion_control").read_text().strip()
+    if cc != "bbr":                                              # run integrity: every session is on bbr (set by runner_setup.sh); a different value voids the session
+        raise RuntimeError(f"tcp_congestion_control is {cc!r}, not 'bbr'")
+    res.setdefault("extra", {})["tcp_cc"] = cc
     res.update(server=H.SegmentServer.log(sid), arm=arm, cpu_busy=H.cpu_busy(cpu0, H.cpu_times()),
                link={"delay_ms": delay, "queue_bytes": queue})
     return res

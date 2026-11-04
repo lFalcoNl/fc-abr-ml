@@ -98,6 +98,7 @@ def main() -> None:
         decider.flush()
         decider.readline()
         man = json.loads(Path(a.manifest).read_text())
+        man["fast_switch"] = os.environ.get("RD14_FASTSWITCH", "1") != "0"      # "0": replicate mode, fastSwitchEnabled=false for every arm
         base = f"http://{os.environ['MAHIMAHI_BASE']}:8800/media"
         files = {"/player": ((HERE / "player.html").read_bytes(), "text/html"),
                  "/dash.js": (DASH_JS.read_bytes(), "application/javascript"),

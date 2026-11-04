@@ -472,13 +472,17 @@ def run(a: argparse.Namespace) -> int:
             if rc != 0 or not want <= done:
                 say(f"play14 ended rc={rc} with {len(want & done)}/{len(want)} windows: retryable")
                 return 4
-        n_scored = 0
-        if not scored.exists() or sum(1 for x in scored.read_text().splitlines() if x.strip()) < len(want):
-            n_scored = score(rows, scored, env)
+        BLIND = os.environ.get("RD14_BLIND") == "1"      # final run: no scoring on the worker, nothing outcome-bearing is pushed (merge_score --from-logs scores centrally)
+        if BLIND:
+            sc_idx, no_o46, n_scored = set(), [], 0
         else:
-            n_scored = sum(1 for x in scored.read_text().splitlines() if x.strip())
-        sc_idx = {json.loads(x)["i"] for x in scored.read_text().splitlines() if x.strip()}
-        no_o46 = assert_o46(scored)
+            n_scored = 0
+            if not scored.exists() or sum(1 for x in scored.read_text().splitlines() if x.strip()) < len(want):
+                n_scored = score(rows, scored, env)
+            else:
+                n_scored = sum(1 for x in scored.read_text().splitlines() if x.strip())
+            sc_idx = {json.loads(x)["i"] for x in scored.read_text().splitlines() if x.strip()}
+            no_o46 = assert_o46(scored)
         failed_arms: dict[str, int] = {}
         for ln in rows.read_text().splitlines():
             for slot, v in json.loads(ln)["arms"].items():
@@ -489,11 +493,12 @@ def run(a: argparse.Namespace) -> int:
               "failed_arms": failed_arms, "scored_without_o46": no_o46, "play_wall_s_this_run": round(time.time() - t0),
               "window_session_s": window_session_s(logs), "positions": pl["positions"], "indices": pl["indices"]}
         status.write_text(json.dumps(st, indent=1) + "\n")
-        if not commit_push(branch, [rows, logs, scored, status, winf, orderf, plog], f"RD14 machine {K} segment {S}: {st['windows_scored']}/{len(want)} windows scored"):
+        push_files = [rows, logs, status, winf, orderf, plog] + ([] if BLIND else [scored])
+        if not commit_push(branch, push_files, f"RD14 machine {K} segment {S}: {st['windows_played']}/{len(want)} windows played" + ("" if BLIND else f", {st['windows_scored']} scored")):
             say("PUSH FAILED: rows stay local, retryable")
             return 6
         say(f"STATUS segment {S} pushed to origin/{branch}: played {st['windows_played']}, scored {st['windows_scored']}, failed arms {failed_arms}")
-        if st["windows_scored"] != len(want) or no_o46:
+        if not BLIND and (st["windows_scored"] != len(want) or no_o46):
             say(f"SCORING PROBLEM: scored {st['windows_scored']}/{len(want)}, without O46: {no_o46[:5]} (rows are pushed; merge_score reports it)")
             return 5
         return 0
