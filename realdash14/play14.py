@@ -17,6 +17,7 @@ import json
 import multiprocessing as mp
 import os
 import random
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -29,6 +30,65 @@ sys.path.insert(0, str(REPO / "realplayer13"))
 sys.path.insert(0, str(REPO / "third_party" / "itu_p1203"))        # vendored P.1203 (p4.py, imported by the window loaders, needs it)
 sys.path.insert(0, str(REPO / "pipeline"))
 sys.path.insert(0, str(REPO / "abr_v2" / "src"))
+
+def sh(*cmd: str, check: bool = False) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, check=check)
+
+
+def prepare_host() -> None:
+    """Idempotent host preparation (a container restart resets it): IP forwarding for mahimahi; free :8800 of THIS repo's own leftover
+    segment servers (command line checked, nothing else is touched)."""
+    sh("sysctl", "-w", "net.ipv4.ip_forward=1")
+    out = sh("ss", "-ltnp").stdout
+    import re
+    for line in out.splitlines():
+        if ":8800 " in line:
+            m = re.search(r"pid=(\d+)", line)
+            if m:
+                pid = int(m.group(1))
+                try:
+                    cmd = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode()
+                except OSError:
+                    continue
+                if "server14.py" in cmd or "realplayer13/server.py" in cmd:
+                    os.kill(pid, 15)
+                    time.sleep(1)
+                else:
+                    raise SystemExit(f"port 8800 is held by an unrelated process (pid {pid}): {cmd[:120]}")
+
+
+class RowSync:
+    """Durability across container restarts: rows (and logs) are restored from, and pushed to, the worker's own branch (nothing else)."""
+
+    def __init__(self, branch: str, out: Path, every: int = 4) -> None:
+        self.branch, self.every, self.n = branch, every, 0
+        self.files = [out, Path(str(out) + ".logs.jsonl.gz")]
+        if sh("git", "fetch", "-q", "origin", branch).returncode == 0:
+            for f in self.files:
+                rel = str(f.resolve().relative_to(REPO))
+                if sh("git", "cat-file", "-e", f"FETCH_HEAD:{rel}").returncode == 0 and not f.exists():
+                    f.parent.mkdir(parents=True, exist_ok=True)
+                    f.write_bytes(sh_bytes("git", "show", f"FETCH_HEAD:{rel}"))
+                    print(f"restored {rel} from origin/{branch}", flush=True)
+
+    def tick(self, last: bool = False) -> None:
+        self.n += 1
+        if not last and self.n % self.every:
+            return
+        rels = [str(f.resolve().relative_to(REPO)) for f in self.files if f.exists()]
+        sh("git", "checkout", "-q", "-B", self.branch)
+        sh("git", "add", "-f", *rels)
+        sh("git", "commit", "-q", "-m", f"pilot rows {self.branch} ({self.n} windows)")
+        for attempt in range(4):
+            if sh("git", "push", "-q", "-f", "origin", f"HEAD:refs/heads/{self.branch}").returncode == 0:
+                return
+            time.sleep(2 ** (attempt + 1))
+        print("row push failed (rows stay local)", flush=True)
+
+
+def sh_bytes(*cmd: str) -> bytes:
+    return subprocess.run(cmd, cwd=REPO, capture_output=True, check=True).stdout
+
 
 DEFAULT_ARMS = ("dashjs_throughput", "dashjs_bola", "robustmpc", "fugu", "ml")
 
@@ -61,8 +121,10 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
 
 
 def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14,
-         n_segments: int | None = None, slice_: tuple[int, int] | None = None) -> None:
+         n_segments: int | None = None, slice_: tuple[int, int] | None = None, push_branch: str = "") -> None:
     import harness14 as h
+    prepare_host()
+    sync = RowSync(push_branch, out) if push_branch else None
     done: set[int] = set()
     if out.exists():
         done = {json.loads(x)["i"] for x in out.read_text().splitlines() if x.strip()}
@@ -101,9 +163,13 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
             fh.write(json.dumps(r) + "\n")
             fh.flush()
             print(f"window {r['i']} lane {r['lane']}: " + " | ".join(f"{s}: {a['summary']}" for s, a in r["arms"].items()), flush=True)
+            if sync:
+                sync.tick()
     for p in lanes:
         p.join()
     server.close()
+    if sync:
+        sync.tick(last=True)
 
 
 def load_windows(week: str, idx: list[int]) -> list[Any]:
@@ -134,6 +200,7 @@ def main() -> None:
     ap.add_argument("--lanes", type=int, default=8)
     ap.add_argument("--arms", default=",".join(DEFAULT_ARMS))
     ap.add_argument("--slice", default="")
+    ap.add_argument("--push-branch", default="", help="restore rows from / push rows to this branch every 4 windows (durable across container restarts)")
     ap.add_argument("--outdir", default=str(HERE / "runs"))
     a = ap.parse_args()
     idx = indices(a.windows, 3000 if a.week == "rp9" else 6000)
@@ -141,7 +208,7 @@ def main() -> None:
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None
     t0 = time.time()
     try:
-        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl)  # type: ignore[arg-type]
+        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch)  # type: ignore[arg-type]
     except RuntimeError as e:
         print(f"lane failure: {e}", flush=True)
         os._exit(3)
