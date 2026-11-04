@@ -119,3 +119,13 @@
 
 ## 2026-11-04 02:20Z: gate kept strict; wait for the full retrain (owner)
 - W3 rounds 1-5 (dev-train screens only, no holdout look): under planner tuning the slow-link cells trade against each other (VMAF vs Fugu; rebuffer vs BOLA/RobustMPC ties at best; startup vs RobustMPC). Owner chose: keep the gate exactly as defined 22:35Z, finish the full consistent retrain (forecaster, stall nets, trigger), rescreen; if it still cannot win all cells, the gate question returns to the owner before any holdout look.
+
+## 2026-11-04 02:45Z: pipeline audit applied (wf_316d04fd-9f1: 61 verified findings, 21 refuted and dropped)
+- Session horizon K = 50 segments (100 s of media, indices 0..49) for every arm and every stage (matches 21:55Z "sessions play ~100 s"). Browser ends at currentTime >= 100 s (timeout = recorded failure); MPD keeps 76 segments so no arm sees end-of-stream; scorer counts indices < 50, media_s = min(currentTime, 100); simulator scores the first 50 segments, no looping.
+- Secondary/regime/tail gate wording (owner): passes when NO comparator is significantly better than the ML (one-sided 0.05, paired cluster bootstrap) on any secondary metric, any network regime, or the tails (p90/p99 stall time and startup with CIs, replacing max-stall/max-startup). The 3 primaries still need significant Holm-corrected superiority vs all 4.
+- Power criterion: joint — the smallest N (multiple of 500, cap 6000) at which the probability that ALL 12 primary tests pass is >= 0.9; power computed from browser/confirm rows, or from simulator rows discounted by RP13 sim-vs-browser shrinkage (never effect scale 1.0 on simulator rows).
+- ML unit in gate and final analysis: seed i mod 5 (one seed per window), not the mean of seeds.
+- Holdout hygiene before the first holdout look: drop holdout windows whose recording was already read in any dev round, refill, commit the list hash; a confirm set (never-read dev positions) is scored exactly once on the passing candidate; stage B = browser pilot of the passing candidate on 300-500 dev-holdout windows (all 12 point estimates favour the ML, no comparator significantly better) before the freeze.
+- Simulator fidelity before more selection: dash.js comparators re-ported from 4.7.4 source; playback starts after 1 segment (measured), dash.js native first segment at its default rung, Puffer/ML at rung 0; ML browser arm built from the same frozen candidate config with sim->decider parity 0.
+- fastSwitch default kept and disclosed; redownload_bytes reported as secondary.
+- itu-p1203 is vendored with sha256 (no git install needed).
