@@ -59,6 +59,8 @@ def suffix_f3(n: dict[str, Any]) -> str:
         k += f"_la{n['la']:g}"
     if "ca" in n:
         k += f"_ca{n['ca']:g}"
+    if "rq" in n:
+        k += "_rqs" if "rq_slowonly" in n else "_rq"
     if "nr0" in n:
         k += f"_nr0{int(n['nr0'])}"
     for key in ("mu", "md", "dd"):

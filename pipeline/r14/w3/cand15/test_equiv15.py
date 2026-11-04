@@ -76,6 +76,69 @@ def f3_tests(R, sim14, sim15, pos):
     return bad
 
 
+def rq_tests(R, sim14, sim15, pos):
+    """L2 lever rq / rq_slowonly (recal15/rq.py): (a) OFF is bit-identical: freshly built candidates (cache bypassed) with explicit rq=0 / rq_slowonly=0 equal the anchor, and the
+    normalised lever dict of every existing variant has no rq key; (b) ON with the IDENTITY level map (h = TAUS) equals the anchor exactly (rungs, request sequence, metrics) in
+    both modes (cond / slowonly); (c) ON with the pinned map runs, the online flag follows the W4b rule, and changes decisions in some sessions."""
+    import json
+    import tempfile
+    import numpy as np
+    import candidate15 as C15
+    V = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
+    bad = tot = 0
+    for name, lv in V.items():
+        if "rq" in C15.norm_levers(lv) and "_rq" not in name:
+            print("RQ key in a non-rq variant", name); bad += 1
+    anchors = {k: V[k] for k in ("c0.4_gnone_q0", "c0.4_gnone_q0_vs1_la0.5_nr04_ct", "f1_c1_Fnone_sw0.75_fs0.5_vu1_nr04_ct", "f1_c1_Fnone_sw0.75")}
+    rqm = C15.load_rq_module()
+    ident = {"what": "identity level map (test)", "taus": rqm.TAUS.tolist(), "grid_s": rqm.GRID.tolist(), "h": {k: np.repeat(rqm.TAUS[:, None], len(rqm.GRID), 1).tolist() for k in ("all", "slow", "normal")}}
+    tmp = Path(tempfile.mkdtemp()) / "rq_identity.json"
+    tmp.write_text(json.dumps(ident))
+    real_map = C15.RQ_MAP
+
+    def run(lv, w, seed, rqmap=None):
+        C15.RQ_MAP = rqmap or real_map
+        try:
+            c = C15.build15(f"ml_s{seed}", lv)
+            s = sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, R.SCREEN_OPTS)
+            return s, c
+        finally:
+            C15.RQ_MAP = real_map
+    same = lambda a, b: a.rungs == b.rungs and a.sim15["seq"] == b.sim15["seq"] and sim14.score14.score14(a, sim14.K) == sim14.score14.score14(b, sim14.K)  # noqa: E731
+    chg: dict[str, int] = {}
+    flags = {"slow": 0, "normal": 0}
+    nses = 0
+    for i in pos:
+        w = sim14._D["C"].window("rp9", i)
+        seed = i % 5
+        for an, alv in anchors.items():
+            sa, _ = run(alv, w, seed)
+            sb, _ = run({**alv, "rq": 0, "rq_slowonly": 0}, w, seed)
+            tot += 1; bad += (not same(sa, sb))
+            for mode, ex in (("cond", {"rq": 1}), ("slowonly", {"rq_slowonly": 1})):
+                sc, c = run({**alv, **ex}, w, seed, tmp)
+                ok = same(sa, sc)
+                tot += 1; bad += (not ok)
+                if not ok:
+                    print("DIFF rq identity map", an, mode, i, seed)
+                sd, c = run({**alv, **ex}, w, seed)
+                chg[f"{an}:{mode}"] = chg.get(f"{an}:{mode}", 0) + int(sd.rungs != sa.rungs)
+                if mode == "cond":
+                    rq_ = c.policy._rq
+                    flags[rq_.flag] += 1
+        nses += 1
+    # flag rule: _slow_of == slow_classified on the same list
+    pol = c.policy
+    rng = np.random.default_rng(1)
+    for _ in range(200):
+        t = list(rng.lognormal(8, 1.5, rng.integers(1, 12)))
+        pol._thr = t
+        tot += 1; bad += (pol._slow_of(t) != pol.slow_classified())
+    print(f"rq off / identity-map equivalence: {tot - bad}/{tot} identical on {nses} windows x 4 anchors x (off + 2 modes with identity map) + 200 flag-rule checks; "
+          f"real map changed the rung sequence (sessions of {nses}): {json.dumps(chg)}")
+    return bad
+
+
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 10
     R.init()
@@ -149,6 +212,8 @@ if __name__ == "__main__":
           f"_chance_ok outputs bit-identical to the planner's own); F1 pricing changed the request sequence in {chg_f1} of {len(pos)} sessions")
     bad += bad_f1
     bad += f3_tests(R, sim14, sim15, pos)
+    if (HERE.parent / "recal15" / "rq_map.json").exists():
+        bad += rq_tests(R, sim14, sim15, pos)
     print(f"c=0/none/0 wrapper vs sw15: {tot - bad}/{tot} identical (rungs, request sequence, full score row) on {len(pos)} rp9 windows x 2 seeds x "
           f"(sim15 qc0.36 + sim15 + sim15-off + sim14); non-zero levers changed the request sequence in {nonzero_changed} of {2 * len(pos)} sessions")
     sys.exit(1 if bad else 0)

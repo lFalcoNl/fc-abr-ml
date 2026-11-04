@@ -67,10 +67,12 @@ SCALES = (0.0, 0.5, 1.0)
 QCS = (0.0, 0.36)
 BASE_VARIANT = W3 / "sim14" / "frozen" / "sw15_variant.json"
 BASE_SHARED = W3 / "sim14" / "frozen" / "r14_shared_sw15.json"
+RQ_MAP = W3 / "recal15" / "rq_map.json"    # L2 forecaster recalibration map (recal15/fit.py); pinned by sha256 in the frozen shared config (lever rq)
+RQ_PY = W3 / "recal15" / "rq.py"
 F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); pinned by sha256 in the frozen shared config
 LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
-              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca",
+              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly",
               "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
 SRCH_KEYS = ("srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
 SRCH_DIR = W3 / "search15"
@@ -78,6 +80,14 @@ F3_KEYS = ("vu", "nr0", "mu", "md", "dd", "fu", "ct")
 VU_VALUES, NR0_VALUES, FU_VALUES = (0.0, 0.5, 1.0), (None, 4.0, 8.0), (None, 14.0, 20.0)
 F1_TAUS = (None, "P10eff", "P05eff")
 AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB_FRAC * (T - T0), T0 = decider clock at the previous decision, T at the detecting one (best of {0.65, 0.8, 0.9, 1.0} on 88 fit windows)
+
+
+def load_rq_module() -> Any:
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("rq15", RQ_PY)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)                                              # type: ignore[union-attr]
+    return m
 
 
 def load_f1_config() -> dict[str, Any]:
@@ -149,6 +159,13 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         if not out["f1"] or not out["credit"]:
             raise ValueError("ca needs f1=1 and credit=1")
         out["ca"] = ca
+    # L2 lever rq (forecaster quantile recalibration, recal15/rq.py): present only when on.  rq_slowonly = apply the slow-flag map only while the session is
+    # slow-classified (identity otherwise); rq alone = the map of the online flag (slow / normal).  rq_slowonly implies rq.
+    off_ = (None, 0, False, "none", "None")
+    if lv.get("rq") not in off_ or lv.get("rq_slowonly") not in off_:
+        out["rq"] = 1
+        if lv.get("rq_slowonly") not in off_:
+            out["rq_slowonly"] = 1
     for k, kind in (("nr0", float), ("mu", int), ("md", int), ("dd", int), ("fu", float)):
         v = lv.get(k)
         if v not in (None, "none", "None", 0, 0.0, False):
@@ -197,6 +214,7 @@ class ReplAwarePolicy:
         self.sizes = L.SIZES_KBIT if sizes is None else sizes            # sizes[rung][index % len] kbit: the planner's own size table
         self.log: list[dict[str, Any]] = []
         self.tau_cal: float | None = None
+        self._rq: Any = None                                              # L2 lever rq: the RQForecaster wrapped around inner._fc (None = off)
         self._dbg: Any = None                                              # srch debug world (tests only)
         self._srch: Any = None
         if self.lv.get("srch"):
@@ -212,6 +230,10 @@ class ReplAwarePolicy:
             F1.install(inner)
             if self.lv["tau"] is not None:
                 self.tau_cal = float(load_f1_config()["tau_cal"][self.lv["tau"]])
+        if "rq" in self.lv:
+            rqm = load_rq_module()
+            self._rq = rqm.RQForecaster(inner._fc, rqm.load_map(RQ_MAP)["h"], "slowonly" if "rq_slowonly" in self.lv else "cond")
+            inner._fc = self._rq
         self.reset()
 
     @property
@@ -276,6 +298,15 @@ class ReplAwarePolicy:
             return False
         import numpy as np
         a = np.asarray(t, float)
+        m8 = np.convolve(a, np.ones(4) / 4, "valid").min() if len(a) >= 4 else a.mean()
+        return bool(m8 < 1500 or np.median(a) < 6000)
+
+    @staticmethod
+    def _slow_of(thr: list[float]) -> bool:
+        """The slow_classified rule (W4b on the downloads seen) on a given list of measured goodputs."""
+        if not thr:
+            return False
+        a = np.asarray(thr, float)
         m8 = np.convolve(a, np.ones(4) / 4, "valid").min() if len(a) >= 4 else a.mean()
         return bool(m8 < 1500 or np.median(a) < 6000)
 
@@ -360,6 +391,8 @@ class ReplAwarePolicy:
             for i, r in enumerate(pend[3]):
                 self.rungs[k - 1 - len(pend[3]) + i] = r
         self.rungs[k - 1] = int(state.last_rung)                           # the played rung of segment k-1 (after any abandonment)
+        if self._rq is not None:                                           # L2 lever rq: the online slow flag (goodputs of the downloads seen, incl. the last one)
+            self._rq.flag = "slow" if self._slow_of(self._thr + [float(state.throughput_kbps)]) else "normal"
         lv, n = self.lv, self.n_rungs
         if lv.get("srch"):
             return self._decide_srch(state, k, abandoned)
@@ -661,6 +694,9 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
                            "sim14/candidate14.py": _sha(Path(CAND14.__file__).read_bytes())}}
     if lv.get("srch"):
         cfg["code_sha256"].update(_srch_pins())
+    if "rq" in lv:                                                  # L2: recalibration map + its code pinned (only when the lever is on: other frozen configs unchanged)
+        cfg["rq"] = {"map_file": "recal15/rq_map.json", "map_file_sha256": _sha(RQ_MAP.read_bytes()), "mode": "slowonly" if "rq_slowonly" in lv else "cond"}
+        cfg["code_sha256"]["recal15/rq.py"] = _sha(RQ_PY.read_bytes())
     cfg["sha256"] = CAND14.config_sha(cfg)
     sp = out / f"r15_shared_{name}.json"
     sp.write_text(json.dumps(cfg, indent=1, sort_keys=True) + "\n")
@@ -680,6 +716,10 @@ def build_frozen15(spec: str | int | dict[str, Any], variant_json: str | Path, s
     f1 = cfg.get("f1")
     if f1 is None or _sha(F1_CONFIG.read_bytes()) != f1["config_file_sha256"] or load_f1_config()["tau_cal"] != f1["tau_cal"] or AB_FRAC != f1["ab_frac"]:
         raise RuntimeError("F1 calibration config (f1_config.json tau_cal / AB_FRAC) differs from the frozen one")
+    if "rq" in cfg["levers"]:
+        here["recal15/rq.py"] = RQ_PY
+        if "rq" not in cfg or _sha(RQ_MAP.read_bytes()) != cfg["rq"]["map_file_sha256"]:
+            raise RuntimeError("rq recalibration map differs from the frozen one")
     for k, want in cfg["code_sha256"].items():
         if k in ("search15/srch15.py", "oracle15/sim_b.py", "oracle15/search_b.py"):
             if _sha((W3 / k).read_bytes()) != want:
