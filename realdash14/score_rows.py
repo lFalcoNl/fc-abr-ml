@@ -13,6 +13,7 @@ import argparse
 import gzip
 import json
 import sys
+import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -36,7 +37,15 @@ def main() -> None:
     out = Path(a.out or str(run).replace(".jsonl", ".scored.jsonl"))
     n = bad = 0
     with gzip.open(str(run) + ".logs.jsonl.gz", "rt") as lg, out.open("w") as fh:
-        for line in lg:
+        it = iter(lg)
+        while True:
+            try:
+                line = next(it)
+            except StopIteration:
+                break
+            except (zlib.error, EOFError, OSError) as e:                 # gz tail damaged (container restart during an append): keep what is readable
+                print(f"log unreadable after {n} windows ({type(e).__name__}); rows without logs are not scored", file=sys.stderr)
+                break
             w = json.loads(line)
             arms = {}
             for slot, L in w["logs"].items():
