@@ -99,6 +99,7 @@ class SegmentServer(H.SegmentServer):
         script = HERE / "server14.py" if MEDIA14 else ROOT / "realplayer13" / "server.py"
         self.proc = subprocess.Popen([sys.executable, str(script), "--media", str(media_dir()), "--port", str(H.SERVER_PORT)],
                                      stdout=subprocess.DEVNULL)
+        _remember(self.proc.pid)
         for _ in range(3000):
             try:
                 self.log("_")
@@ -112,6 +113,14 @@ ARMS = ("dashjs_throughput", "dashjs_bola", "svc:robustmpc", "svc:fugu")      # 
 N_SEGMENTS = 49
 
 
+PIDFILE = Path("/tmp/rd14_pids")
+
+
+def _remember(pid: int) -> None:
+    with PIDFILE.open("a") as fh:
+        fh.write(f"{pid}\n")
+
+
 class Decider14(H.Decider):
     """``decider14.py`` of lane ``n`` on its Unix socket."""
 
@@ -122,6 +131,7 @@ class Decider14(H.Decider):
         assert self.proc.stdout is not None
         if self.proc.stdout.readline().strip() != "ready":
             raise RuntimeError(f"decider {n} did not start")
+        _remember(self.proc.pid)
 
 
 def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: list[float], n_segments: int | None = None) -> dict[str, Any]:
