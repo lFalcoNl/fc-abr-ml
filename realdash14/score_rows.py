@@ -20,6 +20,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "metrics"))
 sys.path.insert(0, str(ROOT / "third_party" / "itu_p1203"))
 import score_session as S  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import onscreen as OS  # noqa: E402
 
 
 def _playhead(ev):
@@ -51,44 +53,24 @@ def _playhead(ev):
 
 
 def onscreen(ev, vmaf):
-    """Per segment index, the copy shown at each media instant = the latest download of that index that had landed. Returns the slice list per rule
-    (primary time-weighted, strict in-time = copy present when the playhead reaches the segment start, last-download = old rule) and the metrics."""
+    """Event log -> inputs of the pure module onscreen.py (shared with sim15); returns the slices per rule, the dominant-copy log and the replacement-burst stall seconds."""
     media, wall, mt, stalls = _playhead(ev)
+    ff = next(e["t"] for e in ev if e["type"] == "first_frame")
     copies = {}
     for e in ev:
         if e["type"] == "segment_loaded":
             copies.setdefault(int(e["index"]), []).append(e)
     D = next(iter(copies.values()))[0]["media_duration_s"]
-    rules = {"tw": [], "strict": [], "lastdl": []}
-    dom = {}
-    for i in sorted(copies):
-        lo, hi = i * D, (i + 1) * D                             # full segment weights (as the legacy rule); a copy landing after the playhead stopped (media(t) > mt) gets no share
-        if lo >= mt - 1e-9:
-            continue
-        cs = sorted(copies[i], key=lambda e: e["t"])
-        # time-weighted: copy c shows from max(lo, media(landing)) until the next copy lands
-        sl = []
-        for n, c in enumerate(cs):
-            start = lo if n == 0 else min(hi, max(lo, min(mt, media(c["t"]))))
-            stop = hi if n + 1 == len(cs) else min(hi, max(lo, min(mt, media(cs[n + 1]["t"]))))
-            if stop > start + 1e-9:
-                sl.append((c, stop - start))
-        if not sl:
-            sl = [(cs[-1], hi - lo)]
-        rules["tw"] += sl
-        have = [c for c in cs if c["t"] <= wall(lo) + 1e-6] or cs[:1]
-        rules["strict"].append((have[-1], hi - lo))
-        rules["lastdl"].append((cs[-1], hi - lo))
-        dom[i] = max(sl, key=lambda x: x[1])[0]               # dominant copy: whole-segment features (P.1203, switches) use the copy shown longest
+    r = OS.onscreen(copies, ff, stalls, mt, D)
+    rules, dom = r["slices"], r["dominant"]
     # stall seconds inside replacement bursts: stall time overlapping the in-flight interval of a replacement (non-first) download of an index
     bursts = sorted((c["t_request_ms"], c["t"]) for cs in copies.values() for c in sorted(cs, key=lambda e: e["t"])[1:] if c.get("t_request_ms") is not None)
     in_burst = 0.0
     for a, b in stalls:
         for x, y in bursts:
             in_burst += max(0.0, min(b, y) - max(a, x)) / 1000.0
-    n_repl = len(bursts)
     return {"dominant_log": [e for e in ev if e["type"] != "segment_loaded"] + [dom[i] for i in sorted(dom)], "rules": rules, "mt": mt,
-            "stall_in_replacement_s": in_burst, "replacement_downloads": n_repl}
+            "stall_in_replacement_s": in_burst, "replacement_downloads": len(bursts)}
 
 
 def rule_metrics(rules, vmaf, reb, st):
