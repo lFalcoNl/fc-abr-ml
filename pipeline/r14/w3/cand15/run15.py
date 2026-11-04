@@ -55,6 +55,14 @@ def key_of(lv: dict[str, Any]) -> str:
             k += f"_tvc{n['srch_tv_cap']:g}"
         if "srch_tv_ref" in n:
             k += f"_tvf{n['srch_tv_ref']:g}"
+    if n.get("s16_tree"):
+        k += f"_s16t{n['s16_tree']}d{n['s16_dt']:g}"
+    if "s16_alpha" in n:
+        k += f"_s16a{n['s16_alpha']:g}"
+    if n.get("s16_ah"):
+        k += f"_s16ah{n['s16_ah_lo']}-{n['s16_ah_hi']}s{n['s16_ah_sp']:g}"
+    if n.get("s16_vf"):
+        k += f"_s16vf{Path(n['s16_vf']).stem}w{n['s16_vf_w']:g}"
     if n.get("imit"):
         k += f"_imit{n['imit']}_{Path(n['imit_model']).stem}" + (f"_w{n['imit_w']:g}" if "imit_w" in n else "")
     return k

@@ -76,9 +76,12 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref",
+              "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
 SRCH_KEYS = ("srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref")
+S16_KEYS = ("s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w")
+S16_DIR = W3 / "strat16"
 SRCH_DIR = W3 / "search15"
 IMIT_DIR = W3 / "imit15"
 IMIT_KEYS = ("imit", "imit_model", "imit_w")
@@ -235,6 +238,41 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError("srch replaces the planner: it does not stack with the other levers")
     elif any(lv.get(x) not in (None, 0, False, "none", "None") for x in SRCH_KEYS[1:]):
         raise ValueError("srch_* levers need srch=1")
+    # strat16 levers (strat16/srch16.py): present in the normalised dict only when on; they need srch=1
+    _off = (None, 0, 0.0, False, "none", "None")
+    if any(lv.get(x) not in _off for x in S16_KEYS):
+        if not out.get("srch"):
+            raise ValueError("s16_* levers need srch=1")
+        if lv.get("s16_tree") not in _off:
+            out["s16_tree"] = str(lv["s16_tree"])
+            if any(not x.isdigit() or not 1 <= int(x) <= 3 for x in out["s16_tree"].split("-")):
+                raise ValueError(f"s16_tree {out['s16_tree']!r}")
+            out["s16_dt"] = float(lv.get("s16_dt", 4.0))
+            if out["s16_dt"] < 1:
+                raise ValueError("s16_dt >= 1")
+        elif lv.get("s16_dt") not in _off:
+            raise ValueError("s16_dt needs s16_tree")
+        if lv.get("s16_alpha") not in _off:
+            out["s16_alpha"] = float(lv["s16_alpha"])
+            if not 0 < out["s16_alpha"] <= 1:
+                raise ValueError("s16_alpha in (0, 1]")
+        if lv.get("s16_ah") not in _off:
+            out["s16_ah"] = 1
+            out["s16_ah_lo"], out["s16_ah_hi"] = int(lv.get("s16_ah_lo", 4)), int(lv.get("s16_ah_hi", 10))
+            out["s16_ah_sp"] = float(lv.get("s16_ah_sp", 0.0))
+            if not 1 <= out["s16_ah_lo"] <= out["s16_ah_hi"]:
+                raise ValueError("s16_ah_lo <= s16_ah_hi")
+        elif any(lv.get(x) not in _off for x in ("s16_ah_lo", "s16_ah_hi", "s16_ah_sp")):
+            raise ValueError("s16_ah_* need s16_ah")
+        if lv.get("s16_vf") not in _off:
+            out["s16_vf"] = str(lv["s16_vf"])
+            out["s16_vf_w"] = float(lv.get("s16_vf_w", 1.0))
+            if out["s16_vf_w"] <= 0:
+                raise ValueError("s16_vf_w > 0")
+        elif lv.get("s16_vf_w") not in _off:
+            raise ValueError("s16_vf_w needs s16_vf")
+        if not any(x in out for x in S16_KEYS):
+            raise ValueError("no s16 lever on")
     # L5 imit (imit15/): imitation of oracle B.  'policy': the net picks the rung (the learned abandonment rule is the wrapped candidate's, unchanged);
     # 'prior': w * log-softmax(net) is added to the planner's scores (stacks with the F1/F3 levers).  Present in the normalised dict only when on.
     if lv.get("imit") not in (None, 0, False, "none", "None"):
@@ -306,6 +344,7 @@ class ReplAwarePolicy:
         self._rq: Any = None                                              # L2 lever rq: the RQForecaster wrapped around inner._fc (None = off)
         self._dbg: Any = None                                              # srch debug world (tests only)
         self._srch: Any = None
+        self._s16 = False
         self._imit_core: Any = None                                        # L5 imit: feature machinery (imit15/feat.py)
         self._imit_net: Any = None
         self._imit_ctx: Any = None
@@ -323,6 +362,16 @@ class ReplAwarePolicy:
             self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"],
                                     tv=self.lv.get("srch_tv", 0.0), tvr=self.lv.get("srch_tvr", 0.0),
                                     tv_cap=self.lv.get("srch_tv_cap", 20.0), tv_ref=self.lv.get("srch_tv_ref", 8.0))
+            if any(x in self.lv for x in S16_KEYS):                           # strat16: subclass of Srch; all s16 levers off never gets here
+                sys.path.insert(0, str(S16_DIR))
+                import srch16 as S16
+                lv = self.lv
+                self._s16 = True
+                self._srch = S16.Srch16(lv["srch_lam"], lv["srch_H"], lv["srch_beam"], lv["srch_q"], lv["srch_risk"], tv=lv.get("srch_tv", 0.0),
+                                        tvr=lv.get("srch_tvr", 0.0), tv_cap=lv.get("srch_tv_cap", 20.0), tv_ref=lv.get("srch_tv_ref", 8.0),
+                                        tree=lv.get("s16_tree"), tree_dt=lv.get("s16_dt", 4.0), alpha=lv.get("s16_alpha"), ah=bool(lv.get("s16_ah")),
+                                        ah_lo=lv.get("s16_ah_lo", 4), ah_hi=lv.get("s16_ah_hi", 10), ah_sp=lv.get("s16_ah_sp", 0.0),
+                                        vf=(W3 / lv["s16_vf"]) if lv.get("s16_vf") else None, vf_w=lv.get("s16_vf_w", 1.0))
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
         if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or "up_f" in self.lv or F3.TEST_FORCE:
@@ -673,6 +722,8 @@ class ReplAwarePolicy:
             table = np.sort(inner._fc(feats), axis=0)                       # (taus, horizons) log relative capacity: the planner's own forecast
             traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms))
             S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
+            if self._s16:
+                self._srch.begin(inner, state, k, table, lvl, abandoned, self._first)
         else:
             assert D.S.nmax == k - 1, (D.S.nmax, k)
             traces = [D.trace]
@@ -693,6 +744,8 @@ class ReplAwarePolicy:
                 D.diffs.append(d)
                 S = Sr
         rung = max(0, min(n - 1, self._srch.choose(traces, S)))
+        if self._s16:
+            self._srch.commit(rung)
         n_rep, cov, ecov = F1.fs_replay(self.rungs, k, buf, last, rung, tgt, in_ab, playing)
         if n_rep:
             for i in range(cov, k):
@@ -920,6 +973,10 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
                            "sim14/candidate14.py": _sha(Path(CAND14.__file__).read_bytes())}}
     if lv.get("srch"):
         cfg["code_sha256"].update(_srch_pins())
+    if any(x in lv for x in S16_KEYS):                              # strat16: code (+ the value-function model file) pinned only when a strat16 lever is on
+        cfg["code_sha256"].update({f"strat16/{f}": _sha((S16_DIR / f).read_bytes()) for f in ("srch16.py", "vf.py")})
+        if lv.get("s16_vf"):
+            cfg["s16_vf"] = {"model_file": lv["s16_vf"], "model_file_sha256": _sha((W3 / lv["s16_vf"]).read_bytes())}
     if lv.get("imit"):                                              # L5: the pinned model file + the feature code
         cfg["imit"] = {"model_file": lv["imit_model"], "model_file_sha256": _sha((W3 / lv["imit_model"]).read_bytes()), "mode": lv["imit"],
                        "w": lv.get("imit_w"), "decide_latency_budget_ms": 50}
@@ -954,12 +1011,16 @@ def build_frozen15(spec: str | int | dict[str, Any], variant_json: str | Path, s
             raise RuntimeError("rq recalibration map differs from the frozen one")
     if "cand15/ablate15.py" in cfg["code_sha256"]:
         here["cand15/ablate15.py"] = HERE / "ablate15.py"
+    if cfg["levers"].get("s16_vf"):
+        sv = cfg.get("s16_vf")
+        if sv is None or sv["model_file"] != cfg["levers"]["s16_vf"] or _sha((W3 / sv["model_file"]).read_bytes()) != sv["model_file_sha256"]:
+            raise RuntimeError("strat16 value-function model file differs from the frozen one")
     if cfg["levers"].get("imit"):
         im = cfg.get("imit")
         if im is None or im["model_file"] != cfg["levers"]["imit_model"] or _sha((W3 / im["model_file"]).read_bytes()) != im["model_file_sha256"]:
             raise RuntimeError("imit model file differs from the frozen one")
     for k, want in cfg["code_sha256"].items():
-        if k in ("search15/srch15.py", "oracle15/sim_b.py", "oracle15/search_b.py", "imit15/feat.py"):
+        if k in ("search15/srch15.py", "oracle15/sim_b.py", "oracle15/search_b.py", "imit15/feat.py", "strat16/srch16.py", "strat16/vf.py"):
             if _sha((W3 / k).read_bytes()) != want:
                 raise RuntimeError(f"{k} differs from the frozen config")
             continue
