@@ -219,3 +219,7 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 - N must be a multiple of 3000 (kit segments of 60 windows x 50 machines): allowed N = 3000, 6000, 9000, 12000; power14/freeze14 step 3000.
 - Enrichment fallback (fewer than N/2 slow windows in the drawn week): N_eff = 2S rounded DOWN to a multiple of 3000 (minimum 3000; below that the next complete month in the draw order is used, as already registered). Fixed now so no amendment is needed after the draw.
 - dashjs_dynamic is played on the main windows as a 6th descriptive arm (arm_order6) and in the replicate; W1 switches gate14 to arm_order6.
+
+## 2026-11-04 18:10Z: final-week window source and data path (coordinator)
+- The enriched draw uses the WHOLE drawn week (all windows in hash order; a Puffer week has ~200k windows, e.g. 2024-05 had 217,477; slow share ~5-8% -> ~10-16k slow), not the first 6000 hash positions. enrich_select takes the first N/2 slow and N/2 normal (+250/250 replicate) in hash order over the whole week. The "too few slow -> next month" fallback stays as registered.
+- Data path: after the draw, one builder session (fresh container, enough disk) downloads that week's Puffer traces, classifies all windows (trace-only), builds ONLY the selected windows (main + replicate) into a windows npz with sha256, commits the id->window map (enrich14) and pushes the npz to a data branch; the 49 workers fetch it by sparse checkout and verify the hash. Built and tested end-to-end on a burned week (RP13) before the freeze; the builder code is pinned in freeze14.
