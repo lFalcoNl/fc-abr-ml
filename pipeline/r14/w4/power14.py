@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """R14 sample size: smallest N (windows) at which ALL 12 primary tests pass (Holm) with probability >= 0.9 (cap 6000).
 
-Family (DECISIONS 2026-11-04 04:50Z, amended 14:35Z; analysis14.default_tests): 9 superiority tests + 3 NON-INFERIORITY
-tests (rebuffer ratio vs dashjs_bola, robustmpc, margin 0.001; mean VMAF vs fugu, margin 1.0). An NI test uses the same simulated mean advantage and cluster-robust
+Family (DECISIONS 2026-11-04 14:50Z; analysis14.default_tests): 12 SUPERIORITY tests (the earlier NI margins are
+superseded; NI support stays for explicit margins=...). An NI test uses the same simulated mean advantage and cluster-robust
 SE with the margin added: z = (mean + margin) / se (H0: advantage <= -margin), exactly as analysis14 shifts the
 bootstrap distribution. The joint power (all 12 pass, Holm over the 12) is the criterion. margins: Pop(...,
 margins={"c:m": delta}) / plan(..., margins=...); default = the analysis14 family's margins by test key, else 0.
