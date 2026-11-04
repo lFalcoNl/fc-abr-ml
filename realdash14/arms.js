@@ -29,7 +29,7 @@
   FCABR.installRules = function (player, arm, cfg, ctl) {
     FCABR.player = player;
     const E = dashjs.MediaPlayer.events;
-    const st = {playing: false, firstStart: {}, bufAtReq: {}, check: {}, lastK: {}, attempts: {}};
+    const st = {completed: {}, abandoned: {}, playing: false, firstStart: {}, bufAtReq: {}, check: {}, lastK: {}, attempts: {}};
     FCABR.state = st;
     player.on(E.FRAGMENT_LOADING_STARTED, e => {
       const r = e.request;
@@ -38,6 +38,7 @@
       st.attempts[r.index] = (st.attempts[r.index] || 0) + 1;
       st.bufAtReq[r.index] = bufLen();
     });
+    player.on(E.FRAGMENT_LOADING_ABANDONED, e => { if (e.request && e.request.mediaType === "video") st.abandoned[e.request.index] = true; });
     ctl.video.addEventListener("playing", () => { st.playing = true; });
     if (!arm.startsWith("svc:")) return;
     const policy = arm.slice(4);
@@ -46,8 +47,10 @@
     player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
       const r = e.request;
       if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
+      if (st.completed[r.index]) return;                    // replacement download (fast switch): not a new decision point
+      st.completed[r.index] = true;
       st.done.push({index: r.index, rung: r.quality, bytes: r.bytesLoaded, start: +r.requestStartDate,
-                    first_byte: +r.firstByteDate, end: +r.requestEndDate, attempts: st.attempts[r.index] || 1});
+                    first_byte: +r.firstByteDate, end: +r.requestEndDate, abandoned: !!st.abandoned[r.index]});
     });
     let cached = null;                              // one decision per segment (dash.js may ask more than once)
     function QualityRule() {
@@ -62,7 +65,7 @@
           if (k > 0) {
             const d = st.done[k - 1];
             last = {rung: d.rung, bytes: d.bytes, fetch_s: (d.end - st.firstStart[d.index]) / 1000, final_s: (d.end - d.start) / 1000,
-                    ttfb_s: (d.first_byte - d.start) / 1000, abandoned: d.attempts > 1};
+                    ttfb_s: (d.first_byte - d.start) / 1000, abandoned: d.abandoned};
           }
           const t0 = performance.now();
           const ans = postSync("/decide", {sid: ctl.sid, k, buffer_s: bufLen(), playing: st.playing, last});
@@ -86,7 +89,7 @@
         const sr = SwitchRequest(context).create();
         const req = rc.getCurrentRequest();
         if (!req || isNaN(req.index) || !st.check[req.index] || !req.requestStartDate) return sr;
-        if ((st.attempts[req.index] || 1) > 1) return sr;                     // the refetch is never abandoned
+        if (st.abandoned[req.index] || st.completed[req.index]) return sr;                     // the refetch is never abandoned
         const k = Math.floor((Date.now() - req.requestStartDate.getTime()) / 1000);
         if (k < 1 || k <= (st.lastK[req.index] || 0)) return sr;
         st.lastK[req.index] = k;

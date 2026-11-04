@@ -39,6 +39,19 @@ LOG_LOCK = threading.Lock()
 LOG: Path | None = None
 
 
+class LoggedTCP(RealTCP):
+    """RealTCP that remembers every reading it hands to the algorithm (logged with the decision, replayed in the parity test)."""
+
+    def __init__(self, sid: str) -> None:
+        super().__init__(sid)
+        self.calls: list[list[Any]] = []
+
+    def at_send(self, k: int) -> Any:
+        v = super().at_send(k)
+        self.calls.append([k, list(v)])
+        return v
+
+
 class ReleasedSession(MeasuredSession):
     """MeasuredSession's bookkeeping with Puffer's released algorithm as the policy (no abandonment)."""
 
@@ -70,7 +83,7 @@ class ReleasedSession(MeasuredSession):
         self.abandon = None
         self.ps = PlayerState(lcb=ConformalLCB(sc.policy.step_delta))
         self.policy.reset()
-        self.policy.bind(RealTCP(sid), (spec or {}).get("n_segments", N_SEGMENTS))
+        self.policy.bind(LoggedTCP(sid), (spec or {}).get("n_segments", N_SEGMENTS))
 
 
 def media_spec() -> dict | None:
@@ -108,12 +121,18 @@ def handle(conn: socket.socket) -> None:
                 print(f"DECIDER ERROR sid={first.get('sid')} k={body.get('k')} policy_k={getattr(ms.policy, 'k', None)} seg_index={ms.ps.segment_index}", file=sys.stderr, flush=True)
                 traceback.print_exc()
                 raise
+            tcp_log = getattr(getattr(ms.policy, "tcp", None), "calls", None)
+            if tcp_log is not None and body["path"] == "/decide":
+                reply_tcp = list(tcp_log)
+                tcp_log.clear()
+            else:
+                reply_tcp = None
             if body["path"] == "/progress":
                 reply["prob"] = probs[-1] if len(probs) > n0 else None
             if LOG is not None:
                 with LOG_LOCK, open(LOG, "a") as fh:
                     fh.write(json.dumps({"sid": first.get("sid"), "policy": first["policy"], "t": t0, "dt": time.time() - t0,
-                                         **body, **reply}) + "\n")
+                                         "tcp": reply_tcp, **body, **reply}) + "\n")
             f.write(json.dumps(reply) + "\n")
             f.flush()
 

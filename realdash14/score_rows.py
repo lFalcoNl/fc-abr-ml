@@ -40,7 +40,15 @@ def main() -> None:
             arms = {}
             for slot, L in w["logs"].items():
                 try:
-                    arms[slot] = S.score(L["events"], vmaf)
+                    ev = [e for e in L["events"] if not (e["type"] == "quality_change" and (e.get("from_rung") is None or e.get("to_rung") is None))]   # first rendered quality: no "from" (logs of before the player fix)
+                    last = {}
+                    for e in ev:                                   # dash.js fast switch (default) re-downloads buffered segments: the
+                        if e["type"] == "segment_loaded":           # last download of an index is the one played; the rest is waste
+                            last[e["index"]] = e["t"]
+                    waste = sum(e["bytes"] for e in ev if e["type"] == "segment_loaded" and e["t"] != last[e["index"]])
+                    ev = [e for e in ev if e["type"] != "segment_loaded" or e["t"] == last[e["index"]]]
+                    arms[slot] = S.score(ev, vmaf)
+                    arms[slot]["redownload_bytes"] = waste
                 except Exception as e:                       # reported, never swallowed
                     print(f"window {w['i']} {slot}: cannot score ({type(e).__name__}: {e})", file=sys.stderr)
                     bad += 1

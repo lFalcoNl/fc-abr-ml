@@ -40,7 +40,7 @@ async function main() {
   if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(ffc);
   else v.addEventListener("loadeddata", ffc, {once: true});
   player.on(E.QUALITY_CHANGE_RENDERED, e => {
-    if (e.mediaType !== "video" || e.oldQuality === undefined || e.oldQuality === null) return;
+    if (e.mediaType !== "video" || !Number.isInteger(e.oldQuality) || !Number.isInteger(e.newQuality)) return;   // the first rendered quality has no "from"
     ev("quality_change", {from_rung: e.oldQuality, to_rung: e.newQuality});
   });
   player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
