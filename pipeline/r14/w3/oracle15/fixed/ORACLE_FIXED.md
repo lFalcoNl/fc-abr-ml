@@ -1,3 +1,23 @@
+# Oracle B re-run under the fixed rules (LEDGER 50ef336b), SEL subset subB (150 slow + 150 normal, seed 15100). Development data only.
+
+Code: run_b_fixed.py (stage 1), cand15/rescore_main.py (stage 2, unchanged), score_fixed.py (stage 3), boot_fixed.py, check_arrivals.py; rows runs/oBf_*.jsonl (300 rows per cell, cand15 v2 layout with copies/arrivals/playhead,
+metrics main@53b0c107, on-screen time-weighted rule from W1's vendored onscreen_af6f45bc via sim15/score_main.py); numbers ORACLE_FIXED.json (+ BOOT_FIXED.json). oracle15's existing files are untouched.
+
+## Verdict (gate applied literally): FEASIBLE, but only by a thin margin and only with the stronger search
+* Gate: slow VMAF >= Fugu raw + 0.5 = 89.52; slow rebuffer <= BOLA calibrated - 0.002 = 0.0109; normal VMAF >= best comparator normal VMAF = 97.25 (Fugu); pooled Yin > every comparator (max 3674, dashjs_throughput calibrated).
+* PRIMARY (segment 0 = rung 2, as every arm under the start rule): H6 beam 4 passes at lambda 40, 80 and 160 (slow VMAF 89.83 / 89.63 / 89.52). Best point H6b4 lambda 40: slow VMAF 89.83 (+0.31 over the target), slow rebuffer 0.0075
+  (+0.0035 margin), normal VMAF 97.34 (+0.08), pooled Yin 4225 (+551). Thinnest passing point: H6b4 lambda 160, slow VMAF +0.002 over the target.
+* H6 GREEDY (beam 1, the spec's first setting) FAILS the slow-VMAF condition at every lambda under the start-2 rule: 89.26 / 88.96 / 88.71 at lambda 40 / 80 / 160, short by 0.27 / 0.56 / 0.81 (closest: lambda 40, -0.27). Everything else passes.
+* Free segment 0 (the oracle also picks rung 0 to 7 for segment 0, as the original oracle B did; not the rule): H6b4 lambda 40 passes by +0.49 (90.02), lambda 80 by +0.10; H6b4 lambda 160 and all greedy cells fail (greedy lambda 40 closest, -0.07).
+* The only binding condition is slow VMAF. Rebuffer, normal VMAF and Yin pass in every cell (Yin by 437 to 643). Normal VMAF clears Fugu's by only +0.06 to +0.08 under start 2 (free segment 0 gives +0.5 to +0.7).
+* Statistical caveat (150 slow windows, paired window bootstrap vs Fugu, 2000 resamples seed 15; the gate itself is per-cell means with no CI): VMAF advantage over Fugu in the slow stratum, required +0.5:
+  H6b4 start-2 lambda 40: +0.81 [95% CI +0.27, +1.22], P(adv >= 0.5) 0.88; lambda 80: +0.61 [+0.07, +1.00], 0.68; lambda 160: +0.50 [-0.03, +0.89], 0.53; greedy lambda 40: +0.23 [-0.32, +0.64], 0.13.
+  So "feasible" is a point-estimate statement that rests on beam 4, and the CI at the best cell does not clear the +0.5 bar (lower end +0.27).
+* Context: the best ML anchor (srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2) on the same 300 windows: slow VMAF 86.16 (3.7 below the oracle best 89.83, 3.4 below the target), pooled Yin 3797 (oracle 4225).
+  The oracle's headroom over Fugu is +0.8 VMAF at best, against the causal ML's present deficit of -2.9 to Fugu on this subset.
+
+## Frontier table (on-screen time-weighted scoring, main@53b0c107, start rung 2 for comparators; d = distance to the gate condition, + = pass, X = violated; pooled = 0.5 slow + 0.5 normal)
+
 ### Oracle B, fixed rules, segment 0 = rung 2 (rule-consistent; PRIMARY)
 
 | lambda | search | slow VMAF | slow rebuffer | normal VMAF | normal rebuffer | pooled Yin | d(slow VMAF) | d(slow rebuf) | d(normal VMAF) | d(Yin) | vs MPC slow VMAF | vs MPC pooled VMAF | vs Fugu Yin raw / cal | verdict |
@@ -56,22 +76,21 @@ Targets: slow VMAF >= 89.52 (Fugu raw + 0.5); slow rebuffer <= 0.0109 (BOLA cali
 
 ## Calibration (BOLA and others)
 Slow-stratum browser/sim ratios of mean rebuffer (sim15/results/VALIDATION.json, config sim15 + qc 0.36 s; normal = 1): dashjs_throughput 1.100, dashjs_bola 1.804, released_robustmpc 0.875, released_fugu 0.972.
-Do they need re-measuring under the start rule? BOLA (and dash.js throughput) already started at rung 2 in the validation sim and the on-screen rule does not touch stall/rebuffer metrics, so the BOLA ratio that sets the rebuffer target is unaffected: no re-measure needed for the gate.
-The RobustMPC/Fugu ratios were measured with those arms starting at rung 0 in the simulator; under start 2 their simulated slow rebuffer changes (SEL: Fugu 0.0857 to 0.0859, RobustMPC 0.0479 to 0.0492 raw), so their ratios would shift slightly if re-measured (not done: it needs the 466 validation windows, outside this brief's data).
-They enter only the calibrated Yin of Fugu/RobustMPC; the Yin comparison is bound by dashjs_throughput (3674) and the oracle clears every comparator by 437 or more, so no verdict depends on them. Fugu Yin margins are in the table (raw / calibrated).
+Re-measuring under the start rule: BOLA (and dash.js throughput) already started at rung 2 in the validation sim and the on-screen rule does not touch stall/rebuffer metrics, so the BOLA ratio that sets the rebuffer target is unaffected: no re-measure needed for the gate.
+The RobustMPC/Fugu ratios were measured with those arms starting at rung 0; under start 2 their simulated slow rebuffer shifts slightly (SEL, raw: Fugu 0.0857 to 0.0859, RobustMPC 0.0479 to 0.0492), so those two ratios would move a little if re-measured (not done: needs the 466 validation windows, outside this brief's data).
+They enter only the calibrated Yin of Fugu/RobustMPC; the Yin test is bound by dashjs_throughput (3674) and the oracle clears every comparator by 437 or more, so no verdict depends on them.
 
 ## Checks
-* Segment-0 rung of the ML: verified in cand15/runs/sel_v2: srch_l40_H6_b1_..._tv2 and the other ML cells start at rung 2 in 1200/1200 windows (st.first_rung); Fugu and RobustMPC rows 1200/1200 at rung 2 too. The oracle in the f2 mode starts at rung 2 in 300/300 windows of every cell (asserted); free mode picks 0..7 (counts in the json).
-* Every oracle session (3600) was replayed through the genuine sim15 loop with the scripted choices (Opts SCREEN_OPTS_V2, log on); the replay equalled sim_b's session field by field (rungs, per-segment stalls, startup, buffers, download times, wrapped, capped, abandons) in 3600/3600 (asserted in run_b_fixed.py).
-  The logged copies/arrivals/playhead are therefore sim15's own.
+* Segment-0 rung of the ML: cand15/runs/sel_v2 srch_l40_H6_b1_..._tv2 (and the other ML cell checked) start at rung 2 in 1200/1200 windows (st.first_rung); Fugu and RobustMPC rows 1200/1200 at rung 2. The oracle in the f2 mode starts at rung 2 in 300/300 windows of every cell (asserted); the free mode picks 0..7 (counts in the json).
+* Every oracle session (3600) was replayed through the genuine sim15 loop with the scripted choices (Opts SCREEN_OPTS_V2, log on); the replay equalled sim_b's session field by field (rungs, per-segment stalls, startup, buffers, download times, wrapped, capped, abandons) in 3600/3600 (asserted in run_b_fixed.py). The logged copies/arrivals/playhead are therefore sim15's own.
 * check_arrivals.py: sim_b stepped iteration by iteration against sim15's raw log on 12 sessions (3 slow + 3 normal windows x free/f2, H6b1 lambda 40; 796 copies incl. replacements): copy lists (rung, arrival time to 1e-9) identical 12/12; media position implied by sim_b at every arrival equals sim15's playhead (max diff 1.4e-14).
-* rescore_main.py asserts the log rebuilt from the stored copies/playhead reproduces the simulator's stall duration, startup, stall count, rebuffer ratio and worst stall for all 3600 rows (no assertion fired).
-* Window ids, names and strata of subB equal those of the cand15 sel_v2 comparator rows (asserted for all 300 windows x 4 comparators + the ML anchor; all rows tagged main@53b0c107).
-* Search unchanged (search_b.Searcher; H6 greedy beam 1 and beam 4; lambda 40/80/160; objective as before). Lambda 5/10/20 and H10b4 of the old oracle B were not re-run (they failed the rebuffer condition before / were outside this brief).
+* rescore_main.py asserts the log rebuilt from stored copies/playhead reproduces the simulator's stall duration, startup, stall count, rebuffer ratio and worst stall for all 3600 rows (no assertion fired).
+* Window ids, names and strata of subB equal the cand15 sel_v2 comparator rows (asserted for 300 windows x 4 comparators + the ML anchor; all rows tagged main@53b0c107).
+* Search unchanged (search_b.Searcher; H6 greedy beam 1 and beam 4; lambda 40/80/160). Lambda 5/10/20 and H10b4 of the old oracle B were not re-run.
 
 ## Caveats
-* Search objective keeps the old VMAF accounting: J sums VMAF[final rung] where a replacement counts only if it completes before the playhead reaches the segment (strict in-time, sim15's `final`), whereas the scoring now credits each copy for the share of display time it covers (so the optional "credit only copies landing in time" variant IS the existing objective; a variant crediting mid-segment arrivals was not run).
-  Scoring effect on the oracle is small: slow VMAF on-screen minus strict is +0.03 to +0.12 for the oracle cells vs +0.40 for Fugu (table above), i.e. the time-weighted rule favours the comparators more than the oracle (Fugu: +0.40 slow VMAF, +62 Yin).
-* The objective does not price bandwidth spent on replacement re-downloads (about 20 to 23 replacement requests per session; fastSwitch exploitation), prices startup like a stall, and the search is a greedy-rollout lower bound of the true clairvoyant optimum (finite horizon, no terminal value): a stronger search (beam 4 vs 1 added +0.3 to +0.6 slow VMAF) would raise the bound further; beam-width sensitivity says the point estimate is not converged.
-* Abandonment is the player rule A1 with physics v5, not the ML's learned rule; the oracle sees the true trace (clairvoyant). These are simulator numbers on 150+150 windows, not browser results; comparators are the sim15 rows (start 2, 4.7.4 port for dash.js arms) with browser-calibrated stalls.
-* The gate's comparator for slow VMAF is Fugu raw (as in LEDGER 50ef336b / the original gate); on this subset Fugu slow VMAF rose from 87.61 (old accounting) to 89.02 (start 2 + on-screen), which is what raised the target from 88.11 to 89.52 while the oracle rose less (89.38 to 89.26 at greedy lambda 40 with start 2; the original free-start greedy oracle gave 89.38 old scoring vs 89.45 now).
+* The search objective keeps the old VMAF accounting: J sums VMAF[final rung], where a replacement counts only if it completes before the playhead reaches the segment (strict in-time, sim15's `final`); the scoring now credits each copy for the share of display time it covers. So the optional "credit only copies that land in time" variant IS the existing objective; a variant crediting mid-segment arrivals was not run.
+  The scoring change helps the oracle little: slow VMAF on-screen minus strict is +0.03 to +0.12 for the oracle cells vs +0.40 for Fugu (sensitivity table), so the rule favours the comparators more than the oracle.
+* The objective does not price bandwidth spent on replacement re-downloads (about 20 to 23 replacement requests per session), prices startup like a stall, and the search is a greedy-rollout lower bound of the clairvoyant optimum (finite horizon, no terminal value). Beam 4 vs 1 added +0.3 to +0.8 slow VMAF, so the bound is not converged and a stronger search would raise it.
+* Abandonment is the player rule A1 with physics v5, not the ML's learned rule; the oracle sees the true trace. Simulator numbers on 150+150 windows, not browser results; comparators are the sim15 rows (start 2, 4.7.4 port for dash.js arms) with browser-calibrated stalls.
+* The slow-VMAF target moved from 88.11 (old) to 89.52 because Fugu's subset slow VMAF rose from 87.61 to 89.02 (start rung 2 + on-screen), while the oracle's greedy lambda-40 point stayed near 89.4 (89.38 old, 89.26 start-2 / 89.45 free-start now).
