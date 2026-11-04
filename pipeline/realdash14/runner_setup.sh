@@ -20,6 +20,13 @@ if [ -f "$PIDF" ]; then
   done
   rm -f "$PIDF"
 fi
+# leftovers of pre-pidfile runs: whoever listens on :8800 or holds our decider sockets, only if its cmdline is this repo's server/decider
+for p in $(ss -ltnp 2>/dev/null | grep ":8800 " | sed -n 's/.*pid=\([0-9]*\).*/\1/p'); do
+  if tr '\0' ' ' < "/proc/$p/cmdline" | grep -qE "server14.py|realplayer13/server.py"; then kill "$p" 2>/dev/null || true; sleep 1; fi
+done
+for p in $(ls /proc | grep -E '^[0-9]+$'); do
+  if [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' < "/proc/$p/cmdline" 2>/dev/null | grep -q "realdash14/decider14.py"; then kill "$p" 2>/dev/null || true; fi
+done
 if ss -ltn | grep -q ":8800 "; then echo "port 8800 is busy (a leftover segment server of an earlier attempt?): find it with ss -ltnp | grep 8800 and kill that PID, then rerun"; exit 1; fi
 OUT=${OUT:-/home/user/r14media}
 dpkg --configure -a > /dev/null 2>&1 || true

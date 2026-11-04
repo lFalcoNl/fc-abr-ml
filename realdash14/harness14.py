@@ -26,6 +26,7 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "realplayer13"))
+sys.path.insert(0, str(ROOT / "third_party" / "itu_p1203"))
 import harness as H  # noqa: E402  (realplayer13/harness.py)
 
 MEDIA14 = os.environ.get("RD14_MEDIA")        # dir with r0..r7/{init.mp4,seg1..N.m4s} + media_spec.json (R14 media); unset: the old media

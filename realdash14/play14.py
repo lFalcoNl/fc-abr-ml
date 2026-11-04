@@ -26,6 +26,7 @@ HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(REPO / "realplayer13"))
+sys.path.insert(0, str(REPO / "third_party" / "itu_p1203"))        # vendored P.1203 (p4.py, imported by the window loaders, needs it)
 sys.path.insert(0, str(REPO / "pipeline"))
 sys.path.insert(0, str(REPO / "abr_v2" / "src"))
 
