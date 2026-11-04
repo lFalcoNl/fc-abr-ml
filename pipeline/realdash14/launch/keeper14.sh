@@ -55,7 +55,9 @@ ensure_setup() {
   fi
 }
 log "start machine $K list $LIST freeze $FREEZE"
-for S in 0 1; do
+SEGS=$(python3 pipeline/realdash14/launch/gate14.py segments --list "$LIST") || fatal "cannot read the segment ids of $LIST"
+log "segments: $SEGS"
+for S in $SEGS; do
   try=0
   while :; do
     try=$((try+1)); heartbeat

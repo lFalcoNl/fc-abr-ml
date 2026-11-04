@@ -67,6 +67,7 @@ def load_from_logs(source: str, K: int, S: int, tmp: Path) -> tuple[str | None, 
             r = json.loads(ln)
             meta[r["i"]] = r
     vmaf = json.loads((REPO / "pipeline" / "r14" / "media" / "vmaf_table.json").read_text())
+    ssim = json.loads((REPO / "pipeline" / "r14" / "media" / "ssim_table.json").read_text())
     out, problems = [], []
     for w in SR.iter_windows(lp):
         r = meta.get(w["i"])
@@ -76,7 +77,7 @@ def load_from_logs(source: str, K: int, S: int, tmp: Path) -> tuple[str | None, 
         if r.get("row_sha256") != hashlib.sha256(json.dumps(w).encode()).hexdigest():
             problems.append(f"{tg} window {w['i']}: row_sha256 does not match the logs")
             continue
-        arms, nbad = SR.score_window(w, vmaf)
+        arms, nbad = SR.score_window(w, vmaf, ssim)
         if len(arms) == len(w["logs"]):
             out.append(json.dumps({"i": w["i"], "name": r["name"], "arms": arms}))
     return "\n".join(out), status, problems
@@ -97,6 +98,7 @@ def main() -> None:
     ap.add_argument("--from-logs", action="store_true", help="BLIND final run: workers pushed rows + hashed event logs only; verify row_sha256 and score centrally")
     ap.add_argument("--expect-n", type=int, default=None, help="refuse unless exactly this many windows are merged (default: the length of --list)")
     ap.add_argument("--allow-incomplete", action="store_true")
+    ap.add_argument("--replicate-out", default="", help="rows of the descriptive fastSwitch-off replicate (segment r, 6 arms incl. dashjs_dynamic); never merged into --out")
     ap.add_argument("--seg-len", type=int, default=int(os.environ.get("RD14_SEG_LEN", 60)))
     a = ap.parse_args()
     lst = json.loads(Path(a.list).read_text())
@@ -108,14 +110,22 @@ def main() -> None:
     import tempfile
     tmpdir = Path(tempfile.mkdtemp(prefix="rd14_merge_"))
     rows: dict[int, dict] = {}
+    rep_rows: dict[int, dict] = {}
+    nseg = 2 if "RD14_SEG_LEN" in os.environ else len(wl) // MACHINES // a.seg_len
+    segs = list(range(nseg)) + (["r"] if lst.get("replicate") else [])
     dups: list[str] = []
     rep: dict = {"week": lst.get("week"), "machines": {}, "arm_failures": {}, "windows_with_missing_arms": [], "window_session_s": {}}
     wall: list[float] = []
     for K in machines:
         mine = [i for i in range(len(wl)) if (i // BLOCK) % MACHINES == K]
         m = {"expected": len(mine), "scored": 0, "segments": {}}
-        for S in (0, 1):
-            exp = {wl[p] for p in mine[a.seg_len * S: a.seg_len * S + a.seg_len]}
+        for S in segs:
+            if S == "r":
+                rw = lst["replicate"]["windows"]
+                exp = {rw[p] for p in range(len(rw)) if (p // BLOCK) % MACHINES == K}
+                m["expected_replicate"] = len(exp)
+            else:
+                exp = {wl[p] for p in mine[a.seg_len * S: a.seg_len * S + a.seg_len]}
             if a.from_logs:
                 scored, status, probs = load_from_logs(a.source, K, S, tmpdir)
                 dups += probs
@@ -129,6 +139,11 @@ def main() -> None:
             foreign = [w["i"] for w in got if w["i"] not in exp]
             if foreign:
                 dups.append(f"machine {K} segment {S} holds windows it does not own: {foreign[:5]}")
+            if S == "r":                                           # descriptive replicate: kept apart, outside the primary rows and the N check
+                for w in got:
+                    rep_rows[w["i"]] = {"i": w["i"], "name": w["name"], "recording": str(w["name"]).split("#")[0], "arms": w["arms"], "machine": K, "segment": "r"}
+                m["segments"]["r"] = {"present": True, "expected": len(exp), "scored": len({w["i"] for w in got} & exp)}
+                continue
             for w in got:
                 if w["i"] in rows:
                     dups.append(f"window {w['i']} twice (machine {rows[w['i']]['machine']} and {K}/{S})")
@@ -164,6 +179,11 @@ def main() -> None:
     if dups:
         print("REFUSED (duplicates / foreign windows / hash / N):\n  " + "\n  ".join(dups), file=sys.stderr)
         sys.exit(1)
+    if a.replicate_out:
+        with Path(a.replicate_out).open("w") as fh:
+            for i in sorted(rep_rows):
+                fh.write(json.dumps(rep_rows[i]) + "\n")
+        print(f"{len(rep_rows)} replicate windows -> {a.replicate_out}")
     with Path(a.out).open("w") as fh:
         for i in sorted(rows):
             fh.write(json.dumps(rows[i]) + "\n")
