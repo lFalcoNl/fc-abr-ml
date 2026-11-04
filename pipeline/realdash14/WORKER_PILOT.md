@@ -12,10 +12,10 @@ You never edit tracked code. You only run the commands below and push your two r
    ```
    cd /home/user/fc-abr-ml/abr_v2
    export RD14_MEDIA=/home/user/r14media PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
-   nohup python3 ../realdash14/play14.py --week rp9  --windows step25 --slice K/N --lanes L --tag pilot_rp9_K  --outdir ../realdash14/runs/pilot > /tmp/p9.log 2>&1
-   nohup python3 ../realdash14/play14.py --week rp13 --windows step50 --slice K/N --lanes L --tag pilot_rp13_K --outdir ../realdash14/runs/pilot > /tmp/p13.log 2>&1
+   nohup python3 ../realdash14/play14.py --week rp9  --windows step25 --slice K/N --lanes L --tag pilot_rp9_K  --outdir ../realdash14/runs/pilot --push-branch claude/r14-w1-pilot-K > /tmp/p9.log 2>&1
+   nohup python3 ../realdash14/play14.py --week rp13 --windows step50 --slice K/N --lanes L --tag pilot_rp13_K --outdir ../realdash14/runs/pilot --push-branch claude/r14-w1-pilot-K > /tmp/p13.log 2>&1
    ```
-   (run the second after the first ends; L = number of CPUs (`nproc`), at most 4.) Rerunning the same command resumes.
+   (run the second after the first ends; L = number of CPUs (`nproc`), at most 4.) Rerunning the same command resumes (rows are restored from your branch and pushed to it every 4 windows by the script itself, also after a container restart; play14.py re-asserts ip_forward and frees its own leftover server on :8800). After a container restart rerun setup first (`runner_setup.sh`), then the same play command.
    A run is finished when its log ends with `windows, ... s this run`. If a log shows `lane failure` or a Traceback, rerun the same command once; if it fails again report to the coordinator.
 4. Push (after each finished run): `git checkout -b claude/r14-w1-pilot-K` (once), `git add -f realdash14/runs/pilot/pilot_*_K.jsonl realdash14/runs/pilot/pilot_*_K.jsonl.logs.jsonl.gz`,
    commit "pilot rows K", `git push -u origin claude/r14-w1-pilot-K`. Nothing else is committed.
