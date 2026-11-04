@@ -31,6 +31,7 @@ import json,hashlib,sys
 t=json.load(open('$OUT/vmaf_table.json'))['sha256'];bad=[f'r{r}/{f}' for r,d in t.items() for f,h in d.items() if hashlib.sha256(open(f'$OUT/r{r}/{f}','rb').read()).hexdigest()!=h]
 print('media ok' if not bad else f'SHA MISMATCH {bad[:5]}'); sys.exit(1 if bad else 0)"
 cp -f realdash14/media14/media_spec.json "$OUT/media_spec.json"
+sh pipeline/r14/browser/fetch_chrome.sh        # Chrome for Testing 141.0.7390.37, sha256-checked (owner-approved pin)
 python3 -I -c "
 import json,hashlib
 m=json.load(open('third_party/dashjs/MANIFEST.json'))
@@ -41,6 +42,8 @@ python3 pipeline/r14/released14.py build > /dev/null
 build=third_party/puffer_shim/build/puffer_adapter; "$build" --selftest | tail -1
 export PYTHONPATH="$R/abr_v2/src:$R/pipeline:$R/pipeline/r14"
 if [ "$1" != "--no-selfcheck" ]; then
-  (cd abr_v2 && RD14_MEDIA=$OUT python3 ../realdash14/harness14.py selfcheck)
+  rm -rf /tmp/rd14_selfcheck_log
+  (cd abr_v2 && RD14_MEDIA=$OUT RD14_CHECKLOG=/tmp/rd14_selfcheck_log python3 ../realdash14/harness14.py selfcheck &&
+   RD14_MEDIA_SPEC=$OUT/media_spec.json python3 ../realdash14/replay_parity.py /tmp/rd14_selfcheck_log)    # must print DISAGREEMENTS 0
 fi
 echo "RD14 runner setup OK"
