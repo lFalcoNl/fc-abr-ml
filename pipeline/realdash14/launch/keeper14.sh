@@ -9,6 +9,7 @@
 # Exit codes of `run`: 0 both segments pushed; 2 fatal (gate refused, scoring problem, setup failed, too many retries). Log: /tmp/rd14_keeper.log.
 # Kills only PIDs it knows. No pkill/pgrep.
 R=$(cd "$(dirname "$0")/../../.." && pwd); cd "$R"
+export PYTHONDONTWRITEBYTECODE=1      # a rewritten .pyc must never dirty the freeze check
 LOG=${RD14_KEEPER_LOG:-/tmp/rd14_keeper.log}
 PIDF=/tmp/rd14_keeper.pid
 HB=/tmp/rd14_keeper.hb

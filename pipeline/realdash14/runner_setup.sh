@@ -6,6 +6,7 @@
 # third_party/dashjs/MANIFEST.json), the Puffer shim build (vendored code verified), then a self-check of all 5 arms
 # (short synthetic trace, 8 segments each). Prints "RD14 runner setup OK". No test data is read.
 set -e
+export PYTHONDONTWRITEBYTECODE=1
 trap 'rc=$?; [ "$rc" -ne 0 ] && echo "RD14 runner setup FAILED (exit $rc)"' EXIT
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
 export DEBIAN_FRONTEND=noninteractive
