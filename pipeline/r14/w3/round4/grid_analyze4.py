@@ -48,7 +48,7 @@ def gate_table(md: list[str], t: dict) -> None:
 
 
 def main() -> None:
-    grid = json.loads((HERE / "grid.json").read_text())
+    grid = json.loads((HERE / "grid_v2.json").read_text())
     smp = json.loads((A.R1 / "devtrain_sample.json").read_text())
     stage = int(sys.argv[sys.argv.index("--stage") + 1]) if "--stage" in sys.argv else 1
     RES.mkdir(exist_ok=True)

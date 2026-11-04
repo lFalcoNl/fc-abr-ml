@@ -29,6 +29,15 @@ CHECKS = [
 ]
 
 
+DEFS2 = [
+    ("n1", {"startup": "dp0"}, "k3 + dp0 (startup fill scored at the true buffer): lever check v2 hard startup 4.04 -> 3.24 s, wins vs dash.js on both strata; hard VMAF -0.18 vs k3"),
+    ("n2", {"overrides": {"low_dl_ratio": 2.0}, "startup": "dp0"}, "m2 (cap ratio 2.0, +1.2 hard VMAF vs k3) + dp0 (to win back m2's startup/rebuffer cost)"),
+    ("n3", {"overrides": {"low_dl_ratio": 2.0, "stall_weight": 18.0}, "startup": "dp0"}, "m2 + dp0 + stall_weight 18 (coordinator's list; rebuffer-safer end)"),
+    ("n4", {"overrides": {"low_dl_ratio": 1.5}, "startup": "dp0"}, "ADDED by the worker: m1 (cap ratio 1.5) + dp0; m1 had the smaller startup cost of the cap levers"),
+    ("n5", {"overrides": {"low_dl_ratio": 2.0}, "lam": 2 * LAM, "startup": "dp0"}, "ADDED by the worker: m2 + dp0 + lam x2 (= m4 + dp0), to keep VMAF if dp0 costs it"),
+]
+
+
 def canon(o) -> str:
     return json.dumps(o, sort_keys=True, separators=(",", ":"))
 
@@ -44,7 +53,7 @@ def k3() -> dict:
 def build(ids: list[str] | None = None) -> list[dict]:
     b = k3()
     out = []
-    for vid, delta, why in DEFS + CHECKS:
+    for vid, delta, why in DEFS + CHECKS + DEFS2:
         if ids and vid not in ids:
             continue
         ov = {**b["overrides"], **delta.get("overrides", {})}
@@ -64,30 +73,32 @@ def build(ids: list[str] | None = None) -> list[dict]:
 
 
 def main() -> None:
-    dropped = json.loads((HERE / "dropped.json").read_text()) if (HERE / "dropped.json").exists() else {}
-    variants = [v for v in build() if v["id"] not in dropped]
-    chk = HERE / "check" / "CHECK.md"
+    variants = build(["n1", "n2", "n3", "n4", "n5"])
     smp = json.loads(C.SAMPLE.read_text())
     g = {
-        "round": "R14 W3 round 4, Step B grid (development only; dev-train = EVEN positions)",
+        "round": "R14 W3 round 4 (v2), Step B grid (development only; dev-train = EVEN positions). Supersedes the unlogged grid.json (sha 4e623e9e).",
         "base": "k3 of round3/grid.json = h2 (g8 + lam x4) + low_dl_ratio 1.0 + stall_price 0; every variant is a delta from k3; nets unchanged",
-        "reference": {"id": "k3", "sha256": b["sha256"] if (b := k3()) else None, "note": "rows reused from round3/runs (k3_s0..s4.jsonl.gz)"},
+        "reference": {"id": "k3", "sha256": k3()["sha256"], "note": "rows reused from round3/runs (k3_s0..s4.jsonl.gz)"},
         "variants": variants,
-        "lever_check": "see check/CHECK.md" + ("" if chk.exists() else " (missing)"),
-        "dropped_after_lever_check": json.loads((HERE / "dropped.json").read_text()) if (HERE / "dropped.json").exists() else {},
+        "lever_checks": "check/CHECK.md (m1,m2,m3,m7 vs k3) and check/CHECK_v2.md (dp0 and thr vs k3 and m2); seed 0, 150 hard windows (startup also on the 150 'all' windows)",
+        "dropped_after_lever_check": {
+            "thr_scale 1.0 (all combinations with it)": "no effect on startup (identical to k3 in both strata), hard VMAF -0.15 vs k3 [-0.24,-0.08], hard rebuffer point estimates not better than k3",
+            "m7 x dp0": "m7 is the dp4 startup floor; dp0 replaces the same fix, the combination is undefined",
+            "m7, m3, m1, m2 alone, m4, m5, m6": "not carried: m1/m2/m3/m7 alone made hard rebuffer vs dashjs_bola a LOSS and startup worse than k3; dp0 versions are in n1-n5"},
         "sample": {"file": "../round1/devtrain_sample.json", "sha256": sha(C.SAMPLE), "note": "unchanged from rounds 1-3"},
         "arms": {"comparators": ["dashjs_throughput", "dashjs_bola", "released_robustmpc", "released_fugu"], "descriptive_only": ["released_bba", "released_mpc"],
                  "reused_rows": "dash.js and g8: round1/runs; h2: round2/runs; k3: round3/runs; released_*: released_l14/rows"},
-        "stages": {"1": "variants x seed 0 x 300 windows, 3 workers nice 19", "2": "the selected variant on seeds 1-4 (k3 reused); 5-seed means"},
-        "target": "hard/released_fugu/vmaf_mean (-1.42 for k3 on 5 seeds) without losing any other scored cell and without hard startup above k3's 3.99 s",
+        "stages": {"1": "variants x seed 0 x 300 windows, 3 workers nice 19", "2": "the selected variant on seeds 1-4 (k3 reused); 5-seed means",
+                   "reported_not_scored": "rebuffer_ratio and startup_s vs all 6 arms per stratum (gate tables in grid_analyze4.py)"},
+        "target": "hard/released_fugu/vmaf_mean (-1.42 for k3 on 5 seeds) without losing any other scored cell; startup not worse than k3's (hard 3.99 s)",
         "selection_rule": json.loads((R3 / "grid.json").read_text())["selection_rule"].replace("h2 is the reference", "k3 is the reference").replace("h2 seeds 1-4", "k3 seeds 1-4"),
-        "code_sha256": {f: sha(HERE / f) for f in ("build_grid4.py", "grid_run4.py", "grid_analyze4.py", "r4common.py", "lever_check4.py")},
+        "code_sha256": {f: sha(HERE / f) for f in ("build_grid4.py", "grid_run4.py", "grid_analyze4.py", "r4common.py", "lever_check4.py", "lever_check_v2.py")},
         "round3_code_sha256": {f: sha(R3 / f) for f in ("r3common.py", "variants3.py", "grid_analyze3.py")},
         "round2_code_sha256": {f: sha(R2 / f) for f in ("grid_analyze2.py",)},
         "round1_code_sha256": {f: sha(R1 / f) for f in ("r1common.py", "variants.py")},
         "status": "NOT RUN: awaiting LEDGER line",
     }
-    (HERE / "grid.json").write_text(json.dumps(g, indent=1))
+    (HERE / "grid_v2.json").write_text(json.dumps(g, indent=1))
     print({v["id"]: v["sha256"][:12] for v in variants})
 
 

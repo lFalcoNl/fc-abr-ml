@@ -1,9 +1,9 @@
-"""Round 3 runner (dev-train only). NOT to be run before grid.json is logged, except `check` (cheap lever check, hard windows, seed 0).
+"""Round 3 runner (dev-train only). NOT to be run before grid_v2.json is logged, except `check` (cheap lever check, hard windows, seed 0).
 
     nice -n 19 python3 -I grid_run3.py check --ids k1 k2 k4 [--workers 3]   -> check/<id>_s0.jsonl (150 hard windows)
     nice -n 19 python3 -I grid_run3.py play --stage 1|2 [--workers 3]       -> runs/<arm>.jsonl (resumable)
     python3 -I grid_run3.py dry | gzip
-stage 1: all variants of grid.json, seed 0. stage 2: the selected variant (selected4.json) seeds 1..4. k3 rows reused from round3/runs.
+stage 1: all variants of grid_v2.json, seed 0. stage 2: the selected variant (selected4.json) seeds 1..4. k3 rows reused from round3/runs.
 """
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ _S: dict[str, Any] = {}
 
 
 def grid() -> dict[str, Any]:
-    return json.loads((HERE / "grid.json").read_text())
+    return json.loads((HERE / "grid_v2.json").read_text())
 
 
 def defs() -> list[dict[str, Any]]:
