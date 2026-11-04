@@ -43,6 +43,8 @@ from_rows("t1_sim_rows", f"{ROOT}/t1/results/sim/*")
 from_rows("t1_d3rows", f"{ROOT}/t1/d3rows/**/*")
 # W3 baseline
 from_rows("w3_baseline_rows", f"{ROOT}/w3/baseline/rows/*")
+# W1 browser pilot: rp9 positions range(0,3000,25) (position list only)
+for p in range(0, 3000, 25): add("w1_pilot", "rp9", p)
 # RP13 mining: every RP13 window (all 4900 browser rows -> whole RP13 week counts as read)
 for n in NAMES["rp13"]: add("rp13_mining_all_rp13_week", None, name=n)
 
