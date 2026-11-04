@@ -31,7 +31,7 @@ OUT = HERE / "results"
 
 def load_rows():
     by = defaultdict(dict)
-    for f in sorted((OUT / "rows").glob("shard*.jsonl")):
+    for f in sorted((OUT / "rows").glob("shard*.jsonl")) + sorted((HERE / "runs").glob("*.jsonl")):
         for l in f.read_text().splitlines():
             if l.strip():
                 r = json.loads(l)
@@ -99,6 +99,13 @@ def main():
     import screen as S
     A, a_sha = SG.load_analysis("origin/main", OUT)
     by = load_rows()
+    S.VARIANTS.update({v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]})
+    present = defaultdict(int)
+    for d_ in by.values():
+        for k_ in d_:
+            present[k_] += 1
+    nwin = max(present[c] for c in S.COMPARATORS)
+    S.VARIANTS = {k: v for k, v in S.VARIANTS.items() if present[k] == nwin}          # only variants finished on every window
     keys = list(S.VARIANTS) + S.COMPARATORS
     full = {i: d for i, d in by.items() if all(k in d for k in keys)}
     print(f"{len(full)} complete windows of {len(by)} seen", flush=True)
