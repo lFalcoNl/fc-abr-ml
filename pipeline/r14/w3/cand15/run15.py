@@ -55,6 +55,8 @@ def key_of(lv: dict[str, Any]) -> str:
             k += f"_tvc{n['srch_tv_cap']:g}"
         if "srch_tv_ref" in n:
             k += f"_tvf{n['srch_tv_ref']:g}"
+        if n.get("srch_abm"):
+            k += "_abm"
     if n.get("s16_tree"):
         k += f"_s16t{n['s16_tree']}d{n['s16_dt']:g}"
     if "s16_alpha" in n:

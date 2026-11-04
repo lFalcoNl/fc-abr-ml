@@ -176,6 +176,7 @@ class Srch:
         self.lam, self.H, self.beam, self.risk, self.K = float(lam), int(H), int(beam), risk, int(n_segments)
         self.q_name, self.taus = q_name, q_levels(q_name)
         self.last: dict[str, Any] = {}
+        self.fetch_rule: Any = None              # lever srch_abm: the ML's own abandonment rule in the rollout model (None = rule A1, as oracle B)
 
     def row_index(self, taus6: np.ndarray) -> list[int]:
         return [int(np.flatnonzero(np.isclose(taus6, q))[0]) for q in self.taus]
@@ -187,7 +188,11 @@ class Srch:
         """(K scenarios, 8) objective of every first rung on the given traces from state S (S.t on the traces' clock)."""
         J = []
         for tr in traces:
-            sr = RungValues(ScenEnv(tr, self.K), self.H, self.beam)
+            env = ScenEnv(tr, self.K)
+            if self.fetch_rule is not None:                          # srch_abm: same rule object and wrapper as sim15's world (run_session15)
+                from abr.eval.physics5 import penalized
+                env.fetch = penalized(self.fetch_rule, 0.5)
+            sr = RungValues(env, self.H, self.beam)
             sr.tv, sr.tvr, sr.tv_cap, sr.tv_ref = self.tv, self.tvr, self.tv_cap, self.tv_ref
             J.append(sr.values(S, self.lam))
         return np.asarray(J, float)

@@ -26,7 +26,7 @@ def key_of(spec):
 def split(spec):
     """'blend:1|ab_a1' -> ('blend:1', {'ab_a1': 1}): extra levers of the anchor (existing ablation levers only)."""
     base, *ex = spec.split("|")
-    assert all(e in ("ab_a1",) for e in ex), ex
+    assert all(e in ("ab_a1", "srch_abm") for e in ex), ex
     return base, {e: 1 for e in ex}
 
 

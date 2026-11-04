@@ -75,7 +75,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -238,6 +238,13 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError("srch replaces the planner: it does not stack with the other levers")
     elif any(lv.get(x) not in (None, 0, False, "none", "None") for x in SRCH_KEYS[1:]):
         raise ValueError("srch_* levers need srch=1")
+    # srch_abm (model-world consistency): srch's rollout model uses the ML's own abandonment rule (Candidate15.__init__); present only when on
+    if lv.get("srch_abm") not in (None, 0, False, "none", "None"):
+        if not out.get("srch"):
+            raise ValueError("srch_abm needs srch=1")
+        if lv.get("ab_a1") not in (None, 0, False, "none", "None") or lv.get("ab_all") not in (None, 0, False, "none", "None"):
+            raise ValueError("srch_abm with ab_a1: the world's rule is A1, which the model already uses")
+        out["srch_abm"] = 1
     # strat16 levers (strat16/srch16.py): present in the normalised dict only when on; they need srch=1
     _off = (None, 0, 0.0, False, "none", "None")
     if any(lv.get(x) not in _off for x in S16_KEYS):
@@ -889,6 +896,11 @@ class Candidate15:
         self.base, self.levers = base, norm_levers(levers)
         self.policy = ReplAwarePolicy(base.policy, self.levers, base.first_rung(), base.n_rungs)
         self.spec, self.key, self.n_rungs = base.spec, base.key, base.n_rungs
+        if self.levers.get("srch_abm"):                           # the world's rule object (same inner policy, same trigger net) inside srch's rollouts
+            rule = self.fetch_rule
+            if rule is None:
+                raise ValueError("srch_abm: this candidate's world rule is A1")
+            self.policy._srch.fetch_rule = rule
 
     def ab_args(self) -> tuple[float, float, float, float, float, float, int] | None:
         """L4 `ab`: (threshold, margin, fill, guard, min_k, steady_min_k, persist) of the learned11 rule with the lever applied, or None (lever off / spec has no learned11 rule).
