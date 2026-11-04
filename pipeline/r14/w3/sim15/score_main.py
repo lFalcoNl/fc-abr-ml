@@ -6,7 +6,7 @@ Independent of sim14.score14 (frozen, old pins).  Pure function of a row: no sim
 
 Event log rebuilt from the row (W1's format): play_request t=0; first_frame/playing at the playhead's first breakpoint; waiting/playing at the playhead's flat pieces; one
 segment_loaded per stored copy (bytes = the encode size of that rung/index, same table as the simulator's); session_end at first_frame + 100 s + stalls, media_time 100;
-quality_change events at the wall instants the dominant copy changes between consecutive segments.
+a flat playhead piece at the end of the media (position 2K: a tail replacement draining an empty buffer after the last segment) is the end of the stream, not a stall (the simulator does not charge it either); quality_change events at the wall instants the dominant copy changes between consecutive segments.
 Modes (W1's vendored sim15/w1_ref/onscreen_af6f45bc.py gives the slices):
   onscreen_tw    vmaf_mean, yin_qoe_vmaf, Yin bitrate terms (nominal rate, delivered-bytes variant, weight presets), ssim_db_mean and puffer_objective: time-weighted quality sums over the
                  shown copies; smoothness / switch counts / P.1203 / SSIM abs change on the per-segment DOMINANT copy; yin_qoe_bitrate_twsplit (smoothness over the slices);
@@ -71,7 +71,7 @@ def events(row: dict[str, Any], chosen: list[int] | None, k: int = 50) -> list[d
     ev = [{"t": 0.0, "type": "play_request"}, {"t": ff * 1e3, "type": "first_frame"}, {"t": ff * 1e3, "type": "playing"}]
     tot = 0.0
     for (t0, p0), (t1, p1) in zip(ph, ph[1:]):
-        if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and p0 > 1e-9:
+        if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and 1e-9 < p0 < 2.0 * k - 1e-6:
             ev += [{"t": t0 * 1e3, "type": "waiting"}, {"t": t1 * 1e3, "type": "playing"}]
             tot += t1 - t0
     for i, cs in enumerate(st["copies"][:k]):
@@ -87,8 +87,9 @@ def events(row: dict[str, Any], chosen: list[int] | None, k: int = 50) -> list[d
 
 
 def _qc(ev: list[dict[str, Any]], rungs: list[int], row: dict[str, Any], w1: Any) -> None:
+    k = len(rungs)
     ph = row["st"]["playhead"]
-    stalls = [(t0, t1) for (t0, p0), (t1, p1) in zip(ph, ph[1:]) if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and p0 > 1e-9]
+    stalls = [(t0, t1) for (t0, p0), (t1, p1) in zip(ph, ph[1:]) if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and 1e-9 < p0 < 2.0 * k - 1e-6]
     _, wall = w1.playhead(ph[0][0], stalls, 1.0)
     for i in range(1, len(rungs)):
         if rungs[i] != rungs[i - 1]:
@@ -116,7 +117,7 @@ def rescore_row(row: dict[str, Any], k: int = 50) -> tuple[dict[str, Any], dict[
     st = row["st"]
     w1 = S["w1"]
     ph = st["playhead"]
-    stalls = [(t0, t1) for (t0, p0), (t1, p1) in zip(ph, ph[1:]) if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and p0 > 1e-9]
+    stalls = [(t0, t1) for (t0, p0), (t1, p1) in zip(ph, ph[1:]) if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and 1e-9 < p0 < 2.0 * k - 1e-6]
     cb = {i: [{"t": a, "rung": r, "bytes": int(S["sizes"][str(r)][i]), "index": i, "ord": j} for j, (r, a) in enumerate(cs)] for i, cs in enumerate(st["copies"][:k])}
     for i, cs in cb.items():                                   # ordinal = position in arrival order (stable by request order), as W1's sort
         cs.sort(key=lambda c: c["t"])

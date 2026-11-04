@@ -60,3 +60,9 @@ R7  Everything else is unchanged from sim14: physics v5 (stale bytes of an aband
 init-segment requests (cached after first use, not logged by the server), DroppedFramesRule, MSE append latency, the 0.5 s buffer-metric
 granularity, mid-segment partial overwrite when playback is inside a replaced segment (counted as not applied), `forceReplace` reasons
 (22 of 170,016 browser decisions look like a replacement without an up-switch).
+
+## v2 additions (panel items 1 and 2; all default OFF in sim15, ON in the cand15 screen via run15.SCREEN_OPTS_V2)
+* `Opts.puffer_first_rung` (default 0 = historical): first request of released_* arms. The screen uses 2 (dash.js default rung, as the ML and the dash.js arms).
+* `Opts.log` (default off): `session.sim15` gets `copies` (per index: every executed copy as (rung, arrival wall t)), `playhead` (breakpoints (wall t, media pos), slope 0 = stall, 1 = playing), `last_dl`, `play_t0`.
+* `onscreen.py`: own pure implementation of the time-weighted copy-on-screen rule (cross-check). `w1_ref/onscreen_af6f45bc.py`: W1's shared module, byte-identical (sha256 in w1_ref/PIN.txt); the scorer (`score15.py`, `score_main.py`) calls W1's module. Equality of the two: cand15/test_screen_v2.py (3440 checks, run at the old pins before main's metrics changed).
+* `score15.py`: modes at sim14's old pins (what the sim writes into the rows). `score_main.py` (+ `metrics_main/`, main 53b0c107 vendored byte-identical): re-scores stored rows with main's current metrics; cand15/rescore_main.py rewrites the rows (m = onscreen_tw, alt = deltas of last_download / strict_in_time).
