@@ -230,3 +230,6 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 
 ## 2026-11-04 19:00Z: Ukrainian paper now; comparator set unchanged; Pensieve deferred (owner)
 - Owner: the current build is the Ukrainian paper; no Pensieve now (it stays a possible descriptive addition for a later English version, see 18:50Z). Comparator set for R14 unchanged: dash.js ThroughputRule, dash.js BOLA, Puffer RobustMPC, Puffer Fugu in the 12-test family; dash.js Dynamic descriptive. Rationale: one released, unmodified algorithm per major ABR family (throughput, buffer, model-predictive, learned) plus the stock dash.js default.
+
+## 2026-11-04 19:20Z: dash.js Dynamic removed (owner, to save time)
+- dash.js Dynamic is dropped from the final look (main windows and the fastSwitch-off replicate). The final look plays 5 arms: ML, dash.js ThroughputRule, dash.js BOLA, Puffer RobustMPC, Puffer Fugu. The 12-test family is unchanged. Disclosure: dash.js's default ABR strategy (Dynamic) switches between ThroughputRule and BOLA, both of which are compared directly. Supersedes the dashjs_dynamic parts of 17:20Z item 9 and 18:00Z.
