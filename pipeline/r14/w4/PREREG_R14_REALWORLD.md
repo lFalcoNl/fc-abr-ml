@@ -71,12 +71,15 @@ window i (one seed per window, in the gate and in this analysis; the mean over s
 | `dashjs_dynamic` (descriptive, outside Holm) | dash.js's default Dynamic rule (abrDynamic set explicitly) | dash.js v4.7.4 | native in the player, defaults |
 
 - **Descriptive arm `dashjs_dynamic` (DECISIONS 17:20Z item 9):** dash.js 4.7.4's default ABR (the Dynamic rule
-  switching between ThroughputRule and BOLA), set explicitly, plays every window in the same look (arm order randomized
-  with the others); the ML's advantage over it on the 3 primaries is reported with 95% CIs and unadjusted one-sided p,
+  switching between ThroughputRule and BOLA), set explicitly, plays every main window and every replicate window in the same look as a 6th arm
+  (`draw14.arm_order6`, order randomized with the others); the ML's advantage over it on the 3 primaries is reported with 95% CIs and unadjusted one-sided p,
   outside the Holm family, never part of the claim.
-- **fastSwitch-off replicate (DECISIONS 17:20Z item 3; descriptive, outside Holm):** the first 250 slow and the first 250
-  normal windows of the sample in analysis order (fixed by the seed before any play) are played a second time by all 5
-  arms with `fastSwitchEnabled=false` (frozen ML unchanged), in the same look; the 12 advantages are reported with 95%
+- **fastSwitch-off replicate (DECISIONS 17:20Z item 3; descriptive, outside Holm):** 500 extra windows, **disjoint from the
+  main sample**: the next 250 slow and the next 250 normal windows of the drawn week in hash order after the main
+  sample's (`draw14.enrich_select(..., replicate_each=250)`, put in order by `random.Random(f"{seed}:replicate")`; window
+  ids N..N+499), played by all 5 arms + `dashjs_dynamic` with `fastSwitchEnabled=false` (frozen ML unchanged) in the same
+  look, as segment "r" (replicate position p on machine (p // 5) % 50, 10 per machine); fewer than 250 left in a stratum
+  = all that are left, reported; the 12 advantages are reported with 95%
   CIs, per stratum too, whatever they show (`analysis14 --fastswitch-off`). Per arm, the stall seconds inside
   replacement bursts (stalls overlapping a fastSwitch re-download of a buffered index) are reported from the main run.
 - **Puffer bridge (disclosed):** RobustMPC and Fugu run inside dash.js 4.7.4 through a once-per-new-segment bridge with
@@ -218,8 +221,9 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 
 - **N = {N} windows** ({N}/2 slow, {N}/2 normal), from `pipeline/r14/w4/power14.py` with the **joint criterion**
   (DECISIONS 02:45Z) on the **50/50 slow/normal mix** (stratified resampling, `--mix slow=0.5,normal=0.5`): the
-  smallest multiple of 500 (50 machines x 2 segments x blocks of 5), **cap 12000**, at which the simulated probability
-  that ALL 12 primary tests are rejected after Holm is **>= 0.99** and stays >= 0.99 at every larger multiple of 500
+  smallest multiple of 3000 (50 machines x 60-window segments of the launch kit; owner blocks of 5), **cap 12000**, at
+  which the simulated probability that ALL 12 primary tests are rejected after Holm is **>= 0.99** and stays >= 0.99 at
+  every larger multiple of 3000
   (DECISIONS 15:00Z rule 1; was 0.9 / 6000). **Power source:** scored browser rows only (stage B + the reserve_fresh
   browser re-check, section 7), with each test's mean advantage multiplied by the RP13-style browser shrinkage (effect
   scale < 1). `freeze14.py` refuses simulator power rows at any effect scale and refuses an effect scale >= 1 (or none)
@@ -236,7 +240,10 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
   in that order whose days 1-7 all have non-empty `video_sent` and `video_acked` files (file metadata only, HTTP HEAD).
 - **SEED:** {SEED}
 
-  Procedure (DECISIONS 17:20Z item 10): `freeze14.json` names, before the freeze, a League of Entropy drand chain and a
+  Seed source: `freeze14.json` "seed_source", fixed before the freeze and named above: **"drand"** (DECISIONS 17:20Z
+  item 10, preferred) or **"os"** (the fallback while the drand beacon API is unreachable from the coordinator:
+  `secrets.randbits(31)`, generated after the prereg commit, committed and pushed before the draw).
+  drand procedure (DECISIONS 17:20Z item 10): `freeze14.json` names, before the freeze, a League of Entropy drand chain and a
   round whose publication time lies after the moment of the freeze check (`freeze14.py check` refuses a past round);
   nothing is fetched before the prereg commit. After that commit `freeze_draw14.sh` waits for the round, fetches its
   beacon from `https://api.drand.sh/<chain_hash>/public/<round>` (or a mirror), and `freeze14.py seed` refuses a beacon
@@ -272,8 +279,9 @@ dev holdout, the confirm set, the reserve and the stage-B windows as disjoint se
 the same 50/50 composition and slow rule as the test. The test week is drawn later from the months that remain
 never-read.
 
-- **Machines:** 50 (coordinator + 49 runners). Window i is played by machine (i // 5) % 50; segment 0 = windows i < N/2,
-  segment 1 = the rest. During the run each machine pushes **only metric-free rows** (window, arm, attempt, completion
+- **Machines:** 50 (coordinator + 49 runners). Window i (list position i of `freeze/list14.json`) is played by machine
+  (i // 5) % 50; a machine's own positions, in list order, form N/3000 segments of 60 (segment s = own positions
+  [60 s, 60 s + 60)); then segment "r" (its 10 replicate windows). Arm orders: `freeze/windows/mKK.json`. During the run each machine pushes **only metric-free rows** (window, arm, attempt, completion
   flag, sha256 of the event log) after each segment (`pipeline/r14/w4/freeze/windows/mNN.json`); the event logs are
   pushed and scored only when every window is complete. Every window is played; no early stopping; no interim look.
 - **Run integrity (DECISIONS 17:20Z item 10):** the media are fetched by the pinned `r14-media` commit and every segment

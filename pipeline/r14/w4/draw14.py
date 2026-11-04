@@ -12,8 +12,18 @@ whose days 1-7 all have non-empty video_sent and video_acked files.
 
 Window lists: windows i = 0..N-1 of the enriched sample (DECISIONS 02:35Z: the harness classifies the week's windows in
 hash order, PREREG4's trace rule via puffer6, with is_slow and takes enrich_select(..., N, SEED): 50 % slow / 50 %
-normal, seeded analysis order, fallback and minimum count as in enrich_select); machine of window i = (i // 5) % 50; segment = 0 if i < N/2 else 1 (each machine pushes
-after its segment-0 windows and again at the end); the 5 arms of window i play in arm_order(SEED, i).
+normal, seeded analysis order, fallback and minimum count as in enrich_select). The layout matches W1's launch kit
+(pipeline/realdash14/launch/gate14.py, claude/r14-w1 3c96cdf3):
+  - list file freeze/list14.json = {"week", "N", "windows": [0..N-1] (window i at list position i), "replicate":
+    {"windows": [N..N+499], ...}}; window ids N..N+499 are the REPLICATE block (DECISIONS 17:20Z item 3: 250 slow + 250
+    normal, seeded, disjoint from the main sample; enrich_select(..., replicate_each=250) picks them);
+  - list position i belongs to machine (i // 5) % 50; a machine's own positions, in list order, form N / 3000 segments of
+    60 (segment s = own positions [60 s, 60 s + 60)), so N must be a multiple of 3000 (50 machines x 60);
+  - replicate position p (window N + p) belongs to machine (p // 5) % 50: 10 per machine, played as segment "r" with
+    fastSwitchEnabled=false;
+  - per machine freeze/windows/mKK.json = {"machine", "week", "N", "segments": [[{"i", "arm_order" (the 5 registered
+    arms, arm_order(SEED, i)), "arm_order6" (with dashjs_dynamic, arm_order6(SEED, i))}]], "replicate": [{"p", "window",
+    "arm_order6"}]}. dashjs_dynamic (DECISIONS 17:20Z item 9, descriptive) is the 6th arm on main and replicate windows.
 """
 from __future__ import annotations
 
@@ -35,7 +45,10 @@ WIN_DIR = FREEZE / "windows"
 BUCKET = "https://storage.googleapis.com/puffer-data-release"
 MACHINES = 50
 BLOCK = 5
-SEGMENTS = 2
+SEG_LEN = 60                 # windows per machine segment (W1 launch kit)
+N_UNIT = MACHINES * SEG_LEN  # N must be a multiple of this (3000)
+REPLICATE_EACH = 250         # DECISIONS 17:20Z item 3: 250 slow + 250 normal
+LIST_FILE = FREEZE / "list14.json"
 
 # month -> why it is out. Sources: pipeline/draw9.py READ (+ puffer.py, puffer5/6/8.py, gate7, gate_rp1/rp2),
 # p9_runs/draw9.json, p9_runs/draw_rp9.json, p11_runs/draw_rp10.json, p11_runs/draw_s11.json, p13_runs/draw_r13.json,
@@ -100,10 +113,14 @@ def owner(i: int) -> int:
 
 
 def segment(i: int, n: int) -> int:
-    return 0 if i < n // 2 else 1
+    """Segment of list position i: its rank among its machine's own positions (list order) // SEG_LEN."""
+    if n % N_UNIT:
+        raise ValueError(f"N = {n} is not a multiple of {N_UNIT} (50 machines x {SEG_LEN})")
+    return (((i // BLOCK) // MACHINES) * BLOCK + i % BLOCK) // SEG_LEN
 
 
 ARMS = ("ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu")
+EXTRA_ARMS = ("dashjs_dynamic",)   # descriptive, outside Holm (DECISIONS 17:20Z item 9)
 
 # ---- enrichment (DECISIONS 2026-11-04 02:35Z; rule fixed on burned rp9 data, feasibility/slowrule.py)
 SLOW_HORIZON_S = 100        # the K = 50 session horizon (100 s of media)
@@ -136,7 +153,7 @@ def is_slow(cap_kbps) -> bool:
     return m8 < SLOW_M8_KBPS or med < SLOW_MED_KBPS
 
 
-def enrich_select(slow_flags: list[bool], n: int, seed: int) -> dict:
+def enrich_select(slow_flags: list[bool], n: int, seed: int, replicate_each: int = 0) -> dict:
     """Enriched sample from the week's eligible windows in hash order (PREREG4 / puffer6 rule; slow_flags[p] = is_slow
     of the window at hash position p, the harness classifies the whole week or at least until both quotas are full).
     Take the first n/2 slow and the first n/2 normal positions in hash order. Fallback: fewer than n/2 slow in the
@@ -163,9 +180,29 @@ def enrich_select(slow_flags: list[bool], n: int, seed: int) -> dict:
     sel = [(q, "slow") for q in take_s] + [(q, "normal") for q in take_n]
     sel.sort()
     random.Random(f"{seed}:enrich").shuffle(sel)
-    return {"status": "ok", "fallback": fallback, "n": len(sel), "n_slow": k, "n_normal": k,
-            "natural_slow_share": nat, "scanned_prefix": prefix, "rule": SLOW_RULE,
-            "windows": [{"i": i, "hash_pos": q, "stratum": g} for i, (q, g) in enumerate(sel)]}
+    out = {"status": "ok", "fallback": fallback, "n": len(sel), "n_slow": k, "n_normal": k,
+           "natural_slow_share": nat, "scanned_prefix": prefix, "rule": SLOW_RULE,
+           "windows": [{"i": i, "hash_pos": q, "stratum": g} for i, (q, g) in enumerate(sel)]}
+    if replicate_each:
+        out["replicate"] = replicate_select(slow_flags, take_s, take_n, len(sel), seed, replicate_each)
+    return out
+
+
+def replicate_select(slow_flags: list[bool], take_s: list[int], take_n: list[int], n_main: int, seed: int,
+                     each: int = REPLICATE_EACH) -> dict:
+    """DECISIONS 17:20Z item 3: the fastSwitch-off replicate = the next `each` slow and the next `each` normal windows in
+    hash order AFTER the main sample's (disjoint from it), put in order by random.Random(f"{seed}:replicate"); window
+    ids n_main .. n_main + 2 each - 1. Fewer than `each` left in a stratum: all that are left, reported (descriptive
+    block, a deviation, never a reason to change the main sample)."""
+    used = set(take_s) | set(take_n)
+    rs = [p for p, f in enumerate(slow_flags) if f and p not in used and p > (take_s[-1] if take_s else -1)][:each]
+    rn = [p for p, f in enumerate(slow_flags) if not f and p not in used and p > (take_n[-1] if take_n else -1)][:each]
+    sel = sorted([(q, "slow") for q in rs] + [(q, "normal") for q in rn])
+    random.Random(f"{seed}:replicate").shuffle(sel)
+    return {"n_slow": len(rs), "n_normal": len(rn), "short": len(rs) < each or len(rn) < each,
+            "rule": f"next {each} slow + next {each} normal in hash order after the main sample; "
+                    "random.Random(f'{seed}:replicate') order; fastSwitchEnabled=false; arms + dashjs_dynamic",
+            "windows": [{"i": n_main + p, "p": p, "hash_pos": q, "stratum": g} for p, (q, g) in enumerate(sel)]}
 
 
 def arm_order(seed: int, i: int) -> list[str]:
@@ -175,11 +212,31 @@ def arm_order(seed: int, i: int) -> list[str]:
     return a
 
 
-def window_lists(n: int, seed: int) -> dict[int, list[list[dict]]]:
-    out: dict[int, list[list[dict]]] = {k: [[] for _ in range(SEGMENTS)] for k in range(MACHINES)}
+def arm_order6(seed: int, i: int) -> list[str]:
+    """Play order of the 5 arms + dashjs_dynamic on window i: random.Random(f"{seed}:{i}:6") shuffle."""
+    a = list(ARMS + EXTRA_ARMS)
+    random.Random(f"{seed}:{i}:6").shuffle(a)
+    return a
+
+
+def window_lists(n: int, seed: int, replicate: int = 2 * REPLICATE_EACH) -> dict[int, dict]:
+    """Per machine: N / 3000 segments of 60 own list positions (list order) and its share of the replicate block."""
+    nseg = n // N_UNIT
+    out: dict[int, dict] = {k: {"segments": [[] for _ in range(nseg)], "replicate": []} for k in range(MACHINES)}
     for i in range(n):
-        out[owner(i)][segment(i, n)].append({"i": i, "arm_order": arm_order(seed, i)})
+        out[owner(i)]["segments"][segment(i, n)].append({"i": i, "arm_order": arm_order(seed, i),
+                                                         "arm_order6": arm_order6(seed, i)})
+    for p in range(replicate):
+        out[owner(p)]["replicate"].append({"p": p, "window": n + p, "arm_order6": arm_order6(seed, n + p)})
     return out
+
+
+def list_record(n: int, week: str, replicate: int = 2 * REPLICATE_EACH) -> dict:
+    """The kit's LIST file: window i at list position i; the replicate block's window ids follow the main sample."""
+    return {"week": week, "N": n, "windows": list(range(n)),
+            "replicate": {"windows": list(range(n, n + replicate)), "n_slow": replicate // 2,
+                          "n_normal": replicate // 2, "fastSwitchEnabled": False, "extra_arms": list(EXTRA_ARMS),
+                          "note": "descriptive, outside the Holm family (DECISIONS 17:20Z items 3, 9)"}}
 
 
 def _git(*a: str) -> str:
@@ -196,6 +253,8 @@ def draw() -> dict:
         raise SystemExit("seed14.json is not committed: refusing to draw")
     seed_rec = json.loads(SEED_FILE.read_text())
     seed, n = int(seed_rec["seed"]), int(seed_rec["N"])
+    if n % N_UNIT:
+        raise SystemExit(f"N = {n} is not a multiple of {N_UNIT} (50 machines x {SEG_LEN}-window segments)")
     assert not set(EXCLUDED) & set(never_read())
     order = never_read()
     random.Random(seed).shuffle(order)
@@ -209,16 +268,21 @@ def draw() -> dict:
     rec = {"seed": seed, "seed_commit": _git("log", "-1", "--format=%H", "--", rel), "N": n,
            "excluded": EXCLUDED, "never_read": never_read(), "order": order, "skipped_incomplete": skipped,
            "week": f"{m}-01", "week_days": f"{m}-01..{m}-07", "machines": MACHINES,
-           "owner_rule": "(i // 5) % 50", "segment_rule": "0 if i < N/2 else 1",
+           "owner_rule": "(i // 5) % 50", "segment_rule": "own positions in list order, 60 per segment, N/3000 segments",
            "arm_order_rule": "random.Random(f'{seed}:{i}').shuffle(ARMS)",
+           "arm_order6_rule": "random.Random(f'{seed}:{i}:6').shuffle(ARMS + ('dashjs_dynamic',))",
+           "replicate": {"windows": f"{n}..{n + 2 * REPLICATE_EACH - 1}", "each": REPLICATE_EACH,
+                         "owner_rule": "(p // 5) % 50 of replicate position p = window - N", "segment": "r",
+                         "select": "draw14.enrich_select(..., replicate_each=250)['replicate'] by the harness"},
            "enrichment": {"rule": SLOW_RULE, "share_slow": SLOW_SHARE_TARGET, "slow_min": SLOW_MIN,
                           "select": "draw14.enrich_select(slow flags in hash order, N, SEED) by the harness, "
                                     "after this draw; too_few_slow -> next month in 'order'"},
            "utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
     WIN_DIR.mkdir(parents=True, exist_ok=True)
-    for k, segs in window_lists(n, seed).items():
+    for k, d in window_lists(n, seed).items():
         (WIN_DIR / f"m{k:02d}.json").write_text(json.dumps(
-            {"machine": k, "week": rec["week"], "N": n, "segments": segs}) + "\n")
+            {"machine": k, "week": rec["week"], "N": n, **d}) + "\n")
+    LIST_FILE.write_text(json.dumps(list_record(n, rec["week"])) + "\n")
     DRAW_FILE.write_text(json.dumps(rec, indent=1) + "\n")
     print(json.dumps({k: rec[k] for k in ("week", "seed", "N", "skipped_incomplete")}))
     return rec
