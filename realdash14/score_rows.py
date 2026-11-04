@@ -22,6 +22,41 @@ sys.path.insert(0, str(ROOT / "third_party" / "itu_p1203"))
 import score_session as S  # noqa: E402
 
 
+def iter_windows(path: Path):
+    """Window records of a concatenated-gzip JSON-lines log. A container restart during an append leaves a torn gzip member;
+    resynchronise at the next gzip header and keep every window that decodes (torn ones are counted and reported)."""
+    data = path.read_bytes()
+    pos, dropped = 0, 0
+    while pos < len(data):
+        d = zlib.decompressobj(31)
+        out, ok = b"", False
+        try:                                   # chunked, so the readable head of a torn member is kept
+            for c in range(pos, len(data), 4096):
+                out += d.decompress(data[c:c + 4096])
+                if d.eof:
+                    ok = True
+                    break
+        except zlib.error:
+            pass
+        lines = out.split(b"\n")
+        if not ok:
+            lines = lines[:-1]                 # last line of a torn member is incomplete
+        for line in lines:
+            if line.strip():
+                try:
+                    yield json.loads(line)
+                except ValueError:
+                    dropped += 1
+        if ok:
+            pos = min(len(data), c + 4096) - len(d.unused_data)
+            continue
+        dropped += 1
+        nxt = data.find(b"\x1f\x8b\x08", pos + 1)
+        pos = nxt if nxt > 0 else len(data)
+    if dropped:
+        print(f"{path.name}: {dropped} damaged segment(s) skipped", file=sys.stderr)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("run")
@@ -36,17 +71,8 @@ def main() -> None:
     vmaf = json.loads(Path(a.vmaf).read_text())
     out = Path(a.out or str(run).replace(".jsonl", ".scored.jsonl"))
     n = bad = 0
-    with gzip.open(str(run) + ".logs.jsonl.gz", "rt") as lg, out.open("w") as fh:
-        it = iter(lg)
-        while True:
-            try:
-                line = next(it)
-            except StopIteration:
-                break
-            except (zlib.error, EOFError, OSError) as e:                 # gz tail damaged (container restart during an append): keep what is readable
-                print(f"log unreadable after {n} windows ({type(e).__name__}); rows without logs are not scored", file=sys.stderr)
-                break
-            w = json.loads(line)
+    with out.open("w") as fh:
+        for w in iter_windows(Path(str(run) + ".logs.jsonl.gz")):
             arms = {}
             for slot, L in w["logs"].items():
                 try:
