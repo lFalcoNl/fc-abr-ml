@@ -31,6 +31,7 @@ need = CELLS + SS.COMPS
 ids = sorted(i for i, d in by.items() if all(k in d for k in need))
 print(len(ids), "windows complete", flush=True)
 rat = SS.browser_ratios()
+INV = {v: k for k, v in SS.ARM_MAP.items()}
 
 
 def col(key, metric, cal=False):
@@ -53,7 +54,7 @@ tests = A.default_tests()
 
 def adv_all(key, cal):
     """12 per-window advantage vectors (positive = cell better), test order of default_tests."""
-    return [A.advantage(col(key, t["metric"]), col(t["comparator"], t["metric"], cal), t["metric"]) for t in tests]
+    return [A.advantage(col(key, t["metric"]), col(INV[t["comparator"]], t["metric"], cal), t["metric"]) for t in tests]
 
 
 def named(t):
