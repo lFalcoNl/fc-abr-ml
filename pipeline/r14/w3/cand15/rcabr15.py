@@ -155,6 +155,8 @@ class F1Mixin:
         if ctx.get("f1_scale", 1.0) != 1.0:                       # f1_scale lever: scales the planner's burst extra and credit; NOT dl_risk (chance filter) or t_floor (backstop)
             extra *= ctx["f1_scale"]
             cred *= ctx["f1_scale"]
+        if "ca" in ctx:                                           # ca lever: re-download credit asymmetry, scales the credit only (after f1_scale)
+            cred *= ctx["ca"]
         self._f1_calc = {"extra": extra, "cred": cred, "dl_risk": dl_risk, "t_floor": t_floor, "t0": t0, "taus": TAUS6}
 
     # ---- planner overrides ------------------------------------------------------------------------------------------------
@@ -220,6 +222,10 @@ class F1Mixin:
         lad, cfg = self._lad, self.cfg
         seg, cap = lad.segment_duration_s, lad.buffer_cap_s
         mu = cfg.stall_weight_after if self._cautious else cfg.stall_weight
+        f3c = getattr(self, "_f3", None)
+        if f3c is not None and "stall_mult" in f3c:               # vs lever: stall price multiplier
+            mu = mu * f3c["stall_mult"]
+        bonus = None if f3c is None else f3c.get("bonus")         # la lever: additive h=0 per-rung bonus (not in the switch term)
         grid = np.arange(0.0, cap + 1e-9, cfg.buffer_grid_s)
         nb, nr = len(grid), lad.n_rungs
         start = np.minimum(grid, cap - seg) if REAL_TIME_PLAYBACK else grid
@@ -255,7 +261,8 @@ class F1Mixin:
                 stall = np.maximum(0.0, times[None, :] - start[:, None])
                 nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - times[None, :]) + seg)
                 ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
-                expected[:, r] = ((qv[r] - mu * stall + value[ni, r] + cr[None, :]) * probs[None, :]).sum(axis=1)
+                ur = qv[r] + bonus[r] if (h == 0 and bonus is not None) else qv[r]
+                expected[:, r] = ((ur - mu * stall + value[ni, r] + cr[None, :]) * probs[None, :]).sum(axis=1)
             q_val = expected[:, None, :] - sw_h[None, :, :]
             value = q_val.max(axis=2)
             if h == 0:

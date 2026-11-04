@@ -35,7 +35,7 @@ def f3_tests(R, sim14, sim15, pos):
         seed = i % 5
         for an, alv in anchors.items():
             sa, la = run(alv, w, seed)
-            sb, lb = run({**alv, "f1_scale": 1.0, "vu": 0, "nr0": None, "mu": 0, "md": 0, "dd": 0, "fu": None, "ct": 0}, w, seed, force=True)
+            sb, lb = run({**alv, "f1_scale": 1.0, "vu": 0, "nr0": None, "mu": 0, "md": 0, "dd": 0, "fu": None, "ct": 0, "vs": None, "la": None, "ca": 1.0}, w, seed, force=True)
             ok = sa.rungs == sb.rungs and sa.sim15["seq"] == sb.sim15["seq"] and sim14.score14.score14(sa, sim14.K) == sim14.score14.score14(sb, sim14.K)
             tot += 1; bad += (not ok)
             if not ok:
@@ -54,10 +54,15 @@ def f3_tests(R, sim14, sim15, pos):
             sa, _ = run(alv, w, seed)
             for name, ex in (("vu1", {"vu": 1}), ("vu.5", {"vu": 0.5}), ("nr0_4", {"nr0": 4}), ("nr0_8", {"nr0": 8}), ("mu2", {"mu": 2}), ("md3", {"md": 3}), ("dd4", {"dd": 4}),
                              ("fu14", {"fu": 14}), ("fu20", {"fu": 20}), ("ct", {"ct": 1}), ("fs.5", {"f1_scale": 0.5} if an == "f1" else {}),
+                             ("vs1.5", {"vs": 1.5}), ("la.5", {"la": 0.5}), ("la1", {"la": 1.0}), ("vs1.5la.5", {"vs": 1.5, "la": 0.5}),
+                             ("ca.5", {"ca": 0.5} if an == "f1" else {}), ("ca1.5", {"ca": 1.5} if an == "f1" else {}),
                              ("combo", {"vu": 0.5, "nr0": 4, "mu": 2, "md": 3, "dd": 4, "ct": 1})):
                 if not ex:
                     continue
                 sb, lg = run({**alv, **ex}, w, seed)
+                if name == "vs1.5":      # vs=1 is the vu=1 lever (a_scale already matches the utility range): must be bit-identical
+                    s1, _ = run({**alv, "vs": 1.0}, w, seed); s2, _ = run({**alv, "vu": 1}, w, seed)
+                    tot += 1; bad += (s1.rungs != s2.rungs or s1.sim15["seq"] != s2.sim15["seq"])
                 chg[f"{an}:{name}"] = chg.get(f"{an}:{name}", 0) + int(sb.rungs != sa.rungs)
                 for e in lg:     # log invariants (k, last, rung, buffer_s)
                     if "nr0" in ex and e["buffer_s"] >= ex["nr0"] and e["rung"] == 0:

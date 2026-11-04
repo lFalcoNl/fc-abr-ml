@@ -70,7 +70,7 @@ BASE_SHARED = W3 / "sim14" / "frozen" / "r14_shared_sw15.json"
 F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); pinned by sha256 in the frozen shared config
 LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
-              "vu", "nr0", "mu", "md", "dd", "fu", "ct")
+              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca")
 F3_KEYS = ("vu", "nr0", "mu", "md", "dd", "fu", "ct")
 VU_VALUES, NR0_VALUES, FU_VALUES = (0.0, 0.5, 1.0), (None, 4.0, 8.0), (None, 14.0, 20.0)
 F1_TAUS = (None, "P10eff", "P05eff")
@@ -123,6 +123,29 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         raise ValueError(f"vu {vu}")
     if vu:
         out["vu"] = vu
+    # R14 W3 v4 levers: vs (stall multiplier s != 1; implies pure VMAF utility vu=1; vs=1 == vu=1, no separate lever), la (VMAF-gain lookahead beta), ca (F1 credit asymmetry)
+    vs = lv.get("vs")
+    if vs not in (None, 0, 0.0, False, "none", "None"):
+        vs = float(vs)
+        if vs <= 0:
+            raise ValueError(f"vs {vs}")
+        if vu not in (0.0, 1.0):
+            raise ValueError("vs is the pure-VMAF utility: needs vu in {0, 1}")
+        out["vu"] = 1.0
+        if vs != 1.0:
+            out["vs"] = vs
+    la = lv.get("la")
+    if la not in (None, 0, 0.0, False, "none", "None"):
+        if float(la) <= 0:
+            raise ValueError(f"la {la}")
+        out["la"] = float(la)
+    ca = float(lv.get("ca", 1.0))
+    if ca <= 0:
+        raise ValueError("ca must be > 0")
+    if ca != 1.0:
+        if not out["f1"] or not out["credit"]:
+            raise ValueError("ca needs f1=1 and credit=1")
+        out["ca"] = ca
     for k, kind in (("nr0", float), ("mu", int), ("md", int), ("dd", int), ("fu", float)):
         v = lv.get(k)
         if v not in (None, "none", "None", 0, 0.0, False):
@@ -156,7 +179,7 @@ class ReplAwarePolicy:
         self.tau_cal: float | None = None
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
-        if "vu" in self.lv or "ct" in self.lv or F3.TEST_FORCE:
+        if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or F3.TEST_FORCE:
             F3.install(inner)                                             # installs F1Mixin too (inert while inner._f1 is None)
         if self.lv["f1"]:
             F1.install(inner)
@@ -229,15 +252,20 @@ class ReplAwarePolicy:
     def _f3_ctx(self, k: int, last: int) -> dict[str, Any] | None:
         """Planner-side F3 context (vu: per-horizon utility rows, ct: buffer cap), or None when both are off (and no test force)."""
         lv, inner = self.lv, self.inner
-        if not ("vu" in lv or "ct" in lv or F3.TEST_FORCE) or not hasattr(inner, "_f3"):
+        if not ("vu" in lv or "ct" in lv or "la" in lv or F3.TEST_FORCE) or not hasattr(inner, "_f3"):
             return None
         w = lv.get("vu")
         qh = None
-        if w is not None or F3.TEST_FORCE:
+        if w is not None or "la" in lv or F3.TEST_FORCE:
             ww = float(w or 0.0)
             qh = [F3.util(ww, inner._q, k + h) for h in range(inner.cfg.horizon)]
         cap = L.target_s(last, self.n_rungs) if "ct" in lv else (inner._lad.buffer_cap_s if F3.TEST_FORCE else None)
-        return {"w": None if qh is None else float(w or 0.0), "qh": qh, "cap": cap}
+        c3 = {"w": None if qh is None else float(w or 0.0), "qh": qh, "cap": cap}
+        if "vs" in lv:
+            c3["stall_mult"] = lv["vs"]
+        if "la" in lv:
+            c3["bonus"] = F3.la_bonus(lv["la"], k, inner._q)
+        return c3
 
     def _pick(self, sc: Any, blocked: Any, buf: float) -> int:
         """argmax of the planner's scores (blocked rungs at -inf); nr0: rung 0 excluded while buf >= X (rung 1 if everything else is filtered)."""
@@ -417,6 +445,8 @@ class ReplAwarePolicy:
                    "tau_idx": None if self.tau_cal is None else float(np.interp(self.tau_cal, TAUS6, np.arange(len(TAUS6))))}
             ctx["trivial"] = not any(rep_kbit) and not any(qcs)
             ctx["f1_scale"] = lv.get("f1_scale", 1.0)
+            if "ca" in lv:
+                ctx["ca"] = lv["ca"]
             if F1.TEST_MODE == "full_noburst":                         # test only: the full copy paths of _plan/_chance_ok with zero extras must equal sw15
                 ctx.update(rep_kbit=[[] for _ in range(n)], qc_q=[0.0] * n, trivial=False)
         inner._f1 = ctx

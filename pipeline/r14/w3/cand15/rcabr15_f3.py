@@ -39,6 +39,19 @@ def util(w: float, q: NDArray[Any], idx: int) -> NDArray[Any]:
     return (1.0 - w) * q + w * a_scale() * np.array([L.VMAF[r][idx % len(L.VMAF[r])] for r in range(len(q))])
 
 
+def la_bonus(beta: float, k: int, q: NDArray[Any]) -> NDArray[Any]:
+    """la lever: h=0 bonus of rung r >= 1 = beta * a_scale * (VMAF[r][k] - VMAF[r-1][k]) if that marginal gain exceeds the median over the 76 segments of the
+    same rung's marginal gain (the VMAF table is the known per-segment ladder; no look at future throughput), else 0; rung 0 has no bonus."""
+    import ladder14 as L
+    V = np.asarray(L.VMAF, dtype=float)
+    gain = V[1:] - V[:-1]                                            # (n-1, 76)
+    med = np.median(gain, axis=1)
+    g = gain[:, k % V.shape[1]]
+    out = np.zeros(len(q))
+    out[1:] = beta * a_scale() * np.where(g > med, g, 0.0)
+    return out
+
+
 class F3Mixin:
     _f3: dict[str, Any] | None = None
 

@@ -51,6 +51,12 @@ def suffix_f3(n: dict[str, Any]) -> str:
         k += f"_fs{n['f1_scale']:g}"
     if "vu" in n:
         k += f"_vu{n['vu']:g}"
+    if "vs" in n:
+        k += f"_vs{n['vs']:g}"
+    if "la" in n:
+        k += f"_la{n['la']:g}"
+    if "ca" in n:
+        k += f"_ca{n['ca']:g}"
     if "nr0" in n:
         k += f"_nr0{int(n['nr0'])}"
     for key in ("mu", "md", "dd"):
