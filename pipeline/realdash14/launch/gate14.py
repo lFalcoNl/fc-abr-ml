@@ -130,6 +130,72 @@ def restore(branch: str, machine: int, outdir: Path) -> None:
             say(f"restored {f} from origin/{branch}")
 
 
+def _salvage_gz(raw: bytes) -> bytes:
+    """Decompressed bytes of the readable prefix of a possibly multi-member / torn gzip file (a SIGKILL mid-write tears the last member)."""
+    import zlib
+    out: list[bytes] = []
+    while raw:
+        d, pos = zlib.decompressobj(31), 0
+        try:
+            while pos < len(raw) and not d.eof:
+                out.append(d.decompress(raw[pos:pos + 65536]))
+                pos += 65536
+        except zlib.error:
+            break
+        if not d.eof:
+            break
+        raw = d.unused_data + raw[pos:]
+    return b"".join(out)
+
+
+def repair(rows: Path, logs: Path) -> None:
+    """After a crash the row file may hold a window whose log is lost (torn gzip member) and the log file may end in torn bytes. Keep only
+    windows that have BOTH a complete row and a complete log (a log without a row is dropped too); the rest replays. Atomic rewrites."""
+    if not rows.exists() and not logs.exists():
+        return
+    good_logs: dict[int, str] = {}
+    damaged = False
+    if logs.exists():
+        for ln in _salvage_gz(logs.read_bytes()).decode("utf-8", "replace").split("\n"):
+            if not ln.strip():
+                continue
+            try:
+                good_logs[json.loads(ln)["i"]] = ln
+            except (ValueError, KeyError):
+                damaged = True                              # torn last line
+    good_rows: dict[int, str] = {}
+    if rows.exists():
+        for ln in rows.read_text().split("\n"):
+            if not ln.strip():
+                continue
+            try:
+                i = json.loads(ln)["i"]
+            except (ValueError, KeyError):
+                damaged = True
+                continue
+            if i in good_logs:
+                good_rows[i] = ln
+            else:
+                damaged = True
+                say(f"repair: window {i} has a row but no readable log: it replays")
+    n_logs_raw = -1
+    try:
+        if logs.exists():
+            n_logs_raw = sum(1 for _ in gzip.open(logs, "rt"))      # strict read: a torn member raises
+    except (OSError, EOFError, UnicodeDecodeError, __import__("zlib").error):
+        damaged = True
+    if not damaged and n_logs_raw == len(good_logs) == len(good_rows):
+        return
+    say(f"repair: keeping {len(good_rows)} complete windows (rows file and gzip log rewritten)")
+    tmp_l, tmp_r = logs.with_name(logs.name + ".tmp"), rows.with_name(rows.name + ".tmp")
+    with gzip.open(tmp_l, "wt") as fh:
+        for i in good_rows:
+            fh.write(good_logs[i] + "\n")
+    tmp_r.write_text("".join(ln + "\n" for ln in good_rows.values()))
+    os.replace(tmp_l, logs)
+    os.replace(tmp_r, rows)
+
+
 def commit_push(branch: str, files: list[Path], msg: str) -> bool:
     rels = [str(f.resolve().relative_to(REPO)) for f in files if f.exists()]
     sh("git", "checkout", "-q", "-B", branch)
@@ -389,6 +455,7 @@ def run(a: argparse.Namespace) -> int:
     fd = lock()
     try:
         restore(branch, K, outdir)
+        repair(rows, logs)
         want = set(pl["indices"])
         done = rows_done(rows)
         winf.write_text(json.dumps(pl["indices"]))
@@ -400,6 +467,7 @@ def run(a: argparse.Namespace) -> int:
         else:
             say(f"STATUS segment {S}: {len(want - done)} of {len(want)} windows to play")
             rc = play(cmd, env, plog, len(want - done))
+            repair(rows, logs)
             done = rows_done(rows)
             if rc != 0 or not want <= done:
                 say(f"play14 ended rc={rc} with {len(want & done)}/{len(want)} windows: retryable")
