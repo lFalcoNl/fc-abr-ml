@@ -182,6 +182,9 @@ def analyse_session(arm, i, logs, rep):
                 rep_b += r["bytes"] * max(ov, 0) / max(r["dl"], 1e-6)
                 if r["upswitch"]:
                     ups.append(r["index"])
+        for h in (5.0, 20.0):
+            t_h = sum(max((min(r["t1"], tw) - max(r["t0"], tw - h * 1000)) / 1000.0, 0) for r in reqs if r["replacement"] and r["t1"] > tw - h * 1000 and r["t0"] < tw)
+            s[f"G_rep_{int(h)}"] = SEG * t_h / max(med_new, 0.1)
         s.update(rep_s_before=rep_t, rep_bytes_before=rep_b, rep_upswitch=bool(ups), n_rep_upswitch=len(ups), G_rep=SEG * rep_t / max(med_new, 0.1))
         if R is None:
             s["cause"], s["why"] = "other", "no_request"
@@ -310,6 +313,10 @@ def attribution(arm, ids, stalls_by, n_sessions):
         "rung_above_ThroughputRule_and_lower_fits": sum(s["dur"] for s in tru if s.get("D_cfT") is not None and s.get("r_T") is not None and s["rung"] > s["r_T"] and s["D_cfT"] <= s["B0_used"]),
         "rung0_would_fit": sum(s["dur"] for s in tru if s.get("D_cf0") is not None and s["D_cf0"] <= s["B0_used"]),
         "gap_before_gt_1s": sum(s["dur"] for s in tru if (s.get("gap_before") or 0) > 1.0),
+        "G_rep_5s_ge_dur": sum(s["dur"] for s in tru if s.get("G_rep_5", 0) >= s["dur"] or s.get("replacement")),
+        "G_rep_10s_ge_dur": sum(s["dur"] for s in tru if s.get("G_rep", 0) >= s["dur"] or s.get("replacement")),
+        "G_rep_20s_ge_dur": sum(s["dur"] for s in tru if s.get("G_rep_20", 0) >= s["dur"] or s.get("replacement")),
+        "G_rep_10s_ge_half_dur": sum(s["dur"] for s in tru if s.get("G_rep", 0) >= 0.5 * s["dur"] or s.get("replacement")),
         "abandon_happened_on_culprit_index": sum(s["dur"] for s in tru if s.get("abandoned")),
     }
     return {"n_true_stalls": len(tru), "stall_s_total": tot, "stall_s_per_session": tot / n,

@@ -1,0 +1,599 @@
+{
+ "definition": "redownload = 2nd+ completed request of an index (dash.js fastSwitch); slow = precheck: W1 precheck240_slow list; other sets: median trace rate of the window < 3 Mbit/s",
+ "per_session_by_class_arm": {
+  "slow": {
+   "dashjs_throughput": {
+    "sessions": 122,
+    "redl_per_session": 16.56,
+    "redl_share_of_requests": 0.231,
+    "redl_byte_share": 0.265,
+    "redl_MB_per_session": 11.1,
+    "redl_download_s_per_session": 24.3,
+    "redl_time_share_of_download_time": 0.289,
+    "redl_time_share_of_session_span": 0.238
+   },
+   "dashjs_bola": {
+    "sessions": 122,
+    "redl_per_session": 20.06,
+    "redl_share_of_requests": 0.267,
+    "redl_byte_share": 0.275,
+    "redl_MB_per_session": 11.03,
+    "redl_download_s_per_session": 25.3,
+    "redl_time_share_of_download_time": 0.304,
+    "redl_time_share_of_session_span": 0.248
+   },
+   "robustmpc": {
+    "sessions": 124,
+    "redl_per_session": 25.31,
+    "redl_share_of_requests": 0.32,
+    "redl_byte_share": 0.335,
+    "redl_MB_per_session": 13.54,
+    "redl_download_s_per_session": 30.9,
+    "redl_time_share_of_download_time": 0.352,
+    "redl_time_share_of_session_span": 0.296
+   },
+   "fugu": {
+    "sessions": 123,
+    "redl_per_session": 11.71,
+    "redl_share_of_requests": 0.178,
+    "redl_byte_share": 0.18,
+    "redl_MB_per_session": 8.37,
+    "redl_download_s_per_session": 20.4,
+    "redl_time_share_of_download_time": 0.219,
+    "redl_time_share_of_session_span": 0.188
+   },
+   "ml": {
+    "sessions": 122,
+    "redl_per_session": 15.65,
+    "redl_share_of_requests": 0.224,
+    "redl_byte_share": 0.242,
+    "redl_MB_per_session": 10.49,
+    "redl_download_s_per_session": 23.8,
+    "redl_time_share_of_download_time": 0.272,
+    "redl_time_share_of_session_span": 0.23
+   }
+  },
+  "normal": {
+   "dashjs_throughput": {
+    "sessions": 350,
+    "redl_per_session": 1.46,
+    "redl_share_of_requests": 0.02,
+    "redl_byte_share": 0.018,
+    "redl_MB_per_session": 1.89,
+    "redl_download_s_per_session": 1.3,
+    "redl_time_share_of_download_time": 0.039,
+    "redl_time_share_of_session_span": 0.011
+   },
+   "dashjs_bola": {
+    "sessions": 350,
+    "redl_per_session": 1.73,
+    "redl_share_of_requests": 0.024,
+    "redl_byte_share": 0.019,
+    "redl_MB_per_session": 2.04,
+    "redl_download_s_per_session": 1.4,
+    "redl_time_share_of_download_time": 0.042,
+    "redl_time_share_of_session_span": 0.012
+   },
+   "robustmpc": {
+    "sessions": 388,
+    "redl_per_session": 10.99,
+    "redl_share_of_requests": 0.145,
+    "redl_byte_share": 0.109,
+    "redl_MB_per_session": 10.61,
+    "redl_download_s_per_session": 4.3,
+    "redl_time_share_of_download_time": 0.144,
+    "redl_time_share_of_session_span": 0.043
+   },
+   "fugu": {
+    "sessions": 388,
+    "redl_per_session": 1.36,
+    "redl_share_of_requests": 0.019,
+    "redl_byte_share": 0.017,
+    "redl_MB_per_session": 1.73,
+    "redl_download_s_per_session": 1.0,
+    "redl_time_share_of_download_time": 0.031,
+    "redl_time_share_of_session_span": 0.009
+   },
+   "ml": {
+    "sessions": 350,
+    "redl_per_session": 6.6,
+    "redl_share_of_requests": 0.091,
+    "redl_byte_share": 0.058,
+    "redl_MB_per_session": 5.65,
+    "redl_download_s_per_session": 3.1,
+    "redl_time_share_of_download_time": 0.104,
+    "redl_time_share_of_session_span": 0.03
+   }
+  }
+ },
+ "per_session_by_class_arm_precheck_only": {
+  "slow": {
+   "dashjs_throughput": {
+    "sessions": 117,
+    "redl_per_session": 16.5,
+    "redl_share_of_requests": 0.23,
+    "redl_byte_share": 0.263,
+    "redl_MB_per_session": 11.26,
+    "redl_download_s_per_session": 24.1,
+    "redl_time_share_of_download_time": 0.288,
+    "redl_time_share_of_session_span": 0.237
+   },
+   "dashjs_bola": {
+    "sessions": 117,
+    "redl_per_session": 20.11,
+    "redl_share_of_requests": 0.268,
+    "redl_byte_share": 0.273,
+    "redl_MB_per_session": 11.19,
+    "redl_download_s_per_session": 25.2,
+    "redl_time_share_of_download_time": 0.304,
+    "redl_time_share_of_session_span": 0.248
+   },
+   "robustmpc": {
+    "sessions": 117,
+    "redl_per_session": 25.45,
+    "redl_share_of_requests": 0.321,
+    "redl_byte_share": 0.334,
+    "redl_MB_per_session": 13.99,
+    "redl_download_s_per_session": 30.7,
+    "redl_time_share_of_download_time": 0.351,
+    "redl_time_share_of_session_span": 0.294
+   },
+   "fugu": {
+    "sessions": 116,
+    "redl_per_session": 11.59,
+    "redl_share_of_requests": 0.178,
+    "redl_byte_share": 0.178,
+    "redl_MB_per_session": 8.55,
+    "redl_download_s_per_session": 20.1,
+    "redl_time_share_of_download_time": 0.218,
+    "redl_time_share_of_session_span": 0.187
+   },
+   "ml": {
+    "sessions": 117,
+    "redl_per_session": 15.09,
+    "redl_share_of_requests": 0.217,
+    "redl_byte_share": 0.238,
+    "redl_MB_per_session": 10.62,
+    "redl_download_s_per_session": 23.4,
+    "redl_time_share_of_download_time": 0.266,
+    "redl_time_share_of_session_span": 0.225
+   }
+  },
+  "normal": {
+   "dashjs_throughput": {
+    "sessions": 119,
+    "redl_per_session": 1.49,
+    "redl_share_of_requests": 0.022,
+    "redl_byte_share": 0.021,
+    "redl_MB_per_session": 2.06,
+    "redl_download_s_per_session": 0.9,
+    "redl_time_share_of_download_time": 0.033,
+    "redl_time_share_of_session_span": 0.01
+   },
+   "dashjs_bola": {
+    "sessions": 119,
+    "redl_per_session": 1.5,
+    "redl_share_of_requests": 0.023,
+    "redl_byte_share": 0.02,
+    "redl_MB_per_session": 1.98,
+    "redl_download_s_per_session": 0.9,
+    "redl_time_share_of_download_time": 0.031,
+    "redl_time_share_of_session_span": 0.009
+   },
+   "robustmpc": {
+    "sessions": 119,
+    "redl_per_session": 11.66,
+    "redl_share_of_requests": 0.155,
+    "redl_byte_share": 0.118,
+    "redl_MB_per_session": 11.37,
+    "redl_download_s_per_session": 4.3,
+    "redl_time_share_of_download_time": 0.149,
+    "redl_time_share_of_session_span": 0.044
+   },
+   "fugu": {
+    "sessions": 119,
+    "redl_per_session": 1.14,
+    "redl_share_of_requests": 0.017,
+    "redl_byte_share": 0.016,
+    "redl_MB_per_session": 1.54,
+    "redl_download_s_per_session": 0.6,
+    "redl_time_share_of_download_time": 0.021,
+    "redl_time_share_of_session_span": 0.006
+   },
+   "ml": {
+    "sessions": 119,
+    "redl_per_session": 1.53,
+    "redl_share_of_requests": 0.023,
+    "redl_byte_share": 0.02,
+    "redl_MB_per_session": 1.95,
+    "redl_download_s_per_session": 0.9,
+    "redl_time_share_of_download_time": 0.032,
+    "redl_time_share_of_session_span": 0.009
+   }
+  }
+ },
+ "fetch_ratio_new_vs_redl": {
+  "dashjs_throughput": {
+   "new": {
+    "n": 31618,
+    "med_ratio": 1.041,
+    "sum_ratio": 1.069,
+    "p90": 1.36
+   },
+   "redl": {
+    "n": 2531,
+    "med_ratio": 1.017,
+    "sum_ratio": 1.034,
+    "p90": 1.22
+   }
+  },
+  "dashjs_bola": {
+   "new": {
+    "n": 31527,
+    "med_ratio": 1.041,
+    "sum_ratio": 1.073,
+    "p90": 1.42
+   },
+   "redl": {
+    "n": 3051,
+    "med_ratio": 1.024,
+    "sum_ratio": 1.053,
+    "p90": 1.43
+   }
+  },
+  "robustmpc": {
+   "new": {
+    "n": 31733,
+    "med_ratio": 1.044,
+    "sum_ratio": 1.062,
+    "p90": 1.49
+   },
+   "redl": {
+    "n": 7401,
+    "med_ratio": 1.05,
+    "sum_ratio": 1.063,
+    "p90": 1.61
+   }
+  },
+  "fugu": {
+   "new": {
+    "n": 34047,
+    "med_ratio": 1.037,
+    "sum_ratio": 1.053,
+    "p90": 1.28
+   },
+   "redl": {
+    "n": 1968,
+    "med_ratio": 1.016,
+    "sum_ratio": 1.03,
+    "p90": 1.21
+   }
+  },
+  "ml": {
+   "new": {
+    "n": 29672,
+    "med_ratio": 1.043,
+    "sum_ratio": 1.07,
+    "p90": 1.52
+   },
+   "redl": {
+    "n": 4220,
+    "med_ratio": 1.044,
+    "sum_ratio": 1.081,
+    "p90": 1.93
+   }
+  }
+ },
+ "new_requests_after_redl": {
+  "all": {
+   "dashjs_throughput": {
+    "n_new_requests": 31146,
+    "frac_issued_right_after_a_redownload": 0.029,
+    "ratio_after_redl": {
+     "n": 911,
+     "med_ratio": 1.017,
+     "sum_ratio": 1.019,
+     "p90": 1.16
+    },
+    "ratio_not_after_redl": {
+     "n": 30235,
+     "med_ratio": 1.041,
+     "sum_ratio": 1.066,
+     "p90": 1.32
+    }
+   },
+   "dashjs_bola": {
+    "n_new_requests": 31055,
+    "frac_issued_right_after_a_redownload": 0.031,
+    "ratio_after_redl": {
+     "n": 969,
+     "med_ratio": 1.02,
+     "sum_ratio": 1.022,
+     "p90": 1.19
+    },
+    "ratio_not_after_redl": {
+     "n": 30086,
+     "med_ratio": 1.041,
+     "sum_ratio": 1.07,
+     "p90": 1.36
+    }
+   },
+   "robustmpc": {
+    "n_new_requests": 31221,
+    "frac_issued_right_after_a_redownload": 0.084,
+    "ratio_after_redl": {
+     "n": 2611,
+     "med_ratio": 1.04,
+     "sum_ratio": 1.047,
+     "p90": 1.53
+    },
+    "ratio_not_after_redl": {
+     "n": 28610,
+     "med_ratio": 1.043,
+     "sum_ratio": 1.062,
+     "p90": 1.41
+    }
+   },
+   "fugu": {
+    "n_new_requests": 33536,
+    "frac_issued_right_after_a_redownload": 0.049,
+    "ratio_after_redl": {
+     "n": 1632,
+     "med_ratio": 1.016,
+     "sum_ratio": 1.027,
+     "p90": 1.15
+    },
+    "ratio_not_after_redl": {
+     "n": 31904,
+     "med_ratio": 1.037,
+     "sum_ratio": 1.054,
+     "p90": 1.25
+    }
+   },
+   "ml": {
+    "n_new_requests": 29200,
+    "frac_issued_right_after_a_redownload": 0.057,
+    "ratio_after_redl": {
+     "n": 1678,
+     "med_ratio": 1.036,
+     "sum_ratio": 1.044,
+     "p90": 1.62
+    },
+    "ratio_not_after_redl": {
+     "n": 27522,
+     "med_ratio": 1.042,
+     "sum_ratio": 1.069,
+     "p90": 1.42
+    }
+   }
+  },
+  "buf_req<4": {
+   "dashjs_throughput": {
+    "n_new_requests": 2545,
+    "frac_issued_right_after_a_redownload": 0.312,
+    "ratio_after_redl": {
+     "n": 793,
+     "med_ratio": 1.017,
+     "sum_ratio": 1.014,
+     "p90": 1.15
+    },
+    "ratio_not_after_redl": {
+     "n": 1752,
+     "med_ratio": 1.031,
+     "sum_ratio": 1.038,
+     "p90": 1.56
+    }
+   },
+   "dashjs_bola": {
+    "n_new_requests": 2509,
+    "frac_issued_right_after_a_redownload": 0.334,
+    "ratio_after_redl": {
+     "n": 838,
+     "med_ratio": 1.021,
+     "sum_ratio": 1.022,
+     "p90": 1.18
+    },
+    "ratio_not_after_redl": {
+     "n": 1671,
+     "med_ratio": 1.033,
+     "sum_ratio": 1.041,
+     "p90": 1.71
+    }
+   },
+   "robustmpc": {
+    "n_new_requests": 3588,
+    "frac_issued_right_after_a_redownload": 0.226,
+    "ratio_after_redl": {
+     "n": 811,
+     "med_ratio": 1.01,
+     "sum_ratio": 1.025,
+     "p90": 1.17
+    },
+    "ratio_not_after_redl": {
+     "n": 2777,
+     "med_ratio": 1.036,
+     "sum_ratio": 1.058,
+     "p90": 2.16
+    }
+   },
+   "fugu": {
+    "n_new_requests": 5667,
+    "frac_issued_right_after_a_redownload": 0.278,
+    "ratio_after_redl": {
+     "n": 1573,
+     "med_ratio": 1.016,
+     "sum_ratio": 1.028,
+     "p90": 1.15
+    },
+    "ratio_not_after_redl": {
+     "n": 4094,
+     "med_ratio": 1.018,
+     "sum_ratio": 1.042,
+     "p90": 1.44
+    }
+   },
+   "ml": {
+    "n_new_requests": 3008,
+    "frac_issued_right_after_a_redownload": 0.294,
+    "ratio_after_redl": {
+     "n": 885,
+     "med_ratio": 1.02,
+     "sum_ratio": 1.026,
+     "p90": 1.29
+    },
+    "ratio_not_after_redl": {
+     "n": 2123,
+     "med_ratio": 1.033,
+     "sum_ratio": 1.036,
+     "p90": 1.98
+    }
+   }
+  },
+  "stall_in": {
+   "dashjs_throughput": {
+    "n_new_requests": 173,
+    "frac_issued_right_after_a_redownload": 0.306,
+    "ratio_after_redl": {
+     "n": 53,
+     "med_ratio": 1.017,
+     "sum_ratio": 1.031,
+     "p90": 1.26
+    },
+    "ratio_not_after_redl": {
+     "n": 120,
+     "med_ratio": 1.014,
+     "sum_ratio": 1.002,
+     "p90": 1.31
+    }
+   },
+   "dashjs_bola": {
+    "n_new_requests": 140,
+    "frac_issued_right_after_a_redownload": 0.393,
+    "ratio_after_redl": {
+     "n": 55,
+     "med_ratio": 1.038,
+     "sum_ratio": 1.068,
+     "p90": 1.34
+    },
+    "ratio_not_after_redl": {
+     "n": 85,
+     "med_ratio": 1.015,
+     "sum_ratio": 1.02,
+     "p90": 1.1
+    }
+   },
+   "robustmpc": {
+    "n_new_requests": 400,
+    "frac_issued_right_after_a_redownload": 0.665,
+    "ratio_after_redl": {
+     "n": 266,
+     "med_ratio": 1.01,
+     "sum_ratio": 1.024,
+     "p90": 1.12
+    },
+    "ratio_not_after_redl": {
+     "n": 134,
+     "med_ratio": 1.01,
+     "sum_ratio": 1.019,
+     "p90": 1.22
+    }
+   },
+   "fugu": {
+    "n_new_requests": 839,
+    "frac_issued_right_after_a_redownload": 0.653,
+    "ratio_after_redl": {
+     "n": 548,
+     "med_ratio": 1.01,
+     "sum_ratio": 1.03,
+     "p90": 1.14
+    },
+    "ratio_not_after_redl": {
+     "n": 291,
+     "med_ratio": 1.016,
+     "sum_ratio": 1.047,
+     "p90": 1.33
+    }
+   },
+   "ml": {
+    "n_new_requests": 249,
+    "frac_issued_right_after_a_redownload": 0.566,
+    "ratio_after_redl": {
+     "n": 141,
+     "med_ratio": 1.007,
+     "sum_ratio": 1.015,
+     "p90": 1.13
+    },
+    "ratio_not_after_redl": {
+     "n": 108,
+     "med_ratio": 1.018,
+     "sum_ratio": 1.016,
+     "p90": 1.26
+    }
+   }
+  }
+ },
+ "stall_relevance": {
+  "dashjs_throughput": {
+   "stall_in_progress_requests": 188,
+   "stall_in_progress_of_which_redownload": 13,
+   "low_buffer_requests(<4s)": 3186,
+   "low_buffer_of_which_redownload": 605,
+   "redl_share_of_low_buffer_download_time": 0.206,
+   "redl_share_of_low_buffer_bytes": 0.248
+  },
+  "dashjs_bola": {
+   "stall_in_progress_requests": 154,
+   "stall_in_progress_of_which_redownload": 12,
+   "low_buffer_requests(<4s)": 3137,
+   "low_buffer_of_which_redownload": 613,
+   "redl_share_of_low_buffer_download_time": 0.22,
+   "redl_share_of_low_buffer_bytes": 0.268
+  },
+  "robustmpc": {
+   "stall_in_progress_requests": 442,
+   "stall_in_progress_of_which_redownload": 42,
+   "low_buffer_requests(<4s)": 3989,
+   "low_buffer_of_which_redownload": 401,
+   "redl_share_of_low_buffer_download_time": 0.153,
+   "redl_share_of_low_buffer_bytes": 0.144
+  },
+  "fugu": {
+   "stall_in_progress_requests": 899,
+   "stall_in_progress_of_which_redownload": 60,
+   "low_buffer_requests(<4s)": 6908,
+   "low_buffer_of_which_redownload": 1241,
+   "redl_share_of_low_buffer_download_time": 0.192,
+   "redl_share_of_low_buffer_bytes": 0.231
+  },
+  "ml": {
+   "stall_in_progress_requests": 292,
+   "stall_in_progress_of_which_redownload": 34,
+   "low_buffer_requests(<4s)": 3697,
+   "low_buffer_of_which_redownload": 619,
+   "redl_share_of_low_buffer_download_time": 0.199,
+   "redl_share_of_low_buffer_bytes": 0.245
+  }
+ },
+ "redl_share_of_download_time_in_10s_before_stall": {
+  "fugu": {
+   "n": 899,
+   "mean": 0.27
+  },
+  "robustmpc": {
+   "n": 442,
+   "mean": 0.391
+  },
+  "dashjs_bola": {
+   "n": 154,
+   "mean": 0.312
+  },
+  "dashjs_throughput": {
+   "n": 188,
+   "mean": 0.294
+  },
+  "ml": {
+   "n": 292,
+   "mean": 0.403
+  }
+ }
+}
