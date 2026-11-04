@@ -90,6 +90,9 @@ for _v in json.loads((HERE / "grid.json").read_text())["variants"]:
     run9.GRID[_v["id"]] = _v
     run9.LEVERS[_v["id"]] = {"variant": _v["variant"]}
 run9.ARMS = [f"ml_{v}" for v in (os.environ.get("R10_LEVERS") or ",".join(LEV)).split(",")]
+# candidate14 now pins chunk0 in the frozen config: use q4's (chunk0 rung 2) instead of n2's for the Candidate wrapper / environment check
+_lf = CAND.load_frozen
+CAND.load_frozen = lambda path=None: _lf(W3 / "sim14/frozen/r14_shared_q4.json" if path and "n2_shared" in str(path) else path)
 install_mu()
 
 if __name__ == "__main__":
