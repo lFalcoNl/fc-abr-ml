@@ -12,11 +12,11 @@ margins={"c:m": delta}) / plan(..., margins=...); default = the analysis14 famil
     python pipeline/r14/w4/power14.py --diffs diffs.json --source ...   # {"clusters": [...], "tests": {"c:m": [...]}}
     python pipeline/r14/w4/power14.py --selftest
 
-DECISIONS 02:45Z: criterion "joint" (default) = the smallest N on the grid 500, 1000, ..., 6000 at which the share of
-simulated tests with all 12 rejected is >= 0.9 and stays >= 0.9 at every larger grid N. "per_test" (the earlier rule:
-every test's own power >= 0.9) is reported alongside. Power comes from browser / confirm rows, or from simulator rows
-discounted by the RP13 sim-vs-browser shrinkage (--effect-scale < 1; freeze14 refuses effect scale 1.0 on simulator
-rows). The ML row of window i is seed i mod 5 (analysis14.windows, ml_seed_rule "imod").
+DECISIONS 02:45Z / 15:00Z: criterion "joint" (default) = the smallest N on the grid 500, 1000, ..., 12000 at which the
+share of simulated tests with all 12 rejected is >= 0.99 and stays >= 0.99 at every larger grid N. "per_test" (every
+test's own power >= the target) is reported alongside. DECISIONS 17:20Z item 5: the freeze accepts only browser /
+confirm rows with the RP13-style browser shrinkage applied (--effect-scale < 1); freeze14 refuses simulator rows at any
+effect scale and an effect scale >= 1 for any source (--source simulator stays usable for exploration only). The ML row of window i is seed i mod 5 (analysis14.windows, ml_seed_rule "imod").
 
 Input: development (burned-week) windows scored for all 5 arms, in analysis14's row format; the per-window ML
 advantages of the 12 tests are taken with analysis14.advantage (positive = ML better), so the power analysis and the

@@ -4,7 +4,8 @@
     python pipeline/r14/w4/freeze14.py hashes        # W4 author: rewrite HASHES14.json after changing W4 code
     python pipeline/r14/w4/freeze14.py check         # every pre-freeze check; exit 1 on any failure (no writes)
     python pipeline/r14/w4/freeze14.py prereg        # write pipeline/PREREG_R14.md and pipeline/R14.lock
-    python pipeline/r14/w4/freeze14.py seed          # write freeze/seed14.json (OS randomness) after the prereg commit
+    python pipeline/r14/w4/freeze14.py seed BEACON   # write freeze/seed14.json from the pre-named drand round's beacon
+    python pipeline/r14/w4/freeze14.py drand-round   # print "<chain_hash> <round> <round_time_unix>" of freeze14.json
     python pipeline/r14/w4/freeze14.py verify-lock   # exit 1 if any file in R14.lock differs
 
 Config: pipeline/r14/w4/freeze14.json (the coordinator writes and commits it before the freeze; see
@@ -12,12 +13,25 @@ freeze14.example.json): {"candidate": {path: sha256}, "pinned": {path: sha256}, 
 "vmaf_table", "vmaf_table_sha256"}, "power": {"path", "sha256"}, "N": int, "environment": {...}, "commits":
 {"score_session": sha, "p1203": sha}}. Every sha256 there is the expected value; any difference refuses the freeze.
 
-Also refused (DECISIONS 02:45Z): git remote origin other than https://github.com/lFalcoNl/fc-abr-ml(.git); a power result
-from simulator rows at effect scale 1.0 (or with no recorded source), not computed with the joint criterion, or whose
-joint power at N is below its target, or not on the 50/50 slow/normal mix; N not a multiple of 500; an environment block that is incomplete or disagrees
+Also refused (DECISIONS 02:45Z, 15:00Z, 17:20Z item 5): git remote origin other than
+https://github.com/lFalcoNl/fc-abr-ml(.git); a power result from simulator rows (any effect scale) or with no recorded
+source; a power result of ANY source whose effect scale is missing or >= 1 (the RP13-style browser shrinkage < 1 is
+applied to browser / confirm rows too); not computed with the joint criterion, or whose joint power at N is below 0.99,
+or not on the 50/50 slow/normal mix; N not a multiple of 500; an environment block that is incomplete or disagrees
 with the pinned browser / buffer settings / this interpreter; pinned files that leave out any tracked file of
 realdash14/, realplayer13/harness.py or score_session.py; score_session / itu-p1203 commits whose files differ from the
 pinned working-tree files.
+
+Seed (DECISIONS 17:20Z item 10): derived from a PRE-NAMED FUTURE drand round. freeze14.json "drand" = {"chain_hash",
+"round"}: a League of Entropy chain in DRAND_CHAINS and a round whose publication time (genesis + (round - 1) * period)
+is later than the moment `check` runs (so later than the prereg commit, which follows the check). Nothing is fetched at
+check or prereg time. After the prereg commit, freeze_draw14.sh waits for that round and fetches its beacon
+(https://api.drand.sh/<chain_hash>/public/<round>; mirrors api2.drand.sh, api3.drand.sh, drand.cloudflare.com) unless
+FREEZE14_DRAND_BEACON names a file holding it. `seed` refuses a beacon of another round, one whose randomness is not
+sha256(signature) (drand's definition), or a round published before the prereg commit; seed = first 31 bits of
+sha256("R14|<chain_hash>|<round>|<randomness>"). The BLS signature is recorded so anyone can verify the beacon against
+the chain's public key (drand client / https://api.drand.sh/<chain_hash>/info); the beacon file is committed with the
+seed.
 """
 from __future__ import annotations
 
@@ -27,7 +41,6 @@ import json
 import os
 import platform
 import re
-import secrets
 import subprocess
 import sys
 from pathlib import Path
@@ -60,6 +73,10 @@ PIN_DIRS = ("realdash14",)
 PIN_FILES = ("realplayer13/harness.py", "pipeline/r14/metrics/score_session.py")
 P1203_DIR = "third_party/itu_p1203"
 SCORE_SESSION = "pipeline/r14/metrics/score_session.py"
+DRAND_CHAINS = {   # League of Entropy mainnet chains: chain hash -> (genesis_time unix s, period s)
+    "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971": (1692803367, 3),    # quicknet
+    "8990e7a9aaed2ffed73dbd7092123d6f289930540d7651336225dc172e51b2ce": (1595431050, 30),   # default (chained)
+}
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
@@ -116,17 +133,40 @@ def check_power(c: dict[str, Any], pj: dict[str, Any]) -> list[str]:
     if pj.get("criterion") != "joint":
         errs.append(f"power: criterion {pj.get('criterion')!r}, must be 'joint' (DECISIONS 02:45Z)")
     src = pj.get("source")
-    if src not in ("browser", "confirm", "simulator"):
-        errs.append(f"power: source {src!r} must be browser, confirm or simulator")
+    if src == "simulator":
+        errs.append("power: simulator power rows are refused (DECISIONS 17:20Z item 5): browser or confirm rows only")
+    elif src not in ("browser", "confirm"):
+        errs.append(f"power: source {src!r} must be browser or confirm")
     es = pj.get("effect_scale")
-    if src == "simulator" and (not isinstance(es, (int, float)) or es >= 1.0):
-        errs.append(f"power: effect scale {es} on simulator rows: must be the RP13 sim-vs-browser shrinkage < 1.0")
+    if not isinstance(es, (int, float)) or isinstance(es, bool) or not 0.0 < es < 1.0:
+        errs.append(f"power: effect scale {es!r} must be the RP13-style browser shrinkage, 0 < s < 1, for any source "
+                    "(DECISIONS 15:00Z rule 1, 17:20Z item 5)")
     if pj.get("mix") != {"slow": 0.5, "normal": 0.5}:
         errs.append(f"power: mix {pj.get('mix')} must be the 50/50 slow/normal composition (DECISIONS 02:35Z)")
     jp, tg = pj.get("all_12_joint_power_at_N"), pj.get("target", 0.9)
     if jp is None or jp < tg or tg < 0.99:
         errs.append(f"power: joint power of all 12 at N is {jp} (target {tg}, must be >= 0.99; DECISIONS 15:00Z)")
     return errs
+
+
+def drand_round_time(chain: str, rnd: int) -> int:
+    g, per = DRAND_CHAINS[chain]
+    return g + (rnd - 1) * per
+
+
+def check_drand(c: dict[str, Any], now: float | None = None) -> list[str]:
+    d = c.get("drand") or {}
+    ch, rnd = d.get("chain_hash"), d.get("round")
+    if ch not in DRAND_CHAINS:
+        return [f"drand: chain_hash {ch!r} is not a known League of Entropy chain ({sorted(DRAND_CHAINS)})"]
+    if not isinstance(rnd, int) or isinstance(rnd, bool) or rnd < 1:
+        return [f"drand: round {rnd!r} must be a positive integer"]
+    t = drand_round_time(ch, rnd)
+    now = dt.datetime.now(dt.timezone.utc).timestamp() if now is None else now
+    if t <= now:
+        return [f"drand: round {rnd} was published at {t} (unix), not in the future: name a later round "
+                "(the seed must come from randomness unknown when the prereg is committed)"]
+    return []
 
 
 def check_environment(c: dict[str, Any]) -> list[str]:
@@ -230,6 +270,7 @@ def checks(c: dict[str, Any]) -> list[str]:
     if not isinstance(n, int) or n <= 0 or n > MAX_N or n % STEP:
         errs.append(f"N={n}: must be a positive multiple of {STEP}, <= {MAX_N}")
     errs += check_environment(c)
+    errs += check_drand(c)
     errs += check_pins(c)
     errs += _old_locks()
     for p in (PREREG, LOCK, draw14.SEED_FILE, draw14.DRAW_FILE):
@@ -279,8 +320,12 @@ def cmd_prereg() -> None:
             "COMMITS": "\n".join(f"- {k}: `{v}`" for k, v in sorted(c["commits"].items())),
             "WEEK": "the week in `pipeline/r14/w4/freeze/draw14.json`, drawn by `draw14.py draw` after the seed commit",
             "EXCLUDED_MONTHS": "\n".join(f"  - {m}: {r}" for m, r in sorted(draw14.EXCLUDED.items())),
-            "SEED": "the integer in `pipeline/r14/w4/freeze/seed14.json`, from the OS random generator "
-                    "(`secrets.randbits(31)`), generated and committed after this file and before the draw"}
+            "SEED": "the integer in `pipeline/r14/w4/freeze/seed14.json` = the first 31 bits of "
+                    f"sha256(\"R14|<chain_hash>|<round>|<randomness>\") of drand round **{c['drand']['round']}** of chain "
+                    f"`{c['drand']['chain_hash']}` (published at unix "
+                    f"{drand_round_time(c['drand']['chain_hash'], c['drand']['round'])}, after this file is committed), "
+                    "fetched and committed with its beacon (round, randomness, BLS signature) after this file and "
+                    "before the draw (DECISIONS 17:20Z item 10)"}
     txt = TEMPLATE.read_text().replace("TEMPLATE. `freeze_draw14.sh` fills every placeholder in braces and writes the result "
                                        "to `pipeline/PREREG_R14.md`; that file\nis binding",
                                        f"Frozen {dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')} by "
@@ -306,7 +351,31 @@ def cmd_verify_lock() -> None:
     print(f"R14.lock ok ({len(lk['files'])} files)")
 
 
-def cmd_seed() -> None:
+def drand_seed(chain: str, rnd: int, randomness: str) -> int:
+    h = hashlib.sha256(f"R14|{chain}|{rnd}|{randomness}".encode()).digest()
+    return int.from_bytes(h[:4], "big") >> 1
+
+
+def check_beacon(c: dict[str, Any], beacon: dict[str, Any], prereg_commit_time: int) -> list[str]:
+    d = c["drand"]
+    errs = []
+    if beacon.get("round") != d["round"]:
+        errs.append(f"drand: beacon round {beacon.get('round')} != pre-named round {d['round']}")
+    sig, rnd_hex = str(beacon.get("signature", "")), str(beacon.get("randomness", ""))
+    try:
+        ok = hashlib.sha256(bytes.fromhex(sig)).hexdigest() == rnd_hex and len(sig) >= 96
+    except ValueError:
+        ok = False
+    if not ok:
+        errs.append("drand: beacon randomness is not sha256(signature) (not a drand beacon)")
+    t = drand_round_time(d["chain_hash"], d["round"])
+    if t <= prereg_commit_time:
+        errs.append(f"drand: round {d['round']} (unix {t}) was published before the prereg commit "
+                    f"(unix {prereg_commit_time}): the seed must come from a later round")
+    return errs
+
+
+def cmd_seed(beacon_path: str | None = None) -> None:
     if draw14.SEED_FILE.exists():
         raise SystemExit("seed14.json exists: the seed is generated once")
     cmd_verify_lock()
@@ -314,18 +383,39 @@ def cmd_seed() -> None:
     pc = _git("log", "-1", "--format=%H", "--", rel)
     if not pc or _git("status", "--porcelain"):
         raise SystemExit("REFUSE: the prereg is not committed or the tree is dirty")
-    n = json.loads(CONF.read_text())["N"]
+    c = json.loads(CONF.read_text())
+    if check_drand(c, now=0.0):
+        raise SystemExit("REFUSE: " + "; ".join(check_drand(c, now=0.0)))
+    if not beacon_path:
+        raise SystemExit("REFUSE: seed needs the drand beacon file of the pre-named round")
+    beacon = json.loads(Path(beacon_path).read_text())
+    errs = check_beacon(c, beacon, int(_git("log", "-1", "--format=%ct", pc)))
+    if errs:
+        raise SystemExit("REFUSE: " + "; ".join(errs))
+    d = c["drand"]
     draw14.FREEZE.mkdir(parents=True, exist_ok=True)
-    draw14.SEED_FILE.write_text(json.dumps({"seed": secrets.randbits(31), "N": n, "prereg_commit": pc,
-                                            "r14_lock_sha256": sha(LOCK),
+    (draw14.FREEZE / "drand_beacon14.json").write_text(json.dumps(beacon, indent=1, sort_keys=True) + "\n")
+    draw14.SEED_FILE.write_text(json.dumps({"seed": drand_seed(d["chain_hash"], d["round"], beacon["randomness"]),
+                                            "N": c["N"], "prereg_commit": pc, "r14_lock_sha256": sha(LOCK),
+                                            "drand": {"chain_hash": d["chain_hash"], "round": d["round"],
+                                                      "round_time_unix": drand_round_time(d["chain_hash"], d["round"]),
+                                                      "randomness": beacon["randomness"],
+                                                      "signature": beacon["signature"],
+                                                      "derivation": "first 31 bits of sha256('R14|chain|round|randomness')"},
                                             "utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
                                            indent=1) + "\n")
     print(draw14.SEED_FILE.read_text())
 
 
+def cmd_drand_round() -> None:
+    d = conf()["drand"]
+    print(d["chain_hash"], d["round"], drand_round_time(d["chain_hash"], d["round"]))
+
+
 def main() -> None:
-    cmds = {"hashes": cmd_hashes, "check": cmd_check, "prereg": cmd_prereg, "seed": cmd_seed,
-            "verify-lock": cmd_verify_lock}
+    cmds = {"hashes": cmd_hashes, "check": cmd_check, "prereg": cmd_prereg,
+            "seed": lambda: cmd_seed(sys.argv[2] if len(sys.argv) > 2 else None),
+            "verify-lock": cmd_verify_lock, "drand-round": cmd_drand_round}
     if len(sys.argv) < 2 or sys.argv[1] not in cmds:
         raise SystemExit(__doc__)
     cmds[sys.argv[1]]()
