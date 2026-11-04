@@ -1087,14 +1087,14 @@
   "1": "6 comparators + ML g0, h2, k3, n1, n2, k3_nodp, seed 0, 300 windows, 3 workers, nice 19 (run7.py play --stage 1)",
   "2": "the ML variant with the best stage-1 score (analyze7.py --stage 1 -> selected7.json) on seeds 1-4; 5-seed means (analyze7.py --stage 2)"
  },
- "selection_rule": "Stage 1 (seed 0, 300 windows). Per stratum s in {all, hard}, comparator c in {dashjs_throughput, dashjs_bola, released_robustmpc, released_fugu}, primary p in {yin_qoe, vmaf_mean, -rebuffer_ratio}: d = paired per-window diff (ML minus comparator), z = sign_p * mean(d)/SD(d), cells with SD(d)=0 skipped. score(variant) = min over the 24 cells of z. A cell is 'losing' if its 95% window-bootstrap CI (4000 resamples, rng seed 14) of mean(d) lies wholly on the comparator's side (yin_qoe, vmaf_mean: hi < 0; rebuffer_ratio: lo > 0). feasible = no losing cell. Selected = the feasible variant with max score; if none is feasible, the variant with max score overall (losing cells reported). Pool = the 8 new variants (g8 is the reference, scored and shown, never 'selected'). released_bba and released_mpc cells are computed and reported but do not enter score or feasibility. Stage 2: the selected variant on seeds 1-4 plus g8 seeds 1-4 (reused); the same table on the 5-seed mean.",
+ "selection_rule": "Stage 1 (seed 0, 300 windows). Per stratum s in {all, hard}, comparator c in {dashjs_throughput, dashjs_bola, released_robustmpc, released_fugu}, primary p in {yin_qoe, vmaf_mean, -rebuffer_ratio}: d = paired per-window diff (ML minus comparator), z = sign_p * mean(d)/SD(d), cells with SD(d)=0 skipped. score(variant) = min over the 24 cells of z. A cell is 'losing' if its 95% window-bootstrap CI (4000 resamples, rng seed 14) of mean(d) lies wholly on the comparator's side (yin_qoe, vmaf_mean: hi < 0; rebuffer_ratio: lo > 0). feasible = no losing cell. Selected = the feasible variant with max score; if none is feasible, the variant with max score overall (losing cells reported). Pool = g0, h2, k3, n1, n2, k3_nodp (no reference arm; all are selectable). released_bba and released_mpc cells are computed and reported but do not enter score or feasibility. Stage 2: the selected variant on seeds 1-4 only (no reference arm); the same table on the 5-seed mean.",
  "code_sha256": {
   "sim7.py": "900cdc706ae0c9987584394bef4f1ac30690a3a11b2add3a1f5e1e78b32aca58",
   "arms7.py": "8c0e48ab1f5a1609134f0c13ec8186d84c4610c645d28e3dfe343361c4c041da",
   "check3.py": "7bd1700005593a5a766cae39a64363d4d4729f502821bf342e281e06c846142f",
   "run7.py": "39cb360224bf38052713f3703ef58a5b5c71eb3c1e71f023bae6d1476b01d7b0",
   "analyze7.py": "1e55ac8c6397fa6c3ed8784b6dbbf72cc9b45b3ad769c05484d9ad32c0d511f1",
-  "make_plan7.py": "206ee7addee499ba9ade427f1db459cfedea711dd264db014e1134b7c4833113"
+  "make_plan7.py": "5bb0894e19135e8e2840d33ef64925cbd01bb286dd595796e61ac8629314f730"
  },
  "reused_code_sha256": {
   "round1/r1common.py": "30fa1a5cc62a4c43d7ebc82ea0a53a14870d18edda0818d490ddcae6a014a3e1",

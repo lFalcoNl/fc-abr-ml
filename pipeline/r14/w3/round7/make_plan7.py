@@ -31,7 +31,7 @@ def main() -> None:
         "sample": {"file": "../round1/devtrain_sample.json", "sha256": sha(W3 / "round1/devtrain_sample.json"), "note": "300 windows (150 all + 150 hard), even positions only"},
         "stages": {"1": "6 comparators + ML g0, h2, k3, n1, n2, k3_nodp, seed 0, 300 windows, 3 workers, nice 19 (run7.py play --stage 1)",
                    "2": "the ML variant with the best stage-1 score (analyze7.py --stage 1 -> selected7.json) on seeds 1-4; 5-seed means (analyze7.py --stage 2)"},
-        "selection_rule": json.loads((W3 / "round2/grid.json").read_text())["selection_rule"].replace("h2 is the reference", "no variant is the reference; all six ML arms are in the pool").replace("Pool = the new variants of this grid", "Pool = g0, h2, k3, n1, n2, k3_nodp"),
+        "selection_rule": json.loads((W3 / "round2/grid.json").read_text())["selection_rule"].replace("h2 is the reference", "no variant is the reference; all six ML arms are in the pool").replace("Pool = the 8 new variants (g8 is the reference, scored and shown, never 'selected')", "Pool = g0, h2, k3, n1, n2, k3_nodp (no reference arm; all are selectable)").replace("plus g8 seeds 1-4 (reused)", "only (no reference arm)"),
         "code_sha256": {f: sha(HERE / f) for f in ("sim7.py", "arms7.py", "check3.py", "run7.py", "analyze7.py", "make_plan7.py")},
         "reused_code_sha256": {f: sha(W3 / f) for f in ("round1/r1common.py", "round1/variants.py", "round2/grid_analyze2.py", "round3/r3common.py", "round3/variants3.py", "round4/r4common.py", "released_l14/released_l14.py", "ladder14/ladder14.py", "ladder14/pilot.py", "ladder14/dashjs.py")},
         "status": "NOT RUN: awaiting LEDGER line",
