@@ -356,9 +356,9 @@ class TestPower(unittest.TestCase):
     def test_joint_default_and_source(self):
         c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
         r = P.plan(c, t, sims=300, source="browser")
-        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"]), ("joint", 500, 6000, "browser"))
+        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 500, 12000, "browser", 0.99))
         self.assertEqual(r["N"], r["N_joint"])
-        self.assertGreaterEqual(r["all_12_joint_power_at_N"], 0.9)
+        self.assertGreaterEqual(r["all_12_joint_power_at_N"], 0.99)
 
 
 @unittest.skipUnless((W4.parents[2] / "pipeline" / "TEST_LOOKS.jsonl").exists(), "not in the full repository")
