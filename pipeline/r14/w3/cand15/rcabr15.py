@@ -96,6 +96,14 @@ class F1Mixin:
     _f1: dict[str, Any] | None = None
 
     # ---- helpers --------------------------------------------------------------------------------------------------------
+    def _util_h(self, h: int) -> NDArray[Any]:
+        """Per-rung utility of the h-th planned segment (F3 overrides; default = the planner's bitrate utility, Mb/s)."""
+        return self._q
+
+    def _ucred(self, q: int, e: int, j: int) -> float:
+        """Credit of re-fetching buffered index j (now rung e) at rung q: utility difference (F3 overrides)."""
+        return self._q[q] - self._q[e]
+
     def _f1_paths(self, table: NDArray[Any], lvl: float) -> Paths:
         return Paths(self._grid, np.exp(table) * lvl)
 
@@ -142,8 +150,11 @@ class F1Mixin:
             if ctx["credit"] and rep:
                 for i in range(len(rep)):
                     ok = (ends[:, i] - t0) <= (SEG_S * (ctx["cov"] + i) - ctx["p"]) + 1e-9
-                    cred[q] += ok * (self._q[q] - self._q[ctx["E_rep"][i]])
+                    cred[q] += ok * self._ucred(q, ctx["E_rep"][i], ctx["cov"] + i)
             dl_risk[q] = risk.run(t0, rtt, rep + [sk], qc)[0, -1] - t0
+        if ctx.get("f1_scale", 1.0) != 1.0:                       # f1_scale lever: scales the planner's burst extra and credit; NOT dl_risk (chance filter) or t_floor (backstop)
+            extra *= ctx["f1_scale"]
+            cred *= ctx["f1_scale"]
         self._f1_calc = {"extra": extra, "cred": cred, "dl_risk": dl_risk, "t_floor": t_floor, "t0": t0, "taus": TAUS6}
 
     # ---- planner overrides ------------------------------------------------------------------------------------------------
@@ -223,6 +234,8 @@ class F1Mixin:
             net = self._ttp[min(h, len(self._ttp) - 1)]
             p_ttp = net.probs(np.stack([with_size(hf, sz) for sz in size]))
             expected = np.empty((nb, nr))
+            qv = self._util_h(h)
+            sw_h = switch if qv is self._q else cfg.switch_weight * np.abs(qv[None, :] - qv[:, None])
             for r in range(nr):
                 cap_t = rtt + size[r] / step_rates[:, h]
                 ttp_t = self._times
@@ -242,8 +255,8 @@ class F1Mixin:
                 stall = np.maximum(0.0, times[None, :] - start[:, None])
                 nxt = np.minimum(cap, np.maximum(0.0, start[:, None] - times[None, :]) + seg)
                 ni = np.clip(np.rint(nxt / cfg.buffer_grid_s).astype(int), 0, nb - 1)
-                expected[:, r] = ((self._q[r] - mu * stall + value[ni, r] + cr[None, :]) * probs[None, :]).sum(axis=1)
-            q_val = expected[:, None, :] - switch[None, :, :]
+                expected[:, r] = ((qv[r] - mu * stall + value[ni, r] + cr[None, :]) * probs[None, :]).sum(axis=1)
+            q_val = expected[:, None, :] - sw_h[None, :, :]
             value = q_val.max(axis=2)
             if h == 0:
                 return np.asarray(q_val[b0, state.last_rung])
