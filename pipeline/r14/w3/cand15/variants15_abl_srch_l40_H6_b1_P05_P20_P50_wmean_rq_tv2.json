@@ -1,0 +1,177 @@
+{
+ "anchor": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2",
+ "n": 6,
+ "variants": [
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "rq": 1,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "dwell_s": 0.0,
+    "step_scope": "slow"
+   },
+   "note": "anchor (reference)"
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abhm",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "ab_hm": 1,
+    "dwell_s": 0.0,
+    "step_scope": "slow"
+   },
+   "note": "srch anchor: dropped ['rq'] (nothing to recalibrate under ab_hm)",
+   "dropped": [
+    "rq"
+   ]
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abhmsp",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "ab_hm": "spread",
+    "dwell_s": 0.0,
+    "step_scope": "slow"
+   },
+   "note": "srch anchor: dropped ['rq'] (nothing to recalibrate under ab_hm)",
+   "dropped": [
+    "rq"
+   ]
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_aba1",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "rq": 1,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "ab_a1": 1,
+    "dwell_s": 0.0,
+    "step_scope": "slow"
+   },
+   "note": "srch anchor: single replacement"
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_aball",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "ab_hm": 1,
+    "ab_a1": 1,
+    "dwell_s": 0.0,
+    "step_scope": "slow"
+   },
+   "note": "srch anchor: dropped ['rq'] (nothing to recalibrate under ab_hm); ab_all = ab_hm + ab_a1 (srch has no TTP net / stall classifier)",
+   "dropped": [
+    "rq"
+   ]
+  },
+  {
+   "name": "c0_gnone_q0",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "dwell_s": 0.0,
+    "step_scope": "slow"
+   },
+   "note": "sw15 reference"
+  }
+ ]
+}

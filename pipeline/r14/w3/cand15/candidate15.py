@@ -76,7 +76,8 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref",
-              "imit", "imit_model", "imit_w")      # L5 imit (imit15/)
+              "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
+              "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
 SRCH_KEYS = ("srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref")
 SRCH_DIR = W3 / "search15"
 IMIT_DIR = W3 / "imit15"
@@ -258,6 +259,29 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
                 raise ValueError("imit policy replaces the planner: it does not stack with the other planner levers (ab_* act on the abandonment rule and may be combined)")
     elif any(lv.get(x) not in (None, 0, False, "none", "None", 1.0) for x in IMIT_KEYS[1:]):
         raise ValueError("imit_* levers need imit")
+    # Ablation levers (ablate15.py): classical stand-ins for the learned components; present in the normalised dict only when on.  ab_all expands to the four (srch: hm + a1).
+    off_ = (None, 0, False, "none", "None")
+    ab_all = lv.get("ab_all") not in off_
+    hm = lv.get("ab_hm")
+    if hm in off_ and ab_all:
+        hm = 1
+    if hm not in off_:
+        hm = "spread" if hm == "spread" else 1
+        out["ab_hm"] = hm
+    if lv.get("ab_nottp") not in off_ or (ab_all and not lv.get("srch")):
+        out["ab_nottp"] = 1
+    if lv.get("ab_nostall") not in off_ or (ab_all and not lv.get("srch")):
+        out["ab_nostall"] = 1
+    if lv.get("ab_a1") not in off_ or ab_all:
+        out["ab_a1"] = 1
+    if "ab_hm" in out and "rq" in out:
+        raise ValueError("ab_hm replaces the quantile net: rq (its recalibration) is refused with it")
+    if out.get("srch") and ("ab_nottp" in out or "ab_nostall" in out):
+        raise ValueError("srch does not use the TTP net / the stall classifier: ab_nottp / ab_nostall are refused (ab_all = ab_hm + ab_a1 there)")
+    if out.get("imit") == "policy" and any(x in out for x in ("ab_hm", "ab_nottp", "ab_nostall")):
+        raise ValueError("imit policy does not run the planner: only ab_a1 applies")
+    if "ab_a1" in out and ("ab_ts" in out or "ab_g" in out):
+        raise ValueError("ab_a1 replaces the learned abandonment rule: ab_ts / ab_g (its tuning) are refused with it")
     out["dwell_s"] = float(lv.get("dwell_s", 0.0))
     out["step_scope"] = lv.get("step_scope", "slow")
     if out["step_scope"] not in STEP_SCOPES:
@@ -314,6 +338,14 @@ class ReplAwarePolicy:
             rqm = load_rq_module()
             self._rq = rqm.RQForecaster(inner._fc, rqm.load_map(RQ_MAP)["h"], "slowonly" if "rq_slowonly" in self.lv else "cond")
             inner._fc = self._rq
+        if "ab_hm" in self.lv or "ab_nottp" in self.lv or "ab_nostall" in self.lv:
+            import ablate15 as AB
+            if "ab_hm" in self.lv:
+                AB.install_hm(inner, self.lv["ab_hm"])
+            if "ab_nottp" in self.lv:
+                AB.install_nottp(inner)
+            if "ab_nostall" in self.lv:
+                AB.install_stall_check(inner)                                 # last: the tap wraps the final forecaster (rq / hm / net)
         self.reset()
 
     @property
@@ -810,6 +842,8 @@ class Candidate15:
 
     @property
     def fetch_rule(self) -> Any:
+        if "ab_a1" in self.levers:
+            return None                                           # ablation: the player rule A1 (sim15: `rule or abandon.fetch_a1`)
         a = self.ab_args()
         if a is None:
             return self.base.fetch_rule
@@ -821,6 +855,8 @@ class Candidate15:
 
     def stepwise_abandon(self) -> Any:
         """The browser decider's stepwise rule (abandon11.Learned11) with the `ab` lever applied (= candidate14.stepwise_abandon when the lever is off)."""
+        if "ab_a1" in self.levers:
+            return None                                           # ablation: dash.js' own AbandonRequestsRule (player rule A1)
         a = self.ab_args()
         if a is None:
             return CAND14.stepwise_abandon(self.base)
@@ -891,6 +927,8 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
     if "rq" in lv:                                                  # L2: recalibration map + its code pinned (only when the lever is on: other frozen configs unchanged)
         cfg["rq"] = {"map_file": "recal15/rq_map.json", "map_file_sha256": _sha(RQ_MAP.read_bytes()), "mode": "slowonly" if "rq_slowonly" in lv else "cond"}
         cfg["code_sha256"]["recal15/rq.py"] = _sha(RQ_PY.read_bytes())
+    if any(x in lv for x in ("ab_hm", "ab_nottp", "ab_nostall")):
+        cfg["code_sha256"]["cand15/ablate15.py"] = _sha((HERE / "ablate15.py").read_bytes())
     cfg["sha256"] = CAND14.config_sha(cfg)
     sp = out / f"r15_shared_{name}.json"
     sp.write_text(json.dumps(cfg, indent=1, sort_keys=True) + "\n")
@@ -914,6 +952,8 @@ def build_frozen15(spec: str | int | dict[str, Any], variant_json: str | Path, s
         here["recal15/rq.py"] = RQ_PY
         if "rq" not in cfg or _sha(RQ_MAP.read_bytes()) != cfg["rq"]["map_file_sha256"]:
             raise RuntimeError("rq recalibration map differs from the frozen one")
+    if "cand15/ablate15.py" in cfg["code_sha256"]:
+        here["cand15/ablate15.py"] = HERE / "ablate15.py"
     if cfg["levers"].get("imit"):
         im = cfg.get("imit")
         if im is None or im["model_file"] != cfg["levers"]["imit_model"] or _sha((W3 / im["model_file"]).read_bytes()) != im["model_file_sha256"]:

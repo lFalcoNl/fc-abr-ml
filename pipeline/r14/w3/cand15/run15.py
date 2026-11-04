@@ -86,6 +86,9 @@ def suffix_f3(n: dict[str, Any]) -> str:
         k += "_ct"
     if "up_f" in n:
         k += f"_up{n['up_f']:g}w{n['up_w']:g}"
+    for key_, suf_ in (("ab_hm", "_abhm"), ("ab_nottp", "_abnottp"), ("ab_nostall", "_abnostall"), ("ab_a1", "_aba1")):   # ablate15 stand-ins
+        if key_ in n:
+            k += suf_ + ("sp" if n[key_] == "spread" else "")
     if "ab_ts" in n or "ab_g" in n:
         k += "_ab" + (f"ts{n['ab_ts']:g}" if "ab_ts" in n else "") + (f"g{n['ab_g']:g}" if "ab_g" in n else "")
     return k
