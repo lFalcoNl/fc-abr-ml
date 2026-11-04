@@ -1,0 +1,11 @@
+F1 off-equivalence: 6/6 identical (f1 bookkeeping only; copied _plan/_chance_ok with zero extras: 147 _plan and 147 _chance_ok outputs bit-identical to the planner's own); F1 pricing changed the request sequence in 3 of 3 sessions
+F3 off-equivalence (mixin/copy paths forced on, all levers explicit-off, f1_scale 1): 18/18 sessions identical on 3 windows x anchors ['f1', 'wrap', 'sw15']
+F3 'on' changed the rung sequence in (sessions of 3): {"f1:vu1": 1, "f1:vu.5": 0, "f1:nr0_4": 0, "f1:nr0_8": 0, "f1:mu2": 2, "f1:md3": 0, "f1:dd4": 0, "f1:fu14": 0, "f1:fu20": 0, "f1:ct": 0, "f1:fs.5": 0, "f1:vs1.5": 1, "f1:la.5": 0, "f1:la1": 0, "f1:vs1.5la.5": 1, "f1:ca.5": 0, "f1:ca1.5": 0, "f1:combo": 2, "wrap:vu1": 1, "wrap:vu.5": 1, "wrap:nr0_4": 0, "wrap:nr0_8": 0, "wrap:mu2": 3, "wrap:md3": 0, "wrap:dd4": 0, "wrap:fu14": 0, "wrap:fu20": 0, "wrap:ct": 0, "wrap:vs1.5": 1, "wrap:la.5": 0, "wrap:la1": 0, "wrap:vs1.5la.5": 1, "wrap:combo": 3}
+L3/L4 off / inert-but-exercised equivalence: 180/180 identical on 15 windows (3 rp9 pilot + 12 SEL) x anchors ['A1_wrap', 'A2_f1', 'sw15']; up contexts seen 3798, safe rungs 68
+L3/L4 'on' changed the session (request sequence, rungs or metrics) in (sessions of 15): {"A1_wrap:up6w1": 0, "A1_wrap:up10w2": 0, "A1_wrap:ab1.25g2": 0, "A1_wrap:ab1.5g4": 0, "A1_wrap:up6w2+ab1.5g2": 0, "A2_f1:up6w1": 1, "A2_f1:up10w2": 0, "A2_f1:ab1.25g2": 1, "A2_f1:ab1.5g4": 0, "A2_f1:up6w2+ab1.5g2": 1, "sw15:up6w1": 3, "sw15:up10w2": 0, "sw15:ab1.25g2": 2, "sw15:ab1.5g4": 2, "sw15:up6w2+ab1.5g2": 3}
+L4 ab rule algebra: 750 downloads checked on 15 windows (7 abandoned by the spec rule); violations counted into the exit status
+c=0/none/0 wrapper vs sw15: 24/24 identical (rungs, request sequence, full score row) on 3 rp9 windows x 2 seeds x (sim15 qc0.36 + sim15 + sim15-off + sim14); non-zero levers changed the request sequence in 2 of 6 sessions
+
+real	6m23.302s
+user	5m26.667s
+sys	0m2.321s

@@ -136,6 +136,98 @@ def rq_tests(R, sim14, sim15, pos):
         tot += 1; bad += (pol._slow_of(t) != pol.slow_classified())
     print(f"rq off / identity-map equivalence: {tot - bad}/{tot} identical on {nses} windows x 4 anchors x (off + 2 modes with identity map) + 200 flag-rule checks; "
           f"real map changed the rung sequence (sessions of {nses}): {json.dumps(chg)}")
+
+def l34_tests(R, sim14, sim15, pos):
+    """L3 `up` / L4 `ab` (new levers, default off).  (a) off values (up_f None, ab_ts 1, ab_g None) with the UpMixin forced on, and the 'inert but exercised' settings (up_f 1e9: contexts, burst
+    paths and the copy-plan path run, nothing is ever safe; ab_g 1e9 / ab_ts 1: the rule is REBUILT with the spec's own arguments) must equal the anchor exactly (rungs, request sequence,
+    metrics); anchors = the two brief anchors + sw15.  (b) ON: runs, changes decisions somewhere, up log invariants (bonus only on safe rungs, safe => post-burst buffer >= F_up + 0.15 on the
+    logged P10eff burst time, chosen rung's bonus 0 unless safe).  (c) ab rule algebra on real downloads (all rules bound to ONE inner policy, driven by one session): ab_ts 1 / g inf = the spec
+    rule exactly; a higher ts fires at an earlier-or-equal second whenever a lower one fires; a guard only delays or cancels a fire; a guard far above the buffers changes nothing."""
+    import math
+    import numpy as np
+    import candidate15 as C15
+    import rcabr15_f3 as F3
+    import rcabr15_up as UP
+    V = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
+    anchors = {"A1_wrap": V["c0.4_gnone_q0_vs1_la0.5_nr04_ct"], "A2_f1": V["f1_c1_Fnone_sw0.75_fs0.5_vu1_nr04_ct"], "sw15": {"repl_scale": 0.0, "repl_guard": None, "qc_s": 0.0}}
+
+    def run(lv, w, seed, force=False):
+        UP.TEST_FORCE = force
+        try:
+            c = C15.build15(f"ml_s{seed}", lv)
+            s = sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, R.SCREEN_OPTS)
+            return s, list(c.policy.log)
+        finally:
+            UP.TEST_FORCE = False
+    same = lambda a, b: a.rungs == b.rungs and a.sim15["seq"] == b.sim15["seq"] and sim14.score14.score14(a, sim14.K) == sim14.score14.score14(b, sim14.K)  # noqa: E731
+    tot = bad = 0
+    chg: dict[str, int] = {}
+    n_safe = n_ctx = 0
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("screen15", HERE / "screen.py")       # by path: another module named `screen` may already be imported
+    S = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(S)
+    S.set_list("sel")
+    mk = S.loader()
+    sel = json.loads((HERE / "lists" / "sel.json").read_text())["windows"][::100]       # 12 SEL windows (6 slow, 6 normal): the rp9 pilot positions are almost all fast links without replacements
+    wl = [(i, sim14._D["C"].window("rp9", i), i % 5) for i in pos] + [(1000 + x["i"], mk(x["set"], x["pos"]), x["seed"]) for x in sel]
+    for i, w, seed in wl:
+        for an, alv in anchors.items():
+            sa, _ = run(alv, w, seed)
+            for name, ex, force in (("off-explicit+mixin", {"up_f": None, "up_w": 1.0, "ab_ts": 1.0, "ab_g": None}, True), ("up_f 1e9", {"up_f": 1e9, "up_w": 2.0}, False),
+                                    ("ab_g 1e9", {"ab_g": 1e9}, False), ("ab_ts 1 g 1e9", {"ab_ts": 1.0, "ab_g": 1e9}, False)):
+                sb, lg = run({**alv, **ex}, w, seed, force)
+                ok = same(sa, sb)
+                tot += 1; bad += (not ok)
+                if not ok:
+                    print("DIFF l34", name, an, i, seed)
+                for e in lg:
+                    if "up_safe" in e:
+                        n_ctx += 1
+                        if any(e["up_safe"]):
+                            print("VIOLATION up_f 1e9 safe", an, i, e); bad += 1
+            for name, ex in (("up6w1", {"up_f": 6, "up_w": 1}), ("up10w2", {"up_f": 10, "up_w": 2}), ("ab1.25g2", {"ab_ts": 1.25, "ab_g": 2}), ("ab1.5g4", {"ab_ts": 1.5, "ab_g": 4}),
+                             ("up6w2+ab1.5g2", {"up_f": 6, "up_w": 2, "ab_ts": 1.5, "ab_g": 2})):
+                sb, lg = run({**alv, **ex}, w, seed)
+                chg[f"{an}:{name}"] = chg.get(f"{an}:{name}", 0) + int(not same(sa, sb))
+                F = ex.get("up_f")
+                for e in lg:
+                    if "up_safe" not in e:
+                        continue
+                    n_ctx += 1
+                    for q, sf in enumerate(e["up_safe"]):
+                        if sf:
+                            n_safe += 1
+                            if not (e["up_b_start"] - e["up_t_burst"][q] >= F + 0.15 - 1e-9 and q > e["last"]):
+                                print("VIOLATION up safe", an, i, q, e); bad += 1
+                    if not e["up_safe"][e["rung"]] and e["up_bonus"] != 0.0:
+                        print("VIOLATION up bonus on a non-safe rung", an, i, e); bad += 1
+    print(f"L3/L4 off / inert-but-exercised equivalence: {tot - bad}/{tot} identical on {len(wl)} windows ({len(pos)} rp9 pilot + {len(sel)} SEL) x anchors {list(anchors)}; up contexts seen {n_ctx}, safe rungs {n_safe}")
+    print("L3/L4 'on' changed the session (request sequence, rungs or metrics) in (sessions of %d): %s" % (len(wl), json.dumps(chg)))
+    # (c) ab rule algebra
+    from abr.eval.abandon11 import fetch_learned11
+    from abr.policy.stallnet import StallNet
+    import ladder14 as L
+    nd = nfire = 0
+    for i, w, seed in wl:
+        c = C15.build15(f"ml_s{seed}", anchors["sw15"])
+        net = StallNet(str(L.BASE / c.base.spec["abandon_net"]))
+        _, margin, fill, guard, min_k, smk, persist = c.base.spec["abandon"][1]
+        thr = float(c.base.spec["abandon_threshold"]) * c.base.spec["abandon"][1][0]
+        mk = lambda ts, g: fetch_learned11(c.base.policy, net, thr / ts, margin, fill, g, min_k, smk, int(persist))  # noqa: E731
+        rules = {"base": c.fetch_rule, "r11": mk(1.0, guard), "r125": mk(1.25, math.inf), "r15": mk(1.5, math.inf), "r15g2": mk(1.5, 2.0), "r15g1e9": mk(1.5, 1e9)}
+
+        def multi(trace, t0, rung, sizes, rtt_s, seg_s, buffer_s, playing, wrap):
+            nonlocal nd, nfire, bad
+            f = {k: r(trace, t0, rung, sizes, rtt_s, seg_s, buffer_s, playing, wrap) for k, r in rules.items()}
+            fire = {k: (x.wasted_s if x.abandoned else math.inf) for k, x in f.items()}
+            nd += 1; nfire += int(f["base"].abandoned)
+            ok = (fire["r11"] == fire["base"] and fire["r125"] <= fire["base"] and fire["r15"] <= fire["r125"] and fire["r15g2"] >= fire["r15"] and fire["r15g1e9"] == fire["r15"])
+            if not ok:
+                print("VIOLATION ab algebra", i, fire); bad += 1
+            return f["base"]
+        sim15.run_session15(sim14._watch(c.policy), multi, w, c.first_rung(), False, R.SCREEN_OPTS)
+    print(f"L4 ab rule algebra: {nd} downloads checked on {len(wl)} windows ({nfire} abandoned by the spec rule); violations counted into the exit status")
     return bad
 
 
@@ -214,6 +306,8 @@ if __name__ == "__main__":
     bad += f3_tests(R, sim14, sim15, pos)
     if (HERE.parent / "recal15" / "rq_map.json").exists():
         bad += rq_tests(R, sim14, sim15, pos)
+
+    bad += l34_tests(R, sim14, sim15, pos)
     print(f"c=0/none/0 wrapper vs sw15: {tot - bad}/{tot} identical (rungs, request sequence, full score row) on {len(pos)} rp9 windows x 2 seeds x "
           f"(sim15 qc0.36 + sim15 + sim15-off + sim14); non-zero levers changed the request sequence in {nonzero_changed} of {2 * len(pos)} sessions")
     sys.exit(1 if bad else 0)

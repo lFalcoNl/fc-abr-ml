@@ -70,6 +70,10 @@ def suffix_f3(n: dict[str, Any]) -> str:
         k += f"_fu{int(n['fu'])}"
     if "ct" in n:
         k += "_ct"
+    if "up_f" in n:
+        k += f"_up{n['up_f']:g}w{n['up_w']:g}"
+    if "ab_ts" in n or "ab_g" in n:
+        k += "_ab" + (f"ts{n['ab_ts']:g}" if "ab_ts" in n else "") + (f"g{n['ab_g']:g}" if "ab_g" in n else "")
     return k
 
 

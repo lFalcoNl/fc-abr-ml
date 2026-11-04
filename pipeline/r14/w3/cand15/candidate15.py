@@ -59,6 +59,7 @@ import ladder14 as L  # noqa: E402
 sys.path.insert(0, str(HERE))
 import rcabr15 as F1  # noqa: E402
 import rcabr15_f3 as F3  # noqa: E402
+import rcabr15_up as UP  # noqa: E402
 
 SEG_S = 2.0
 SAFE_S = 1.5 * SEG_S          # dash.js safeBufferLevel = 1.5 x fragment duration = 3 s
@@ -73,12 +74,14 @@ F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); p
 LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly",
+              "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
 SRCH_KEYS = ("srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
 SRCH_DIR = W3 / "search15"
 F3_KEYS = ("vu", "nr0", "mu", "md", "dd", "fu", "ct")
 VU_VALUES, NR0_VALUES, FU_VALUES = (0.0, 0.5, 1.0), (None, 4.0, 8.0), (None, 14.0, 20.0)
 F1_TAUS = (None, "P10eff", "P05eff")
+QC_UP_S = 0.36     # L3 up: measured dead time of a quality change (sim15/SOURCE.md qc_delay_s), used for the burst of a non-F1 cell
 AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB_FRAC * (T - T0), T0 = decider clock at the previous decision, T at the detecting one (best of {0.65, 0.8, 0.9, 1.0} on 88 fit windows)
 
 
@@ -166,6 +169,31 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         out["rq"] = 1
         if lv.get("rq_slowonly") not in off_:
             out["rq_slowonly"] = 1
+
+    # R14 W3 L3/L4 levers: present only when on.  up_f = F_up (s of post-burst buffer on the P10eff path), up_w = weight of the upgraded segments' VMAF credit.
+    # ab_ts > 0 (!= 1) divides the learned abandon threshold (ts > 1 = earlier), ab_g = buffer guard (s): fire only if buffer_left < g + remaining expected download.
+    upf = lv.get("up_f")
+    if upf not in (None, 0, 0.0, False, "none", "None"):
+        if float(upf) <= 0:
+            raise ValueError(f"up_f {upf}")
+        out["up_f"] = float(upf)
+        out["up_w"] = float(lv.get("up_w", 1.0))
+        if out["up_w"] <= 0:
+            raise ValueError("up_w must be > 0")
+        if out["chance_eps"] is not None or lv.get("srch") not in (None, 0, False, "none", "None"):
+            raise ValueError("up does not compose with chance_eps / srch")
+    elif lv.get("up_w") not in (None, 1.0, 1):
+        raise ValueError("up_w needs up_f")
+    abts = float(lv.get("ab_ts", 1.0) or 1.0)
+    if abts <= 0:
+        raise ValueError("ab_ts must be > 0")
+    if abts != 1.0:
+        out["ab_ts"] = abts
+    abg = lv.get("ab_g")
+    if abg not in (None, "none", "None", False):
+        if float(abg) <= 0:
+            raise ValueError("ab_g must be > 0")
+        out["ab_g"] = float(abg)
     for k, kind in (("nr0", float), ("mu", int), ("md", int), ("dd", int), ("fu", float)):
         v = lv.get(k)
         if v not in (None, "none", "None", 0, 0.0, False):
@@ -224,8 +252,11 @@ class ReplAwarePolicy:
             self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"])
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
-        if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or F3.TEST_FORCE:
+        if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or "up_f" in self.lv or F3.TEST_FORCE:
             F3.install(inner)                                             # installs F1Mixin too (inert while inner._f1 is None)
+        if "up_f" in self.lv or UP.TEST_FORCE:
+            UP.install(inner)                                             # L3 up: UpMixin over F3Mixin (inert while inner._up is None)
+        self._tau_up = float(load_f1_config()["tau_cal"]["P10eff"]) if ("up_f" in self.lv or UP.TEST_FORCE) else None
         if self.lv["f1"]:
             F1.install(inner)
             if self.lv["tau"] is not None:
@@ -310,15 +341,46 @@ class ReplAwarePolicy:
         m8 = np.convolve(a, np.ones(4) / 4, "valid").min() if len(a) >= 4 else a.mean()
         return bool(m8 < 1500 or np.median(a) < 6000)
 
+    # ---- L3 up (rcabr15_up.py) -------------------------------------------------------------------------------------------------
+    def _up_ctx(self, state: Any, k: int, last: int, buf: float, in_ab: bool) -> dict[str, Any] | None:
+        """Per-decision context of the `up` lever (the burst of every up-switch rung that triggers a fastSwitch replacement), or None (lever off, not playing,
+        no rung triggers a replacement).  Uses F1.fs_replay and the real sizes exactly as the F1 pricing does; dead time qc = qc_s of an F1 cell, else the measured 0.36 s."""
+        lv, n = self.lv, self.n_rungs
+        if "up_f" not in lv or not state.playing:
+            return None
+        tgt = L.target_s(last, n)
+        fs = [F1.fs_replay(self.rungs, k, buf, last, q, tgt, in_ab, True) for q in range(n)]
+        if not any(f[0] for f in fs):
+            return None
+        cov = fs[0][1]
+        qc = lv["qc_s"] if lv["f1"] else QC_UP_S
+        return {"last": last, "cov": cov, "p": F1.playhead(k, buf, tgt), "F": lv["up_f"], "w": lv["up_w"], "tau_idx": self._up_tau_idx(),
+                "rep_kbit": [[self.size_at(q, i) for i in range(cov, k)] if fs[q][0] else [] for q in range(n)],
+                "E_rep": [int(self.rungs[i]) for i in range(cov, k)], "sk": [self.size_at(q, k) for q in range(n)],
+                "qc_q": [0.0 if q == last else qc for q in range(n)]}
+
+    def _up_tau_idx(self) -> float:
+        from abr.policy.rcabr6 import TAUS6
+        return float(np.interp(self._tau_up, TAUS6, np.arange(len(TAUS6))))
+
+    def _up_log(self, entry: dict[str, Any], rung: int) -> None:
+        c = getattr(self.inner, "_up_calc", None) if "up_f" in self.lv else None
+        if c is not None:
+            entry["up_safe"] = [int(x) for x in c["safe"]]
+            entry["up_bonus"] = float(c["bonus"][rung])
+            entry["up_t_burst"] = [None if x != x else float(x) for x in c["t_burst"]]
+            entry["up_b_start"] = float(c["b_start"])
+            self.inner._up_calc = None
+
     # ---- F3 -------------------------------------------------------------------------------------------------------------------
     def _f3_ctx(self, k: int, last: int) -> dict[str, Any] | None:
         """Planner-side F3 context (vu: per-horizon utility rows, ct: buffer cap), or None when both are off (and no test force)."""
         lv, inner = self.lv, self.inner
-        if not ("vu" in lv or "ct" in lv or "la" in lv or F3.TEST_FORCE) or not hasattr(inner, "_f3"):
+        if not ("vu" in lv or "ct" in lv or "la" in lv or "up_f" in lv or F3.TEST_FORCE) or not hasattr(inner, "_f3"):
             return None
         w = lv.get("vu")
         qh = None
-        if w is not None or "la" in lv or F3.TEST_FORCE:
+        if w is not None or "la" in lv or "up_f" in lv or F3.TEST_FORCE:
             ww = float(w or 0.0)
             qh = [F3.util(ww, inner._q, k + h) for h in range(inner.cfg.horizon)]
         cap = L.target_s(last, self.n_rungs) if "ct" in lv else (inner._lad.buffer_cap_s if F3.TEST_FORCE else None)
@@ -429,6 +491,8 @@ class ReplAwarePolicy:
             c3 = self._f3_ctx(k, last)
             if c3 is not None:
                 self.inner._f3 = c3
+            if "up_f" in lv:
+                self.inner._up = self._up_ctx(state, k, last, float(state.buffer_s), False)
             try:
                 if "nr0" in lv:
                     rung = self._pick(self.inner.scores(st), None, float(state.buffer_s))
@@ -437,6 +501,8 @@ class ReplAwarePolicy:
             finally:
                 if c3 is not None:
                     self.inner._f3 = None
+                if "up_f" in lv:
+                    self.inner._up = None
         rung = max(0, min(n - 1, rung))
         capped_from = None
         if lv["repl_guard"] is not None and state.buffer_s < lv["repl_guard"] and rb is not None:
@@ -460,9 +526,11 @@ class ReplAwarePolicy:
             self._pending = (k, rung, last, list(self.rungs[cov:k]))
             for i in range(cov, k):
                 self.rungs[i] = rung
-        self.log.append({"k": k, "p": p, "cov": cov, "buffer_s": state.buffer_s, "last": last, "rb": rb, "rung": rung,
-                         "replace": bool(will), "repl_kbit": repl_kbit[rung] if will else 0.0, "capped_from": capped_from,
-                         "aug_kbit": aug[rung]})
+        ent = {"k": k, "p": p, "cov": cov, "buffer_s": state.buffer_s, "last": last, "rb": rb, "rung": rung,
+               "replace": bool(will), "repl_kbit": repl_kbit[rung] if will else 0.0, "capped_from": capped_from,
+               "aug_kbit": aug[rung]}
+        self._up_log(ent, rung)
+        self.log.append(ent)
         self.k = k + 1
         return rung
 
@@ -587,6 +655,8 @@ class ReplAwarePolicy:
         c3 = self._f3_ctx(k, last)
         if c3 is not None:
             inner._f3 = c3
+        if "up_f" in lv:
+            inner._up = self._up_ctx(state, k, last, buf, in_ab)
         blocked = None
         try:
             if "nr0" in lv:
@@ -601,6 +671,8 @@ class ReplAwarePolicy:
             inner._f1 = None
             if c3 is not None:
                 inner._f3 = None
+            if "up_f" in lv:
+                inner._up = None
         rung = max(0, min(n - 1, rung))
         self._thr.append(float(state.throughput_kbps))
         if lv["bola_floor"] is not None and state.buffer_s < lv["bola_floor"]:
@@ -619,9 +691,11 @@ class ReplAwarePolicy:
             for i in range(cov, k):
                 self.rungs[i] = rung
         self._prev = {"d": rung, "l0": last, "refused": bool(refused[rung]), "p": p}
-        self.log.append({"k": k, "p": p, "cov": cov, "buffer_s": buf, "last": last, "rb": fs[rung][2], "rung": rung, "replace": bool(n_rep), "n_rep": n_rep,
-                         "in_abandon": in_ab, "blocked_by_floor": None if blocked is None else [int(x) for x in blocked], "repl_kbit": float(sum(rep_kbit[rung])),
-                         "capped_from": None, "aug_kbit": 0.0})
+        ent = {"k": k, "p": p, "cov": cov, "buffer_s": buf, "last": last, "rb": fs[rung][2], "rung": rung, "replace": bool(n_rep), "n_rep": n_rep,
+               "in_abandon": in_ab, "blocked_by_floor": None if blocked is None else [int(x) for x in blocked], "repl_kbit": float(sum(rep_kbit[rung])),
+               "capped_from": None, "aug_kbit": 0.0}
+        self._up_log(ent, rung)
+        self.log.append(ent)
         self.k = k + 1
         return rung
 
@@ -634,9 +708,37 @@ class Candidate15:
         self.policy = ReplAwarePolicy(base.policy, self.levers, base.first_rung(), base.n_rungs)
         self.spec, self.key, self.n_rungs = base.spec, base.key, base.n_rungs
 
+    def ab_args(self) -> tuple[float, float, float, float, float, float, int] | None:
+        """L4 `ab`: (threshold, margin, fill, guard, min_k, steady_min_k, persist) of the learned11 rule with the lever applied, or None (lever off / spec has no learned11 rule).
+        threshold = abandon_threshold * thr_scale_spec / ab_ts (ab_ts > 1 fires earlier);  guard = ab_g if given, else the spec's (inf for sw15)."""
+        lv, spec = self.levers, self.base.spec
+        if ("ab_ts" not in lv and "ab_g" not in lv) or "abandon" not in spec:
+            return None
+        rule, args = spec["abandon"]
+        if rule != "learned11" or "refetch_frac" in spec:
+            raise NotImplementedError(f"ab covers the plain learned11 rule, not {rule!r}/refetch")
+        ts, margin, fill, guard, min_k, smk, persist = args
+        return (float(spec["abandon_threshold"]) * ts / lv.get("ab_ts", 1.0), margin, fill, lv.get("ab_g", guard), min_k, smk, int(persist))
+
     @property
     def fetch_rule(self) -> Any:
-        return self.base.fetch_rule
+        a = self.ab_args()
+        if a is None:
+            return self.base.fetch_rule
+        if "_ab_rule" not in self.__dict__:                       # the simulator's rule on the same inner policy and the same trigger network, other threshold / guard
+            from abr.eval.abandon11 import fetch_learned11
+            from abr.policy.stallnet import StallNet
+            self.__dict__["_ab_rule"] = fetch_learned11(self.base.policy, StallNet(str(L.BASE / self.base.spec["abandon_net"])), *a)
+        return self._ab_rule
+
+    def stepwise_abandon(self) -> Any:
+        """The browser decider's stepwise rule (abandon11.Learned11) with the `ab` lever applied (= candidate14.stepwise_abandon when the lever is off)."""
+        a = self.ab_args()
+        if a is None:
+            return CAND14.stepwise_abandon(self.base)
+        from abr.eval.abandon11 import Learned11
+        from abr.policy.stallnet import StallNet
+        return Learned11(self.base.policy, StallNet(str(L.BASE / self.base.spec["abandon_net"])), *a)
 
     def first_rung(self) -> int:
         return self.base.first_rung()

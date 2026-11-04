@@ -52,3 +52,14 @@ abandoned; if omitted it is inferred as `last_rung < the rung returned` unless t
 decider's own clock T (per decision T += max(playhead advance, observed download time of k-1), playhead = 2k - min(buffer, target)); 10 s after the detecting decision
 (0.9 of the way from the previous decision) up-switches are not priced as bursts and not blocked (dash.js refuses them).
 `decide` p50/p99 on 25 slow windows (1 core, sim15 decide_s, includes build_state): sw15 11.5/23.2 ms, F1 cells ~15/27 ms (max 40 ms).
+
+## L3 `up` and L4 `ab` (R14 W3, levers default off = bit-identical)
+Variant json levers: `up_f` F_up in {6, 10} s (+ `up_w` w_up in {1, 2}, default 1) and `ab_ts` (thr_scale; divides the learned abandon threshold, > 1 fires earlier) / `ab_g` (buffer guard, s).
+* `up` (cand15/rcabr15_up.py, `_up_ctx` in candidate15.py): for every up-switch rung q that triggers a fastSwitch replacement (F1.fs_replay), the full burst (dead time qc + the n_rep replacement
+  requests of the real sizes + segment k, one RTT each) is run on the tau_cal P10eff capacity path (F1.Paths / F1Mixin._f1_row, the F1 floor's path).  safe(q) = start buffer - T_burst >= F_up + 0.15.
+  For safe q only: (1) + w_up * sum of the VMAF utility credit (a_scale*(VMAF[q][j]-VMAF[E[j]][j]), F1's landing test on the same path) of the upgraded buffered segments is added to q's h=0 utility
+  (additive per-rung bonus like `la`, not in the switch term); (2) the planner's chance filter is OR-ed with safe(q).  p_stall cap / max_dl_ratio filters stay.  Works on f1=0 (dead time 0.36 s) and f1=1 cells.
+  Extra decider inputs: none (E[] record, buffer, last rung, the real size table, as F1).  Decision log gets up_safe / up_bonus / up_t_burst / up_b_start.
+* `ab` (candidate15.Candidate15.fetch_rule / stepwise_abandon): the learned11 rule rebuilt on the same inner policy and trigger network with threshold = 0.24 * 1.5 / ab_ts and guard = ab_g
+  (fire only if buffer_left < ab_g + remaining kbit / cautious rate).  The browser decider builds it with `cand.stepwise_abandon()` (= candidate14.stepwise_abandon when the lever is off).
+Calibration of `ab`: cand15/calib_ab.py -> results/AB_CALIB.md (burned precheck rows, false-abandon / missed-stall table).
