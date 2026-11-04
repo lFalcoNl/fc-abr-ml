@@ -35,3 +35,7 @@ Browser picks rung 3-6 at k=1 where the sim picks 7 (sim - browser +1,+2,+4: 9 d
 Metrics: Fugu's Yin miss is startup: browser 0.62 s (first frame after play request; incl. page overhead) vs sim 0.06 s; with the browser's startup substituted the sim's Yin
 mean is 4819.0 (inside [4799.1, 4823.9]). RobustMPC with browser startup: 4600.8 (below its CI). Played rung also differs by dash.js fast-switch re-downloads (browser_redownloads: 73 robustmpc,
 9 fugu); the sim has none. Decision == first request in all browser rows (0 mismatches).
+
+## Rerun on claude/r14-w1 0d72ff58 (realdash14/results/pilot, 12 branches, 102 RP13 windows)
+Identical files to the pilot-branch copies (cmp equal for K=0,3,7,13): 92 of the 102 windows lie in earlier sets; the same 10 are eligible, results identical
+(results/parity_puffer_v2_summary.json). Still FAIL; still 10 < 40 windows.
