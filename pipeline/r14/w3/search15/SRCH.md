@@ -37,3 +37,15 @@ Memoisation inside the search (states reached by several paths) is what keeps be
 ## Timing (one SEL slow window, sel i=0, all 16 cells, 1 core, `time_l1.py`, screen's own `play_one`, rows not written)
 beam-1 cells 0.29-0.42 s per session, beam-4 cells 0.70-0.84 s; all 16 cells 7.0 s (+ the c0.5 anchor 1.1 s) = 8.1 s per slow window per 1 core
 (about 2.3 h per 1200 SEL windows per core for the 16 cells, before any parallelism; the box was shared with other agents, so wall times are upper-ish).
+
+## L1b: srch + rq, terminal value (srch_tv / srch_tvr)
+
+* `srch` now stacks with `rq` / `rq_slowonly`: srch reads the forecaster through `inner._fc`, which `rq` wraps, so the scenario paths (the P05/P20/P50 rows) are
+  those of the recalibrated table (rq_slowonly: only while the online slow flag is on).  For the flag to work the srch decision path now appends the measured
+  goodput to `_thr` (it did not before; it is read only by rq).  Test B in test_srch_tv.py checks that the first-decision scenario rates change with rq, and with
+  rq_slowonly change iff the flag is slow (bit-identical otherwise).  The scenario set {P05,P20,P50} on the recalibrated forecaster is what `rq` + default `srch_q` gives.
+* `srch_tv` v > 0: at the end of each rollout (after H more steps) J += v * min(B_end, B_cap); B_cap = `srch_tv_cap` (20 s), B_end the rollout's final buffer (s).
+  `srch_tvr` v2 > 0: J -= v2 * max(0, B_ref - B_end), B_ref = `srch_tv_ref` (8 s).  Units: J is in VMAF points (sum of the VMAF of the unplayed 2-s segments);
+  lam is VMAF points per second of stall; v, v2 are VMAF points per second of buffer (v = 5: a second of buffer is worth 1/8 of a second of stall at lam 40;
+  one 2-s segment at VMAF 80 counts 80, i.e. 40 per second of content).  A rollout that reaches the video end gets no terminal value.  With beam > 1 the beam is
+  ranked by J + terminal value.  All defaults off: normalised dicts, run keys and decisions are bit-identical (test A).

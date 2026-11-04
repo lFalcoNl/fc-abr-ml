@@ -75,9 +75,13 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
-SRCH_KEYS = ("srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk")
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref",
+              "imit", "imit_model", "imit_w")      # L5 imit (imit15/)
+SRCH_KEYS = ("srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref")
 SRCH_DIR = W3 / "search15"
+IMIT_DIR = W3 / "imit15"
+IMIT_KEYS = ("imit", "imit_model", "imit_w")
+IMIT_MODES = ("policy", "prior")
 F3_KEYS = ("vu", "nr0", "mu", "md", "dd", "fu", "ct")
 VU_VALUES, NR0_VALUES, FU_VALUES = (0.0, 0.5, 1.0), (None, 4.0, 8.0), (None, 14.0, 20.0)
 F1_TAUS = (None, "P10eff", "P05eff")
@@ -215,12 +219,45 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         if out["srch_lam"] <= 0 or out["srch_H"] < 1 or out["srch_beam"] < 1 or out["srch_risk"] not in ("cvar", "wmean") \
                 or out["srch_q"] not in ("P05_P20_P50", "P10_P30_P50"):
             raise ValueError(f"srch levers {out}")
+        # terminal value of the rollout buffer (srch15.RungValues): present in the normalised dict only when on (>0)
+        for kk, dflt in (("srch_tv", 0.0), ("srch_tvr", 0.0), ("srch_tv_cap", 20.0), ("srch_tv_ref", 8.0)):
+            vv = lv.get(kk)
+            if vv not in (None, 0, 0.0, False, "none", "None"):
+                if float(vv) <= 0:
+                    raise ValueError(f"{kk} {vv}")
+                out[kk] = float(vv)
+        if ("srch_tv_cap" in out) and "srch_tv" not in out and "srch_tvr" not in out or ("srch_tv_ref" in out and "srch_tvr" not in out):
+            raise ValueError("srch_tv_cap needs srch_tv / srch_tvr_ref needs srch_tvr")
         if (out["repl_scale"] or out["repl_guard"] is not None or out["qc_s"] or out["f1"] or out["credit"] or out["floor_s"] is not None
                 or out["switch_weight"] is not None or out["chance_eps"] is not None or out["bola_floor"] is not None or out["step_up"] is not None
                 or any(x in out for x in ("f1_scale", "vu", "vs", "la", "ca", "nr0", "mu", "md", "dd", "fu", "ct"))):
             raise ValueError("srch replaces the planner: it does not stack with the other levers")
     elif any(lv.get(x) not in (None, 0, False, "none", "None") for x in SRCH_KEYS[1:]):
         raise ValueError("srch_* levers need srch=1")
+    # L5 imit (imit15/): imitation of oracle B.  'policy': the net picks the rung (the learned abandonment rule is the wrapped candidate's, unchanged);
+    # 'prior': w * log-softmax(net) is added to the planner's scores (stacks with the F1/F3 levers).  Present in the normalised dict only when on.
+    if lv.get("imit") not in (None, 0, False, "none", "None"):
+        out["imit"] = str(lv["imit"])
+        if out["imit"] not in IMIT_MODES:
+            raise ValueError(f"imit {out['imit']!r}, expected one of {IMIT_MODES}")
+        if not lv.get("imit_model"):
+            raise ValueError("imit needs imit_model (path relative to pipeline/r14/w3)")
+        out["imit_model"] = str(lv["imit_model"])
+        if out["imit"] == "prior":
+            out["imit_w"] = float(lv.get("imit_w", 1.0))
+            if out["imit_w"] <= 0:
+                raise ValueError("imit_w must be > 0")
+            if out["chance_eps"] is not None or out.get("srch") or "up_f" in out:
+                raise ValueError("imit prior does not compose with chance_eps / srch / up")
+        else:
+            if lv.get("imit_w") not in (None, 1.0, 1):
+                raise ValueError("imit_w is for mode prior")
+            if (out["repl_scale"] or out["repl_guard"] is not None or out["qc_s"] or out["f1"] or out["credit"] or out["floor_s"] is not None
+                    or out["switch_weight"] is not None or out["chance_eps"] is not None or out["bola_floor"] is not None or out["step_up"] is not None
+                    or out.get("srch") or "up_f" in out or any(x in out for x in ("f1_scale", "vu", "vs", "la", "ca", "nr0", "mu", "md", "dd", "fu", "ct", "rq"))):
+                raise ValueError("imit policy replaces the planner: it does not stack with the other planner levers (ab_* act on the abandonment rule and may be combined)")
+    elif any(lv.get(x) not in (None, 0, False, "none", "None", 1.0) for x in IMIT_KEYS[1:]):
+        raise ValueError("imit_* levers need imit")
     out["dwell_s"] = float(lv.get("dwell_s", 0.0))
     out["step_scope"] = lv.get("step_scope", "slow")
     if out["step_scope"] not in STEP_SCOPES:
@@ -245,11 +282,23 @@ class ReplAwarePolicy:
         self._rq: Any = None                                              # L2 lever rq: the RQForecaster wrapped around inner._fc (None = off)
         self._dbg: Any = None                                              # srch debug world (tests only)
         self._srch: Any = None
+        self._imit_core: Any = None                                        # L5 imit: feature machinery (imit15/feat.py)
+        self._imit_net: Any = None
+        self._imit_ctx: Any = None
+        self._imit_vec: Any = None
+        if self.lv.get("imit"):
+            sys.path.insert(0, str(IMIT_DIR))
+            import feat as IMF
+            self._IMF = IMF
+            self._imit_net = IMF.Net(W3 / self.lv["imit_model"])
+            self._imit_core = IMF.Core(self._first)
         if self.lv.get("srch"):
             sys.path.insert(0, str(SRCH_DIR))
             import srch15 as SRCH
             self._SRCH = SRCH
-            self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"])
+            self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"],
+                                    tv=self.lv.get("srch_tv", 0.0), tvr=self.lv.get("srch_tvr", 0.0),
+                                    tv_cap=self.lv.get("srch_tv_cap", 20.0), tv_ref=self.lv.get("srch_tv_ref", 8.0))
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
         if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or "up_f" in self.lv or F3.TEST_FORCE:
@@ -295,6 +344,8 @@ class ReplAwarePolicy:
                 self._dbg.advance(self._dbg.first)
         if hasattr(self.inner, "_f3"):
             self.inner._f3 = None
+        if getattr(self, "_imit_core", None) is not None:
+            self._imit_core.reset()
         self.k = 1
         self.log = []
 
@@ -393,11 +444,17 @@ class ReplAwarePolicy:
 
     def _pick(self, sc: Any, blocked: Any, buf: float) -> int:
         """argmax of the planner's scores (blocked rungs at -inf); nr0: rung 0 excluded while buf >= X (rung 1 if everything else is filtered)."""
+        if self._imit_ctx is not None:                                      # L5 imit prior: w * log-softmax(net) added to the planner's scores
+            st_, k_, ab_ = self._imit_ctx
+            x_ = self._imit_core.decision(self.inner, st_, k_, False, ab_)
+            self._imit_vec = self.lv["imit_w"] * self._imit_net.logprob(x_)
         if sc is None:
             return 0
         s = np.asarray(sc, float)
         if blocked is not None:
             s = np.where(blocked, -np.inf, s)
+        if self._imit_vec is not None:
+            s = s + self._imit_vec
         x = self.lv.get("nr0")
         if x is not None and buf >= x:
             s2 = s.copy()
@@ -458,8 +515,20 @@ class ReplAwarePolicy:
         lv, n = self.lv, self.n_rungs
         if lv.get("srch"):
             return self._decide_srch(state, k, abandoned)
+        if lv.get("imit") == "policy":
+            return self._decide_imit(state, k, abandoned)
+        if lv.get("imit") == "prior":
+            self._imit_ctx, self._imit_vec = (state, k, abandoned), None
+            try:
+                return self._decide_f1(state, k, abandoned) if lv["f1"] else self._decide_plain(state, k)
+            finally:
+                self._imit_ctx = self._imit_vec = None
         if lv["f1"]:
             return self._decide_f1(state, k, abandoned)
+        return self._decide_plain(state, k)
+
+    def _decide_plain(self, state: Any, k: int) -> int:
+        lv, n = self.lv, self.n_rungs
         last = int(state.last_rung)
         cov, p, rb = self.trigger_info(k, state.buffer_s, last)
         trig = [rb is not None and q > last and q > rb for q in range(n)]
@@ -494,7 +563,7 @@ class ReplAwarePolicy:
             if "up_f" in lv:
                 self.inner._up = self._up_ctx(state, k, last, float(state.buffer_s), False)
             try:
-                if "nr0" in lv:
+                if "nr0" in lv or self._imit_ctx is not None:
                     rung = self._pick(self.inner.scores(st), None, float(state.buffer_s))
                 else:
                     rung = int(self.inner.decide(st))
@@ -530,6 +599,9 @@ class ReplAwarePolicy:
                "replace": bool(will), "repl_kbit": repl_kbit[rung] if will else 0.0, "capped_from": capped_from,
                "aug_kbit": aug[rung]}
         self._up_log(ent, rung)
+        if self._imit_ctx is not None:
+            self._imit_core.commit(rung)
+            ent["imit_prior"] = None if self._imit_vec is None else [float(x) for x in self._imit_vec]
         self.log.append(ent)
         self.k = k + 1
         return rung
@@ -594,6 +666,7 @@ class ReplAwarePolicy:
             for i in range(cov, k):
                 self.rungs[i] = rung
         self._prev = {"d": rung, "l0": last, "refused": bool(in_ab and rung > last), "p": p}
+        self._thr.append(float(state.throughput_kbps))                      # the slow classification of lever rq (srch + rq); unused otherwise
         if D is not None:
             D.advance(rung)
         sl = self._srch.last
@@ -659,7 +732,7 @@ class ReplAwarePolicy:
             inner._up = self._up_ctx(state, k, last, buf, in_ab)
         blocked = None
         try:
-            if "nr0" in lv:
+            if "nr0" in lv or self._imit_ctx is not None:
                 sc, blocked = inner.scores_f1(state)
                 rung = self._pick(sc, blocked, buf)
             elif ctx is not None and lv["floor_s"] is not None:
@@ -695,7 +768,22 @@ class ReplAwarePolicy:
                "in_abandon": in_ab, "blocked_by_floor": None if blocked is None else [int(x) for x in blocked], "repl_kbit": float(sum(rep_kbit[rung])),
                "capped_from": None, "aug_kbit": 0.0}
         self._up_log(ent, rung)
+        if self._imit_ctx is not None:
+            self._imit_core.commit(rung)
+            ent["imit_prior"] = None if self._imit_vec is None else [float(x) for x in self._imit_vec]
         self.log.append(ent)
+        self.k = k + 1
+        return rung
+
+    # ---- imit (L5): the net picks the rung (imit15/feat.py) --------------------------------------------------------------------------------------
+    def _decide_imit(self, state: Any, k: int, abandoned: bool | None) -> int:
+        core, net = self._imit_core, self._imit_net
+        x = core.decision(self.inner, state, k, True, abandoned)          # observes the download in the policy's History once, as the planner does
+        lo = net.logits(x)
+        rung = max(0, min(self.n_rungs - 1, int(np.argmax(lo))))
+        core.commit(rung)
+        self._thr.append(float(state.throughput_kbps))
+        self.log.append({"k": k, "buffer_s": float(state.buffer_s), "last": int(state.last_rung), "rung": rung, "logits": [float(v) for v in lo]})
         self.k = k + 1
         return rung
 
@@ -796,6 +884,10 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
                            "sim14/candidate14.py": _sha(Path(CAND14.__file__).read_bytes())}}
     if lv.get("srch"):
         cfg["code_sha256"].update(_srch_pins())
+    if lv.get("imit"):                                              # L5: the pinned model file + the feature code
+        cfg["imit"] = {"model_file": lv["imit_model"], "model_file_sha256": _sha((W3 / lv["imit_model"]).read_bytes()), "mode": lv["imit"],
+                       "w": lv.get("imit_w"), "decide_latency_budget_ms": 50}
+        cfg["code_sha256"]["imit15/feat.py"] = _sha((IMIT_DIR / "feat.py").read_bytes())
     if "rq" in lv:                                                  # L2: recalibration map + its code pinned (only when the lever is on: other frozen configs unchanged)
         cfg["rq"] = {"map_file": "recal15/rq_map.json", "map_file_sha256": _sha(RQ_MAP.read_bytes()), "mode": "slowonly" if "rq_slowonly" in lv else "cond"}
         cfg["code_sha256"]["recal15/rq.py"] = _sha(RQ_PY.read_bytes())
@@ -822,8 +914,12 @@ def build_frozen15(spec: str | int | dict[str, Any], variant_json: str | Path, s
         here["recal15/rq.py"] = RQ_PY
         if "rq" not in cfg or _sha(RQ_MAP.read_bytes()) != cfg["rq"]["map_file_sha256"]:
             raise RuntimeError("rq recalibration map differs from the frozen one")
+    if cfg["levers"].get("imit"):
+        im = cfg.get("imit")
+        if im is None or im["model_file"] != cfg["levers"]["imit_model"] or _sha((W3 / im["model_file"]).read_bytes()) != im["model_file_sha256"]:
+            raise RuntimeError("imit model file differs from the frozen one")
     for k, want in cfg["code_sha256"].items():
-        if k in ("search15/srch15.py", "oracle15/sim_b.py", "oracle15/search_b.py"):
+        if k in ("search15/srch15.py", "oracle15/sim_b.py", "oracle15/search_b.py", "imit15/feat.py"):
             if _sha((W3 / k).read_bytes()) != want:
                 raise RuntimeError(f"{k} differs from the frozen config")
             continue

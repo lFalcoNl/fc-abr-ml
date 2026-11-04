@@ -43,6 +43,16 @@ def key_of(lv: dict[str, Any]) -> str:
     k += suffix_f3(n)
     if n.get("srch"):
         k += f"_srch_l{n['srch_lam']:g}_H{n['srch_H']}_b{n['srch_beam']}_{n['srch_q']}_{n['srch_risk']}"
+        if "srch_tv" in n:
+            k += f"_tv{n['srch_tv']:g}"
+        if "srch_tvr" in n:
+            k += f"_tvr{n['srch_tvr']:g}"
+        if "srch_tv_cap" in n:
+            k += f"_tvc{n['srch_tv_cap']:g}"
+        if "srch_tv_ref" in n:
+            k += f"_tvf{n['srch_tv_ref']:g}"
+    if n.get("imit"):
+        k += f"_imit{n['imit']}_{Path(n['imit_model']).stem}" + (f"_w{n['imit_w']:g}" if "imit_w" in n else "")
     return k
 
 

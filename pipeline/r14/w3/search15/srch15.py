@@ -113,6 +113,19 @@ class ScenEnv(B.Env):
 class RungValues(SB.Searcher):
     """oracle B's Searcher, plus ``values``: the objective J of every first rung (decide() of oracle B is argmax of exactly these numbers)."""
 
+    # terminal value (lever srch_tv / srch_tvr; all 0 = off = oracle B's objective bit for bit):  J += tv * min(B_end, cap) - tvr * max(0, ref - B_end),
+    # B_end = buffer (s) at the end of the rollout.  Units: J is in VMAF points (sum of VMAF of the unplayed segments, each a 2-s segment) and lam is VMAF
+    # points per second of stall; tv / tvr are VMAF points per second of buffer.  A rollout that reaches the end of the video gets no terminal value.
+    tv = tvr = 0.0
+    tv_cap, tv_ref = 20.0, 8.0
+
+    def tvf(self, S: B.St) -> float:
+        if self.tv == 0.0 and self.tvr == 0.0:
+            return 0.0
+        if S.nmax >= self.E.K - 1:
+            return 0.0
+        return self.tv * min(max(S.buf, 0.0), self.tv_cap) - self.tvr * max(0.0, self.tv_ref - S.buf)
+
     def values(self, S: B.St, lam: float) -> list[float]:
         E = self.E
         seg = E.seg
@@ -135,9 +148,9 @@ class RungValues(SB.Searcher):
                         seen.add(kk)
                         st2 = stx + i2.rebuf + i2.startup_inc
                         cand.append((self.vsum(S2, lo) - lam * st2, S2, st2))
-                cand.sort(key=lambda x: -x[0])
+                cand.sort(key=(lambda x: -x[0]) if not (self.tv or self.tvr) else (lambda x: -(x[0] + self.tvf(x[1]))))
                 nodes = cand[: self.beam]
-            out.append(nodes[0][0])
+            out.append(nodes[0][0] + (self.tvf(nodes[0][1]) if (self.tv or self.tvr) else 0.0))
         return out
 
 
@@ -155,9 +168,11 @@ def rebuild_state(K: int, k: int, buffer_s: float, playing: bool, last: int, E: 
 class Srch:
     """The search.  ``decide`` = scenarios from the forecaster rows -> J per rung per scenario -> risk -> rung."""
 
-    def __init__(self, lam: float, H: int, beam: int, q_name: str, risk: str, n_segments: int = 50) -> None:
+    def __init__(self, lam: float, H: int, beam: int, q_name: str, risk: str, n_segments: int = 50, tv: float = 0.0, tvr: float = 0.0,
+                 tv_cap: float = 20.0, tv_ref: float = 8.0) -> None:
         if risk not in RISKS:
             raise ValueError(risk)
+        self.tv, self.tvr, self.tv_cap, self.tv_ref = float(tv), float(tvr), float(tv_cap), float(tv_ref)
         self.lam, self.H, self.beam, self.risk, self.K = float(lam), int(H), int(beam), risk, int(n_segments)
         self.q_name, self.taus = q_name, q_levels(q_name)
         self.last: dict[str, Any] = {}
@@ -173,6 +188,7 @@ class Srch:
         J = []
         for tr in traces:
             sr = RungValues(ScenEnv(tr, self.K), self.H, self.beam)
+            sr.tv, sr.tvr, sr.tv_cap, sr.tv_ref = self.tv, self.tvr, self.tv_cap, self.tv_ref
             J.append(sr.values(S, self.lam))
         return np.asarray(J, float)
 
