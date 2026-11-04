@@ -229,6 +229,7 @@ def main() -> None:
             m, lo, hi = boot_ci(xs)
             sm = sum(r["sim_m"][key] for r in rs) / len(rs)
             s[key] = {"browser": m, "ci_lo": lo, "ci_hi": hi, "sim": sm, "degenerate": max(xs) == min(xs), "inside": lo <= sm <= hi}
+        s["diag_yin_sim_with_browser_startup"] = sum(metrics(r["sim_dec"], r["sim_stall_s"], r["browser"]["startup_s"])["yin_qoe"] for r in rs) / len(rs)
         if bn == "fugu":
             ratios: dict[str, list[float]] = {n_: [] for n_ in ("delivery_rate", "cwnd", "in_flight", "min_rtt", "rtt")}
             for r in rs:
