@@ -80,7 +80,7 @@ def replay_session(extra, playing_first=False, with_checks=True):
     for dec in extra["decisions"]:
         k = dec["k"]
         cap.clear()
-        body = {"path": "/decide", "k": k, "buffer_s": dec["buffer_s"], "playing": True if k > 1 else (playing_first if k == 1 else False), "last": None}
+        body = {"path": "/decide", "k": k, "buffer_s": dec["buffer_s"], "playing": True if k > 1 else ((playing_first or dec["buffer_s"] != 2) if k == 1 else False), "last": None}
         if k > 0:
             if k - 1 >= len(done):
                 break
@@ -111,3 +111,37 @@ def replay_session(extra, playing_first=False, with_checks=True):
             rec["checks"] = res
         out.append(rec)
     return out
+
+
+def _work(args):
+    i, extra = args
+    try:
+        o = replay_session(extra, False, with_checks=True)
+    except Exception as e:                                   # keep going; the analysis counts missing sessions
+        return i, {"error": repr(e)}
+    for r in o:                                              # compact
+        for key in ("rates0", "size_kbit", "pred_dl_med", "pred_dl_q10", "p_stall"):
+            if key in r:
+                r[key] = [round(x, 4) for x in r[key]]
+        for key in ("rtt_s", "rate_med", "rate_q10"):
+            if key in r:
+                r[key] = round(r[key], 4)
+    return i, o
+
+
+if __name__ == "__main__":
+    # python3 d2_replay.py OUT.json.gz [nproc]: replay every ML session of the precheck logs
+    import gzip
+    import multiprocessing as mp
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from d2_load import load_all
+    rdir = os.environ.get("D2_PRECHECK", SCRATCH + "/w1/realdash14/results/precheck")
+    A = load_all(rdir)
+    jobs = [(i, L["ml"]["extra"]) for i, L in sorted(A.items()) if "ml" in L]
+    with mp.get_context("spawn").Pool(int(sys.argv[2]) if len(sys.argv) > 2 else 3) as pool:
+        res = dict(pool.imap_unordered(_work, jobs))
+    with gzip.open(sys.argv[1], "wt") as fh:
+        json.dump({str(k): v for k, v in sorted(res.items())}, fh)
+    n = sum(len(v) for v in res.values() if isinstance(v, list))
+    ok = sum(r["rung_log"] == r["rung_rep"] for v in res.values() if isinstance(v, list) for r in v)
+    print("sessions", len(res), "decisions", n, "rung parity", ok, f"{ok / max(n, 1):.4f}")

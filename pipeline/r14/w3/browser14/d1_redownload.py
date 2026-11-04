@@ -40,11 +40,14 @@ def agg(L, key=None):
             "redl_time_share_of_download_time": round(sum(x["redl_time"] for x in L) / sum(x["time"] for x in L), 3),
             "redl_time_share_of_session_span": round(sum(x["redl_time"] for x in L) / sum(x["span"] for x in L), 3)}
 res["per_session_by_class_arm"] = {c: {a: agg(per[(c, a)]) for a in ARMS if per[(c, a)]} for c in ("slow", "normal")}
-res["per_session_by_class_arm_precheck_only"] = {}
-pc = defaultdict(list)
+pp = defaultdict(list)
 for (ds, i, a), ss in sess.items():
     if ds == "precheck":
-        pc[(cls(ds, i), a)].append(next(x for x in [None]) if False else None)
+        rd = [r for r in ss if r["redownload"]]
+        pp[(cls(ds, i), a)].append({"n_req": len(ss), "n_redl": len(rd), "redl_bytes": sum(r["bytes"] for r in rd), "bytes": sum(r["bytes"] for r in ss),
+                                    "redl_time": sum(r["fetch"] for r in rd), "time": sum(r["fetch"] for r in ss),
+                                    "span": max(r["t0"] + r["fetch"] for r in ss) - min(r["t0"] for r in ss)})
+res["per_session_by_class_arm_precheck_only"] = {c: {a: agg(pp[(c, a)]) for a in ARMS if pp[(c, a)]} for c in ("slow", "normal")}
 # browser/sim fetch ratio: redownloads vs new segments, per arm
 def ratio(sel):
     f = np.array([r["fetch"] for r in sel]); s = np.array([r["sim"] for r in sel])
@@ -73,8 +76,8 @@ st = {}
 for a in ARMS:
     sr = [r for r in rows if r["arm"] == a and r["stall_in"]]
     lb = [r for r in rows if r["arm"] == a and r["buf_req"] is not None and r["buf_req"] < 4]
-    st[a] = {"stall_in_progress_requests": len(sr), "of_which_redownload": sum(r["redownload"] for r in sr),
-             "low_buffer_requests(<4s)": len(lb), "of_which_redownload": sum(r["redownload"] for r in lb),
+    st[a] = {"stall_in_progress_requests": len(sr), "stall_in_progress_of_which_redownload": sum(r["redownload"] for r in sr),
+             "low_buffer_requests(<4s)": len(lb), "low_buffer_of_which_redownload": sum(r["redownload"] for r in lb),
              "redl_share_of_low_buffer_download_time": round(sum(r["fetch"] for r in lb if r["redownload"]) / max(1e-9, sum(r["fetch"] for r in lb)), 3),
              "redl_share_of_low_buffer_bytes": round(sum(r["bytes"] for r in lb if r["redownload"]) / max(1, sum(r["bytes"] for r in lb)), 3)}
 res["stall_relevance"] = st
