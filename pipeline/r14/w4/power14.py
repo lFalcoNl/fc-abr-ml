@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
 """R14 sample size: smallest N (windows) at which ALL 12 primary tests pass (Holm) with probability >= 0.9 (cap 6000).
 
+Family (DECISIONS 2026-11-04 04:50Z, analysis14.default_tests): 10 superiority tests + 2 rebuffer-ratio NON-INFERIORITY
+tests (vs dashjs_bola, robustmpc; margin 0.001). An NI test uses the same simulated mean advantage and cluster-robust
+SE with the margin added: z = (mean + margin) / se (H0: advantage <= -margin), exactly as analysis14 shifts the
+bootstrap distribution. The joint power (all 12 pass, Holm over the 12) is the criterion. margins: Pop(...,
+margins={"c:m": delta}) / plan(..., margins=...); default = the analysis14 family's margins by test key, else 0.
+
     python pipeline/r14/w4/power14.py ROWS.jsonl --source browser|confirm|simulator [--effect-scale S] [--sd-scale T]
                                       [--criterion joint|per_test] [--sims 2000] [--step 500] [--cap 6000]
     python pipeline/r14/w4/power14.py --diffs diffs.json --source ...   # {"clusters": [...], "tests": {"c:m": [...]}}
@@ -62,8 +68,8 @@ def dev_diffs(rows: list[dict[str, Any]]) -> tuple[list[str], dict[str, np.ndarr
     if dr["n_windows_dropped"]:
         print(f"power14: dropped {dr['n_windows_dropped']} incomplete windows: {json.dumps(dr['by_arm_and_cause'])}",
               file=sys.stderr)
-    tests = {f"{c}:{m}": A.advantage(A.column(ws, A.ML, m), A.column(ws, c, m), m)
-             for c in A.COMPARATORS for m in A.PRIMARY}
+    tests = {A.test_key(t): A.advantage(A.column(ws, A.ML, t["metric"]), A.column(ws, t["comparator"], t["metric"]),
+                                        t["metric"]) for t in A.norm_tests(None)}
     return [w["recording"] for w in ws], tests
 
 
@@ -85,8 +91,12 @@ def holm_matrix(p: np.ndarray, alpha: float) -> np.ndarray:
 
 class Pop:
     def __init__(self, clusters: list[str], tests: dict[str, np.ndarray], effect_scale: float = 1.0,
-                 sd_scale: float = 1.0, strata: list[str] | None = None, mix: dict[str, float] | None = None):
+                 sd_scale: float = 1.0, strata: list[str] | None = None, mix: dict[str, float] | None = None,
+                 margins: dict[str, float] | None = None):
         self.names = list(tests)
+        fam = {A.test_key(t): t["margin"] for t in A.norm_tests(None)}
+        mg = fam if margins is None else margins
+        self.margin = np.array([float(mg.get(t, 0.0)) for t in self.names])     # NI margin per test (0 = superiority)
         ids = sorted(set(clusters))
         pos = {c: j for j, c in enumerate(ids)}
         cl = np.array([pos[c] for c in clusters])
@@ -125,7 +135,8 @@ class Pop:
         mean = S / sn[:, None]
         rss = S2 - 2 * mean * SN + mean ** 2 * sn2[:, None]
         se = np.sqrt(np.maximum(rss, 0) * (kk / np.maximum(kk - 1, 1))[:, None]) / sn[:, None]
-        z = np.where(se > 0, mean / np.where(se > 0, se, 1), np.where(mean > 0, np.inf, -np.inf))
+        shifted = mean + self.margin                      # NI: H0 advantage <= -margin (superiority: margin 0)
+        z = np.where(se > 0, shifted / np.where(se > 0, se, 1), np.where(shifted > 0, np.inf, -np.inf))
         p = _phi_sf(z)
         return holm_matrix(p, alpha)
 
@@ -161,10 +172,10 @@ def _first_stable(grid: list[int], ok: list[bool]) -> int | None:
 def plan(clusters: list[str], tests: dict[str, np.ndarray], sims: int = SIMS, step: int = STEP, cap: int = CAP,
          target: float = TARGET, effect_scale: float = 1.0, seed: int = SEED, sd_scale: float = 1.0,
          criterion: str = "joint", source: str = "unspecified", strata: list[str] | None = None,
-         mix: dict[str, float] | None = None) -> dict[str, Any]:
+         mix: dict[str, float] | None = None, margins: dict[str, float] | None = None) -> dict[str, Any]:
     if criterion not in CRITERIA:
         raise ValueError(f"criterion {criterion!r} not in {CRITERIA}")
-    pop = Pop(clusters, tests, effect_scale, sd_scale, strata, mix)
+    pop = Pop(clusters, tests, effect_scale, sd_scale, strata, mix, margins)
     grid = list(range(step, cap + 1, step))
     curve = {}
     for N in grid:
@@ -179,7 +190,7 @@ def plan(clusters: list[str], tests: dict[str, np.ndarray], sims: int = SIMS, st
     per_test_n = {t: _first_stable(grid, [curve[M]["per_test"][t] >= target for M in grid]) for t in pop.names}
     return {"criterion": criterion, "source": source, "target": target, "cap": cap, "step": step, "sims": sims,
             "seed": seed, "effect_scale": effect_scale, "sd_scale": sd_scale, "ml_seed_rule": "imod", "mix": mix,
-            "n_tests": len(pop.names), "dev_windows": pop.n_windows, "dev_recordings": pop.k,
+            "n_tests": len(pop.names), "margins": dict(zip(pop.names, map(float, pop.margin))), "dev_windows": pop.n_windows, "dev_recordings": pop.k,
             "dev_mean_advantage": dict(zip(pop.names, map(float, pop.dev_mean))),
             "N": n_req, "N_joint": n_joint, "N_all_per_test": n_per, "N_per_test": per_test_n,
             "unreachable_at_cap": unreachable,
@@ -191,6 +202,7 @@ def plan(clusters: list[str], tests: dict[str, np.ndarray], sims: int = SIMS, st
 def bootstrap_power(clusters: list[str], tests: dict[str, np.ndarray], N: int, sims: int, b: int, seed: int) -> np.ndarray:
     """Check of the normal approximation: the same simulated samples scored with analysis14's bootstrap + Holm."""
     pop = Pop(clusters, tests)
+    mg = pop.margin
     rng = np.random.default_rng(seed)
     ids = sorted(set(clusters))
     member = {c: [i for i, x in enumerate(clusters) if x == c] for c in ids}
@@ -206,7 +218,7 @@ def bootstrap_power(clusters: list[str], tests: dict[str, np.ndarray], N: int, s
             r += 1
         boot = A.Boot(cl, b, seed + s)
         bm = boot.means_many([D[idx, j] for j in range(D.shape[1])])
-        p = [(1 + int(np.sum(m <= 0))) / (b + 1) for m in bm]
+        p = [(1 + int(np.sum(m + g <= 0))) / (b + 1) for m, g in zip(bm, mg)]
         rej[s] = A.holm(p)[1]
     return rej
 

@@ -16,10 +16,22 @@ the only rule used for the tests and the gate); giving both "ml" and "ml_sK" for
 seeds is computed only as a descriptive table behind --seed-mean-descriptive. Comparator replicates "<arm>_rK" (if any)
 are used only by the worst-case sensitivity.
 
-Primary (the claim): 12 one-sided superiority tests, ML vs each of 4 comparators x 3 metrics, on the paired per-window
-difference oriented so that positive = ML better (rebuffer ratio: comparator minus ML). Statistic: the mean
-difference; recording-clustered paired bootstrap (clusters resampled with replacement, B = 10000, numpy
-default_rng(seed)); p = (1 + #{bootstrap means <= 0}) / (B + 1); Holm step-down across the 12 at family-wise alpha 0.05.
+Primary (the claim), AMENDED by DECISIONS 2026-11-04 04:50Z (Decision 2; supersedes "12 superiority tests"): 12
+one-sided tests on the POOLED 50/50 sample (strata are reported, never gating), on the paired per-window difference
+oriented so that positive = ML better (rebuffer ratio: comparator minus ML):
+  - Yin QoE superiority vs each of the 4 comparators (4 tests), mean VMAF superiority vs each of the 4 (4 tests);
+  - rebuffer ratio superiority (ML lower) vs fugu and dashjs_throughput (2 tests);
+  - rebuffer ratio NON-INFERIORITY vs dashjs_bola and robustmpc with margin delta = 0.001 (0.1 s stall per 100 s of
+    video): H0: mean(ML - comp) >= 0.001, H1: mean(ML - comp) < 0.001 (2 tests).
+Test family = TESTS (default; a list of dicts {"comparator", "metric", "type": "sup"|"ni", "margin"}; analyse(...,
+tests=...) takes another one, margin 0 for "sup"). Statistic: the mean advantage a; recording-clustered paired
+bootstrap (clusters resampled with replacement, B = 10000, numpy default_rng(seed)); superiority:
+p = (1 + #{bootstrap means <= 0}) / (B + 1); non-inferiority: the same bootstrap distribution shifted by the margin,
+p = (1 + #{bootstrap means + margin <= 0}) / (B + 1) (H0: a <= -margin); Holm step-down over all 12 p-values together
+at family-wise alpha 0.05. Each result row carries "type", "margin", "ci95" (two-sided, of the advantage) and
+"lower95_one_sided" (5th percentile of the bootstrap advantage; NI passes at 0.05 unadjusted iff lower95 + margin > 0).
+The registered test of a cell never changes after results (superiority of rebuffer vs bola / robustmpc is reportable
+only descriptively, as the CI in the secondary block). Strata are reported in "strata_primary" (descriptive).
 Every window must have all 5 arms with all 3 primary metrics (paired design); otherwise the analysis refuses unless
 allow_incomplete=True, which drops such windows and reports how many (the prereg states which rule applies).
 
@@ -32,7 +44,7 @@ differences on every metric with 95% CIs. A secondary metric that is missing (Na
 failure (a scorer or wiring fault), unless named in allow_missing_secondary.
 
 Gate (dev gate, DECISIONS 22:35Z as worded 02:45Z; reported in the final look too): passes when all 12 primary tests
-are rejected AND no comparator is significantly better than the ML (one-sided 0.05, same paired cluster bootstrap:
+(superiority and non-inferiority, see above) are rejected AND no comparator is significantly better than the ML (one-sided 0.05, same paired cluster bootstrap:
 p_comp = (1 + #{bootstrap mean advantage >= 0}) / (B + 1) <= 0.05) on any secondary metric, on any metric within any
 network regime, or on the p90/p99 tails of stall time and startup (CI-based: the one-sided 95% upper bound, i.e. the
 95th percentile of the bootstrap distribution of the paired tail advantage comparator_q - ML_q, is below 0).
@@ -62,6 +74,42 @@ SECONDARY = ("p1203_o46", "stall_count", "stall_duration_s", "startup_time_s", "
 LOWER_BETTER = frozenset({"rebuffer_ratio", "stall_count", "stall_duration_s", "startup_time_s", "switch_count",
                           "switch_magnitude_rungs", "switch_magnitude_kbps", "worst_stall_s",
                           "worst_switch_step_rungs"})
+NI_MARGIN = 0.001       # rebuffer-ratio non-inferiority margin (DECISIONS 04:50Z): 0.1 s of stall per 100 s of video
+SUP_REBUF = ("fugu", "dashjs_throughput")
+NI_REBUF = ("dashjs_bola", "robustmpc")
+
+
+def default_tests() -> list[dict[str, Any]]:
+    """The R14 primary family (DECISIONS 04:50Z): 12 tests, Holm over all of them."""
+    out = []
+    for c in COMPARATORS:
+        for m in PRIMARY:
+            if m == "rebuffer_ratio" and c in NI_REBUF:
+                out.append({"comparator": c, "metric": m, "type": "ni", "margin": NI_MARGIN})
+            else:
+                out.append({"comparator": c, "metric": m, "type": "sup", "margin": 0.0})
+    return out
+
+
+def norm_tests(tests: Iterable[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    """Validate a test list; fills margin (0 for sup). A 'sup' test with a margin or an 'ni' test with margin <= 0 is an error."""
+    out = []
+    for t in (default_tests() if tests is None else tests):
+        ty, mg = t.get("type", "sup"), float(t.get("margin", 0.0))
+        if ty not in ("sup", "ni") or t["comparator"] not in COMPARATORS or t["metric"] not in PRIMARY:
+            raise ValueError(f"bad test {t!r}")
+        if (ty == "sup") != (mg == 0.0) or mg < 0:
+            raise ValueError(f"test {t!r}: 'sup' needs margin 0, 'ni' needs margin > 0")
+        out.append({"comparator": t["comparator"], "metric": t["metric"], "type": ty, "margin": mg})
+    if len({(t["comparator"], t["metric"]) for t in out}) != len(out):
+        raise ValueError("duplicate (comparator, metric) in tests")
+    return out
+
+
+def test_key(t: dict[str, Any]) -> str:
+    return f"{t['comparator']}:{t['metric']}"
+
+
 TAILS = (("stall_duration_s", 0.90), ("stall_duration_s", 0.99), ("stall_duration_s", 1.0),
          ("startup_time_s", 0.90), ("startup_time_s", 0.99), ("startup_time_s", 1.0))
 GATE_TAILS = (("stall_duration_s", 0.90), ("stall_duration_s", 0.99), ("startup_time_s", 0.90),
@@ -280,25 +328,49 @@ def _ci(d: np.ndarray, level: float = 0.95) -> list[float]:
 
 
 # -------------------------------------------------------------------------------------------------- analysis
-def _primary_tests(ws: list[dict[str, Any]], boot: Boot, b: int, alpha: float) -> list[dict[str, Any]]:
+def _primary_tests(ws: list[dict[str, Any]], boot: Boot, b: int, alpha: float,
+                   tests_spec: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    spec = norm_tests(tests_spec)
     tests = []
-    pairs = [(c, m) for c in COMPARATORS for m in PRIMARY]
-    diffs = [advantage(column(ws, ML, m), column(ws, c, m), m) for c, m in pairs]
-    for (c, m), d, bm in zip(pairs, diffs, boot.means_many(diffs)):
-        tests.append({"comparator": c, "metric": m, "ml_mean": float(np.mean(column(ws, ML, m))),
+    diffs = [advantage(column(ws, ML, t["metric"]), column(ws, t["comparator"], t["metric"]), t["metric"])
+             for t in spec]
+    for sp, d, bm in zip(spec, diffs, boot.means_many(diffs)):
+        c, m, mg = sp["comparator"], sp["metric"], sp["margin"]
+        tests.append({"comparator": c, "metric": m, "type": sp["type"], "margin": mg,
+                      "ml_mean": float(np.mean(column(ws, ML, m))),
                       "comparator_mean": float(np.mean(column(ws, c, m))), "advantage": float(d.mean()),
-                      "ci95": _ci(bm), "p": (1 + int(np.sum(bm <= 0.0))) / (b + 1)})
+                      "ci95": _ci(bm), "lower95_one_sided": float(np.quantile(bm, 0.05)),
+                      "p": (1 + int(np.sum(bm + mg <= 0.0))) / (b + 1)})
     adj, rej = holm([t["p"] for t in tests], alpha)
     for t, a, r in zip(tests, adj, rej):
         t["p_holm"], t["reject"] = a, r
     return tests
 
 
+def _strata_primary(ws: list[dict[str, Any]], b: int, seed: int, spec: list[dict[str, Any]] | None) -> dict[str, Any]:
+    """Descriptive: per stratum the advantage and 95% CI of each primary test (same orientation; not gating)."""
+    spec = norm_tests(spec)
+    out: dict[str, Any] = {}
+    for g in sorted({w.get("stratum") for w in ws if w.get("stratum") is not None}, key=str):
+        sub = [w for w in ws if w.get("stratum") == g]
+        if len({w["recording"] for w in sub}) < 2:
+            continue
+        diffs = [advantage(column(sub, ML, t["metric"]), column(sub, t["comparator"], t["metric"]), t["metric"])
+                 for t in spec]
+        bms = Boot([w["recording"] for w in sub], b, seed).means_many(diffs)
+        out[str(g)] = {"n_windows": len(sub), "tests": {
+            test_key(t): {"type": t["type"], "margin": t["margin"], "advantage": float(d.mean()), "ci95": _ci(bm)}
+            for t, d, bm in zip(spec, diffs, bms)}}
+    return out
+
+
 def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha: float = ALPHA,
             allow_incomplete: bool = False, secondary: bool = True,
             allow_missing_secondary: Iterable[str] = (), seed_mean_descriptive: bool = False,
-            natural_slow_share: float | None = None) -> dict[str, Any]:
+            natural_slow_share: float | None = None,
+            tests: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     rows = list(rows)
+    spec = norm_tests(tests)
     ws_all = windows(rows, "imod")
     ws = [w for w in ws_all if complete(w)]
     drops = drop_report(ws_all)
@@ -310,22 +382,24 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
     if len(ws) < 2:
         raise SystemExit("fewer than 2 complete windows")
     boot = Boot([w["recording"] for w in ws], b, seed)
-    tests = _primary_tests(ws, boot, b, alpha)
+    tests = _primary_tests(ws, boot, b, alpha, spec)
     rej = [t["reject"] for t in tests]
     out: dict[str, Any] = {
         "analysis": "R14 analysis14", "analysis_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
         "seed": seed, "B": b, "alpha": alpha, "ml_seed_rule": "imod", "ml_seeds": ML_SEEDS,
         "n_windows": len(ws), "n_recordings": boot.k,
         "n_windows_input": len(ws_all), "n_windows_dropped_incomplete": dropped, "drops": drops,
+        "family": "DECISIONS 2026-11-04 04:50Z: 12 tests, pooled sample, Holm over all", "tests_spec": spec,
         "primary": tests, "passed": int(sum(rej)), "of": len(tests),
         "decision": "PASS" if all(rej) else "FAIL"}
     if secondary:
         out["secondary"] = _secondary(ws, boot, set(allow_missing_secondary))
         out["gate"] = gate(out)
-        out["sensitivity_worst_case"] = sensitivity(ws, b, seed, alpha)
+        out["sensitivity_worst_case"] = sensitivity(ws, b, seed, alpha, spec)
     if natural_slow_share is not None:
         out["natural_mix"] = natural_mix(ws, boot, {"slow": float(natural_slow_share),
                                                     "normal": 1.0 - float(natural_slow_share)})
+    out["strata_primary"] = _strata_primary(ws, b, seed, spec)
     out["strata_counts"] = {str(g): sum(1 for w in ws if w.get("stratum") == g)
                             for g in sorted({w.get("stratum") for w in ws}, key=str)}
     if seed_mean_descriptive:
@@ -333,7 +407,7 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
         out["descriptive_seed_mean"] = {
             "note": "descriptive only (ML = mean over seeds); the tests and the gate use seed i mod 5",
             "n_windows": len(wm),
-            "primary": _primary_tests(wm, Boot([w["recording"] for w in wm], b, seed), b, alpha)}
+            "primary": _primary_tests(wm, Boot([w["recording"] for w in wm], b, seed), b, alpha, spec)}
     return out
 
 
@@ -499,7 +573,8 @@ def natural_mix(ws: list[dict[str, Any]], boot: Boot, shares: dict[str, float]) 
     return out
 
 
-def sensitivity(ws: list[dict[str, Any]], b: int, seed: int, alpha: float) -> dict[str, Any]:
+def sensitivity(ws: list[dict[str, Any]], b: int, seed: int, alpha: float,
+                spec: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """The 12 tests with the ML's worst seed and each comparator's best replicate per window and metric."""
     sw = []
     n_seeded = n_rep = 0
@@ -516,7 +591,7 @@ def sensitivity(ws: list[dict[str, Any]], b: int, seed: int, alpha: float) -> di
                 n_rep += 1
         sw.append({**w, "arms": arms})
     sw = [w for w in sw if complete(w)]
-    tests = _primary_tests(sw, Boot([w["recording"] for w in sw], b, seed), b, alpha)
+    tests = _primary_tests(sw, Boot([w["recording"] for w in sw], b, seed), b, alpha, spec)
     return {"note": "descriptive: ML worst seed / comparator best replicate per window and metric",
             "windows_with_ml_seeds": n_seeded, "comparator_windows_with_replicates": n_rep, "n_windows": len(sw),
             "passed": int(sum(t["reject"] for t in tests)), "of": len(tests), "primary": tests}
@@ -531,12 +606,21 @@ def markdown(res: dict[str, Any]) -> str:
          f"{res['n_windows_dropped_incomplete']}); cluster bootstrap B={res['B']}, seed {res['seed']}; "
          f"one-sided, Holm across {res['of']}, alpha {res['alpha']}; analysis14 sha256 {res['analysis_sha256'][:16]}.",
          "", "## Primary (ML advantage: positive = ML better)", "",
-         "| comparator | metric | ML mean | comparator mean | ML advantage | 95% CI | p | p (Holm) | reject |",
-         "|---|---|---|---|---|---|---|---|---|"]
+         "| comparator | metric | test | ML mean | comparator mean | ML advantage | 95% CI | p | p (Holm) | reject |",
+         "|---|---|---|---|---|---|---|---|---|---|"]
     for t in res["primary"]:
-        L.append(f"| {t['comparator']} | {t['metric']} | {f(t['ml_mean'])} | {f(t['comparator_mean'])} | "
+        kind = "superiority" if t.get("type", "sup") == "sup" else f"non-inferiority (margin {t['margin']:g})"
+        L.append(f"| {t['comparator']} | {t['metric']} | {kind} | {f(t['ml_mean'])} | {f(t['comparator_mean'])} | "
                  f"{f(t['advantage'])} | [{f(t['ci95'][0])}, {f(t['ci95'][1])}] | {t['p']:.5f} | "
                  f"{t['p_holm']:.5f} | {'yes' if t['reject'] else 'no'} |")
+    if res.get("strata_primary"):
+        L += ["", "## Primary tests per stratum (descriptive, not gating): ML advantage [95% CI]", "",
+              "| stratum | n | " + " | ".join(f"{c}:{m}" for c, m in
+                                                    ((t["comparator"], t["metric"]) for t in res["primary"])) + " |",
+              "|---|---|" + "---|" * len(res["primary"])]
+        for g, e in res["strata_primary"].items():
+            L.append(f"| {g} | {e['n_windows']} | " + " | ".join(
+                f"{f(v['advantage'])} [{f(v['ci95'][0])}, {f(v['ci95'][1])}]" for v in e["tests"].values()) + " |")
     sec = res.get("secondary")
     if sec:
         L += ["", "## Secondary (reported, not tested): arm means and ML advantage, 95% CIs", "",
