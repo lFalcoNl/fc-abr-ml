@@ -20,7 +20,7 @@ git clone -q --no-checkout "$T/origin.git" "$T/repo" || fail clone
 git -C "$T/repo" sparse-checkout set --no-cone --stdin < "$SRC/pipeline/realdash14/launch/sparse_paths.txt" || fail sparse
 git -C "$T/repo" checkout -q --detach "$HEADSHA" || fail "checkout of the committed HEAD"
 for d in third_party/puffer_shim/build third_party/puffer-models third_party/npm; do
-  [ -e "$SHIM_FROM/$d" ] && mkdir -p "$T/repo/$(dirname $d)" && rsync -a --ignore-existing "$SHIM_FROM/$d" "$T/repo/$(dirname $d)/"
+  [ -e "$SHIM_FROM/$d" ] && mkdir -p "$T/repo/$(dirname $d)" && cp -rn "$SHIM_FROM/$d" "$T/repo/$(dirname $d)/"
 done
 cd "$T/repo" || fail cd
 FROZEN=$(git rev-parse HEAD)
