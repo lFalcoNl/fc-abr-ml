@@ -43,8 +43,8 @@ HASHES = HERE / "HASHES14.json"
 TEMPLATE = HERE / "PREREG_R14_REALWORLD.md"
 PREREG = REPO / "pipeline" / "PREREG_R14.md"
 LOCK = REPO / "pipeline" / "R14.lock"
-W4_CODE = ["analysis14.py", "power14.py", "draw14.py", "freeze14.py", "freeze_draw14.sh", "PREREG_R14_REALWORLD.md",
-           "tests/test_w4.py"]
+W4_CODE = ["analysis14.py", "power14.py", "draw14.py", "draw_devweek14.py", "freeze14.py", "freeze_draw14.sh",
+           "PREREG_R14_REALWORLD.md", "tests/test_w4.py"]
 OLD_LOCKS = ["lock_rp10.py", "lock_s11.py", "lock_r13.py"]
 PLACEHOLDERS = ("CANDIDATE_HASHES", "PINNED_HASHES", "MEDIA_COMMIT", "VMAF_TABLE_SHA256", "ANALYSIS_SHA256", "N",
                 "POWER_SUMMARY", "WEEK", "EXCLUDED_MONTHS", "SEED", "ENVIRONMENT", "COMMITS")

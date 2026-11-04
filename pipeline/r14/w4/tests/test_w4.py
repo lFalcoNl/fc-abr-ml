@@ -238,13 +238,86 @@ def _sh(cmd, cwd, env=None, check=True):
                           shell=isinstance(cmd, str), check=check)
 
 
+class TestDevWeek(unittest.TestCase):
+    """draw_devweek14.py in a throwaway repo: seed commit, then one commit with draw + LEDGER + EXCLUDED."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="w4dev"))
+        r = self.repo = self.tmp / "repo"
+        (r / "pipeline" / "r14" / "w4").mkdir(parents=True)
+        for f in ("draw14.py", "draw_devweek14.py", "HASHES14.json"):
+            shutil.copy(W4 / f, r / "pipeline" / "r14" / "w4" / f)
+        (r / "pipeline" / "LEDGER.jsonl").write_text('{"event": "x"}\n')
+        _sh("git init -q -b claude/test && git config user.email t@t && git config user.name t && "
+            "git remote add origin https://github.com/lFalcoNl/fc-abr-ml.git && git add -A && git commit -qm base", r)
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_dev(self, fake="2023-04,2024-09"):
+        return _sh([sys.executable, "pipeline/r14/w4/draw_devweek14.py", "run"], self.repo,
+                   {"DEVWEEK14_NO_PUSH": "1", "DRAW14_FAKE_COMPLETE": fake}, check=False)
+
+    def test_run(self):
+        p = self.run_dev()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        r = self.repo
+        log = _sh("git log --format=%s -3", r).stdout.splitlines()
+        self.assertTrue(log[1].startswith("R14 devweek seed"), log)
+        self.assertTrue(log[0].startswith("R14 devweek draw"), log)
+        # the seed commit holds only the seed and the LEDGER line, nothing drawn
+        files = _sh("git show --name-only --format= HEAD~1", r).stdout.split()
+        self.assertEqual(sorted(files), ["pipeline/LEDGER.jsonl", "pipeline/r14/w4/devweek/devweek_seed14.json"])
+        d = json.loads((r / "pipeline/r14/w4/devweek/draw_devweek14.json").read_text())
+        self.assertIn(d["devweek14"], ("2023-04-01", "2024-09-01"))
+        self.assertEqual(d["seed_commit"], _sh("git rev-parse HEAD~1", r).stdout.strip())
+        m = d["devweek14"][:7]
+        chk = _sh([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, 'pipeline/r14/w4'); import draw14, json; "
+                   "print(json.dumps([sorted(draw14.EXCLUDED), draw14.never_read()]))"], r).stdout
+        ex, nr = json.loads(chk)
+        self.assertIn(m, ex)
+        self.assertNotIn(m, nr)
+        self.assertEqual(len(ex) + len(nr), 36)
+        self.assertEqual(ex, sorted(ex))
+        led = [json.loads(x) for x in (r / "pipeline/LEDGER.jsonl").read_text().splitlines()]
+        self.assertEqual([x["event"] for x in led[1:]], ["devweek seed", "devweek draw"])
+        self.assertEqual(led[2]["week"], d["devweek14"])
+        h = json.loads((r / "pipeline/r14/w4/HASHES14.json").read_text())["draw14.py"]
+        self.assertEqual(h, __import__("hashlib").sha256((r / "pipeline/r14/w4/draw14.py").read_bytes()).hexdigest())
+        self.assertEqual(_sh("git status --porcelain", r).stdout, "")
+        self.assertNotEqual(self.run_dev().returncode, 0)          # once only
+
+    def test_refusals(self):
+        (self.repo / "stray").write_text("x")
+        p = self.run_dev()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("dirty", p.stderr)
+        (self.repo / "stray").unlink()
+        _sh("git remote set-url origin https://github.com/x/mirror.git", self.repo)
+        p = self.run_dev()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("origin", p.stderr)
+        self.assertFalse((self.repo / "pipeline/r14/w4/devweek").exists())
+
+    def test_uniform_over_months(self):
+        import random
+        months = D.never_read()
+        first = [None] * 0
+        for s in range(3000):
+            o = list(months)
+            random.Random(s).shuffle(o)
+            first.append(o[0])
+        counts = [first.count(m) for m in months]
+        self.assertLess(max(counts) - min(counts), 3000 / len(months) * 0.6, counts)
+
+
 @unittest.skipIf(os.environ.get("FREEZE14_IN_FREEZE"), "inside freeze_draw14.sh: no recursion")
 class TestFreezeEndToEnd(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="w4freeze"))
         r = self.tmp / "repo"
         (r / "pipeline" / "r14" / "w4").mkdir(parents=True)
-        for f in ["analysis14.py", "power14.py", "draw14.py", "freeze14.py",
+        for f in ["analysis14.py", "power14.py", "draw14.py", "draw_devweek14.py", "freeze14.py",
                   "freeze_draw14.sh", "PREREG_R14_REALWORLD.md", "HASHES14.json"]:
             shutil.copy(W4 / f, r / "pipeline" / "r14" / "w4" / f)
         (r / "pipeline" / "r14" / "w4" / "tests").mkdir()
