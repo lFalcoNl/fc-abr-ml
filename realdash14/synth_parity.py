@@ -91,7 +91,8 @@ def report_mode(outdir: str) -> None:
                     pass
             reqs = L["extra"]["requests"]                          # per download (re-downloads repeat an index)
             dec = {d["k"]: d["rung"] for d in L["extra"]["decisions"]}
-            live_r = [0] + [dec.get(k) for k in range(1, 50)]
+            first0 = next((q["rung"] for q in reqs if q["index"] == 0), None)          # chunk 0 is requested with the player's initial quality (rule not consulted)
+            live_r = [first0] + [dec.get(k) for k in range(1, 50)]
             exp_r = ex["rungs"]
             div = next((k for k in range(50) if live_r[k] != exp_r[k]), None)
             fires_live = [(c["index"], c["k"]) for c in L["extra"]["ml_checks"] if c["abandon"]]
