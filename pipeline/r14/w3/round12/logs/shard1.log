@@ -1,0 +1,21 @@
+04:47:49 done rp9 2
+04:47:52 done rp9 8
+04:47:56 done rp9 14
+04:47:59 done rp9 20
+04:48:03 done rp9 26
+04:48:06 done rp9 32
+04:48:10 done rp9 38
+04:48:13 done rp9 44
+04:48:16 done rp9 50
+OSError: [Errno 28] No space left on device
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/user/fc-abr-ml/pipeline/r14/w3/round12/run12.py", line 108, in <module>
+    run9.run(k, n)
+    ~~~~~~~~^^^^^^
+  File "/home/user/fc-abr-ml/pipeline/r14/w3/round9/run9.py", line 128, in run
+    with files[a].open("a") as f:
+         ~~~~~~~~~~~~~^^^^^
+OSError: [Errno 28] No space left on device
