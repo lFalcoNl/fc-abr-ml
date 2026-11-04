@@ -109,3 +109,40 @@
 - No-mistakes checks: 0 decision disagreements between shim and Puffer's released code; the same analysis code for the dev gate and the final look; hash + LEDGER line before every candidate run; freeze_draw14.sh refuses a dirty tree or any hash mismatch.
 - Disk: every session keeps >= 3 GB free and deletes its own intermediates after scoring and committing. Coordinator: freed the D4 examples cache (1.1 GB, regenerable) and the uv cache; a full git gc was stopped because its temporary pack nearly filled the disk.
 - Remote fix: the coordinator's origin had been reset to the ghost mirror; 5b38859/4f2bee6 were re-applied on lFalcoNl main as 3539d46.
+
+## 2026-11-03 22:50Z: more compute for the ML loop (owner: "is it possible to make it faster?")
+- The ML loop is the critical path. W3 starts retraining for the new ladder now, in parallel with the planner retune, 3-5 variants at once, and may run up to 10 Haiku runner sessions (tag r14-w3-runner), archived when done.
+- Not cut, because cutting them risks a wrong or ineligible result: the dev-holdout gate, the browser pilot, the comparator parity check, the power-based sample size, pre-registration and the single look.
+
+## 2026-11-03 23:05Z: browser = Chrome for Testing 141.0.7390.37 (owner approved)
+- Open-source Chromium (Playwright chromium-1243 / repo chromium-1194) has no H.264, so dash.js could not play the R14 media. Owner chose "Allow Chrome": Google Chrome for Testing 141.0.7390.37 linux64, sha256 128b0505afab...669, fetched and verified by pipeline/r14/browser/fetch_chrome.sh. Verified: MediaSource avc1.640028 true. Same browser for all 5 arms; media stays H.264 (r14-media); P.1203 stays computable. The VP9 fallback started by W1 is cancelled.
+
+## 2026-11-04 02:20Z: gate kept strict; wait for the full retrain (owner)
+- W3 rounds 1-5 (dev-train screens only, no holdout look): under planner tuning the slow-link cells trade against each other (VMAF vs Fugu; rebuffer vs BOLA/RobustMPC ties at best; startup vs RobustMPC). Owner chose: keep the gate exactly as defined 22:35Z, finish the full consistent retrain (forecaster, stall nets, trigger), rescreen; if it still cannot win all cells, the gate question returns to the owner before any holdout look.
+
+## 2026-11-04 02:45Z: pipeline audit applied (wf_316d04fd-9f1: 61 verified findings, 21 refuted and dropped)
+- Session horizon K = 50 segments (100 s of media, indices 0..49) for every arm and every stage (matches 21:55Z "sessions play ~100 s"). Browser ends at currentTime >= 100 s (timeout = recorded failure); MPD keeps 76 segments so no arm sees end-of-stream; scorer counts indices < 50, media_s = min(currentTime, 100); simulator scores the first 50 segments, no looping.
+- Secondary/regime/tail gate wording (owner): passes when NO comparator is significantly better than the ML (one-sided 0.05, paired cluster bootstrap) on any secondary metric, any network regime, or the tails (p90/p99 stall time and startup with CIs, replacing max-stall/max-startup). The 3 primaries still need significant Holm-corrected superiority vs all 4.
+- Power criterion: joint — the smallest N (multiple of 500, cap 6000) at which the probability that ALL 12 primary tests pass is >= 0.9; power computed from browser/confirm rows, or from simulator rows discounted by RP13 sim-vs-browser shrinkage (never effect scale 1.0 on simulator rows).
+- ML unit in gate and final analysis: seed i mod 5 (one seed per window), not the mean of seeds.
+- Holdout hygiene before the first holdout look: drop holdout windows whose recording was already read in any dev round, refill, commit the list hash; a confirm set (never-read dev positions) is scored exactly once on the passing candidate; stage B = browser pilot of the passing candidate on 300-500 dev-holdout windows (all 12 point estimates favour the ML, no comparator significantly better) before the freeze.
+- Simulator fidelity before more selection: dash.js comparators re-ported from 4.7.4 source; playback starts after 1 segment (measured), dash.js native first segment at its default rung, Puffer/ML at rung 0; ML browser arm built from the same frozen candidate config with sim->decider parity 0.
+- fastSwitch default kept and disclosed; redownload_bytes reported as secondary.
+- itu-p1203 is vendored with sha256 (no git install needed).
+
+## 2026-11-04 02:35Z: test population enriched with slow networks (owner)
+- W4b feasibility (claude/r14-w4 3c27904): on a natural week (~4% hard windows) the rebuffer-ratio tests cannot reach 90% power within 6000 windows even for a never-stalling ML (power 0.33-0.40; N90 16-19k); QoE and VMAF need < 400 windows.
+- Owner chose enrichment: a trace-only "slow" rule is fixed before the draw (proposal: minimum 8-s mean throughput < 1.5 Mb/s, or median < 6 Mb/s; W4b fixes the exact rule on burned data only). The test sample is drawn 50% slow / 50% normal windows from the never-read week; the 12 primary tests run on that sample; results reweighted to the week's natural mix are reported as secondary. If the week has too few slow windows, the fallback (take all slow windows plus an equal number of normal ones) is fixed in the prereg before the draw.
+- The dev gate uses the same 50/50 composition on the dev-holdout, so the gate and the final test measure the same population.
+
+## 2026-11-04 02:40Z: one never-read week becomes the dev-holdout + confirm week (owner)
+- Recording-level hygiene leaves only 86 clean rp9 windows (W3, holdout14 sha a31b3b6d): too few for 12 tests or a 300-500-window stage B.
+- Owner chose: draw ONE never-read Puffer week as the dev-holdout + confirm-set + stage-B week. Procedure (W4b): commit an OS-random seed first, then draw one week uniformly from the never-read months (EXCLUDED list), record it in LEDGER and add it to EXCLUDED immediately, so the final R14 test week is drawn from the remaining 13 never-read months. The holdout uses the 50/50 slow/normal composition (02:35Z rule); confirm set and stage B come from the same week, disjoint from the holdout windows, each read only per its rule. From then on this week is burned for registered looks.
+
+## 2026-11-04 02:45Z: owner delegates all further decisions to the coordinator
+- Owner: "make decisions autonomously from now, don't ask me". The coordinator decides every remaining question itself (including gate wording, populations, sample size, freeze/draw/launch timing), always choosing the option that keeps the result correct, fair and publishable, records each decision here with its reason BEFORE any result it could affect is seen, and reports it afterwards. Binding rules still hold: never read never-read/test data, never rerun a look, never change a claim after a result, never edit locked files, report failures honestly.
+
+## 2026-11-04 02:50Z: multiplicity control for the secondary/regime/tail gate (coordinator, before any holdout result)
+- W4b (ff40fa4): the "no comparator significantly better" check makes ~400 one-sided 0.05 comparisons (secondaries x 4 comparators, regime x metric cells, p90/p99 tails); a synthetic ML equal to the comparators still produced 21 violations, so the gate would fail by chance alone.
+- Decision: the secondary/regime/tail family is Holm-corrected at family-wise alpha 0.05 (one-sided). A comparator that is significantly better on any cell after Holm blocks the gate. Reason: keeps the owner's rule (any real loss blocks) while making a chance failure of an equally good ML <= 5%. The 12 primaries keep their own Holm family. Fixed now, before any holdout look, in analysis14 for the gate and the final analysis alike; the uncorrected per-cell p-values are reported descriptively.
+- Origin URL guard accepts https://github.com/lFalcoNl/fc-abr-ml with or without .git.
