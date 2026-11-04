@@ -1,0 +1,81 @@
+# Round 8 re-baseline on sim14 (dev-train even positions; n all 150, hard 150, overall 300)
+
+## Per-arm means
+| arm | stratum | yin_qoe | rebuffer_ratio | vmaf_mean | stall_count | stall_s | bitrate_kbps | switches | p1203 | yin_qoe_vmaf | worst_stall_s | worst_segment_bitrate_kbps | worst_switch_step_rungs | worst_segment_vmaf | stall_s_p90 | stall_s_p99 | startup_s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dashjs_throughput | all | 4696 | 9.033e-05 | 96.28 | 0.02667 | 0.009141 | 5543 | 1.68 | 4.4 | 94.17 | 0.004435 | 584.4 | 4.727 | 65.46 | 0 | 0.04617 | 0.1696 |
+| dashjs_throughput | hard | 1199 | 0.01026 | 82.37 | 1.233 | 1.876 | 1806 | 6.707 | 3.207 | 72.52 | 0.1727 | 433.7 | 2.327 | 54.79 | 0.2615 | 47.34 | 1.169 |
+| dashjs_throughput | overall | 2948 | 0.005176 | 89.32 | 0.63 | 0.9426 | 3674 | 4.193 | 3.803 | 83.35 | 0.08857 | 509.1 | 3.527 | 60.12 | 0 | 11.47 | 0.6694 |
+| dashjs_bola | all | 4685 | 4.413e-05 | 95.98 | 0.01333 | 0.004435 | 5527 | 1.78 | 4.381 | 93.82 | 0.004435 | 575 | 4.74 | 63.94 | 0 | 0.04617 | 0.1696 |
+| dashjs_bola | hard | 1188 | 0.009844 | 80.3 | 1.18 | 1.832 | 1768 | 6.233 | 3.135 | 69.91 | 0.1558 | 292.1 | 2.867 | 37.92 | 0.1126 | 47.34 | 1.169 |
+| dashjs_bola | overall | 2936 | 0.004944 | 88.14 | 0.5967 | 0.918 | 3647 | 4.007 | 3.758 | 81.86 | 0.08014 | 433.5 | 3.803 | 50.93 | 0 | 10.02 | 0.6694 |
+| released_robustmpc | all | 4305 | 0 | 94.45 | 0 | 0 | 5274 | 9.133 | 4.234 | 91.25 | 0 | 116.1 | 4.64 | 16.21 | 0 | 0 | 0.1035 |
+| released_robustmpc | hard | 1422 | 0.009344 | 81.34 | 1.047 | 1.769 | 2204 | 20.46 | 3.243 | 71.96 | 0.1383 | 108.6 | 2.473 | 15.66 | 0 | 46.83 | 0.445 |
+| released_robustmpc | overall | 2863 | 0.004672 | 87.9 | 0.5233 | 0.8843 | 3739 | 14.8 | 3.738 | 81.6 | 0.06913 | 112.3 | 3.557 | 15.94 | 0 | 8.392 | 0.2742 |
+| released_fugu | all | 4677 | 0.001179 | 95.89 | 0.14 | 0.1226 | 5640 | 6.033 | 4.362 | 92.81 | 0.08927 | 116.4 | 6.813 | 16.21 | 0 | 2.37 | 0.1035 |
+| released_fugu | hard | 1102 | 0.02595 | 86.41 | 2.693 | 12.51 | 2624 | 20.01 | 3.2 | 55.55 | 2.274 | 112.2 | 4.633 | 15.88 | 4.21 | 49.75 | 0.445 |
+| released_fugu | overall | 2889 | 0.01356 | 91.15 | 1.417 | 6.316 | 4132 | 13.02 | 3.781 | 74.18 | 1.181 | 114.3 | 5.723 | 16.04 | 2.877 | 22.88 | 0.2742 |
+| released_bba | all | 4459 | 0.0001317 | 92.98 | 0.01333 | 0.01344 | 5245 | 6.067 | 4.207 | 90.03 | 0.007178 | 116.4 | 2.033 | 16.18 | 0 | 0 | 0.1035 |
+| released_bba | hard | 1630 | 0.01393 | 83.41 | 1.64 | 2.287 | 2423 | 21.26 | 3.382 | 71.21 | 0.3039 | 112.9 | 2.24 | 15.76 | 1.901 | 46.83 | 0.445 |
+| released_bba | overall | 3044 | 0.007029 | 88.2 | 0.8267 | 1.15 | 3834 | 13.66 | 3.795 | 80.62 | 0.1556 | 114.6 | 2.137 | 15.97 | 0 | 25.94 | 0.2742 |
+| released_mpc | all | 4603 | 0.0008592 | 95.58 | 0.04667 | 0.09108 | 5562 | 7.113 | 4.357 | 92.62 | 0.06411 | 116.4 | 4.607 | 16.21 | 0 | 3.282 | 0.1035 |
+| released_mpc | hard | 1680 | 0.01749 | 85.3 | 2.04 | 2.638 | 2601 | 20.75 | 3.238 | 75.01 | 0.6729 | 112.6 | 2.287 | 15.85 | 4.03 | 46.83 | 0.445 |
+| released_mpc | overall | 3142 | 0.009175 | 90.44 | 1.043 | 1.365 | 4081 | 13.93 | 3.798 | 83.81 | 0.3685 | 114.5 | 3.447 | 16.03 | 1.486 | 16.14 | 0.2742 |
+| ml_q4 | all | 4807 | 0 | 96.85 | 0 | 0 | 5670 | 1.887 | 4.456 | 94.77 | 0 | 588.2 | 4.787 | 65.57 | 0 | 0 | 0.1689 |
+| ml_q4 | hard | 1783 | 0.009941 | 86.55 | 1.113 | 1.85 | 2477 | 7.86 | 3.565 | 76.74 | 0.13 | 444.7 | 2.24 | 53.85 | 0 | 47.12 | 1.336 |
+| ml_q4 | overall | 3295 | 0.00497 | 91.7 | 0.5567 | 0.9252 | 4073 | 4.873 | 4.01 | 85.76 | 0.06498 | 516.5 | 3.513 | 59.71 | 0 | 13.79 | 0.7527 |
+| ml_q4n | all | 4818 | 0 | 96.84 | 0 | 0 | 5678 | 1.713 | 4.452 | 94.72 | 0 | 587.2 | 4.827 | 65.27 | 0 | 0 | 0.1689 |
+| ml_q4n | hard | 1801 | 0.01081 | 86.52 | 1.193 | 1.944 | 2528 | 8.02 | 3.516 | 75.86 | 0.1951 | 385.8 | 3 | 49.15 | 0.2615 | 47.12 | 1.336 |
+| ml_q4n | overall | 3309 | 0.005403 | 91.68 | 0.5967 | 0.9722 | 4103 | 4.867 | 3.984 | 85.29 | 0.09754 | 486.5 | 3.913 | 57.21 | 0 | 16.8 | 0.7527 |
+| ml_t4 | all | 4807 | 0 | 96.86 | 0 | 0 | 5663 | 1.78 | 4.456 | 94.84 | 0 | 592 | 4.687 | 66.06 | 0 | 0 | 0.1689 |
+| ml_t4 | hard | 1759 | 0.009696 | 86.31 | 1.067 | 1.823 | 2431 | 8.273 | 3.545 | 76.63 | 0.126 | 458.7 | 1.933 | 54.61 | 0 | 47.12 | 1.336 |
+| ml_t4 | overall | 3283 | 0.004848 | 91.59 | 0.5333 | 0.9114 | 4047 | 5.027 | 4 | 85.74 | 0.06302 | 525.3 | 3.31 | 60.33 | 0 | 11.72 | 0.7527 |
+| ml_t4n | all | 4815 | 0 | 96.83 | 0 | 0 | 5673 | 1.78 | 4.452 | 94.74 | 0 | 589.2 | 4.773 | 65.38 | 0 | 0 | 0.1689 |
+| ml_t4n | hard | 1803 | 0.01013 | 86.5 | 1.107 | 1.871 | 2506 | 8.067 | 3.545 | 76.42 | 0.1554 | 423.6 | 2.493 | 51.99 | 0 | 47.12 | 1.336 |
+| ml_t4n | overall | 3309 | 0.005063 | 91.66 | 0.5533 | 0.9356 | 4089 | 4.923 | 3.998 | 85.58 | 0.07772 | 506.4 | 3.633 | 58.69 | 0 | 15.22 | 0.7527 |
+
+## Variants
+| variant | score (min z) | feasible | LOSS cells |
+|---|---|---|---|
+| q4 | -0.108 | False | hard/dashjs_throughput/switches, hard/dashjs_bola/switches, hard/released_fugu/bitrate_kbps |
+| q4n | -0.166 | False | all/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/rebuffer_ratio, hard/dashjs_bola/stall_s, hard/dashjs_bola/switches, hard/released_robustmpc/rebuffer_ratio, hard/released_robustmpc/stall_count, hard/released_robustmpc/stall_s, hard/released_robustmpc/worst_stall_s, hard/released_robustmpc/worst_switch_step_rungs, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
+| t4 | -0.075 | False | hard/dashjs_throughput/switches, hard/dashjs_bola/switches, hard/released_fugu/bitrate_kbps |
+| t4n | -0.113 | False | hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/released_robustmpc/stall_s, hard/released_robustmpc/stall_s_p99, hard/released_fugu/bitrate_kbps |
+
+Best (max score among feasible, else overall): t4; feasible: none
+
+
+## Cells q4 (ML minus comparator, 95% CI, mark)
+| stratum | comparator | metric | diff [CI] | mark |
+|---|---|---|---|---|
+| all | dashjs_throughput | yin_qoe | 110.7 [49.36, 193.8] | WIN |
+| all | dashjs_throughput | rebuffer_ratio | -9.033e-05 [-0.0002667, 0] | tie |
+| all | dashjs_throughput | vmaf_mean | 0.5785 [0.1725, 1.156] | WIN |
+| all | dashjs_throughput | stall_count | -0.02667 [-0.07383, 0] | tie |
+| all | dashjs_throughput | stall_s | -0.009141 [-0.027, 0] | tie |
+| all | dashjs_throughput | bitrate_kbps | 127.1 [56.73, 224] | WIN |
+| all | dashjs_throughput | switches | 0.2067 [-0.01367, 0.4363] | tie |
+| all | dashjs_throughput | p1203 | 0.05622 [0.02321, 0.0994] | WIN |
+| all | dashjs_throughput | yin_qoe_vmaf | 0.6001 [0.1455, 1.241] | WIN |
+| all | dashjs_throughput | worst_stall_s | -0.004435 [-0.01279, 0] | tie |
+| all | dashjs_throughput | worst_segment_bitrate_kbps | 3.847 [-10.88, 19.28] | tie |
+| all | dashjs_throughput | worst_switch_step_rungs | 0.06 [-0.03247, 0.1622] | tie |
+| all | dashjs_throughput | worst_segment_vmaf | 0.1165 [-1.159, 1.488] | tie |
+| all | dashjs_throughput | stall_s_p90 | 0 [0, 0] | tie |
+| all | dashjs_throughput | stall_s_p99 | -0.04617 [-1.281, 0] | tie |
+| all | dashjs_bola | yin_qoe | 122.6 [54.09, 213.5] | WIN |
+| all | dashjs_bola | rebuffer_ratio | -4.413e-05 [-0.0001272, 0] | tie |
+| all | dashjs_bola | vmaf_mean | 0.872 [0.3522, 1.533] | WIN |
+| all | dashjs_bola | stall_count | -0.01333 [-0.03356, 0] | tie |
+| all | dashjs_bola | stall_s | -0.004435 [-0.01279, 0] | tie |
+| all | dashjs_bola | bitrate_kbps | 142.7 [63.35, 246.3] | WIN |
+| all | dashjs_bola | switches | 0.1067 [-0.22, 0.4133] | tie |
+| all | dashjs_bola | p1203 | 0.07487 [0.03417, 0.1244] | WIN |
+| all | dashjs_bola | yin_qoe_vmaf | 0.9574 [0.3727, 1.699] | WIN |
+| all | dashjs_bola | worst_stall_s | -0.004435 [-0.01279, 0] | tie |
+| all | dashjs_bola | worst_segment_bitrate_kbps | 13.23 [-0.6694, 29.07] | tie |
+| all | dashjs_bola | worst_switch_step_rungs | 0.04667 [-0.0596, 0.16] | tie |
+| all | dashjs_bola | worst_segment_vmaf | 1.637 [0.1583, 3.381] | WIN |
+| all | dashjs_bola | stall_s_p90 | 0 [0, 0] | tie |
+| all | dashjs_bola | stall_s_p99 | -0.04617 [-0.5748, 0] | tie |
+| all | released_robustmpc | yin_qoe | 502.6 [436.9, 575.1] | WIN |
