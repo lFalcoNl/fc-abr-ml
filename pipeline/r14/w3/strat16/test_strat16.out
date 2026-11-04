@@ -1,0 +1,22 @@
+PASS A explicit-off s16 dict == plain 
+PASS A explicit-off s16 dict == plain 
+PASS A invalid / orphan s16 dicts refused 9/9
+PASS A existing cells normalise without s16 keys 388 cells
+PASS B all levers off == srch anchor (plain, Srch16 forced, explicit-off dict) 6/6 sessions identical
+PASS C bin_probs [0.125 0.225 0.65 ]
+PASS C risk_probs [30.  7.] [22.   6.2] [13.33333333  5.33333333]
+PASS C adaptive_H [4, 4, 6, 10, 10]
+PASS C tree 3-2: 6 leaves, probs sum 1, bandwidth composition probs [0.0344, 0.0906, 0.0619, 0.1631, 0.1788, 0.4712]
+PASS C tree '3' = srch's 3 scenarios 
+PASS D tree3-2 deterministic 
+PASS D tree3-2_a0.5 deterministic 
+PASS D alpha0.5 deterministic 
+PASS D ah deterministic 
+PASS D ah_sp deterministic 
+PASS D levers change decisions vs anchor {'tree3-2': 44, 'tree3-2_a0.5': 43, 'alpha0.5': 37, 'ah': 47, 'ah_sp': 54} rung diffs over the windows
+PASS D adaptive H varies H values [4, 5, 6, 7, 8, 9]
+PASS E root leaf features == real feature vector (state columns) 49 decisions, max |diff| 2.34e-04
+PASS E w=1e-16 plumbing: rungs identical to the plain search 
+PASS E w=1 (random model) changes decisions, V finite 19 rungs differ
+PASS E lambda mismatch refused 
+RESULT OK
