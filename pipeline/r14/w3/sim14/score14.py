@@ -2,9 +2,9 @@
 
 PINNED FILES: metrics_pinned/{cta2066,yin_qoe,score_session,p1203_inputs}.py are byte-identical copies of
 pipeline/r14/metrics/*.py at origin/claude/r14-w2 ab26f3578927468af02306bbefbc87bb3092eabd (W2's branch head when this was written).
-origin/main does NOT record a sha256 manifest for the metrics (checked: DECISIONS.md, pipeline/LEDGER.jsonl, pipeline/r14 on main
-hold none, and main does not even carry pipeline/r14/metrics), so the pin below is THIS file's own: PINS. Loading refuses to run
-(RuntimeError) if any file's sha256 differs from PINS, and ``verify_against_git()`` re-checks the pins against the git ref.
+AUTHORITY (updated): origin/main pipeline/r14/metrics/MANIFEST.sha256 (main commit 52751f7e) is the pin. ``manifest()`` fetches and reads it with
+`git show origin/main:...`; if git fails it uses the committed copy metrics_pinned/MANIFEST.sha256 (bytes of 52751f7e). ``verify()`` checks
+metrics_pinned/*.py against it and refuses (RuntimeError) on any mismatch; PINS below is only a cross-check and must equal the manifest.
 
 THE FALSE "UNCHANGED" HEADERS (ladder14/w2_yin_qoe.py and ladder14/w2_cta2066.py line 1, "Vendored UNCHANGED from origin/claude/r14-w2
 58371180...", and real_metrics.py's "vendored unchanged"): the truth, checked with git, is
@@ -45,27 +45,76 @@ SEG_S = 2.0
 _M: dict[str, Any] = {}
 
 
-def verify() -> None:
-    for name, sha in PINS.items():
-        got = hashlib.sha256((PIN_DIR / name).read_bytes()).hexdigest()
-        if got != sha:
-            raise RuntimeError(f"pinned metric file {name} differs from the pin: {got} != {sha}; refusing to run")
+MANIFEST_REF = "origin/main"
+MANIFEST_PATH = "pipeline/r14/metrics/MANIFEST.sha256"
+MANIFEST_COMMIT = "52751f7ed8b65984f84b09a85cab4e500bb74223"      # main commit that introduced the manifest (the committed copy is its bytes)
+_SRC: dict[str, str] = {}
 
 
-def verify_against_git(repo: Path | None = None, ref: str = W2_COMMIT) -> dict[str, bool]:
-    """sha256 of `git show <ref>:pipeline/r14/metrics/<f>` equals PINS (needs the commit in the local object store)."""
-    repo = repo or HERE.parents[3]
+def parse_manifest(text: str) -> dict[str, str]:
+    """`sha256sum` lines -> {basename: sha256} for the files directly under pipeline/r14/metrics/."""
     out = {}
+    for line in text.splitlines():
+        if line.strip():
+            sha, path = line.split(None, 1)
+            path = path.strip().lstrip("*")
+            if path.startswith("pipeline/r14/metrics/") and "/" not in path[len("pipeline/r14/metrics/"):]:
+                out[path.rsplit("/", 1)[1]] = sha
+    return out
+
+
+def manifest(repo: Path | None = None, fetch: bool = True) -> dict[str, str]:
+    """The pins: origin/main's MANIFEST.sha256 (after a fetch); if git fails, the committed copy metrics_pinned/MANIFEST.sha256
+    (bytes of main 52751f7e). The source used is recorded in score14._SRC['source']."""
+    repo = repo or HERE.parents[3]
+    try:
+        if fetch:
+            subprocess.run(["git", "-C", str(repo), "fetch", "origin", "main"], capture_output=True, check=True, timeout=60)
+        raw = subprocess.run(["git", "-C", str(repo), "show", f"{MANIFEST_REF}:{MANIFEST_PATH}"], capture_output=True, check=True, timeout=60).stdout
+        _SRC["source"] = f"git {MANIFEST_REF}"
+    except Exception as e:                                          # no network / no ref: the committed copy
+        raw = (PIN_DIR / "MANIFEST.sha256").read_bytes()
+        _SRC["source"] = f"committed copy metrics_pinned/MANIFEST.sha256 ({type(e).__name__})"
+    return parse_manifest(raw.decode())
+
+
+def verify(pin_dir: Path | None = None, pins: dict[str, str] | None = None) -> None:
+    """Check metrics_pinned/* against the manifest (and PINS equals the manifest: cross-check); refuse (RuntimeError) on any mismatch."""
+    pin_dir = pin_dir or PIN_DIR
+    man = pins if pins is not None else manifest()
     for name, sha in PINS.items():
+        if man.get(name) != sha:
+            raise RuntimeError(f"score14.PINS[{name}] {sha} != manifest {man.get(name)}; refusing to run")
+    for name, sha in man.items():
+        if not name.endswith(".py"):
+            continue
+        f = pin_dir / name
+        if not f.exists():
+            if name in PINS:
+                raise RuntimeError(f"pinned metric file {name} missing; refusing to run")
+            continue                                                # a manifest file we do not vendor (e.g. tests/ or compute_vmaf.py)
+        got = hashlib.sha256(f.read_bytes()).hexdigest()
+        if got != sha:
+            raise RuntimeError(f"pinned metric file {name} differs from the manifest: {got} != {sha}; refusing to run")
+
+
+def verify_against_git(repo: Path | None = None, ref: str = MANIFEST_REF) -> dict[str, bool]:
+    """sha256 of `git show <ref>:pipeline/r14/metrics/<f>` equals the manifest's entry."""
+    repo = repo or HERE.parents[3]
+    man = manifest(repo, fetch=False)
+    out = {}
+    for name in PINS:
         raw = subprocess.run(["git", "-C", str(repo), "show", f"{ref}:pipeline/r14/metrics/{name}"], capture_output=True, check=True).stdout
-        out[name] = hashlib.sha256(raw).hexdigest() == sha
+        out[name] = hashlib.sha256(raw).hexdigest() == man[name]
     return out
 
 
 def load() -> Any:
     """Verify the pins, then import W2's score_session (and through it cta2066, yin_qoe, p1203_inputs) from metrics_pinned/."""
     if "ss" not in _M:
-        verify()
+        if "verified" not in _M:
+            verify()
+            _M["verified"] = True
         sys.dont_write_bytecode = True
         sys.path.insert(0, str(PIN_DIR))
         import cta2066

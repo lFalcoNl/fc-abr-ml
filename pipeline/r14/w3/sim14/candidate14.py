@@ -150,6 +150,26 @@ class Candidate:
         return max(0, min(self.n_rungs - 1, int(self.policy.decide(state))))
 
 
+def stepwise_abandon(cand: "Candidate") -> Any:
+    """The stepwise abandonment rule exactly as the browser decider builds it (realplayer13/control.py make_abandon, R11 branch):
+    ``abandon11.Learned11(cand.policy, StallNet(<abandon_net>), abandon_threshold * thr_scale, margin, fill, guard, min_k,
+    steady_min_k, persist)`` from the candidate's spec (``abandon`` = [rule, [thr_scale, margin, fill, guard, min_k, smk, persist]]).
+    Protocol: start(rung, sizes, seg_s, buffer_s, playing); check(k, got_kbit, rtt_s) at k = 1, 2, ... Returns None if the spec has no
+    abandonment (player rule A1). Bound to ``cand.policy``: the rule reads the policy's session context, so the same policy must
+    receive the decide() calls."""
+    spec = cand.spec
+    if "abandon" not in spec:
+        return None
+    rule, args = spec["abandon"]
+    if rule != "learned11" or "refetch_frac" in spec:
+        raise NotImplementedError(f"stepwise_abandon covers the plain learned11 rule, not {rule!r}/refetch")
+    from abr.eval.abandon11 import Learned11
+    from abr.policy.stallnet import StallNet
+    ts, margin, fill, guard, min_k, smk, persist = args
+    return Learned11(cand.policy, StallNet(str(L.BASE / spec["abandon_net"])), float(spec["abandon_threshold"]) * ts,
+                     margin, fill, guard, min_k, smk, int(persist))
+
+
 def build(spec: str | int | dict[str, Any], frozen_variant_json: str | Path | dict[str, Any],
           frozen_config: str | Path | None = None) -> Candidate:
     cfg = load_frozen(frozen_config)
