@@ -23,3 +23,7 @@ Use the wrapper (no package install): cd pipeline/r14/w3/retrain, prefix each wi
 - runner-4 (session_01DiwyE4tmRqyiHs3jbFpDX4): python3 retrain14_nop1203.py bank ttp --shard K/N (36 parts), then train ttp --variant V1 --seed S for S=0..4, eval ttp --variant V1, push_outputs.sh -> r14-w3-runner-4.
 Check progress anywhere with: python3 retrain14_nop1203.py status.
 Phase 2 after these (see retrain/RUNNER.md): merge forecaster r1 -> train F2 seeds 0-4 -> DAgger bank -> F4; train stall seeds; abandon banks b, c.
+
+## 06:01Z status
+- Pre-check (240 burned rp13 windows, LEDGER main 74ced66e, list 8865d7ed) sent to W1; awaiting rows. Holdout look (gate14 e2111ba0) held; freeze after the pre-check.
+- runner-7 abandon V1 done (r14-w3-runner-7 f51c90c7): simulator-labelled held-out, 606 windows but only 15 stalling downloads; AUC 0.875-0.894; thr 0.2 catches 0.27-0.47 at 0.010-0.020 false alarms/window. No comparison yet with the incumbent abandon9c on the same checks, and sim labels are not browser labels (T1). Kept in reserve: used only if the pre-check shows trigger-caused losses (then screened against the incumbent, LEDGER first).
