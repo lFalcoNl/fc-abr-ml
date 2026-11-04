@@ -71,6 +71,7 @@
           const t0 = performance.now();
           const ans = postSync("/decide", {sid: ctl.sid, k, buffer_s: bufLen(), playing: st.playing, last});
           cached = {k, rung: ans.rung, check: ans.check, ms: performance.now() - t0};
+          if (ans.meta) ctl.extra.meta.candidate = ans.meta;
           st.check[k] = !!ans.check;
           ctl.extra.decisions.push({k, rung: ans.rung, check: ans.check, buffer_s: bufLen(), ms: cached.ms});
         }

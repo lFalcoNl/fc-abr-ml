@@ -51,6 +51,41 @@ def _wrap_adapter_log() -> None:
     released14.Adapter.call = call
 
 
+W3_SIM = ROOT / "pipeline" / "r14" / "w3" / "sim14"
+VARIANT = W3_SIM / "frozen" / "n2_variant.json"          # the frozen ML candidate (W3, pinned by frozen/r14_shared_n2.json)
+
+
+class CandidateSession(MeasuredSession):
+    """The ML arm on the R14 media: W3's candidate14.build() (frozen variant, R14 ladder, hash-checked models and code) with the same
+    MeasuredSession bookkeeping as every arm. Asserts that the candidate's ladder (2.0 s, 8 rungs, sizes) is exactly media_spec.json."""
+
+    def __init__(self, name: str, sid: str = "") -> None:
+        os.environ.setdefault("LADDER14_BASE", str(ROOT))
+        sys.path.insert(0, str(W3_SIM))
+        import candidate14
+        from abr.config import Config
+        from abr.eval.simulator import PlayerState
+        from abr.policy.lcb import ConformalLCB
+        from p4 import sim_config
+        cand = candidate14.build(name, str(VARIANT))
+        spec = media_spec()
+        assert spec is not None, "the candidate runs on the R14 media only (RD14_MEDIA_SPEC)"
+        lad = Config().ladder
+        assert lad.n_rungs == 8 and abs(lad.segment_duration_s - spec["segment_duration_s"]) < 1e-9 and lad.segment_duration_s == 2.0
+        for r in range(8):
+            for k in range(spec["n_segments"]):
+                assert abs(lad.real_sizes[r][k] - spec["sizes_bytes"][r][k] * 8 / 1000) < 1e-6, (r, k)
+        self.cand, self.ladder = cand, lad
+        self.window = sim_config(True).feature.window
+        self.policy, self.abandon = cand.policy, cand.fetch_rule
+        self.ps = PlayerState(lcb=ConformalLCB(sim_config(True).policy.step_delta))
+        self.policy.reset()
+        self.meta = {"candidate_sha256": cand.frozen["sha256"], "variant_sha256": cand.frozen["variant_sha256"], "variant_id": cand.frozen["variant_id"],
+                     "spec_key": cand.key, "ladder_kbps": list(lad.bitrates_kbps), "segment_s": lad.segment_duration_s,
+                     "buffer_cap_s": lad.buffer_cap_s, "startup_buffer_s": lad.startup_buffer_s,
+                     "sizes_sha256": cand.frozen["media"]["real_sizes_sha256"], "abr_v2_src_tree_sha256": cand.frozen["abr_v2_src_tree_sha256"]}
+
+
 RELEASED = ("robustmpc", "fugu")
 N_SEGMENTS = 60
 LOG_LOCK = threading.Lock()
@@ -110,7 +145,11 @@ def media_spec() -> dict | None:
 
 
 def make_session(policy: str, sid: str) -> MeasuredSession:
-    return ReleasedSession(policy, sid) if policy in RELEASED else MeasuredSession(policy, sid)
+    if policy in RELEASED:
+        return ReleasedSession(policy, sid)
+    if policy.startswith("ml_s") and media_spec() is not None:
+        return CandidateSession(policy, sid)                       # R14 media: W3's frozen candidate on the R14 ladder
+    return MeasuredSession(policy, sid)                            # old media only: old-ladder r11c, UNCALIBRATED
 
 
 def handle(conn: socket.socket) -> None:
@@ -145,6 +184,8 @@ def handle(conn: socket.socket) -> None:
                 tcp_log.clear()
             else:
                 reply_tcp = None
+            if body["path"] == "/decide" and body.get("k") == 0 and hasattr(ms, "meta"):
+                reply["meta"] = ms.meta
             if body["path"] == "/progress":
                 reply["prob"] = probs[-1] if len(probs) > n0 else None
             if LOG is not None:
