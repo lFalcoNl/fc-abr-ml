@@ -202,7 +202,10 @@ class TestNonInferiority(unittest.TestCase):
         return rows
 
     def test_default_family(self):
-        spec = A.default_tests()
+        d = A.default_tests()                 # DECISIONS 14:50Z: 12 superiority tests
+        self.assertEqual(len(d), 12)
+        self.assertTrue(all(t["type"] == "sup" and t["margin"] == 0.0 for t in d))
+        spec = A.ni_family()                  # superseded 14:35Z family, kept for the NI machinery
         self.assertEqual(len(spec), 12)
         ni = {(t["comparator"], t["metric"]) for t in spec if t["type"] == "ni"}
         self.assertEqual(ni, self.NI | {("fugu", "vmaf_mean")})
@@ -214,7 +217,7 @@ class TestNonInferiority(unittest.TestCase):
             A.norm_tests([{"comparator": "fugu", "metric": "vmaf_mean", "type": "ni", "margin": 0.0}])
 
     def test_equal_rebuffer_ni_passes_sup_fails(self):
-        r = A.analyse(self.rows(0.0), seed=14050, b=2000, secondary=False)
+        r = A.analyse(tests=A.ni_family(), rows=self.rows(0.0), seed=14050, b=2000, secondary=False)
         for t in r["primary"]:
             if t["metric"] != "rebuffer_ratio":
                 self.assertTrue(t["reject"], t)
@@ -230,14 +233,14 @@ class TestNonInferiority(unittest.TestCase):
         self.assertEqual((r["passed"], r["decision"]), (10, "FAIL"))
 
     def test_ml_worse_by_two_thousandths_ni_fails(self):
-        r = A.analyse(self.rows(0.002), seed=14050, b=2000, secondary=False)
+        r = A.analyse(tests=A.ni_family(), rows=self.rows(0.002), seed=14050, b=2000, secondary=False)
         for t in r["primary"]:
             if (t["comparator"], t["metric"]) in self.NI:
                 self.assertAlmostEqual(t["advantage"], -0.002)
                 self.assertFalse(t["reject"], t)
                 self.assertAlmostEqual(t["p"], 1.0)
         # ML worse by 0.0005 (inside the margin): NI passes, superiority does not
-        r2 = A.analyse(self.rows(0.0005), seed=14050, b=2000, secondary=False)
+        r2 = A.analyse(tests=A.ni_family(), rows=self.rows(0.0005), seed=14050, b=2000, secondary=False)
         self.assertTrue(all(t["reject"] for t in r2["primary"] if (t["comparator"], t["metric"]) in self.NI))
         self.assertFalse(any(t["reject"] for t in r2["primary"]
                              if t["metric"] == "rebuffer_ratio" and (t["comparator"], t["metric"]) not in self.NI))
@@ -265,7 +268,7 @@ class TestNonInferiority(unittest.TestCase):
             self.assertAlmostEqual(adj[i], run)
         self.assertEqual([i for i in range(12) if rej[i]], [0, 2, 6, 9, 11])
         # in an analysis result: p_holm is the Holm adjustment over all 12 entries, NI and sup alike
-        r = A.analyse(self.rows(0.0), seed=14050, b=2000, secondary=False)
+        r = A.analyse(tests=A.ni_family(), rows=self.rows(0.0), seed=14050, b=2000, secondary=False)
         adj2, rej2 = A.holm([t["p"] for t in r["primary"]])
         self.assertEqual([t["p_holm"] for t in r["primary"]], adj2)
         self.assertEqual([t["reject"] for t in r["primary"]], rej2)
@@ -279,7 +282,7 @@ class TestNonInferiority(unittest.TestCase):
         r = A.analyse(rows, b=500, secondary=False)
         self.assertEqual(set(r["strata_primary"]), {"slow", "normal"})
         self.assertEqual(len(r["strata_primary"]["slow"]["tests"]), 12)
-        self.assertIn("non-inferiority", A.markdown({**A.analyse(rows, b=300), "secondary": None}))
+        self.assertIn("non-inferiority", A.markdown({**A.analyse(rows, b=300, tests=A.ni_family()), "secondary": None}))
 
 
 class TestNIPower(unittest.TestCase):
@@ -312,7 +315,8 @@ class TestNIPower(unittest.TestCase):
             vni = k == "fugu:vmaf_mean"
             tests[k] = x - x.mean() + (0.0 if ni else (-0.9 if vni else 0.12))
         cl = [f"r{i}" for i in range(n)]
-        pop = P.Pop(cl, tests)
+        nim = {A.test_key(t): t["margin"] for t in A.ni_family()}
+        pop = P.Pop(cl, tests, margins=nim)
         self.assertEqual(sorted(pop.margin[pop.margin > 0]), [0.001, 0.001, 1.0])
         # VMAF NI vs fugu: advantage -0.9 with margin 1.0 is mean + margin = +0.1 (> 0): powered like a +0.1 superiority test
         # with the NI advantage 0 and margin 0.001 the NI tests are nearly unpowered: joint power ~ 0
@@ -321,7 +325,7 @@ class TestNIPower(unittest.TestCase):
         for k in keys:
             if k.endswith("rebuffer_ratio") and k.split(":")[0] in ("dashjs_bola", "robustmpc"):
                 tests[k] = tests[k] + 0.12
-        rej = P.Pop(cl, tests).simulate(1500, 3000, 2)
+        rej = P.Pop(cl, tests, margins=nim).simulate(1500, 3000, 2)
         joint, per = float(rej.all(1).mean()), rej.mean(0)
         self.assertLessEqual(joint, per.min() + 1e-9)
         self.assertGreater(joint, 0.5)
@@ -329,8 +333,7 @@ class TestNIPower(unittest.TestCase):
     def test_plan_uses_family_margins(self):
         c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
         r = P.plan(c, t, sims=200, step=500, cap=1000)
-        self.assertEqual(sorted(k for k, v in r["margins"].items() if v > 0),
-                         ["dashjs_bola:rebuffer_ratio", "fugu:vmaf_mean", "robustmpc:rebuffer_ratio"])
+        self.assertEqual(sorted(k for k, v in r["margins"].items() if v > 0), [])     # 14:50Z: all superiority
 
     def test_vmaf_ni_vs_fugu(self):
         # ML VMAF 0.5 below fugu everywhere (clear NI pass at margin 1.0, clear sup fail); 1.5 below: NI fails
@@ -338,7 +341,7 @@ class TestNIPower(unittest.TestCase):
             rows = A.synthetic(1500, {"yin_qoe_bitrate": 1.0}, 21)
             for w in rows:
                 w["arms"][A.ML]["primary"]["vmaf_mean"] = w["arms"]["fugu"]["primary"]["vmaf_mean"] + shift
-            r = A.analyse(rows, seed=14050, b=2000, secondary=False)
+            r = A.analyse(rows, seed=14050, b=2000, secondary=False, tests=A.ni_family())
             t = next(t for t in r["primary"] if (t["comparator"], t["metric"]) == ("fugu", "vmaf_mean"))
             self.assertEqual((t["type"], t["margin"]), ("ni", 1.0))
             self.assertEqual(bool(t["reject"]), want, (shift, t))

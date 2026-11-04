@@ -23,8 +23,10 @@ oriented so that positive = ML better (rebuffer ratio: comparator minus ML):
   - rebuffer ratio superiority (ML lower) vs fugu and dashjs_throughput (2 tests);
   - rebuffer ratio NON-INFERIORITY vs dashjs_bola and robustmpc with margin delta = 0.001 (0.1 s stall per 100 s of
     video): H0: mean(ML - comp) >= 0.001, H1: mean(ML - comp) < 0.001 (2 tests).
-  AMENDED by DECISIONS 2026-11-04 14:35Z: mean VMAF vs fugu is NON-INFERIORITY with margin delta = 1.0 VMAF point
-  (H0: mean(ML - fugu) <= -1.0); the other 3 VMAF tests stay superiority. 3 NI tests in all (NI_TESTS).
+  AMENDED by DECISIONS 2026-11-04 14:35Z: mean VMAF vs fugu is NON-INFERIORITY with margin delta = 1.0 VMAF point.
+  SUPERSEDED by DECISIONS 2026-11-04 14:50Z (owner brief pipeline/r14/W3_BRIEF_SUPERIORITY.md): ALL 12 primaries are
+  SUPERIORITY tests (no NI margins), Holm over the 12. default_tests() returns that family; the earlier NI family is
+  kept as ni_family() for reference and for the self-tests of the NI machinery only.
 Test family = TESTS (default; a list of dicts {"comparator", "metric", "type": "sup"|"ni", "margin"}; analyse(...,
 tests=...) takes another one, margin 0 for "sup"). Statistic: the mean advantage a; recording-clustered paired
 bootstrap (clusters resampled with replacement, B = 10000, numpy default_rng(seed)); superiority:
@@ -80,16 +82,26 @@ NI_MARGIN = 0.001       # rebuffer-ratio non-inferiority margin (DECISIONS 04:50
 SUP_REBUF = ("fugu", "dashjs_throughput")
 NI_REBUF = ("dashjs_bola", "robustmpc")
 NI_VMAF_MARGIN = 1.0    # VMAF non-inferiority margin vs fugu (DECISIONS 14:35Z): 1.0 VMAF point (~1/6 JND)
-NI_TESTS = {**{(c, "rebuffer_ratio"): NI_MARGIN for c in NI_REBUF}, ("fugu", "vmaf_mean"): NI_VMAF_MARGIN}
+NI_TESTS = {**{(c, "rebuffer_ratio"): NI_MARGIN for c in NI_REBUF}, ("fugu", "vmaf_mean"): NI_VMAF_MARGIN}  # 14:35Z family (superseded)
+DEFAULT_NI: dict = {}   # DECISIONS 14:50Z: no NI test in the registered family (12 superiority tests)
+
+
+def ni_family() -> list[dict[str, Any]]:
+    """The superseded 14:35Z family (9 sup + 3 NI); reference / NI self-tests only, never the default."""
+    return _family(NI_TESTS)
 
 
 def default_tests() -> list[dict[str, Any]]:
-    """The R14 primary family (DECISIONS 04:50Z, amended 14:35Z): 12 tests (9 sup + 3 NI), Holm over all of them."""
+    """The R14 primary family (DECISIONS 14:50Z): 12 SUPERIORITY tests, Holm over all of them."""
+    return _family(DEFAULT_NI)
+
+
+def _family(ni: dict) -> list[dict[str, Any]]:
     out = []
     for c in COMPARATORS:
         for m in PRIMARY:
-            if (c, m) in NI_TESTS:
-                out.append({"comparator": c, "metric": m, "type": "ni", "margin": NI_TESTS[(c, m)]})
+            if (c, m) in ni:
+                out.append({"comparator": c, "metric": m, "type": "ni", "margin": ni[(c, m)]})
             else:
                 out.append({"comparator": c, "metric": m, "type": "sup", "margin": 0.0})
     return out
@@ -747,7 +759,7 @@ def selftest(sims: int = 400, n: int = 200) -> dict[str, Any]:
     for s in range(sims):
         rn = synthetic(n, {}, 1000 + s)
         for w in rn:                                  # NI tests sit at their own null: advantage = -margin
-            for (c, m), mg in NI_TESTS.items():
+            for (c, m), mg in DEFAULT_NI.items():
                 w["arms"][c]["primary"][m] += -mg if m in LOWER_BETTER else mg
         rr = analyse(rn, seed=s, b=999, secondary=False)
         rate_raw += [t["p"] <= ALPHA for t in rr["primary"]]
