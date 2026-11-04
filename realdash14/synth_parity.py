@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "realplayer13"))
 sys.path.insert(0, str(ROOT / "pipeline"))
 sys.path.insert(0, str(ROOT / "abr_v2" / "src"))
 sys.path.insert(0, str(ROOT / "pipeline" / "r14"))
-EXP = json.loads((SIM / "expected_synth.json").read_text())["traces"]
+EXP = json.loads((SIM / os.environ.get("SYNTH_EXPECTED", "expected_synth_q4.json")).read_text())["traces"]
 TRACES = sorted(EXP)
 
 
@@ -30,7 +30,11 @@ def state_mode() -> int:
     for tr in TRACES:
         for seed in sorted(EXP[tr]):
             ms = D.make_session(f"ml_s{seed}", f"{tr}-{seed}")
-            D.answer(ms, {"path": "/decide", "k": 0, "buffer_s": 0.0, "playing": False, "last": None})     # chunk 0: rung 0, not consulted
+            r0 = D.answer(ms, {"path": "/decide", "k": 0, "buffer_s": 0.0, "playing": False, "last": None})["rung"]     # chunk 0: the candidate's first rung
+            if "first_rung" in EXP[tr][seed] and r0 != EXP[tr][seed]["first_rung"]:
+                bad += 1
+                print(tr, seed, "FIRST RUNG", r0, "expected", EXP[tr][seed]["first_rung"])
+            tot += 1
             last = None
             miss = []
             for k, d in enumerate(EXP[tr][seed]["decisions"], start=1):

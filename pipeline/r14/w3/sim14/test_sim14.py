@@ -108,17 +108,18 @@ def test_parity() -> dict:
         w = sim14._D["C"].window(split, i)
         seed = i % 5
         key = f"ml_s{seed}"
-        rec_c = CAND.build(key, sim14.VARIANT_JSON)
+        rec_c = CAND.build(key, sim14.VARIANT_JSON, sim14.FROZEN_CONFIG)
         rec = Recorder(rec_c)
         s = sim14.session_of(rec_c, w)
         dec_ev = [e for e in rec.events if e[0] == "decide"]
         assert len(dec_ev) == 49, len(dec_ev)                       # k = 1..49 (k=0 is not consulted: physics v4)
         # stand-alone decider: a fresh build, only the recorded inputs
-        dec_c = CAND.build(json.loads(json.dumps(rec_c.spec, sort_keys=True)), json.loads(sim14.VARIANT_JSON.read_text()))
+        dec_c = CAND.build(json.loads(json.dumps(rec_c.spec, sort_keys=True)), json.loads(sim14.VARIANT_JSON.read_text()), sim14.FROZEN_CONFIG)
         assert dec_c.policy is not rec_c.policy
         dec_c.reset()
         rule = dec_c.fetch_rule
-        n_dec = n_fetch = mism = 0
+        n_dec = n_fetch = 0
+        mism = int(dec_c.decide_first() != s.rungs[0]) + int(rec_c.first_rung() != s.rungs[0])      # k=0: the decider's decide_first() vs the simulator's chunk-0 rung
         for ev in rec.events:
             if ev[0] == "decide":
                 n_dec += 1
@@ -128,7 +129,7 @@ def test_parity() -> dict:
                 n_fetch += 1
                 mism += dataclasses.astuple(rule(*ev[1])) != ev[2]
         sim_rungs = list(s.rungs)
-        res[f"{split}/{i}"] = {"seed": seed, "decisions": n_dec, "fetch_calls": n_fetch, "mismatches": mism,
+        res[f"{split}/{i}"] = {"seed": seed, "decisions": n_dec, "fetch_calls": n_fetch, "mismatches": mism, "first_rung": int(s.rungs[0]),
                            "abandons": s.abandons, "stalls": sum(1 for x in s.rebuffer_s if x > 1e-6), "rungs": sim_rungs[:12]}
         assert mism == 0, (i, mism)
     return res
@@ -147,10 +148,10 @@ def test_abandon_parity() -> dict:
     for split, i in ABANDON_WINDOWS:
         w = sim14._D["C"].window(split, i)
         seed = i % 5
-        rec_c = CAND.build(f"ml_s{seed}", sim14.VARIANT_JSON)
+        rec_c = CAND.build(f"ml_s{seed}", sim14.VARIANT_JSON, sim14.FROZEN_CONFIG)
         rec = Recorder(rec_c)
         s = sim14.session_of(rec_c, w)
-        fresh = CAND.build(json.loads(json.dumps(rec_c.spec, sort_keys=True)), json.loads(sim14.VARIANT_JSON.read_text()))
+        fresh = CAND.build(json.loads(json.dumps(rec_c.spec, sort_keys=True)), json.loads(sim14.VARIANT_JSON.read_text()), sim14.FROZEN_CONFIG)
         assert fresh.policy is not rec_c.policy
         fresh.reset()
         step = CAND.stepwise_abandon(fresh)
@@ -190,15 +191,16 @@ def synth_run(tid: str, seed: int) -> dict:
     from abr.eval.abandon import MIN_ELAPSED_S, _deliver
     import synth_traces
     w = synth_traces.trace(tid)
-    rec_c = CAND.build(f"ml_s{seed}", sim14.VARIANT_JSON)
+    rec_c = CAND.build(f"ml_s{seed}", sim14.VARIANT_JSON, sim14.FROZEN_CONFIG)
     rec = Recorder(rec_c)
     s = sim14.session_of(rec_c, w)
-    fresh = CAND.build(json.loads(json.dumps(rec_c.spec, sort_keys=True)), json.loads(sim14.VARIANT_JSON.read_text()))
+    fresh = CAND.build(json.loads(json.dumps(rec_c.spec, sort_keys=True)), json.loads(sim14.VARIANT_JSON.read_text()), sim14.FROZEN_CONFIG)
     assert fresh.policy is not rec_c.policy
     fresh.reset()
     step = CAND.stepwise_abandon(fresh)
     assert step is not None
-    n = act = fires = mism = dec_n = dec_mism = 0
+    n = act = fires = mism = dec_n = 0
+    dec_mism = int(fresh.decide_first() != s.rungs[0])            # k=0
     decisions, downloads = [], []
     for ev in rec.events:
         if ev[0] == "decide":
@@ -230,10 +232,77 @@ def synth_run(tid: str, seed: int) -> dict:
     stalls = sum(1 for x in s.rebuffer_s if x > 1e-6)
     return {"downloads": n, "active": act, "fires": fires, "mismatches": int(mism), "decisions": dec_n, "decide_mismatches": int(dec_mism),
             "stalls": stalls, "session_abandons": s.abandons, "total_rebuffer_s": round(float(sum(s.rebuffer_s)), 6),
-            "_expected": {"rungs": [int(r) for r in s.rungs], "downloads": downloads, "decisions": decisions}}
+            "_expected": {"first_rung": int(s.rungs[0]), "rungs": [int(r) for r in s.rungs], "downloads": downloads, "decisions": decisions}}
 
 
-def test_synth_abandon_parity(write_expected: bool = False) -> dict:
+Q4_VARIANT = HERE_T / "frozen" / "q4_variant.json"
+Q4_CONFIG = HERE_T / "frozen" / "r14_shared_q4.json"
+ROW_WINDOWS = [("rp13", 8), ("rp9", 426), ("rp13", 684), ("rp13", 1826)]    # round9 ml_q4 rows: no event / rp9 even / abandonment / 47 s stall
+
+
+def test_q4_rows() -> dict:
+    """sim14 + candidate14-built q4 (frozen files) reproduces round9's ml_q4 rows exactly (every metric, == on floats)."""
+    import gzip
+    rows = {(r["split"], r["i"]): r for r in map(json.loads, gzip.open(HERE_T.parent / "round9" / "runs" / "ml_q4.jsonl.gz", "rt"))}
+    res = {}
+    for split, i in ROW_WINDOWS:
+        w = sim14._D["C"].window(split, i)
+        ref = rows[(split, i)]
+        assert w.name == ref["name"]
+        s = sim14.session("ml", w, i % 5)
+        m = score14.score14(s, 50)
+        assert s.rungs[0] == ref["chunk0_rung"] == 2
+        diff = [k for k in set(m) | set(ref["m"]) if m.get(k) != ref["m"].get(k)]
+        assert not diff, (split, i, [(k, m.get(k), ref["m"].get(k)) for k in diff])
+        res[f"{split}/{i}"] = {"metrics_compared": len(ref["m"]), "mismatches": 0, "stalls": m["stall_count"], "abandons": m.get("abandons")}
+    return res
+
+
+def test_refusals() -> dict:
+    """build refuses: q4 under the n2 frozen config (variant sha + missing r5/r6 pins), a tampered config, an unsupported chunk0."""
+    import copy
+    out = {}
+    v = json.loads(Q4_VARIANT.read_text())
+    for name, cfgp in (("q4 variant under n2 config", CAND.FROZEN_DEFAULT),):
+        try:
+            CAND.build("ml_s0", v, cfgp)
+        except RuntimeError as e:
+            out[name] = str(e)[:60]
+        else:
+            raise AssertionError(name)
+    cfg = json.loads(Q4_CONFIG.read_text())
+    tmp = Path(tempfile.mkdtemp())
+    try:
+        for name, mut in (("r6common hash", lambda c: c["code_sha256"].__setitem__("W3:round6/r6common.py", "0" * 64)),
+                          ("r5common unpinned", lambda c: c["code_sha256"].pop("W3:round5/r5common.py")),
+                          ("mu", lambda c: c.__setitem__("stall_p0_mu", 1.0)),
+                          ("build_path", lambda c: c.__setitem__("build_path", "r4"))):
+            c = copy.deepcopy(cfg)
+            mut(c)
+            c["sha256"] = CAND.config_sha(c)                   # a consistent config: only the pin differs
+            p = tmp / "c.json"
+            p.write_text(json.dumps(c))
+            try:
+                CAND.build("ml_s0", v, p)
+            except RuntimeError as e:
+                out[name] = str(e)[:70]
+            else:
+                raise AssertionError(name)
+        v2 = copy.deepcopy(v)
+        v2["variant"]["chunk0"] = "planner"
+        try:
+            CAND.parse_chunk0(v2["variant"])
+        except RuntimeError as e:
+            out["chunk0=planner"] = str(e)[:50]
+        else:
+            raise AssertionError("planner")
+        assert [CAND.parse_chunk0({"chunk0": c}) for c in ("rung0", "rung2", 5)] + [CAND.parse_chunk0({})] == [0, 2, 5, 0]
+    finally:
+        shutil.rmtree(tmp)
+    return out
+
+
+def test_synth_abandon_parity(write_expected: str | None = None) -> dict:
     """Synthetic outage traces (synth_traces.py), 5 seeds each: 0 fire/no-fire + fire-second mismatches, 0 decide() mismatches."""
     import synth_traces
     res, exp = {}, {}
@@ -250,7 +319,7 @@ def test_synth_abandon_parity(write_expected: bool = False) -> dict:
         exp[f"synth_{tid}"] = per_seed
         assert tot["mismatches"] == 0 and tot["decide_mismatches"] == 0, (tid, tot)
     if write_expected:
-        (HERE_T / "expected_synth.json").write_text(json.dumps({"note": "simulator output, candidate14 n2, seeds 0-4; rungs = 50 chosen rungs (index 0 = first chunk); "
+        (HERE_T / write_expected).write_text(json.dumps({"note": f"simulator output, candidate14 {sim14.VARIANT_JSON.name} + {(sim14.FROZEN_CONFIG or CAND.FROZEN_DEFAULT).name}, seeds 0-4; first_rung = candidate.decide_first() (k=0); rungs = 50 chosen rungs (index 0 = first chunk); "
                                                       "decisions = k=1..49 state (CAND.state_to_json) + rung; downloads = per fetch in order",
                                                       "traces": exp}, separators=(",", ":"), sort_keys=True) + "\n")
     return res
@@ -259,6 +328,9 @@ def test_synth_abandon_parity(write_expected: bool = False) -> dict:
 if __name__ == "__main__":
     sim14.init()
     out = {"pin_refusal": test_pin_refuses(), "pins_vs_git": score14.verify_against_git(),
-           "horizon_scorer": test_horizon_and_scorer(), "parity": test_parity(), "abandon_parity": test_abandon_parity(), "synth_abandon_parity": test_synth_abandon_parity(True), "stats": sim14.STATS}
+           "horizon_scorer": test_horizon_and_scorer(), "parity": test_parity(), "abandon_parity": test_abandon_parity(), "synth_abandon_parity": test_synth_abandon_parity("expected_synth.json"), "stats": sim14.STATS}
+    sim14.configure(Q4_VARIANT, Q4_CONFIG)                      # ---- q4: chunk0 rung 2 + stall_p0 (round5/6 build path)
+    out["q4"] = {"rows": test_q4_rows(), "refusals": test_refusals(), "parity": test_parity(), "abandon_parity": test_abandon_parity(),
+                 "synth_abandon_parity": test_synth_abandon_parity("expected_synth_q4.json"), "stats": sim14.STATS}
     print(json.dumps(out, indent=1))
     print("ALL PASS")

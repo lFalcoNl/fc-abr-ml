@@ -1,0 +1,286 @@
+{
+ "info": {
+  "used_positions": 92,
+  "per_branch_rows": {
+   "0": 9,
+   "1": 0,
+   "2": 9,
+   "3": 9,
+   "4": 9,
+   "5": 9,
+   "6": 0,
+   "7": 9,
+   "8": 8,
+   "9": 8,
+   "10": 8,
+   "11": 8,
+   "12": 8,
+   "13": 8
+  },
+  "eligible": 10
+ },
+ "windows": [
+  [
+   3,
+   150
+  ],
+  [
+   3,
+   850
+  ],
+  [
+   3,
+   1550
+  ],
+  [
+   3,
+   2250
+  ],
+  [
+   3,
+   2950
+  ],
+  [
+   3,
+   3650
+  ],
+  [
+   3,
+   4350
+  ],
+  [
+   3,
+   5050
+  ],
+  [
+   3,
+   5750
+  ],
+  [
+   7,
+   5950
+  ]
+ ],
+ "arms": {
+  "robustmpc": {
+   "summary": {
+    "n_windows": 10,
+    "first_rung_match": 1.0,
+    "browser_first_rungs": [
+     0
+    ],
+    "n_decisions": 490,
+    "decision_agreement": 0.8571428571428571,
+    "decision_vs_played_agreement": 0.9326530612244898,
+    "first_divergence_k_per_window": [
+     1,
+     1,
+     null,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1,
+     1
+    ],
+    "diff_sim_minus_browser": {
+     "-4": 3,
+     "-3": 1,
+     "-1": 1,
+     "1": 17,
+     "2": 26,
+     "3": 17,
+     "4": 5
+    },
+    "browser_decision_ne_first_request": 0,
+    "browser_redownloads": 73,
+    "browser_abandons": 0,
+    "yin_qoe": {
+     "browser": 4683.388312000002,
+     "ci_lo": 4589.441584000006,
+     "ci_hi": 4764.126160000005,
+     "sim": 4634.577821433269,
+     "degenerate": false,
+     "inside": true
+    },
+    "rebuffer_ratio": {
+     "browser": 0.0,
+     "ci_lo": 0.0,
+     "ci_hi": 0.0,
+     "sim": 0.0,
+     "degenerate": true,
+     "inside": true
+    },
+    "vmaf_mean": {
+     "browser": 95.972142,
+     "ci_lo": 95.82360200000001,
+     "ci_hi": 96.12469200000001,
+     "sim": 95.806838,
+     "degenerate": false,
+     "inside": false
+    },
+    "stall_s": {
+     "browser": 0.0,
+     "ci_lo": 0.0,
+     "ci_hi": 0.0,
+     "sim": 0.0,
+     "degenerate": true,
+     "inside": true
+    },
+    "startup_s": {
+     "browser": 0.6199599999999628,
+     "ci_lo": 0.5226200000000186,
+     "ci_hi": 0.71135,
+     "sim": 0.057181109445519095,
+     "degenerate": false,
+     "inside": false
+    },
+    "diag_yin_sim_with_browser_startup": 4600.811088000002,
+    "pass_first_rung": true,
+    "pass_agreement": false,
+    "pass_primaries": false
+   }
+  },
+  "fugu": {
+   "summary": {
+    "n_windows": 10,
+    "first_rung_match": 1.0,
+    "browser_first_rungs": [
+     0
+    ],
+    "n_decisions": 490,
+    "decision_agreement": 0.9816326530612245,
+    "decision_vs_played_agreement": 0.9979591836734694,
+    "first_divergence_k_per_window": [
+     1,
+     1,
+     null,
+     1,
+     1,
+     1,
+     1,
+     1,
+     null,
+     1
+    ],
+    "diff_sim_minus_browser": {
+     "1": 2,
+     "2": 2,
+     "4": 5
+    },
+    "browser_decision_ne_first_request": 0,
+    "browser_redownloads": 9,
+    "browser_abandons": 0,
+    "yin_qoe": {
+     "browser": 4813.7671439999995,
+     "ci_lo": 4799.139392000012,
+     "ci_hi": 4823.913319999992,
+     "sim": 4852.917853433269,
+     "degenerate": false,
+     "inside": false
+    },
+    "rebuffer_ratio": {
+     "browser": 0.0,
+     "ci_lo": 0.0,
+     "ci_hi": 0.0,
+     "sim": 0.0,
+     "degenerate": true,
+     "inside": true
+    },
+    "vmaf_mean": {
+     "browser": 96.28258400000001,
+     "ci_lo": 96.266152,
+     "ci_hi": 96.2908,
+     "sim": 96.2908,
+     "degenerate": false,
+     "inside": true
+    },
+    "stall_s": {
+     "browser": 0.0,
+     "ci_lo": 0.0,
+     "ci_hi": 0.0,
+     "sim": 0.0,
+     "degenerate": true,
+     "inside": true
+    },
+    "startup_s": {
+     "browser": 0.6232600000000093,
+     "ci_lo": 0.5374800000000279,
+     "ci_hi": 0.7081200000001584,
+     "sim": 0.057181109445519095,
+     "degenerate": false,
+     "inside": false
+    },
+    "diag_yin_sim_with_browser_startup": 4818.953119999999,
+    "tcp_sim_over_browser_median": {
+     "delivery_rate": 1.035448754187804,
+     "cwnd": 1.3781111469056067,
+     "in_flight": null,
+     "min_rtt": 0.9150918745294181,
+     "rtt": 0.7808116929945302
+    },
+    "tcp_n": {
+     "delivery_rate": 500,
+     "cwnd": 500,
+     "in_flight": 0,
+     "min_rtt": 500,
+     "rtt": 500
+    },
+    "pass_first_rung": true,
+    "pass_agreement": true,
+    "pass_primaries": false
+   }
+  }
+ },
+ "log_sha256": {
+  "0": [
+   "3303f60946981ba44cbd4fe1bc97257dbc79ec2915dd59ed566e503b4554479e",
+   "1dbb8a5eba6b8da99cb87774ccac21c883b8d0baa8b1c0faf3c063c4caaed683"
+  ],
+  "2": [
+   "f457a36e99e7eaf69372fbe079adf4366baae12d6f3f603f575ddad14da3ad2b",
+   "f944b62bc2f759b4457a882ac011b5e951e76acda9915c364709a352b719917c"
+  ],
+  "3": [
+   "90a68bb8a706f318eea8c9eab731f073fb2d3adfde77aa675f883531be8c57a7",
+   "ee172496922640a97a823dda39601586127b567490304f44e932ff942d69d8da"
+  ],
+  "4": [
+   "4553761eff245ffafe0ddb0d9823938ab6812186800b278184a86a375374f947",
+   "f5877fb305f7b0a8d8550fdea531e70fd32a6a3b4603289da46ac72da5e08e75"
+  ],
+  "5": [
+   "09cbfbceccedb5cefe97753ff0204cb87296f3ee65d79939cc123b58a38fa049",
+   "95bfadbecf487e0b9b2f848d045697df4251fd73c3baba65322dd6345a347dca"
+  ],
+  "7": [
+   "4ca25bfa4ca2ef2cbb3b81b86e5f321631d6dc4409878605211bada2a3ca26ab",
+   "f030713cb637dcbfbe28c70c0e98deb869817a7997bfcce26078eb9e0fb5a2fa"
+  ],
+  "8": [
+   "7f60c560dec7cc94fe0b624beba30925c718c9542fee3bbee06b135a87ebe88e",
+   "f64323061a1444525dcf25e2b85fab8ee432deb9d4a4a3476a15c9221015a31c"
+  ],
+  "9": [
+   "8cd163a85a9051254f68ec5aaf2755d2e3d0ce51417d981c843cba31f1674cbe",
+   "24d7345253c6262ef36beb7a1ffc5f4a7b1dc2f8937caf09a17151dd948b4b78"
+  ],
+  "10": [
+   "214de60059ee7c2a8dac41ce9c0781f1179bdcf064036a22faaf76dcf70ff218",
+   "15fc869de045233b12e7ae3c64addb7e03c14fdb12acac378514e443e9fc7b74"
+  ],
+  "11": [
+   "70a9dfc9775a5bc6ad93a46335dd4249e40e13e6b634a923e6aa2c0cfeec91f4",
+   "adcc74240c4e40acba1939a2dfdf5421a5796d00710d37f006238452fd0ebf93"
+  ],
+  "12": [
+   "02ef9662b937954164c1a0f491036fcfe245b4a9599054d98792dbbd47d278ce",
+   "b811c3003252d8759c445c65d4ec47bb373f0a1468a7b8413ac8cd528e363615"
+  ],
+  "13": [
+   "afd3494e1d8bd0608a2e67368a2e81703383f3e57bc0c64fc1d8b79a82f064d0",
+   "09946438f2c4fdf0c114f4c74870d701fd062497d55eb43ba935b7db002eac99"
+  ]
+ }
+}
