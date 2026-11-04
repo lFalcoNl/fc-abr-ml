@@ -41,6 +41,7 @@ def main():
     ap.add_argument("--only", default=None)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--v2", action="store_true", help="panel items 1+2: released arms start at rung 2, rows hold all three scoring modes + copy/arrival/playhead logs; rows go to runs/<list>_v2/")
+    ap.add_argument("--start0", action="store_true", help="with --v2: released arms keep the OLD start rung 0 (rows to runs/<list>_v2_start0/; decomposition of the start-rung effect under identical metrics)")
     ap.add_argument("--list", default="screen", help="screen (default, rows in runs/), sel, conf or a path; rows of non-default lists go to runs/<list>/")
     a = ap.parse_args()
     global RUNS
@@ -49,6 +50,8 @@ def main():
         RUNS = HERE / "runs" / S.LIST_NAME
     if a.v2:
         RUNS = RUNS.parent / f"{S.LIST_NAME}_v2" if S.LIST_NAME != "screen" else HERE / "runs" / "screen_v2"
+    if a.start0:
+        RUNS = RUNS.parent / (RUNS.name + "_start0")
     k, n = map(int, a.shard.split("/"))
     allv = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
     if a.variants.endswith(".json") and Path(a.variants).exists():                      # a variants file outside variants15.json (e.g. variants15_l5.json)
@@ -88,7 +91,7 @@ def main():
         for x in need:
             t1 = time.perf_counter()
             if a.v2:
-                m, alt, st = S.play_one_v2(tr, x, w["seed"])
+                m, alt, st = S.play_one_v2(tr, x, w["seed"], a.start0)
                 row = {"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": x, "v": 2, "m": m, "alt": alt, "st": st,
                        "secs": round(time.perf_counter() - t1, 3)}
             else:

@@ -46,6 +46,7 @@ SEC_EXCLUDED = ("startup_time_s",)
 OUT = HERE / "results"
 
 
+TAGS: set = set()
 ROWS_V2 = None      # set by --v2: rows from runs/<list>_v2 (v2 rows: m = onscreen_tw, alt = deltas of the two sensitivities)
 SCORING = "onscreen_tw"
 
@@ -59,6 +60,7 @@ def load_rows(list_name="screen"):
             for l in f.read_text().splitlines():
                 if l.strip():
                     r = S_.mode_rows(json.loads(l), SCORING)
+                    TAGS.add(r.get("metrics", "sim14-pins(52751f7e)"))
                     by[r["i"]][r["key"]] = r
         return by
     files = (sorted((OUT / "rows").glob("shard*.jsonl")) + sorted((HERE / "runs").glob("*.jsonl")) if list_name == "screen"
@@ -259,7 +261,7 @@ def main():
                             "n_windows": res["n_windows"], "n_recordings": res["n_recordings"], "means": summ[key]}
             print(f"[{mode}] {key}: {res['passed']}/{res['of']} primaries, min_z {min_z:.2f}, secondary violations {res_all[key]['n_secondary_violations']} "
                   f"({len(pooled)}p/{len(regime)}r/{len(tail)}t)  [{time.time() - t0:.0f}s]", flush=True)
-        doc = {"analysis14_sha256": a_sha, "analysis14_ref": "origin/main", "B": a.b, "seed": a.seed, "list": lname, "rows": a.rows, "scoring": a.scoring, "calibrated": cal,
+        doc = {"analysis14_sha256": a_sha, "analysis14_ref": "origin/main", "B": a.b, "seed": a.seed, "list": lname, "rows": a.rows, "scoring": a.scoring, "metrics": sorted(TAGS), "calibrated": cal,
                "calibration_ratios": rat if cal else None, "n_windows": len(full), "n_slow": nslow, "n_normal": len(full) - nslow,
                "sim": "sim15 replacement ON, abandon block ON, dash.js 4.7.4 port, qc_delay_s 0.36 for all arms",
                "variants": res_all, "comparators": {c: summ[c] for c in COMPS}}
