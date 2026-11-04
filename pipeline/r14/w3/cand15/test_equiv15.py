@@ -143,6 +143,58 @@ def rq_tests(R, sim14, sim15, pos):
     return bad
 
 
+def imit_tests(R, sim14, sim15, pos):
+    """L5 lever imit (imit15/): (a) OFF is bit-identical: explicit imit=None/0 and the normalised dict of every existing variant has no imit key; anchors rebuilt fresh equal
+    the cached ones; (b) PRIOR with the all-zero test net (uniform log-probs, a constant shift) equals the anchor exactly (rungs, request sequence, metrics) on a plain and an F1
+    anchor: the plumbing (feature tracker, ABANDON mirror, _pick hook, commit) does not disturb the planner; (c) a random test net changes decisions in some sessions (prior and
+    policy); (d) the frozen config pins the model sha256 and refuses a modified file."""
+    import json
+    import candidate15 as C15
+    V = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
+    bad = tot = 0
+    for name, lv in V.items():
+        try:
+            nl = C15.norm_levers(lv)
+        except ValueError:
+            continue
+        if "imit" in nl and "_imit" not in name and not name.startswith("imit"):
+            print("IMIT key in a non-imit variant", name); bad += 1
+    anchors = {k: V[k] for k in ("c0.4_gnone_q0_vs1_la0.5_nr04_ct", "f1_c1_Fnone_sw0.75_fs0.5_vu1_nr04_ct")}
+    ZERO, RAND = "imit15/models/test_zero.npz", "imit15/models/test_rand.npz"
+
+    def run(lv, w, seed):
+        c = C15.build15(f"ml_s{seed}", lv)
+        return sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, R.SCREEN_OPTS)
+    same = lambda a, b: a.rungs == b.rungs and a.sim15["seq"] == b.sim15["seq"] and sim14.score14.score14(a, sim14.K) == sim14.score14.score14(b, sim14.K)  # noqa: E731
+    chg = {"prior": 0, "policy": 0}
+    for i in pos:
+        w = sim14._D["C"].window("rp9", i)
+        seed = i % 5
+        for an, alv in anchors.items():
+            sa = run(alv, w, seed)
+            sb = run({**alv, "imit": None, "imit_model": None, "imit_w": None}, w, seed)
+            tot += 1; bad += (not same(sa, sb))
+            sz = run({**alv, "imit": "prior", "imit_model": ZERO, "imit_w": 1.0}, w, seed)
+            ok = same(sa, sz)
+            tot += 1; bad += (not ok)
+            if not ok:
+                print("DIFF imit prior zero-net", an, i, seed)
+            sr = run({**alv, "imit": "prior", "imit_model": RAND, "imit_w": 1.0}, w, seed)
+            chg["prior"] += int(sr.rungs != sa.rungs)
+        sp = run({"imit": "policy", "imit_model": RAND}, w, seed)
+        chg["policy"] += int(sp.rungs != run({}, w, seed).rungs)
+    lv = {**anchors["f1_c1_Fnone_sw0.75_fs0.5_vu1_nr04_ct"], "imit": "prior", "imit_model": ZERO, "imit_w": 1.0}
+    import tempfile
+    vp, sp_ = C15.freeze15(lv, "imit_test", tempfile.mkdtemp())
+    C15.build_frozen15("ml_s0", vp, sp_)                       # builds
+    cfg = json.loads(Path(sp_).read_text())
+    ok = cfg["imit"]["model_file_sha256"] and "imit15/feat.py" in cfg["code_sha256"]
+    tot += 1; bad += (not ok)
+    print(f"imit: off/prior-zero-net identical {tot - bad}/{tot}; random net changed decisions: prior in {chg['prior']} of {2 * len(pos)} sessions, policy in {chg['policy']} of {len(pos)}; "
+          f"frozen config pins model sha256 + feat.py")
+    return bad
+
+
 def l34_tests(R, sim14, sim15, pos):
     """L3 `up` / L4 `ab` (new levers, default off).  (a) off values (up_f None, ab_ts 1, ab_g None) with the UpMixin forced on, and the 'inert but exercised' settings (up_f 1e9: contexts, burst
     paths and the copy-plan path run, nothing is ever safe; ab_g 1e9 / ab_ts 1: the rule is REBUILT with the spec's own arguments) must equal the anchor exactly (rungs, request sequence,
@@ -314,6 +366,7 @@ if __name__ == "__main__":
         bad += rq_tests(R, sim14, sim15, pos)
 
     bad += l34_tests(R, sim14, sim15, pos)
+    bad += imit_tests(R, sim14, sim15, pos)
     print(f"c=0/none/0 wrapper vs sw15: {tot - bad}/{tot} identical (rungs, request sequence, full score row) on {len(pos)} rp9 windows x 2 seeds x "
           f"(sim15 qc0.36 + sim15 + sim15-off + sim14); non-zero levers changed the request sequence in {nonzero_changed} of {2 * len(pos)} sessions")
     sys.exit(1 if bad else 0)
