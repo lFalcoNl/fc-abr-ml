@@ -258,7 +258,7 @@ def check_host() -> None:
     if not shutil.which("mm-link"):
         raise Refuse("mm-link (mahimahi) missing")
     free = shutil.disk_usage("/").free / 1e9
-    if free < 3:
+    if free < float(os.environ.get("RD14_MIN_FREE_GB", 3)):
         raise Refuse(f"only {free:.1f} GB free on /")
     for line in sh("ss", "-ltnp").stdout.splitlines():
         if ":8800 " in line:
