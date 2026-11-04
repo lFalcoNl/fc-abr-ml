@@ -13,7 +13,12 @@
   FCABR.settings = function (arm) {
     if (arm === "dashjs_throughput") return {streaming: {abr: {ABRStrategy: "abrThroughput"}}};
     if (arm === "dashjs_bola") return {streaming: {abr: {ABRStrategy: "abrBola"}}};
-    if (arm.startsWith("svc:")) return {streaming: {abr: {useDefaultABRRules: false, initialBitrate: {video: 1}}}};   // chunk 0 at the lowest rung, as these algorithms start
+    if (arm.startsWith("svc:")) {
+      // chunk 0: lowest rung for the Puffer algorithms; the ML candidate (q4) picks its own first rung = rung 2 (W3 design choice, same value
+      // the decision service returns at k=0): dash.js takes the highest rung at or below the initial bitrate (rung 2 = 717.7 kbit/s).
+      const first = arm.startsWith("svc:ml") ? 720 : 1;
+      return {streaming: {abr: {useDefaultABRRules: false, initialBitrate: {video: first}}}};
+    }   // chunk 0 at the lowest rung, as these algorithms start
     throw new Error("unknown arm " + arm);
   };
 

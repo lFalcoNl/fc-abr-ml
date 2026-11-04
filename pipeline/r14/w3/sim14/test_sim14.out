@@ -86,6 +86,7 @@
    "decisions": 49,
    "fetch_calls": 50,
    "mismatches": 0,
+   "first_rung": 0,
    "abandons": 0,
    "stalls": 3,
    "rungs": [
@@ -108,6 +109,7 @@
    "decisions": 49,
    "fetch_calls": 50,
    "mismatches": 0,
+   "first_rung": 0,
    "abandons": 1,
    "stalls": 0,
    "rungs": [
@@ -130,6 +132,7 @@
    "decisions": 49,
    "fetch_calls": 50,
    "mismatches": 0,
+   "first_rung": 0,
    "abandons": 0,
    "stalls": 1,
    "rungs": [
@@ -262,7 +265,230 @@
  "stats": {
   "max_segment_index": 49,
   "not_playing": 0,
-  "decisions": 2597
+  "decisions": 4508
+ },
+ "q4": {
+  "rows": {
+   "rp13/8": {
+    "metrics_compared": 26,
+    "mismatches": 0,
+    "stalls": 0.0,
+    "abandons": 0.0
+   },
+   "rp9/426": {
+    "metrics_compared": 26,
+    "mismatches": 0,
+    "stalls": 0.0,
+    "abandons": 0.0
+   },
+   "rp13/684": {
+    "metrics_compared": 26,
+    "mismatches": 0,
+    "stalls": 0.0,
+    "abandons": 1.0
+   },
+   "rp13/1826": {
+    "metrics_compared": 26,
+    "mismatches": 0,
+    "stalls": 47.0,
+    "abandons": 0.0
+   }
+  },
+  "refusals": {
+   "q4 variant under n2 config": "variant JSON sha256 018096648faab8c84eed6744451036789f682153",
+   "r6common hash": "code file W3:round6/r6common.py differs from the frozen config",
+   "r5common unpinned": "frozen config does not pin W3:round5/r5common.py",
+   "mu": "r6common.PRICE 458.1 != frozen stall_p0_mu 1.0",
+   "build_path": "variant needs stall_p0/conf_g: the frozen config must pin build_path r",
+   "chunk0=planner": "chunk0='planner': expected 'rung0'..'rung7' or an "
+  },
+  "parity": {
+   "rp13/8": {
+    "seed": 3,
+    "decisions": 49,
+    "fetch_calls": 50,
+    "mismatches": 0,
+    "first_rung": 2,
+    "abandons": 0,
+    "stalls": 0,
+    "rungs": [
+     2,
+     1,
+     2,
+     2,
+     3,
+     4,
+     4,
+     4,
+     5,
+     5,
+     5,
+     5
+    ]
+   },
+   "rp9/426": {
+    "seed": 1,
+    "decisions": 49,
+    "fetch_calls": 50,
+    "mismatches": 0,
+    "first_rung": 2,
+    "abandons": 0,
+    "stalls": 0,
+    "rungs": [
+     2,
+     5,
+     5,
+     7,
+     7,
+     7,
+     7,
+     7,
+     7,
+     7,
+     7,
+     7
+    ]
+   },
+   "rp13/80": {
+    "seed": 0,
+    "decisions": 49,
+    "fetch_calls": 50,
+    "mismatches": 0,
+    "first_rung": 2,
+    "abandons": 0,
+    "stalls": 0,
+    "rungs": [
+     2,
+     5,
+     5,
+     5,
+     5,
+     6,
+     6,
+     6,
+     6,
+     5,
+     4,
+     2
+    ]
+   }
+  },
+  "abandon_parity": {
+   "rp9/6": {
+    "seed": 1,
+    "downloads": 50,
+    "active": 49,
+    "fires": 2,
+    "mismatches": 0,
+    "session_abandons": 2
+   },
+   "rp13/4884": {
+    "seed": 4,
+    "downloads": 50,
+    "active": 49,
+    "fires": 0,
+    "mismatches": 0,
+    "session_abandons": 0
+   },
+   "rp13/684": {
+    "seed": 4,
+    "downloads": 50,
+    "active": 49,
+    "fires": 1,
+    "mismatches": 0,
+    "session_abandons": 1
+   },
+   "rp9/16": {
+    "seed": 1,
+    "downloads": 50,
+    "active": 49,
+    "fires": 1,
+    "mismatches": 0,
+    "session_abandons": 1
+   },
+   "rp13/4768": {
+    "seed": 3,
+    "downloads": 50,
+    "active": 49,
+    "fires": 0,
+    "mismatches": 0,
+    "session_abandons": 0
+   },
+   "rp9/236": {
+    "seed": 1,
+    "downloads": 50,
+    "active": 49,
+    "fires": 0,
+    "mismatches": 0,
+    "session_abandons": 0
+   },
+   "rp9/104": {
+    "seed": 4,
+    "downloads": 50,
+    "active": 49,
+    "fires": 0,
+    "mismatches": 0,
+    "session_abandons": 0
+   },
+   "TOTAL": {
+    "downloads": 350,
+    "active": 343,
+    "fires": 4,
+    "mismatches": 0
+   }
+  },
+  "synth_abandon_parity": {
+   "a_5s_at40": {
+    "downloads": 250,
+    "active": 245,
+    "fires": 2,
+    "mismatches": 0,
+    "decisions": 245,
+    "decide_mismatches": 0,
+    "stalls": 0
+   },
+   "b_15s_at40": {
+    "downloads": 250,
+    "active": 242,
+    "fires": 3,
+    "mismatches": 0,
+    "decisions": 245,
+    "decide_mismatches": 0,
+    "stalls": 5
+   },
+   "c_10s_at0": {
+    "downloads": 250,
+    "active": 240,
+    "fires": 0,
+    "mismatches": 0,
+    "decisions": 245,
+    "decide_mismatches": 0,
+    "stalls": 0
+   },
+   "d_5s_at30_and_70": {
+    "downloads": 250,
+    "active": 245,
+    "fires": 6,
+    "mismatches": 0,
+    "decisions": 245,
+    "decide_mismatches": 0,
+    "stalls": 0
+   },
+   "e_15s_at40_2mbps": {
+    "downloads": 250,
+    "active": 240,
+    "fires": 2,
+    "mismatches": 0,
+    "decisions": 245,
+    "decide_mismatches": 0,
+    "stalls": 5
+   }
+  },
+  "stats": {
+   "max_segment_index": 49,
+   "not_playing": 0,
+   "decisions": 4508
+  }
  }
 }
 ALL PASS

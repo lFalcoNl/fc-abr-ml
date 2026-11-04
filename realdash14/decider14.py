@@ -52,7 +52,8 @@ def _wrap_adapter_log() -> None:
 
 
 W3_SIM = ROOT / "pipeline" / "r14" / "w3" / "sim14"
-VARIANT = W3_SIM / "frozen" / "n2_variant.json"          # the frozen ML candidate (W3, pinned by frozen/r14_shared_n2.json)
+VARIANT = W3_SIM / "frozen" / "q4_variant.json"          # the frozen ML candidate q4 (W3), pinned by SHARED
+SHARED = W3_SIM / "frozen" / "r14_shared_q4.json"
 
 
 def abandon_from_spec(spec: dict, policy: Any) -> Any:
@@ -78,7 +79,7 @@ class CandidateSession(MeasuredSession):
         from abr.eval.simulator import PlayerState
         from abr.policy.lcb import ConformalLCB
         from p4 import sim_config
-        cand = candidate14.build(name, str(VARIANT))
+        cand = candidate14.build(name, str(VARIANT), str(SHARED))
         spec = media_spec()
         assert spec is not None, "the candidate runs on the R14 media only (RD14_MEDIA_SPEC)"
         lad = Config().ladder
@@ -89,11 +90,12 @@ class CandidateSession(MeasuredSession):
         self.cand, self.ladder = cand, lad
         self.window = sim_config(True).feature.window
         self.policy = cand.policy
-        self.abandon = abandon_from_spec(cand.spec, self.policy)      # the step-function form of the candidate's own rule (as realplayer13/control.make_abandon)
+        self.abandon = candidate14.stepwise_abandon(cand)              # the step-function form of the candidate's own rule (W3, as realplayer13/control.make_abandon)
         self.ps = PlayerState(lcb=ConformalLCB(sim_config(True).policy.step_delta))
         self.policy.reset()
+        self.first_rung = cand.decide_first()                          # q4 picks its own first segment (ML design choice); the comparators keep theirs
         self.meta = {"candidate_sha256": cand.frozen["sha256"], "variant_sha256": cand.frozen["variant_sha256"], "variant_id": cand.frozen["variant_id"],
-                     "spec_key": cand.key, "ladder_kbps": list(lad.bitrates_kbps), "segment_s": lad.segment_duration_s,
+                     "spec_key": cand.key, "first_rung": self.first_rung, "ladder_kbps": list(lad.bitrates_kbps), "segment_s": lad.segment_duration_s,
                      "buffer_cap_s": lad.buffer_cap_s, "startup_buffer_s": lad.startup_buffer_s,
                      "sizes_sha256": cand.frozen["media"]["real_sizes_sha256"], "abr_v2_src_tree_sha256": cand.frozen["abr_v2_src_tree_sha256"]}
 
@@ -154,6 +156,23 @@ class ReleasedSession(MeasuredSession):
 def media_spec() -> dict | None:
     p = os.environ.get("RD14_MEDIA_SPEC")
     return json.loads(Path(p).read_text()) if p else None
+
+
+def _decide_with_first(self, buffer_s: float, playing: bool) -> int:
+    """MeasuredSession.decide with the candidate's own first rung at segment 0 (everything else unchanged)."""
+    from abr.eval.simulator import build_state, sizes_ahead
+    self.ps.buffer_s, self.ps.playing = buffer_s, playing
+    if self.ps.segment_index == 0:
+        rung = max(0, min(self.ladder.n_rungs - 1, int(self.first_rung)))
+    else:
+        st = build_state(self.ps, None, self.window, None, "v4", self.ladder)
+        rung = max(0, min(self.ladder.n_rungs - 1, int(self.policy.decide(st))))
+    row = sizes_ahead(self.ps, self.ladder, 1)[0]
+    self._request = (rung, [row[r] for r in range(self.ladder.n_rungs)], playing)
+    return rung
+
+
+CandidateSession.decide = _decide_with_first
 
 
 def make_session(policy: str, sid: str) -> MeasuredSession:
