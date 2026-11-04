@@ -303,10 +303,11 @@ if __name__ == "__main__":
     ap.add_argument("--ladder", default="r14", choices=["r14", "old"])
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--pos", default=None, help="explicit comma list of positions (smoke tests)")
+    ap.add_argument("--pos-file", default=None, help="JSON with 'positions' (pool.py: the recording-disjoint training pool)")
     a = ap.parse_args()
     if a.cmd == "info":
         info(Path(a.arg))
     else:
         kk, nn = map(int, a.arg.split("/"))
         build(kk, nn, Path(a.out), behaviour_specs(a.behaviours.split(",") if a.behaviours else None), a.stride, a.block, a.workers,
-              [int(x) for x in a.pos.split(",")] if a.pos else None, a.ladder)
+              [int(x) for x in a.pos.split(",")] if a.pos else (json.loads(Path(a.pos_file).read_text())["positions"] if a.pos_file else None), a.ladder)
