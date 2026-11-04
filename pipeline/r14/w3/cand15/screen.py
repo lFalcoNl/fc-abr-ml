@@ -94,9 +94,17 @@ def play_one_v2(w, key: str, seed: int, start0: bool = False):
     else:
         s = sim15.session(key, w, 0, o)
     import score15
-    ms = score15.score_modes(s, R.sim14.K)
-    m = ms["onscreen_tw"]
-    alt = {k: {f: v for f, v in ms[k].items() if m.get(f) != v} for k in ("last_download", "strict_in_time")}
+    try:
+        ms = score15.score_modes(s, R.sim14.K)
+        m = ms["onscreen_tw"]
+        alt = {k: {f: v for f, v in ms[k].items() if m.get(f) != v} for k in ("last_download", "strict_in_time")}
+    except RuntimeError as e:        # sim14.score14 refuses (its pins != main's MANIFEST since main 53b0c107): rows carry the logs only; sim15/score_main.py (rescore_main.py) scores them
+        if "refusing to run" not in str(e):
+            raise
+        rb = [float(x) for x in s.rebuffer_s]
+        m = {"unscored": True, "stall_duration_s": sum(rb), "startup_time_s": float(s.startup_s), "stall_count": float(sum(1 for x in rb if x > 1e-6)),
+             "rebuffer_ratio": sum(rb) / (sum(rb) + 2.0 * R.sim14.K), "worst_stall_s": max(rb)}
+        alt = {}
     st = {k: v for k, v in s.sim15.items() if k in ("requests", "redo_requests", "redo_bytes", "total_bytes", "episodes", "applied", "blocked", "wasted_redo")}
     rg = list(s.rungs)
     st["upswitches"] = sum(1 for a, b in zip(rg, rg[1:]) if b > a)

@@ -26,9 +26,10 @@ for fi, f in enumerate(files):
             for fld in ("stall_duration_s", "startup_time_s", "stall_count", "rebuffer_ratio", "worst_stall_s"):
                 assert abs(m[fld] - old[fld]) < 2e-4, (f.name, r["i"], fld, m[fld], old[fld])      # rebuilt log reproduces the simulator's stall metrics (stored playhead is rounded to 1 us)
             # cross-check against the simulator-time scoring (independent code path: sim14's pinned metrics + the same W1 slices): these fields do not depend on the item-6 changes
-            assert abs(m["vmaf_mean"] - old["vmaf_mean"]) < 1e-6 and abs(m["yin_qoe_bitrate_delivered"] - old["yin_qoe_bitrate"]) < 1e-2 and m["switch_count"] == old["switch_count"] \
+            if not old.get("unscored"):
+              assert abs(m["vmaf_mean"] - old["vmaf_mean"]) < 1e-6 and abs(m["yin_qoe_bitrate_delivered"] - old["yin_qoe_bitrate"]) < 1e-2 and m["switch_count"] == old["switch_count"] \
                 and abs(m["delivered_bitrate_kbps"] - old["delivered_bitrate_kbps"]) < 1e-6 and abs(m["yin_qoe_vmaf"] - old["yin_qoe_vmaf"]) < 1e-2, (f.name, r["i"])
-            r.update(m=m, alt=alt, m_pin52751f7e=old, metrics="main@" + SM.MAIN_COMMIT)
+            r.update(m=m, alt=alt, **({} if old.get("unscored") else {"m_pin52751f7e": old}), metrics="main@" + SM.MAIN_COMMIT)
             ch += 1
         out.append(json.dumps(r))
         nn += 1
