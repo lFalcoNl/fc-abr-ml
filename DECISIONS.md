@@ -141,3 +141,8 @@
 
 ## 2026-11-04 02:45Z: owner delegates all further decisions to the coordinator
 - Owner: "make decisions autonomously from now, don't ask me". The coordinator decides every remaining question itself (including gate wording, populations, sample size, freeze/draw/launch timing), always choosing the option that keeps the result correct, fair and publishable, records each decision here with its reason BEFORE any result it could affect is seen, and reports it afterwards. Binding rules still hold: never read never-read/test data, never rerun a look, never change a claim after a result, never edit locked files, report failures honestly.
+
+## 2026-11-04 02:50Z: multiplicity control for the secondary/regime/tail gate (coordinator, before any holdout result)
+- W4b (ff40fa4): the "no comparator significantly better" check makes ~400 one-sided 0.05 comparisons (secondaries x 4 comparators, regime x metric cells, p90/p99 tails); a synthetic ML equal to the comparators still produced 21 violations, so the gate would fail by chance alone.
+- Decision: the secondary/regime/tail family is Holm-corrected at family-wise alpha 0.05 (one-sided). A comparator that is significantly better on any cell after Holm blocks the gate. Reason: keeps the owner's rule (any real loss blocks) while making a chance failure of an equally good ML <= 5%. The 12 primaries keep their own Holm family. Fixed now, before any holdout look, in analysis14 for the gate and the final analysis alike; the uncorrected per-cell p-values are reported descriptively.
+- Origin URL guard accepts https://github.com/lFalcoNl/fc-abr-ml with or without .git.
