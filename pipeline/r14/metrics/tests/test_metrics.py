@@ -80,3 +80,30 @@ def test_real_table_and_primary():
     m = score_session.score(log, t)
     assert m["primary"]["vmaf_mean"] == pytest.approx(t["per_segment"]["3"][0])
     assert m["primary"]["rebuffer_ratio"] == 0.0
+
+
+def test_yin_nominal_ladder_rate_and_weights():
+    """DECISIONS 17:20Z item 6: q = nominal ladder rate of the rung played, not the delivered bytes."""
+    m = score_session.score(make())
+    q = [145.0, 145.0, 730.0]                                     # rungs 0, 0, 2 of LADDER_KBPS (3 played)
+    smooth = 730.0 - 145.0
+    assert m["yin_qoe_bitrate"] == pytest.approx((sum(q) - smooth - 3000 * 2.0 - 3000 * 1.0) / 3)
+    assert m["yin_qoe_bitrate_avoid_rebuffering"] == pytest.approx((sum(q) - smooth - 6000 * 2.0 - 6000 * 1.0) / 3)
+    assert m["yin_qoe_bitrate_avoid_instability"] == pytest.approx((sum(q) - 3 * smooth - 3000 * 3.0) / 3)
+    dl = [100000 * 8 / 4 / 1e3] * 2 + [400000 * 8 / 4 / 1e3]
+    assert m["yin_qoe_bitrate_delivered"] == pytest.approx((sum(dl) - (dl[2] - dl[0]) - 9000) / 3)
+    assert yin_qoe.WEIGHTS["avoid_rebuffering"] == (1.0, 6000.0, 6000.0)
+
+
+def test_ssim_puffer_objective_and_bytes():
+    s = {"ssim_db": {"0": [10.0] * 60, "2": [16.0] * 60}}
+    log = make()
+    log.insert(-1, seg(1, 2, 400000, 9000))                       # fastSwitch re-download of index 1 at rung 2
+    m = score_session.score(log, ssim=s)
+    sd = [10.0, 16.0, 16.0]
+    assert m["ssim_db_mean"] == pytest.approx(14.0)
+    assert m["ssim_db_abs_change"] == pytest.approx(6.0 / 2)
+    assert m["puffer_objective"] == pytest.approx((sum(sd) - 1 * 6.0 - 20 * 2.0) / 3)   # stall 2 s; startup not in it
+    assert m["total_bytes"] == 100000 * 2 + 400000 * 3 and m["redownload_bytes"] == 100000
+    assert yin_qoe.PUFFER_SSIM_DIFF_COEFF == 1.0 and yin_qoe.PUFFER_REBUFFER_LENGTH_COEFF == 20.0
+    assert score_session.score(make())["ssim_db_mean"] is None
