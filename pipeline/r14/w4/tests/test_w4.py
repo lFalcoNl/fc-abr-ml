@@ -459,7 +459,7 @@ class TestPower(unittest.TestCase):
     def test_joint_default_and_source(self):
         c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
         r = P.plan(c, t, sims=300, source="browser")
-        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 500, 12000, "browser", 0.99))
+        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 3000, 12000, "browser", 0.99))
         self.assertEqual(r["N"], r["N_joint"])
         self.assertGreaterEqual(r["all_12_joint_power_at_N"], 0.99)
 
@@ -557,17 +557,57 @@ class TestDraw(unittest.TestCase):
         self.assertEqual(f3["n"], 2 * f3["n_slow"])
 
     def test_window_lists(self):
-        wl = D.window_lists(3000, 123)
-        allw = sorted(x["i"] for segs in wl.values() for s in segs for x in s)
-        self.assertEqual(allw, list(range(3000)))
-        self.assertEqual({len(s[0]) + len(s[1]) for s in wl.values()}, {60})
+        for n in (3000, 6000, 9000, 12000):
+            wl = D.window_lists(n, 123)
+            allw = sorted(x["i"] for d in wl.values() for s in d["segments"] for x in s)
+            self.assertEqual(allw, list(range(n)))
+            self.assertEqual({len(s) for d in wl.values() for s in d["segments"]}, {60})
+            self.assertEqual({len(d["segments"]) for d in wl.values()}, {n // 3000})
+            for k, d in wl.items():                     # the launch kit's owner / segment rule (gate14.plan)
+                mine = [i for i in range(n) if D.owner(i) == k]
+                self.assertEqual([x["i"] for s in d["segments"] for x in s], mine)
+                for s_, seg in enumerate(d["segments"]):
+                    self.assertEqual([x["i"] for x in seg], mine[60 * s_: 60 * s_ + 60])
+            rep = sorted(x["window"] for d in wl.values() for x in d["replicate"])
+            self.assertEqual(rep, list(range(n, n + 500)))
+            self.assertEqual({len(d["replicate"]) for d in wl.values()}, {10})
+            self.assertTrue(all(D.owner(x["p"]) == k for k, d in wl.items() for x in d["replicate"]))
         self.assertEqual(D.owner(0), 0)
         self.assertEqual(D.owner(4), 0)
         self.assertEqual(D.owner(5), 1)
         self.assertEqual(D.owner(250), 0)
-        self.assertTrue(all(x["i"] < 1500 for s in wl.values() for x in s[0]))
-        self.assertEqual(sorted(wl[0][0][0]["arm_order"]), sorted(D.ARMS))
+        x = wl[0]["segments"][0][0]
+        self.assertEqual(sorted(x["arm_order"]), sorted(D.ARMS))
+        self.assertEqual(sorted(x["arm_order6"]), sorted(D.ARMS + ("dashjs_dynamic",)))
+        self.assertEqual(sorted(wl[3]["replicate"][0]["arm_order6"]), sorted(D.ARMS + ("dashjs_dynamic",)))
         self.assertEqual(D.arm_order(123, 7), D.arm_order(123, 7))
+        self.assertEqual(D.arm_order6(123, 7), D.arm_order6(123, 7))
+        with self.assertRaises(ValueError):
+            D.segment(0, 4500)
+        lr = D.list_record(6000, "2023-04-01")
+        self.assertEqual(lr["windows"], list(range(6000)))
+        self.assertEqual(lr["replicate"]["windows"], list(range(6000, 6500)))
+        self.assertFalse(lr["replicate"]["fastSwitchEnabled"])
+
+    def test_replicate_select_disjoint(self):
+        rng = np.random.default_rng(3)
+        flags = list(rng.random(60000) < 0.05)
+        e = D.enrich_select(flags, 3000, 7, replicate_each=250)
+        rp = e["replicate"]
+        self.assertEqual((rp["n_slow"], rp["n_normal"], rp["short"]), (250, 250, False))
+        main = {w["hash_pos"] for w in e["windows"]}
+        reps = [w["hash_pos"] for w in rp["windows"]]
+        self.assertFalse(main & set(reps))
+        self.assertEqual([w["i"] for w in rp["windows"]], list(range(3000, 3500)))
+        last_s = max(w["hash_pos"] for w in e["windows"] if w["stratum"] == "slow")
+        self.assertTrue(all(w["hash_pos"] > last_s for w in rp["windows"] if w["stratum"] == "slow"))
+        for w in rp["windows"]:
+            self.assertEqual(bool(flags[w["hash_pos"]]), w["stratum"] == "slow")
+        self.assertEqual(e, D.enrich_select(flags, 3000, 7, replicate_each=250))           # deterministic
+        self.assertNotIn("replicate", D.enrich_select(flags, 3000, 7))                     # main sample unchanged
+        self.assertEqual(e["windows"], D.enrich_select(flags, 3000, 7)["windows"])
+        short = D.enrich_select(flags[:32000], 3000, 7, replicate_each=250)["replicate"]    # ~100 slow left
+        self.assertTrue(short["short"] and short["n_slow"] < 250 and short["n_normal"] == 250)
 
 
 def _mix(clusters):
@@ -717,7 +757,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
                                                                             "fastSwitchEnabled": True}},
                                 "lanes": 4, **(env or {})},
                 "commits": {"score_session": self.base, "p1203": self.base},
-                "drand": drand or {"chain_hash": QUICKNET, "round": self.round}}
+                "seed_source": "drand", "drand": drand or {"chain_hash": QUICKNET, "round": self.round}}
         (r / "pipeline" / "r14" / "w4" / "freeze14.json").write_text(json.dumps(conf, indent=1))
         _sh("git add -A && git commit -qm conf", r)
 
@@ -749,6 +789,11 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertEqual(len(list((fz / "windows").glob("m*.json"))), 50)
         n = sum(len(s) for f in (fz / "windows").glob("m*.json") for s in json.loads(f.read_text())["segments"])
         self.assertEqual(n, self.N)
+        self.assertEqual(self.N % 3000, 0)
+        lst = json.loads((fz / "list14.json").read_text())
+        self.assertEqual(lst["windows"], list(range(self.N)))
+        self.assertEqual(len(lst["replicate"]["windows"]), 500)
+        self.assertEqual(sum(len(json.loads(f.read_text())["replicate"]) for f in (fz / "windows").glob("m*.json")), 500)
         pre = (self.repo / "pipeline" / "PREREG_R14.md").read_text()
         self.assertNotIn("{N}", pre)
         self.assertNotIn("TEMPLATE.", pre)
@@ -806,6 +851,35 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.write_conf(drand={"chain_hash": "ab" * 32, "round": self.round})
         p = self.run_freeze()
         self.assertIn("not a known League of Entropy chain", p.stdout + p.stderr)
+
+    def test_os_seed_fallback(self):
+        c = json.loads((self.repo / "pipeline/r14/w4/freeze14.json").read_text())
+        c["seed_source"] = "os"
+        c["drand"] = {"chain_hash": QUICKNET, "round": 1}           # ignored with seed_source os
+        (self.repo / "pipeline/r14/w4/freeze14.json").write_text(json.dumps(c, indent=1))
+        _sh("git add -A && git commit -qm os", self.repo)
+        p = _sh(["bash", "pipeline/r14/w4/freeze_draw14.sh"], self.repo,
+                {"FREEZE14_NO_PUSH": "1", "DRAW14_FAKE_COMPLETE": "2023-04,2024-09"}, check=False)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        log = _sh("git log --format=%s -3", self.repo).stdout.splitlines()
+        self.assertTrue(log[1].startswith("R14 seed: OS randomness"), log)
+        fz = self.repo / "pipeline/r14/w4/freeze"
+        sd = json.loads((fz / "seed14.json").read_text())
+        self.assertEqual(sd["seed_source"], "os")
+        self.assertFalse((fz / "drand_beacon14.json").exists())
+        self.assertIn("OS random generator", (self.repo / "pipeline/PREREG_R14.md").read_text())
+        # the seed commit precedes the draw commit
+        self.assertEqual(json.loads((fz / "draw14.json").read_text())["seed_commit"],
+                         _sh("git log -1 --format=%H -- pipeline/r14/w4/freeze/seed14.json", self.repo).stdout.strip())
+
+    def test_refuses_missing_seed_source(self):
+        c = json.loads((self.repo / "pipeline/r14/w4/freeze14.json").read_text())
+        del c["seed_source"]
+        (self.repo / "pipeline/r14/w4/freeze14.json").write_text(json.dumps(c, indent=1))
+        _sh("git add -A && git commit -qm noseed", self.repo)
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("seed_source", p.stdout + p.stderr)
 
     def test_refuses_bad_beacon_after_prereg(self):
         self.write_beacon(self.round, randomness="00" * 32)
