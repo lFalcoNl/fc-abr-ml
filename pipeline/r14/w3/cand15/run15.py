@@ -34,6 +34,12 @@ def key_of(lv: dict[str, Any]) -> str:
         k += f"_su{int(n['step_up'])}d{n['dwell_s']:g}{n['step_scope'][0]}"
     if n["chance_eps"] is not None:
         k += f"_ce{n['chance_eps']:g}"
+    if n["f1"] and not n["f1_price"]:
+        k += "_f1passive"
+    elif n["f1"]:
+        k += f"_f1c{n['credit']}F{'x' if n['floor_s'] is None else format(n['floor_s'], 'g')}t{n['tau'] or 'x'}"
+    if n["switch_weight"] is not None:
+        k += f"_sw{n['switch_weight']:g}"
     return k
 
 

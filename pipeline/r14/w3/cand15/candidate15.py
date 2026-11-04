@@ -56,6 +56,8 @@ W3 = HERE.parent
 sys.path.insert(0, str(W3 / "sim14"))
 import candidate14 as CAND14  # noqa: E402
 import ladder14 as L  # noqa: E402
+sys.path.insert(0, str(HERE))
+import rcabr15 as F1  # noqa: E402
 
 SEG_S = 2.0
 SAFE_S = 1.5 * SEG_S          # dash.js safeBufferLevel = 1.5 x fragment duration = 3 s
@@ -64,7 +66,15 @@ SCALES = (0.0, 0.5, 1.0)
 QCS = (0.0, 0.36)
 BASE_VARIANT = W3 / "sim14" / "frozen" / "sw15_variant.json"
 BASE_SHARED = W3 / "sim14" / "frozen" / "r14_shared_sw15.json"
-LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps")
+F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); pinned by sha256 in the frozen shared config
+LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
+              "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price")
+F1_TAUS = (None, "P10eff", "P05eff")
+AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB_FRAC * (T - T0), T0 = decider clock at the previous decision, T at the detecting one (best of {0.65, 0.8, 0.9, 1.0} on 88 fit windows)
+
+
+def load_f1_config() -> dict[str, Any]:
+    return json.loads(F1_CONFIG.read_text())
 BOLA_FLOORS = (None, 8, 12)
 STEP_SCOPES = ("slow", "always")
 
@@ -78,6 +88,24 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
     for k in ("repl_guard", "bola_floor", "step_up", "chance_eps"):
         v = lv.get(k)
         out[k] = None if v in (None, "none", "None", 0, 0.0) else float(v)
+    out["f1"] = int(bool(lv.get("f1", 0)))
+    out["credit"] = int(bool(lv.get("credit", 0)))
+    out["f1_price"] = int(bool(lv.get("f1_price", 1)))          # 0: F1 bookkeeping (E[], ABANDON mirror, fs_replay log) without pricing the burst: decisions = sw15
+    fs = lv.get("floor_s")
+    out["floor_s"] = None if fs in (None, "none", "None") else float(fs)
+    tau = lv.get("tau")
+    out["tau"] = None if tau in (None, "none", "None") else str(tau)
+    if out["tau"] not in F1_TAUS:
+        raise ValueError(f"tau {out['tau']!r}")
+    sw = lv.get("switch_weight")
+    out["switch_weight"] = None if sw in (None, "none", "None") else float(sw)
+    if out["f1"]:
+        if out["repl_scale"] or out["repl_guard"] is not None or out["chance_eps"] is not None:
+            raise ValueError("f1 replaces the cost-scale / guard / chance_eps levers (no stacking)")
+        if (out["floor_s"] is None) != (out["tau"] is None):
+            raise ValueError("floor_s and tau go together")
+    elif out["credit"] or out["floor_s"] is not None or out["tau"] is not None:
+        raise ValueError("credit / floor_s / tau need f1=1")
     out["dwell_s"] = float(lv.get("dwell_s", 0.0))
     out["step_scope"] = lv.get("step_scope", "slow")
     if out["step_scope"] not in STEP_SCOPES:
@@ -98,6 +126,13 @@ class ReplAwarePolicy:
         self.n_rungs = n_rungs or L.N_RUNGS
         self.sizes = L.SIZES_KBIT if sizes is None else sizes            # sizes[rung][index % len] kbit: the planner's own size table
         self.log: list[dict[str, Any]] = []
+        self.tau_cal: float | None = None
+        if self.lv["switch_weight"] is not None:
+            inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
+        if self.lv["f1"]:
+            F1.install(inner)
+            if self.lv["tau"] is not None:
+                self.tau_cal = float(load_f1_config()["tau_cal"][self.lv["tau"]])
         self.reset()
 
     @property
@@ -115,6 +150,11 @@ class ReplAwarePolicy:
         self._thr: list[float] = []                  # measured goodput of every download seen (for the slow classification)
         self._k_up = -10 ** 6                        # index of the last up-switch decision
         self._pending: tuple[int, int, int, list[int]] | None = None   # (k, chosen rung, rung of k-1 before it, replaced rungs before it)
+        self._ab_until = -1e18                       # F1 ABANDON_LOAD mirror: decider-clock value until which dash.js refuses an increase
+        self._T = self._T0 = 0.0                     # F1 decider clock (see _f1_mirror)
+        self._prev: dict[str, Any] | None = None     # F1: the previous decision (chosen rung, last rung before it, was it refused, playhead at the check)
+        if getattr(self, "lv", None) and self.lv["f1"]:
+            self.inner._f1 = None
         self.k = 1
         self.log = []
 
@@ -152,7 +192,8 @@ class ReplAwarePolicy:
         m8 = np.convolve(a, np.ones(4) / 4, "valid").min() if len(a) >= 4 else a.mean()
         return bool(m8 < 1500 or np.median(a) < 6000)
 
-    def decide(self, state: Any, k: int | None = None) -> int:
+    def decide(self, state: Any, k: int | None = None, abandoned: bool | None = None) -> int:
+        """``abandoned`` (F1 only, optional): whether the previous segment's download was abandoned (the decider knows); else inferred from last_rung."""
         k = self.k if k is None else int(k)
         if k != self.k:                                                    # the caller owns k (e.g. the browser decider after a skipped consult)
             if k < 1 or k > len(self.rungs) + 1:
@@ -165,11 +206,15 @@ class ReplAwarePolicy:
         # ABANDON_LOAD, sim15 `abandon_block`), and then the segment is requested at the OLD rung.  The decider only sees that the played rung of
         # k-1 is not the one it chose; if it is not above the rung before the decision, the up-switch was refused: undo the replaced indices.
         pend, self._pending = self._pending, None
+        if self.lv["f1"]:
+            pend = None                                                    # F1 mirrors ABANDON_LOAD up front; an abandonment is not a refused switch
         if pend is not None and pend[0] == k - 1 and int(state.last_rung) <= pend[2] and int(state.last_rung) != pend[1]:
             for i, r in enumerate(pend[3]):
                 self.rungs[k - 1 - len(pend[3]) + i] = r
         self.rungs[k - 1] = int(state.last_rung)                           # the played rung of segment k-1 (after any abandonment)
         lv, n = self.lv, self.n_rungs
+        if lv["f1"]:
+            return self._decide_f1(state, k, abandoned)
         last = int(state.last_rung)
         cov, p, rb = self.trigger_info(k, state.buffer_s, last)
         trig = [rb is not None and q > last and q > rb for q in range(n)]
@@ -225,6 +270,83 @@ class ReplAwarePolicy:
         self.k = k + 1
         return rung
 
+    # ---- F1: the exact h=0 burst inside the planner (rcabr15.py) ------------------------------------------------------------
+    def _f1_mirror(self, state: Any, p: float, abandoned: bool | None) -> bool:
+        """ABANDON_LOAD mirror on the decider's own clock T: between two decisions T advances by max(dp, dl), dp = the playhead advance p = 2k - min(buffer, target)
+        (media time: covers idle waits and the unobserved replacement downloads while playing) and dl = the download time of segment k-1 the decider observed
+        (covers stalls, during which the playhead stands still).  An abandonment is seen at the next decision (``abandoned`` flag if the decider gives it, else:
+        the delivered rung of k-1 is below the rung chosen, and it is not the refusal the mirror itself predicted); dash.js leaves the state 10 s after the
+        abandonment (SOURCE.md R6), taken at the detecting decision (AB_FRAC = 1 was the best of {0, 0.5, 1} on the fit windows).
+        Returns whether an increase is refused at this decision."""
+        pv = self._prev
+        if pv is not None:
+            dl = float(state.download_history_s[-1]) if len(state.download_history_s) else 0.0
+            dp = max(0.0, p - pv["p"])
+            self._T0 = self._T
+            self._T += max(dp, dl)
+            delivered = int(state.last_rung)
+            if abandoned is None:
+                abandoned = delivered < pv["d"] and not (pv["refused"] and delivered == pv["l0"])
+            if abandoned:
+                self._ab_until = self._T0 + AB_FRAC * (self._T - self._T0) + F1.ABANDON_LOAD_S
+        return self._T < self._ab_until - 1e-9
+
+    def _decide_f1(self, state: Any, k: int, abandoned: bool | None) -> int:
+        import numpy as np
+        from abr.policy.rcabr6 import TAUS6
+        lv, n, inner = self.lv, self.n_rungs, self.inner
+        last, buf = int(state.last_rung), float(state.buffer_s)
+        tgt = L.target_s(last, n)
+        p = F1.playhead(k, buf, tgt)
+        in_ab = self._f1_mirror(state, p, abandoned)
+        playing = bool(state.playing)
+        E = self.rungs
+        fs = [F1.fs_replay(E, k, buf, last, q, tgt, in_ab, playing) for q in range(n)]
+        cov = fs[0][1]
+        rep_kbit = [[self.size_at(q, i) for i in range(cov, k)] if fs[q][0] else [] for q in range(n)]
+        E_rep = [int(E[i]) for i in range(cov, k)] if 0 <= cov <= k - 1 else []
+        qc = lv["qc_s"]
+        refused = [in_ab and q > last for q in range(n)]
+        ctx = None
+        if playing and lv["f1_price"]:
+            qcs = [0.0 if (q == last or refused[q]) else qc for q in range(n)]
+            ctx = {"last": last, "cov": cov, "p": p, "rep_kbit": rep_kbit, "E_rep": E_rep, "credit": bool(lv["credit"]), "qc_s": qc,
+                   "qc_q": qcs, "floor_s": lv["floor_s"], "no_block": refused,
+                   "tau_idx": None if self.tau_cal is None else float(np.interp(self.tau_cal, TAUS6, np.arange(len(TAUS6))))}
+            ctx["trivial"] = not any(rep_kbit) and not any(qcs)
+            if F1.TEST_MODE == "full_noburst":                         # test only: the full copy paths of _plan/_chance_ok with zero extras must equal sw15
+                ctx.update(rep_kbit=[[] for _ in range(n)], qc_q=[0.0] * n, trivial=False)
+        inner._f1 = ctx
+        blocked = None
+        try:
+            if ctx is not None and lv["floor_s"] is not None:
+                sc, blocked = inner.scores_f1(state)
+                rung = 0 if sc is None else int(np.argmax(np.where(blocked, -np.inf, sc)))
+            else:
+                rung = int(inner.decide(state))
+        finally:
+            inner._f1 = None
+        rung = max(0, min(n - 1, rung))
+        self._thr.append(float(state.throughput_kbps))
+        if lv["bola_floor"] is not None and state.buffer_s < lv["bola_floor"]:
+            rung = min(rung, self.bola_rung(state.buffer_s))
+        if lv["step_up"] is not None and (lv["step_scope"] == "always" or self.slow_classified()):
+            rung = min(rung, last + int(lv["step_up"]))
+            if (k - self._k_up) * SEG_S < lv["dwell_s"]:
+                rung = min(rung, last)
+        if rung > last:
+            self._k_up = k
+        n_rep = fs[rung][0]
+        if n_rep:
+            for i in range(cov, k):
+                self.rungs[i] = rung
+        self._prev = {"d": rung, "l0": last, "refused": bool(refused[rung]), "p": p}
+        self.log.append({"k": k, "p": p, "cov": cov, "buffer_s": buf, "last": last, "rb": fs[rung][2], "rung": rung, "replace": bool(n_rep), "n_rep": n_rep,
+                         "in_abandon": in_ab, "blocked_by_floor": None if blocked is None else [int(x) for x in blocked], "repl_kbit": float(sum(rep_kbit[rung])),
+                         "capped_from": None, "aug_kbit": 0.0})
+        self.k = k + 1
+        return rung
+
 
 class Candidate15:
     """Same surface as candidate14.Candidate (policy, fetch_rule, reset, decide, first_rung, decide_first), replacement aware."""
@@ -247,8 +369,8 @@ class Candidate15:
     def reset(self) -> None:
         self.policy.reset()
 
-    def decide(self, state: Any, k: int | None = None) -> int:
-        return self.policy.decide(state, k)
+    def decide(self, state: Any, k: int | None = None, abandoned: bool | None = None) -> int:
+        return self.policy.decide(state, k, abandoned)
 
 
 def build15(spec: str | int | dict[str, Any], levers: dict[str, Any] | None = None, base_variant: str | Path | dict[str, Any] | None = None,
@@ -280,7 +402,10 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
            "variant_file_sha256": _sha(vp.read_bytes()), "levers": lv,
            "constants": {"segment_s": SEG_S, "safe_buffer_s": SAFE_S, "buffer_target_s": L.BUFFER_TARGET_S, "top_target_s": L.TOP_TARGET_S,
                          "n_rungs": L.N_RUNGS, "real_sizes_sha256": _sha(CAND14.canon(L.SIZES_KBIT).encode())},
-           "code_sha256": {"cand15/candidate15.py": _sha(Path(__file__).read_bytes()),
+           "f1": {"config_file": "cand15/f1_config.json", "config_file_sha256": _sha(F1_CONFIG.read_bytes()), "tau_cal": load_f1_config()["tau_cal"],
+                  "tau_cal_population": load_f1_config().get("tau_cal_population"), "ab_frac": AB_FRAC, "abandon_load_s": F1.ABANDON_LOAD_S,
+                  "floor_margin_s": F1.FLOOR_MARGIN_S},
+           "code_sha256": {"cand15/candidate15.py": _sha(Path(__file__).read_bytes()), "cand15/rcabr15.py": _sha(Path(F1.__file__).read_bytes()),
                            "sim14/candidate14.py": _sha(Path(CAND14.__file__).read_bytes())}}
     cfg["sha256"] = CAND14.config_sha(cfg)
     sp = out / f"r15_shared_{name}.json"
@@ -297,7 +422,10 @@ def build_frozen15(spec: str | int | dict[str, Any], variant_json: str | Path, s
     var = json.loads(vp.read_text())
     if norm_levers(var["levers"]) != cfg["levers"]:
         raise RuntimeError("levers differ between variant and shared config")
-    here = {"cand15/candidate15.py": Path(__file__), "sim14/candidate14.py": Path(CAND14.__file__)}
+    here = {"cand15/candidate15.py": Path(__file__), "cand15/rcabr15.py": Path(F1.__file__), "sim14/candidate14.py": Path(CAND14.__file__)}
+    f1 = cfg.get("f1")
+    if f1 is None or _sha(F1_CONFIG.read_bytes()) != f1["config_file_sha256"] or load_f1_config()["tau_cal"] != f1["tau_cal"] or AB_FRAC != f1["ab_frac"]:
+        raise RuntimeError("F1 calibration config (f1_config.json tau_cal / AB_FRAC) differs from the frozen one")
     for k, want in cfg["code_sha256"].items():
         if _sha(here[k].read_bytes()) != want:
             raise RuntimeError(f"{k} differs from the frozen config")
@@ -318,5 +446,7 @@ if __name__ == "__main__":
     ap.add_argument("--repl-guard", default="none")
     ap.add_argument("--qc-s", type=float, default=0.0)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--levers-json", default=None, help="full lever dict (e.g. an F1 cell from variants15.json); overrides the three flags")
     a = ap.parse_args()
-    print(*freeze15({"repl_scale": a.repl_scale, "repl_guard": a.repl_guard, "qc_s": a.qc_s}, a.name, a.out))
+    lv = json.loads(a.levers_json) if a.levers_json else {"repl_scale": a.repl_scale, "repl_guard": a.repl_guard, "qc_s": a.qc_s}
+    print(*freeze15(lv, a.name, a.out))

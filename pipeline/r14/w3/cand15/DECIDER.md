@@ -40,3 +40,15 @@ to `max(last_rung, rung buffered at cov)`); `qc_s` in {0, 0.36}.  `repl_scale=0,
 `python3 -I candidate15.py freeze NAME --repl-scale 1 --repl-guard 8 --qc-s 0.36 [--out DIR]` writes `NAME_variant.json` (levers + sha256 of the base sw15 variant and
 shared files) and `r15_shared_NAME.json` (own sha256 over the canonical JSON, the variant file sha256, sha256 of candidate15.py and candidate14.py, the size-table
 sha256, constants).  `build_frozen15` refuses on any mismatch.  Nothing is frozen by the screen; the engineer freezes with a LEDGER line.
+
+## F1 / rcabr15 (exact h=0 fastSwitch burst inside the planner)
+Levers (variant json): `f1` 1 turns it on; `qc_s` is then an exact DEAD TIME in the planner (default 0.36 in the F1 cells; no size augmentation); `credit` {0,1};
+`floor_s` F in {1, 2} s with `tau` in {"P10eff", "P05eff"} (nominal capacity quantile read from `cand15/f1_config.json` `tau_cal`, calibrated by `calib_f1.py`; the value is
+pinned in the frozen shared config); `switch_weight` overrides the planner's `cfg.switch_weight`; `f1_price` 0 = bookkeeping only (decisions = sw15).  `f1` excludes
+`repl_scale`, `repl_guard`, `chance_eps` (no stacking).  Code: `cand15/rcabr15.py` (mixin installed on the built planner instance, nothing in abr_v2/sim14/sim15 touched) +
+`ReplAwarePolicy._decide_f1`.
+Extra decider inputs: none beyond the cost-scale wrapper, plus an OPTIONAL `abandoned` bool on `decide(state, k, abandoned)` (whether the previous segment's download was
+abandoned; if omitted it is inferred as `last_rung < the rung returned` unless the mirror itself predicted a refused up-switch).  The ABANDON_LOAD mirror runs on the
+decider's own clock T (per decision T += max(playhead advance, observed download time of k-1), playhead = 2k - min(buffer, target)); 10 s after the detecting decision
+(0.9 of the way from the previous decision) up-switches are not priced as bursts and not blocked (dash.js refuses them).
+`decide` p50/p99 on 25 slow windows (1 core, sim15 decide_s, includes build_state): sw15 11.5/23.2 ms, F1 cells ~15/27 ms (max 40 ms).

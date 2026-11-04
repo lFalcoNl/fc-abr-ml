@@ -1,0 +1,44 @@
+{
+ "what": "fs_replay (n_rep, E[cov]) vs sim15 actual replacement episodes, 117 burned rp13 slow precheck windows (positions in browser14/results/precheck240_slow.json), sim15 replacement ON, abandon_block ON, qc 0.36, ML seed = pos % 5",
+ "mirror_fit": "AB_FRAC fitted on 88 other screen.json slow rp13 windows (not in the precheck list): 1.0 -> 5 false neg, 0.9 -> 4, 0.8 -> 4 FP + 8 FN, 0.65 -> 18 FP + 29 FN (fs_parity15.py --set fit)",
+ "passive_sw15_decisions": {
+  "decisions": 5733,
+  "n_rep_agree": 5721,
+  "n_rep_agree_frac": 0.9979068550497122,
+  "decisions_with_episode": 665,
+  "episode_agree": 653,
+  "episode_agree_frac": 0.9819548872180451,
+  "cov_agree_when_both": "653/653",
+  "ecov_agree": "4819/4835",
+  "ecov_agree_frac": 0.9966907962771459,
+  "predicted_episodes": 653,
+  "actual_episodes": 665,
+  "false_pos": 0,
+  "false_neg": 12,
+  "wrong_len": 0,
+  "in_mirror_state": 538,
+  "windows": 117,
+  "abandons_in_sessions": 63,
+  "lv": "passive",
+  "ab_frac": 0.9,
+  "set": "precheck_slow"
+ },
+ "f1_full_levers": {
+  "f1": 1,
+  "credit": 1,
+  "floor_s": 2.0,
+  "tau": "P10eff",
+  "qc_s": 0.36,
+  "switch_weight": 0.75,
+  "summary": "decisions 5733, n_rep agree 5730 (99.95%), episodes (pred or actual) 259: agree 256 (98.8%), E[cov] 5513/5516, 3 FN 0 FP, abandons 8"
+ },
+ "f1_c0_F1_t05_sw1.5_levers": {
+  "f1": 1,
+  "credit": 0,
+  "floor_s": 1.0,
+  "tau": "P05eff",
+  "qc_s": 0.36,
+  "switch_weight": 1.5,
+  "summary": "decisions 5733, n_rep agree 5730 (99.95%), episodes 124: agree 121 (97.6%), E[cov] 5517/5518, 3 FN 0 FP, abandons 6"
+ }
+}
