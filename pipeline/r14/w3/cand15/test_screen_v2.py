@@ -98,6 +98,17 @@ def check_w1(sess, ms, tag):
     check(abs(rm["vmaf_mean_lastdl"] - ms["last_download"]["vmaf_mean"]) < 1e-6, f"W1 lastdl vmaf != mine ({tag})")
     check(abs(rm["yin_qoe_bitrate_strict"] - ms["strict_in_time"]["yin_qoe_bitrate"]) < 1e-6 * 1000, f"W1 strict yin ({tag})")
     check(abs(rm["yin_qoe_bitrate_lastdl"] - ms["last_download"]["yin_qoe_bitrate"]) < 1e-6 * 1000, f"W1 lastdl yin ({tag})")
+    # the vendored W1 module (what the scorer calls) == my onscreen.py
+    w1m = SC.w1_rule(sess, st["copies"], st["playhead"], 50)
+    mine0 = OS.onscreen_shares(st["copies"][:50], st["playhead"])
+    agg = {}
+    for c, d in w1m["slices"]["tw"]:
+        agg.setdefault(c["index"], {})
+        agg[c["index"]][c["rung"]] = agg[c["index"]].get(c["rung"], 0.0) + d
+    check(all(set(agg[k]) == set(mine0[k]) and all(abs(agg[k][r] - mine0[k][r]) < 1e-5 for r in mine0[k]) for k in range(50)), f"vendored W1 module slices != onscreen.py ({tag})")
+    check([c["rung"] for c, _ in w1m["slices"]["strict"]] == OS.strict_in_time(st["copies"][:50], st["playhead"]), f"vendored W1 strict != onscreen.py ({tag})")
+    check([c["rung"] for c, _ in w1m["slices"]["lastdl"]] == OS.last_download(st["copies"][:50]), f"vendored W1 lastdl != onscreen.py ({tag})")
+    check([w1m["dominant"][k]["rung"] for k in range(50)] == [OS.dominant(x) for x in mine0], f"vendored W1 dominant != onscreen.py ({tag})")
     # slices equal
     mine = OS.onscreen_shares(st["copies"][:50], st["playhead"])
     w1s = {}

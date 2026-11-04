@@ -46,8 +46,21 @@ SEC_EXCLUDED = ("startup_time_s",)
 OUT = HERE / "results"
 
 
+ROWS_V2 = None      # set by --v2: rows from runs/<list>_v2 (v2 rows: m = onscreen_tw, alt = deltas of the two sensitivities)
+SCORING = "onscreen_tw"
+
+
 def load_rows(list_name="screen"):
     by = defaultdict(dict)
+    if ROWS_V2:
+        import screen as S_
+        files = sorted((HERE / "runs" / ROWS_V2).glob("*.jsonl"))
+        for f in files:
+            for l in f.read_text().splitlines():
+                if l.strip():
+                    r = S_.mode_rows(json.loads(l), SCORING)
+                    by[r["i"]][r["key"]] = r
+        return by
     files = (sorted((OUT / "rows").glob("shard*.jsonl")) + sorted((HERE / "runs").glob("*.jsonl")) if list_name == "screen"
              else sorted((HERE / "runs" / list_name).glob("*.jsonl")))
     for f in files:
@@ -188,12 +201,19 @@ def main():
     ap.add_argument("--only", default=None)
     ap.add_argument("--seed", type=int, default=14050)
     ap.add_argument("--list", default="screen")
+    ap.add_argument("--rows", default=None, help="v2 rows dir under runs/ (e.g. sel_v2); outputs go to results/<rows>/")
+    ap.add_argument("--scoring", default="onscreen_tw", choices=("onscreen_tw", "last_download", "strict_in_time"))
     ap.add_argument("--calibrated", default="off", choices=("off", "on", "both"))
     a = ap.parse_args()
     import screen as S
     S.set_list(a.list)
     lname = S.LIST_NAME
+    global ROWS_V2, SCORING
+    ROWS_V2, SCORING = a.rows, a.scoring
     odir = OUT if lname == "screen" else OUT / lname
+    if a.rows:
+        odir = OUT / a.rows
+    tag = "" if a.scoring == "onscreen_tw" else "_" + a.scoring
     odir.mkdir(parents=True, exist_ok=True)
     A, a_sha = SG.load_analysis("origin/main", OUT)
     by = load_rows(lname)
@@ -239,11 +259,11 @@ def main():
                             "n_windows": res["n_windows"], "n_recordings": res["n_recordings"], "means": summ[key]}
             print(f"[{mode}] {key}: {res['passed']}/{res['of']} primaries, min_z {min_z:.2f}, secondary violations {res_all[key]['n_secondary_violations']} "
                   f"({len(pooled)}p/{len(regime)}r/{len(tail)}t)  [{time.time() - t0:.0f}s]", flush=True)
-        doc = {"analysis14_sha256": a_sha, "analysis14_ref": "origin/main", "B": a.b, "seed": a.seed, "list": lname, "calibrated": cal,
+        doc = {"analysis14_sha256": a_sha, "analysis14_ref": "origin/main", "B": a.b, "seed": a.seed, "list": lname, "rows": a.rows, "scoring": a.scoring, "calibrated": cal,
                "calibration_ratios": rat if cal else None, "n_windows": len(full), "n_slow": nslow, "n_normal": len(full) - nslow,
                "sim": "sim15 replacement ON, abandon block ON, dash.js 4.7.4 port, qc_delay_s 0.36 for all arms",
                "variants": res_all, "comparators": {c: summ[c] for c in COMPS}}
-        sfx = "_cal" if cal else ""
+        sfx = tag + ("_cal" if cal else "")
         (odir / f"SCREEN{sfx}.json").write_text(json.dumps(doc, indent=1))
         with gzip.open(odir / f"rows_screen{sfx}.jsonl.gz", "wt") as g:
             for k in keys:
