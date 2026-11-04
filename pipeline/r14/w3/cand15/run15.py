@@ -1,0 +1,48 @@
+"""cand15 simulation helpers: sim15 (replacement ON, dash.js 4.7.4 port, qc_delay_s 0.36 by default) with the wrapped ML.  Development only."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from typing import Any
+
+os.environ.setdefault("SIM14_DASHJS", "dashjs14")
+HERE = Path(__file__).resolve().parent
+W3 = HERE.parent
+for p in (HERE, W3 / "sim15", W3 / "sim14"):
+    if str(p) not in sys.path:
+        sys.path.insert(0, str(p))
+import candidate15 as C15  # noqa: E402
+import sim14  # noqa: E402
+import sim15  # noqa: E402
+
+SCREEN_OPTS = sim15.Opts(replace=True, abandon_block=True, qc_delay_s=0.36, port="dashjs14")
+_BUILT: dict[Any, Any] = {}
+
+
+def init() -> None:
+    sim14.configure(C15.BASE_VARIANT, C15.BASE_SHARED)
+    sim14.init()
+
+
+def key_of(lv: dict[str, Any]) -> str:
+    n = C15.norm_levers(lv)
+    return f"c{n['repl_scale']:g}_g{'none' if n['repl_guard'] is None else int(n['repl_guard'])}_q{n['qc_s']:g}"
+
+
+def cand15(seed: int, lv: dict[str, Any]) -> Any:
+    k = (seed, key_of(lv))
+    if k not in _BUILT:
+        _BUILT[k] = C15.build15(f"ml_s{seed}", lv)
+    return _BUILT[k]
+
+
+def ml_session(w: Any, seed: int, lv: dict[str, Any], o: sim15.Opts = SCREEN_OPTS) -> Any:
+    """One sim15 session of the wrapped ML (svc family: consulted once per new segment)."""
+    c = cand15(seed, lv)
+    return sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, o)
+
+
+def ml_session14(w: Any, seed: int, lv: dict[str, Any]) -> Any:
+    c = cand15(seed, lv)
+    return sim14.session_of(c, w)
