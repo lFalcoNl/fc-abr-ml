@@ -1,0 +1,78 @@
+#!/bin/bash
+# End-to-end test of the R14 dash.js launch kit on BURNED data (RP13 week only; never rp9, never a test week). ~45-60 min on 4 CPUs.
+#   bash pipeline/realdash14/launch/e2e_test.sh [WORKDIR]
+# Works in a throwaway clone of the committed HEAD whose origin is a local bare repo (nothing is pushed to GitHub). Machine 0, a
+# 255-position scratch list (machine 0 owns positions 0-4 and 250-254), segment length 3 (RD14_SEG_LEN, test only), 2 lanes.
+# Steps: selfcheck+stamp, keeper (seg 0, seg 1), SIGKILL of the play14 PID once segment 1 has its first row, keeper resume,
+# idempotent rerun after wiping the local rows (restore from the branch), merge_score, analysis14 --selftest and on the scratch rows.
+# Needs: mahimahi, Chrome for Testing, RD14_MEDIA (default /home/user/r14official), the built Puffer shim in $SHIM_FROM.
+set -u
+SRC=$(cd "$(dirname "$0")/../../.." && pwd)
+T=${1:-/tmp/rd14_e2e}
+SHIM_FROM=${SHIM_FROM:-/home/user/fc-abr-ml}
+export RD14_MEDIA=${RD14_MEDIA:-/home/user/r14official}
+fail() { echo "E2E FAIL: $*"; exit 1; }
+ok() { echo "E2E PASS: $*"; }
+rm -rf "$T"; mkdir -p "$T"
+git clone -q "$SRC" "$T/seed" && git clone -q --bare "$T/seed" "$T/origin.git" && git clone -q "$T/origin.git" "$T/repo" || fail clone
+git -C "$T/repo" checkout -q --detach "$(git -C "$SRC" rev-parse HEAD)" || fail "checkout of the committed HEAD"
+for d in third_party/puffer_shim/build third_party/puffer-models third_party/npm; do
+  [ -e "$SHIM_FROM/$d" ] && mkdir -p "$T/repo/$(dirname $d)" && rsync -a --ignore-existing "$SHIM_FROM/$d" "$T/repo/$(dirname $d)/"
+done
+cd "$T/repo" || fail cd
+FROZEN=$(git rev-parse HEAD)
+python3 - "$T" "$FROZEN" <<'EOF' || fail "scratch files"
+import json, sys
+T, fz = sys.argv[1:]
+json.dump({"week": "rp13", "windows": [7 + 23 * p for p in range(255)]}, open(f"{T}/list.json", "w"))
+json.dump({"commit": fz, "note": "scratch freeze for the e2e test"}, open(f"{T}/freeze.json", "w"))
+EOF
+export RD14_SEG_LEN=3 RD14_STAMP="$T/stamp" RD14_KEEPER_LOG="$T/keeper.log" RD14_LANES=2 RD14_MAXTRY=3
+export PYTHONPATH="$T/repo/abr_v2/src:$T/repo/pipeline:$T/repo/pipeline/r14"
+GATE="python3 pipeline/realdash14/launch/gate14.py"
+
+echo "== 0. dry run, and the gates refuse without a stamp"
+$GATE run --list "$T/list.json" --freeze "$T/freeze.json" --machine 0 --segment 0 --dry-run | tail -n 4
+$GATE run --list "$T/list.json" --freeze "$T/freeze.json" --machine 0 --segment 0 > "$T/refuse.log" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q "stamp" "$T/refuse.log" && ok "no stamp -> gate refuses (rc 2)" || fail "gate did not refuse without a stamp (rc $rc)"
+echo '{"commit": "0000000000000000"}' > "$T/badfreeze.json"
+$GATE run --list "$T/list.json" --freeze "$T/badfreeze.json" --machine 0 --segment 0 > "$T/refuse2.log" 2>&1; [ $? -eq 2 ] && ok "wrong frozen commit -> refuses" || fail "wrong freeze not refused"
+
+echo "== 1. selfcheck (all 5 arms) + stamp"
+( cd abr_v2 && python3 ../realdash14/harness14.py selfcheck ) > "$T/selfcheck.log" 2>&1 || { tail -n 20 "$T/selfcheck.log"; fail selfcheck; }
+tail -n 2 "$T/selfcheck.log"; $GATE stamp || fail stamp
+ok "selfcheck + stamp"
+
+echo "== 2. keeper: segment 0, then segment 1 with a SIGKILL of play14 after its first row"
+setsid nohup sh pipeline/realdash14/launch/keeper14.sh run 0 "$T/list.json" "$T/freeze.json" > "$T/keeper.out" 2>&1 < /dev/null &
+KP=$!
+R1="$T/repo/realdash14/runs/r14/m00_s1.jsonl"; killed=0
+for _ in $(seq 1 1200); do                       # up to 100 min
+  sleep 5
+  if [ $killed -eq 0 ] && [ -s "$R1" ] && [ -f /tmp/rd14_play.pid ]; then
+    PP=$(cat /tmp/rd14_play.pid); echo "CRASH: SIGKILL play14 pid $PP with $(wc -l < "$R1") row(s) of segment 1"; kill -9 "$PP" && killed=1
+  fi
+  grep -qE 'KEEPER .* (DONE|FATAL)' "$T/keeper.log" 2>/dev/null && break
+done
+cat "$T/keeper.log" | tail -n 40
+[ $killed -eq 1 ] && ok "play14 killed by PID mid-segment-1" || fail "never reached the crash point"
+grep -q "KEEPER .* DONE" "$T/keeper.log" || fail "keeper did not finish: $(tail -n 1 "$T/keeper.log")"
+grep -q "retrying" "$T/keeper.log" && ok "keeper retried after the crash" || fail "no retry line"
+ok "keeper finished both segments"
+
+echo "== 3. results on the machine branch (origin/claude/r14-m0)"
+git fetch -q origin claude/r14-m0 || fail "branch not pushed"
+for s in 0 1; do git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.status.json | python3 -c "import json,sys; d=json.load(sys.stdin); print({k:d[k] for k in ('segment','windows_expected','windows_played','windows_scored','failed_arms','scored_without_o46')}); assert d['windows_scored']==d['windows_expected']==3" || fail "status of segment $s"; done
+ok "both segments pushed, 3/3 windows scored each"
+
+echo "== 4. idempotence: wipe local rows, rerun the gate (restore from branch, nothing replayed)"
+rm -rf realdash14/runs/r14
+for s in 0 1; do $GATE run --list "$T/list.json" --freeze "$T/freeze.json" --machine 0 --segment $s 2>&1 | grep -E "restored|not played again|pushed" ; [ ${PIPESTATUS[0]} -eq 0 ] || fail "rerun segment $s"; done
+ok "restore + no replay"
+
+echo "== 5. merge_score + analysis14"
+python3 pipeline/realdash14/launch/merge_score.py --list "$T/list.json" --machines 0-0 --out "$T/rows.jsonl" --report "$T/report.json" || fail merge_score
+git -C "$SRC" show origin/claude/r14-w4:pipeline/r14/w4/analysis14.py > "$T/analysis14.py" || fail "analysis14 not found"
+python3 "$T/analysis14.py" --selftest > "$T/selftest.json" 2>&1 && ok "analysis14 --selftest" || { tail -n 5 "$T/selftest.json"; fail "analysis14 selftest"; }
+python3 "$T/analysis14.py" "$T/rows.jsonl" --allow-incomplete --B 1000 --out "$T/result.json" --md "$T/result.md" > "$T/analysis.log" 2>&1 && ok "analysis14 on the scratch rows (6 windows, allow_incomplete)" || { tail -n 8 "$T/analysis.log"; fail "analysis14 run"; }
+echo "E2E ALL PASS (artifacts in $T)"
