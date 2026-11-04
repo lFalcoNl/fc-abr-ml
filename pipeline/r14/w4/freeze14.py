@@ -14,7 +14,7 @@ freeze14.example.json): {"candidate": {path: sha256}, "pinned": {path: sha256}, 
 
 Also refused (DECISIONS 02:45Z): git remote origin other than https://github.com/lFalcoNl/fc-abr-ml(.git); a power result
 from simulator rows at effect scale 1.0 (or with no recorded source), not computed with the joint criterion, or whose
-joint power at N is below its target; N not a multiple of 500; an environment block that is incomplete or disagrees
+joint power at N is below its target, or not on the 50/50 slow/normal mix; N not a multiple of 500; an environment block that is incomplete or disagrees
 with the pinned browser / buffer settings / this interpreter; pinned files that leave out any tracked file of
 realdash14/, realplayer13/harness.py or score_session.py; score_session / itu-p1203 commits whose files differ from the
 pinned working-tree files.
@@ -121,6 +121,8 @@ def check_power(c: dict[str, Any], pj: dict[str, Any]) -> list[str]:
     es = pj.get("effect_scale")
     if src == "simulator" and (not isinstance(es, (int, float)) or es >= 1.0):
         errs.append(f"power: effect scale {es} on simulator rows: must be the RP13 sim-vs-browser shrinkage < 1.0")
+    if pj.get("mix") != {"slow": 0.5, "normal": 0.5}:
+        errs.append(f"power: mix {pj.get('mix')} must be the 50/50 slow/normal composition (DECISIONS 02:35Z)")
     jp, tg = pj.get("all_12_joint_power_at_N"), pj.get("target", 0.9)
     if jp is None or jp < tg or tg < 0.9:
         errs.append(f"power: joint power of all 12 at N is {jp} (target {tg}, must be >= 0.9)")
