@@ -129,3 +129,8 @@
 - Simulator fidelity before more selection: dash.js comparators re-ported from 4.7.4 source; playback starts after 1 segment (measured), dash.js native first segment at its default rung, Puffer/ML at rung 0; ML browser arm built from the same frozen candidate config with sim->decider parity 0.
 - fastSwitch default kept and disclosed; redownload_bytes reported as secondary.
 - itu-p1203 is vendored with sha256 (no git install needed).
+
+## 2026-11-04 02:35Z: test population enriched with slow networks (owner)
+- W4b feasibility (claude/r14-w4 3c27904): on a natural week (~4% hard windows) the rebuffer-ratio tests cannot reach 90% power within 6000 windows even for a never-stalling ML (power 0.33-0.40; N90 16-19k); QoE and VMAF need < 400 windows.
+- Owner chose enrichment: a trace-only "slow" rule is fixed before the draw (proposal: minimum 8-s mean throughput < 1.5 Mb/s, or median < 6 Mb/s; W4b fixes the exact rule on burned data only). The test sample is drawn 50% slow / 50% normal windows from the never-read week; the 12 primary tests run on that sample; results reweighted to the week's natural mix are reported as secondary. If the week has too few slow windows, the fallback (take all slow windows plus an equal number of normal ones) is fixed in the prereg before the draw.
+- The dev gate uses the same 50/50 composition on the dev-holdout, so the gate and the final test measure the same population.
