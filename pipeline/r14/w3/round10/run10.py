@@ -86,6 +86,9 @@ run9.GRID.clear()
 for vid in LEV:
     run9.GRID[vid] = make(vid)
     run9.LEVERS[vid] = {"variant": run9.GRID[vid]["variant"]}
+for _v in json.loads((HERE / "grid.json").read_text())["variants"]:
+    run9.GRID[_v["id"]] = _v
+    run9.LEVERS[_v["id"]] = {"variant": _v["variant"]}
 run9.ARMS = [f"ml_{v}" for v in (os.environ.get("R10_LEVERS") or ",".join(LEV)).split(",")]
 install_mu()
 
