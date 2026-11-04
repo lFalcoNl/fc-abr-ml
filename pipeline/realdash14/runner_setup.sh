@@ -58,6 +58,7 @@ import json,hashlib
 m=json.load(open('third_party/dashjs/MANIFEST.json'))
 bad=[f['path'] for f in m['files'] if hashlib.sha256(open(f['path'],'rb').read()).hexdigest()!=f['sha256']]
 assert not bad, bad; print('dash.js', m['version'], 'ok')"
+sha256sum -c pipeline/r14/metrics/MANIFEST.sha256 > /dev/null && echo "scorer ok (MANIFEST.sha256)"     # scorer authority: main pipeline/r14/metrics
 python3 pipeline/r14/vendor14.py fetch > /dev/null && python3 pipeline/r14/vendor14.py verify
 python3 pipeline/r14/released14.py build > /dev/null
 build=third_party/puffer_shim/build/puffer_adapter; "$build" --selftest 2>&1 | tail -3     # a "Model cpp-0.pt does not exist" line here is expected (selftest without the TTP model)
