@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "realplayer13"))
 sys.path.insert(0, str(ROOT / "pipeline"))
 sys.path.insert(0, str(ROOT / "abr_v2" / "src"))
 sys.path.insert(0, str(ROOT / "pipeline" / "r14"))
-EXP = json.loads((SIM / os.environ.get("SYNTH_EXPECTED", "expected_synth_q4.json")).read_text())["traces"]
+EXP = json.loads((SIM / os.environ.get("SYNTH_EXPECTED", f"expected_synth_{os.environ.get('RD14_CANDIDATE', 'sw15')}.json")).read_text())["traces"]
 TRACES = sorted(EXP)
 
 

@@ -39,3 +39,9 @@ mean is 4819.0 (inside [4799.1, 4823.9]). RobustMPC with browser startup: 4600.8
 ## Rerun on claude/r14-w1 0d72ff58 (realdash14/results/pilot, 12 branches, 102 RP13 windows)
 Identical files to the pilot-branch copies (cmp equal for K=0,3,7,13): 92 of the 102 windows lie in earlier sets; the same 10 are eligible, results identical
 (results/parity_puffer_v2_summary.json). Still FAIL; still 10 < 40 windows.
+
+## Fresh 40-window batch (claude/r14-w1 62ab8a4e realdash14/results/parity40/parity40_{0..3}; positions 25+50j, notes14/puffer_parity_batch40.json)
+Results: results/parity_puffer_b40_summary.json / _rows.jsonl.  40 windows, 1960 decisions per arm, first 50 indices, sim14 first-download model off, no tuning.
+robustmpc: first rung 100% pass; agreement 81.9% FAIL; Yin 4315.9 [3986.6, 4640.8] in; rebuffer 0.0 [0.0, 0.0067] in; VMAF 93.97 [91.66, 95.67] in; startup sim 0.10 / browser 0.73 [0.64, 0.82].
+fugu: first rung 100% pass; agreement 95.3% pass; Yin 4616.8 [4098.3, 4799.2] in; rebuffer 0.0008 [0.0, 0.0159] in; VMAF 95.06 [92.83, 96.25] in; startup 0.10 / 0.77 [0.68, 0.86].
+Divergence: decision k=1 in 37/40 (robustmpc) and 32/40 (fugu) windows; sim higher (+1..+7) in 91% of RobustMPC disagreements; cause as above (cold chunk 0, SimTCP vs real TCP_INFO).
