@@ -29,6 +29,24 @@ def load(arm: str) -> dict:
 A.load = load
 
 
+def gate_table(md: list[str], t: dict) -> None:
+    """Extra reported tables (not in the score): rebuffer_ratio and startup_s, ML minus comparator, vs all 6 arms; lower is better for both.
+    WIN = CI wholly < 0, LOSS = CI wholly > 0, else tie."""
+    md.append("\nGate tables (reported, not scored; lower is better, WIN = CI wholly below 0, LOSS = wholly above):\n")
+    md.append("| stratum | comparator | rebuffer_ratio diff [95% CI] | | startup_s diff [95% CI] | |\n|---|---|---|---|---|---|")
+    for st in ("all", "hard"):
+        for comp in [*A.SCORED, *A.DESCR]:
+            cells = []
+            for k in ("rebuffer_ratio", "startup_s"):
+                d = t[st]["diffs"].get(f"{k}|{comp}")
+                if not d:
+                    cells += ["-", ""]
+                    continue
+                tag = "WIN" if d["hi"] < 0 else "LOSS" if d["lo"] > 0 else "tie"
+                cells += [f"{d['mean']:.4g} [{d['lo']:.3g}, {d['hi']:.3g}]", tag]
+            md.append(f"| {st} | {comp} | " + " | ".join(cells) + " |")
+
+
 def main() -> None:
     grid = json.loads((HERE / "grid.json").read_text())
     smp = json.loads((A.R1 / "devtrain_sample.json").read_text())
@@ -49,6 +67,7 @@ def main() -> None:
         A.md_table(md, t, A.SCORED)
         md.append("\nDescriptive (not scored):\n")
         A.md_table(md, t, A.DESCR)
+        gate_table(md, t)
         md.append("\nOther metrics, ML mean (all / hard): " + "; ".join(f"{k} {t['all']['means'][k]:.4g} / {t['hard']['means'][k]:.4g}" for k in ("stall_count", "startup_s", "switches", "bitrate_kbps", "p1203")) + "\n")
     cand = [v for v in vids if v != "k3"] if stage == 1 else [vids[1]]
     feas = [v for v in cand if not allres[v]["bad_cells"]]
