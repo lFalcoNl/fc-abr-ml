@@ -1,0 +1,81 @@
+# Round 8 re-baseline on sim14 (dev-train even positions; n all 150, hard 150, overall 300)
+
+## Per-arm means
+| arm | stratum | yin_qoe | rebuffer_ratio | vmaf_mean | stall_count | stall_s | bitrate_kbps | switches | p1203 | yin_qoe_vmaf | worst_stall_s | worst_segment_bitrate_kbps | worst_switch_step_rungs | worst_segment_vmaf | stall_s_p90 | stall_s_p99 | startup_s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dashjs_throughput | all | 4696 | 9.033e-05 | 96.28 | 0.02667 | 0.009141 | 5543 | 1.68 | 4.4 | 94.17 | 0.004435 | 584.4 | 4.727 | 65.46 | 0 | 0.04617 | 0.1696 |
+| dashjs_throughput | hard | 1199 | 0.01026 | 82.37 | 1.233 | 1.876 | 1806 | 6.707 | 3.207 | 72.52 | 0.1727 | 433.7 | 2.327 | 54.79 | 0.2615 | 47.34 | 1.169 |
+| dashjs_throughput | overall | 2948 | 0.005176 | 89.32 | 0.63 | 0.9426 | 3674 | 4.193 | 3.803 | 83.35 | 0.08857 | 509.1 | 3.527 | 60.12 | 0 | 11.47 | 0.6694 |
+| dashjs_bola | all | 4685 | 4.413e-05 | 95.98 | 0.01333 | 0.004435 | 5527 | 1.78 | 4.381 | 93.82 | 0.004435 | 575 | 4.74 | 63.94 | 0 | 0.04617 | 0.1696 |
+| dashjs_bola | hard | 1188 | 0.009844 | 80.3 | 1.18 | 1.832 | 1768 | 6.233 | 3.135 | 69.91 | 0.1558 | 292.1 | 2.867 | 37.92 | 0.1126 | 47.34 | 1.169 |
+| dashjs_bola | overall | 2936 | 0.004944 | 88.14 | 0.5967 | 0.918 | 3647 | 4.007 | 3.758 | 81.86 | 0.08014 | 433.5 | 3.803 | 50.93 | 0 | 10.02 | 0.6694 |
+| released_robustmpc | all | 4305 | 0 | 94.45 | 0 | 0 | 5274 | 9.133 | 4.234 | 91.25 | 0 | 116.1 | 4.64 | 16.21 | 0 | 0 | 0.1035 |
+| released_robustmpc | hard | 1422 | 0.009344 | 81.34 | 1.047 | 1.769 | 2204 | 20.46 | 3.243 | 71.96 | 0.1383 | 108.6 | 2.473 | 15.66 | 0 | 46.83 | 0.445 |
+| released_robustmpc | overall | 2863 | 0.004672 | 87.9 | 0.5233 | 0.8843 | 3739 | 14.8 | 3.738 | 81.6 | 0.06913 | 112.3 | 3.557 | 15.94 | 0 | 8.392 | 0.2742 |
+| released_fugu | all | 4677 | 0.001179 | 95.89 | 0.14 | 0.1226 | 5640 | 6.033 | 4.362 | 92.81 | 0.08927 | 116.4 | 6.813 | 16.21 | 0 | 2.37 | 0.1035 |
+| released_fugu | hard | 1102 | 0.02595 | 86.41 | 2.693 | 12.51 | 2624 | 20.01 | 3.2 | 55.55 | 2.274 | 112.2 | 4.633 | 15.88 | 4.21 | 49.75 | 0.445 |
+| released_fugu | overall | 2889 | 0.01356 | 91.15 | 1.417 | 6.316 | 4132 | 13.02 | 3.781 | 74.18 | 1.181 | 114.3 | 5.723 | 16.04 | 2.877 | 22.88 | 0.2742 |
+| released_bba | all | 4459 | 0.0001317 | 92.98 | 0.01333 | 0.01344 | 5245 | 6.067 | 4.207 | 90.03 | 0.007178 | 116.4 | 2.033 | 16.18 | 0 | 0 | 0.1035 |
+| released_bba | hard | 1630 | 0.01393 | 83.41 | 1.64 | 2.287 | 2423 | 21.26 | 3.382 | 71.21 | 0.3039 | 112.9 | 2.24 | 15.76 | 1.901 | 46.83 | 0.445 |
+| released_bba | overall | 3044 | 0.007029 | 88.2 | 0.8267 | 1.15 | 3834 | 13.66 | 3.795 | 80.62 | 0.1556 | 114.6 | 2.137 | 15.97 | 0 | 25.94 | 0.2742 |
+| released_mpc | all | 4603 | 0.0008592 | 95.58 | 0.04667 | 0.09108 | 5562 | 7.113 | 4.357 | 92.62 | 0.06411 | 116.4 | 4.607 | 16.21 | 0 | 3.282 | 0.1035 |
+| released_mpc | hard | 1680 | 0.01749 | 85.3 | 2.04 | 2.638 | 2601 | 20.75 | 3.238 | 75.01 | 0.6729 | 112.6 | 2.287 | 15.85 | 4.03 | 46.83 | 0.445 |
+| released_mpc | overall | 3142 | 0.009175 | 90.44 | 1.043 | 1.365 | 4081 | 13.93 | 3.798 | 83.81 | 0.3685 | 114.5 | 3.447 | 16.03 | 1.486 | 16.14 | 0.2742 |
+| ml_g0 | all | 4697 | 0 | 94.78 | 0 | 0 | 5552 | 2.907 | 4.338 | 91.79 | 0 | 116.2 | 4.993 | 16.09 | 0 | 0 | 0.1035 |
+| ml_g0 | hard | 1701 | 0.009201 | 78.36 | 1.02 | 1.754 | 2329 | 9.807 | 3.269 | 68.69 | 0.1238 | 109 | 3.327 | 14.15 | 0 | 46.83 | 0.445 |
+| ml_g0 | overall | 3199 | 0.004601 | 86.57 | 0.51 | 0.877 | 3941 | 6.357 | 3.803 | 80.24 | 0.06188 | 112.6 | 4.16 | 15.12 | 0 | 8.392 | 0.2742 |
+| ml_h2 | all | 4751 | 0 | 95.55 | 0 | 0 | 5617 | 2.553 | 4.382 | 92.51 | 0 | 116.4 | 5.42 | 16.18 | 0 | 0 | 0.1035 |
+| ml_h2 | hard | 1778 | 0.009384 | 82.4 | 1.073 | 1.774 | 2454 | 10.65 | 3.412 | 72.51 | 0.1374 | 113.7 | 3.247 | 15.54 | 0 | 46.83 | 0.445 |
+| ml_h2 | overall | 3264 | 0.004692 | 88.97 | 0.5367 | 0.8869 | 4035 | 6.6 | 3.897 | 82.51 | 0.0687 | 115 | 4.333 | 15.86 | 0 | 9.74 | 0.2742 |
+| ml_k3 | all | 4772 | 3.555e-05 | 95.77 | 0.006667 | 0.003574 | 5636 | 2.133 | 4.394 | 92.84 | 0.003574 | 116.4 | 5.74 | 16.21 | 0 | 0 | 0.1035 |
+| ml_k3 | hard | 1808 | 0.009764 | 84.72 | 1.093 | 1.818 | 2469 | 9.767 | 3.518 | 75.13 | 0.1451 | 114.1 | 3.153 | 15.91 | 0 | 46.83 | 0.445 |
+| ml_k3 | overall | 3290 | 0.0049 | 90.24 | 0.55 | 0.9109 | 4053 | 5.95 | 3.956 | 83.99 | 0.07435 | 115.2 | 4.447 | 16.06 | 0 | 11.33 | 0.2742 |
+| ml_n2 | all | 4772 | 3.555e-05 | 95.8 | 0.006667 | 0.003574 | 5637 | 2.16 | 4.395 | 92.87 | 0.003574 | 116.4 | 5.74 | 16.21 | 0 | 0 | 0.1035 |
+| ml_n2 | hard | 1823 | 0.01012 | 85.7 | 1.14 | 1.86 | 2480 | 7.773 | 3.535 | 76.8 | 0.1507 | 113.6 | 3.047 | 16 | 0 | 46.83 | 0.445 |
+| ml_n2 | overall | 3298 | 0.005077 | 90.75 | 0.5733 | 0.9319 | 4059 | 4.967 | 3.965 | 84.83 | 0.07712 | 115 | 4.393 | 16.1 | 0 | 14.56 | 0.2742 |
+
+## Variants
+| variant | score (min z) | feasible | LOSS cells |
+|---|---|---|---|
+| g0 | -1.256 | False | all/dashjs_throughput/vmaf_mean, all/dashjs_throughput/switches, all/dashjs_throughput/p1203, all/dashjs_throughput/yin_qoe_vmaf, all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/dashjs_bola/vmaf_mean, all/dashjs_bola/switches, all/dashjs_bola/yin_qoe_vmaf, all/dashjs_bola/worst_segment_bitrate_kbps, all/dashjs_bola/worst_switch_step_rungs, all/dashjs_bola/worst_segment_vmaf, all/released_robustmpc/worst_switch_step_rungs, all/released_robustmpc/worst_segment_vmaf, all/released_fugu/vmaf_mean, all/released_fugu/bitrate_kbps, all/released_fugu/p1203, all/released_fugu/yin_qoe_vmaf, all/released_fugu/worst_segment_vmaf, hard/dashjs_throughput/vmaf_mean, hard/dashjs_throughput/switches, hard/dashjs_throughput/yin_qoe_vmaf, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/vmaf_mean, hard/dashjs_bola/switches, hard/dashjs_bola/worst_segment_bitrate_kbps, hard/dashjs_bola/worst_switch_step_rungs, hard/dashjs_bola/worst_segment_vmaf, hard/released_robustmpc/vmaf_mean, hard/released_robustmpc/yin_qoe_vmaf, hard/released_robustmpc/worst_switch_step_rungs, hard/released_robustmpc/worst_segment_vmaf, hard/released_fugu/vmaf_mean, hard/released_fugu/bitrate_kbps, hard/released_fugu/worst_segment_bitrate_kbps, hard/released_fugu/worst_segment_vmaf |
+| h2 | -0.737 | False | all/dashjs_throughput/vmaf_mean, all/dashjs_throughput/switches, all/dashjs_throughput/yin_qoe_vmaf, all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/dashjs_bola/switches, all/dashjs_bola/yin_qoe_vmaf, all/dashjs_bola/worst_segment_bitrate_kbps, all/dashjs_bola/worst_switch_step_rungs, all/dashjs_bola/worst_segment_vmaf, all/released_robustmpc/worst_switch_step_rungs, all/released_fugu/vmaf_mean, all/released_fugu/bitrate_kbps, all/released_fugu/yin_qoe_vmaf, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/dashjs_bola/worst_segment_bitrate_kbps, hard/dashjs_bola/worst_switch_step_rungs, hard/dashjs_bola/worst_segment_vmaf, hard/released_robustmpc/worst_switch_step_rungs, hard/released_fugu/vmaf_mean, hard/released_fugu/bitrate_kbps, hard/released_fugu/worst_segment_vmaf |
+| k3 | -0.622 | False | all/dashjs_throughput/switches, all/dashjs_throughput/yin_qoe_vmaf, all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/dashjs_bola/switches, all/dashjs_bola/yin_qoe_vmaf, all/dashjs_bola/worst_segment_bitrate_kbps, all/dashjs_bola/worst_switch_step_rungs, all/dashjs_bola/worst_segment_vmaf, all/released_robustmpc/worst_switch_step_rungs, all/released_fugu/vmaf_mean, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/dashjs_bola/worst_segment_bitrate_kbps, hard/dashjs_bola/worst_switch_step_rungs, hard/dashjs_bola/worst_segment_vmaf, hard/released_robustmpc/worst_switch_step_rungs, hard/released_fugu/vmaf_mean, hard/released_fugu/bitrate_kbps |
+| n2 | -0.425 | False | all/dashjs_throughput/switches, all/dashjs_throughput/yin_qoe_vmaf, all/dashjs_throughput/worst_segment_bitrate_kbps, all/dashjs_throughput/worst_switch_step_rungs, all/dashjs_throughput/worst_segment_vmaf, all/dashjs_bola/switches, all/dashjs_bola/yin_qoe_vmaf, all/dashjs_bola/worst_segment_bitrate_kbps, all/dashjs_bola/worst_switch_step_rungs, all/dashjs_bola/worst_segment_vmaf, all/released_robustmpc/worst_switch_step_rungs, all/released_fugu/vmaf_mean, hard/dashjs_throughput/switches, hard/dashjs_throughput/worst_segment_bitrate_kbps, hard/dashjs_throughput/worst_switch_step_rungs, hard/dashjs_throughput/worst_segment_vmaf, hard/dashjs_bola/switches, hard/dashjs_bola/worst_segment_bitrate_kbps, hard/dashjs_bola/worst_segment_vmaf, hard/released_robustmpc/stall_count, hard/released_robustmpc/worst_switch_step_rungs, hard/released_fugu/vmaf_mean, hard/released_fugu/bitrate_kbps |
+
+Best (max score among feasible, else overall): n2; feasible: none
+
+
+## Cells g0 (ML minus comparator, 95% CI, mark)
+| stratum | comparator | metric | diff [CI] | mark |
+|---|---|---|---|---|
+| all | dashjs_throughput | yin_qoe | 0.3508 [-62.02, 83.47] | tie |
+| all | dashjs_throughput | rebuffer_ratio | -9.033e-05 [-0.0002667, 0] | tie |
+| all | dashjs_throughput | vmaf_mean | -1.491 [-1.95, -0.8752] | LOSS |
+| all | dashjs_throughput | stall_count | -0.02667 [-0.07383, 0] | tie |
+| all | dashjs_throughput | stall_s | -0.009141 [-0.027, 0] | tie |
+| all | dashjs_throughput | bitrate_kbps | 9.324 [-63.23, 107.6] | tie |
+| all | dashjs_throughput | switches | 1.227 [0.9597, 1.51] | LOSS |
+| all | dashjs_throughput | p1203 | -0.06127 [-0.09282, -0.01982] | LOSS |
+| all | dashjs_throughput | yin_qoe_vmaf | -2.381 [-2.881, -1.7] | LOSS |
+| all | dashjs_throughput | worst_stall_s | -0.004435 [-0.01279, 0] | tie |
+| all | dashjs_throughput | worst_segment_bitrate_kbps | -468.1 [-480.7, -453] | LOSS |
+| all | dashjs_throughput | worst_switch_step_rungs | 0.2667 [0.04667, 0.4966] | LOSS |
+| all | dashjs_throughput | worst_segment_vmaf | -49.37 [-50.38, -48.15] | LOSS |
+| all | dashjs_throughput | stall_s_p90 | 0 [0, 0] | tie |
+| all | dashjs_throughput | stall_s_p99 | -0.04617 [-1.281, 0] | tie |
+| all | dashjs_bola | yin_qoe | 12.32 [-56.25, 103.5] | tie |
+| all | dashjs_bola | rebuffer_ratio | -4.413e-05 [-0.0001272, 0] | tie |
+| all | dashjs_bola | vmaf_mean | -1.198 [-1.725, -0.5369] | LOSS |
+| all | dashjs_bola | stall_count | -0.01333 [-0.03356, 0] | tie |
+| all | dashjs_bola | stall_s | -0.004435 [-0.01279, 0] | tie |
+| all | dashjs_bola | bitrate_kbps | 25.02 [-54.98, 130.7] | tie |
+| all | dashjs_bola | switches | 1.127 [0.7666, 1.48] | LOSS |
+| all | dashjs_bola | p1203 | -0.04263 [-0.07896, 0.002847] | tie |
+| all | dashjs_bola | yin_qoe_vmaf | -2.023 [-2.628, -1.28] | LOSS |
+| all | dashjs_bola | worst_stall_s | -0.004435 [-0.01279, 0] | tie |
+| all | dashjs_bola | worst_segment_bitrate_kbps | -458.8 [-475.6, -438.9] | LOSS |
+| all | dashjs_bola | worst_switch_step_rungs | 0.2533 [0.02013, 0.4899] | LOSS |
+| all | dashjs_bola | worst_segment_vmaf | -47.85 [-49.47, -45.94] | LOSS |
+| all | dashjs_bola | stall_s_p90 | 0 [0, 0] | tie |
+| all | dashjs_bola | stall_s_p99 | -0.04617 [-0.5748, 0] | tie |
+| all | released_robustmpc | yin_qoe | 392.2 [329.7, 461.2] | WIN |
