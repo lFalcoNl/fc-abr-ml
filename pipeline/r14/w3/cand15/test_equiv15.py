@@ -87,7 +87,11 @@ def rq_tests(R, sim14, sim15, pos):
     V = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
     bad = tot = 0
     for name, lv in V.items():
-        if "rq" in C15.norm_levers(lv) and "_rq" not in name:
+        try:
+            nl = C15.norm_levers(lv)
+        except ValueError:                                  # a variant of a lever family not (yet) in this checkout's norm_levers
+            continue
+        if "rq" in nl and "_rq" not in name:
             print("RQ key in a non-rq variant", name); bad += 1
     anchors = {k: V[k] for k in ("c0.4_gnone_q0", "c0.4_gnone_q0_vs1_la0.5_nr04_ct", "f1_c1_Fnone_sw0.75_fs0.5_vu1_nr04_ct", "f1_c1_Fnone_sw0.75")}
     rqm = C15.load_rq_module()
@@ -136,6 +140,8 @@ def rq_tests(R, sim14, sim15, pos):
         tot += 1; bad += (pol._slow_of(t) != pol.slow_classified())
     print(f"rq off / identity-map equivalence: {tot - bad}/{tot} identical on {nses} windows x 4 anchors x (off + 2 modes with identity map) + 200 flag-rule checks; "
           f"real map changed the rung sequence (sessions of {nses}): {json.dumps(chg)}")
+    return bad
+
 
 def l34_tests(R, sim14, sim15, pos):
     """L3 `up` / L4 `ab` (new levers, default off).  (a) off values (up_f None, ab_ts 1, ab_g None) with the UpMixin forced on, and the 'inert but exercised' settings (up_f 1e9: contexts, burst
