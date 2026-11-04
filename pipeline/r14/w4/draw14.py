@@ -59,6 +59,7 @@ EXCLUDED = {
     "2023-12": "rp13 (draw_r13.json; RP13 browser look; BURNED, R14 dev data)",
     "2024-01": "test8 (puffer8)",
     "2024-04": "rp10 (draw_rp10.json; RP10 browser look)",
+    "2024-05": "devweek14 (draw_devweek14.json; R14 dev-holdout + confirm + stage B; BURNED for registered looks)",
     "2024-06": "test9 (draw9.json)",
     "2024-07": "rp9 (draw_rp9.json; BURNED at R11-start, R14 dev data)",
     "2024-08": "s11 (draw_s11.json; look stopped, counts as read: burned)",
