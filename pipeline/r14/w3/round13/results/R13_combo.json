@@ -1,0 +1,491 @@
+{
+ "variants": {
+  "d1": {
+   "primary": {
+    "dashjs_throughput|yin_qoe|sup+": {
+     "diff": 334.73247443966414,
+     "bound": 284.767647700146,
+     "pass": true
+    },
+    "dashjs_throughput|vmaf_mean|sup+": {
+     "diff": 2.2859268666666663,
+     "bound": 1.8708649213991988,
+     "pass": true
+    },
+    "dashjs_throughput|rebuffer_ratio|sup-": {
+     "diff": -0.00028759912547280585,
+     "bound": 2.3742911763155224e-06,
+     "pass": false
+    },
+    "dashjs_bola|yin_qoe|sup+": {
+     "diff": 346.58660290634896,
+     "bound": 292.6308333414009,
+     "pass": true
+    },
+    "dashjs_bola|vmaf_mean|sup+": {
+     "diff": 3.4666146666666666,
+     "bound": 2.9701879057069207,
+     "pass": true
+    },
+    "dashjs_bola|rebuffer_ratio|ni": {
+     "diff": -5.525961911753061e-05,
+     "bound": 0.00018957369363924986,
+     "pass": true
+    },
+    "released_robustmpc|yin_qoe|sup+": {
+     "diff": 419.3031080786636,
+     "bound": 373.64352885359455,
+     "pass": true
+    },
+    "released_robustmpc|vmaf_mean|sup+": {
+     "diff": 3.7117891333333355,
+     "bound": 3.3164945701868116,
+     "pass": true
+    },
+    "released_robustmpc|rebuffer_ratio|ni": {
+     "diff": 0.00021667104818493926,
+     "bound": 0.0006212137641902004,
+     "pass": true
+    },
+    "released_fugu|yin_qoe|sup+": {
+     "diff": 393.5269558705625,
+     "bound": 111.08900997053142,
+     "pass": true
+    },
+    "released_fugu|vmaf_mean|sup+": {
+     "diff": 0.45929186666666727,
+     "bound": 0.3285227337883961,
+     "pass": true
+    },
+    "released_fugu|rebuffer_ratio|sup-": {
+     "diff": -0.008675553057868716,
+     "bound": -0.006520346228440196,
+     "pass": true
+    }
+   },
+   "secondary": {
+    "dashjs_throughput|stall_count": {
+     "diff": -0.1,
+     "lo": -0.15082731537610036,
+     "hi": -0.05332890365448504,
+     "fail": false
+    },
+    "dashjs_throughput|stall_s": {
+     "diff": -0.025911740040967475,
+     "lo": -0.06157623946321575,
+     "hi": 0.014447158520793478,
+     "fail": false
+    },
+    "dashjs_throughput|bitrate_kbps": {
+     "diff": 369.5439506666667,
+     "lo": 305.4662710595905,
+     "hi": 436.1690777549669,
+     "fail": false
+    },
+    "dashjs_throughput|switches": {
+     "diff": 0.043333333333333335,
+     "lo": -0.2962315124689625,
+     "hi": 0.3724832214765101,
+     "fail": false
+    },
+    "dashjs_throughput|p1203": {
+     "diff": 0.20088053709912101,
+     "lo": 0.16826369577643402,
+     "hi": 0.2350045385688479,
+     "fail": false
+    },
+    "dashjs_throughput|yin_qoe_vmaf": {
+     "diff": 2.459266774655473,
+     "lo": 1.8906174509253841,
+     "hi": 3.0698130823476877,
+     "fail": false
+    },
+    "dashjs_throughput|worst_stall_s": {
+     "diff": -0.03040927167621581,
+     "lo": -0.052342768708456874,
+     "hi": -0.012667257258606535,
+     "fail": false
+    },
+    "dashjs_throughput|worst_segment_bitrate_kbps": {
+     "diff": 12.8728,
+     "lo": 0.4594776595991728,
+     "hi": 25.626865279965937,
+     "fail": false
+    },
+    "dashjs_throughput|worst_switch_step_rungs": {
+     "diff": -0.18666666666666668,
+     "lo": -0.2937341115868344,
+     "hi": -0.07868376881329378,
+     "fail": false
+    },
+    "dashjs_throughput|worst_segment_vmaf": {
+     "diff": 0.12011999999999996,
+     "lo": -0.7812199586092716,
+     "hi": 1.0488314354304635,
+     "fail": false
+    },
+    "dashjs_throughput|stall_s_p90": {
+     "diff": 0.0,
+     "lo": -0.06988598362924253,
+     "hi": 0.0,
+     "fail": false
+    },
+    "dashjs_throughput|stall_s_p99": {
+     "diff": 1.1438642404843158,
+     "lo": -2.8136507069580965,
+     "hi": 3.958058710301966,
+     "fail": false
+    },
+    "dashjs_bola|stall_count": {
+     "diff": -0.06666666666666667,
+     "lo": -0.09966804114901026,
+     "hi": -0.035830618892508145,
+     "fail": false
+    },
+    "dashjs_bola|stall_s": {
+     "diff": -0.0013371167079362205,
+     "lo": -0.02820667978017762,
+     "hi": 0.03529039516582819,
+     "fail": false
+    },
+    "dashjs_bola|bitrate_kbps": {
+     "diff": 396.52746959999996,
+     "lo": 326.0355192572904,
+     "hi": 472.274974776024,
+     "fail": false
+    },
+    "dashjs_bola|switches": {
+     "diff": 0.23,
+     "lo": -0.09636162624029156,
+     "hi": 0.5527046783625734,
+     "fail": false
+    },
+    "dashjs_bola|p1203": {
+     "diff": 0.24630558977461697,
+     "lo": 0.20567139648827445,
+     "hi": 0.28660876562578935,
+     "fail": false
+    },
+    "dashjs_bola|yin_qoe_vmaf": {
+     "diff": 3.944061527989411,
+     "lo": 3.203261630667894,
+     "hi": 4.691251804452279,
+     "fail": false
+    },
+    "dashjs_bola|worst_stall_s": {
+     "diff": -0.021979037684387394,
+     "lo": -0.03687766988641084,
+     "hi": -0.008838366655739954,
+     "fail": false
+    },
+    "dashjs_bola|worst_segment_bitrate_kbps": {
+     "diff": 88.39436,
+     "lo": 67.85363427683616,
+     "hi": 109.96630070430601,
+     "fail": false
+    },
+    "dashjs_bola|worst_switch_step_rungs": {
+     "diff": -0.4633333333333333,
+     "lo": -0.6179401993355482,
+     "hi": -0.31333333333333335,
+     "fail": false
+    },
+    "dashjs_bola|worst_segment_vmaf": {
+     "diff": 9.313786666666669,
+     "lo": 7.050446454918033,
+     "hi": 11.63012823072182,
+     "fail": false
+    },
+    "dashjs_bola|stall_s_p90": {
+     "diff": 0.0,
+     "lo": -0.06319653699100589,
+     "hi": 0.0,
+     "fail": false
+    },
+    "dashjs_bola|stall_s_p99": {
+     "diff": 2.594682389304465,
+     "lo": -1.066327055558856,
+     "hi": 3.958058710301966,
+     "fail": false
+    },
+    "released_robustmpc|stall_count": {
+     "diff": 0.006666666666666667,
+     "lo": -0.016611295681063124,
+     "hi": 0.03322259136212625,
+     "fail": false
+    },
+    "released_robustmpc|stall_s": {
+     "diff": 0.032404235521175245,
+     "lo": -0.009839380699896145,
+     "hi": 0.09460273274363926,
+     "fail": false
+    },
+    "released_robustmpc|bitrate_kbps": {
+     "diff": 305.0280720000001,
+     "lo": 245.85089784340812,
+     "hi": 368.217955104149,
+     "fail": false
+    },
+    "released_robustmpc|switches": {
+     "diff": -10.56,
+     "lo": -11.308742867761186,
+     "hi": -9.832151105902698,
+     "fail": false
+    },
+    "released_robustmpc|p1203": {
+     "diff": 0.26582163522096325,
+     "lo": 0.23474695876107743,
+     "hi": 0.29807717896459873,
+     "fail": false
+    },
+    "released_robustmpc|yin_qoe_vmaf": {
+     "diff": 4.201673424844346,
+     "lo": 3.5478045976958037,
+     "hi": 4.883336674841332,
+     "fail": false
+    },
+    "released_robustmpc|worst_stall_s": {
+     "diff": -0.010965485051939077,
+     "lo": -0.02623764890630878,
+     "hi": 0.0007068866289348726,
+     "fail": false
+    },
+    "released_robustmpc|worst_segment_bitrate_kbps": {
+     "diff": 409.5940933333333,
+     "lo": 389.66289514239503,
+     "hi": 428.33446212768894,
+     "fail": false
+    },
+    "released_robustmpc|worst_switch_step_rungs": {
+     "diff": -0.21666666666666667,
+     "lo": -0.38538914653090384,
+     "hi": -0.04375650189603673,
+     "fail": false
+    },
+    "released_robustmpc|worst_segment_vmaf": {
+     "diff": 44.30607000000001,
+     "lo": 42.47716688435375,
+     "hi": 46.02533368367349,
+     "fail": false
+    },
+    "released_robustmpc|stall_s_p90": {
+     "diff": 0.0,
+     "lo": 0.0,
+     "hi": 0.0,
+     "fail": false
+    },
+    "released_robustmpc|stall_s_p99": {
+     "diff": 4.218134136912514,
+     "lo": -1.5668462052763208,
+     "hi": 6.185064150927946,
+     "fail": false
+    },
+    "released_fugu|stall_count": {
+     "diff": -0.8866666666666667,
+     "lo": -1.063973063973064,
+     "hi": -0.7171590909090908,
+     "fail": false
+    },
+    "released_fugu|stall_s": {
+     "diff": -5.399638334343808,
+     "lo": -14.903455208602939,
+     "hi": -0.6610915049877313,
+     "fail": false
+    },
+    "released_fugu|bitrate_kbps": {
+     "diff": -88.02523573333313,
+     "lo": -110.39229176873985,
+     "hi": -66.22573349721364,
+     "fail": true
+    },
+    "released_fugu|switches": {
+     "diff": -8.783333333333333,
+     "lo": -9.605278158751927,
+     "hi": -7.949148218609478,
+     "fail": false
+    },
+    "released_fugu|p1203": {
+     "diff": 0.2229626781490534,
+     "lo": 0.19082139266323128,
+     "hi": 0.2550217303741435,
+     "fail": false
+    },
+    "released_fugu|yin_qoe_vmaf": {
+     "diff": 11.625588897907647,
+     "lo": 2.268302365049028,
+     "hi": 30.488532876317624,
+     "fail": false
+    },
+    "released_fugu|worst_stall_s": {
+     "diff": -1.1233289816093444,
+     "lo": -2.4018942215349837,
+     "hi": -0.4386564666771083,
+     "fail": false
+    },
+    "released_fugu|worst_segment_bitrate_kbps": {
+     "diff": 407.61269333333337,
+     "lo": 387.242204721244,
+     "hi": 426.6477689756817,
+     "fail": false
+    },
+    "released_fugu|worst_switch_step_rungs": {
+     "diff": -2.3833333333333333,
+     "lo": -2.539937699680511,
+     "hi": -2.2214532871972317,
+     "fail": false
+    },
+    "released_fugu|worst_segment_vmaf": {
+     "diff": 44.20039333333334,
+     "lo": 42.356366483050856,
+     "hi": 45.929503581620196,
+     "fail": false
+    },
+    "released_fugu|stall_s_p90": {
+     "diff": -2.877214728861214,
+     "lo": -3.7561728967960484,
+     "hi": -1.9309819412287494,
+     "fail": false
+    },
+    "released_fugu|stall_s_p99": {
+     "diff": -10.273847585279984,
+     "lo": -105.95765473201136,
+     "hi": -2.3125516988955397,
+     "fail": false
+    }
+   },
+   "strata": {
+    "all": {
+     "dashjs_throughput|yin_qoe|sup+": {
+      "diff": 111.32599194544203,
+      "bound": 56.763250969554065,
+      "pass": true
+     },
+     "dashjs_throughput|vmaf_mean|sup+": {
+      "diff": 0.5811902666666663,
+      "bound": 0.21225269310961908,
+      "pass": true
+     },
+     "dashjs_throughput|rebuffer_ratio|sup-": {
+      "diff": -9.032979776403914e-05,
+      "bound": 0.0,
+      "pass": false
+     },
+     "dashjs_bola|yin_qoe|sup+": {
+      "diff": 123.29564016210648,
+      "bound": 63.14771837343436,
+      "pass": true
+     },
+     "dashjs_bola|vmaf_mean|sup+": {
+      "diff": 0.8747542666666666,
+      "bound": 0.4149609079112222,
+      "pass": true
+     },
+     "dashjs_bola|rebuffer_ratio|ni": {
+      "diff": -4.412747141227636e-05,
+      "bound": 0.0,
+      "pass": true
+     },
+     "released_robustmpc|yin_qoe|sup+": {
+      "diff": 503.2177350086447,
+      "bound": 447.9465970217248,
+      "pass": true
+     },
+     "released_robustmpc|vmaf_mean|sup+": {
+      "diff": 2.4054633333333384,
+      "bound": 2.1269806200000048,
+      "pass": true
+     },
+     "released_robustmpc|rebuffer_ratio|ni": {
+      "diff": 0.0,
+      "bound": 0.0,
+      "pass": true
+     },
+     "released_fugu|yin_qoe|sup+": {
+      "diff": 130.99451959771585,
+      "bound": 122.40969290203483,
+      "pass": true
+     },
+     "released_fugu|vmaf_mean|sup+": {
+      "diff": 0.9707277333333358,
+      "bound": 0.9093154899328881,
+      "pass": true
+     },
+     "released_fugu|rebuffer_ratio|sup-": {
+      "diff": -0.0011789301508810064,
+      "bound": -0.00042465059454536205,
+      "pass": true
+     }
+    },
+    "hard": {
+     "dashjs_throughput|yin_qoe|sup+": {
+      "diff": 558.1389569338863,
+      "bound": 490.7441281528832,
+      "pass": true
+     },
+     "dashjs_throughput|vmaf_mean|sup+": {
+      "diff": 3.9906634666666667,
+      "bound": 3.383898080649551,
+      "pass": true
+     },
+     "dashjs_throughput|rebuffer_ratio|sup-": {
+      "diff": -0.0004848684531815726,
+      "bound": 9.548970934671303e-05,
+      "pass": false
+     },
+     "dashjs_bola|yin_qoe|sup+": {
+      "diff": 569.8775656505915,
+      "bound": 494.71202295455953,
+      "pass": true
+     },
+     "dashjs_bola|vmaf_mean|sup+": {
+      "diff": 6.0584750666666665,
+      "bound": 5.376577806989463,
+      "pass": true
+     },
+     "dashjs_bola|rebuffer_ratio|ni": {
+      "diff": -6.639176682278487e-05,
+      "bound": 0.00042784759751227704,
+      "pass": true
+     },
+     "released_robustmpc|yin_qoe|sup+": {
+      "diff": 335.38848114868256,
+      "bound": 269.26436647151263,
+      "pass": true
+     },
+     "released_robustmpc|vmaf_mean|sup+": {
+      "diff": 5.018114933333333,
+      "bound": 4.338524862092862,
+      "pass": true
+     },
+     "released_robustmpc|rebuffer_ratio|ni": {
+      "diff": 0.0004333420963698785,
+      "bound": 0.001233964398680253,
+      "pass": false
+     },
+     "released_fugu|yin_qoe|sup+": {
+      "diff": 656.059392143409,
+      "bound": 91.77141822668527,
+      "pass": true
+     },
+     "released_fugu|vmaf_mean|sup+": {
+      "diff": -0.05214400000000116,
+      "bound": -0.2993058329595422,
+      "pass": false
+     },
+     "released_fugu|rebuffer_ratio|sup-": {
+      "diff": -0.01617217596485642,
+      "bound": -0.012215041098826034,
+      "pass": true
+     }
+    }
+   },
+   "fail_primary": [
+    "dashjs_throughput|rebuffer_ratio|sup-"
+   ],
+   "fail_secondary": [
+    "released_fugu|bitrate_kbps"
+   ],
+   "n_fail": 2
+  }
+ }
+}
