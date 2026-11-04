@@ -214,3 +214,8 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 ## 2026-11-04 17:55Z: seed and deposit defaults (coordinator; owner said "work" without answering)
 - Seed: unless the owner allows api.drand.sh before the freeze, the final-week seed is OS randomness committed and pushed before the draw (the registered procedure), with the git push time as the public timestamp.
 - Public deposit (Zenodo/OpenTimestamps): not done without the owner's explicit yes (outward, public). The freeze is timestamped by its push to GitHub; the paper's artifact deposit is the owner's step after the result.
+
+## 2026-11-04 18:00Z: N granularity and enrichment fallback (coordinator)
+- N must be a multiple of 3000 (kit segments of 60 windows x 50 machines): allowed N = 3000, 6000, 9000, 12000; power14/freeze14 step 3000.
+- Enrichment fallback (fewer than N/2 slow windows in the drawn week): N_eff = 2S rounded DOWN to a multiple of 3000 (minimum 3000; below that the next complete month in the draw order is used, as already registered). Fixed now so no amendment is needed after the draw.
+- dashjs_dynamic is played on the main windows as a 6th descriptive arm (arm_order6) and in the replicate; W1 switches gate14 to arm_order6.
