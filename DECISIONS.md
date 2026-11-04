@@ -210,3 +210,7 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 ## 2026-11-04 17:40Z: failure rules at every confirmatory step; W4c merged (12da3c5c)
 - CONF, reserve_fresh browser check, dev-week holdout look and stage B: each is a single look; a failure at any of them = stop and report that candidate's result (no re-pick, no re-look on the same data). A new candidate after such a failure would need new never-read development data, which only the owner can authorise.
 - drand: the coordinator's container cannot reach api.drand.sh (proxy 403); the owner is asked to allow that domain before the freeze, otherwise the seed falls back to OS randomness committed and pushed before the draw (the earlier, already-registered procedure).
+
+## 2026-11-04 17:55Z: seed and deposit defaults (coordinator; owner said "work" without answering)
+- Seed: unless the owner allows api.drand.sh before the freeze, the final-week seed is OS randomness committed and pushed before the draw (the registered procedure), with the git push time as the public timestamp.
+- Public deposit (Zenodo/OpenTimestamps): not done without the owner's explicit yes (outward, public). The freeze is timestamped by its push to GitHub; the paper's artifact deposit is the owner's step after the result.
