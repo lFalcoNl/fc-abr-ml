@@ -21,6 +21,16 @@ sys.path.insert(0, str(HERE))
 import run15 as R  # noqa: E402
 
 LIST = HERE / "lists" / "screen.json"
+LIST_NAME = "screen"
+
+
+def set_list(arg: str) -> Path:
+    """--list screen|sel|conf or a path to a list json (same schema: windows[{i,set,pos,name,stratum,seed}]); sets S.LIST / S.LIST_NAME."""
+    global LIST, LIST_NAME
+    p = Path(arg)
+    LIST = p if p.exists() else HERE / "lists" / f"{arg}.json"
+    LIST_NAME = LIST.stem
+    return LIST
 OUT = HERE / "results" / "rows"
 COMPARATORS = ["dashjs_throughput", "dashjs_bola", "released_robustmpc", "released_fugu"]
 GRID = [dict(repl_scale=c, repl_guard=g, qc_s=q) for c, g, q in itertools.product((0.0, 0.5, 1.0), (None, 8, 12), (0.0, 0.36))]
@@ -36,7 +46,13 @@ def loader():
     from abr.data.traces import Trace, TraceSample
     puffer6.FIRST_DAY["rp13"], puffer6.KEEP6["rp13"] = dt.date(2023, 12, 1), 6000
     puffer6.SEALED_OK = True
+    sets = {w["set"] for w in json.loads(LIST.read_text())["windows"]}
     z = {s: dict(np.load(CACHE / f"windows6_{s}.npz")) for s in ("rp13", "rp9")}       # read once
+    if "train6" in sets:                                       # train6 lives only in the main checkout (the fable worktree has no copy)
+        import hashlib
+        f6 = Path(os.environ.get("R15_MAIN", "/home/user/fc-abr")) / "datasets" / "puffer" / "windows6_train6.npz"
+        assert hashlib.sha256(f6.read_bytes()).hexdigest() == "491a57ff43329fa4b16e09dad32d598bff223b12155609b79f8294eadd594499", "train6 window file changed"
+        z["train6"] = dict(np.load(f6))
 
     def mk(s, p):
         d = z[s]
@@ -48,6 +64,8 @@ def loader():
     assert w9.name == mk("rp9", 7).name and w9.samples == mk("rp9", 7).samples
     w13 = puffer6.load("rp13", [11])[0]
     assert w13.name == mk("rp13", 11).name and w13.samples == mk("rp13", 11).samples
+    if "train6" in z:       # same Trace construction as puffer6.load("train6", ...) (rp9/rp13 parity above uses the same constructor code)
+        assert len(z["train6"]["names"]) == 30000
     return mk
 
 

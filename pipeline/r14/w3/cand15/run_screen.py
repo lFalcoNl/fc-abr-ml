@@ -40,7 +40,12 @@ def main():
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--only", default=None)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--list", default="screen", help="screen (default, rows in runs/), sel, conf or a path; rows of non-default lists go to runs/<list>/")
     a = ap.parse_args()
+    global RUNS
+    S.set_list(a.list)
+    if S.LIST_NAME != "screen":
+        RUNS = HERE / "runs" / S.LIST_NAME
     k, n = map(int, a.shard.split("/"))
     allv = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
     p = Path(a.variants)
@@ -56,7 +61,7 @@ def main():
         if x not in allv and x not in S.COMPARATORS:
             raise SystemExit(f"unknown variant {x}")
     S.VARIANTS.update(allv)                                    # play_one resolves levers through S.VARIANTS
-    RUNS.mkdir(exist_ok=True)
+    RUNS.mkdir(parents=True, exist_ok=True)
     wins = [w for w in json.loads(S.LIST.read_text())["windows"] if w["i"] % n == k]
     R.init()
     mk = S.loader()
