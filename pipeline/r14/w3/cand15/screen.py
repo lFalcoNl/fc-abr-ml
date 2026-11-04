@@ -83,6 +83,37 @@ def play_one(w, key: str, seed: int):
     return m, st
 
 
+def play_one_v2(w, key: str, seed: int):
+    """v2 row payload: (m, alt, st).  m = metrics under the PRIMARY rule (onscreen_tw); alt = {mode: {field: value}} only the fields of the other two modes that differ
+    from m (stall/startup fields are identical in all modes), so that all three metric sets are stored: {**m, **alt[mode]}.  st also holds the per-index copies
+    [[rung, arrival_t], ...] and the playhead breakpoints [[wall_t, media_pos], ...] (sim15/onscreen.py inputs).  Released arms start at rung 2 (R.SCREEN_OPTS_V2)."""
+    sim15 = R.sim15
+    o = R.SCREEN_OPTS_V2
+    if key in VARIANTS:
+        s = R.ml_session(w, seed, VARIANTS[key], o)
+    else:
+        s = sim15.session(key, w, 0, o)
+    import score15
+    ms = score15.score_modes(s, R.sim14.K)
+    m = ms["onscreen_tw"]
+    alt = {k: {f: v for f, v in ms[k].items() if m.get(f) != v} for k in ("last_download", "strict_in_time")}
+    st = {k: v for k, v in s.sim15.items() if k in ("requests", "redo_requests", "redo_bytes", "total_bytes", "episodes", "applied", "blocked", "wasted_redo")}
+    rg = list(s.rungs)
+    st["upswitches"] = sum(1 for a, b in zip(rg, rg[1:]) if b > a)
+    st["abandons"] = int(s.abandons)
+    st["first_rung"] = int(s.sim15["seq"][0][1])
+    st["copies"] = [[[r, round(t, 6)] for r, t in c] for c in s.sim15["copies"]]
+    st["playhead"] = [[round(t, 6), round(p, 6)] for t, p in s.sim15["playhead"]]
+    return m, alt, st
+
+
+def mode_rows(r: dict, mode: str) -> dict:
+    """A v2 row as a v1-shaped row for one scoring mode (r["m"] replaced)."""
+    if mode == "onscreen_tw" or "alt" not in r:
+        return r
+    return {**r, "m": {**r["m"], **r["alt"][mode]}}
+
+
 def rows_done(shard_files):
     done = set()
     for f in shard_files:

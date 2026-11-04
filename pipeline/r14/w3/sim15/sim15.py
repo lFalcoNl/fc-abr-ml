@@ -42,6 +42,9 @@ class Opts:
     overhead_s: float = 0.0        # D1 optional per-request overhead (flag, default off)
     qc_delay_s: float = 0.0        # dead time of a quality change (browser logs: median 0.36 s between the previous completion and the next request
                                    # when the rung changes vs 5 ms otherwise; includes abandonment refetches); measured, not in dash.js source: flag, default off
+    puffer_first_rung: int = 0     # first-request rung of the released Puffer arms (released_*): 0 = sim14/sim15 historical default; the cand15 screen
+                                   # uses 2 (dash.js's default start rung, as the ML and the dash.js arms; panel item 1): flag, default unchanged
+    log: bool = False              # record the per-index copies (rung, arrival wall time) and the playhead breakpoints in session.sim15 (for sim15/onscreen.py); default off
     port: str = "ladder14"         # native arms: "ladder14" (ladder14/dashjs.py, sim14 default) or "dashjs14" (sim14/dashjs14.py, 4.7.4 port;
                                    # as round8/gate14 run it: BOLA pause + 500 ms polling hook, applied here per request)
 
@@ -98,6 +101,24 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
     consulted_n = -1
     abandon_until = -1e18
     pending_rebuf = 0.0
+    copies: list[list[tuple[int, float]]] = [[] for _ in range(K)]      # per index: every executed copy (rung, arrival wall time), in arrival order
+    ph: list[tuple[float, float]] = []                                  # playhead breakpoints (wall t, media position), see _mark
+    play_t0 = [None]
+
+    def _bend() -> float:
+        return seg_s * (nmax + 1)                                       # end of the buffered media; position = bend - buffer (sim15's own convention)
+
+    def _mark() -> None:
+        if o.log and ps.playing:
+            ph.append((ps.t_s, _bend() - ps.buffer_s))
+
+    def _pre(dt: float) -> None:
+        """Before the wall clock advances by dt: mark the position now and, if the buffer empties inside dt, where the stall starts."""
+        if o.log and ps.playing:
+            ph.append((ps.t_s, _bend() - ps.buffer_s))
+            if dt > ps.buffer_s + 1e-12:
+                ph.append((ps.t_s + ps.buffer_s, _bend()))
+
     st = dict(requests=0, redo_requests=0, redo_kbit=0.0, total_kbit=0.0, episodes=0, applied=0, wasted_redo=0, blocked=0,
               fast_switch_checks=0, redo_abandons=0)
     t_last_new = 0.0
@@ -177,12 +198,14 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         # ---- dead time of a quality change (flag; browser logs: median 0.36 s between the previous completion and the next request)
         qc_stall = 0.0
         if o.qc_delay_s > 0 and not first and rung != ps.last_rung:
+            _pre(o.qc_delay_s)
             ps.t_s += o.qc_delay_s
             ps.time_since_switch_s += o.qc_delay_s
             ps.time_since_stall_s += o.qc_delay_s
             if ps.playing:
                 qc_stall = max(0.0, o.qc_delay_s - ps.buffer_s)
                 ps.buffer_s = max(0.0, ps.buffer_s - o.qc_delay_s)
+            _mark()
         # ---- the request
         sample = _sample_at(trace, ps.t_s)
         row_sizes = [float(ladder.real_sizes[r][idx % len(ladder.real_sizes[r])]) for r in range(n_rungs)]
@@ -212,14 +235,19 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
             ps.last_rtt_ms = sample.rtt_ms
             ps.size_history.append(size_kbit)
             ps.dl_history.append(dl_s)
+        _pre(dl_s)
         ps.t_s += dl_s
         was_playing = ps.playing
+        copies[idx].append((int(rung), ps.t_s))
         if is_new:
             if not ps.playing:
                 rebuffer = 0.0
                 ps.buffer_s = min(cap, ps.buffer_s + seg_s)
                 if ps.buffer_s >= ladder.startup_buffer_s:
                     ps.playing = True
+                    play_t0[0] = ps.t_s
+                    if o.log:
+                        ph.append((ps.t_s, 0.0))
             else:
                 rebuffer = max(0.0, dl_s - ps.buffer_s) + qc_stall
                 ps.buffer_s = min(cap, max(0.0, ps.buffer_s - dl_s) + seg_s)
@@ -242,6 +270,7 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
                 st["applied"] += 1
             else:
                 st["wasted_redo"] += 1
+        _mark()
         switched = rung != ps.last_rung
         ps.cum_switches += 1.0 if switched else 0.0
         ps.cum_stall_events += 1.0 if rebuffer > 1e-6 else 0.0
@@ -274,10 +303,37 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
                 wrapped_s=max(0.0, t_last_new - trace.duration_s) if REAL_TIME_PLAYBACK else 0.0,
                 capped_downloads=ps.capped_downloads, abandons=ps.abandons)
     st["seq"] = seq
+    if o.log:
+        st["copies"] = [[(r, t) for r, t in c] for c in copies]
+        st["playhead"] = _compress_playhead(ph)
+        st["last_dl"] = list(last_dl)
+        st["play_t0"] = play_t0[0]
     st["redo_bytes"] = st["redo_kbit"] * 1000 / 8
     st["total_bytes"] = st["total_kbit"] * 1000 / 8
     object.__setattr__(s, "sim15", st)
     return s
+
+
+def _compress_playhead(ph: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Drop breakpoints on a straight line; assert every piece has slope 0 (stall) or 1 (playing) and that time and position never go back."""
+    pts: list[tuple[float, float]] = []
+    for t, p in ph:
+        if pts and abs(t - pts[-1][0]) < 1e-12 and abs(p - pts[-1][1]) < 1e-9:
+            continue
+        pts.append((t, p))
+    for (t0, p0), (t1, p1) in zip(pts, pts[1:]):
+        dt, dp = t1 - t0, p1 - p0
+        assert dt >= -1e-9 and dp >= -1e-6, ("playhead goes back", (t0, p0), (t1, p1))
+        assert abs(dp) < 1e-6 or abs(dp - dt) < 1e-6, ("playhead piece is neither a stall nor real-time", (t0, p0), (t1, p1))
+    out: list[tuple[float, float]] = []
+    for pt in pts:
+        if len(out) >= 2:
+            (ta, pa), (tb, pb) = out[-2], out[-1]
+            if (abs((pb - pa) - (tb - ta)) < 1e-6 and abs((pt[1] - pb) - (pt[0] - tb)) < 1e-6) or (abs(pb - pa) < 1e-6 and abs(pt[1] - pb) < 1e-6):
+                out[-1] = pt
+                continue
+        out.append(pt)
+    return out
 
 
 def policy_for15(arm: str, seed: int, port: str) -> tuple[Any, Any, int]:
@@ -293,6 +349,8 @@ def policy_for15(arm: str, seed: int, port: str) -> tuple[Any, Any, int]:
 
 def session(arm: str, w: Any, seed: int = 0, o: Opts = ON) -> Any:
     pol, rule, first = policy_for15(arm, seed, o.port)
+    if arm.startswith("released") and o.puffer_first_rung:
+        first = o.puffer_first_rung                      # start-rung fix (Opts.puffer_first_rung): the first request is this rung, nothing else changes
     if arm.startswith("released"):
         import released14 as rel
         rel.bind_sim(pol, w, sim14._D["C"]._W["tcp"])

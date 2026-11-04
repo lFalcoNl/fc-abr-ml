@@ -1,6 +1,7 @@
 """cand15 simulation helpers: sim15 (replacement ON, dash.js 4.7.4 port, qc_delay_s 0.36 by default) with the wrapped ML.  Development only."""
 from __future__ import annotations
 
+import dataclasses
 import os
 import sys
 from pathlib import Path
@@ -17,6 +18,9 @@ import sim14  # noqa: E402
 import sim15  # noqa: E402
 
 SCREEN_OPTS = sim15.Opts(replace=True, abandon_block=True, qc_delay_s=0.36, port="dashjs14")
+# The screen from the panel-item-1/2 fix on (rows in runs/<list>_v2): released Puffer arms start at rung 2 like every other arm; sessions log copies/arrivals/playhead
+# (sim15.Opts.log) so that the on-screen scorer (sim15/score15.py) can score them.  SCREEN_OPTS itself is unchanged (other tools import it).
+SCREEN_OPTS_V2 = dataclasses.replace(SCREEN_OPTS, puffer_first_rung=2, log=True)
 _BUILT: dict[Any, Any] = {}
 
 

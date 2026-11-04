@@ -40,14 +40,22 @@ def main():
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--only", default=None)
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--v2", action="store_true", help="panel items 1+2: released arms start at rung 2, rows hold all three scoring modes + copy/arrival/playhead logs; rows go to runs/<list>_v2/")
     ap.add_argument("--list", default="screen", help="screen (default, rows in runs/), sel, conf or a path; rows of non-default lists go to runs/<list>/")
     a = ap.parse_args()
     global RUNS
     S.set_list(a.list)
     if S.LIST_NAME != "screen":
         RUNS = HERE / "runs" / S.LIST_NAME
+    if a.v2:
+        RUNS = RUNS.parent / f"{S.LIST_NAME}_v2" if S.LIST_NAME != "screen" else HERE / "runs" / "screen_v2"
     k, n = map(int, a.shard.split("/"))
     allv = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
+    if a.variants.endswith(".json") and Path(a.variants).exists():                      # a variants file outside variants15.json (e.g. variants15_l5.json)
+        allv.update({v["name"]: v["levers"] for v in json.loads(Path(a.variants).read_text())["variants"]})
+    if a.v2 and not Path(a.variants).exists() and a.variants != "comparators":          # inline names in v2: look in every variants15*.json
+        for f_ in sorted(HERE.glob("variants15*.json")):
+            allv.update({v["name"]: v["levers"] for v in json.loads(f_.read_text())["variants"]})
     p = Path(a.variants)
     if a.variants == "comparators":
         names = list(S.COMPARATORS)
@@ -79,10 +87,15 @@ def main():
         t0 = time.perf_counter()
         for x in need:
             t1 = time.perf_counter()
-            m, st = S.play_one(tr, x, w["seed"])
+            if a.v2:
+                m, alt, st = S.play_one_v2(tr, x, w["seed"])
+                row = {"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": x, "v": 2, "m": m, "alt": alt, "st": st,
+                       "secs": round(time.perf_counter() - t1, 3)}
+            else:
+                m, st = S.play_one(tr, x, w["seed"])
+                row = {"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": x, "m": m, "st": st, "secs": round(time.perf_counter() - t1, 3)}
             with fname(x, k, n).open("a") as fh:
-                fh.write(json.dumps({"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": x, "m": m, "st": st,
-                                     "secs": round(time.perf_counter() - t1, 3)}) + "\n")
+                fh.write(json.dumps(row) + "\n")
         print(time.strftime("%H:%M:%S"), "window", w["i"], f"{time.perf_counter() - t0:.1f}s", flush=True)
     print("DONE", a.shard, flush=True)
 
