@@ -1,4 +1,4 @@
-# Vendored UNCHANGED from origin/claude/r14-w2 58371180be9b91ca8304eaf14335246eaaa343f3, pipeline/r14/metrics/cta2066.py (reference; ladder14 computes the same quantities from simulator sessions)
+# Copy of W2's FIRST cta2066.py (origin/claude/r14-w2 1a8a5c1f), NOT of 58371180: it lacks the worst_* fields added later. Reference only; ladder14 computes the same quantities from simulator sessions. The pinned, sha-checked current version is pipeline/r14/w3/sim14/metrics_pinned/cta2066.py (score14.PINS).
 """CTA-2066 (CTA/WAVE, "Streaming Quality of Experience Events, Properties and Metrics") metrics from an event log.
 
 Section numbers: the spec PDF was not reachable from the build network (shop.cta.tech blocked); the section
