@@ -241,6 +241,7 @@ def main() -> None:
     ap.add_argument("--windows", required=True)
     ap.add_argument("--tag", required=True)
     ap.add_argument("--lanes", type=int, default=8)
+    ap.add_argument("--id-map", default="", help='JSON {"<window id>": <window index in the week>} (enrich14.py): ids are positions in the enriched sample; rows are labelled by id')
     ap.add_argument("--no-fast-switch", action="store_true", help="replicate mode: dash.js fastSwitchEnabled=false for all arms (descriptive, outside the Holm family)")
     ap.add_argument("--arms", default=",".join(DEFAULT_ARMS))
     ap.add_argument("--slice", default="")
@@ -251,8 +252,9 @@ def main() -> None:
     a = ap.parse_args()
     if a.no_fast_switch:
         os.environ["RD14_FASTSWITCH"] = "0"
-    idx = indices(a.windows, 3000 if a.week == "rp9" else 6000)
-    wins = load_windows(a.week, idx)
+    idx = indices(a.windows, 10**6 if a.id_map else (3000 if a.week == "rp9" else 6000))
+    idmap = json.loads(Path(a.id_map).read_text())["map"] if a.id_map else None
+    wins = load_windows(a.week, [idmap[str(i)] for i in idx] if idmap else idx)
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None
     t0 = time.time()
     try:

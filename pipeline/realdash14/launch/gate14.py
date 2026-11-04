@@ -94,7 +94,16 @@ def plan(lst: dict, machine: int, segment, machine_file: dict | None) -> dict:
         pos = [i for i in range(len(rw)) if owner(i) == machine]
         if not pos:
             raise Refuse(f"machine {machine} owns no replicate window")
-        return {"positions": pos, "indices": [rw[p] for p in pos], "arm_orders": {}, "n_machine_windows": len(pos), "replicate": True}
+        orders_r: dict[str, list[str]] = {}
+        if machine_file is not None:
+            if machine_file.get("machine") != machine:
+                raise Refuse(f"machine file is for machine {machine_file.get('machine')}, not {machine}")
+            mr = {w["window"]: w["arm_order6"] for w in machine_file.get("replicate", [])}
+            for p in pos:
+                if rw[p] not in mr or sorted(mr[rw[p]]) != sorted(ARMS + EXTRA_ARMS):
+                    raise Refuse(f"machine file has no valid 6-arm order for replicate window {rw[p]}")
+                orders_r[str(rw[p])] = mr[rw[p]]
+        return {"positions": pos, "indices": [rw[p] for p in pos], "arm_orders": orders_r, "n_machine_windows": len(pos), "replicate": True}
     if segment not in range(n_segments(lst)):
         raise Refuse(f"machine {machine} / segment {segment} out of range")
     wl = lst["windows"]
@@ -110,14 +119,14 @@ def plan(lst: dict, machine: int, segment, machine_file: dict | None) -> dict:
     if machine_file is not None:
         if machine_file.get("machine") != machine:
             raise Refuse(f"machine file is for machine {machine_file.get('machine')}, not {machine}")
-        mf = {w["i"]: w["arm_order"] for seg in machine_file["segments"] for w in seg}
+        mf = {w["i"]: w.get("arm_order6") or w["arm_order"] for seg in machine_file["segments"] for w in seg}      # 6 arms (dashjs_dynamic descriptive) when drawn
         if set(mf) != set(mine) and not test:
             raise Refuse("machine file positions differ from the owner rule's positions")
         for p in pos:
             if p not in mf:
                 raise Refuse(f"machine file has no arm_order for list position {p}")
-            if sorted(mf[p]) != sorted(ARMS):
-                raise Refuse(f"arm_order of position {p} is not a permutation of the 5 arms: {mf[p]}")
+            if sorted(mf[p]) not in (sorted(ARMS), sorted(ARMS + EXTRA_ARMS)):
+                raise Refuse(f"arm_order of position {p} is not a permutation of the 5 (or 6) arms: {mf[p]}")
             orders[str(wl[p])] = mf[p]
     return {"positions": pos, "indices": [wl[p] for p in pos], "arm_orders": orders, "n_machine_windows": len(mine)}
 
@@ -442,7 +451,8 @@ def run(a: argparse.Namespace) -> int:
     scored, status, winf, orderf, plog = outdir / f"{tg}.scored.jsonl", outdir / f"{tg}.status.json", outdir / f"{tg}.windows.json", outdir / f"{tg}.arm_order.json", outdir / f"{tg}.play.log"
     cmd = [sys.executable, str(REPO / "realdash14/play14.py"), "--week", week, "--windows", str(winf), "--play-s", str(PLAY_S), "--lanes", str(a.lanes),
            "--tag", tg, "--push-branch", branch, "--outdir", str(outdir)] + (["--arm-order-file", str(orderf)] if pl["arm_orders"] else []) \
-        + ["--arms", ",".join(ARMS + EXTRA_ARMS)] + (["--no-fast-switch"] if pl.get("replicate") else [])      # dashjs_dynamic on every window (descriptive); replicate: fastSwitch off
+        + ["--arms", ",".join(ARMS + EXTRA_ARMS)] + (["--no-fast-switch"] if pl.get("replicate") else []) \
+        + (["--id-map", str(a.idmap)] if getattr(a, "idmap", "") else [])      # dashjs_dynamic on every window (descriptive); replicate: fastSwitch off
     say(f"machine {K} segment {S}: {len(pl['indices'])} windows (list positions {pl['positions'][0]}..{pl['positions'][-1]}), week {week}")
     say("command: " + " ".join(cmd))
     checks = [("freeze/HEAD", lambda: check_freeze(Path(a.freeze))), ("host", check_host), ("scoring", check_scoring)]
@@ -553,6 +563,7 @@ def main() -> None:
     r.add_argument("--machine", type=int, required=True)
     r.add_argument("--segment", type=lambda s: s if s == "r" else int(s), required=True)
     r.add_argument("--machine-file", default="")
+    r.add_argument("--idmap", default=os.environ.get("RD14_IDMAP", ""), help="committed id->week-window map from enrich14.py (list ids are positions in the enriched sample)")
     r.add_argument("--lanes", type=int, default=min(4, os.cpu_count() or 4))
     r.add_argument("--outdir", default=RUNS_REL)
     r.add_argument("--dry-run", action="store_true")

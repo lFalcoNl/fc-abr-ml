@@ -48,3 +48,18 @@ def test_no_replicate_block_refuses():
     with pytest.raises(G.Refuse):
         G.plan(lst(6000), 0, "r", None)
     assert G.segment_ids(lst(6000)) == [0, 1]
+
+
+def test_w4_draw14_lists_and_machine_files():
+    """Lists and machine files exactly as main's draw14 writes them (N = 3000): arm_order6 is used on main and replicate windows."""
+    sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "w4"))
+    import draw14 as D
+    L = D.list_record(3000, "rp13")
+    wl = D.window_lists(3000, 14)
+    for K in (0, 7, 49):
+        mf = {"machine": K, "week": "rp13", "N": 3000, **wl[K]}
+        p0 = G.plan(L, K, 0, mf)
+        assert len(p0["indices"]) == 60 and all(len(v) == 6 for v in p0["arm_orders"].values())
+        pr = G.plan(L, K, "r", mf)
+        assert len(pr["indices"]) == 10 and pr["indices"][0] >= 3000 and all(len(v) == 6 for v in pr["arm_orders"].values())
+    assert G.segment_ids(L) == [0, "r"]
