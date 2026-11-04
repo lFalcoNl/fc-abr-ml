@@ -111,7 +111,21 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
         while (job := jobs.get()) is not None:
             out: dict[str, Any] = {"i": job["i"], "name": job["name"], "lane": n, "order": job["order"], "arms": {}, "logs": {}}
             for slot in job["order"]:
-                res = h.run_session(decider, f"w{job['i']}-{slot}", arm_name(slot, job["i"]), job["bw"], job["rtt"], job["n_segments"])
+                res = None
+                for attempt in range(3):                       # harness errors (no result, late start, lane start-up) are retried with a fresh Chromium;
+                    try:                                       # an arm-caused failure is recorded, never retried silently
+                        res = h.run_session(decider, f"w{job['i']}-{slot}", arm_name(slot, job["i"]), job["bw"], job["rtt"],
+                                            job["n_segments"], job.get("play_s", 0.0))
+                        break
+                    except RuntimeError as e:
+                        msg = str(e)
+                        harness_err = any(x in msg for x in ("produced no result", "late start", "did not start", "Address already in use"))
+                        print(f"session w{job['i']}-{slot} attempt {attempt}: {msg[:300]}", flush=True)
+                        if not harness_err or attempt == 2:
+                            out["arms"][slot] = {"arm": arm_name(slot, job["i"]), "error": msg[:2000], "attempts": attempt + 1}
+                            break
+                if res is None:
+                    continue
                 ev = res["events"]
                 out["arms"][slot] = {"arm": res["arm"], "summary": h.summary(res), "cpu_busy": res["cpu_busy"], "dropped": res.get("dropped")}
                 out["logs"][slot] = {k: res[k] for k in ("events", "extra", "server", "link", "played_s")}
@@ -121,7 +135,7 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
 
 
 def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14,
-         n_segments: int | None = None, slice_: tuple[int, int] | None = None, push_branch: str = "") -> None:
+         n_segments: int | None = None, slice_: tuple[int, int] | None = None, push_branch: str = "", play_s: float = 0.0) -> None:
     import harness14 as h
     prepare_host()
     sync = RowSync(push_branch, out) if push_branch else None
@@ -139,7 +153,7 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
         w = wins[j]
         order = list(arms)
         random.Random(order_seed * 1_000_003 + idx[j]).shuffle(order)
-        jobs.put({"i": idx[j], "name": w.name, "order": order, "n_segments": n_segments,
+        jobs.put({"i": idx[j], "name": w.name, "order": order, "n_segments": n_segments, "play_s": play_s,
                   "bw": [x.bandwidth_kbps for x in w.samples], "rtt": [x.rtt_ms for x in w.samples]})
     lanes = [ctx.Process(target=_lane, args=(n, jobs, results)) for n in range(n_lanes)]
     for _ in lanes:
@@ -162,7 +176,7 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
             lg.flush()
             fh.write(json.dumps(r) + "\n")
             fh.flush()
-            print(f"window {r['i']} lane {r['lane']}: " + " | ".join(f"{s}: {a['summary']}" for s, a in r["arms"].items()), flush=True)
+            print(f"window {r['i']} lane {r['lane']}: " + " | ".join(f"{s}: {a.get('summary', 'FAILED ' + a.get('error', '')[:80])}" for s, a in r["arms"].items()), flush=True)
             if sync:
                 sync.tick()
     for p in lanes:
@@ -200,6 +214,7 @@ def main() -> None:
     ap.add_argument("--lanes", type=int, default=8)
     ap.add_argument("--arms", default=",".join(DEFAULT_ARMS))
     ap.add_argument("--slice", default="")
+    ap.add_argument("--play-s", type=float, default=0.0, help="end every session when the media time reaches this many seconds (K=50: 100)")
     ap.add_argument("--push-branch", default="", help="restore rows from / push rows to this branch every 4 windows (durable across container restarts)")
     ap.add_argument("--outdir", default=str(HERE / "runs"))
     a = ap.parse_args()
@@ -208,7 +223,7 @@ def main() -> None:
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None
     t0 = time.time()
     try:
-        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch)  # type: ignore[arg-type]
+        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s)  # type: ignore[arg-type]
     except RuntimeError as e:
         print(f"lane failure: {e}", flush=True)
         os._exit(3)

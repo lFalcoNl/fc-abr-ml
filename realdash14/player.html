@@ -9,11 +9,11 @@
 // arm: dash.js's own ThroughputRule / BOLA (settings only), or a custom ABR rule (arms.js) through the official
 // custom-rule API (addABRCustomRule). Everything measured is taken from public dash.js / HTMLMediaElement events.
 const q = new URLSearchParams(location.search);
-const SID = q.get("sid"), ARM = q.get("arm"), N = +q.get("n"), START_AT = +q.get("start_at");
+const SID = q.get("sid"), ARM = q.get("arm"), N = +q.get("n"), START_AT = +q.get("start_at"), PLAY_S = +(q.get("play_s") || 0);   // PLAY_S > 0: the session ends when the media time reaches it (same media played by every arm)
 const v = document.getElementById("v");
 const t = () => performance.now();
 const events = [];                                   // the event log of pipeline/r14/metrics/EVENT_LOG_FORMAT.md
-const extra = {requests: [], abandons: [], decisions: [], ml_checks: [], native: []};
+const extra = {requests: [], abandons: [], decisions: [], ml_checks: [], native: [], meta: {}};
 const ev = (type, o) => events.push(Object.assign({t: t(), type}, o || {}));
 const bufNow = () => { const b = window.player ? window.player.getBufferLength('video') : 0; return Number.isFinite(b) ? b : 0; };
 const post = (path, body) => fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)}).then(r => r.json());
@@ -26,9 +26,12 @@ async function main() {
   player.updateSettings(settings);
   FCABR.installRules(player, ARM, cfg, {sid: SID, n: N, post, extra, video: v});
   const E = dashjs.MediaPlayer.events;
-  let firstFrame = false, ended = false, done = 0;
+  let firstFrame = false, ended = false;
+  const loadedIdx = new Set();
   const finish = async () => {
     if (ended) return; ended = true;
+    extra.meta.dup_index_count = (extra.meta.loads || 0) - loadedIdx.size;
+    extra.meta.ended_by = PLAY_S > 0 && v.currentTime >= PLAY_S ? "play_s" : "segments";
     ev("session_end", {media_time_s: v.currentTime});
     await post("/done", {sid: SID, events, extra, played_s: v.currentTime,
       dropped: v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality().droppedVideoFrames : -1});
@@ -38,8 +41,11 @@ async function main() {
   // (BUFFER_EMPTY when the buffer < streaming.buffer.stallThreshold 0.3 s, BUFFER_LOADED when >= 0.3 s) is only logged in extra.native:
   // for real stalls the native "waiting" fires at the same millisecond as BUFFER_EMPTY; a BUFFER_EMPTY without a native "waiting" (video kept playing)
   // is not a stall.
-  v.addEventListener("playing", () => { extra.native.push({t: t(), e: "playing", rate: v.playbackRate}); if (firstFrame) ev("playing"); });
-  v.addEventListener("waiting", () => { extra.native.push({t: t(), e: "waiting", rate: v.playbackRate}); if (firstFrame) ev("waiting"); });
+  v.addEventListener("playing", () => { extra.native.push({t: t(), e: "playing", rate: v.playbackRate}); if (firstFrame) ev("playing", {buffer_s: bufNow(), media_time_s: v.currentTime}); });
+  v.addEventListener("waiting", () => { extra.native.push({t: t(), e: "waiting", rate: v.playbackRate}); if (firstFrame) ev("waiting", {buffer_s: bufNow(), media_time_s: v.currentTime}); });
+  v.addEventListener("pause", () => extra.native.push({t: t(), e: "pause", ct: v.currentTime}));
+  v.addEventListener("seeking", () => extra.native.push({t: t(), e: "seeking", ct: v.currentTime}));
+  if (PLAY_S > 0) v.addEventListener("timeupdate", () => { if (v.currentTime >= PLAY_S) finish(); });
   player.on(E.BUFFER_EMPTY, e => extra.native.push({t: t(), e: "BUFFER_EMPTY", mt: e.mediaType}));
   player.on(E.BUFFER_LOADED, e => extra.native.push({t: t(), e: "BUFFER_LOADED", mt: e.mediaType}));
   const ffc = () => { if (!firstFrame) { firstFrame = true; ev("first_frame"); ev("playing"); } };
@@ -50,19 +56,25 @@ async function main() {
     ev("quality_change", {from_rung: e.oldQuality, to_rung: e.newQuality});
   });
   player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
+    if (e.error) { extra.errors = (extra.errors || []).concat(["segment error: " + JSON.stringify(e.error)]); return; }
     const r = e.request;
     if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
+    extra.meta.loads = (extra.meta.loads || 0) + 1;
+    loadedIdx.add(r.index);
     const o = {index: r.index, rung: r.quality, bytes: r.bytesLoaded, media_duration_s: r.duration,
                buffer_s: bufNow(), t_request_ms: (r.requestStartDate ? r.requestStartDate.getTime() - performance.timeOrigin : null)};
     ev("segment_loaded", o);
     extra.requests.push({index: r.index, rung: o.rung, bytes: o.bytes, start: +r.requestStartDate, first_byte: +r.firstByteDate,
                          end: +r.requestEndDate, t_end: t(), buffer_s: player.getBufferLength("video")});
-    if (++done >= N) setTimeout(finish, 250);
+    if (PLAY_S <= 0 && loadedIdx.size >= N) setTimeout(finish, 250);
   });
   player.on(E.FRAGMENT_LOADING_ABANDONED, e => extra.abandons.push({t: t(), index: e.request && e.request.index,
       rung: e.request && e.request.quality, buffer_s: player.getBufferLength("video")}));
   player.on(E.ERROR, e => { extra.errors = (extra.errors || []).concat([String(JSON.stringify(e.error || e))]); if (!firstFrame && events.length < 3) post('/done', {sid: SID, error: 'dash.js error: ' + JSON.stringify(e.error || e)}); });
-  const wait = START_AT - Date.now();                              // trace second 0: the manifest request
+  extra.meta.settings = JSON.stringify({buffer: player.getSettings().streaming.buffer, abr: player.getSettings().streaming.abr});
+  extra.meta.dashjs = player.getVersion();
+  const wait = START_AT - Date.now();
+  extra.meta.wait_ms = wait;                              // trace second 0: the manifest request
   if (wait < 0) throw new Error(`late start: ${(-wait / 1000).toFixed(2)} s after the trace began`);
   await new Promise(r => setTimeout(r, wait));
   player.initialize(v, location.origin + "/manifest.mpd", false);
