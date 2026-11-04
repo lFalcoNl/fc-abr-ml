@@ -186,6 +186,21 @@ class Srch:
 
     def values_on(self, traces: list[Any], S: B.St) -> np.ndarray:
         """(K scenarios, 8) objective of every first rung on the given traces from state S (S.t on the traces' clock)."""
+        if self.fetch_rule is None:
+            return self._values_on(traces, S)
+        # srch_abm: the learned rule reads the policy's session context and queue estimate at every download; the policy does not change during a
+        # decision, so both are computed once per decision (memo by policy id; values identical, ~4x faster).  Restored afterwards.
+        import abr.eval.abandon11 as A11
+        sc, qe = A11.session_context, A11.queue_estimate
+        memo: dict[Any, Any] = {}
+        A11.session_context = lambda pol: memo[("c", id(pol))] if ("c", id(pol)) in memo else memo.setdefault(("c", id(pol)), sc(pol))
+        A11.queue_estimate = lambda pol: memo[("q", id(pol))] if ("q", id(pol)) in memo else memo.setdefault(("q", id(pol)), qe(pol))
+        try:
+            return self._values_on(traces, S)
+        finally:
+            A11.session_context, A11.queue_estimate = sc, qe
+
+    def _values_on(self, traces: list[Any], S: B.St) -> np.ndarray:
         J = []
         for tr in traces:
             env = ScenEnv(tr, self.K)
