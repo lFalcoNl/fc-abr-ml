@@ -168,8 +168,12 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
         random.Random(order_seed * 1_000_003 + idx[j]).shuffle(order)
         if arm_orders and idx[j] in arm_orders:                  # per-machine arm_order from the freeze (mKK.json) wins over the seeded shuffle
             order = list(arm_orders[idx[j]])
-            if sorted(order) != sorted(arms):
+            extra = [x for x in arms if x not in order]               # arms beyond the frozen order (descriptive dashjs_dynamic): inserted at seeded positions,
+            if sorted(order + extra) != sorted(arms):                 # the frozen relative order of the other arms is untouched
                 raise SystemExit(f"arm order of window {idx[j]} is not a permutation of the arms: {order}")
+            rng = random.Random(order_seed * 7_000_001 + idx[j])
+            for x in extra:
+                order.insert(rng.randint(0, len(order)), x)
         jobs.put({"i": idx[j], "name": w.name, "order": order, "n_segments": n_segments, "play_s": play_s,
                   "bw": [x.bandwidth_kbps for x in w.samples], "rtt": [x.rtt_ms for x in w.samples]})
     lanes = [ctx.Process(target=_lane, args=(n, jobs, results)) for n in range(n_lanes)]

@@ -64,7 +64,7 @@ def owner(i: int) -> int:
     return (i // BLOCK) % MACHINES
 
 
-EXTRA_ARMS = ("dashjs_dynamic",)        # descriptive arm, played in the replicate segment only
+EXTRA_ARMS = ("dashjs_dynamic",)        # descriptive arm (outside Holm), played on every window incl. the replicate (coordinator 17:38Z)
 
 
 def n_segments(lst: dict) -> int:
@@ -442,7 +442,7 @@ def run(a: argparse.Namespace) -> int:
     scored, status, winf, orderf, plog = outdir / f"{tg}.scored.jsonl", outdir / f"{tg}.status.json", outdir / f"{tg}.windows.json", outdir / f"{tg}.arm_order.json", outdir / f"{tg}.play.log"
     cmd = [sys.executable, str(REPO / "realdash14/play14.py"), "--week", week, "--windows", str(winf), "--play-s", str(PLAY_S), "--lanes", str(a.lanes),
            "--tag", tg, "--push-branch", branch, "--outdir", str(outdir)] + (["--arm-order-file", str(orderf)] if pl["arm_orders"] else []) \
-        + (["--no-fast-switch", "--arms", ",".join(("dashjs_throughput", "dashjs_bola", "robustmpc", "fugu", "ml") + EXTRA_ARMS)] if pl.get("replicate") else [])
+        + ["--arms", ",".join(ARMS + EXTRA_ARMS)] + (["--no-fast-switch"] if pl.get("replicate") else [])      # dashjs_dynamic on every window (descriptive); replicate: fastSwitch off
     say(f"machine {K} segment {S}: {len(pl['indices'])} windows (list positions {pl['positions'][0]}..{pl['positions'][-1]}), week {week}")
     say("command: " + " ".join(cmd))
     checks = [("freeze/HEAD", lambda: check_freeze(Path(a.freeze))), ("host", check_host), ("scoring", check_scoring)]

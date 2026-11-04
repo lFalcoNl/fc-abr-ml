@@ -214,7 +214,7 @@ def selfcheck(n: int = 8) -> None:
     try:
         decider = Decider14(0)
         bw, rtt = [6000.0] * 120, [40.0] * 120
-        for arm in ("dashjs_throughput", "dashjs_bola", "svc:robustmpc", "svc:fugu", "svc:ml_s0"):
+        for arm in ("dashjs_throughput", "dashjs_bola", "dashjs_dynamic", "svc:robustmpc", "svc:fugu", "svc:ml_s0"):
             res = run_session(decider, f"selfcheck-{arm.replace(':', '_')}", arm, bw, rtt, n)
             got = len([e for e in res["events"] if e["type"] == "segment_loaded"])
             print(f"selfcheck {arm}: {got}/{n} segments; {summary(res)}", flush=True)
