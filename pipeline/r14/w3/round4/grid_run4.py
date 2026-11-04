@@ -29,10 +29,10 @@ def grid() -> dict[str, Any]:
 
 
 def defs() -> list[dict[str, Any]]:
-    if (HERE / "grid.json").exists():
-        return grid()["variants"]
     import build_grid4
-    return build_grid4.build()
+    if "check" in sys.argv or not (HERE / "grid_v2.json").exists():
+        return build_grid4.build()                       # all definitions (levers + checks), no grid file needed
+    return json.loads((HERE / "grid_v2.json").read_text())["variants"]
 
 
 def _init() -> None:
@@ -113,10 +113,11 @@ if __name__ == "__main__":
     ap.add_argument("cmd", choices=["play", "check", "dry", "gzip"])
     ap.add_argument("--stage", type=int, default=1)
     ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--both", action="store_true")
     ap.add_argument("--ids", nargs="*", default=[])
     a = ap.parse_args()
     if a.cmd == "check":
-        run([f"{i}_s0" for i in a.ids], ("hard",), CHK, a.workers)
+        run([f"{i}_s0" for i in a.ids], ("all", "hard") if a.both else ("hard",), CHK, a.workers)
     elif a.cmd == "play":
         arms = [f"{v['id']}_s0" for v in defs()] if a.stage == 1 else [f"{json.loads((HERE / 'selected4.json').read_text())['id']}_s{s}" for s in range(1, 5)]
         run(arms, ("all", "hard"), RUNS, a.workers)

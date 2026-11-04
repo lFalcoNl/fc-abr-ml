@@ -23,6 +23,12 @@ DEFS = [
 ]
 
 
+CHECKS = [
+    ("c_dp0", {"startup": "dp0"}, "k3 with the startup fill scored at the true buffer (dp0)"),
+    ("c_thr", {"thr_scale": 1.0}, "k3 with the abandonment trigger's thr_scale 1.0 instead of 1.5"),
+]
+
+
 def canon(o) -> str:
     return json.dumps(o, sort_keys=True, separators=(",", ":"))
 
@@ -38,10 +44,12 @@ def k3() -> dict:
 def build(ids: list[str] | None = None) -> list[dict]:
     b = k3()
     out = []
-    for vid, delta, why in DEFS:
+    for vid, delta, why in DEFS + CHECKS:
         if ids and vid not in ids:
             continue
         ov = {**b["overrides"], **delta.get("overrides", {})}
+        if "thr_scale" in delta:
+            ov["thr_scale"] = delta["thr_scale"]
         var = {**b["variant"], "lam": delta.get("lam", b["variant"]["lam"])}
         if "startup" in delta:
             var["startup"] = delta["startup"]
