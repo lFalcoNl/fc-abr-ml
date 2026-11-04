@@ -261,6 +261,12 @@ def drop_causes(w: dict[str, Any]) -> list[tuple[str, str]]:
     return out
 
 
+def first_rung_mismatch(w: dict[str, Any]) -> bool:
+    """True when the arms of a window did not all start at the same rung (the score rows carry per-arm 'first_rung' = rung of the first download of segment 0)."""
+    fr = {a.get("first_rung") for k, a in w["arms"].items() if k in ARMS and isinstance(a, dict) and a.get("first_rung") is not None}
+    return len(fr) > 1
+
+
 def check_frozen(ws_all: list[dict[str, Any]], frozen_n: int) -> None:
     """DECISIONS 17:20Z item 10: the final look refuses any input other than exactly windows 0..N-1 of the frozen N,
     and any window that lacks an arm or a primary metric without a session recorded as failed after 3 attempts."""
@@ -437,7 +443,8 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
             allow_incomplete: bool = False, secondary: bool = True,
             allow_missing_secondary: Iterable[str] = (), seed_mean_descriptive: bool = False,
             natural_slow_share: float | None = None,
-            tests: list[dict[str, Any]] | None = None, frozen_n: int | None = None) -> dict[str, Any]:
+            tests: list[dict[str, Any]] | None = None, frozen_n: int | None = None,
+            drop_first_rung_mismatch: bool = False) -> dict[str, Any]:
     rows = list(rows)
     spec = norm_tests(tests)
     ws_all = windows(rows, "imod")
@@ -450,6 +457,9 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
         check_frozen(ws_all, int(frozen_n))
         allow_incomplete = True          # only windows with recorded 3-attempt failures can be dropped now
     ws = [w for w in ws_all if complete(w)]
+    mism_all = [w["i"] for w in ws if first_rung_mismatch(w)]
+    if drop_first_rung_mismatch:                   # registered sensitivity (DECISIONS 20:35Z): windows whose arms did not start at the same rung, dropped for ALL arms
+        ws = [w for w in ws if not first_rung_mismatch(w)]
     drops = drop_report(ws_all)
     dropped = drops["n_windows_dropped"]
     if dropped and not allow_incomplete:
@@ -466,6 +476,7 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
         "seed": seed, "B": b, "alpha": alpha, "ml_seed_rule": "imod", "ml_seeds": ML_SEEDS,
         "n_windows": len(ws), "n_recordings": boot.k,
         "n_windows_input": len(ws_all), "n_windows_dropped_incomplete": dropped, "drops": drops,
+        "first_rung_mismatch": {"dropped_for_all_arms": bool(drop_first_rung_mismatch), "n_windows_with_mismatch": len(mism_all), "windows": mism_all[:50]},
         "family": FAMILY if spec == default_tests() else "NON-DEFAULT test family (not the registered one)",
         "tests_spec": spec, "frozen_n": frozen_n,
         "drop_deviation_over_2pct": bool(frozen_n and dropped > 0.02 * frozen_n),
@@ -971,6 +982,8 @@ def main() -> None:
     ap.add_argument("--frozen-n", type=int,
                     help="final look: the frozen N (freeze/seed14.json); refuses any other N and an incomplete run")
     ap.add_argument("--freeze-seed-file", help="read the frozen N from this seed14.json (final look)")
+    ap.add_argument("--drop-first-rung-mismatch", action="store_true",
+                    help="sensitivity: drop windows whose arms did not start at the same rung, for all arms")
     ap.add_argument("--fastswitch-off", help="rows of the fastSwitchEnabled=false descriptive replicate (same look)")
     ap.add_argument("--out")
     ap.add_argument("--md")
@@ -990,7 +1003,7 @@ def main() -> None:
     res = analyse(read_jsonl(Path(a.rows)), seed=a.seed, b=a.B, allow_incomplete=a.allow_incomplete,
                   allow_missing_secondary=[x for x in a.allow_missing_secondary.split(",") if x],
                   seed_mean_descriptive=a.seed_mean_descriptive, natural_slow_share=a.natural_slow_share,
-                  frozen_n=fn)
+                  frozen_n=fn, drop_first_rung_mismatch=a.drop_first_rung_mismatch)
     if a.fastswitch_off:
         res["fastswitch_off_replicate"] = analyse_descriptive(read_jsonl(Path(a.fastswitch_off)),
                                                               "fastSwitchEnabled=false replicate", a.seed, a.B)
