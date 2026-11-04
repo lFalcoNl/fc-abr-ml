@@ -51,7 +51,7 @@ def test_no_replicate_block_refuses():
 
 
 def test_w4_draw14_lists_and_machine_files():
-    """Lists and machine files exactly as main's draw14 writes them (N = 3000): arm_order6 is used on main and replicate windows."""
+    """Lists and machine files exactly as main's draw14 writes them (N = 3000): the 5 registered arms are played (dashjs_dynamic dropped)."""
     sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "w4"))
     import draw14 as D
     L = D.list_record(3000, "rp13")
@@ -59,7 +59,7 @@ def test_w4_draw14_lists_and_machine_files():
     for K in (0, 7, 49):
         mf = {"machine": K, "week": "rp13", "N": 3000, **wl[K]}
         p0 = G.plan(L, K, 0, mf)
-        assert len(p0["indices"]) == 60 and all(len(v) == 6 for v in p0["arm_orders"].values())
+        assert len(p0["indices"]) == 60 and all(len(v) == 5 and "dashjs_dynamic" not in v for v in p0["arm_orders"].values())
         pr = G.plan(L, K, "r", mf)
-        assert len(pr["indices"]) == 10 and pr["indices"][0] >= 3000 and all(len(v) == 6 for v in pr["arm_orders"].values())
+        assert len(pr["indices"]) == 10 and pr["indices"][0] >= 3000 and all(len(v) == 5 and "dashjs_dynamic" not in v for v in pr["arm_orders"].values())
     assert G.segment_ids(L) == [0, "r"]

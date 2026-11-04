@@ -34,7 +34,7 @@ N, REP, SEED = 260, 50, 14                            # scratch draw: ids 0..259
 lst = D.list_record(N, "rp13", replicate=REP)
 json.dump(lst, open(f"{T}/list.json", "w"))
 own = [i for i in range(N) if (i // 5) % 50 == 0]      # machine 0: positions 0-4 and 250-254
-rep = [{"p": p, "window": N + p, "arm_order6": D.arm_order6(SEED, N + p)} for p in range(REP) if (p // 5) % 50 == 0]
+rep = [{"p": p, "window": N + p, "arm_order6": D.arm_order6(SEED, N + p), "arm_order": D.arm_order(SEED, N + p)} for p in range(REP) if (p // 5) % 50 == 0]
 segs = [own[k:k + 3] for k in range(0, len(own), 3)]
 json.dump({"machine": 0, "week": "rp13", "N": N, "segments": [[{"i": i, "arm_order": D.arm_order(SEED, i), "arm_order6": D.arm_order6(SEED, i)} for i in sg] for sg in segs],
            "replicate": rep}, open(f"{T}/m00.json", "w"))
@@ -87,16 +87,16 @@ git show FETCH_HEAD:realdash14/runs/r14/m00_sr.status.json | python3 -c "import 
 git show FETCH_HEAD:realdash14/runs/r14/m00_sr.jsonl | python3 -c "
 import json,sys
 rows=[json.loads(l) for l in sys.stdin if l.strip()]
-assert len(rows)==5 and all(set(r['arms'])=={'dashjs_throughput','dashjs_bola','robustmpc','fugu','ml','dashjs_dynamic'} for r in rows), [sorted(r['arms']) for r in rows][:2]" || fail "replicate rows: 5 windows x 6 arms"
+assert len(rows)==5 and all(set(r['arms'])=={'dashjs_throughput','dashjs_bola','robustmpc','fugu','ml'} for r in rows), [sorted(r['arms']) for r in rows][:2]" || fail "replicate rows: 5 windows x 5 arms"
 git show FETCH_HEAD:realdash14/runs/r14/m00_s0.jsonl | python3 -c "
 import json,sys
 rows=[json.loads(l) for l in sys.stdin if l.strip()]
-assert rows and all('dashjs_dynamic' in r['arms'] for r in rows)" || fail "dashjs_dynamic missing on main windows"
+assert rows and all('dashjs_dynamic' not in r['arms'] and len(r['arms'])==5 for r in rows)" || fail "main windows are not the 5 registered arms"
 git show FETCH_HEAD:realdash14/runs/r14/m00_sr.jsonl.logs.jsonl.gz | python3 -c "
 import gzip,json,sys
 w=json.loads(gzip.decompress(sys.stdin.buffer.read()).splitlines()[0]); m=json.loads(w['logs']['ml']['extra']['meta']['settings'])
 assert m['buffer']['fastSwitchEnabled'] is False, m['buffer']" || fail "replicate ran with fastSwitch on"
-ok "replicate segment: 5 windows x 6 arms, fastSwitchEnabled=false; dashjs_dynamic also on the main windows"
+ok "replicate segment: 5 windows x 5 arms, fastSwitchEnabled=false; main windows 5 arms (dashjs_dynamic dropped by the owner)"
 
 echo "== 4. idempotence: wipe local rows, rerun the gate (restore from branch, nothing replayed)"
 rm -rf realdash14/runs/r14

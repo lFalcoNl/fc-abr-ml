@@ -64,7 +64,12 @@ def owner(i: int) -> int:
     return (i // BLOCK) % MACHINES
 
 
-EXTRA_ARMS = ("dashjs_dynamic",)        # descriptive arm (outside Holm), played on every window incl. the replicate (coordinator 17:38Z)
+EXTRA_ARMS: tuple = ()                  # OWNER decision (DECISIONS 19:20Z): dashjs_dynamic dropped; the final look is the 5 registered arms (main and replicate)
+
+
+def five(order: list) -> list:
+    """The 5 registered arms of an order (dashjs_dynamic, if a 6-arm order is given, is removed; the others keep their relative order)."""
+    return [x for x in order if x != "dashjs_dynamic"]
 
 
 def n_segments(lst: dict) -> int:
@@ -75,7 +80,7 @@ def n_segments(lst: dict) -> int:
 
 
 def segment_ids(lst: dict) -> list:
-    """Segments of one machine in play order: 0..n-1, then "r" (the fastSwitch-off replicate + dashjs_dynamic) when the list carries one."""
+    """Segments of one machine in play order: 0..n-1, then "r" (the fastSwitch-off replicate) when the list carries one."""
     return list(range(n_segments(lst))) + (["r"] if lst.get("replicate") else [])
 
 
@@ -98,10 +103,10 @@ def plan(lst: dict, machine: int, segment, machine_file: dict | None) -> dict:
         if machine_file is not None:
             if machine_file.get("machine") != machine:
                 raise Refuse(f"machine file is for machine {machine_file.get('machine')}, not {machine}")
-            mr = {w["window"]: w["arm_order6"] for w in machine_file.get("replicate", [])}
+            mr = {w["window"]: five(w.get("arm_order") or w["arm_order6"]) for w in machine_file.get("replicate", [])}
             for p in pos:
-                if rw[p] not in mr or sorted(mr[rw[p]]) != sorted(ARMS + EXTRA_ARMS):
-                    raise Refuse(f"machine file has no valid 6-arm order for replicate window {rw[p]}")
+                if rw[p] not in mr or sorted(mr[rw[p]]) != sorted(ARMS):
+                    raise Refuse(f"machine file has no valid 5-arm order for replicate window {rw[p]}")
                 orders_r[str(rw[p])] = mr[rw[p]]
         return {"positions": pos, "indices": [rw[p] for p in pos], "arm_orders": orders_r, "n_machine_windows": len(pos), "replicate": True}
     if segment not in range(n_segments(lst)):
@@ -119,14 +124,14 @@ def plan(lst: dict, machine: int, segment, machine_file: dict | None) -> dict:
     if machine_file is not None:
         if machine_file.get("machine") != machine:
             raise Refuse(f"machine file is for machine {machine_file.get('machine')}, not {machine}")
-        mf = {w["i"]: w.get("arm_order6") or w["arm_order"] for seg in machine_file["segments"] for w in seg}      # 6 arms (dashjs_dynamic descriptive) when drawn
+        mf = {w["i"]: five(w.get("arm_order") or w["arm_order6"]) for seg in machine_file["segments"] for w in seg}      # the 5 registered arms (a 6-arm order loses dashjs_dynamic, relative order kept)
         if set(mf) != set(mine) and not test:
             raise Refuse("machine file positions differ from the owner rule's positions")
         for p in pos:
             if p not in mf:
                 raise Refuse(f"machine file has no arm_order for list position {p}")
-            if sorted(mf[p]) not in (sorted(ARMS), sorted(ARMS + EXTRA_ARMS)):
-                raise Refuse(f"arm_order of position {p} is not a permutation of the 5 (or 6) arms: {mf[p]}")
+            if sorted(mf[p]) != sorted(ARMS):
+                raise Refuse(f"arm_order of position {p} is not a permutation of the 5 arms: {mf[p]}")
             orders[str(wl[p])] = mf[p]
     return {"positions": pos, "indices": [wl[p] for p in pos], "arm_orders": orders, "n_machine_windows": len(mine)}
 
