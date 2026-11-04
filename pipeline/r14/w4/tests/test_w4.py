@@ -23,6 +23,9 @@ sys.path.insert(0, str(W4))
 import analysis14 as A  # noqa: E402
 import draw14 as D  # noqa: E402
 import power14 as P  # noqa: E402
+import freeze14 as F  # noqa: E402
+
+QUICKNET = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"
 
 
 class TestAnalysis(unittest.TestCase):
@@ -184,6 +187,106 @@ class TestAnalysis(unittest.TestCase):
         r = A.analyse(rows, b=300, allow_missing_secondary=miss)
         self.assertEqual(r["secondary"]["metrics"]["switch_magnitude_kbps"], {"missing": True})
         self.assertGreater(r["primary"][2]["advantage"], 0)
+
+
+class TestPanelFixes(unittest.TestCase):
+    """DECISIONS 2026-11-04 17:20Z items 5, 6, 7, 9, 10."""
+
+    def test_secondary_and_family_label(self):
+        for m in ("redownload_bytes", "total_bytes", "ssim_db_mean", "ssim_db_abs_change", "puffer_objective"):
+            self.assertIn(m, A.SECONDARY)
+        for m in ("redownload_bytes", "total_bytes", "ssim_db_abs_change"):
+            self.assertIn(m, A.LOWER_BETTER)
+        self.assertNotIn("puffer_objective", A.LOWER_BETTER)
+        r = A.analyse(A.synthetic(40, {}, 1), b=200, secondary=False)
+        self.assertTrue(r["family"].startswith("DECISIONS 2026-11-04 14:50Z: 12 one-sided SUPERIORITY"))
+        self.assertNotIn("04:50Z", r["family"])
+        self.assertTrue(all(t["type"] == "sup" for t in r["primary"]) and len(r["primary"]) == 12)
+        r2 = A.analyse(A.synthetic(40, {}, 1), b=200, secondary=False, tests=A.ni_family())
+        self.assertIn("NON-DEFAULT", r2["family"])
+
+    def test_yin_weight_sensitivity_incl_6000(self):
+        self.assertIn("mu = mu_s = 6000", A.YIN_SENSITIVITY["yin_qoe_bitrate_avoid_rebuffering"])
+        rows = A.synthetic(200, {"yin_qoe_bitrate": 0.5}, 4)
+        for w in rows:
+            for a, sc in w["arms"].items():
+                # ML wins under balanced weights but loses under mu = 6000 (stall-heavy ML)
+                sc["yin_qoe_bitrate_avoid_rebuffering"] = sc["primary"]["yin_qoe_bitrate"] - (1.5 if a == "ml" else 0)
+        r = A.analyse(rows, b=500)
+        ys = r["yin_weight_sensitivity"]["presets"]
+        self.assertGreater(ys["yin_qoe_bitrate"]["tests"]["fugu"]["advantage"], 0)
+        self.assertLess(ys["yin_qoe_bitrate_avoid_rebuffering"]["tests"]["fugu"]["advantage"], 0)
+        self.assertGreater(ys["yin_qoe_bitrate_avoid_rebuffering"]["tests"]["fugu"]["p_one_sided"], 0.5)
+        self.assertTrue(ys["yin_qoe_bitrate_avoid_instability"]["missing"])
+        self.assertIn("Yin-weight sensitivity", A.markdown(r))
+
+    def test_main_table_strata_natural_and_sesoi(self):
+        rows = A.synthetic(400, {"vmaf_mean": 3.0, "rebuffer_ratio": 0.5, "yin_qoe_bitrate": 0.5}, 8)
+        for w in rows:
+            w["stratum"] = "slow" if w["i"] % 2 else "normal"
+        r = A.analyse(rows, b=300, natural_slow_share=0.05)
+        mt = {x["test"]: x for x in r["main_table"]}
+        self.assertEqual(len(mt), 12)
+        v = mt["fugu:vmaf_mean"]
+        self.assertEqual(set(v["strata"]), {"slow", "normal"})
+        self.assertIsNotNone(v["natural_mix"])
+        self.assertEqual(v["sesoi_label"]["sesoi"], 2.0)
+        self.assertTrue(v["sesoi_label"]["clears_sesoi"])
+        self.assertAlmostEqual(v["sesoi_label"]["jnd_fraction"], v["pooled"]["advantage"] / 6.0)
+        rb = mt["fugu:rebuffer_ratio"]["sesoi_label"]
+        self.assertAlmostEqual(rb["value"], mt["fugu:rebuffer_ratio"]["pooled"]["advantage"] * 3600)
+        self.assertIn("%", mt["fugu:yin_qoe_bitrate"]["sesoi_label"]["unit"])
+        md = A.markdown(r)
+        self.assertIn("## Main table", md)
+        self.assertIn("stratum slow", md)
+        # labels are interpretive: same tests with or without them
+        self.assertEqual([t["reject"] for t in r["primary"]],
+                         [t["reject"] for t in A.analyse(rows, b=300, secondary=False)["primary"]])
+
+    def test_frozen_n_and_incomplete_run(self):
+        rows = A.synthetic(40, {m: 0.5 for m in A.PRIMARY}, 9)
+        for w in rows:
+            w["stratum"] = "slow" if w["i"] % 2 else "normal"
+        ok = A.analyse(rows, b=200, frozen_n=40, natural_slow_share=0.05, secondary=False)
+        self.assertEqual(ok["frozen_n"], 40)
+        with self.assertRaisesRegex(SystemExit, "frozen N = 50"):
+            A.analyse(rows, b=200, frozen_n=50, natural_slow_share=0.05)
+        with self.assertRaisesRegex(SystemExit, "exclusive"):
+            A.analyse(rows, b=200, frozen_n=40, allow_incomplete=True, natural_slow_share=0.05)
+        with self.assertRaisesRegex(SystemExit, "natural_slow_share"):
+            A.analyse(rows, b=200, frozen_n=40)
+        gap = json.loads(json.dumps(rows))
+        del gap[5]["arms"]["fugu"]
+        with self.assertRaisesRegex(SystemExit, "incomplete run, void"):
+            A.analyse(gap, b=200, frozen_n=40, natural_slow_share=0.05)
+        gap[5]["failed_sessions"] = {"fugu": {"attempts": 3, "cause": "browser crash"}}
+        r = A.analyse(gap, b=200, frozen_n=40, natural_slow_share=0.05, secondary=False)
+        self.assertEqual(r["n_windows_dropped_incomplete"], 1)
+        self.assertTrue(r["drop_deviation_over_2pct"])            # 1 of 40 > 2%
+        gap[5]["failed_sessions"] = {"fugu": {"attempts": 2, "cause": "x"}}
+        with self.assertRaises(SystemExit):
+            A.analyse(gap, b=200, frozen_n=40, natural_slow_share=0.05)
+        short = [w for w in rows if w["i"] != 39]
+        with self.assertRaisesRegex(SystemExit, "void"):
+            A.analyse(short, b=200, frozen_n=40, natural_slow_share=0.05)
+
+    def test_descriptive_arm_and_fastswitch_replicate(self):
+        rows = A.synthetic(200, {m: 0.5 for m in A.PRIMARY}, 10)
+        for w in rows:
+            w["arms"]["dashjs_dynamic"] = json.loads(json.dumps(w["arms"]["dashjs_bola"]))
+            w["stratum"] = "slow" if w["i"] % 2 else "normal"
+        base = A.analyse(A.synthetic(200, {m: 0.5 for m in A.PRIMARY}, 10), b=300)
+        r = A.analyse(rows, b=300)
+        self.assertEqual([t["p"] for t in r["primary"]], [t["p"] for t in base["primary"]])   # outside Holm
+        dd = r["descriptive_arms"]["dashjs_dynamic"]["tests"]
+        self.assertEqual(set(dd), {f"dashjs_dynamic:{m}" for m in A.PRIMARY})
+        fo = A.analyse_descriptive(rows, "fastSwitchEnabled=false replicate", b=300)
+        self.assertEqual(len(fo["tests"]), 12)
+        self.assertEqual(set(fo["strata"]), {"slow", "normal"})
+        self.assertNotIn("p_holm", json.dumps(fo))
+        md = A.markdown({**r, "fastswitch_off_replicate": fo})
+        self.assertIn("fastSwitchEnabled=false replicate", md)
+        self.assertIn("Descriptive arm dashjs_dynamic", md)
 
 
 class TestNonInferiority(unittest.TestCase):
@@ -574,7 +677,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.pins = ["pin.py", "realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
                      "pipeline/r14/metrics/score_session.py"]
         c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
-        pj = P.plan(c, t, sims=300, source="browser", **_mix(c))
+        pj = P.plan(c, t, sims=300, source="browser", effect_scale=0.8, **_mix(c))
         self.N = pj["N"]
         self.assertIsNotNone(self.N)
         (r / "power.json").write_text(json.dumps(pj))
@@ -583,9 +686,19 @@ class TestFreezeEndToEnd(unittest.TestCase):
             "git commit -qm base && git update-ref refs/remotes/origin/r14-media HEAD", r)
         self.repo = r
         self.base = _sh("git rev-parse HEAD", r).stdout.strip()
+        import time
+        g, per = F.DRAND_CHAINS[QUICKNET]
+        self.round = int((time.time() + 3600 - g) // per) + 2           # a round one hour ahead
+        self.beacon = self.tmp / "beacon.json"
+        self.write_beacon(self.round)
         self.write_conf()
 
-    def write_conf(self, cand_sha=None, drop_pin=None, env=None):
+    def write_beacon(self, rnd, randomness=None):
+        sig = __import__("hashlib").sha256(f"sig{rnd}".encode()).hexdigest() * 3      # 96 hex chars (stand-in)
+        rd = randomness or __import__("hashlib").sha256(bytes.fromhex(sig)).hexdigest()
+        self.beacon.write_text(json.dumps({"round": rnd, "randomness": rd, "signature": sig}))
+
+    def write_conf(self, cand_sha=None, drop_pin=None, env=None, drand=None):
         import platform
         r = self.repo
         sha = lambda p: __import__("hashlib").sha256((r / p).read_bytes()).hexdigest()  # noqa: E731
@@ -603,13 +716,14 @@ class TestFreezeEndToEnd(unittest.TestCase):
                                                                             "bufferTimeAtTopQuality": 30,
                                                                             "fastSwitchEnabled": True}},
                                 "lanes": 4, **(env or {})},
-                "commits": {"score_session": self.base, "p1203": self.base}}
+                "commits": {"score_session": self.base, "p1203": self.base},
+                "drand": drand or {"chain_hash": QUICKNET, "round": self.round}}
         (r / "pipeline" / "r14" / "w4" / "freeze14.json").write_text(json.dumps(conf, indent=1))
         _sh("git add -A && git commit -qm conf", r)
 
     def write_power(self, **kw):
         c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
-        pj = P.plan(c, t, sims=300, **{**_mix(c), **kw})
+        pj = P.plan(c, t, sims=300, **{**_mix(c), "effect_scale": 0.8, **kw})
         (self.repo / "power.json").write_text(json.dumps(pj))
         self.N = pj["N"]
         self.write_conf()
@@ -619,7 +733,8 @@ class TestFreezeEndToEnd(unittest.TestCase):
 
     def run_freeze(self):
         return _sh(["bash", "pipeline/r14/w4/freeze_draw14.sh"], self.repo,
-                   {"FREEZE14_NO_PUSH": "1", "DRAW14_FAKE_COMPLETE": "2023-04,2024-09"}, check=False)
+                   {"FREEZE14_NO_PUSH": "1", "DRAW14_FAKE_COMPLETE": "2023-04,2024-09",
+                    "FREEZE14_DRAND_BEACON": str(self.beacon)}, check=False)
 
     def test_full_run(self):
         p = self.run_freeze()
@@ -644,6 +759,13 @@ class TestFreezeEndToEnd(unittest.TestCase):
         # the seed was committed in its own commit, after the prereg, before the draw
         seed_commit = _sh("git log -1 --format=%H -- pipeline/r14/w4/freeze/seed14.json", self.repo).stdout.strip()
         self.assertEqual(dr["seed_commit"], seed_commit)
+        # the seed comes from the pre-named drand round (DECISIONS 17:20Z item 10), named in the prereg
+        sd = json.loads((fz / "seed14.json").read_text())
+        b = json.loads(self.beacon.read_text())
+        self.assertEqual(sd["drand"]["round"], self.round)
+        self.assertEqual(sd["seed"], F.drand_seed(QUICKNET, self.round, b["randomness"]))
+        self.assertTrue((fz / "drand_beacon14.json").exists())
+        self.assertIn(f"drand round **{self.round}**", pre)
         self.assertEqual(_sh("git status --porcelain", self.repo).stdout, "")
         # run once
         self.assertNotEqual(self.run_freeze().returncode, 0)
@@ -662,11 +784,36 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertIn("cand.json", p.stdout + p.stderr)
         self.assertFalse((self.repo / "pipeline" / "r14" / "w4" / "freeze").exists())
 
-    def test_refuses_simulator_effect_scale_1(self):
-        self.write_power(source="simulator", effect_scale=1.0)
+    def test_refuses_simulator_rows(self):
+        self.write_power(source="simulator", effect_scale=0.5)
         p = self.run_freeze()
         self.assertNotEqual(p.returncode, 0)
-        self.assertIn("effect scale 1.0 on simulator rows", p.stdout + p.stderr)
+        self.assertIn("simulator power rows are refused", p.stdout + p.stderr)
+
+    def test_refuses_effect_scale_1_any_source(self):
+        for src in ("browser", "confirm"):
+            self.write_power(source=src, effect_scale=1.0)
+            p = self.run_freeze()
+            self.assertNotEqual(p.returncode, 0)
+            self.assertIn("effect scale 1.0 must be", p.stdout + p.stderr)
+            self.assertFalse((self.repo / "pipeline" / "PREREG_R14.md").exists())
+
+    def test_refuses_past_or_unknown_drand_round(self):
+        self.write_conf(drand={"chain_hash": QUICKNET, "round": 1000})
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("not in the future", p.stdout + p.stderr)
+        self.write_conf(drand={"chain_hash": "ab" * 32, "round": self.round})
+        p = self.run_freeze()
+        self.assertIn("not a known League of Entropy chain", p.stdout + p.stderr)
+
+    def test_refuses_bad_beacon_after_prereg(self):
+        self.write_beacon(self.round, randomness="00" * 32)
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("not sha256(signature)", p.stdout + p.stderr)
+        self.assertTrue((self.repo / "pipeline" / "PREREG_R14.md").exists())        # prereg committed first
+        self.assertFalse((self.repo / "pipeline" / "r14" / "w4" / "freeze" / "seed14.json").exists())
 
     def test_refuses_non_joint_power(self):
         self.write_power(source="browser", criterion="per_test")
