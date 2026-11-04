@@ -8,6 +8,7 @@
 set -e
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
 export DEBIAN_FRONTEND=noninteractive
+if ss -ltn | grep -q ":8800 "; then echo "port 8800 is busy (a leftover segment server of an earlier attempt?): find it with ss -ltnp | grep 8800 and kill that PID, then rerun"; exit 1; fi
 OUT=${OUT:-/home/user/r14media}
 apt-get update -qq
 apt-get install -y -qq protobuf-compiler libprotobuf-dev autotools-dev dh-autoreconf iptables pkg-config dnsmasq-base apache2-bin \
@@ -39,7 +40,7 @@ bad=[f['path'] for f in m['files'] if hashlib.sha256(open(f['path'],'rb').read()
 assert not bad, bad; print('dash.js', m['version'], 'ok')"
 python3 pipeline/r14/vendor14.py fetch > /dev/null && python3 pipeline/r14/vendor14.py verify
 python3 pipeline/r14/released14.py build > /dev/null
-build=third_party/puffer_shim/build/puffer_adapter; "$build" --selftest | tail -1
+build=third_party/puffer_shim/build/puffer_adapter; "$build" --selftest 2>&1 | tail -3     # a "Model cpp-0.pt does not exist" line here is expected (selftest without the TTP model)
 export PYTHONPATH="$R/abr_v2/src:$R/pipeline:$R/pipeline/r14"
 if [ "$1" != "--no-selfcheck" ]; then
   rm -rf /tmp/rd14_selfcheck_log

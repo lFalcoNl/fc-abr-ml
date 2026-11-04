@@ -195,9 +195,9 @@ def sanity(out: Path, only: list[tuple[str, ...]] | None, arms: tuple[str, ...])
 def selfcheck(n: int = 8) -> None:
     """Runner self-check: every arm plays n segments over a short synthetic link and must log n segment_loaded events."""
     stage()
-    server, decider = SegmentServer(), Decider14(0)
-    bad = []
+    server, decider, bad = SegmentServer(), None, []
     try:
+        decider = Decider14(0)
         bw, rtt = [6000.0] * 120, [40.0] * 120
         for arm in ("dashjs_throughput", "dashjs_bola", "svc:robustmpc", "svc:fugu", "svc:ml_s0"):
             res = run_session(decider, f"selfcheck-{arm.replace(':', '_')}", arm, bw, rtt, n)
@@ -207,7 +207,8 @@ def selfcheck(n: int = 8) -> None:
                 bad.append(arm)
     finally:
         server.close()
-        decider.close()
+        if decider is not None:
+            decider.close()
     if bad:
         raise SystemExit(f"SELFCHECK FAILED: {bad}")
     print("selfcheck OK")
