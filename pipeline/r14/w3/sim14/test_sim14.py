@@ -20,6 +20,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import candidate14 as CAND  # noqa: E402
+HERE_T = Path(__file__).resolve().parent
 import score14  # noqa: E402
 import sim14  # noqa: E402
 
@@ -183,9 +184,81 @@ def test_abandon_parity() -> dict:
     return res
 
 
+def synth_run(tid: str, seed: int) -> dict:
+    """Candidate seed ``seed`` on synthetic trace ``tid`` through sim14; every download replayed through a fresh
+    candidate14.stepwise_abandon, every decision through a fresh candidate14.decide. Returns counts + expected record."""
+    from abr.eval.abandon import MIN_ELAPSED_S, _deliver
+    import synth_traces
+    w = synth_traces.trace(tid)
+    rec_c = CAND.build(f"ml_s{seed}", sim14.VARIANT_JSON)
+    rec = Recorder(rec_c)
+    s = sim14.session_of(rec_c, w)
+    fresh = CAND.build(json.loads(json.dumps(rec_c.spec, sort_keys=True)), json.loads(sim14.VARIANT_JSON.read_text()))
+    assert fresh.policy is not rec_c.policy
+    fresh.reset()
+    step = CAND.stepwise_abandon(fresh)
+    assert step is not None
+    n = act = fires = mism = dec_n = dec_mism = 0
+    decisions, downloads = [], []
+    for ev in rec.events:
+        if ev[0] == "decide":
+            got = fresh.decide(CAND.state_from_json(ev[1]))
+            dec_n += 1
+            want = max(0, min(7, ev[2]))
+            dec_mism += got != want
+            decisions.append({"state": ev[1], "rung": want})
+            continue
+        trace, t0, rung, sizes, rtt_s, seg_s, buffer_s, playing, wrap = ev[1]
+        sim_ab, sim_k = bool(ev[2][3]), float(ev[2][4])
+        end, _, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+        step.start(rung, sizes, seg_s, buffer_s, playing)
+        act += bool(step.active)
+        fired, fire_k, k = False, 0.0, MIN_ELAPSED_S
+        while step.active and t0 + k < end:
+            got = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)[1]
+            if step.check(k, got, rtt_s):
+                fired, fire_k = True, k
+                break
+            k += 1.0
+        n += 1
+        fires += fired
+        bad = (fired != sim_ab) or (fired and abs(fire_k - sim_k) > 1e-9)
+        mism += bad
+        downloads.append({"t0": round(float(t0), 6), "rung": int(rung), "active": bool(step.active), "fired": bool(sim_ab),
+                          "fire_second": sim_k if sim_ab else None})
+    assert fires == sum(1 for e in rec.events if e[0] == "fetch" and e[2][3]), "fires != simulator abandonments"
+    stalls = sum(1 for x in s.rebuffer_s if x > 1e-6)
+    return {"downloads": n, "active": act, "fires": fires, "mismatches": int(mism), "decisions": dec_n, "decide_mismatches": int(dec_mism),
+            "stalls": stalls, "session_abandons": s.abandons, "total_rebuffer_s": round(float(sum(s.rebuffer_s)), 6),
+            "_expected": {"rungs": [int(r) for r in s.rungs], "downloads": downloads, "decisions": decisions}}
+
+
+def test_synth_abandon_parity(write_expected: bool = False) -> dict:
+    """Synthetic outage traces (synth_traces.py), 5 seeds each: 0 fire/no-fire + fire-second mismatches, 0 decide() mismatches."""
+    import synth_traces
+    res, exp = {}, {}
+    for tid in synth_traces.SPECS:
+        tot = {"downloads": 0, "active": 0, "fires": 0, "mismatches": 0, "decisions": 0, "decide_mismatches": 0, "stalls": 0}
+        per_seed = {}
+        for seed in range(5):
+            r = synth_run(tid, seed)
+            per_seed[str(seed)] = r.pop("_expected")
+            per_seed[str(seed)].update({k: r[k] for k in ("fires", "stalls", "total_rebuffer_s")})
+            for k in tot:
+                tot[k] += r[k]
+        res[tid] = tot
+        exp[f"synth_{tid}"] = per_seed
+        assert tot["mismatches"] == 0 and tot["decide_mismatches"] == 0, (tid, tot)
+    if write_expected:
+        (HERE_T / "expected_synth.json").write_text(json.dumps({"note": "simulator output, candidate14 n2, seeds 0-4; rungs = 50 chosen rungs (index 0 = first chunk); "
+                                                      "decisions = k=1..49 state (CAND.state_to_json) + rung; downloads = per fetch in order",
+                                                      "traces": exp}, separators=(",", ":"), sort_keys=True) + "\n")
+    return res
+
+
 if __name__ == "__main__":
     sim14.init()
     out = {"pin_refusal": test_pin_refuses(), "pins_vs_git": score14.verify_against_git(),
-           "horizon_scorer": test_horizon_and_scorer(), "parity": test_parity(), "abandon_parity": test_abandon_parity(), "stats": sim14.STATS}
+           "horizon_scorer": test_horizon_and_scorer(), "parity": test_parity(), "abandon_parity": test_abandon_parity(), "synth_abandon_parity": test_synth_abandon_parity(True), "stats": sim14.STATS}
     print(json.dumps(out, indent=1))
     print("ALL PASS")
