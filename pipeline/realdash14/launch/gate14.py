@@ -221,10 +221,10 @@ def media_env() -> dict:
 
 def check_media(env: dict) -> None:
     """The harness stage() verifies every staged file against the official vmaf_table.json sha256 and the spec sizes (SystemExit if not)."""
-    r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0,'realdash14'); import harness14; harness14.stage()"],
+    r = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0,{str(REPO / 'realdash14')!r}); import harness14; harness14.stage()"],
                        cwd=REPO / "abr_v2", env=env, capture_output=True, text=True)
     if r.returncode != 0:
-        raise Refuse(f"media staging/sha256 verification failed: {(r.stdout + r.stderr)[-300:]}")
+        raise Refuse(f"media staging/sha256 verification failed: {" / ".join((r.stdout + r.stderr).strip().splitlines()[-3:])[-400:]}")
 
 
 def selfcheck_log() -> list[dict]:
