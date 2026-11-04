@@ -38,16 +38,19 @@ BR_ARMS = ("dashjs_throughput", "dashjs_bola")
 KS = (8, 9, 10, 11, 12)
 
 
-def load_browser(logdir: Path) -> dict[int, dict[str, Any]]:
+def load_browser(logdir: Path, ks: tuple[int, ...] = KS, positions: set[int] | None = None) -> dict[int, dict[str, Any]]:
     out: dict[int, dict[str, Any]] = {}
-    for k in KS:
+    for k in ks:
         rows = [json.loads(x) for x in (logdir / f"pilot_rp13_{k}.jsonl").read_text().splitlines() if x.strip()]
         names = {r["i"]: r["name"] for r in rows}
         with gzip.open(logdir / f"pilot_rp13_{k}.jsonl.logs.jsonl.gz", "rt") as fh:
-            for line in fh:
-                w = json.loads(line)
-                if w["i"] in names and all(a in w["logs"] for a in BR_ARMS):
-                    out[w["i"]] = {"name": names[w["i"]], "logs": w["logs"], "branch": k}
+            try:
+                for line in fh:
+                    w = json.loads(line)
+                    if w["i"] in names and all(a in w["logs"] for a in BR_ARMS) and (positions is None or w["i"] in positions):
+                        out[w["i"]] = {"name": names[w["i"]], "logs": w["logs"], "branch": k}
+            except EOFError:                       # branch 7's .gz lacks its trailer; every line before it parsed (checked: 8 windows = 8 rows)
+                print(f"branch {k}: gzip trailer missing, {sum(1 for v in out.values() if v['branch'] == k)} windows read", flush=True)
     return dict(sorted(out.items()))
 
 
@@ -96,9 +99,12 @@ def mean_ci(xs: list[float]) -> tuple[float, float, float]:
 def main() -> None:
     logdir, outp = Path(sys.argv[1]), Path(sys.argv[2])
     arms_sim = list(sys.argv[3].split(",")) if len(sys.argv) > 3 else list(D.ARMS)
-    br = load_browser(logdir)
+    import os
+    ks = tuple(int(x) for x in os.environ.get("PAR_KS", "8,9,10,11,12").split(","))
+    pos = {int(x) for x in os.environ["PAR_POS"].split(",")} if os.environ.get("PAR_POS") else None
+    br = load_browser(logdir, ks, pos)
     print(f"{len(br)} windows", flush=True)
-    D.install_sim()
+    D.install_sim(first_dl=os.environ.get("PAR_FIRSTDL") == "1")
     import datetime as dt
 
     import puffer6
