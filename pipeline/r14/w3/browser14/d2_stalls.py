@@ -10,11 +10,13 @@ Output: results/d2_stalls.json (all tables + every attributed stall); D2_REPORT.
 Stall: the CTA-2066 interval waiting -> next playing (official score). A "true" stall has buffer_s < 1 at `waiting`; the others are
 browser hiccups with a large buffer and are reported but excluded from the attribution (as asked).
 
-Attribution of one true stall (ordered rules, first match wins; all seconds of the stall go to the cause):
+Attribution of one true stall (replacement share first, the remainder by ordered rules, first match wins):
   culprit R = the request in flight when the buffer ran empty (t0 <= t_wait < t_end; else the next one to complete).
   B0 = buffer at R's request (ML first downloads: the decision's logged buffer_s; otherwise b_end + download time), D = R's download time.
-  replacement: R is a fast-switch replacement download, or the link time spent on replacement downloads in the 10 s before the stall
-        (T_rep), had it gone to new segments (2 s of media per median new-segment download time), would have added >= the stall duration.
+  replacement: dash.js fastSwitchEnabled re-downloads already-buffered segments after an up-switch. Every replacement download (even partly)
+        in the 10 s before the stall used link time to fetch media the buffer already held; as a new segment it would have added 2 s of
+        buffer. So min(G, stall duration) is attributed to replacement, G = 2 s x (number of replacement downloads, fractional overlap,
+        in the 10 s window ending at the stall start). The remainder of the stall is attributed by the ordered rules below.
   abandon_refetch: R is the refetch after an abandon (the abandon fired too late to make the refetch fit, or the refetch cost the stall).
   over_prediction (a): the forecast said the download fits: ML = even the planner's pessimistic capacity quantile (tau 0.1) predicts
         rtt + size/rate <= B0 for the chosen rung; dash.js arms = their own estimate (0.9 x sliding-window mean, latency) <= B0; but D > B0.
@@ -56,7 +58,7 @@ H_WIN = 10.0            # s: window before a stall in which replacement download
 SEG = 2.0
 BIT = list(L.BITRATES_KBPS)
 GAP_BINS = [(-1e9, 0.05), (0.05, 1.0), (1.0, 3.0), (3.0, 1e9)]
-GAP_LABELS = ["<0.05s (back-to-back)", "0.05-1s", "1-3s", ">3s (idle)"]
+GAP_LABELS = ["<0.05s (back-to-back)", "0.05-1s", "1-3s (buffer at target: paced/idle)", ">3s (long idle)"]
 
 
 def q(xs, p):
@@ -160,6 +162,24 @@ def analyse_session(arm, i, logs, rep):
         else:
             r["P_T"] = None
     med_new = statistics.median([r["dl"] for r in reqs if not r["replacement"]]) if any(not r["replacement"] for r in reqs) else 1.0
+    bursts, j = [], 0
+    while j < len(reqs):                              # a burst = consecutive replacement downloads (one up-switch's flush and refetch)
+        if reqs[j]["replacement"]:
+            k2 = j
+            while k2 + 1 < len(reqs) and reqs[k2 + 1]["replacement"]:
+                k2 += 1
+            b = reqs[j:k2 + 1]
+            bursts.append({"t0": b[0]["t0"], "t1": b[-1]["t1"], "n": len(b), "T": (b[-1]["t1"] - b[0]["t0"]) / 1000.0, "rung": b[0]["rung"], "r_T": b[0]["r_T"],
+                           "b0": b[0]["b0"], "ratio_safe": (BIT[b[0]["rung"]] / b[0]["thr_safe"]) if b[0]["thr_safe"] else None, "bytes": sum(x["bytes"] for x in b),
+                           "upswitch": any(x["upswitch"] for x in b), "first_index": b[0]["index"], "stall": False})
+            j = k2 + 1
+        else:
+            j += 1
+    for (tw, te, bw) in st:
+        if bw is not None and bw < 1.0:
+            for bu in bursts:
+                if bu["t0"] - 500 <= tw <= bu["t1"] + 4000:
+                    bu["stall"] = True
     out_st = []
     for (tw, te, bw) in st:
         dur = (te - tw) / 1000.0
@@ -173,19 +193,26 @@ def analyse_session(arm, i, logs, rep):
         s["in_flight"] = bool(inflight)
         # replacement bookkeeping in the window before the stall
         lo = tw - H_WIN * 1000
-        rep_t = rep_b = 0.0
+        rep_t = rep_b = n_eff = 0.0
         ups = []
         for r in reqs:
             if r["replacement"] and r["t1"] > lo and r["t0"] < tw:
                 ov = (min(r["t1"], tw) - max(r["t0"], lo)) / 1000.0
                 rep_t += max(ov, 0)
+                n_eff += max(ov, 0) / max(r["dl"], 1e-6)          # fraction of a replacement download that fell in the window
                 rep_b += r["bytes"] * max(ov, 0) / max(r["dl"], 1e-6)
                 if r["upswitch"]:
                     ups.append(r["index"])
         for h in (5.0, 20.0):
-            t_h = sum(max((min(r["t1"], tw) - max(r["t0"], tw - h * 1000)) / 1000.0, 0) for r in reqs if r["replacement"] and r["t1"] > tw - h * 1000 and r["t0"] < tw)
-            s[f"G_rep_{int(h)}"] = SEG * t_h / max(med_new, 0.1)
-        s.update(rep_s_before=rep_t, rep_bytes_before=rep_b, rep_upswitch=bool(ups), n_rep_upswitch=len(ups), G_rep=SEG * rep_t / max(med_new, 0.1))
+            s[f"G_rep_{int(h)}"] = SEG * sum(max((min(r["t1"], tw) - max(r["t0"], tw - h * 1000)) / 1000.0, 0) / max(r["dl"], 1e-6)
+                                             for r in reqs if r["replacement"] and r["t1"] > tw - h * 1000 and r["t0"] < tw)
+        s["abandon_prior_8s"] = any(tw - 8000 <= a_["t"] <= tw + 500 for a_ in ex.get("abandons", []))
+        s.update(rep_s_before=rep_t, rep_bytes_before=rep_b, rep_upswitch=bool(ups), n_rep_upswitch=len(ups), G_rep=SEG * n_eff, n_rep_eff=n_eff)
+        prior = [bu for bu in bursts if bu["t0"] < tw and bu["t1"] > tw - H_WIN * 1000]
+        if prior:
+            bu = prior[-1]
+            s.update(burst_n=bu["n"], burst_T=bu["T"], burst_rung=bu["rung"], burst_rT=bu["r_T"], burst_b0=bu["b0"], burst_ratio_safe=bu["ratio_safe"],
+                     burst_lead_s=(tw - bu["t0"]) / 1000.0)
         if R is None:
             s["cause"], s["why"] = "other", "no_request"
             out_st.append(s)
@@ -205,9 +232,7 @@ def analyse_session(arm, i, logs, rep):
         s["B0_used"] = Bn
         prior_aband = [a for kk, a in aband.items() if kk == k]
         # ordered rules
-        if R["replacement"] or s["G_rep"] >= dur:
-            s["cause"], s["why"] = "replacement", ("culprit_is_replacement" if R["replacement"] else "replacement_time_before")
-        elif prior_aband:
+        if prior_aband:
             s["cause"], s["why"] = "abandon_refetch", f"abandoned at buffer {prior_aband[0].get('buffer_s')}"
             s["abandon_buffer"] = prior_aband[0].get("buffer_s")
         else:
@@ -240,9 +265,28 @@ def analyse_session(arm, i, logs, rep):
                 else:
                     s["cause"] = "other"
                     s["why"] = "unavoidable_rung0_does_not_fit" if s["D_cf0"] > Bn else ("no_forecast" if pred is None and arm == "ml" else "fits_by_other_means")
+        # replacement share: each replacement download is a link slot that fetched media already buffered; as new segments they would have
+        # added SEG seconds each, so min(G_rep, dur) of the stall is attributed to replacement and the rest goes to the cause found above
+        a_rep = min(s["G_rep"], dur)
+        parts = collections.defaultdict(float)
+        parts["replacement"] += a_rep
+        parts[s["cause"]] += dur - a_rep
+        s["rest_cause"], s["rest_why"] = s["cause"], s.get("why")
+        s["parts"] = dict(parts)
+        s["cause"] = max(parts, key=parts.get)
+        s["why"] = ("culprit_is_replacement " if R["replacement"] else "") + f"rep_share={a_rep / dur:.2f} rest={s['rest_cause']}:{s['rest_why']}"
         out_st.append(s)
     summ = {"i": i, "arm": arm, "n_stalls": len(st), "stall_s": sum((b - a) / 1000.0 for a, b, _ in st),
             "n_true": sum(1 for s in out_st if s["true"]), "true_s": sum(s["dur"] for s in out_st if s["true"]), "played_s": played}
+    summ["bursts"] = bursts
+    ab = []
+    for a_ in ex.get("abandons", []):
+        c = [x for x in checks.get(a_["index"], []) if x.get("abandon")]
+        ab.append({"index": a_["index"], "rung": a_["rung"], "buffer_s": a_.get("buffer_s"), "elapsed_s": c[0].get("elapsed_s") if c else None,
+                   "refetch_delay_s": next(((r["t0"] - a_["t"]) / 1000.0 for r in reqs if r["index"] == a_["index"] and r["t1"] > a_["t"]), None),
+                   "stall_after": any(a_["t"] - 500 <= tw <= a_["t"] + 8000 and bw is not None and bw < 1 for tw, _, bw in st)})
+    summ["abandons"] = ab
+    summ["n_checks"] = len(ex.get("ml_checks", []))
     return summ, reqs, out_st
 
 
@@ -293,36 +337,68 @@ def arm_tables(arm, sessions, slow, reqs_by, stalls_by):
     return res
 
 
+def burst_tables(arm, ids, sessions):
+    B = [b for i in ids for b in sessions[arm][i]["bursts"]]
+    n = max(len(B), 1)
+
+    def frac(x):
+        return sum(1 for b in x if b["stall"]) / len(x) if x else None
+    rs = [b for b in B if b["ratio_safe"] is not None]
+    t = {"bursts_per_session": len(B) / max(len(ids), 1), "p_true_stall_per_burst": frac(B), "mean_segments_replaced": mean([b["n"] for b in B]),
+         "mean_burst_time_s": mean([b["T"] for b in B]), "median_buffer_at_burst": q([b["b0"] for b in B if b["b0"] is not None], .5),
+         "share_new_rung_above_ThroughputRule": mean([1.0 if b["r_T"] is not None and b["rung"] > b["r_T"] else 0.0 for b in B if b["r_T"] is not None]),
+         "p_stall_if_rung_above_rT": frac([b for b in B if b["r_T"] is not None and b["rung"] > b["r_T"]]),
+         "p_stall_if_rung_le_rT": frac([b for b in B if b["r_T"] is not None and b["rung"] <= b["r_T"]]),
+         "n_above_rT": sum(1 for b in B if b["r_T"] is not None and b["rung"] > b["r_T"])}
+    bins = [(0, .5), (.5, .7), (.7, .9), (.9, 1.0), (1.0, 99)]
+    t["by_ratio_bitrate_over_safe_thr"] = [{"bin": f"{lo}-{hi}", "n": len([b for b in rs if lo <= b["ratio_safe"] < hi]), "bursts_per_session": len([b for b in rs if lo <= b["ratio_safe"] < hi]) / max(len(ids), 1),
+                                            "p_stall": frac([b for b in rs if lo <= b["ratio_safe"] < hi])} for lo, hi in bins]
+    bb = [(0, 4), (4, 6), (6, 9), (9, 99)]
+    t["by_buffer_at_burst"] = [{"bin": f"{lo}-{hi}s", "n": len([b for b in B if b["b0"] is not None and lo <= b["b0"] < hi]),
+                                "p_stall": frac([b for b in B if b["b0"] is not None and lo <= b["b0"] < hi])} for lo, hi in bb]
+    return t
+
+
 def attribution(arm, ids, stalls_by, n_sessions):
     tru = [s for i in ids for s in stalls_by[arm][i] if s["true"]]
     by = collections.defaultdict(lambda: {"n": 0, "s": 0.0})
     why = collections.defaultdict(lambda: {"n": 0, "s": 0.0})
     for s in tru:
-        by[s["cause"]]["n"] += 1
-        by[s["cause"]]["s"] += s["dur"]
-        why[s["cause"] + ":" + s.get("why", "")]["n"] += 1
-        why[s["cause"] + ":" + s.get("why", "")]["s"] += s["dur"]
+        parts = s.get("parts") or {s["cause"]: s["dur"]}
+        for c, v in parts.items():
+            by[c]["n"] += 1 if c == s["cause"] else 0                # n = stalls whose largest part is this cause
+            by[c]["s"] += v
+        if s["cause"] not in parts:
+            by[s["cause"]]["n"] += 1
     n = max(n_sessions, 1)
     tot = sum(s["dur"] for s in tru)
+    rp = [s for s in tru if "replacement" in (s.get("parts") or {})]
+    for s_ in rp:
+        s_["_rep"] = s_["parts"]["replacement"]
+    rsplit = {"trigger_rung_above_ThroughputRule": sum(s["_rep"] for s in rp if s.get("burst_rT") is not None and s.get("burst_rung") is not None and s["burst_rung"] > s["burst_rT"]),
+              "trigger_rung_le_ThroughputRule": sum(s["_rep"] for s in rp if s.get("burst_rT") is not None and s.get("burst_rung") is not None and s["burst_rung"] <= s["burst_rT"]),
+              "no_burst_info": sum(s["_rep"] for s in rp if s.get("burst_rT") is None)}
     # non-exclusive contributing flags
     flags = {
         "stall_follows_upswitch_replacement": sum(s["dur"] for s in tru if s.get("rep_upswitch")),
         "replacement_time_before_ge_1s": sum(s["dur"] for s in tru if s.get("rep_s_before", 0) >= 1.0),
-        "forecast_fits (P10 or arm estimate <= B0 < D)": sum(s["dur"] for s in tru if s.get("why") == "forecast_fits"),
+        "forecast_fits (P10 or arm estimate <= B0 < D)": sum(s["dur"] for s in tru if s.get("rest_cause") == "over_prediction"),
         "rung_above_ThroughputRule": sum(s["dur"] for s in tru if s.get("r_T") is not None and s.get("rung") is not None and s["rung"] > s["r_T"]),
         "rung_above_ThroughputRule_and_lower_fits": sum(s["dur"] for s in tru if s.get("D_cfT") is not None and s.get("r_T") is not None and s["rung"] > s["r_T"] and s["D_cfT"] <= s["B0_used"]),
         "rung0_would_fit": sum(s["dur"] for s in tru if s.get("D_cf0") is not None and s["D_cf0"] <= s["B0_used"]),
         "gap_before_gt_1s": sum(s["dur"] for s in tru if (s.get("gap_before") or 0) > 1.0),
-        "G_rep_5s_ge_dur": sum(s["dur"] for s in tru if s.get("G_rep_5", 0) >= s["dur"] or s.get("replacement")),
-        "G_rep_10s_ge_dur": sum(s["dur"] for s in tru if s.get("G_rep", 0) >= s["dur"] or s.get("replacement")),
-        "G_rep_20s_ge_dur": sum(s["dur"] for s in tru if s.get("G_rep_20", 0) >= s["dur"] or s.get("replacement")),
-        "G_rep_10s_ge_half_dur": sum(s["dur"] for s in tru if s.get("G_rep", 0) >= 0.5 * s["dur"] or s.get("replacement")),
+        "replacement_s with 5 s window": sum(min(s.get("G_rep_5", 0), s["dur"]) for s in tru if True),
+        "replacement_s with 10 s window (used)": sum(min(s.get("G_rep", 0), s["dur"]) for s in tru if True),
+        "replacement_s with 20 s window": sum(min(s.get("G_rep_20", 0), s["dur"]) for s in tru if True),
+        "G_rep_10s_stalls_with_G_ge_dur (all-or-nothing)": sum(s["dur"] for s in tru if s.get("G_rep", 0) >= s["dur"]),
+        "abandon_within_8s_before_stall": sum(s["dur"] for s in tru if s.get("abandon_prior_8s")),
         "abandon_happened_on_culprit_index": sum(s["dur"] for s in tru if s.get("abandoned")),
     }
     return {"n_true_stalls": len(tru), "stall_s_total": tot, "stall_s_per_session": tot / n,
             "by_cause": {c: {"n": v["n"], "s_total": v["s"], "s_per_session": v["s"] / n, "share": v["s"] / tot if tot else 0.0} for c, v in sorted(by.items())},
-            "by_cause_why": {c: {"n": v["n"], "s_total": v["s"], "s_per_session": v["s"] / n} for c, v in sorted(why.items())},
-            "flags_stall_seconds_total_nonexclusive": flags}
+            "by_cause_why": {},
+            "flags_stall_seconds_total_nonexclusive": flags,
+            "replacement_cause_split_s_per_session": {k: v / n for k, v in rsplit.items()}}
 
 
 def forecast_error(ml_reqs, ml_sessions_ids, slow):
@@ -379,6 +455,16 @@ def main():
             out["attribution"][arm][name] = attribution(arm, sid, stalls_by, len(sid))
     # ML replay parity and forecast error
     par = [(r["rung_log"] == r["rung_rep"]) for i in ids if isinstance(replay.get(i), list) for r in replay[i]]
+    out["bursts"] = {arm: {name: burst_tables(arm, [i for i in ids if sel(i)], sessions) for name, sel in (("all", lambda i: True), ("slow", lambda i: i in slow), ("normal", lambda i: i not in slow))} for arm in ARMS}
+    out["abandon_stats"] = {}
+    for arm in ARMS:
+        ab = [x for i in ids for x in sessions[arm][i]["abandons"]]
+        out["abandon_stats"][arm] = {"abandons_per_session": len(ab) / len(ids), "n": len(ab), "share_followed_by_true_stall_8s": mean([1.0 if x["stall_after"] else 0.0 for x in ab]),
+                                     "median_buffer_at_abandon": q([x["buffer_s"] for x in ab if x["buffer_s"] is not None], .5),
+                                     "median_refetch_delay_s": q([x["refetch_delay_s"] for x in ab if x["refetch_delay_s"] is not None], .5),
+                                     "mean_refetch_delay_s": mean([x["refetch_delay_s"] for x in ab if x["refetch_delay_s"] is not None]),
+                                     "share_refetch_delay_gt_3s": mean([1.0 if x["refetch_delay_s"] > 3 else 0.0 for x in ab if x["refetch_delay_s"] is not None]),
+                                     "median_elapsed_s_at_abandon": q([x["elapsed_s"] for x in ab if x["elapsed_s"] is not None], .5)}
     out["ml_replay_parity"] = {"decisions": len(par), "match": sum(par), "share": sum(par) / max(len(par), 1),
                                "sessions_failed": sum(1 for i in ids if not isinstance(replay.get(i), list))}
     ml_reqs = reqs_by["ml"]
