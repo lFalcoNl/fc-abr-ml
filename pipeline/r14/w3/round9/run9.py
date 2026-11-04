@@ -27,7 +27,14 @@ LEVERS = {"sw2": {"spec": {"switch_weight": 2.0}}, "sw4": {"spec": {"switch_weig
           "c2q": {"variant": {"chunk0": "planner", "chunk0_prior_kbps": 4000.0}}}
 
 
+GRID = {v["id"]: v for v in json.loads((HERE / "grid.json").read_text())["variants"]}
+for _id, _v in GRID.items():
+    LEVERS[_id] = {"variant": _v["variant"]}
+
+
 def variant_of(vid, base=None):
+    if vid in GRID:
+        return copy.deepcopy(GRID[vid])
     v = copy.deepcopy(base or run8.variant("n2"))
     L = LEVERS[vid]
     v["id"] = vid
@@ -96,7 +103,7 @@ def install():
     sim14.policy_for = policy_for
 
 
-ARMS = [f"ml_{v}" for v in (os.environ.get("R9_LEVERS") or ",".join(LEVERS)).split(",")]
+ARMS = [f"ml_{v}" for v in (os.environ.get("R9_LEVERS") or ",".join(l for l in LEVERS if l not in GRID)).split(",")]
 
 
 def run(shard, n):
