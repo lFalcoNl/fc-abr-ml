@@ -79,6 +79,7 @@ def install():
             st = State(buffer_s=0.0, last_rung=0, throughput_kbps=p0, throughput_history_kbps=(p0,), rtt_ms=sm.rtt_ms, lcb_kbps=p0,
                        features=ex.window_tensor(), playing=False, size_history_kbit=(ahead[0][0],), download_history_s=(dl,), sizes_ahead_kbit=ahead)
             rung = max(0, min(ladder.n_rungs - 1, int(_P["pol"].decide(st))))
+            _P["pol"].reset()                          # the k=0 consultation leaves no state behind (the pseudo-sample is not a download)
             _P["c0"].append(rung)
         return prev(ps, trace, ladder, rung, abandon)
     SIM.player_step = player_step
