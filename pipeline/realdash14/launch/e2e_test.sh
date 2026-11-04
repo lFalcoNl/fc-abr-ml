@@ -30,7 +30,7 @@ T, fz = sys.argv[1:]
 json.dump({"week": "rp13", "windows": [7 + 23 * p for p in range(255)]}, open(f"{T}/list.json", "w"))
 json.dump({"commit": fz, "note": "scratch freeze for the e2e test"}, open(f"{T}/freeze.json", "w"))
 EOF
-export RD14_MIN_FREE_GB=1 RD14_SEG_LEN=3RD14_STAMP="$T/stamp" RD14_KEEPER_LOG="$T/keeper.log" RD14_LANES=2 RD14_MAXTRY=3
+export RD14_MIN_FREE_GB=1 RD14_SEG_LEN=3 RD14_STAMP="$T/stamp" RD14_KEEPER_LOG="$T/keeper.log" RD14_LANES=2 RD14_MAXTRY=3
 export PYTHONPATH="$T/repo/abr_v2/src:$T/repo/pipeline:$T/repo/pipeline/r14"
 GATE="python3 pipeline/realdash14/launch/gate14.py"
 
