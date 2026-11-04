@@ -60,10 +60,10 @@ def onscreen_shares(copies: Sequence[Sequence[tuple[int, float]]], playhead: Seq
 
 
 def dominant(shares: dict[int | None, float]) -> int:
-    """The rung with the most shown time (a later takeover wins a tie)."""
+    """The rung with the most shown time (the earlier takeover wins a tie, as W1's max() over the slices)."""
     best, bv = None, -1.0
     for r, v in shares.items():
-        if r is not None and v >= bv - 1e-12:
+        if r is not None and v > bv:
             best, bv = r, v
     assert best is not None, shares
     return best
@@ -88,11 +88,23 @@ def last_download(copies: Sequence[Sequence[tuple[int, float]]]) -> list[int]:
     return [max(((a, i, r) for i, (r, a) in enumerate(c)))[2] for c in copies]
 
 
+def wall_reach(playhead: Sequence[tuple[float, float]], m: float) -> float:
+    """First wall time at which the playhead reaches media position m (stall-free before; for m inside a stall: the stall's start). = W1 wall(m)."""
+    if not playhead or m <= EPS:
+        return playhead[0][0] if playhead else 0.0
+    for (t0, p0), (t1, p1) in zip(playhead, playhead[1:]):
+        if p1 > p0 + EPS and p0 - EPS <= m <= p1 + EPS:             # a playing piece containing m (the earliest one: a stall at m is not included)
+            return t0 + (m - p0) * (t1 - t0) / (p1 - p0)
+    t, p = playhead[-1]
+    return t + (m - p)
+
+
 def strict_in_time(copies: Sequence[Sequence[tuple[int, float]]], playhead: Sequence[tuple[float, float]], seg_s: float = 2.0) -> list[int]:
-    """Sensitivity B (sim15's own session.rungs): the latest copy that arrived before the playhead reached the segment start (a copy that arrives
-    later never counts, even if part of the segment was still to be shown)."""
+    """Sensitivity B (W1 'strict'): the latest copy that had arrived when the playhead reached the segment start (arrival <= wall_reach(start) + 1 us);
+    if none had, the first copy.  No mid-segment credit.  (A copy arriving during a stall that sits exactly at the segment start does not count.)"""
     out = []
     for k, cs in enumerate(copies):
-        ok = [(a, i, r) for i, (r, a) in enumerate(cs) if playhead_pos(playhead, a) <= k * seg_s + EPS]
-        out.append(max(ok)[2] if ok else cs[0][0])
+        t_lo = wall_reach(playhead, k * seg_s)
+        ok = sorted((a, i, r) for i, (r, a) in enumerate(cs) if a <= t_lo + 1e-6)
+        out.append(ok[-1][2] if ok else cs[0][0])
     return out

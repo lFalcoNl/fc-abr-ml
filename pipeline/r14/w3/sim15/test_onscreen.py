@@ -53,9 +53,12 @@ same(sh, {None: 1.0, 2: 1.0})
 for cs in ([(1, 0.1)], [(1, 0.1), (2, 2.2), (3, 2.7)], [(1, 0.1), (2, 9.0)]):
     eq(sum(OS.onscreen_shares([cs], PH)[0].values()), 2.0)
 # dominant, timeline, single-rung rules
-sh = {1: 0.5, 4: 1.5}; assert OS.dominant(sh) == 4; assert OS.dominant({1: 1.0, 4: 1.0}) == 4
+sh = {1: 0.5, 4: 1.5}; assert OS.dominant(sh) == 4; assert OS.dominant({1: 1.0, 4: 1.0}) == 1
 assert OS.timeline([{1: 2.0}, {1: 0.5, 4: 1.5}, {4: 2.0}, {2: 2.0}]) == [(1, 2.5), (4, 3.5), (2, 2.0)]
 assert OS.last_download([[(1, 0.5), (4, 3.5)], [(2, 1.0)]]) == [4, 2]
 assert OS.strict_in_time([[(1, 0.5), (4, 3.5)], [(2, 1.0)]], PH) == [1, 2]
 assert OS.strict_in_time([[(1, 0.5), (4, 2.0)]], PH) == [1]          # arrived at pos 1 > start 0: not strictly in time
 print(f"test_onscreen: {n} checks OK")
+assert OS.strict_in_time([[(0, 0.5)], [(0, 0.5)], [(0, 4.0), (5, 6.0)]], PH)[2] == 0           # arrives in the stall at the segment start: not 'present when the playhead reaches it'
+eq(OS.wall_reach(PH, 4.0), 5.0); eq(OS.wall_reach(PH, 5.0), 9.0); eq(OS.wall_reach(PH, 0.0), 1.0)
+print("test_onscreen strict/wall: OK")

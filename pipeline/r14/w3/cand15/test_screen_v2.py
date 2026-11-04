@@ -28,7 +28,34 @@ OL = dataclasses.replace(R.SCREEN_OPTS, log=True)
 O2 = R.SCREEN_OPTS_V2
 assert O0.puffer_first_rung == 0 and O2.puffer_first_rung == 2 and O2.log
 ARMS = ["dashjs_throughput", "dashjs_bola", "released_robustmpc", "released_fugu"]
-ML = {"sw15": {"repl_scale": 0.0, "repl_guard": None, "qc_s": 0.0}, **{k: S.VARIANTS[k] for k in ("c0.4_gnone_q0",)}}
+ML = {"sw15": {"repl_scale": 0.0, "repl_guard": None, "qc_s": 0.0}}
+for v in json.loads((HERE / "variants15.json").read_text())["variants"]:
+    if v["name"] in ("c0.4_gnone_q0",):
+        ML[v["name"]] = v["levers"]
+SC.sim14.score14.load()
+import importlib.util
+_sp = importlib.util.spec_from_file_location("w1_score_rows", HERE.parent / "sim15" / "w1_ref" / "score_rows_9b26e43d.py")
+W1 = importlib.util.module_from_spec(_sp)
+_sp.loader.exec_module(W1)
+n_strict_diff = 0
+
+
+def w1_events(st, s):
+    """W1-format event log of a v2 session: first_frame, waiting/playing from the playhead's flat pieces, one segment_loaded per copy, session_end."""
+    ph = st["playhead"]
+    ev = [{"t": 0.0, "type": "play_request"}, {"t": st["play_t0"] * 1e3, "type": "first_frame"}, {"t": st["play_t0"] * 1e3, "type": "playing"}]
+    tot = 0.0
+    for (t0, p0), (t1, p1) in zip(ph, ph[1:]):
+        if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and t0 > st["play_t0"]:
+            ev += [{"t": t0 * 1e3, "type": "waiting"}, {"t": t1 * 1e3, "type": "playing"}]
+            tot += t1 - t0
+    import ladder14 as L
+    for k, cs in enumerate(st["copies"][:50]):
+        for r, a in cs:
+            ev.append({"t": a * 1e3, "type": "segment_loaded", "index": k, "rung": r, "bytes": int(L.SIZES_BYTES[r][k]), "media_duration_s": 2.0, "t_request_ms": None})
+    ev.append({"t": (st["play_t0"] + 100.0 + tot) * 1e3, "type": "session_end", "media_time_s": 100.0})
+    ev.sort(key=lambda e: e["t"])
+    return ev
 for v in json.loads((HERE / "variants15_v4.json").read_text())["variants"]:
     ML[v["name"]] = v["levers"]
 n_ok = 0
@@ -54,6 +81,31 @@ def old_rows():
                 r = json.loads(l)
                 out[(r["i"], arm)] = r
     return out
+
+
+def check_w1(sess, ms, tag):
+    """My shares and metrics == W1's rule applied to the same copies/arrivals/playhead (vendored score_rows.py 9b26e43d)."""
+    st = sess.sim15
+    ev = w1_events(st, sess)
+    o = W1.onscreen(ev, SC.sim14.score14.load() and __import__("ladder14").table())
+    vm = __import__("ladder14").table()
+    m = ms["onscreen_tw"]
+    rm = W1.rule_metrics(o["rules"], vm, m["stall_duration_s"], m["startup_time_s"])
+    for a, b in (("vmaf_mean", "vmaf_mean"), ("yin_qoe_bitrate", "yin_qoe_bitrate"), ("yin_qoe_bitrate_twsplit", "yin_qoe_bitrate_twsplit"),
+                 ("yin_qoe_vmaf", "yin_qoe_vmaf"), ("worst_segment_vmaf", "worst_segment_vmaf")):
+        check(abs(rm[a] - m[b]) < 1e-6 * max(1, abs(m[b])), f"W1 {a} {rm[a]} != mine {m[b]} ({tag})")
+    check(abs(rm["vmaf_mean_strict"] - ms["strict_in_time"]["vmaf_mean"]) < 1e-6, f"W1 strict vmaf != mine ({tag})")
+    check(abs(rm["vmaf_mean_lastdl"] - ms["last_download"]["vmaf_mean"]) < 1e-6, f"W1 lastdl vmaf != mine ({tag})")
+    check(abs(rm["yin_qoe_bitrate_strict"] - ms["strict_in_time"]["yin_qoe_bitrate"]) < 1e-6 * 1000, f"W1 strict yin ({tag})")
+    check(abs(rm["yin_qoe_bitrate_lastdl"] - ms["last_download"]["yin_qoe_bitrate"]) < 1e-6 * 1000, f"W1 lastdl yin ({tag})")
+    # slices equal
+    mine = OS.onscreen_shares(st["copies"][:50], st["playhead"])
+    w1s = {}
+    for c, d in o["rules"]["tw"]:
+        w1s.setdefault(int(c["index"]), {})
+        w1s[int(c["index"])][c["rung"]] = w1s[int(c["index"])].get(c["rung"], 0.0) + d
+    check(all(set(w1s[k]) == set(mine[k]) and all(abs(w1s[k][r] - mine[k][r]) < 1e-5 for r in mine[k]) for k in range(50)), f"slices differ from W1 ({tag})")
+    check([c["rung"] for c, _ in o["rules"]["strict"]] == OS.strict_in_time(st["copies"][:50], st["playhead"]), f"W1 strict rungs differ ({tag})")
 
 
 OLD = old_rows()
@@ -87,12 +139,13 @@ for w in pick:
         # on-screen scoring invariants on the v2 session
         ms = SC.score_modes(s2)
         st = s2.sim15
-        check(tuple(OS.strict_in_time(st["copies"], st["playhead"])) == s2.rungs, f"strict_in_time != session.rungs ({arm}, {w['i']})")
+        n_strict_diff += tuple(OS.strict_in_time(st["copies"], st["playhead"])) != s2.rungs
         check(OS.last_download(st["copies"]) == st["last_dl"], f"last_download != last_dl ({arm}, {w['i']})")
         for mode in ("last_download", "strict_in_time"):
             for f in ("stall_s", "startup_s", "rebuffer_ratio", "stall_count"):
                 check(ms[mode][f] == ms["onscreen_tw"][f], f"{f} differs between modes")
-        check(ms["strict_in_time"] == sim14.score14.score14(s2, 50), "strict_in_time mode != score14(session)")
+        check(ms["strict_in_time"] == sim14.score14.score14(SC._clone(s2, OS.strict_in_time(st["copies"], st["playhead"])), 50), "strict_in_time mode != score14(its rungs)")
+        check_w1(s2, ms, f"{arm} {w['i']}")
         sh = OS.onscreen_shares(st["copies"], st["playhead"])
         check(all(abs(sum(x.values()) - 2.0) < 1e-6 and None not in x for x in sh), "shares do not sum to a segment or have an uncovered gap")
         # playhead vs the pinned event log
@@ -127,12 +180,13 @@ for name, lv in ML.items():
         check(sb.sim15["seq"][0] == (0, 2), f"ML first request {sb.sim15['seq'][0]}")
         ms = SC.score_modes(sb)
         st = sb.sim15
-        check(tuple(OS.strict_in_time(st["copies"], st["playhead"])) == sb.rungs, f"ML {name} strict != rungs")
-        check(ms["strict_in_time"] == sim14.score14.score14(sb, 50), "ML strict mode != score14")
+        n_strict_diff += tuple(OS.strict_in_time(st["copies"], st["playhead"])) != sb.rungs
+        check_w1(sb, ms, f"ML {name} {w['i']}")
         sh = OS.onscreen_shares(st["copies"], st["playhead"])
         check(all(abs(sum(x.values()) - 2.0) < 1e-6 and None not in x for x in sh), f"ML {name} shares")
 print("first request (window, arm, rung with option OFF, rung with option ON):")
 for t in first_rung_table:
     print("  ", t)
+print(f"strict_in_time rung vector != sim15 session.rungs in {n_strict_diff} sessions (stall-at-segment-start redo copies: W1 rule is stricter)")
 print(f"test_screen_v2: {n_ok} checks, {len(fails)} failed")
 sys.exit(1 if fails else 0)
