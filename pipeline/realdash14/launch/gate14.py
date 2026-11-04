@@ -321,6 +321,25 @@ def media_env() -> dict:
     return env
 
 
+def check_windows(prefix: str, lst: dict) -> None:
+    """The selected-window file of the drawn week: manifest ok, npz sha256 as in the manifest, N as in the list, every id of the list present."""
+    import hashlib
+    from pathlib import Path as _P
+    man = json.loads(_P(prefix + ".json").read_text())
+    h = hashlib.sha256(_P(prefix + ".npz").read_bytes()).hexdigest()
+    if man.get("status") != "ok" or man.get("fallback"):
+        raise Refuse(f"selected-window manifest: status {man.get('status')!r}, fallback {man.get('fallback')!r}")
+    if h != man["npz_sha256"]:
+        raise Refuse("selected-window npz differs from its manifest sha256")
+    if "N" in lst and man["N"] != lst["N"]:
+        raise Refuse(f"selected-window file is for N={man['N']}, the list has N={lst['N']}")
+    import numpy as np
+    ids = set(int(i) for i in np.load(prefix + ".npz")["ids"])
+    need = set(lst["windows"]) | set((lst.get("replicate") or {}).get("windows", []))
+    if not need <= ids:
+        raise Refuse(f"selected-window file lacks {len(need - ids)} list ids (e.g. {sorted(need - ids)[:5]})")
+
+
 def check_media(env: dict) -> None:
     """The harness stage() verifies every staged file against the official vmaf_table.json sha256 and the spec sizes (SystemExit if not)."""
     r = subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0,{str(REPO / 'realdash14')!r}); import harness14; harness14.stage()"],
@@ -452,10 +471,12 @@ def run(a: argparse.Namespace) -> int:
     cmd = [sys.executable, str(REPO / "realdash14/play14.py"), "--week", week, "--windows", str(winf), "--play-s", str(PLAY_S), "--lanes", str(a.lanes),
            "--tag", tg, "--push-branch", branch, "--outdir", str(outdir)] + (["--arm-order-file", str(orderf)] if pl["arm_orders"] else []) \
         + ["--arms", ",".join(ARMS + EXTRA_ARMS)] + (["--no-fast-switch"] if pl.get("replicate") else []) \
-        + (["--id-map", str(a.idmap)] if getattr(a, "idmap", "") else [])      # dashjs_dynamic on every window (descriptive); replicate: fastSwitch off
+        + (["--windows-npz", str(a.windows_npz)] if getattr(a, "windows_npz", "") else [])      # dashjs_dynamic on every window (descriptive); replicate: fastSwitch off
     say(f"machine {K} segment {S}: {len(pl['indices'])} windows (list positions {pl['positions'][0]}..{pl['positions'][-1]}), week {week}")
     say("command: " + " ".join(cmd))
     checks = [("freeze/HEAD", lambda: check_freeze(Path(a.freeze))), ("host", check_host), ("scoring", check_scoring)]
+    if getattr(a, "windows_npz", ""):
+        checks.append(("windows", lambda: check_windows(a.windows_npz, lst)))
     fails, frozen = [], None
     for name, fn in checks:
         try:
@@ -563,7 +584,7 @@ def main() -> None:
     r.add_argument("--machine", type=int, required=True)
     r.add_argument("--segment", type=lambda s: s if s == "r" else int(s), required=True)
     r.add_argument("--machine-file", default="")
-    r.add_argument("--idmap", default=os.environ.get("RD14_IDMAP", ""), help="committed id->week-window map from enrich14.py (list ids are positions in the enriched sample)")
+    r.add_argument("--windows-npz", default=os.environ.get("RD14_WINDOWS_NPZ", ""), help="prefix of the hashed sel14_<week>.npz/.json (selected windows by list id)")
     r.add_argument("--lanes", type=int, default=min(4, os.cpu_count() or 4))
     r.add_argument("--outdir", default=RUNS_REL)
     r.add_argument("--dry-run", action="store_true")

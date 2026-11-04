@@ -39,9 +39,9 @@ json.dump({"machine": 0, "week": "rp13", "N": N, "segments": [[{"i": i, "arm_ord
            "replicate": rep}, open(f"{T}/m00.json", "w"))
 json.dump({"commit": fz, "note": "scratch freeze for the e2e test"}, open(f"{T}/freeze.json", "w"))
 EOF
-echo "== 0b. enrich14 on the burned RP13 week (id map; classifies all 6000 windows, ~10 min)"
-( cd abr_v2 && python3 ../realdash14/enrich14.py --week rp13 --n 260 --seed 14 --replicate-each 25 --out "$T/idmap.json" ) > "$T/enrich.log" 2>&1 || { tail -n 5 "$T/enrich.log"; fail "enrich14"; }
-tail -n 1 "$T/enrich.log"; export RD14_IDMAP="$T/idmap.json"; MF="--machine-file $T/m00.json"
+echo "== 0b. selection stage on the burned RP13 week (enrich14 -> hashed sel14 npz + manifest; windows by list id)"
+( cd abr_v2 && python3 ../realdash14/enrich14.py --source-npz ../datasets/puffer/windows6_rp13.npz --week rp13 --n 260 --seed 14 --replicate-each 25 --out "$T/sel14_rp13" ) > "$T/enrich.log" 2>&1 || { tail -n 5 "$T/enrich.log"; fail "enrich14"; }
+tail -n 1 "$T/enrich.log"; export RD14_WINDOWS_NPZ="$T/sel14_rp13"; MF="--machine-file $T/m00.json"
 export RD14_BLIND=1      # final-run mode: workers push rows + hashed logs only, merge_score scores centrally
 export RD14_MIN_FREE_GB=1 RD14_SEG_LEN=3 RD14_STAMP="$T/stamp" RD14_KEEPER_LOG="$T/keeper.log" RD14_LANES=2 RD14_MAXTRY=3
 export PYTHONPATH="$T/repo/abr_v2/src:$T/repo/pipeline:$T/repo/pipeline/r14"
