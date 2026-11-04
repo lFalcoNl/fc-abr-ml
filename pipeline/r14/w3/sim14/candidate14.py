@@ -30,7 +30,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 W3 = HERE.parent
-for _p in (W3 / "ladder14", W3 / "round1", W3 / "round3", W3 / "round4"):
+for _p in (W3 / "ladder14", W3 / "round1", W3 / "round3", W3 / "round4", W3 / "round5", W3 / "round6"):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 import ladder14 as L  # noqa: E402
@@ -41,6 +41,10 @@ FROZEN_DEFAULT = HERE / "frozen" / "r14_shared_n2.json"
 CODE_FILES = [("W3", "ladder14/ladder14.py"), ("W3", "ladder14/vmaf_table.json"), ("W3", "round1/r1common.py"),
               ("W3", "round1/variants.py"), ("W3", "round3/r3common.py"), ("W3", "round3/variants3.py"),
               ("W3", "round4/r4common.py"), ("BASE", "pipeline/specs13.py"), ("BASE", "pipeline/r11.py"), ("BASE", "pipeline/r10.py")]
+# extra pins when the variant needs the round-5/6 build path (variant key stall_p0 / conf_g): build_path "r6" in the frozen config
+CODE_FILES_R6 = [("W3", "round5/r5common.py"), ("W3", "round6/r6common.py")]
+R6_KEYS = ("stall_p0", "conf_g")
+NON_POLICY_KEYS = ("chunk0",)      # frozen variant keys the policy builder never sees (chunk0 is exposed by Candidate.first_rung)
 MODEL_KEYS = ("net_path", "ttp_net", "stall_net", "abandon_net")
 
 
@@ -87,23 +91,46 @@ def model_paths(specs: dict[str, Any]) -> list[str]:
     return sorted({s[k] for s in specs.values() for k in MODEL_KEYS if k in s})
 
 
-def _media_block() -> dict[str, Any]:
+def _media_block(chunk0_rung: int = 0) -> dict[str, Any]:
     return {"vmaf_table_sha256": L.TABLE_SHA256, "bitrates_kbps": list(L.BITRATES_KBPS), "segment_s": L.SEG_S, "n_rungs": L.N_RUNGS,
             "n_segments": L.N_SEG, "real_sizes_sha256": sha(canon(L.SIZES_KBIT).encode()),
             "buffer_target_s": L.BUFFER_TARGET_S, "top_target_s": L.TOP_TARGET_S, "startup_buffer_s": 2.0,
-            "session_segments_K": 50, "chunk0_rung": 0, "playback_starts_after_segments": 1}
+            "session_segments_K": 50, "chunk0_rung": chunk0_rung, "playback_starts_after_segments": 1}
+
+
+def parse_chunk0(var: dict[str, Any]) -> int:
+    """Chunk-0 rung of a frozen variant: key "chunk0" = "rung0" (default) | "rung2" | "rung<N>" | int N, 0 <= N < 8."""
+    c = var.get("chunk0", "rung0")
+    if isinstance(c, bool):
+        raise RuntimeError(f"chunk0={c!r} is not a rung")
+    if isinstance(c, str) and c.startswith("rung") and c[4:].isdigit():
+        c = int(c[4:])
+    if not isinstance(c, int) or not 0 <= c < L.N_RUNGS:
+        raise RuntimeError(f"chunk0={var.get('chunk0')!r}: expected 'rung0'..'rung{L.N_RUNGS - 1}' or an integer rung (planner variants are not supported)")
+    return c
+
+
+def needs_r6(var: dict[str, Any]) -> bool:
+    return any(var.get(k) is not None for k in R6_KEYS)
 
 
 def freeze(variant_path: str | Path, name: str) -> Path:
     v = load_variant(variant_path)
+    var = v.get("variant") or {}
+    r6 = needs_r6(var)
+    files = CODE_FILES + (CODE_FILES_R6 if r6 else [])
     cfg: dict[str, Any] = {
         "name": name, "what": "shared frozen config of the R14 ML candidate (sim14 and the browser decider build from it)",
         "variant_id": v["id"], "variant_sha256": variant_sha(v), "variant_source_sha256": v.get("sha256"),
-        "media": _media_block(),
+        "media": _media_block(parse_chunk0(var)),
         "models_sha256": {m: sha((L.BASE / m).read_bytes()) for m in model_paths(v["specs"])},
-        "code_sha256": {f"{r}:{f}": sha((_root(r) / f).read_bytes()) for r, f in CODE_FILES},
+        "code_sha256": {f"{r}:{f}": sha((_root(r) / f).read_bytes()) for r, f in files},
         "abr_v2_src_tree_sha256": src_tree_sha256(),
     }
+    if r6:
+        import r6common as R6
+        cfg["build_path"] = "r6"
+        cfg["stall_p0_mu"] = R6.PRICE      # value -= mu * max(0, p_stall - p0) per rung (r6common R1); NOT the spec's stall_price (0 in q4)
     cfg["sha256"] = config_sha(cfg)
     out = HERE / "frozen" / f"{name}.json"
     out.write_text(json.dumps(cfg, indent=1, sort_keys=True) + "\n")
@@ -112,7 +139,7 @@ def freeze(variant_path: str | Path, name: str) -> Path:
 
 def check_environment(cfg: dict[str, Any], spec: dict[str, Any]) -> None:
     """Refuse on any difference between this process's media/ladder/code/models and the frozen config."""
-    if cfg["media"] != _media_block():
+    if cfg["media"] != _media_block(cfg["media"].get("chunk0_rung", 0)):
         raise RuntimeError("media/ladder constants differ from the frozen config")
     lad = L.install(startup_buffer_s=cfg["media"]["startup_buffer_s"])
     from abr.config import Config
@@ -120,6 +147,13 @@ def check_environment(cfg: dict[str, Any], spec: dict[str, Any]) -> None:
     if (tuple(got.bitrates_kbps), got.segment_duration_s, got.buffer_cap_s, got.startup_buffer_s) != (
             tuple(L.BITRATES_KBPS), L.SEG_S, L.BUFFER_TARGET_S, cfg["media"]["startup_buffer_s"]) or got.real_sizes != lad.real_sizes:
         raise RuntimeError("Config().ladder is not the frozen R14 ladder")
+    path = cfg.get("build_path", "r4")
+    if path not in ("r4", "r6"):
+        raise RuntimeError(f"unknown build_path {path!r}")
+    if path == "r6":
+        for r, f in CODE_FILES_R6:
+            if f"{r}:{f}" not in cfg["code_sha256"]:
+                raise RuntimeError(f"frozen config does not pin {r}:{f}")
     for key, want in cfg["code_sha256"].items():
         r, f = key.split(":", 1)
         if sha((_root(r) / f).read_bytes()) != want:
@@ -137,6 +171,20 @@ class Candidate:
     def __init__(self, policy: Any, spec: dict[str, Any], variant: dict[str, Any], cfg: dict[str, Any], key: str | None) -> None:
         self.policy, self.spec, self.variant_entry, self.frozen, self.key = policy, spec, variant, cfg, key
         self.n_rungs = L.N_RUNGS
+        self._first = parse_chunk0(variant.get("variant") or {})
+        if self._first != cfg["media"].get("chunk0_rung", 0):
+            raise RuntimeError("variant chunk0 differs from the frozen config's media.chunk0_rung")
+
+    def first_rung(self) -> int:
+        """Rung of the FIRST segment (k=0, before any download), from the frozen variant key "chunk0" ("rung0" default | "rung2" | int).
+        A constant: it consults no policy state."""
+        return self._first
+
+    def decide_first(self) -> int:
+        """For W1's browser decider: call ONCE at k=0 (after reset(), before any download is observed) instead of decide(); returns
+        first_rung(). Segments k >= 1 use decide(state) (+ stepwise_abandon for k >= 1 downloads as before; the k=0 download has no
+        rung change to make by the policy either way, the simulator also applies the abandonment rule to it as to any download)."""
+        return self._first
 
     @property
     def fetch_rule(self) -> Any:
@@ -188,8 +236,21 @@ def build(spec: str | int | dict[str, Any], frozen_variant_json: str | Path | di
             raise RuntimeError("spec is not one of the frozen variant's specs")
     check_environment(cfg, spec)
     import r4common as R4
-    var = v.get("variant")
-    pol = R4.C.build_ml(spec) if not var else R4.build_ml(spec, var)
+    var0 = v.get("variant") or {}
+    first = parse_chunk0(var0)
+    var = {k: x for k, x in var0.items() if k not in NON_POLICY_KEYS}      # the policy builder never sees chunk0
+    if first != cfg["media"].get("chunk0_rung", 0):
+        raise RuntimeError(f"variant chunk0 rung {first} != frozen config's {cfg['media'].get('chunk0_rung', 0)}")
+    path = cfg.get("build_path", "r4")
+    if needs_r6(var) and path != "r6":
+        raise RuntimeError("variant needs stall_p0/conf_g: the frozen config must pin build_path r6 (round5/r5common, round6/r6common)")
+    if path == "r6" and var:
+        import r6common as R6
+        if cfg.get("stall_p0_mu") != R6.PRICE:
+            raise RuntimeError(f"r6common.PRICE {R6.PRICE} != frozen stall_p0_mu {cfg.get('stall_p0_mu')}")
+        pol = R6.build_ml(spec, var)
+    else:
+        pol = R4.C.build_ml(spec) if not var else R4.build_ml(spec, var)
     return Candidate(pol, spec, v, cfg, key)
 
 

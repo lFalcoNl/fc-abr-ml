@@ -9,7 +9,7 @@ Changes vs sim7:
   * ML unit = seed i % 5 of window i: the row carries "ml" (and "m" = the same) for seed i%5 and "per_seed" (all 5 seeds) for diagnostics.
   * the ML arm is built by candidate14.build (frozen variant + hash-pinned shared config) instead of round4/r4common directly.
   * dash.js arms: ladder14/dashjs.py by default; env SIM14_DASHJS=dashjs14 imports sim14/dashjs14.py (other worker's port) instead.
-  * startup: playback starts after 1 segment (2.0 s buffered, ladder14 startup_buffer_s=2.0, as sim7). Chunk 0 is rung 0 for the ML and
+  * startup: playback starts after 1 segment (2.0 s buffered, ladder14 startup_buffer_s=2.0, as sim7). Chunk 0 is the frozen variant's chunk0 rung (Candidate.first_rung(), default 0) for the ML and rung 0 for the
     Puffer (released_*) arms and DASH_FIRST_RUNG=2 for the dash.js arms (as sim7). Decisions at k>=1: the simulator never skips them
     (only k==0 is not consulted, physics v4); the ML planner would return rung 0 without planning while state.playing is False
     (rcabr.py startup_lowest), but with a 2.0-s startup buffer `playing` is already True at k=1 (the 1st segment fills the buffer to
@@ -37,8 +37,16 @@ DASH_FIRST_RUNG = 2
 FIRST: dict[str, int] = {"rung": 0}
 COMPARATORS = ["dashjs_throughput", "dashjs_bola", "released_robustmpc", "released_fugu", "released_bba", "released_mpc"]
 VARIANT_JSON = HERE / "frozen" / "n2_variant.json"
+FROZEN_CONFIG: Path | None = None       # None: candidate14.FROZEN_DEFAULT
 _D: dict[str, Any] = {"pols": {}}
 STATS: dict[str, int] = {"max_segment_index": -1, "not_playing": 0, "decisions": 0}
+
+
+def configure(variant_json: str | Path, frozen_config: str | Path | None = None) -> None:
+    """Select the frozen ML candidate (variant file + its shared config); drops built candidates."""
+    global VARIANT_JSON, FROZEN_CONFIG
+    VARIANT_JSON, FROZEN_CONFIG = Path(variant_json), (Path(frozen_config) if frozen_config else None)
+    _D["pols"] = {}
 
 
 def dashjs_module() -> Any:
@@ -113,7 +121,7 @@ def run_session(pol: Any, rule: Any, w: Any, first_rung: int) -> Any:
 def ml_candidate(seed: int) -> Any:
     key = f"ml_s{seed}"
     if key not in _D["pols"]:
-        _D["pols"][key] = CAND.build(key, VARIANT_JSON)
+        _D["pols"][key] = CAND.build(key, VARIANT_JSON, FROZEN_CONFIG)
     return _D["pols"][key]
 
 
@@ -121,7 +129,7 @@ def policy_for(arm: str, seed: int = 0) -> tuple[Any, Any, int]:
     """(policy, fetch rule or None, first rung) for an arm id (a comparator id or 'ml')."""
     if arm == "ml":
         c = ml_candidate(seed)
-        return _watch(c.policy), c.fetch_rule, 0
+        return _watch(c.policy), c.fetch_rule, c.first_rung()      # chunk-0 rung of the frozen variant (default 0)
     if arm in ("dashjs_throughput", "dashjs_bola"):
         from abr.config import Config
         D = dashjs_module()
@@ -164,4 +172,4 @@ def play(arm: str, i: int, w: Any) -> dict[str, Any]:
 
 def session_of(cand: Any, w: Any) -> Any:
     """A K=50 session of an already built candidate14.Candidate (used by the parity test with a recording candidate)."""
-    return run_session(_watch(cand.policy), cand.fetch_rule, w, 0)
+    return run_session(_watch(cand.policy), cand.fetch_rule, w, cand.first_rung())
