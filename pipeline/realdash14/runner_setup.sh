@@ -6,14 +6,27 @@
 # third_party/dashjs/MANIFEST.json), the Puffer shim build (vendored code verified), then a self-check of all 5 arms
 # (short synthetic trace, 8 segments each). Prints "RD14 runner setup OK". No test data is read.
 set -e
+trap 'rc=$?; [ "$rc" -ne 0 ] && echo "RD14 runner setup FAILED (exit $rc)"' EXIT
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R"
 export DEBIAN_FRONTEND=noninteractive
+LOCK=/tmp/rd14_setup.lock
+if [ -e "$LOCK" ] && kill -0 "$(cat "$LOCK" 2>/dev/null)" 2>/dev/null; then echo "another runner_setup.sh (pid $(cat $LOCK)) is running: wait for it"; exit 1; fi
+echo $$ > "$LOCK"
+# stale servers of an earlier attempt of THIS script: only PIDs from our own pidfile, only if the cmdline matches
+PIDF=/tmp/rd14_pids
+if [ -f "$PIDF" ]; then
+  for p in $(cat "$PIDF"); do
+    if [ -r "/proc/$p/cmdline" ] && tr '\0' ' ' < "/proc/$p/cmdline" | grep -qE "server14.py|decider14.py|realplayer13/server.py"; then kill "$p" 2>/dev/null || true; fi
+  done
+  rm -f "$PIDF"
+fi
 if ss -ltn | grep -q ":8800 "; then echo "port 8800 is busy (a leftover segment server of an earlier attempt?): find it with ss -ltnp | grep 8800 and kill that PID, then rerun"; exit 1; fi
 OUT=${OUT:-/home/user/r14media}
-apt-get update -qq
+dpkg --configure -a > /dev/null 2>&1 || true
+apt-get update -qq || apt-get update -qq
 apt-get install -y -qq protobuf-compiler libprotobuf-dev autotools-dev dh-autoreconf iptables pkg-config dnsmasq-base apache2-bin \
   apache2-dev libssl-dev ssl-cert libxcb-present-dev libcairo2-dev libpango1.0-dev iproute2 xz-utils cmake g++ libyaml-cpp-dev \
-  nlohmann-json3-dev > /dev/null
+  nlohmann-json3-dev > /dev/null || { dpkg --configure -a; apt-get install -y -f -qq > /dev/null; apt-get install -y -qq cmake g++ libyaml-cpp-dev nlohmann-json3-dev mahimahi 2>/dev/null || true; }
 if ! command -v mm-link > /dev/null; then
   src=$(mktemp -d)
   git clone -q https://github.com/ravinet/mahimahi "$src/mahimahi"
@@ -47,4 +60,6 @@ if [ "$1" != "--no-selfcheck" ]; then
   (cd abr_v2 && RD14_MEDIA=$OUT RD14_CHECKLOG=/tmp/rd14_selfcheck_log python3 ../realdash14/harness14.py selfcheck &&
    RD14_MEDIA_SPEC=$OUT/media_spec.json python3 ../realdash14/replay_parity.py /tmp/rd14_selfcheck_log)    # must print DISAGREEMENTS 0
 fi
+ls third_party/puffer-models/puffer-ttp/bbr-20220115-1/cpp-0.pt > /dev/null     # Fugu TTP model (fetched + sha256-verified by vendor14)
+rm -f "$LOCK"
 echo "RD14 runner setup OK"
