@@ -127,8 +127,14 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
                 if res is None:
                     continue
                 ev = res["events"]
-                out["arms"][slot] = {"arm": res["arm"], "summary": h.summary(res), "cpu_busy": res["cpu_busy"], "dropped": res.get("dropped")}
+                first = next((e["rung"] for e in ev if e["type"] == "segment_loaded" and e["index"] == 0), None)   # rung of the first download of segment 0
+                out["arms"][slot] = {"arm": res["arm"], "summary": h.summary(res), "cpu_busy": res["cpu_busy"], "dropped": res.get("dropped"), "first_rung": first}
                 out["logs"][slot] = {k: res[k] for k in ("events", "extra", "server", "link", "played_s")}
+            fr = {slot: a.get("first_rung") for slot, a in out["arms"].items() if "first_rung" in a}
+            out["first_rung"] = fr
+            if len(set(fr.values())) > 1:                                        # all arms must start at dash.js's default rung: flag, never hide
+                out["first_rung_mismatch"] = True
+                print(f"FIRST RUNG MISMATCH window {job['i']}: {fr}", flush=True)
             results.put(out)
     finally:
         decider.close()
