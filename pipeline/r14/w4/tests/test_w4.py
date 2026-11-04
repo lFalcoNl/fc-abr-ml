@@ -205,8 +205,10 @@ class TestNonInferiority(unittest.TestCase):
         spec = A.default_tests()
         self.assertEqual(len(spec), 12)
         ni = {(t["comparator"], t["metric"]) for t in spec if t["type"] == "ni"}
-        self.assertEqual(ni, self.NI)
-        self.assertTrue(all(t["margin"] == 0.001 for t in spec if t["type"] == "ni"))
+        self.assertEqual(ni, self.NI | {("fugu", "vmaf_mean")})
+        self.assertTrue(all(t["margin"] == 0.001 for t in spec if t["type"] == "ni" and t["metric"] == "rebuffer_ratio"))
+        self.assertEqual([t["margin"] for t in spec if (t["comparator"], t["metric"]) == ("fugu", "vmaf_mean")], [1.0])
+        self.assertEqual(sum(t["type"] == "ni" for t in spec), 3)
         self.assertTrue(all(t["margin"] == 0.0 for t in spec if t["type"] == "sup"))
         with self.assertRaises(ValueError):
             A.norm_tests([{"comparator": "fugu", "metric": "vmaf_mean", "type": "ni", "margin": 0.0}])
@@ -307,10 +309,12 @@ class TestNIPower(unittest.TestCase):
         for k in keys:
             x = rng.normal(0, 1, n)
             ni = k.endswith("rebuffer_ratio") and k.split(":")[0] in ("dashjs_bola", "robustmpc")
-            tests[k] = x - x.mean() + (0.0 if ni else 0.12)
+            vni = k == "fugu:vmaf_mean"
+            tests[k] = x - x.mean() + (0.0 if ni else (-0.9 if vni else 0.12))
         cl = [f"r{i}" for i in range(n)]
         pop = P.Pop(cl, tests)
-        self.assertEqual(sorted(pop.margin[pop.margin > 0]), [0.001, 0.001])
+        self.assertEqual(sorted(pop.margin[pop.margin > 0]), [0.001, 0.001, 1.0])
+        # VMAF NI vs fugu: advantage -0.9 with margin 1.0 is mean + margin = +0.1 (> 0): powered like a +0.1 superiority test
         # with the NI advantage 0 and margin 0.001 the NI tests are nearly unpowered: joint power ~ 0
         self.assertLess(float(pop.simulate(1000, 2000, 1).all(1).mean()), 0.2)
         # give the two NI tests an advantage of +0.12 as well: joint power is high and below the min per-test power
@@ -326,7 +330,18 @@ class TestNIPower(unittest.TestCase):
         c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
         r = P.plan(c, t, sims=200, step=500, cap=1000)
         self.assertEqual(sorted(k for k, v in r["margins"].items() if v > 0),
-                         ["dashjs_bola:rebuffer_ratio", "robustmpc:rebuffer_ratio"])
+                         ["dashjs_bola:rebuffer_ratio", "fugu:vmaf_mean", "robustmpc:rebuffer_ratio"])
+
+    def test_vmaf_ni_vs_fugu(self):
+        # ML VMAF 0.5 below fugu everywhere (clear NI pass at margin 1.0, clear sup fail); 1.5 below: NI fails
+        for shift, want in ((-0.5, True), (-1.5, False)):
+            rows = A.synthetic(1500, {"yin_qoe_bitrate": 1.0}, 21)
+            for w in rows:
+                w["arms"][A.ML]["primary"]["vmaf_mean"] = w["arms"]["fugu"]["primary"]["vmaf_mean"] + shift
+            r = A.analyse(rows, seed=14050, b=2000, secondary=False)
+            t = next(t for t in r["primary"] if (t["comparator"], t["metric"]) == ("fugu", "vmaf_mean"))
+            self.assertEqual((t["type"], t["margin"]), ("ni", 1.0))
+            self.assertEqual(bool(t["reject"]), want, (shift, t))
 
 
 class TestPower(unittest.TestCase):
