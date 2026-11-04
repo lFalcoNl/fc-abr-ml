@@ -135,7 +135,7 @@ class Decider14(H.Decider):
         _remember(self.proc.pid)
 
 
-def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: list[float], n_segments: int | None = None) -> dict[str, Any]:
+def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: list[float], n_segments: int | None = None, play_s: float = 0.0) -> dict[str, Any]:
     if n_segments is None:
         n_segments = json.loads((media_dir() / "media_spec.json").read_text())["n_segments"] if MEDIA14 else N_SEGMENTS
     work = Path(tempfile.mkdtemp(prefix=f"rd_{sid}_"))
@@ -149,7 +149,7 @@ def run_session(decider: Any, sid: str, arm: str, bw_kbps: list[float], rtt_ms: 
         cmd = ["runuser", "-u", H.USER, "--", "mm-delay", str(delay), "mm-link", str(up), str(down),
                "--downlink-queue=droptail", f"--downlink-queue-args=bytes={queue}", "--",
                sys.executable, "-I", "-S", str(HERE / "session.py"), "--sid", sid, "--arm", arm,
-               "--n", str(n_segments), "--start-at", f"{start_at:.3f}", "--decider", decider.socket,
+               "--n", str(n_segments), "--play-s", str(play_s), "--start-at", f"{start_at:.3f}", "--decider", decider.socket,
                "--manifest", str(media_dir() / ("media_spec.json" if MEDIA14 else "manifest.json")), "--chrome", str(chrome14() if chrome14().exists() else H.chrome()), "--out", str(out)]
         proc = subprocess.run(cmd, cwd=work, capture_output=True, text=True, timeout=H.SESSION_TIMEOUT_S)
         if not out.exists():

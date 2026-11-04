@@ -85,6 +85,7 @@ def main() -> None:
     ap.add_argument("--manifest", required=True)
     ap.add_argument("--chrome", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--play-s", type=float, default=0.0)
     ap.add_argument("--timeout", type=float, default=1100.0)
     a = ap.parse_args()
     result: dict[str, Any] = {}
@@ -105,7 +106,7 @@ def main() -> None:
                  "/manifest.mpd": (build_mpd(man, base, a.sid).encode(), "application/dash+xml")}
         httpd = serve(files, decider, done, result)
         profile = tempfile.mkdtemp(prefix="rp_profile_")
-        url = f"http://127.0.0.1:{PORT}/player?sid={a.sid}&arm={a.arm}&n={a.n}&start_at={int(a.start_at * 1000)}"
+        url = f"http://127.0.0.1:{PORT}/player?sid={a.sid}&arm={a.arm}&n={a.n}&start_at={int(a.start_at * 1000)}&play_s={a.play_s}"
         proc = subprocess.Popen([a.chrome, *CHROME_FLAGS, f"--user-data-dir={profile}", url],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:

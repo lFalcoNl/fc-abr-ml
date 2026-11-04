@@ -29,7 +29,7 @@
   FCABR.installRules = function (player, arm, cfg, ctl) {
     FCABR.player = player;
     const E = dashjs.MediaPlayer.events;
-    const st = {completed: {}, abandoned: {}, playing: false, firstStart: {}, bufAtReq: {}, check: {}, lastK: {}, attempts: {}};
+    const st = {completed: {}, abandoned: {}, playing: false, firstStart: {}, bufAtReq: {}, check: {}, lastK: {}, lastBytes: {}, attempts: {}};
     FCABR.state = st;
     player.on(E.FRAGMENT_LOADING_STARTED, e => {
       const r = e.request;
@@ -45,6 +45,7 @@
     const factory = dashjs.FactoryMaker, SwitchRequest = factory.getClassFactoryByName("SwitchRequest");
     st.done = [];                                   // completed segments, in order (index, rung, bytes, times)
     player.on(E.FRAGMENT_LOADING_COMPLETED, e => {
+      if (e.error) return;                                   // logged by the page
       const r = e.request;
       if (!r || r.mediaType !== "video" || r.type !== "MediaSegment") return;
       if (st.completed[r.index]) return;                    // replacement download (fast switch): not a new decision point
@@ -90,18 +91,27 @@
         const req = rc.getCurrentRequest();
         if (!req || isNaN(req.index) || !st.check[req.index] || !req.requestStartDate) return sr;
         if (st.abandoned[req.index] || st.completed[req.index]) return sr;                     // the refetch is never abandoned
-        const k = Math.floor((Date.now() - req.requestStartDate.getTime()) / 1000);
-        if (k < 1 || k <= (st.lastK[req.index] || 0)) return sr;
-        st.lastK[req.index] = k;
+        const elapsed = (Date.now() - req.requestStartDate.getTime()) / 1000, k = Math.floor(elapsed);
         const ttfb = req.firstByteDate ? (req.firstByteDate - req.requestStartDate) / 1000 : null;
-        const ans = postSync("/progress", {sid: ctl.sid, sec: k, got_kbit: req.bytesLoaded * 8 / 1000, ttfb_s: ttfb,
-                                           buffer_s: st.bufAtReq[req.index]});
-        ctl.extra.ml_checks.push({index: req.index, k, got_kbit: req.bytesLoaded * 8 / 1000, ttfb_s: ttfb, abandon: ans.abandon, rung: ans.rung,
-                                  prob: ans.prob === undefined ? null : ans.prob, t: performance.now()});
-        if (ans.abandon) {
-                    sr.quality = ans.rung || 0;
-          sr.priority = 1;
-          sr.reason = {message: "ml abandon"};
+        const last = st.lastK[req.index] || 0;
+        const prev = st.lastBytes[req.index] || 0;                 // bytes at the previous progress event of this download
+        st.lastBytes[req.index] = req.bytesLoaded;
+        if (k < 1 || k <= last) return sr;
+        st.lastK[req.index] = k;
+        // every whole second since the last check is posted (a second without progress events carries the bytes of the last progress);
+        // the answer to an earlier second counts at once (the rule fires at the first progress event after it)
+        for (let j = last + 1; j <= k; j++) {
+          const bytes = j === k ? req.bytesLoaded : prev;
+          const ans = postSync("/progress", {sid: ctl.sid, sec: j, got_kbit: bytes * 8 / 1000, ttfb_s: ttfb, elapsed_s: elapsed,
+                                             buffer_s: st.bufAtReq[req.index]});
+          ctl.extra.ml_checks.push({index: req.index, k: j, got_kbit: bytes * 8 / 1000, ttfb_s: ttfb, elapsed_s: elapsed, late: j < k, abandon: ans.abandon,
+                                    rung: ans.rung, prob: ans.prob === undefined ? null : ans.prob, t: performance.now()});
+          if (ans.abandon) {
+            sr.quality = ans.rung || 0;
+            sr.priority = 1;
+            sr.reason = {message: "ml abandon"};
+            break;
+          }
         }
         return sr;
       }
