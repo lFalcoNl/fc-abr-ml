@@ -23,17 +23,19 @@ sys.path.insert(0, str(HERE))
 import decider14 as D  # noqa: E402
 
 
-class FixedTCP:
-    """Replays the recorded TCP_INFO values (decider14 logs them per decision as ``tcp_k``/``tcp_now``)."""
+class ReplayTCP:
+    """Hands back, in order, the TCP readings the harness's RealTCP gave the algorithm for this decision."""
 
-    def __init__(self, rec: dict) -> None:
-        self.rec = rec
+    def __init__(self) -> None:
+        self.queue: list[list] = []
 
     def observe(self, state) -> None:
         pass
 
     def at_send(self, k: int):
-        return self.rec.get(k)
+        kk, v = self.queue.pop(0)
+        assert kk == k, (kk, k)
+        return tuple(v)
 
 
 def main() -> None:
@@ -49,12 +51,14 @@ def main() -> None:
     bad = []
     for sid, calls in sessions.items():
         pol = calls[0]["policy"]
-        if pol == "fugu":
-            tot["fugu_not_replayable"] += 1
-            continue
         ms = D.make_session(pol, sid)
+        rtcp = ReplayTCP()
+        if hasattr(ms.policy, "bind"):
+            ms.policy.bind(rtcp, ms.policy.n_segments)
         for c in sorted(calls, key=lambda x: x["t"]):
             body = {k: v for k, v in c.items() if k in ("path", "buffer_s", "playing", "last", "sec", "got_kbit", "ttfb_s")}
+            if c.get("tcp"):
+                rtcp.queue = [list(x) for x in c["tcp"]]
             rep = D.answer(ms, body)
             key = "rung" if c["path"] == "/decide" else "abandon"
             ok = rep[key] == c[key]
