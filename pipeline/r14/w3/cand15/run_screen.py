@@ -1,0 +1,85 @@
+"""Sharded, resumable screen runner (any machine).  Rows (one json line per window) go to cand15/runs/<variant>.jsonl (N=1) or
+runs/<variant>.sKofN.jsonl (shard K of N: windows with i % N == K), append-only; a re-run skips finished (window, variant).
+  python3 -I run_screen.py --variants variants15.json [--shard K/N] [--only name1,name2] [--limit M]
+  python3 -I run_screen.py --variants name1,name2            (inline names: must be in variants15.json, or the 4 comparators)
+  python3 -I run_screen.py --variants comparators [--shard K/N]
+Sim: sim15 replacement ON, abandon block ON, dash.js 4.7.4 port, qc_delay_s 0.36 for ALL arms; ML seed = window position % 5.
+"""
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import screen as S  # noqa: E402
+import run15 as R  # noqa: E402
+
+RUNS = HERE / "runs"
+
+
+def fname(key, k, n):
+    return RUNS / (f"{key}.jsonl" if n == 1 else f"{key}.s{k}of{n}.jsonl")
+
+
+def done_of(f):
+    d = set()
+    if f.exists():
+        for l in f.read_text().splitlines():
+            try:
+                d.add(json.loads(l)["i"])
+            except ValueError:
+                pass
+    return d
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--variants", required=True)
+    ap.add_argument("--shard", default="0/1")
+    ap.add_argument("--only", default=None)
+    ap.add_argument("--limit", type=int, default=None)
+    a = ap.parse_args()
+    k, n = map(int, a.shard.split("/"))
+    allv = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
+    p = Path(a.variants)
+    if a.variants == "comparators":
+        names = list(S.COMPARATORS)
+    elif p.exists():
+        names = [v["name"] for v in json.loads(p.read_text())["variants"]]
+    else:
+        names = a.variants.split(",")
+    if a.only:
+        names = [x for x in names if x in a.only.split(",")]
+    for x in names:
+        if x not in allv and x not in S.COMPARATORS:
+            raise SystemExit(f"unknown variant {x}")
+    S.VARIANTS.update(allv)                                    # play_one resolves levers through S.VARIANTS
+    RUNS.mkdir(exist_ok=True)
+    wins = [w for w in json.loads(S.LIST.read_text())["windows"] if w["i"] % n == k]
+    R.init()
+    mk = S.loader()
+    todo = {x: done_of(fname(x, k, n)) for x in names}
+    cnt = 0
+    for w in wins:
+        need = [x for x in names if w["i"] not in todo[x]]
+        if not need:
+            continue
+        if a.limit is not None and cnt >= a.limit:
+            break
+        cnt += 1
+        tr = mk(w["set"], w["pos"])
+        assert tr.name == w["name"], (tr.name, w["name"])
+        t0 = time.perf_counter()
+        for x in need:
+            t1 = time.perf_counter()
+            m, st = S.play_one(tr, x, w["seed"])
+            with fname(x, k, n).open("a") as fh:
+                fh.write(json.dumps({"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": x, "m": m, "st": st,
+                                     "secs": round(time.perf_counter() - t1, 3)}) + "\n")
+        print(time.strftime("%H:%M:%S"), "window", w["i"], f"{time.perf_counter() - t0:.1f}s", flush=True)
+    print("DONE", a.shard, flush=True)
+
+
+main()

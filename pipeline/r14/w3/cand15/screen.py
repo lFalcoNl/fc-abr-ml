@@ -30,7 +30,7 @@ BASE_KEY = "c0_gnone_q0"
 
 def loader():
     import numpy as np
-    sys.path[:0] = ["/home/user/fc-abr/pipeline"]
+    sys.path[:0] = [os.environ.get("R15_MAIN", "/home/user/fc-abr") + "/pipeline"]
     import puffer6
     from puffer4 import CACHE
     from abr.data.traces import Trace, TraceSample

@@ -20,7 +20,18 @@ take the new rung after each decision that triggered a replacement.
 ``repl_guard`` X (None | 8 | 12): if buffer_s < X, rungs that would trigger a replacement are not allowed: the chosen rung is capped to the
 highest non-triggering rung (= max(rung of k-1, rung buffered at cov) when the replacement conditions hold, no cap otherwise).
 
-repl_scale = 0, repl_guard = None, qc_s = 0 passes the original State object to the policy: decisions are bit-identical to the wrapped
+Further levers (all default off; off = bit-identical to sw15):
+  bola_floor X (8 | 12): if buffer_s < X the chosen rung is capped at the dash.js 4.7.4 BOLA rung for the current buffer
+      (BolaRule.js getQualityFromBufferLevel with the sim14/dashjs14.py constants, stableBufferTime 12, declared bandwidths, no placeholder).
+  step_up (1) [+ dwell_s, step_scope]: at most +step_up rungs over the last rung per decision; after an up-switch decision no further up-switch
+      for dwell_s seconds of media ((k - k_upswitch) * 2 s < dwell_s).  step_scope "slow": only while the session so far is slow-classified
+      (W4b rule on the measured goodput of the downloads seen: min mean over 4 consecutive downloads (8 s of media; the mean of all if fewer)
+      < 1500 kb/s or median < 6000 kb/s); "always": every decision.
+  chance_eps e (0.02 | 0.05 | 0.1): replace the planner's argmax by: the highest-utility rung (the planner's scores) whose stall-net probability
+      (the planner's own p_stall per rung, tapped from its stall classifier, i.e. the stall_p0 mechanism of r6common) is < e, else rung 0.
+Order: augmentation -> planner (chance_eps or argmax) -> repl_guard cap -> bola_floor cap -> step/dwell cap.
+
+repl_scale = 0, repl_guard = None, qc_s = 0 (and the levers above off) passes the original State object to the policy: decisions are bit-identical to the wrapped
 candidate (tests/test_equiv15.py).  The abandonment rule (``fetch_rule``) is the wrapped candidate's own, bound to the inner policy, which sees
 the augmented state: its session context (forecast tables) is therefore the one of the augmented decision.
 
@@ -38,6 +49,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 HERE = Path(__file__).resolve().parent
 W3 = HERE.parent
 sys.path.insert(0, str(W3 / "sim14"))
@@ -51,7 +64,9 @@ SCALES = (0.0, 0.5, 1.0)
 QCS = (0.0, 0.36)
 BASE_VARIANT = W3 / "sim14" / "frozen" / "sw15_variant.json"
 BASE_SHARED = W3 / "sim14" / "frozen" / "r14_shared_sw15.json"
-LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s")
+LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps")
+BOLA_FLOORS = (None, 8, 12)
+STEP_SCOPES = ("slow", "always")
 
 
 def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
@@ -60,11 +75,14 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
     if bad:
         raise ValueError(f"unknown lever(s) {sorted(bad)}")
     out = {"repl_scale": float(lv.get("repl_scale", 0.0)), "repl_guard": lv.get("repl_guard"), "qc_s": float(lv.get("qc_s", 0.0))}
-    if out["repl_guard"] in ("none", "None", 0, 0.0):
-        out["repl_guard"] = None
-    if out["repl_guard"] is not None:
-        out["repl_guard"] = float(out["repl_guard"])
-    if out["repl_scale"] < 0 or out["qc_s"] < 0 or (out["repl_guard"] is not None and out["repl_guard"] < 0):
+    for k in ("repl_guard", "bola_floor", "step_up", "chance_eps"):
+        v = lv.get(k)
+        out[k] = None if v in (None, "none", "None", 0, 0.0) else float(v)
+    out["dwell_s"] = float(lv.get("dwell_s", 0.0))
+    out["step_scope"] = lv.get("step_scope", "slow")
+    if out["step_scope"] not in STEP_SCOPES:
+        raise ValueError(f"step_scope {out['step_scope']!r}")
+    if out["repl_scale"] < 0 or out["qc_s"] < 0 or out["dwell_s"] < 0 or any(out[k] is not None and out[k] < 0 for k in ("repl_guard", "bola_floor", "step_up", "chance_eps")):
         raise ValueError(f"negative lever in {out}")
     return out
 
@@ -94,6 +112,8 @@ class ReplAwarePolicy:
     def reset(self) -> None:
         self.inner.reset()
         self.rungs: list[int] = [self._first]        # rung of the latest executed request of every buffered index 0..k-1
+        self._thr: list[float] = []                  # measured goodput of every download seen (for the slow classification)
+        self._k_up = -10 ** 6                        # index of the last up-switch decision
         self._pending: tuple[int, int, int, list[int]] | None = None   # (k, chosen rung, rung of k-1 before it, replaced rungs before it)
         self.k = 1
         self.log = []
@@ -115,6 +135,22 @@ class ReplAwarePolicy:
         if buffer_s >= SAFE_S and 0 <= cov <= k - 1:
             return cov, p, self.rungs[cov]
         return cov, p, None
+
+    def bola_rung(self, buffer_s: float) -> int:
+        if "_bola" not in self.__dict__:
+            import dashjs14 as D
+            from abr.config import Config
+            self.__dict__["_bola"] = D.DashJs14(Config().ladder, "bola", abandon=False)
+        return int(self._bola.bola_from_buffer(float(buffer_s)))
+
+    def slow_classified(self) -> bool:
+        t = self._thr
+        if not t:
+            return False
+        import numpy as np
+        a = np.asarray(t, float)
+        m8 = np.convolve(a, np.ones(4) / 4, "valid").min() if len(a) >= 4 else a.mean()
+        return bool(m8 < 1500 or np.median(a) < 6000)
 
     def decide(self, state: Any, k: int | None = None) -> int:
         k = self.k if k is None else int(k)
@@ -153,12 +189,31 @@ class ReplAwarePolicy:
         if any(aug):
             row0 = tuple(float(s) + a for s, a in zip(state.sizes_ahead_kbit[0], aug))
             st = dataclasses.replace(state, sizes_ahead_kbit=(row0,) + tuple(state.sizes_ahead_kbit[1:]))
-        rung = max(0, min(n - 1, int(self.inner.decide(st))))
+        if lv["chance_eps"] is not None:
+            sc = self.inner.scores(st)
+            if sc is None:
+                rung = 0
+            else:
+                p = getattr(self.inner._clf, "last", None)
+                ok = np.isfinite(sc) & ((np.asarray(p, float) < lv["chance_eps"]) if p is not None else True)
+                rung = int(np.argmax(np.where(ok, sc, -np.inf))) if ok.any() else 0
+        else:
+            rung = int(self.inner.decide(st))
+        rung = max(0, min(n - 1, rung))
         capped_from = None
         if lv["repl_guard"] is not None and state.buffer_s < lv["repl_guard"] and rb is not None:
             cap = max(last, rb)                                            # highest rung that does not trigger a replacement
             if rung > cap:
                 capped_from, rung = rung, cap
+        self._thr.append(float(state.throughput_kbps))
+        if lv["bola_floor"] is not None and state.buffer_s < lv["bola_floor"]:
+            rung = min(rung, self.bola_rung(state.buffer_s))
+        if lv["step_up"] is not None and (lv["step_scope"] == "always" or self.slow_classified()):
+            rung = min(rung, last + int(lv["step_up"]))
+            if (k - self._k_up) * SEG_S < lv["dwell_s"]:
+                rung = min(rung, last)
+        if rung > last:
+            self._k_up = k
         will = rb is not None and rung > last and rung > rb
         if will:
             self._pending = (k, rung, last, list(self.rungs[cov:k]))

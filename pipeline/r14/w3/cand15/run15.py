@@ -27,7 +27,14 @@ def init() -> None:
 
 def key_of(lv: dict[str, Any]) -> str:
     n = C15.norm_levers(lv)
-    return f"c{n['repl_scale']:g}_g{'none' if n['repl_guard'] is None else int(n['repl_guard'])}_q{n['qc_s']:g}"
+    k = f"c{n['repl_scale']:g}_g{'none' if n['repl_guard'] is None else int(n['repl_guard'])}_q{n['qc_s']:g}"
+    if n["bola_floor"] is not None:
+        k += f"_bf{int(n['bola_floor'])}"
+    if n["step_up"] is not None:
+        k += f"_su{int(n['step_up'])}d{n['dwell_s']:g}{n['step_scope'][0]}"
+    if n["chance_eps"] is not None:
+        k += f"_ce{n['chance_eps']:g}"
+    return k
 
 
 def cand15(seed: int, lv: dict[str, Any]) -> Any:
