@@ -369,6 +369,14 @@ class DashJs14:
         size, dl_total, rtt_s = float(state.size_history_kbit[-1]), float(state.download_history_s[-1]), max(0.0, state.rtt_ms) / 1000.0
         last_rung = int(state.last_rung)
         info, self._finfo = self._finfo, None
+        try:                                               # first-download model (firstdl14): ttfb law + startup overhead are not in dash.js' sample
+            import firstdl14 as F1
+            if F1._ST["installed"]:
+                rtt_s = F1.ttfb(rtt_s)
+                if not self.th.thr and not self.th.lat:
+                    dl_total -= F1.STARTUP_OVERHEAD_S
+        except ImportError:
+            pass
         # 1. the finished download enters the throughput history (HTTP_REQUEST metric -> AbrController.js:347-350)
         wasted = 0.0
         if info and info.get("abandoned"):
@@ -393,6 +401,9 @@ class DashJs14:
         if state.playing and state.buffer_s > tgt + 1e-12:
             raw = state.buffer_s - tgt
             wait = math.ceil(raw / self.poll_s - 1e-9) * self.poll_s if self.poll_s > 0 else raw
+        wo = getattr(state, "wait_override", None)         # replay of a recorded session: the observed idle time before the request
+        if wo is not None:
+            wait = float(wo)
         b_post = float(state.buffer_s)
         b_req = max(0.0, b_post - wait) if state.playing else b_post
         self.clock += dl_total + wait
@@ -423,14 +434,20 @@ class DashJs14:
         if new_q > top:                                                    # AbrController.js:653-655
             new_q = top
         old = self.quality
-        self.sh.push(old, new_q)                                           # :657
+        fq = getattr(state, "force_quality", None)         # replay of a recorded session: apply the browser's own decision
+        applied = new_q if fq is None else fq
+        self.sh.push(old, applied)                                         # :657
+        own = old
         if new_q > NO_CHANGE and new_q != old and (not abandon_state or new_q < old):       # :659
-            self.quality = new_q
-        self.decisions.append(self.quality)
+            own = new_q
+        self.quality = own if fq is None else fq
+        self.decisions.append(own)
         self.reasons.append(",".join(f"{n}={q}" for n, q in votes) + ("|B" if self.use_bola else "|T"))
         self.prev_b_req = b_req
         self.prev_playing = bool(state.playing)
         raw_wait = (state.buffer_s - tgt) if (state.playing and state.buffer_s > tgt + 1e-12) else 0.0
+        if wo is not None:
+            raw_wait = wait
         _HOOK["extra"] = max(0.0, wait - raw_wait) + self.pending_delay        # polling-grid excess + BOLA pause (see install_sim)
         self.clock += self.pending_delay
         return self.quality
@@ -453,7 +470,16 @@ def make_abandon_rule(pol: DashJs14, progress_s: float = PROGRESS_S) -> Any:
         if rung == 0:
             return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
         total = sizes[rung]
-        t_first = t0 + rtt_s
+        fb, F1 = rtt_s, None
+        try:
+            import firstdl14 as F1
+            if F1._ST["installed"]:
+                fb = F1.ttfb(rtt_s) + (F1.STARTUP_OVERHEAD_S if F1.active() else 0.0)
+            else:
+                F1 = None
+        except ImportError:
+            F1 = None
+        t_first = t0 + fb
         got, t, n, samples = 0.0, t_first, 0, []
         while True:
             t_next = t_first + (n + 1) * progress_s
@@ -470,7 +496,8 @@ def make_abandon_rule(pol: DashJs14, progress_s: float = PROGRESS_S) -> Any:
             if level > STABLE_BUFFER_S:
                 continue
             elapsed_ms = n * progress_s * 1000.0
-            samples.append(float(js_round(got * 1000.0 / elapsed_ms)))
+            got_eff = F1.cap_got(t - t_first, got, _bw(trace, t_first, wrap), rtt_s) if F1 else got     # slow start on segment 0
+            samples.append(float(js_round(got_eff * 1000.0 / elapsed_ms)))
             if len(samples) >= AB_MIN_LEN and elapsed_ms > AB_GRACE_MS and got < total:
                 measured = js_round(sum(samples) / len(samples))
                 if measured <= 0:
@@ -479,11 +506,11 @@ def make_abandon_rule(pol: DashJs14, progress_s: float = PROGRESS_S) -> Any:
                 if est < seg_s * AB_MULT:
                     continue
                 new = quality_for_bitrate(pol.declared, measured * SAFETY, None, seg_s)
-                remaining = total - got
+                remaining = total - got_eff
                 other = total * pol.declared[new] / pol.declared[rung]
                 if remaining > other:
                     end2, _, capped2 = _deliver(trace, t, sizes[new], rtt_s, wrap)
-                    pol._finfo = {"abandoned": True, "got_kbit": got, "elapsed_ms": elapsed_ms, "elapsed_s": elapsed_ms / 1000.0,
+                    pol._finfo = {"abandoned": True, "got_kbit": got_eff, "elapsed_ms": elapsed_ms, "elapsed_s": elapsed_ms / 1000.0,
                                   "wasted_s": t - t0, "from": rung, "to": new}
                     return Fetch(new, end2 - t0, end2 - t, True, t - t0, capped2)
         return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
@@ -495,11 +522,14 @@ def make_abandon_rule(pol: DashJs14, progress_s: float = PROGRESS_S) -> Any:
 _HOOK: dict[str, Any] = {"extra": 0.0, "first": None, "wrapped": False}
 
 
-def install_sim(startup_buffer_s: float = 2.0, first_rung: int | None = 2) -> Any:
+def install_sim(startup_buffer_s: float = 2.0, first_rung: int | None = 2, first_dl: bool = False) -> Any:
     """Simulator v2 as in round7/sim7.py (ladder14.install(startup_buffer_s=2.0), segment 0 at ``first_rung``) plus the BOLA pause /
     500 ms polling hook: the extra wait requested by the policy is applied AFTER the buffer-cap wait (the player is idle while playback
     drains the buffer). Nothing else is touched. Returns the ladder."""
     lad = L.install(startup_buffer_s=startup_buffer_s)
+    if first_dl:                                          # firstdl14: ttfb law + slow start on segment 0 + startup overhead (all arms)
+        import firstdl14
+        firstdl14.install()
     _HOOK["first"] = first_rung
     if not _HOOK["wrapped"]:
         import abr.eval.simulator as SIM

@@ -28,7 +28,7 @@ sys.path.insert(0, str(HERE.parent / "ladder14"))
 import ladder14 as L  # noqa: E402
 
 L.paths()
-sys.path.insert(0, "/tmp/claude-0/-home-user-fc-abr-ml/a1815ec3-fc5d-5747-befd-8fd7bfd692ca/scratchpad/w1")   # cta2066.py (W1 branch copy, sha256 in notes)
+sys.path.insert(0, str(HERE / "vendor"))   # cta2066.py, byte-identical copy of origin/claude/r14-w1 pipeline/r14/metrics/cta2066.py (sha256 50e5a4a7...)
 import cta2066  # noqa: E402
 import dashjs14 as D  # noqa: E402
 
@@ -38,16 +38,19 @@ BR_ARMS = ("dashjs_throughput", "dashjs_bola")
 KS = (8, 9, 10, 11, 12)
 
 
-def load_browser(logdir: Path) -> dict[int, dict[str, Any]]:
+def load_browser(logdir: Path, ks: tuple[int, ...] = KS, positions: set[int] | None = None) -> dict[int, dict[str, Any]]:
     out: dict[int, dict[str, Any]] = {}
-    for k in KS:
+    for k in ks:
         rows = [json.loads(x) for x in (logdir / f"pilot_rp13_{k}.jsonl").read_text().splitlines() if x.strip()]
         names = {r["i"]: r["name"] for r in rows}
         with gzip.open(logdir / f"pilot_rp13_{k}.jsonl.logs.jsonl.gz", "rt") as fh:
-            for line in fh:
-                w = json.loads(line)
-                if w["i"] in names and all(a in w["logs"] for a in BR_ARMS):
-                    out[w["i"]] = {"name": names[w["i"]], "logs": w["logs"], "branch": k}
+            try:
+                for line in fh:
+                    w = json.loads(line)
+                    if w["i"] in names and all(a in w["logs"] for a in BR_ARMS) and (positions is None or w["i"] in positions):
+                        out[w["i"]] = {"name": names[w["i"]], "logs": w["logs"], "branch": k}
+            except EOFError:                       # branch 7's .gz lacks its trailer; every line before it parsed (checked: 8 windows = 8 rows)
+                print(f"branch {k}: gzip trailer missing, {sum(1 for v in out.values() if v['branch'] == k)} windows read", flush=True)
     return dict(sorted(out.items()))
 
 
@@ -96,9 +99,12 @@ def mean_ci(xs: list[float]) -> tuple[float, float, float]:
 def main() -> None:
     logdir, outp = Path(sys.argv[1]), Path(sys.argv[2])
     arms_sim = list(sys.argv[3].split(",")) if len(sys.argv) > 3 else list(D.ARMS)
-    br = load_browser(logdir)
+    import os
+    ks = tuple(int(x) for x in os.environ.get("PAR_KS", "8,9,10,11,12").split(","))
+    pos = {int(x) for x in os.environ["PAR_POS"].split(",")} if os.environ.get("PAR_POS") else None
+    br = load_browser(logdir, ks, pos)
     print(f"{len(br)} windows", flush=True)
-    D.install_sim()
+    D.install_sim(first_dl=os.environ.get("PAR_FIRSTDL") == "1")
     import datetime as dt
 
     import puffer6
@@ -157,5 +163,91 @@ def sim_rebuf(sim: dict[str, Any], n: int) -> list[float]:
     return sim["_rebuf"][:n]
 
 
+
+
+# ------------------------------------------------------------------------------------------------------ replay (teacher forcing)
+def replay_arm(arm: str, log: dict[str, Any], lad: Any) -> dict[str, Any] | None:
+    """Feed the policy the BROWSER's recorded observations (sizes, download and first-byte times, idle time before each request,
+    buffer) and compare decision k with the rung of the first browser request of index k, one step at a time with the browser's own
+    previous quality: this separates the port's logic from the simulator's network physics. Sessions with an abandonment are skipped
+    (the partial transfer is not in the log)."""
+    from types import SimpleNamespace
+    ev, rq = log["events"], log["extra"]["requests"]
+    if log["extra"].get("abandons"):
+        return None
+    ff = next((e["t"] for e in ev if e["type"] == "first_frame"), None)
+    if ff is None:
+        return None
+    reqs = []
+    for q in rq:
+        t_end = q["t_end"]
+        reqs.append({**q, "p_start": t_end - (q["end"] - q["start"]), "p_end": t_end})
+    first: dict[int, dict[str, Any]] = {}
+    for q in reqs:
+        first.setdefault(q["index"], q)
+    pol = D.build(arm, lad)
+    pol.reset()
+    done = 0
+    out = []
+    n = 0
+    while n < NSEG and n in first:
+        n += 1
+    ingested = [r for r in reqs if r["index"] < n]
+    for k in range(1, n):
+        qk = first[k]
+        before = [r for r in ingested if r["p_end"] <= qk["p_start"] + 1e-6]
+        if not before:
+            continue
+        prev_all = before[:-1]
+        for r in prev_all[done:]:
+            pol.th.push_download(r["bytes"] * 8 / 1000.0, (r["end"] - r["start"]) / 1000.0, (r["first_byte"] - r["start"]) / 1000.0)
+            pol.appended += 1
+        done = max(done, len(prev_all))
+        last = before[-1]
+        done_after = len(before)
+        gap = max(0.0, (qk["p_start"] - last["p_end"]) / 1000.0)
+        playing = qk["p_start"] > ff
+        is_replacement = any(r["index"] == last["index"] and r["p_end"] < last["p_end"] for r in reqs)     # fast-switch re-download: the buffer does not grow
+        b_post = (last["buffer_s"] or 0.0) + (0.0 if is_replacement else SEG_S)
+        stt = SimpleNamespace(buffer_s=b_post, last_rung=last["rung"], size_history_kbit=(last["bytes"] * 8 / 1000.0,),
+                              download_history_s=((last["end"] - last["start"]) / 1000.0,), rtt_ms=(last["first_byte"] - last["start"]) * 1.0,
+                              playing=playing, wait_override=gap if playing else 0.0, force_quality=qk['rung'])
+        pol.quality = first[k - 1]["rung"]
+        pol.decide(stt)
+        done = done_after
+        out.append((k, pol.decisions[-1], qk["rung"], pol.reasons[-1]))
+    return {"n": len(out), "agree": sum(1 for _, a, b, _ in out if a == b), "rows": out}
+
+
+def replay_main(logdir: Path, outp: Path) -> None:
+    from abr.config import Config
+    D.install_sim()
+    lad = Config().ladder
+    br = load_browser(logdir)
+    res: dict[str, Any] = {}
+    for a in BR_ARMS:
+        tot = ag = used = skipped = 0
+        per_win = []
+        diffs: dict[int, int] = {}
+        for i, b in br.items():
+            r = replay_arm(a, b["logs"][a], lad)
+            if r is None:
+                skipped += 1
+                continue
+            used += 1
+            tot += r["n"]
+            ag += r["agree"]
+            per_win.append(r["agree"] / max(1, r["n"]))
+            for _, s_, b_, _ in r["rows"]:
+                diffs[s_ - b_] = diffs.get(s_ - b_, 0) + 1
+        res[a] = {"windows_used": used, "windows_skipped_abandon": skipped, "decisions": tot, "agreement": ag / tot if tot else None,
+                  "min_window_agreement": min(per_win) if per_win else None, "diff_sim_minus_browser": dict(sorted(diffs.items()))}
+        print(a, json.dumps(res[a]))
+    outp.write_text(json.dumps(res))
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "replay":
+        replay_main(Path(sys.argv[2]), Path(sys.argv[3]))
+    else:
+        main()
