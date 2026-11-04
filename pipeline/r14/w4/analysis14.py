@@ -55,6 +55,23 @@ network regime, or on the p90/p99 tails of stall time and startup (CI-based: the
 
 Worst-case sensitivity (descriptive): the 12 tests again with, per window and metric, the ML's worst seed and each
 comparator's best replicate (only differs from the main analysis when seeds / replicates are present).
+
+DECISIONS 2026-11-04 17:20Z (hostile panel, items 4-7, 9, 10), all implemented here:
+  - item 5: SECONDARY holds redownload_bytes and total_bytes; the family label is the 14:50Z all-superiority family.
+  - item 6: SSIM dB mean, mean |dSSIM dB| and Puffer's own objective are secondaries; the registered Yin-weight
+    sensitivity ("yin_weight_sensitivity": Yin Sec. 7 presets incl. mu = mu_s = 6000, and the delivered-bytes q) re-runs
+    the 4 Yin tests per preset, descriptive, outside the Holm family.
+  - item 7: the main table ("main_table") shows per primary test the pooled (claim population = the enriched 50/50
+    sample) advantage, the slow and normal strata and the natural-mix estimate, each with a 95% CI, and interpretive
+    smallest-effect-of-interest labels (SESOI): VMAF 2 points (about 6 points = 1 JND), rebuffer as stall seconds per
+    hour, Yin as % of the comparator's mean. The labels never change a test.
+  - item 4: the gate is the ML's pre-freeze acceptance gate, not part of the claim (the full table is reported).
+  - item 9 / item 3: descriptive arms ("dashjs_dynamic") and the fastSwitch-off replicate (analyse_descriptive) are
+    reported with CIs and unadjusted one-sided p, outside the Holm family.
+  - item 10: with frozen_n (the final look) the analysis refuses unless the input holds exactly windows 0..N-1; a
+    window may lack arms only if each missing session is recorded as failed after 3 attempts (row "failed_sessions":
+    {arm: {"attempts": 3, "cause": ...}}); any other gap is an incomplete run, which is void. allow_incomplete is refused
+    in that mode.
 """
 from __future__ import annotations
 
@@ -74,10 +91,24 @@ COMPARATORS = ARMS[1:]
 PRIMARY = ("yin_qoe_bitrate", "rebuffer_ratio", "vmaf_mean")
 SECONDARY = ("p1203_o46", "stall_count", "stall_duration_s", "startup_time_s", "delivered_bitrate_kbps",
              "switch_count", "switch_magnitude_rungs", "switch_magnitude_kbps", "yin_qoe_vmaf", "worst_stall_s",
-             "worst_segment_vmaf", "vmaf_p5", "worst_segment_bitrate_kbps", "worst_switch_step_rungs")
+             "worst_segment_vmaf", "vmaf_p5", "worst_segment_bitrate_kbps", "worst_switch_step_rungs",
+             # DECISIONS 17:20Z item 5 (registered in PREREG section 5, was missing here) and item 6
+             "redownload_bytes", "total_bytes", "ssim_db_mean", "ssim_db_abs_change", "puffer_objective")
+# DECISIONS 17:20Z item 6: registered Yin-weight sensitivity (score_session keys; Yin et al. 2015 Sec. 7 presets).
+YIN_SENSITIVITY = {"yin_qoe_bitrate": "balanced (lambda 1, mu = mu_s = 3000; the primary)",
+                   "yin_qoe_bitrate_avoid_instability": "avoid instability (lambda 3, mu = mu_s = 3000)",
+                   "yin_qoe_bitrate_avoid_rebuffering": "avoid rebuffering (lambda 1, mu = mu_s = 6000)",
+                   "yin_qoe_bitrate_delivered": "balanced weights, q = delivered bytes rate (pre-17:20Z form)"}
 LOWER_BETTER = frozenset({"rebuffer_ratio", "stall_count", "stall_duration_s", "startup_time_s", "switch_count",
                           "switch_magnitude_rungs", "switch_magnitude_kbps", "worst_stall_s",
-                          "worst_switch_step_rungs"})
+                          "worst_switch_step_rungs", "redownload_bytes", "total_bytes", "ssim_db_abs_change"})
+FAMILY = ("DECISIONS 2026-11-04 14:50Z: 12 one-sided SUPERIORITY tests (Yin QoE, rebuffer ratio, mean VMAF vs each of "
+          "dashjs_throughput, dashjs_bola, robustmpc, fugu), pooled enriched 50/50 sample, Holm over all 12, no margins")
+# DECISIONS 17:20Z item 7: smallest effects of interest, interpretive labels only (never change a test).
+SESOI_VMAF = 2.0        # VMAF points; about 6 points = 1 JND
+JND_VMAF = 6.0
+DESCRIPTIVE_ARMS = ("dashjs_dynamic",)   # DECISIONS 17:20Z item 9: outside Holm
+FAILED_ATTEMPTS = 3                       # PREREG section 7: a session fails after 3 attempts
 NI_MARGIN = 0.001       # rebuffer-ratio non-inferiority margin (DECISIONS 04:50Z): 0.1 s of stall per 100 s of video
 SUP_REBUF = ("fugu", "dashjs_throughput")
 NI_REBUF = ("dashjs_bola", "robustmpc")
@@ -158,7 +189,7 @@ def _seed_keys(arms: dict[str, Any]) -> list[str]:
 def _combine(scores: list[dict[str, Any]], how: str, flip: bool = False) -> dict[str, Any]:
     """Per metric: mean, or worst (flip=False) / best (flip=True) over scores; None if any is None."""
     out: dict[str, Any] = {"primary": {}}
-    for m in (*PRIMARY, *SECONDARY):
+    for m in (*PRIMARY, *SECONDARY, *YIN_SENSITIVITY):
         vals = [_metric(s, m) for s in scores]
         if any(x is None for x in vals):
             v = None
@@ -188,7 +219,9 @@ def windows(rows: Iterable[dict[str, Any]], ml_seed_rule: str = "imod") -> list[
     by: dict[int, dict[str, Any]] = {}
     for r in rows:
         w = by.setdefault(int(r["i"]), {"i": int(r["i"]), "name": r["name"], "recording": recording_of(r),
-                                        "regime": r.get("regime"), "stratum": r.get("stratum"), "arms": {}})
+                                        "regime": r.get("regime"), "stratum": r.get("stratum"), "arms": {},
+                                        "failed_sessions": {}})
+        w["failed_sessions"].update(r.get("failed_sessions") or {})
         if w["name"] != r["name"]:
             raise ValueError(f"window {r['i']}: two names {w['name']!r} / {r['name']!r}")
         if "arms" in r:
@@ -226,6 +259,26 @@ def drop_causes(w: dict[str, Any]) -> list[tuple[str, str]]:
             continue
         out += [(a, f"missing_{m}") for m in PRIMARY if _metric(w["arms"][a], m) is None]
     return out
+
+
+def check_frozen(ws_all: list[dict[str, Any]], frozen_n: int) -> None:
+    """DECISIONS 17:20Z item 10: the final look refuses any input other than exactly windows 0..N-1 of the frozen N,
+    and any window that lacks an arm or a primary metric without a session recorded as failed after 3 attempts."""
+    idx = [w["i"] for w in ws_all]
+    if len(ws_all) != frozen_n or idx != list(range(frozen_n)):
+        miss = sorted(set(range(frozen_n)) - set(idx))[:10]
+        extra = sorted(set(idx) - set(range(frozen_n)))[:10]
+        raise SystemExit(f"input has {len(ws_all)} windows, frozen N = {frozen_n} (missing e.g. {miss}, outside 0..N-1 "
+                         f"e.g. {extra}): incomplete run, void (DECISIONS 17:20Z item 10): refusing")
+    bad = []
+    for w in ws_all:
+        for a, _ in drop_causes(w):
+            f = w["failed_sessions"].get(a) or {}
+            if int(f.get("attempts", 0)) < FAILED_ATTEMPTS or not f.get("cause"):
+                bad.append((w["i"], a))
+    if bad:
+        raise SystemExit(f"{len(bad)} (window, arm) gaps without a recorded {FAILED_ATTEMPTS}-attempt failure (first "
+                         f"{bad[:10]}): incomplete run, void (DECISIONS 17:20Z item 10): refusing")
 
 
 def drop_report(ws_all: list[dict[str, Any]]) -> dict[str, Any]:
@@ -384,10 +437,18 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
             allow_incomplete: bool = False, secondary: bool = True,
             allow_missing_secondary: Iterable[str] = (), seed_mean_descriptive: bool = False,
             natural_slow_share: float | None = None,
-            tests: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+            tests: list[dict[str, Any]] | None = None, frozen_n: int | None = None) -> dict[str, Any]:
     rows = list(rows)
     spec = norm_tests(tests)
     ws_all = windows(rows, "imod")
+    if frozen_n is not None:
+        if allow_incomplete:
+            raise SystemExit("frozen_n (final look) and allow_incomplete are exclusive (DECISIONS 17:20Z item 10)")
+        if natural_slow_share is None:
+            raise SystemExit("final look: natural_slow_share (the draw record's natural slow share) is required for "
+                             "the natural-mix column of the main table (DECISIONS 17:20Z item 7)")
+        check_frozen(ws_all, int(frozen_n))
+        allow_incomplete = True          # only windows with recorded 3-attempt failures can be dropped now
     ws = [w for w in ws_all if complete(w)]
     drops = drop_report(ws_all)
     dropped = drops["n_windows_dropped"]
@@ -405,7 +466,9 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
         "seed": seed, "B": b, "alpha": alpha, "ml_seed_rule": "imod", "ml_seeds": ML_SEEDS,
         "n_windows": len(ws), "n_recordings": boot.k,
         "n_windows_input": len(ws_all), "n_windows_dropped_incomplete": dropped, "drops": drops,
-        "family": "DECISIONS 2026-11-04 04:50Z: 12 tests, pooled sample, Holm over all", "tests_spec": spec,
+        "family": FAMILY if spec == default_tests() else "NON-DEFAULT test family (not the registered one)",
+        "tests_spec": spec, "frozen_n": frozen_n,
+        "drop_deviation_over_2pct": bool(frozen_n and dropped > 0.02 * frozen_n),
         "primary": tests, "passed": int(sum(rej)), "of": len(tests),
         "decision": "PASS" if all(rej) else "FAIL"}
     if secondary:
@@ -418,12 +481,99 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
     out["strata_primary"] = _strata_primary(ws, b, seed, spec)
     out["strata_counts"] = {str(g): sum(1 for w in ws if w.get("stratum") == g)
                             for g in sorted({w.get("stratum") for w in ws}, key=str)}
+    out["main_table"] = main_table(out)
+    if secondary:
+        out["yin_weight_sensitivity"] = yin_weight_sensitivity(ws, boot)
+        out["descriptive_arms"] = descriptive_arms(ws, boot)
     if seed_mean_descriptive:
         wm = [w for w in windows(rows, "mean") if complete(w)]
         out["descriptive_seed_mean"] = {
             "note": "descriptive only (ML = mean over seeds); the tests and the gate use seed i mod 5",
             "n_windows": len(wm),
             "primary": _primary_tests(wm, Boot([w["recording"] for w in wm], b, seed), b, alpha, spec)}
+    return out
+
+
+def sesoi_label(metric: str, advantage: float, comparator_mean: float) -> dict[str, Any]:
+    """Interpretive smallest-effect-of-interest label of an ML advantage (DECISIONS 17:20Z item 7; never a test)."""
+    if metric == "vmaf_mean":
+        return {"unit": "VMAF points", "value": advantage, "sesoi": SESOI_VMAF, "jnd_fraction": advantage / JND_VMAF,
+                "clears_sesoi": advantage >= SESOI_VMAF}
+    if metric == "rebuffer_ratio":
+        return {"unit": "stall s per hour of session (ratio x 3600)", "value": advantage * 3600.0, "sesoi": None,
+                "clears_sesoi": None}
+    if metric.startswith("yin_qoe"):
+        pct = 100.0 * advantage / abs(comparator_mean) if comparator_mean else None
+        return {"unit": "% of the comparator's mean Yin QoE", "value": pct, "sesoi": None, "clears_sesoi": None}
+    return {"unit": metric, "value": advantage, "sesoi": None, "clears_sesoi": None}
+
+
+def main_table(res: dict[str, Any]) -> list[dict[str, Any]]:
+    """DECISIONS 17:20Z item 7: per primary test the pooled estimate (claim population: the enriched 50/50 sample),
+    the per-stratum estimates and the natural-mix estimate, each with a 95% CI, plus the SESOI label."""
+    rows = []
+    nm = (res.get("natural_mix") or {}).get("metrics", {})
+    for t in res["primary"]:
+        k = test_key(t)
+        row = {"test": k, "pooled": {"advantage": t["advantage"], "ci95": t["ci95"], "p_holm": t["p_holm"],
+                                     "reject": t["reject"]},
+               "strata": {g: e["tests"].get(k) for g, e in res.get("strata_primary", {}).items()},
+               "natural_mix": (nm.get(t["metric"]) or {}).get(t["comparator"]),
+               "sesoi_label": sesoi_label(t["metric"], t["advantage"], t["comparator_mean"])}
+        rows.append(row)
+    return rows
+
+
+def _adv_tests(ws: list[dict[str, Any]], boot: Boot, pairs: list[tuple[str, str, str]]) -> dict[str, Any]:
+    """Descriptive one-sided tests (outside Holm): {key: advantage, 95% CI, p (bootstrap, ML better)}."""
+    jobs = []
+    for key, arm, m in pairs:
+        d = advantage(column(ws, ML, m), column(ws, arm, m), m)
+        if not np.isnan(d).all():
+            jobs.append((key, m, arm, d))
+    out: dict[str, Any] = {}
+    for (key, m, arm, d), bm in zip(jobs, boot.means_many([j[3] for j in jobs]) if jobs else []):
+        out[key] = {"metric": m, "comparator": arm, "advantage": float(np.nanmean(d)), "ci95": _ci(bm),
+                    "p_one_sided": (1 + int(np.sum(bm <= 0.0))) / (len(bm) + 1), "n": int((~np.isnan(d)).sum())}
+    return out
+
+
+def yin_weight_sensitivity(ws: list[dict[str, Any]], boot: Boot) -> dict[str, Any]:
+    """DECISIONS 17:20Z item 6: the 4 Yin tests under each registered weight preset (descriptive, outside Holm)."""
+    out: dict[str, Any] = {"note": "registered sensitivity, descriptive, outside the Holm family", "presets": {}}
+    for k, label in YIN_SENSITIVITY.items():
+        r = _adv_tests(ws, boot, [(c, c, k) for c in COMPARATORS])
+        out["presets"][k] = {"label": label, "tests": r} if r else {"label": label, "missing": True}
+    return out
+
+
+def descriptive_arms(ws: list[dict[str, Any]], boot: Boot) -> dict[str, Any]:
+    """DECISIONS 17:20Z item 9: ML vs each descriptive arm present in every window (dashjs_dynamic), 3 primaries."""
+    out: dict[str, Any] = {}
+    for a in DESCRIPTIVE_ARMS:
+        if ws and all(a in w["arms"] for w in ws):
+            out[a] = {"note": "descriptive arm, outside the Holm family",
+                      "tests": _adv_tests(ws, boot, [(f"{a}:{m}", a, m) for m in PRIMARY])}
+    return out
+
+
+def analyse_descriptive(rows: Iterable[dict[str, Any]], label: str, seed: int = SEED, b: int = B) -> dict[str, Any]:
+    """A descriptive replicate (DECISIONS 17:20Z item 3: fastSwitchEnabled=false, 250 slow + 250 normal fixed windows,
+    same look): ML advantage on the 3 primaries vs every comparator with 95% CIs and unadjusted one-sided p, per stratum
+    too; never Holm, never part of the claim. Reported whatever it shows."""
+    ws_all = windows(list(rows), "imod")
+    ws = [w for w in ws_all if complete(w)]
+    if len(ws) < 2:
+        raise SystemExit(f"{label}: fewer than 2 complete windows")
+    boot = Boot([w["recording"] for w in ws], b, seed)
+    pairs = [(f"{c}:{m}", c, m) for c in COMPARATORS for m in PRIMARY]
+    out = {"label": label, "note": "descriptive replicate, outside the Holm family, not part of the claim",
+           "n_windows": len(ws), "n_windows_input": len(ws_all), "drops": drop_report(ws_all),
+           "tests": _adv_tests(ws, boot, pairs), "strata": {}}
+    for g in sorted({w.get("stratum") for w in ws if w.get("stratum") is not None}, key=str):
+        sub = [w for w in ws if w.get("stratum") == g]
+        if len({w["recording"] for w in sub}) >= 2:
+            out["strata"][str(g)] = _adv_tests(sub, Boot([w["recording"] for w in sub], b, seed), pairs)
     return out
 
 
@@ -629,6 +779,21 @@ def markdown(res: dict[str, Any]) -> str:
         L.append(f"| {t['comparator']} | {t['metric']} | {kind} | {f(t['ml_mean'])} | {f(t['comparator_mean'])} | "
                  f"{f(t['advantage'])} | [{f(t['ci95'][0])}, {f(t['ci95'][1])}] | {t['p']:.5f} | "
                  f"{t['p_holm']:.5f} | {'yes' if t['reject'] else 'no'} |")
+    mt = res.get("main_table")
+    if mt:
+        L += ["", "## Main table: pooled (claim population: enriched 50/50 sample), per stratum, natural mix; 95% CIs",
+              "", "| test | pooled | " + " | ".join(f"stratum {g}" for g in res.get("strata_primary", {})) +
+              (" | " if res.get("strata_primary") else "") + "natural mix | SESOI label |",
+              "|---|---|" + "---|" * len(res.get("strata_primary", {})) + "---|---|"]
+        for r in mt:
+            def ci(e: dict[str, Any] | None, k: str = "advantage") -> str:
+                return "n/a" if not e else f"{f(e[k])} [{f(e['ci95'][0])}, {f(e['ci95'][1])}]"
+            lab = r["sesoi_label"]
+            lv = "n/a" if lab["value"] is None else f(lab["value"])
+            ls = f"{lv} {lab['unit']}" + ("" if lab["sesoi"] is None else
+                                          f" (SESOI {lab['sesoi']:g}: {'clears' if lab['clears_sesoi'] else 'below'})")
+            L.append(f"| {r['test']} | {ci(r['pooled'])} | " + "".join(f"{ci(v)} | " for v in r["strata"].values())
+                     + f"{ci(r['natural_mix'], 'mean')} | {ls} |")
     if res.get("strata_primary"):
         L += ["", "## Primary tests per stratum (descriptive, not gating): ML advantage [95% CI]", "",
               "| stratum | n | " + " | ".join(f"{c}:{m}" for c, m in
@@ -691,6 +856,24 @@ def markdown(res: dict[str, Any]) -> str:
         for m, e in nm["metrics"].items():
             L.append(f"| {m} | " + " | ".join("n/a" if c not in e else
                      f"{f(e[c]['mean'])} [{f(e[c]['ci95'][0])}, {f(e[c]['ci95'][1])}]" for c in COMPARATORS) + " |")
+    ys = res.get("yin_weight_sensitivity")
+    if ys:
+        L += ["", "## Yin-weight sensitivity (registered, descriptive, outside Holm): ML advantage [95% CI], p", "",
+              "| preset | " + " | ".join(COMPARATORS) + " |", "|---|" + "---|" * len(COMPARATORS)]
+        for k, e in ys["presets"].items():
+            L.append(f"| {e['label']} | " + " | ".join(
+                "n/a" if e.get("missing") or c not in e["tests"] else
+                f"{f(e['tests'][c]['advantage'])} [{f(e['tests'][c]['ci95'][0])}, {f(e['tests'][c]['ci95'][1])}], "
+                f"p {e['tests'][c]['p_one_sided']:.3g}" for c in COMPARATORS) + " |")
+    for a, e in (res.get("descriptive_arms") or {}).items():
+        L += ["", f"## Descriptive arm {a} (outside Holm): ML advantage [95% CI], p", ""]
+        for k, v in e["tests"].items():
+            L.append(f"- {k}: {f(v['advantage'])} [{f(v['ci95'][0])}, {f(v['ci95'][1])}], p {v['p_one_sided']:.3g}")
+    fo = res.get("fastswitch_off_replicate")
+    if fo:
+        L += ["", f"## {fo['label']} ({fo['n_windows']} windows; descriptive, outside Holm): ML advantage [95% CI], p", ""]
+        for k, v in fo["tests"].items():
+            L.append(f"- {k}: {f(v['advantage'])} [{f(v['ci95'][0])}, {f(v['ci95'][1])}], p {v['p_one_sided']:.3g}")
     sv = res.get("sensitivity_worst_case")
     if sv:
         L += ["", f"## Worst-case sensitivity (descriptive): {sv['passed']} of {sv['of']} rejected "
@@ -785,6 +968,10 @@ def main() -> None:
                     help="the week's natural share of slow windows (draw record): adds the reweighted natural-mix table")
     ap.add_argument("--seed-mean-descriptive", action="store_true",
                     help="add a descriptive table with ML = mean over seeds (never used for the tests or the gate)")
+    ap.add_argument("--frozen-n", type=int,
+                    help="final look: the frozen N (freeze/seed14.json); refuses any other N and an incomplete run")
+    ap.add_argument("--freeze-seed-file", help="read the frozen N from this seed14.json (final look)")
+    ap.add_argument("--fastswitch-off", help="rows of the fastSwitchEnabled=false descriptive replicate (same look)")
     ap.add_argument("--out")
     ap.add_argument("--md")
     ap.add_argument("--selftest", action="store_true")
@@ -794,9 +981,19 @@ def main() -> None:
         return
     if not a.rows:
         ap.error("ROWS.jsonl required")
+    fn = a.frozen_n
+    if a.freeze_seed_file:
+        fs = int(json.loads(Path(a.freeze_seed_file).read_text())["N"])
+        if fn is not None and fn != fs:
+            raise SystemExit(f"--frozen-n {fn} != N {fs} in {a.freeze_seed_file}")
+        fn = fs
     res = analyse(read_jsonl(Path(a.rows)), seed=a.seed, b=a.B, allow_incomplete=a.allow_incomplete,
                   allow_missing_secondary=[x for x in a.allow_missing_secondary.split(",") if x],
-                  seed_mean_descriptive=a.seed_mean_descriptive, natural_slow_share=a.natural_slow_share)
+                  seed_mean_descriptive=a.seed_mean_descriptive, natural_slow_share=a.natural_slow_share,
+                  frozen_n=fn)
+    if a.fastswitch_off:
+        res["fastswitch_off_replicate"] = analyse_descriptive(read_jsonl(Path(a.fastswitch_off)),
+                                                              "fastSwitchEnabled=false replicate", a.seed, a.B)
     js = json.dumps(res, indent=1)
     if a.out:
         Path(a.out).write_text(js + "\n")
