@@ -20,7 +20,14 @@ RUNS = HERE / "runs"
 
 
 def key_of(spec):
-    return "f0_" + spec.replace(":", "").replace("-", "m").replace(".", "p")
+    return "f0_" + spec.replace(":", "").replace("-", "m").replace(".", "p").replace("|", "_")
+
+
+def split(spec):
+    """'blend:1|ab_a1' -> ('blend:1', {'ab_a1': 1}): extra levers of the anchor (existing ablation levers only)."""
+    base, *ex = spec.split("|")
+    assert all(e in ("ab_a1",) for e in ex), ex
+    return base, {e: 1 for e in ex}
 
 
 def done_of(f):
@@ -60,10 +67,10 @@ def main():
         for sp in need:
             def ml_session(w_, seed, lv_, o=R.SCREEN_OPTS, sp=sp):
                 c = R.cand15(seed, lv_)
-                c.policy.set_f0(FB.BlendWorld(w_, sp, c.policy._srch.K))
+                c.policy.set_f0(FB.BlendWorld(w_, split(sp)[0], c.policy._srch.K))
                 return R.sim15.run_session15(R.sim14._watch(c.policy), c.fetch_rule, w_, c.first_rung(), False, o)
             R.ml_session = ml_session
-            S.VARIANTS[key_of(sp)] = lv
+            S.VARIANTS[key_of(sp)] = {**lv, **split(sp)[1]}
             t1 = time.perf_counter()
             try:
                 m, alt, st = S.play_one_v2(tr, key_of(sp), w["seed"])
