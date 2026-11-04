@@ -35,7 +35,7 @@ for k in ("released_fugu", "dashjs_bola", anchor):
 rat = SS.browser_ratios()
 bola_cal = {i: SS.calibrate_row(r, rat["dashjs_bola"]) for i, r in rows["dashjs_bola"].items()}
 oracle = load(str(W3 / "oracle15/fixed/runs/*.jsonl"))
-order = ["fc", "blend0", "blend0p25", "blend0p5", "blend0p75", "blend1", "shift2", "shift4", "shiftm2", "shiftm4", "depth0", "depth0p5", "smooth6", "level", "fc_ab_a1", "blend0p75_ab_a1", "blend1_ab_a1"]
+order = ["fc", "blend0", "blend0p25", "blend0p5", "blend0p75", "blend1", "shift2", "shift4", "shiftm2", "shiftm4", "depth0", "depth0p5", "smooth6", "level", "fc_ab_a1", "blend0p75_ab_a1", "blend1_ab_a1", "fc_srch_abm", "blend1_srch_abm"]
 cells = [anchor] + ["f0_" + x for x in order if "f0_" + x in rows] + sorted(k for k in oracle if "f2" in k and ("lam40" in k or "lam80" in k))
 rows.update({k: v for k, v in oracle.items() if k in cells})
 
