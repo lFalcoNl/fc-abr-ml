@@ -7,6 +7,7 @@ window lists), freeze_draw14.sh end to end in a throwaway git repo (offline: no 
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -183,6 +184,149 @@ class TestAnalysis(unittest.TestCase):
         r = A.analyse(rows, b=300, allow_missing_secondary=miss)
         self.assertEqual(r["secondary"]["metrics"]["switch_magnitude_kbps"], {"missing": True})
         self.assertGreater(r["primary"][2]["advantage"], 0)
+
+
+class TestNonInferiority(unittest.TestCase):
+    """DECISIONS 04:50Z family: 10 superiority + 2 rebuffer NI tests (bola, robustmpc; delta 0.001), Holm over 12."""
+    NI = {("dashjs_bola", "rebuffer_ratio"), ("robustmpc", "rebuffer_ratio")}
+
+    @staticmethod
+    def rows(shift: float, n: int = 400, seed: int = 5):
+        """Strong QoE/VMAF effect; rebuffer ratios: every arm = the same per-window base (ties), ML = base + shift."""
+        rows = A.synthetic(n, {"yin_qoe_bitrate": 1.0, "vmaf_mean": 1.0}, seed)
+        rng = np.random.default_rng(seed)
+        for w in rows:
+            base = float(rng.uniform(0.0, 0.01))
+            for a, sc in w["arms"].items():
+                sc["primary"]["rebuffer_ratio"] = base + (shift if a == A.ML else 0.0)
+        return rows
+
+    def test_default_family(self):
+        spec = A.default_tests()
+        self.assertEqual(len(spec), 12)
+        ni = {(t["comparator"], t["metric"]) for t in spec if t["type"] == "ni"}
+        self.assertEqual(ni, self.NI)
+        self.assertTrue(all(t["margin"] == 0.001 for t in spec if t["type"] == "ni"))
+        self.assertTrue(all(t["margin"] == 0.0 for t in spec if t["type"] == "sup"))
+        with self.assertRaises(ValueError):
+            A.norm_tests([{"comparator": "fugu", "metric": "vmaf_mean", "type": "ni", "margin": 0.0}])
+
+    def test_equal_rebuffer_ni_passes_sup_fails(self):
+        r = A.analyse(self.rows(0.0), seed=14050, b=2000, secondary=False)
+        for t in r["primary"]:
+            if t["metric"] != "rebuffer_ratio":
+                self.assertTrue(t["reject"], t)
+            elif (t["comparator"], t["metric"]) in self.NI:
+                self.assertEqual(t["type"], "ni")
+                self.assertAlmostEqual(t["p"], 1 / 2001)
+                self.assertTrue(t["reject"], t)
+            else:
+                self.assertEqual(t["type"], "sup")
+                self.assertAlmostEqual(t["p"], 1.0)           # advantage exactly 0 in every resample
+                self.assertFalse(t["reject"], t)
+        # 4 Yin + 4 VMAF + 2 NI pass; the 2 rebuffer superiority tests (fugu, throughput) fail
+        self.assertEqual((r["passed"], r["decision"]), (10, "FAIL"))
+
+    def test_ml_worse_by_two_thousandths_ni_fails(self):
+        r = A.analyse(self.rows(0.002), seed=14050, b=2000, secondary=False)
+        for t in r["primary"]:
+            if (t["comparator"], t["metric"]) in self.NI:
+                self.assertAlmostEqual(t["advantage"], -0.002)
+                self.assertFalse(t["reject"], t)
+                self.assertAlmostEqual(t["p"], 1.0)
+        # ML worse by 0.0005 (inside the margin): NI passes, superiority does not
+        r2 = A.analyse(self.rows(0.0005), seed=14050, b=2000, secondary=False)
+        self.assertTrue(all(t["reject"] for t in r2["primary"] if (t["comparator"], t["metric"]) in self.NI))
+        self.assertFalse(any(t["reject"] for t in r2["primary"]
+                             if t["metric"] == "rebuffer_ratio" and (t["comparator"], t["metric"]) not in self.NI))
+
+    def test_ni_p_is_shifted_bootstrap(self):
+        rows = A.synthetic(200, {"rebuffer_ratio": 0.3}, 8)
+        ws = [w for w in A.windows(rows) if A.complete(w)]
+        boot = A.Boot([w["recording"] for w in ws], 999, 3)
+        d = A.advantage(A.column(ws, A.ML, "rebuffer_ratio"), A.column(ws, "fugu", "rebuffer_ratio"), "rebuffer_ratio")
+        bm = boot.means_many([d])[0]
+        spec = [{"comparator": "fugu", "metric": "rebuffer_ratio", "type": "ni", "margin": 0.5}]
+        t = A._primary_tests(ws, boot, 999, 0.05, spec)[0]
+        self.assertAlmostEqual(t["p"], (1 + np.sum(bm + 0.5 <= 0)) / 1000)
+        sup = A._primary_tests(ws, boot, 999, 0.05, [{**spec[0], "type": "sup", "margin": 0.0}])[0]
+        self.assertLessEqual(t["p"], sup["p"])               # NI with a positive margin is easier than superiority
+
+    def test_holm_mixed_ordering(self):
+        # mixed sup/NI p-values pooled in one family of 12 (Holm is blind to the test type)
+        p = [0.0001, 0.2, 0.004, 0.03, 0.01, 0.9, 0.0004, 0.012, 0.5, 0.006, 0.02, 0.0002]
+        adj, rej = A.holm(p)
+        order = sorted(range(12), key=lambda i: p[i])
+        run = 0.0
+        for rank, i in enumerate(order):
+            run = max(run, min(1.0, (12 - rank) * p[i]))
+            self.assertAlmostEqual(adj[i], run)
+        self.assertEqual([i for i in range(12) if rej[i]], [0, 2, 6, 9, 11])
+        # in an analysis result: p_holm is the Holm adjustment over all 12 entries, NI and sup alike
+        r = A.analyse(self.rows(0.0), seed=14050, b=2000, secondary=False)
+        adj2, rej2 = A.holm([t["p"] for t in r["primary"]])
+        self.assertEqual([t["p_holm"] for t in r["primary"]], adj2)
+        self.assertEqual([t["reject"] for t in r["primary"]], rej2)
+        # a failed superiority test (p = 1) blocks nothing above it, but Holm stops at it: NI with p tiny still passes
+        self.assertTrue(all(t["reject"] for t in r["primary"] if t["type"] == "ni"))
+
+    def test_strata_reported_not_gating(self):
+        rows = self.rows(0.0, 200)
+        for w in rows:
+            w["stratum"] = "slow" if w["i"] % 8 < 4 else "normal"
+        r = A.analyse(rows, b=500, secondary=False)
+        self.assertEqual(set(r["strata_primary"]), {"slow", "normal"})
+        self.assertEqual(len(r["strata_primary"]["slow"]["tests"]), 12)
+        self.assertIn("non-inferiority", A.markdown({**A.analyse(rows, b=300), "secondary": None}))
+
+
+class TestNIPower(unittest.TestCase):
+    @staticmethod
+    def phi_pow(mu, delta, N, sigma=1.0):
+        return 0.5 * math.erfc(-((mu + delta) * math.sqrt(N) / sigma - 1.6448536) / math.sqrt(2))
+
+    def test_single_ni_power_closed_form(self):
+        rng = np.random.default_rng(3)
+        n, mu, delta = 6000, 0.0, 0.05
+        d = rng.normal(mu, 1.0, n)
+        d = d - d.mean() + mu
+        pop = P.Pop([f"r{i}" for i in range(n)], {"t": d}, margins={"t": delta})
+        for N in (500, 1000, 2000):
+            pw = float(pop.simulate(N, 6000, 4).mean())
+            self.assertAlmostEqual(pw, self.phi_pow(mu, delta, N), delta=0.03)
+        # superiority at the same mean has power ~alpha, so the margin is what is being powered
+        sup = float(P.Pop([f"r{i}" for i in range(n)], {"t": d}).simulate(1000, 6000, 4).mean())
+        self.assertAlmostEqual(sup, 0.05, delta=0.02)
+
+    def test_joint_power_family(self):
+        # 12 independent-ish tests (one window per recording), 10 sup + 2 NI at the family's own keys
+        rng = np.random.default_rng(9)
+        n = 6000
+        keys = [A.test_key(t) for t in A.default_tests()]
+        tests = {}
+        for k in keys:
+            x = rng.normal(0, 1, n)
+            ni = k.endswith("rebuffer_ratio") and k.split(":")[0] in ("dashjs_bola", "robustmpc")
+            tests[k] = x - x.mean() + (0.0 if ni else 0.12)
+        cl = [f"r{i}" for i in range(n)]
+        pop = P.Pop(cl, tests)
+        self.assertEqual(sorted(pop.margin[pop.margin > 0]), [0.001, 0.001])
+        # with the NI advantage 0 and margin 0.001 the NI tests are nearly unpowered: joint power ~ 0
+        self.assertLess(float(pop.simulate(1000, 2000, 1).all(1).mean()), 0.2)
+        # give the two NI tests an advantage of +0.12 as well: joint power is high and below the min per-test power
+        for k in keys:
+            if k.endswith("rebuffer_ratio") and k.split(":")[0] in ("dashjs_bola", "robustmpc"):
+                tests[k] = tests[k] + 0.12
+        rej = P.Pop(cl, tests).simulate(1500, 3000, 2)
+        joint, per = float(rej.all(1).mean()), rej.mean(0)
+        self.assertLessEqual(joint, per.min() + 1e-9)
+        self.assertGreater(joint, 0.5)
+
+    def test_plan_uses_family_margins(self):
+        c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
+        r = P.plan(c, t, sims=200, step=500, cap=1000)
+        self.assertEqual(sorted(k for k, v in r["margins"].items() if v > 0),
+                         ["dashjs_bola:rebuffer_ratio", "robustmpc:rebuffer_ratio"])
 
 
 class TestPower(unittest.TestCase):
