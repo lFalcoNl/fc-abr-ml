@@ -7,6 +7,69 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import run15 as R  # noqa: E402
+import rcabr15 as F1  # noqa: E402
+
+def f3_tests(R, sim14, sim15, pos):
+    """F3 levers (vu nr0 mu md dd fu ct) and f1_scale: (a) all OFF but with the F3 mixin / copy paths forced on (w=0 utility through _plan_copy, cap swap to the same cap) and explicit
+    f1_scale=1 must equal the anchor exactly (rungs, request sequence, metrics); anchors = an F1 cell, c0.5 wrapper, sw15; (b) each lever alone ON: runs, changes decisions, log invariants hold."""
+    import numpy as np
+    import candidate15 as C15
+    import rcabr15_f3 as F3
+    import json
+    V = {v["name"]: v["levers"] for v in json.loads((HERE / "variants15.json").read_text())["variants"]}
+    anchors = {"f1": V["f1_c1_F2_t10_sw0.75"], "wrap": V["c0.5_gnone_q0"], "sw15": {"repl_scale": 0.0, "repl_guard": None, "qc_s": 0.0}}
+
+    def run(lv, w, seed, force=False):
+        F3.TEST_FORCE = force
+        try:
+            c = C15.build15(f"ml_s{seed}", lv)
+            s = sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, R.SCREEN_OPTS)
+            return s, list(c.policy.log)
+        finally:
+            F3.TEST_FORCE = False
+    tot = bad = 0
+    chg: dict[str, int] = {}
+    nses = 0
+    for i in pos:
+        w = sim14._D["C"].window("rp9", i)
+        seed = i % 5
+        for an, alv in anchors.items():
+            sa, la = run(alv, w, seed)
+            sb, lb = run({**alv, "f1_scale": 1.0, "vu": 0, "nr0": None, "mu": 0, "md": 0, "dd": 0, "fu": None, "ct": 0}, w, seed, force=True)
+            ok = sa.rungs == sb.rungs and sa.sim15["seq"] == sb.sim15["seq"] and sim14.score14.score14(sa, sim14.K) == sim14.score14.score14(sb, sim14.K)
+            tot += 1; bad += (not ok)
+            if not ok:
+                print("DIFF f3 off", an, i, seed)
+            if an == "f1":
+                F1.TEST_MODE = "full_noburst"
+                try:
+                    sc_, _ = run({**alv, "credit": 1, "qc_s": 0.0, "floor_s": None, "tau": None}, w, seed)
+                    sd, _ = run({**alv, "credit": 1, "qc_s": 0.0, "floor_s": None, "tau": None}, w, seed, force=True)
+                finally:
+                    F1.TEST_MODE = None
+                tot += 1; bad += (sc_.rungs != sd.rungs or sc_.sim15["seq"] != sd.sim15["seq"])
+        nses += 1
+        for an in ("f1", "wrap"):
+            alv = anchors[an]
+            sa, _ = run(alv, w, seed)
+            for name, ex in (("vu1", {"vu": 1}), ("vu.5", {"vu": 0.5}), ("nr0_4", {"nr0": 4}), ("nr0_8", {"nr0": 8}), ("mu2", {"mu": 2}), ("md3", {"md": 3}), ("dd4", {"dd": 4}),
+                             ("fu14", {"fu": 14}), ("fu20", {"fu": 20}), ("ct", {"ct": 1}), ("fs.5", {"f1_scale": 0.5} if an == "f1" else {}),
+                             ("combo", {"vu": 0.5, "nr0": 4, "mu": 2, "md": 3, "dd": 4, "ct": 1})):
+                if not ex:
+                    continue
+                sb, lg = run({**alv, **ex}, w, seed)
+                chg[f"{an}:{name}"] = chg.get(f"{an}:{name}", 0) + int(sb.rungs != sa.rungs)
+                for e in lg:     # log invariants (k, last, rung, buffer_s)
+                    if "nr0" in ex and e["buffer_s"] >= ex["nr0"] and e["rung"] == 0:
+                        print("VIOLATION nr0", an, i, e); bad += 1
+                    if "mu" in ex and e["rung"] > e["last"] + 2 and ex.get("fu") is None:
+                        print("VIOLATION mu", an, i, e); bad += 1
+                    if "md" in ex and e["rung"] < e["last"] - 3 and not (e["rung"] == 0 and False):
+                        print("VIOLATION md", an, i, e); bad += 1
+    print(f"F3 off-equivalence (mixin/copy paths forced on, all levers explicit-off, f1_scale 1): {tot - bad}/{tot} sessions identical on {nses} windows x anchors {list(anchors)}")
+    print("F3 'on' changed the rung sequence in (sessions of %d): %s" % (nses, json.dumps(chg)))
+    return bad
+
 
 if __name__ == "__main__":
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 10
@@ -80,6 +143,7 @@ if __name__ == "__main__":
     print(f"F1 off-equivalence: {tot_f1 - bad_f1}/{tot_f1} identical (f1 bookkeeping only; copied _plan/_chance_ok with zero extras: {cnt['plan']} _plan and {cnt['chance']} "
           f"_chance_ok outputs bit-identical to the planner's own); F1 pricing changed the request sequence in {chg_f1} of {len(pos)} sessions")
     bad += bad_f1
+    bad += f3_tests(R, sim14, sim15, pos)
     print(f"c=0/none/0 wrapper vs sw15: {tot - bad}/{tot} identical (rungs, request sequence, full score row) on {len(pos)} rp9 windows x 2 seeds x "
           f"(sim15 qc0.36 + sim15 + sim15-off + sim14); non-zero levers changed the request sequence in {nonzero_changed} of {2 * len(pos)} sessions")
     sys.exit(1 if bad else 0)

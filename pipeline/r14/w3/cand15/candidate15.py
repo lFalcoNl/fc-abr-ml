@@ -58,6 +58,7 @@ import candidate14 as CAND14  # noqa: E402
 import ladder14 as L  # noqa: E402
 sys.path.insert(0, str(HERE))
 import rcabr15 as F1  # noqa: E402
+import rcabr15_f3 as F3  # noqa: E402
 
 SEG_S = 2.0
 SAFE_S = 1.5 * SEG_S          # dash.js safeBufferLevel = 1.5 x fragment duration = 3 s
@@ -68,7 +69,10 @@ BASE_VARIANT = W3 / "sim14" / "frozen" / "sw15_variant.json"
 BASE_SHARED = W3 / "sim14" / "frozen" / "r14_shared_sw15.json"
 F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); pinned by sha256 in the frozen shared config
 LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
-              "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price")
+              "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
+              "vu", "nr0", "mu", "md", "dd", "fu", "ct")
+F3_KEYS = ("vu", "nr0", "mu", "md", "dd", "fu", "ct")
+VU_VALUES, NR0_VALUES, FU_VALUES = (0.0, 0.5, 1.0), (None, 4.0, 8.0), (None, 14.0, 20.0)
 F1_TAUS = (None, "P10eff", "P05eff")
 AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB_FRAC * (T - T0), T0 = decider clock at the previous decision, T at the detecting one (best of {0.65, 0.8, 0.9, 1.0} on 88 fit windows)
 
@@ -106,6 +110,29 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError("floor_s and tau go together")
     elif out["credit"] or out["floor_s"] is not None or out["tau"] is not None:
         raise ValueError("credit / floor_s / tau need f1=1")
+    # F3 levers (and f1_scale): present in the normalised dict only when not at their off value, so every pre-F3 lever dict normalises exactly as before
+    fsc = float(lv.get("f1_scale", 1.0))
+    if fsc <= 0:
+        raise ValueError("f1_scale must be > 0")
+    if fsc != 1.0:
+        if not out["f1"]:
+            raise ValueError("f1_scale needs f1=1")
+        out["f1_scale"] = fsc
+    vu = float(lv.get("vu", 0.0) or 0.0)
+    if not 0.0 <= vu <= 1.0:
+        raise ValueError(f"vu {vu}")
+    if vu:
+        out["vu"] = vu
+    for k, kind in (("nr0", float), ("mu", int), ("md", int), ("dd", int), ("fu", float)):
+        v = lv.get(k)
+        if v not in (None, "none", "None", 0, 0.0, False):
+            if kind(v) <= 0:
+                raise ValueError(f"{k} {v}")
+            out[k] = kind(v)
+    if lv.get("ct") not in (None, 0, False, "none", "None"):
+        out["ct"] = 1
+    if "nr0" in out and out["chance_eps"] is not None:
+        raise ValueError("nr0 does not compose with chance_eps")
     out["dwell_s"] = float(lv.get("dwell_s", 0.0))
     out["step_scope"] = lv.get("step_scope", "slow")
     if out["step_scope"] not in STEP_SCOPES:
@@ -129,6 +156,8 @@ class ReplAwarePolicy:
         self.tau_cal: float | None = None
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
+        if "vu" in self.lv or "ct" in self.lv or F3.TEST_FORCE:
+            F3.install(inner)                                             # installs F1Mixin too (inert while inner._f1 is None)
         if self.lv["f1"]:
             F1.install(inner)
             if self.lv["tau"] is not None:
@@ -149,12 +178,16 @@ class ReplAwarePolicy:
         self.rungs: list[int] = [self._first]        # rung of the latest executed request of every buffered index 0..k-1
         self._thr: list[float] = []                  # measured goodput of every download seen (for the slow classification)
         self._k_up = -10 ** 6                        # index of the last up-switch decision
+        self._k_down = -10 ** 6                      # F3 dd: index of the last down-switch (decision with rung < last, or an abandonment seen at the next decision)
+        self._prev_rung: int | None = None           # F3: rung chosen at the previous decision
         self._pending: tuple[int, int, int, list[int]] | None = None   # (k, chosen rung, rung of k-1 before it, replaced rungs before it)
         self._ab_until = -1e18                       # F1 ABANDON_LOAD mirror: decider-clock value until which dash.js refuses an increase
         self._T = self._T0 = 0.0                     # F1 decider clock (see _f1_mirror)
         self._prev: dict[str, Any] | None = None     # F1: the previous decision (chosen rung, last rung before it, was it refused, playhead at the check)
         if getattr(self, "lv", None) and self.lv["f1"]:
             self.inner._f1 = None
+        if hasattr(self.inner, "_f3"):
+            self.inner._f3 = None
         self.k = 1
         self.log = []
 
@@ -191,6 +224,62 @@ class ReplAwarePolicy:
         a = np.asarray(t, float)
         m8 = np.convolve(a, np.ones(4) / 4, "valid").min() if len(a) >= 4 else a.mean()
         return bool(m8 < 1500 or np.median(a) < 6000)
+
+    # ---- F3 -------------------------------------------------------------------------------------------------------------------
+    def _f3_ctx(self, k: int, last: int) -> dict[str, Any] | None:
+        """Planner-side F3 context (vu: per-horizon utility rows, ct: buffer cap), or None when both are off (and no test force)."""
+        lv, inner = self.lv, self.inner
+        if not ("vu" in lv or "ct" in lv or F3.TEST_FORCE) or not hasattr(inner, "_f3"):
+            return None
+        w = lv.get("vu")
+        qh = None
+        if w is not None or F3.TEST_FORCE:
+            ww = float(w or 0.0)
+            qh = [F3.util(ww, inner._q, k + h) for h in range(inner.cfg.horizon)]
+        cap = L.target_s(last, self.n_rungs) if "ct" in lv else (inner._lad.buffer_cap_s if F3.TEST_FORCE else None)
+        return {"w": None if qh is None else float(w or 0.0), "qh": qh, "cap": cap}
+
+    def _pick(self, sc: Any, blocked: Any, buf: float) -> int:
+        """argmax of the planner's scores (blocked rungs at -inf); nr0: rung 0 excluded while buf >= X (rung 1 if everything else is filtered)."""
+        if sc is None:
+            return 0
+        s = np.asarray(sc, float)
+        if blocked is not None:
+            s = np.where(blocked, -np.inf, s)
+        x = self.lv.get("nr0")
+        if x is not None and buf >= x:
+            s2 = s.copy()
+            s2[0] = -np.inf
+            if not np.isfinite(s2).any():
+                return 1
+            s = s2
+        return int(np.argmax(s))
+
+    def _f3_post(self, rung: int, state: Any, k: int, last: int, buf: float) -> int:
+        """Decision-side F3 levers after the existing caps: mu / md step caps, dd dwell after a down-switch, nr0 rung-0 floor, then fu free upgrade (overrides the caps)."""
+        lv, n = self.lv, self.n_rungs
+        if "mu" in lv:
+            rung = min(rung, last + lv["mu"])
+        if "md" in lv:
+            rung = max(rung, last - lv["md"])
+        if "dd" in lv and rung > last and (k - self._k_down) <= lv["dd"]:
+            rung = last
+        if "nr0" in lv and state.playing and rung == 0 and buf >= lv["nr0"]:
+            rung = 1
+        if "fu" in lv and state.playing and rung < n - 1 and buf >= lv["fu"]:
+            sr = getattr(self.inner, "_step_rates", None)
+            if sr is not None:
+                from abr.policy.rcabr9 import MEDIAN
+                if float(sr[MEDIAN, 0]) > 1.5 * float(L.BITRATES_KBPS[-1]):
+                    rung = n - 1
+        return rung
+
+    def _f3_track(self, rung: int, last: int, k: int) -> None:
+        if self._prev_rung is not None and last < self._prev_rung:       # abandonment of k-1: counts as a down-switch at k-1
+            self._k_down = k - 1
+        if rung < last:
+            self._k_down = k
+        self._prev_rung = rung
 
     def decide(self, state: Any, k: int | None = None, abandoned: bool | None = None) -> int:
         """``abandoned`` (F1 only, optional): whether the previous segment's download was abandoned (the decider knows); else inferred from last_rung."""
@@ -243,7 +332,17 @@ class ReplAwarePolicy:
                 ok = np.isfinite(sc) & ((np.asarray(p, float) < lv["chance_eps"]) if p is not None else True)
                 rung = int(np.argmax(np.where(ok, sc, -np.inf))) if ok.any() else 0
         else:
-            rung = int(self.inner.decide(st))
+            c3 = self._f3_ctx(k, last)
+            if c3 is not None:
+                self.inner._f3 = c3
+            try:
+                if "nr0" in lv:
+                    rung = self._pick(self.inner.scores(st), None, float(state.buffer_s))
+                else:
+                    rung = int(self.inner.decide(st))
+            finally:
+                if c3 is not None:
+                    self.inner._f3 = None
         rung = max(0, min(n - 1, rung))
         capped_from = None
         if lv["repl_guard"] is not None and state.buffer_s < lv["repl_guard"] and rb is not None:
@@ -257,6 +356,9 @@ class ReplAwarePolicy:
             rung = min(rung, last + int(lv["step_up"]))
             if (k - self._k_up) * SEG_S < lv["dwell_s"]:
                 rung = min(rung, last)
+        if any(x in lv for x in F3_KEYS):
+            rung = self._f3_post(rung, state, k, last, float(state.buffer_s))
+            self._f3_track(rung, last, k)
         if rung > last:
             self._k_up = k
         will = rb is not None and rung > last and rung > rb
@@ -314,18 +416,27 @@ class ReplAwarePolicy:
                    "qc_q": qcs, "floor_s": lv["floor_s"], "no_block": refused,
                    "tau_idx": None if self.tau_cal is None else float(np.interp(self.tau_cal, TAUS6, np.arange(len(TAUS6))))}
             ctx["trivial"] = not any(rep_kbit) and not any(qcs)
+            ctx["f1_scale"] = lv.get("f1_scale", 1.0)
             if F1.TEST_MODE == "full_noburst":                         # test only: the full copy paths of _plan/_chance_ok with zero extras must equal sw15
                 ctx.update(rep_kbit=[[] for _ in range(n)], qc_q=[0.0] * n, trivial=False)
         inner._f1 = ctx
+        c3 = self._f3_ctx(k, last)
+        if c3 is not None:
+            inner._f3 = c3
         blocked = None
         try:
-            if ctx is not None and lv["floor_s"] is not None:
+            if "nr0" in lv:
+                sc, blocked = inner.scores_f1(state)
+                rung = self._pick(sc, blocked, buf)
+            elif ctx is not None and lv["floor_s"] is not None:
                 sc, blocked = inner.scores_f1(state)
                 rung = 0 if sc is None else int(np.argmax(np.where(blocked, -np.inf, sc)))
             else:
                 rung = int(inner.decide(state))
         finally:
             inner._f1 = None
+            if c3 is not None:
+                inner._f3 = None
         rung = max(0, min(n - 1, rung))
         self._thr.append(float(state.throughput_kbps))
         if lv["bola_floor"] is not None and state.buffer_s < lv["bola_floor"]:
@@ -334,6 +445,9 @@ class ReplAwarePolicy:
             rung = min(rung, last + int(lv["step_up"]))
             if (k - self._k_up) * SEG_S < lv["dwell_s"]:
                 rung = min(rung, last)
+        if any(x in lv for x in F3_KEYS):
+            rung = self._f3_post(rung, state, k, last, buf)
+            self._f3_track(rung, last, k)
         if rung > last:
             self._k_up = k
         n_rep = fs[rung][0]

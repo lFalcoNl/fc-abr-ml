@@ -40,6 +40,26 @@ def key_of(lv: dict[str, Any]) -> str:
         k += f"_f1c{n['credit']}F{'x' if n['floor_s'] is None else format(n['floor_s'], 'g')}t{n['tau'] or 'x'}"
     if n["switch_weight"] is not None:
         k += f"_sw{n['switch_weight']:g}"
+    k += suffix_f3(n)
+    return k
+
+
+def suffix_f3(n: dict[str, Any]) -> str:
+    """Name suffix of the F3 levers (and f1_scale), e.g. _fs0.5_vu0.5_nr04_mu2_md3_dd4_fu14_ct; empty if all off."""
+    k = ""
+    if "f1_scale" in n:
+        k += f"_fs{n['f1_scale']:g}"
+    if "vu" in n:
+        k += f"_vu{n['vu']:g}"
+    if "nr0" in n:
+        k += f"_nr0{int(n['nr0'])}"
+    for key in ("mu", "md", "dd"):
+        if key in n:
+            k += f"_{key}{n[key]}"
+    if "fu" in n:
+        k += f"_fu{int(n['fu'])}"
+    if "ct" in n:
+        k += "_ct"
     return k
 
 
