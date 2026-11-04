@@ -39,12 +39,36 @@ def stage() -> None:
         return
     src, dst = Path(MEDIA14), H.RAM / "media14"
     H.RAM.mkdir(parents=True, exist_ok=True)
+    table = json.loads((src / "vmaf_table.json").read_text())["sha256"]          # sha256 of every segment of the official media
+    spec = json.loads((src / "media_spec.json").read_text())
+    import hashlib
+
+    def bad_files() -> list[str]:
+        bad = []
+        for r, files in table.items():
+            for name, h in files.items():
+                if name == "manifest.mpd":
+                    continue
+                p = dst / f"r{r}" / name
+                if not p.exists() or hashlib.sha256(p.read_bytes()).hexdigest() != h:
+                    bad.append(f"r{r}/{name}")
+        return bad
+
+    if dst.exists() and bad_files():                                              # stale or foreign RAM copy: restage
+        shutil.rmtree(dst)
     if not dst.exists():
         for p in sorted(src.glob("r[0-9]/*")):
             if p.name == "init.mp4" or re.match(r"seg\d+\.m4s$", p.name):
                 (dst / p.parent.name).mkdir(parents=True, exist_ok=True)
                 shutil.copy(p, dst / p.parent.name / p.name)
-        shutil.copy(src / "media_spec.json", dst / "media_spec.json")
+    bad = bad_files()
+    if bad:
+        raise SystemExit(f"staged media differ from the official r14-media (vmaf_table.json sha256): {bad[:5]}")
+    for r, row in enumerate(spec["sizes_bytes"]):                                  # the decision services' sizes are the served sizes
+        for k, n in enumerate(row):
+            if (dst / f"r{r}" / f"seg{k + 1}.m4s").stat().st_size != n:
+                raise SystemExit(f"media_spec.json sizes differ from the served segment r{r}/seg{k + 1}.m4s")
+    shutil.copy(src / "media_spec.json", dst / "media_spec.json")                 # always refreshed
     stage_chrome()
     subprocess.run(["chmod", "-R", "a+rX", str(H.RAM)], check=True)
     os.environ["RD14_MEDIA_SPEC"] = str(dst / "media_spec.json")

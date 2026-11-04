@@ -33,6 +33,23 @@ from control import Download, MeasuredSession, RealTCP  # noqa: E402
 from decider import answer  # noqa: E402  (realplayer13/decider.py, unchanged)
 answer_orig = answer
 
+def _wrap_adapter_log() -> None:
+    """RD14_ADAPTER_MSGLOG=DIR: log every message sent to the C++ shim and its reply (parity debugging; no effect on decisions)."""
+    d = os.environ.get("RD14_ADAPTER_MSGLOG")
+    if not d:
+        return
+    import released14
+    Path(d).mkdir(parents=True, exist_ok=True)
+    orig = released14.Adapter.call
+
+    def call(self, msg):
+        r = orig(self, msg)
+        with open(Path(d) / f"adapter_{os.getpid()}_{id(self)}.jsonl", "a") as fh:
+            fh.write(json.dumps({"msg": {k: v for k, v in msg.items() if k not in ("sizes", "ssim")}, "reply": r}) + "\n")
+        return r
+    released14.Adapter.call = call
+
+
 RELEASED = ("robustmpc", "fugu")
 N_SEGMENTS = 60
 LOG_LOCK = threading.Lock()
@@ -148,6 +165,7 @@ def main() -> None:
     import torch
     torch.set_num_threads(1)
     from control import make_policy
+    _wrap_adapter_log()
     make_policy("ml_s0")                                   # load the checkpoints once, up front
     if os.path.exists(a.socket):
         os.unlink(a.socket)
