@@ -124,7 +124,7 @@ def windows(rows: Iterable[dict[str, Any]], ml_seed_rule: str = "imod") -> list[
     by: dict[int, dict[str, Any]] = {}
     for r in rows:
         w = by.setdefault(int(r["i"]), {"i": int(r["i"]), "name": r["name"], "recording": recording_of(r),
-                                        "regime": r.get("regime"), "arms": {}})
+                                        "regime": r.get("regime"), "stratum": r.get("stratum"), "arms": {}})
         if w["name"] != r["name"]:
             raise ValueError(f"window {r['i']}: two names {w['name']!r} / {r['name']!r}")
         if "arms" in r:
@@ -206,15 +206,16 @@ class Boot:
             done += n
             yield rng.multinomial(self.k, pv, size=n).astype(float)
 
-    def means_many(self, xs: list[np.ndarray]) -> list[np.ndarray]:
+    def means_many(self, xs: list[np.ndarray], wt: np.ndarray | None = None) -> list[np.ndarray]:
         """Bootstrap distributions (shape (b,)) of the window means of each x (NaN windows excluded), all from the
-        same resamples."""
+        same resamples; with wt, the wt-weighted window means (natural-mix reweighting)."""
         s = np.zeros((self.k, len(xs)))
         c = np.zeros((self.k, len(xs)))
         for j, x in enumerate(xs):
             ok = ~np.isnan(x)
-            s[:, j] = np.bincount(self.cl[ok], weights=x[ok], minlength=self.k)
-            c[:, j] = np.bincount(self.cl[ok], minlength=self.k)
+            ww = np.ones(ok.sum()) if wt is None else wt[ok]
+            s[:, j] = np.bincount(self.cl[ok], weights=ww * x[ok], minlength=self.k)
+            c[:, j] = np.bincount(self.cl[ok], weights=ww, minlength=self.k)
         out = np.concatenate([(w @ s) / np.maximum(w @ c, 1e-300) for w in self.weights()])
         return [out[:, j] for j in range(len(xs))]
 
@@ -295,7 +296,8 @@ def _primary_tests(ws: list[dict[str, Any]], boot: Boot, b: int, alpha: float) -
 
 def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha: float = ALPHA,
             allow_incomplete: bool = False, secondary: bool = True,
-            allow_missing_secondary: Iterable[str] = (), seed_mean_descriptive: bool = False) -> dict[str, Any]:
+            allow_missing_secondary: Iterable[str] = (), seed_mean_descriptive: bool = False,
+            natural_slow_share: float | None = None) -> dict[str, Any]:
     rows = list(rows)
     ws_all = windows(rows, "imod")
     ws = [w for w in ws_all if complete(w)]
@@ -321,6 +323,11 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
         out["secondary"] = _secondary(ws, boot, set(allow_missing_secondary))
         out["gate"] = gate(out)
         out["sensitivity_worst_case"] = sensitivity(ws, b, seed, alpha)
+    if natural_slow_share is not None:
+        out["natural_mix"] = natural_mix(ws, boot, {"slow": float(natural_slow_share),
+                                                    "normal": 1.0 - float(natural_slow_share)})
+    out["strata_counts"] = {str(g): sum(1 for w in ws if w.get("stratum") == g)
+                            for g in sorted({w.get("stratum") for w in ws}, key=str)}
     if seed_mean_descriptive:
         wm = [w for w in windows(rows, "mean") if complete(w)]
         out["descriptive_seed_mean"] = {
@@ -335,9 +342,20 @@ def _p_comp_better(bm: np.ndarray) -> float:
     return (1 + int(np.sum(bm >= 0.0))) / (len(bm) + 1)
 
 
-def _adv_entry(d: np.ndarray, bm: np.ndarray) -> dict[str, Any]:
-    return {"mean": float(np.nanmean(d)), "ci95": _ci(bm), "p_comparator_better": _p_comp_better(bm),
-            "n": int((~np.isnan(d)).sum())}
+def _p_z(est: float, dist: np.ndarray) -> float:
+    """One-sided p that the comparator is better, normal approximation with the bootstrap SD (resolves the small
+    p-values the Holm family of the gate needs; DECISIONS 02:50Z)."""
+    sd = float(np.std(dist, ddof=1)) if len(dist) > 1 else 0.0
+    if sd == 0.0:
+        return 0.0 if est < 0 else 1.0
+    return 0.5 * math.erfc(-(est / sd) / math.sqrt(2.0))
+
+
+def _adv_entry(d: np.ndarray, bm: np.ndarray, wt: np.ndarray | None = None) -> dict[str, Any]:
+    ok = ~np.isnan(d)
+    est = float(np.nanmean(d)) if wt is None else float(np.sum(wt[ok] * d[ok]) / np.sum(wt[ok]))
+    return {"mean": est, "ci95": _ci(bm), "p_comparator_better": _p_comp_better(bm),
+            "p_comparator_better_z": _p_z(est, bm), "n": int(ok.sum())}
 
 
 def _metric_block(ws: list[dict[str, Any]], boot: Boot, allow_missing: set[str],
@@ -401,7 +419,9 @@ def _secondary(ws: list[dict[str, Any]], boot: Boot, allow_missing: set[str] = f
                 continue
             d = dist[c] - dist[ML]                        # lower is better for both tail metrics
             tails[key]["ml_advantage"][c] = {"value": val[c] - val[ML], "ci95": _ci(d),
-                                             "upper95_one_sided": float(np.quantile(d, 0.95)), "B": bt}
+                                             "upper95_one_sided": float(np.quantile(d, 0.95)), "B": bt,
+                                             "p_comparator_better": _p_comp_better(d),
+                                             "p_comparator_better_z": _p_z(val[c] - val[ML], d)}
     regimes: dict[str, Any] = {}
     labels = sorted({w["regime"] for w in ws if w["regime"] is not None})
     for g in labels:
@@ -412,10 +432,12 @@ def _secondary(ws: list[dict[str, Any]], boot: Boot, allow_missing: set[str] = f
 
 
 def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
-    """Dev gate (DECISIONS 22:35Z, 02:45Z): all 12 primary rejected; no comparator significantly better (one-sided
-    alpha_secondary) on any secondary metric, any metric within any regime, or the p90/p99 stall/startup tails."""
+    """Dev gate (DECISIONS 22:35Z, 02:45Z, 02:50Z): all 12 primaries Holm-rejected, and no comparator significantly
+    better after Holm across the whole secondary family (every secondary metric pooled, every regime x metric, the
+    p90/p99 stall-time and startup tails) at family-wise one-sided alpha_secondary. Family p-values: normal
+    approximation with the bootstrap SD (p_comparator_better_z); the uncorrected cells at 0.05 are listed too."""
     sec = res["secondary"]
-    viol: list[dict[str, Any]] = []
+    cells: list[dict[str, Any]] = []
 
     def scan(block: dict[str, Any], where: str, metrics: Iterable[str]) -> None:
         for m in metrics:
@@ -423,23 +445,58 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
             if not e or e.get("missing"):
                 continue
             for c, adv in e["ml_advantage"].items():
-                if adv is not None and adv["p_comparator_better"] <= alpha_secondary:
-                    viol.append({"where": where, "metric": m, "comparator": c, "ml_advantage": adv["mean"],
-                                 "p_comparator_better": adv["p_comparator_better"]})
+                if adv is not None:
+                    cells.append({"where": where, "metric": m, "comparator": c, "ml_advantage": adv["mean"],
+                                  "p": adv["p_comparator_better_z"], "p_bootstrap": adv["p_comparator_better"]})
 
     scan(sec["metrics"], "pooled", SECONDARY)
     for g, e in sec["regimes"].items():
         scan(e["metrics"], f"regime:{g}", (*PRIMARY, *SECONDARY))
     for m, q in GATE_TAILS:
         for c, adv in sec["tails"][_tail_key(m, q)]["ml_advantage"].items():
-            if adv is not None and adv["upper95_one_sided"] < 0:
-                viol.append({"where": "tail", "metric": _tail_key(m, q), "comparator": c,
-                             "ml_advantage": adv["value"], "upper95_one_sided": adv["upper95_one_sided"]})
+            if adv is not None:
+                cells.append({"where": "tail", "metric": _tail_key(m, q), "comparator": c,
+                              "ml_advantage": adv["value"], "p": adv["p_comparator_better_z"],
+                              "p_bootstrap": adv["p_comparator_better"],
+                              "upper95_one_sided": adv["upper95_one_sided"]})
+    adj, rej = holm([x["p"] for x in cells], alpha_secondary) if cells else ([], [])
+    for x, a_, r in zip(cells, adj, rej):
+        x["p_holm"], x["reject"] = a_, r
+    viol = [x for x in cells if x["reject"]]
     primary_ok = all(t["reject"] for t in res["primary"])
     return {"primary_all_rejected": primary_ok, "violations": viol, "n_violations": len(viol),
+            "family_size": len(cells), "uncorrected_005": [x for x in cells if x["p"] <= alpha_secondary],
             "pass": primary_ok and not viol,
-            "rule": "12 Holm-rejected primaries; no comparator significantly better (one-sided 0.05) on any "
-                    "secondary metric, any regime x metric, or the p90/p99 stall-time/startup tails (CI-based)"}
+            "rule": "12 Holm-rejected primaries; no comparator significantly better after Holm (one-sided, family-wise "
+                    f"{alpha_secondary}) across {len(cells)} cells: secondary metrics, regime x metric, p90/p99 "
+                    "stall-time/startup tails"}
+
+
+def natural_mix(ws: list[dict[str, Any]], boot: Boot, shares: dict[str, float]) -> dict[str, Any]:
+    """Descriptive (DECISIONS 02:35Z): every metric's ML advantage reweighted from the enriched sample to the week's
+    natural stratum shares; window weight = natural share / sample share of its stratum."""
+    lab = [w.get("stratum") for w in ws]
+    if set(lab) - set(shares):
+        raise SystemExit(f"natural mix: windows with strata {sorted(set(map(str, lab)) - set(shares))} not in {shares}")
+    n = len(ws)
+    samp = {g: lab.count(g) / n for g in shares}
+    if any(samp[g] == 0 for g, v in shares.items() if v > 0):
+        raise SystemExit(f"natural mix: a stratum with natural share > 0 is absent from the sample ({samp})")
+    wt = np.array([shares[g] / samp[g] for g in lab])
+    out: dict[str, Any] = {"note": "descriptive: reweighted to the natural mix; the 12 tests use the enriched sample",
+                           "natural_shares": shares, "sample_shares": samp, "metrics": {}}
+    jobs = []
+    for m in (*PRIMARY, *SECONDARY):
+        cols = {a: column(ws, a, m) for a in ARMS}
+        if all(np.isnan(v).all() for v in cols.values()):
+            continue
+        for c in COMPARATORS:
+            d = advantage(cols[ML], cols[c], m)
+            if not np.isnan(d).all():
+                jobs.append((m, c, d))
+    for (m, c, d), bm in zip(jobs, boot.means_many([j[2] for j in jobs], wt) if jobs else []):
+        out["metrics"].setdefault(m, {})[c] = _adv_entry(d, bm, wt)
+    return out
 
 
 def sensitivity(ws: list[dict[str, Any]], b: int, seed: int, alpha: float) -> dict[str, Any]:
@@ -523,7 +580,17 @@ def markdown(res: dict[str, Any]) -> str:
         L += ["", f"## Gate: {'PASS' if g['pass'] else 'FAIL'} (primary all rejected: {g['primary_all_rejected']}; "
               f"violations: {g['n_violations']})", "", g["rule"] + "."]
         for v in g["violations"][:50]:
-            L.append(f"- {v['where']} / {v['metric']} / {v['comparator']}: ML advantage {f(v['ml_advantage'])}")
+            L.append(f"- {v['where']} / {v['metric']} / {v['comparator']}: ML advantage {f(v['ml_advantage'])}, "
+                     f"p {v['p']:.2g}, Holm {v['p_holm']:.2g}")
+        L.append(f"(uncorrected one-sided 0.05 cells, descriptive: {len(g['uncorrected_005'])} of {g['family_size']})")
+    nm = res.get("natural_mix")
+    if nm:
+        L += ["", f"## Natural mix (descriptive; slow share {nm['natural_shares']['slow']:.4g}, sample "
+              f"{nm['sample_shares']['slow']:.4g}): ML advantage [95% CI]", "",
+              "| metric | " + " | ".join(COMPARATORS) + " |", "|---|" + "---|" * len(COMPARATORS)]
+        for m, e in nm["metrics"].items():
+            L.append(f"| {m} | " + " | ".join("n/a" if c not in e else
+                     f"{f(e[c]['mean'])} [{f(e[c]['ci95'][0])}, {f(e[c]['ci95'][1])}]" for c in COMPARATORS) + " |")
     sv = res.get("sensitivity_worst_case")
     if sv:
         L += ["", f"## Worst-case sensitivity (descriptive): {sv['passed']} of {sv['of']} rejected "
@@ -610,6 +677,8 @@ def main() -> None:
     ap.add_argument("--B", type=int, default=B)
     ap.add_argument("--allow-incomplete", action="store_true")
     ap.add_argument("--allow-missing-secondary", default="", help="comma-separated secondary metrics allowed all-NaN")
+    ap.add_argument("--natural-slow-share", type=float,
+                    help="the week's natural share of slow windows (draw record): adds the reweighted natural-mix table")
     ap.add_argument("--seed-mean-descriptive", action="store_true",
                     help="add a descriptive table with ML = mean over seeds (never used for the tests or the gate)")
     ap.add_argument("--out")
@@ -623,7 +692,7 @@ def main() -> None:
         ap.error("ROWS.jsonl required")
     res = analyse(read_jsonl(Path(a.rows)), seed=a.seed, b=a.B, allow_incomplete=a.allow_incomplete,
                   allow_missing_secondary=[x for x in a.allow_missing_secondary.split(",") if x],
-                  seed_mean_descriptive=a.seed_mean_descriptive)
+                  seed_mean_descriptive=a.seed_mean_descriptive, natural_slow_share=a.natural_slow_share)
     js = json.dumps(res, indent=1)
     if a.out:
         Path(a.out).write_text(js + "\n")

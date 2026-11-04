@@ -70,8 +70,17 @@ window i (one seed per window, in the gate and in this analysis; the mean over s
   get there within the harness timeout is a failure, section 7); the scorer counts only indices < 50 and uses
   media_s = min(currentTime, 100 s).
 - **Network:** Puffer real-user throughput recordings of the drawn week (section 6), PREREG4's trace rule
-  (`puffer6`), windows in hash order; the first {N} windows; replayed with mahimahi.
-- **Paired design:** every window is played by all 5 arms; the arms of window i play in the order
+  (`puffer6`), windows in hash order, replayed with mahimahi. **Enriched sample (DECISIONS 02:35Z):** each eligible
+  window is classified from its trace alone (no playback) by the rule fixed on burned data (`draw14.SLOW_RULE`):
+  **slow** iff, on the first 100 s of its per-second capacity series, the minimum 8-s moving mean is < 1500 kb/s or
+  the median is < 6000 kb/s; otherwise **normal** (burned rp9 week: 4.7% slow, 95% CI about 3.9-5.4%; hash-order
+  quarters 3.7-5.6%). The sample is the first {N}/2 slow and the first {N}/2 normal windows in hash order
+  (`draw14.enrich_select`), put in analysis order by `random.Random(f"{seed}:enrich")` (seed = SEED); window i is position i in that
+  order. **Fallback:** if the week has fewer than {N}/2 slow windows, all S slow windows and the first S normal ones
+  are taken (N_eff = 2S, reported as a deviation); **minimum:** if S < 500 the week is replaced by the next complete
+  month in the draw order (trace features only, before any play). The natural slow share of the week (share of slow
+  windows in the hash-order prefix scanned) is recorded with the selection.
+- **Paired design:** every window (slow or normal) is played by all 5 arms; the arms of window i play in the order
   `draw14.arm_order(SEED, i)`.
 - **Environment (binding; `freeze14.json` "environment", checked by `freeze14.py`):**
 
@@ -98,16 +107,22 @@ dict), on segment indices 0..49:
   next `playing` event; stall time is the sum of these intervals within the session. The wait before the first frame is
   startup time (CTA-2066), never a stall. A stall still open when the session ends is counted up to the session end.
 
+**Primary population:** the 12 tests run on the enriched 50/50 sample as played (unweighted window means).
+**Natural mix (secondary, descriptive):** every primary and secondary ML advantage reweighted to the week's natural
+slow share (window weight = natural share / sample share of its stratum), with 95% CIs from the same resamples
+(`analysis14 --natural-slow-share`).
+
 **Secondary (reported for every arm with 95% CIs; not part of the claim):** ITU-T P.1203 MOS (vendored reference
 implementation, mode 0, O46), stall count, stall time, startup time (CTA-2066), delivered bitrate, quality switches
 (count, magnitude), Yin QoE with VMAF as the quality term, worst stall, worst-segment VMAF, VMAF p5, worst segment
 bitrate, worst switch step, re-downloaded bytes (fastSwitch); tails across windows: p90 / p99 / max of stall time and of
 startup time; per network regime (rule of `pipeline/r14/w3/mining/mine_rp13.py`): ML advantage on every metric with 95%
-CIs. **Secondary, regime and tail rule (DECISIONS 02:45Z, owner):** reported as "ML not worse" only where no comparator
-is significantly better than the ML, one-sided 0.05, same paired cluster bootstrap (metrics and regimes:
-p = (1 + #{bootstrap mean advantage >= 0}) / (B + 1) <= 0.05 means the comparator is significantly better; tails
-p90/p99: the one-sided 95% upper bound of the bootstrap distribution of comparator_q - ML_q below 0). These are the
-dev-gate rules; in the final look they are reported, not part of the claim.
+CIs. **Secondary, regime and tail rule (DECISIONS 02:45Z, 02:50Z):** one family of cells (every secondary metric x
+comparator pooled, every regime x metric x comparator, and the p90/p99 stall-time and startup tails x comparator), each
+with the one-sided p that the comparator is better, from the normal approximation with the paired cluster-bootstrap SD
+of the advantage (tails: of comparator_q - ML_q); Holm across the whole family at family-wise 0.05. "ML not worse"
+holds where no cell is rejected; the uncorrected cells at 0.05 and the percentile-count p-values are reported too.
+These are the dev-gate rules; in the final look they are reported, not part of the claim.
 
 **Analysis:** `pipeline/r14/w4/analysis14.py` (sha256 {ANALYSIS_SHA256}), run once on all played windows:
 - per-window advantage, positive = ML better (rebuffer ratio: comparator minus ML);
@@ -126,9 +141,10 @@ dev-gate rules; in the final look they are reported, not part of the claim.
 
 ## 6. Sample size, power and data
 
-- **N = {N} windows**, from `pipeline/r14/w4/power14.py` with the **joint criterion** (DECISIONS 02:45Z): the smallest
-  multiple of 500 (50 machines x 2 segments x blocks of 5), cap 6000, at which the simulated probability that ALL 12
-  primary tests are rejected after Holm is >= 0.9 and stays >= 0.9 at every larger multiple of 500. **Power source:**
+- **N = {N} windows** ({N}/2 slow, {N}/2 normal), from `pipeline/r14/w4/power14.py` with the **joint criterion**
+  (DECISIONS 02:45Z) on the **50/50 slow/normal mix** (stratified resampling, `--mix slow=0.5,normal=0.5`): the
+  smallest multiple of 500 (50 machines x 2 segments x blocks of 5), cap 6000, at which the simulated probability that
+  ALL 12 primary tests are rejected after Holm is >= 0.9 and stays >= 0.9 at every larger multiple of 500. **Power source:**
   scored browser rows of the passing candidate (stage B) or of the confirm set; or simulator rows only with each test's
   mean advantage multiplied by the RP13 simulator-vs-browser shrinkage (effect scale < 1; `freeze14.py` refuses effect
   scale 1.0 on simulator rows). ML row = seed i mod 5. Power result: {POWER_SUMMARY}
@@ -144,9 +160,13 @@ dev-gate rules; in the final look they are reported, not part of the claim.
 
 ## 7. Stage B, confirm set and execution
 
+- **Dev week (DECISIONS 02:40Z):** 2024-05-01..07, drawn by `draw_devweek14.py` (seed committed first, LEDGER, added to
+  the excluded months; commits d65d623, 7629790), is the dev-holdout + confirm-set + stage-B week, with the same 50/50
+  composition and slow rule as the test; holdout, confirm set and stage B are disjoint windows of it, each read only
+  under its rule. The test week is drawn later from the 13 months that remain never-read.
 - **Before the freeze (DECISIONS 02:45Z):** (a) holdout hygiene: dev-holdout windows whose recording was read in any
   dev round are dropped and refilled, the list hash committed before the first holdout look; (b) the gate (section 5)
-  passes on the dev holdout in the simulator; (c) the confirm set (never-read dev positions of the burned weeks) is
+  passes on the dev holdout in the simulator; (c) the confirm set (dev-week windows not in the holdout) is
   scored exactly once, on the passing candidate only; (d) **stage B:** a browser pilot of the passing candidate on
   300-500 dev-holdout windows in this harness, which passes only if all 12 primary point estimates favour the ML and no
   comparator is significantly better (section 5 rule). A failed stage B or confirm set sends the candidate back to
