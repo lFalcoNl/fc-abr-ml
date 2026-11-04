@@ -12,6 +12,7 @@ The ML slot plays seed ``window_index mod 5`` of the candidate (``RP13_ML``, def
 from __future__ import annotations
 
 import argparse
+import hashlib
 import gzip
 import json
 import multiprocessing as mp
@@ -39,6 +40,10 @@ def prepare_host() -> None:
     """Idempotent host preparation (a container restart resets it): IP forwarding for mahimahi; free :8800 of THIS repo's own leftover
     segment servers (command line checked, nothing else is touched)."""
     sh("sysctl", "-w", "net.ipv4.ip_forward=1")
+    sh("sysctl", "-w", "net.ipv4.tcp_congestion_control=bbr")
+    cc = Path("/proc/sys/net/ipv4/tcp_congestion_control").read_text().strip()
+    if cc != "bbr":
+        raise SystemExit(f"tcp_congestion_control is {cc!r}, not bbr: refusing to play")
     out = sh("ss", "-ltnp").stdout
     import re
     for line in out.splitlines():
@@ -90,6 +95,7 @@ def sh_bytes(*cmd: str) -> bytes:
     return subprocess.run(cmd, cwd=REPO, capture_output=True, check=True).stdout
 
 
+BLIND = os.environ.get("RD14_BLIND") == "1"       # official/final run: rows and play log carry no outcome summary (scoring happens centrally from the hashed logs)
 DEFAULT_ARMS = ("dashjs_throughput", "dashjs_bola", "robustmpc", "fugu", "ml")
 
 
@@ -183,11 +189,19 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
                     dead = [p for p in lanes if p.exitcode not in (None, 0)]
                     if dead:
                         raise RuntimeError(f"a lane process exited with {dead[0].exitcode}") from None
-            lg.write(json.dumps({"i": r["i"], "logs": r.pop("logs")}) + "\n")
+            rec = json.dumps({"i": r["i"], "logs": r.pop("logs")})
+            lg.write(rec + "\n")
             lg.flush()
+            r["row_sha256"] = hashlib.sha256(rec.encode()).hexdigest()           # integrity hash of the window's event logs (merge_score re-checks it)
+            if BLIND:                                                            # official run: no outcome text in the rows or the play log
+                for a_ in r["arms"].values():
+                    a_.pop("summary", None)
             fh.write(json.dumps(r) + "\n")
             fh.flush()
-            print(f"window {r['i']} lane {r['lane']}: " + " | ".join(f"{s}: {a.get('summary', 'FAILED ' + a.get('error', '')[:80])}" for s, a in r["arms"].items()), flush=True)
+            if BLIND:
+                print(f"window {r['i']} lane {r['lane']}: " + " | ".join(f"{s}: {'FAILED ' + a['error'][:80] if 'error' in a else 'ok'}" for s, a in r["arms"].items()), flush=True)
+            else:
+                print(f"window {r['i']} lane {r['lane']}: " + " | ".join(f"{s}: {a.get('summary', 'FAILED ' + a.get('error', '')[:80])}" for s, a in r["arms"].items()), flush=True)
             if sync:
                 sync.tick()
     for p in lanes:
@@ -223,6 +237,7 @@ def main() -> None:
     ap.add_argument("--windows", required=True)
     ap.add_argument("--tag", required=True)
     ap.add_argument("--lanes", type=int, default=8)
+    ap.add_argument("--no-fast-switch", action="store_true", help="replicate mode: dash.js fastSwitchEnabled=false for all arms (descriptive, outside the Holm family)")
     ap.add_argument("--arms", default=",".join(DEFAULT_ARMS))
     ap.add_argument("--slice", default="")
     ap.add_argument("--play-s", type=float, default=0.0, help="end every session when the media time reaches this many seconds (K=50: 100)")
@@ -230,6 +245,8 @@ def main() -> None:
     ap.add_argument("--arm-order-file", default="", help='JSON {"<window index>": [arm slots in play order]}; windows not listed use the seeded shuffle')
     ap.add_argument("--outdir", default=str(HERE / "runs"))
     a = ap.parse_args()
+    if a.no_fast_switch:
+        os.environ["RD14_FASTSWITCH"] = "0"
     idx = indices(a.windows, 3000 if a.week == "rp9" else 6000)
     wins = load_windows(a.week, idx)
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None

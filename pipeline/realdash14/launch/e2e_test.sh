@@ -30,6 +30,7 @@ T, fz = sys.argv[1:]
 json.dump({"week": "rp13", "windows": [7 + 23 * p for p in range(255)]}, open(f"{T}/list.json", "w"))
 json.dump({"commit": fz, "note": "scratch freeze for the e2e test"}, open(f"{T}/freeze.json", "w"))
 EOF
+export RD14_BLIND=1      # final-run mode: workers push rows + hashed logs only, merge_score scores centrally
 export RD14_MIN_FREE_GB=1 RD14_SEG_LEN=3 RD14_STAMP="$T/stamp" RD14_KEEPER_LOG="$T/keeper.log" RD14_LANES=2 RD14_MAXTRY=3
 export PYTHONPATH="$T/repo/abr_v2/src:$T/repo/pipeline:$T/repo/pipeline/r14"
 GATE="python3 pipeline/realdash14/launch/gate14.py"
@@ -65,16 +66,19 @@ ok "keeper finished both segments"
 
 echo "== 3. results on the machine branch (origin/claude/r14-m0)"
 git fetch -q origin claude/r14-m0 || fail "branch not pushed"
-for s in 0 1; do git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.status.json | python3 -c "import json,sys; d=json.load(sys.stdin); print({k:d[k] for k in ('segment','windows_expected','windows_played','windows_scored','failed_arms','scored_without_o46')}); assert d['windows_scored']==d['windows_expected']==3" || fail "status of segment $s"; done
-ok "both segments pushed, 3/3 windows scored each"
+for s in 0 1; do git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.status.json | python3 -c "import json,sys; d=json.load(sys.stdin); print({k:d[k] for k in ('segment','windows_expected','windows_played','windows_scored','failed_arms','scored_without_o46')}); assert d['windows_played']==d['windows_expected']==3" || fail "status of segment $s"; done
+ok "both segments pushed, 3/3 windows played each (blind)"
+for s in 0 1; do git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.scored.jsonl > /dev/null 2>&1 && fail "blind run pushed a scored file (segment $s)"; git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.jsonl | grep -q '"summary"' && fail "blind rows carry a summary (segment $s)"; git show FETCH_HEAD:realdash14/runs/r14/m00_s$s.jsonl | grep -q row_sha256 || fail "rows lack row_sha256"; done
+ok "blind push is metric-free: no scored file, no summary, row_sha256 present"
 
 echo "== 4. idempotence: wipe local rows, rerun the gate (restore from branch, nothing replayed)"
 rm -rf realdash14/runs/r14
 for s in 0 1; do $GATE run --list "$T/list.json" --freeze "$T/freeze.json" --machine 0 --segment $s 2>&1 | grep -E "restored|not played again|pushed" ; [ ${PIPESTATUS[0]} -eq 0 ] || fail "rerun segment $s"; done
 ok "restore + no replay"
 
-echo "== 5. merge_score + analysis14"
-python3 pipeline/realdash14/launch/merge_score.py --list "$T/list.json" --machines 0-0 --out "$T/rows.jsonl" --report "$T/report.json" || fail merge_score
+echo "== 5. merge_score (blind: central scoring from hashed logs; N check) + analysis14"
+python3 pipeline/realdash14/launch/merge_score.py --from-logs --list "$T/list.json" --machines 0-0 --out "$T/rows_n.jsonl" > /dev/null 2>&1 && fail "merge_score accepted 6 windows against a frozen N of 255" || ok "merge_score refuses N != frozen N"
+python3 pipeline/realdash14/launch/merge_score.py --from-logs --allow-incomplete --list "$T/list.json" --machines 0-0 --out "$T/rows.jsonl" --report "$T/report.json" || fail merge_score
 git -C "$SRC" show origin/claude/r14-w4:pipeline/r14/w4/analysis14.py > "$T/analysis14.py" || fail "analysis14 not found"
 python3 "$T/analysis14.py" --selftest > "$T/selftest.json" 2>&1 && ok "analysis14 --selftest" || { tail -n 5 "$T/selftest.json"; fail "analysis14 selftest"; }
 python3 "$T/analysis14.py" "$T/rows.jsonl" --allow-incomplete --B 1000 --out "$T/result.json" --md "$T/result.md" > "$T/analysis.log" 2>&1 && ok "analysis14 on the scratch rows (6 windows, allow_incomplete)" || { tail -n 8 "$T/analysis.log"; fail "analysis14 run"; }

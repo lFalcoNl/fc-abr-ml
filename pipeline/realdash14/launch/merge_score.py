@@ -39,6 +39,49 @@ def load(source: str, K: int, S: int) -> tuple[str | None, str | None]:
     return tuple(p.read_text() if p.exists() else None for p in f)  # type: ignore[return-value]
 
 
+def git_bytes(ref: str, rel: str) -> bytes | None:
+    r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=REPO, capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def load_from_logs(source: str, K: int, S: int, tmp: Path) -> tuple[str | None, str | None, list[str]]:
+    """Blind mode: score the pushed event logs here. Returns (scored jsonl text, status text, hash problems)."""
+    import hashlib
+    sys.path.insert(0, str(REPO / "realdash14"))
+    import score_rows as SR
+    tg = f"m{K:02d}_s{S}"
+    if source == "git":
+        ref = f"origin/claude/r14-m{K}"
+        rows, logs, status = (git_bytes(ref, f"{RUNS}/{tg}.jsonl"), git_bytes(ref, f"{RUNS}/{tg}.jsonl.logs.jsonl.gz"), git_text(ref, f"{RUNS}/{tg}.status.json"))
+    else:
+        d = Path(source)
+        rd = lambda n: (d / n).read_bytes() if (d / n).exists() else None   # noqa: E731
+        rows, logs, status = rd(f"{tg}.jsonl"), rd(f"{tg}.jsonl.logs.jsonl.gz"), (d / f"{tg}.status.json").read_text() if (d / f"{tg}.status.json").exists() else None
+    if rows is None or logs is None:
+        return None, status, []
+    lp = tmp / f"{tg}.logs.jsonl.gz"
+    lp.write_bytes(logs)
+    meta = {}
+    for ln in rows.decode().splitlines():
+        if ln.strip():
+            r = json.loads(ln)
+            meta[r["i"]] = r
+    vmaf = json.loads((REPO / "pipeline" / "r14" / "media" / "vmaf_table.json").read_text())
+    out, problems = [], []
+    for w in SR.iter_windows(lp):
+        r = meta.get(w["i"])
+        if r is None:
+            problems.append(f"{tg} window {w['i']}: log without a row")
+            continue
+        if r.get("row_sha256") != hashlib.sha256(json.dumps(w).encode()).hexdigest():
+            problems.append(f"{tg} window {w['i']}: row_sha256 does not match the logs")
+            continue
+        arms, nbad = SR.score_window(w, vmaf)
+        if len(arms) == len(w["logs"]):
+            out.append(json.dumps({"i": w["i"], "name": r["name"], "arms": arms}))
+    return "\n".join(out), status, problems
+
+
 def parse_machines(spec: str) -> list[int]:
     a, _, b = spec.partition("-")
     return list(range(int(a), int(b or a) + 1))
@@ -51,6 +94,9 @@ def main() -> None:
     ap.add_argument("--report")
     ap.add_argument("--source", default="git")
     ap.add_argument("--machines", default=f"0-{MACHINES - 1}")
+    ap.add_argument("--from-logs", action="store_true", help="BLIND final run: workers pushed rows + hashed event logs only; verify row_sha256 and score centrally")
+    ap.add_argument("--expect-n", type=int, default=None, help="refuse unless exactly this many windows are merged (default: the length of --list)")
+    ap.add_argument("--allow-incomplete", action="store_true")
     ap.add_argument("--seg-len", type=int, default=int(os.environ.get("RD14_SEG_LEN", 60)))
     a = ap.parse_args()
     lst = json.loads(Path(a.list).read_text())
@@ -59,6 +105,8 @@ def main() -> None:
     if a.source == "git":
         for K in machines:
             subprocess.run(["git", "fetch", "-q", "origin", f"+claude/r14-m{K}:refs/remotes/origin/claude/r14-m{K}"], cwd=REPO, capture_output=True)
+    import tempfile
+    tmpdir = Path(tempfile.mkdtemp(prefix="rd14_merge_"))
     rows: dict[int, dict] = {}
     dups: list[str] = []
     rep: dict = {"week": lst.get("week"), "machines": {}, "arm_failures": {}, "windows_with_missing_arms": [], "window_session_s": {}}
@@ -68,7 +116,11 @@ def main() -> None:
         m = {"expected": len(mine), "scored": 0, "segments": {}}
         for S in (0, 1):
             exp = {wl[p] for p in mine[a.seg_len * S: a.seg_len * S + a.seg_len]}
-            scored, status = load(a.source, K, S)
+            if a.from_logs:
+                scored, status, probs = load_from_logs(a.source, K, S, tmpdir)
+                dups += probs
+            else:
+                scored, status = load(a.source, K, S)
             if scored is None:
                 m["segments"][S] = {"present": False, "expected": len(exp)}
                 continue
@@ -92,6 +144,7 @@ def main() -> None:
                                 "missing": sorted(exp - {w["i"] for w in got})[:20], "utc": st.get("utc"), "head": st.get("head")}
             m["scored"] += m["segments"][S]["scored"]
         rep["machines"][K] = m
+    rep["first_rung_mismatch_windows"] = sorted(i for i, r in rows.items() if len({a.get("first_rung") for a in r["arms"].values() if a.get("first_rung") is not None}) > 1)
     rep["windows_total"] = len(rows)
     rep["windows_expected"] = sum(m["expected"] for m in rep["machines"].values())
     rep["machines_complete"] = [K for K, m in rep["machines"].items() if m["scored"] == m["expected"]]
@@ -102,9 +155,14 @@ def main() -> None:
     if a.report:
         Path(a.report).write_text(json.dumps(rep, indent=1) + "\n")
     print(json.dumps({k: rep[k] for k in ("windows_total", "windows_expected", "machines_incomplete", "arm_failures")}, indent=1))
+    print(f"first-segment-rung mismatches (arms not starting alike): {len(rep['first_rung_mismatch_windows'])} windows")
     print(f"windows with missing arms: {len(rep['windows_with_missing_arms'])}; wall: {rep['window_session_s']}")
+    expect_n = a.expect_n if a.expect_n is not None else len(wl)
+    if len(rows) != expect_n and not a.allow_incomplete:
+        dups.append(f"merged {len(rows)} windows, frozen N is {expect_n}: refusing (use --allow-incomplete only for a diagnostic merge)")
+    rep["frozen_n"] = expect_n
     if dups:
-        print("REFUSED (duplicates / foreign windows):\n  " + "\n  ".join(dups), file=sys.stderr)
+        print("REFUSED (duplicates / foreign windows / hash / N):\n  " + "\n  ".join(dups), file=sys.stderr)
         sys.exit(1)
     with Path(a.out).open("w") as fh:
         for i in sorted(rows):

@@ -34,20 +34,27 @@ dpkg --configure -a > /dev/null 2>&1 || true
 apt-get update -qq || apt-get update -qq
 apt-get install -y -qq protobuf-compiler libprotobuf-dev autotools-dev dh-autoreconf iptables pkg-config dnsmasq-base apache2-bin \
   apache2-dev libssl-dev ssl-cert libxcb-present-dev libcairo2-dev libpango1.0-dev iproute2 xz-utils cmake g++ libyaml-cpp-dev \
-  nlohmann-json3-dev > /dev/null || { dpkg --configure -a; apt-get install -y -f -qq > /dev/null; apt-get install -y -qq cmake g++ libyaml-cpp-dev nlohmann-json3-dev mahimahi 2>/dev/null || true; }
-if ! command -v mm-link > /dev/null; then
+  nlohmann-json3-dev > /dev/null || { dpkg --configure -a; apt-get install -y -f -qq > /dev/null; apt-get install -y -qq cmake g++ libyaml-cpp-dev nlohmann-json3-dev > /dev/null; }     # no apt mahimahi fallback: the pinned source build below is the only mahimahi
+MM_PIN=f1346c38c415abfc98626dd82450f49a57033603
+if [ "$(cat /usr/local/share/mahimahi.pin 2>/dev/null)" != "$MM_PIN" ] || ! command -v mm-link > /dev/null; then      # only the pinned source build counts (an apt or other mm-link is rebuilt)
   src=$(mktemp -d)
   git clone -q https://github.com/ravinet/mahimahi "$src/mahimahi"
-  git -C "$src/mahimahi" checkout -q f1346c38c415abfc98626dd82450f49a57033603
-  (cd "$src/mahimahi" && ./autogen.sh > /dev/null 2>&1 && ./configure -q && make -j"$(nproc)" -s && make install -s) > /dev/null
+  git -C "$src/mahimahi" checkout -q $MM_PIN
+  (cd "$src/mahimahi" && ./autogen.sh > /dev/null 2>&1 && ./configure -q && make -j"$(nproc)" -s && make install -s) > /dev/null || { echo "mahimahi pinned build FAILED"; exit 1; }
+  echo "$MM_PIN" > /usr/local/share/mahimahi.pin
   rm -rf "$src"
 fi
+[ "$(cat /usr/local/share/mahimahi.pin)" = "$MM_PIN" ] && echo "mahimahi pinned build ok ($MM_PIN)"
+# tcp_congestion_control must be bbr (the harness asserts it again per session and records it in every log)
+sysctl -w net.ipv4.tcp_congestion_control=bbr > /dev/null 2>&1 || true
+[ "$(cat /proc/sys/net/ipv4/tcp_congestion_control)" = "bbr" ] || { echo "tcp_congestion_control is $(cat /proc/sys/net/ipv4/tcp_congestion_control), not bbr: FATAL"; exit 1; }
 sysctl -w net.ipv4.ip_forward=1 > /dev/null
 id rp > /dev/null 2>&1 || useradd -M -s /usr/sbin/nologin rp
 pip install -q torch==2.14.1 numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 pyyaml pytest
 if [ ! -f "$OUT/vmaf_table.json" ]; then
-  OUT=$OUT sh -c 'git clone -q --depth 1 --branch r14-media https://github.com/lFalcoNl/fc-abr-ml.git "$OUT.tmp" && mv "$OUT.tmp/media" "$OUT" && rm -rf "$OUT.tmp"'
+  OUT=$OUT sh -c 'git clone -q --no-checkout https://github.com/lFalcoNl/fc-abr-ml.git "$OUT.tmp" && git -C "$OUT.tmp" checkout -q 75084ad75319703b4bb8a512a2f824f8b0f5bfde && mv "$OUT.tmp/media" "$OUT" && rm -rf "$OUT.tmp"'
 fi
+[ "$(sha256sum "$OUT/vmaf_table.json" | cut -d' ' -f1)" = "$(sha256sum pipeline/r14/media/vmaf_table.json | cut -d' ' -f1)" ] || { echo "vmaf_table.json differs from the repo's pipeline/r14/media/vmaf_table.json: FATAL"; exit 1; }     # media pinned to commit 75084ad7 (branch r14-media)
 python3 -I -c "
 import json,hashlib,sys
 t=json.load(open('$OUT/vmaf_table.json'))['sha256'];bad=[f'r{r}/{f}' for r,d in t.items() for f,h in d.items() if hashlib.sha256(open(f'$OUT/r{r}/{f}','rb').read()).hexdigest()!=h]
