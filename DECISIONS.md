@@ -180,3 +180,10 @@
 ## 2026-11-04 14:50Z: owner restores ALL-SUPERIORITY primaries (supersedes 04:50Z and 14:35Z non-inferiority choices)
 - Owner brief (pipeline/r14/W3_BRIEF_SUPERIORITY.md): all 12 primary tests are one-sided SUPERIORITY (Yin QoE, rebuffer ratio, mean VMAF vs each of ThroughputRule, BOLA, RobustMPC, Fugu), Holm over 12, pooled 50/50 sample; no non-inferiority margins. Secondary/regime/tail rule unchanged (Holm-corrected "no comparator significantly better"); startup judged in the browser.
 - Plan per the brief: clairvoyant-oracle feasibility bound in sim15 on SEL first (stop and report if full superiority is infeasible), gap attribution, lever families, SEL pick by min z, CONF once, freeze, fresh 150+150 browser check. analysis14/power14 default family reverts to 12 superiority tests (LEDGER line before any CONF or browser look).
+
+## 2026-11-04 15:00Z: owner target: each of the 12 primary wins at 99-100% chance
+- Owner: the ML must be fixed so every primary test is won with ~99-100% probability.
+- Translation into rules (fixed before any CONF, browser re-check or dev-week look):
+  1. Power target raised from 0.90 to 0.99: the final N is the smallest multiple of 500 at which P(all 12 superiority tests pass, Holm) >= 0.99, computed from browser rows (stage B + browser re-check) with RP13-style browser shrinkage applied; cap raised from 6000 to 12000 windows (50 machines; the run takes ~2x longer if needed).
+  2. Candidate bar before freeze: on SEL and CONF every one of the 12 tests must have one-sided z >= 4 (calibrated comparators) AND in the fresh browser re-check every point estimate must favour the ML with z >= 2.5. Any cell below the bar sends the ML back to the lever loop; no claim change.
+  3. If the oracle gate shows the bar is physically unreachable on these traces, that is reported plainly with numbers.
