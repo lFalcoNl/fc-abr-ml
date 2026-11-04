@@ -93,10 +93,11 @@ def _selftest():
         sys.path.insert(0, str(here))
         import score_rows as SR
         vmaf = json.loads((here.parent / "pipeline" / "r14" / "media" / "vmaf_table.json").read_text())
+        ssim = json.loads((here.parent / "pipeline" / "r14" / "media" / "ssim_table.json").read_text())
         rows = {json.loads(x)["i"]: json.loads(x) for x in scored.read_text().splitlines()}
         n = 0
         for w in SR.iter_windows(log):
-            arms, bad = SR.score_window(w, vmaf)
+            arms, bad = SR.score_window(w, vmaf, ssim)
             assert not bad
             for slot, a in arms.items():
                 ref = rows[w["i"]]["arms"][slot]

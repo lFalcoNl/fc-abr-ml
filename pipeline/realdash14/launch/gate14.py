@@ -64,17 +64,44 @@ def owner(i: int) -> int:
     return (i // BLOCK) % MACHINES
 
 
-def plan(lst: dict, machine: int, segment: int, machine_file: dict | None) -> dict:
-    """Window indices and arm orders of (machine, segment). Pure function of the list."""
-    if not (0 <= machine < MACHINES and segment in (0, 1)):
-        raise Refuse(f"machine {machine} / segment {segment} out of range")
-    wl = lst["windows"]
+EXTRA_ARMS = ("dashjs_dynamic",)        # descriptive arm, played in the replicate segment only
+
+
+def n_segments(lst: dict) -> int:
+    """Numbered segments per machine: positions owned / segment length (test mode: 2)."""
+    if "RD14_SEG_LEN" in os.environ:
+        return 2
+    return len(lst["windows"]) // MACHINES // SEG_LEN_DEFAULT
+
+
+def segment_ids(lst: dict) -> list:
+    """Segments of one machine in play order: 0..n-1, then "r" (the fastSwitch-off replicate + dashjs_dynamic) when the list carries one."""
+    return list(range(n_segments(lst))) + (["r"] if lst.get("replicate") else [])
+
+
+def plan(lst: dict, machine: int, segment, machine_file: dict | None) -> dict:
+    """Window indices and arm orders of (machine, segment). Pure function of the list. segment "r": this machine's share of lst["replicate"]["windows"]
+    (250 slow + 250 normal, descriptive, outside the Holm family), played with fastSwitchEnabled=false and the extra arm."""
+    if not (0 <= machine < MACHINES):
+        raise Refuse(f"machine {machine} out of range")
     if not lst.get("week"):
         raise Refuse("window list has no week")
+    if segment == "r":
+        rep = lst.get("replicate")
+        if not rep:
+            raise Refuse("window list has no replicate block")
+        rw = rep["windows"]
+        pos = [i for i in range(len(rw)) if owner(i) == machine]
+        if not pos:
+            raise Refuse(f"machine {machine} owns no replicate window")
+        return {"positions": pos, "indices": [rw[p] for p in pos], "arm_orders": {}, "n_machine_windows": len(pos), "replicate": True}
+    if segment not in range(n_segments(lst)):
+        raise Refuse(f"machine {machine} / segment {segment} out of range")
+    wl = lst["windows"]
     mine = [i for i in range(len(wl)) if owner(i) == machine]          # list positions, list order
     test = "RD14_SEG_LEN" in os.environ
-    if not test and len(mine) != 2 * SEG_LEN_DEFAULT:
-        raise Refuse(f"machine {machine} owns {len(mine)} positions of {len(wl)}, expected {2 * SEG_LEN_DEFAULT}")
+    if not test and (len(mine) != len(wl) // MACHINES or len(mine) % SEG_LEN_DEFAULT):
+        raise Refuse(f"machine {machine} owns {len(mine)} positions of {len(wl)}, expected {len(wl) // MACHINES} (a multiple of {SEG_LEN_DEFAULT})")
     sl = seg_len()
     pos = mine[sl * segment: sl * segment + sl]
     if not pos:
@@ -100,7 +127,7 @@ def head() -> str:
     return sh("git", "rev-parse", "HEAD").stdout.strip()
 
 
-def tag(machine: int, segment: int) -> str:
+def tag(machine: int, segment) -> str:
     return f"m{machine:02d}_s{segment}"
 
 
@@ -414,7 +441,8 @@ def run(a: argparse.Namespace) -> int:
     rows, logs = outdir / f"{tg}.jsonl", outdir / f"{tg}.jsonl.logs.jsonl.gz"
     scored, status, winf, orderf, plog = outdir / f"{tg}.scored.jsonl", outdir / f"{tg}.status.json", outdir / f"{tg}.windows.json", outdir / f"{tg}.arm_order.json", outdir / f"{tg}.play.log"
     cmd = [sys.executable, str(REPO / "realdash14/play14.py"), "--week", week, "--windows", str(winf), "--play-s", str(PLAY_S), "--lanes", str(a.lanes),
-           "--tag", tg, "--push-branch", branch, "--outdir", str(outdir)] + (["--arm-order-file", str(orderf)] if pl["arm_orders"] else [])
+           "--tag", tg, "--push-branch", branch, "--outdir", str(outdir)] + (["--arm-order-file", str(orderf)] if pl["arm_orders"] else []) \
+        + (["--no-fast-switch", "--arms", ",".join(("dashjs_throughput", "dashjs_bola", "robustmpc", "fugu", "ml") + EXTRA_ARMS)] if pl.get("replicate") else [])
     say(f"machine {K} segment {S}: {len(pl['indices'])} windows (list positions {pl['positions'][0]}..{pl['positions'][-1]}), week {week}")
     say("command: " + " ".join(cmd))
     checks = [("freeze/HEAD", lambda: check_freeze(Path(a.freeze))), ("host", check_host), ("scoring", check_scoring)]
@@ -517,18 +545,23 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd")
     sub.add_parser("stamp")
+    sg = sub.add_parser("segments")
+    sg.add_argument("--list", required=True)
     r = sub.add_parser("run")
     r.add_argument("--list", required=True)
     r.add_argument("--freeze", required=True)
     r.add_argument("--machine", type=int, required=True)
-    r.add_argument("--segment", type=int, required=True)
+    r.add_argument("--segment", type=lambda s: s if s == "r" else int(s), required=True)
     r.add_argument("--machine-file", default="")
     r.add_argument("--lanes", type=int, default=min(4, os.cpu_count() or 4))
     r.add_argument("--outdir", default=RUNS_REL)
     r.add_argument("--dry-run", action="store_true")
-    a = ap.parse_args(sys.argv[1:] if sys.argv[1:2] and sys.argv[1] in ("run", "stamp") else ["run"] + sys.argv[1:])
+    a = ap.parse_args(sys.argv[1:] if sys.argv[1:2] and sys.argv[1] in ("run", "stamp", "segments") else ["run"] + sys.argv[1:])
     if a.cmd == "stamp":
         sys.exit(stamp())
+    if a.cmd == "segments":
+        print(" ".join(str(s) for s in segment_ids(json.loads(Path(a.list).read_text()))))
+        sys.exit(0)
     try:
         sys.exit(run(a))
     except Refuse as e:

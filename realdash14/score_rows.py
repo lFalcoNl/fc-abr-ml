@@ -73,27 +73,42 @@ def onscreen(ev, vmaf):
             "stall_in_replacement_s": in_burst, "replacement_downloads": len(bursts)}
 
 
-def rule_metrics(rules, vmaf, reb, st):
-    """PRIMARY (time-weighted) vmaf_mean / Yin terms, and the two sensitivities (strict in-time, last download)."""
+def rule_metrics(rules, vmaf, ssim, reb, st):
+    """PRIMARY (time-weighted on-screen) vmaf_mean / Yin / SSIM-dB terms and the two sensitivities (strict in-time, last download). Yin q = NOMINAL ladder
+    rate of the rung on screen (DECISIONS 17:20Z item 6); quality sums are time-weighted, smoothness runs over the per-segment dominant-copy sequence."""
+    ladder = vmaf["ladder_kbps"]
+    Y = S.yin_qoe
     out = {}
     for name, sl in rules.items():
         if not sl:
             continue
-        v = [(vmaf["per_segment"][str(c["rung"])][int(c["index"])], d) for c, d in sl]
-        r = [(c["bytes"] * 8 / c["media_duration_s"] / 1e3, d) for c, d in sl]
         sfx = "" if name == "tw" else "_" + name
+        v = [(vmaf["per_segment"][str(c["rung"])][int(c["index"])], d) for c, d in sl]
+        rn = [(float(ladder[int(c["rung"])]), d) for c, d in sl]
+        rd = [(c["bytes"] * 8 / c["media_duration_s"] / 1e3, d) for c, d in sl]
+        dom = {}                                                  # per segment index: the slice shown longest
+        for k, (c, d) in enumerate(sl):
+            if c["index"] not in dom or d > sl[dom[c["index"]]][1]:
+                dom[c["index"]] = k
+        order = [dom[i] for i in sorted(dom)]
+        seq = lambda q: [q[k][0] for k in order]                  # noqa: E731
         out["vmaf_mean" + sfx] = sum(q * d for q, d in v) / sum(d for _, d in v)
-        # smoothness on the whole-segment sequence (dominant copy = shown longest) so that the primary differs from the legacy rule only in the copy credited
-        seg_r, seg_v = {}, {}
-        for (c, d), (rr, _), (vv, _) in zip(sl, r, v):
-            if c["index"] not in seg_r or d > seg_r[c["index"]][1]:
-                seg_r[c["index"]], seg_v[c["index"]] = (rr, d), (vv, d)
-        sr = [seg_r[i][0] for i in sorted(seg_r)]; sv = [seg_v[i][0] for i in sorted(seg_v)]
-        out["yin_qoe_bitrate" + sfx] = _linear(r, reb, st, S.yin_qoe.LAMBDA, S.yin_qoe.MU, S.yin_qoe.MU_S, sr)
-        if name == "tw":
-            out["yin_qoe_bitrate_twsplit"] = _linear(r, reb, st, S.yin_qoe.LAMBDA, S.yin_qoe.MU, S.yin_qoe.MU_S)   # sensitivity: mid-segment switches count as switches
-            out["yin_qoe_vmaf"] = _linear(v, reb, st, S.yin_qoe.LAMBDA_V, S.yin_qoe.MU_V, S.yin_qoe.MU_S_V, sv)
-            out["worst_segment_vmaf"] = min(q for q, _ in v)
+        out["yin_qoe_bitrate" + sfx] = _linear(rn, reb, st, *Y.WEIGHTS["balanced"], seq(rn))
+        if name != "tw":
+            continue
+        for preset, w in Y.WEIGHTS.items():
+            if preset != "balanced":
+                out[f"yin_qoe_bitrate_{preset}"] = _linear(rn, reb, st, *w, seq(rn))
+        out["yin_qoe_bitrate_delivered"] = _linear(rd, reb, st, *Y.WEIGHTS["balanced"], seq(rd))
+        out["yin_qoe_bitrate_twsplit"] = _linear(rn, reb, st, *Y.WEIGHTS["balanced"])      # sensitivity: mid-segment switches count as switches
+        out["yin_qoe_vmaf"] = _linear(v, reb, st, Y.LAMBDA_V, Y.MU_V, Y.MU_S_V, seq(v))
+        out["worst_segment_vmaf"] = min(q for q, _ in v)
+        if ssim is not None:
+            sd = [(float(ssim["ssim_db"][str(c["rung"])][int(c["index"])]), d) for c, d in sl]
+            out["ssim_db_mean"] = sum(q * d for q, d in sd) / sum(d for _, d in sd)
+            q = seq(sd)
+            out["ssim_db_abs_change"] = sum(abs(b - a) for a, b in zip(q, q[1:])) / (len(q) - 1) if len(q) > 1 else 0.0
+            out["puffer_objective"] = _linear(sd, reb, 0.0, Y.PUFFER_SSIM_DIFF_COEFF, Y.PUFFER_REBUFFER_LENGTH_COEFF, 0.0, q)
     return out
 
 
@@ -141,19 +156,19 @@ def iter_windows(path: Path):
         print(f"{path.name}: {dropped} damaged segment(s) skipped", file=sys.stderr)
 
 
-def score_window(w, vmaf):
+def score_window(w, vmaf, ssim=None):
     """Per-slot scores of one window record {"i", "logs"} (time-weighted on-screen rule is primary). Returns (arms, number of failed sessions)."""
     arms, bad = {}, 0
     for slot, L in w["logs"].items():
         try:
             ev = [e for e in L["events"] if not (e["type"] == "quality_change" and (e.get("from_rung") is None or e.get("to_rung") is None))]   # first rendered quality: no "from" (logs of before the player fix)
+            raw = ev
             shown = onscreen(ev, vmaf)                    # PRIMARY: time-weighted "copy actually on screen" rule; sensitivities beside it
-            waste = sum(e["bytes"] for e in ev if e["type"] == "segment_loaded") - sum(e["bytes"] for e in shown["dominant_log"] if e["type"] == "segment_loaded")
             ev = shown["dominant_log"]
-            arms[slot] = S.score(ev, vmaf)
-            arms[slot].update(rule_metrics(shown["rules"], vmaf, arms[slot]["stall_duration_s"], arms[slot]["startup_time_s"]))
+            arms[slot] = S.score(ev, vmaf, ssim=ssim)          # dominant-copy log: switches, P.1203 and the legacy fields come from the copy shown longest
+            arms[slot]["total_bytes"], arms[slot]["redownload_bytes"] = S._bytes(raw)      # bytes over the UNFILTERED log (every download)
+            arms[slot].update(rule_metrics(shown["rules"], vmaf, ssim, arms[slot]["stall_duration_s"], arms[slot]["startup_time_s"]))
             arms[slot]["primary"] = {k: arms[slot][k] for k in S.PRIMARY}
-            arms[slot]["redownload_bytes"] = waste
             arms[slot]["stall_in_replacement_s"] = shown["stall_in_replacement_s"]
             arms[slot]["replacement_downloads"] = shown["replacement_downloads"]
             arms[slot]["first_rung"] = next((e["rung"] for e in L["events"] if e["type"] == "segment_loaded" and e["index"] == 0), None)   # first download of segment 0 (all arms must start alike)
@@ -167,6 +182,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("run")
     ap.add_argument("--vmaf", default=str(ROOT / "pipeline" / "r14" / "media" / "vmaf_table.json"))
+    ap.add_argument("--ssim", default=str(ROOT / "pipeline" / "r14" / "media" / "ssim_table.json"))
     ap.add_argument("--out")
     a = ap.parse_args()
     run = Path(a.run)
@@ -175,11 +191,12 @@ def main() -> None:
         r = json.loads(line)
         names[r["i"]] = r["name"]
     vmaf = json.loads(Path(a.vmaf).read_text())
+    ssim = json.loads(Path(a.ssim).read_text())
     out = Path(a.out or str(run).replace(".jsonl", ".scored.jsonl"))
     n = bad = 0
     with out.open("w") as fh:
         for w in iter_windows(Path(str(run) + ".logs.jsonl.gz")):
-            arms, nb = score_window(w, vmaf)
+            arms, nb = score_window(w, vmaf, ssim)
             bad += nb
             if len(arms) == len(w["logs"]):
                 fh.write(json.dumps({"i": w["i"], "name": names.get(w["i"], str(w["i"])), "arms": arms}) + "\n")
