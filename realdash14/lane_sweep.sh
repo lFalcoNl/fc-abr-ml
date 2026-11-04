@@ -4,13 +4,14 @@
 set -u
 export RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media}; export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
 OUT=../realdash14/runs/sweep; mkdir -p $OUT
-for L in 8 6 4 2 1; do
-  [ -f $OUT/sweep_$L.done ] && continue
-  rm -f $OUT/sweep_$L.jsonl $OUT/sweep_$L.jsonl.logs.jsonl.gz
+LANES=${LANES:-"8 6 4 2 1"}; LIST=${LIST:-../realdash14/lists/sweep8_idx.json}; PFX=${PFX:-sweep}
+for L in $LANES; do
+  [ -f $OUT/${PFX}_$L.done ] && continue
+  rm -f $OUT/${PFX}_$L.jsonl $OUT/${PFX}_$L.jsonl.logs.jsonl.gz
   t0=$(date +%s)
-  python3 ../realdash14/play14.py --week rp13 --windows ../realdash14/lists/sweep8_idx.json --lanes $L --play-s 100 --tag sweep_$L --outdir $OUT > $OUT/sweep_$L.log 2>&1
+  python3 ../realdash14/play14.py --week rp13 --windows $LIST --lanes $L --play-s 100 --tag ${PFX}_$L --outdir $OUT > $OUT/${PFX}_$L.log 2>&1
   rc=$?; t1=$(date +%s)
-  echo "$L $((t1-t0)) rc=$rc" >> $OUT/sweep_wall.txt
-  [ $rc -eq 0 ] && touch $OUT/sweep_$L.done
+  echo "$L $((t1-t0)) rc=$rc" >> $OUT/${PFX}_wall.txt
+  [ $rc -eq 0 ] && touch $OUT/${PFX}_$L.done
 done
 echo SWEEP DONE

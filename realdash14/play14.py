@@ -125,7 +125,7 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
                         break
                     except RuntimeError as e:
                         msg = str(e)
-                        harness_err = any(x in msg for x in ("produced no result", "late start", "did not start", "Address already in use"))
+                        harness_err = any(x in msg for x in ("produced no result", "late start", "did not start", "Address already in use", "init.mp4 is not available"))   # init segment: infrastructure, before any ABR decision
                         print(f"session w{job['i']}-{slot} attempt {attempt}: {msg[:300]}", flush=True)
                         if not harness_err or attempt == 2:
                             out["arms"][slot] = {"arm": arm_name(slot, job["i"]), "error": msg[:2000], "attempts": attempt + 1}
