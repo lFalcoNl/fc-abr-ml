@@ -14,11 +14,10 @@
     if (arm === "dashjs_throughput") return {streaming: {abr: {ABRStrategy: "abrThroughput"}}};
     if (arm === "dashjs_bola") return {streaming: {abr: {ABRStrategy: "abrBola"}}};
     if (arm.startsWith("svc:")) {
-      // chunk 0: lowest rung for the Puffer algorithms; the ML candidate (q4) picks its own first rung = rung 2 (W3 design choice, same value
-      // the decision service returns at k=0): dash.js takes the highest rung at or below the initial bitrate (rung 2 = 717.7 kbit/s).
-      const first = arm.startsWith("svc:ml") ? 720 : 1;
-      return {streaming: {abr: {useDefaultABRRules: false, initialBitrate: {video: first}}}};
-    }   // chunk 0 at the lowest rung, as these algorithms start
+      // No initialBitrate override for ANY arm (coordinator, R14 review): the first segment's rung is dash.js 4.7.4's own default start
+      // rung, identical for all five arms; the first-segment rung of every session is logged and compared in play14.
+      return {streaming: {abr: {useDefaultABRRules: false}}};
+    }
     throw new Error("unknown arm " + arm);
   };
 
@@ -80,6 +79,7 @@
           st.check[k] = !!ans.check;
           ctl.extra.decisions.push({k, rung: ans.rung, check: ans.check, buffer_s: bufLen(), ms: cached.ms});
         }
+        if (k === 0) return sr;                      // segment 0: no opinion, dash.js's default start rung plays (same for every arm); the service answer is only bookkeeping
         sr.quality = cached.rung;
         sr.priority = 1;
         sr.reason = {message: `[${policy}] rung ${cached.rung}`};
