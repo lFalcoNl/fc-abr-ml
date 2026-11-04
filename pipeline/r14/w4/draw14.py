@@ -10,8 +10,9 @@ read, reserved, drawn or burned, with its source; the rest are the never-read mo
 random.Random(SEED), SEED read from the committed seed14.json; the week is days 1-7 of the first month in that order
 whose days 1-7 all have non-empty video_sent and video_acked files.
 
-Window lists: windows i = 0..N-1 (the first N of the week in hash order, PREREG4's trace rule via puffer6, built by
-the harness after the draw); machine of window i = (i // 5) % 50; segment = 0 if i < N/2 else 1 (each machine pushes
+Window lists: windows i = 0..N-1 of the enriched sample (DECISIONS 02:35Z: the harness classifies the week's windows in
+hash order, PREREG4's trace rule via puffer6, with is_slow and takes enrich_select(..., N, SEED): 50 % slow / 50 %
+normal, seeded analysis order, fallback and minimum count as in enrich_select); machine of window i = (i // 5) % 50; segment = 0 if i < N/2 else 1 (each machine pushes
 after its segment-0 windows and again at the end); the 5 arms of window i play in arm_order(SEED, i).
 """
 from __future__ import annotations
@@ -104,6 +105,68 @@ def segment(i: int, n: int) -> int:
 
 ARMS = ("ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu")
 
+# ---- enrichment (DECISIONS 2026-11-04 02:35Z; rule fixed on burned rp9 data, feasibility/slowrule.py)
+SLOW_HORIZON_S = 100        # the K = 50 session horizon (100 s of media)
+SLOW_M8_KBPS = 1500.0       # minimum 8-s moving mean of capacity
+SLOW_MED_KBPS = 6000.0      # median capacity
+SLOW_SHARE_TARGET = 0.5     # 50 % slow / 50 % normal
+SLOW_MIN = 500              # fewer slow windows than this in the week's eligible windows: use the next month
+SLOW_RULE = (f"slow iff, on the first {SLOW_HORIZON_S} s of the window's per-second capacity series (kb/s), the minimum "
+             f"over t = 0..{SLOW_HORIZON_S - 8} of the mean of seconds t..t+7 is < {SLOW_M8_KBPS:g} kb/s, or the median "
+             f"of the {SLOW_HORIZON_S} values is < {SLOW_MED_KBPS:g} kb/s; else normal")
+
+
+def slow_features(cap_kbps) -> tuple[float, float]:
+    """(min 8-s moving mean, median) of the first SLOW_HORIZON_S seconds of a per-second capacity series."""
+    c = [float(x) for x in list(cap_kbps)[:SLOW_HORIZON_S]]
+    if len(c) < SLOW_HORIZON_S:
+        raise ValueError(f"capacity series shorter than {SLOW_HORIZON_S} s")
+    run = sum(c[:8])
+    m8 = run / 8
+    for t in range(8, len(c)):
+        run += c[t] - c[t - 8]
+        m8 = min(m8, run / 8)
+    srt = sorted(c)
+    med = (srt[len(c) // 2 - 1] + srt[len(c) // 2]) / 2 if len(c) % 2 == 0 else srt[len(c) // 2]
+    return m8, med
+
+
+def is_slow(cap_kbps) -> bool:
+    m8, med = slow_features(cap_kbps)
+    return m8 < SLOW_M8_KBPS or med < SLOW_MED_KBPS
+
+
+def enrich_select(slow_flags: list[bool], n: int, seed: int) -> dict:
+    """Enriched sample from the week's eligible windows in hash order (PREREG4 / puffer6 rule; slow_flags[p] = is_slow
+    of the window at hash position p, the harness classifies the whole week or at least until both quotas are full).
+    Take the first n/2 slow and the first n/2 normal positions in hash order. Fallback: fewer than n/2 slow in the
+    whole week -> all S slow + the first S normal (n_eff = 2S); S < SLOW_MIN -> status "too_few_slow" (the harness
+    moves to the next complete month of draw14.json "order"). The selected windows are put in analysis order by
+    random.Random(f"{seed}:enrich").shuffle, window i = position in that order (so strata mix across machines).
+    natural_slow_share = share of slow among the hash-order prefix scanned to fill both quotas (all windows on
+    fallback)."""
+    half = n // 2
+    slow = [p for p, f in enumerate(slow_flags) if f]
+    normal = [p for p, f in enumerate(slow_flags) if not f]
+    fallback = len(slow) < half
+    if fallback:
+        if len(slow) < SLOW_MIN:
+            return {"status": "too_few_slow", "n_slow": len(slow), "slow_min": SLOW_MIN}
+        k = len(slow)
+    else:
+        k = half
+    if len(normal) < k:
+        return {"status": "too_few_normal", "n_normal": len(normal)}
+    take_s, take_n = slow[:k], normal[:k]
+    prefix = len(slow_flags) if fallback else max(take_s[-1], take_n[-1]) + 1
+    nat = sum(1 for f in slow_flags[:prefix] if f) / prefix
+    sel = [(q, "slow") for q in take_s] + [(q, "normal") for q in take_n]
+    sel.sort()
+    random.Random(f"{seed}:enrich").shuffle(sel)
+    return {"status": "ok", "fallback": fallback, "n": len(sel), "n_slow": k, "n_normal": k,
+            "natural_slow_share": nat, "scanned_prefix": prefix, "rule": SLOW_RULE,
+            "windows": [{"i": i, "hash_pos": q, "stratum": g} for i, (q, g) in enumerate(sel)]}
+
 
 def arm_order(seed: int, i: int) -> list[str]:
     """Play order of the 5 arms on window i: random.Random(f"{seed}:{i}") shuffle (str seeds are deterministic)."""
@@ -148,6 +211,9 @@ def draw() -> dict:
            "week": f"{m}-01", "week_days": f"{m}-01..{m}-07", "machines": MACHINES,
            "owner_rule": "(i // 5) % 50", "segment_rule": "0 if i < N/2 else 1",
            "arm_order_rule": "random.Random(f'{seed}:{i}').shuffle(ARMS)",
+           "enrichment": {"rule": SLOW_RULE, "share_slow": SLOW_SHARE_TARGET, "slow_min": SLOW_MIN,
+                          "select": "draw14.enrich_select(slow flags in hash order, N, SEED) by the harness, "
+                                    "after this draw; too_few_slow -> next month in 'order'"},
            "utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")}
     WIN_DIR.mkdir(parents=True, exist_ok=True)
     for k, segs in window_lists(n, seed).items():

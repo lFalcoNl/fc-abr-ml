@@ -49,6 +49,12 @@ CRITERIA = ("joint", "per_test")
 SOURCES = ("browser", "confirm", "simulator", "synthetic")
 
 
+def dev_strata(rows: list[dict[str, Any]]) -> list[str]:
+    """Stratum label per complete window (row["stratum"], e.g. "slow" / "normal"), in dev_diffs order."""
+    ws = [w for w in A.windows(rows, "imod") if A.complete(w)]
+    return [str(w.get("stratum")) for w in ws]
+
+
 def dev_diffs(rows: list[dict[str, Any]]) -> tuple[list[str], dict[str, np.ndarray]]:
     ws_all = A.windows(rows, "imod")
     ws = [w for w in ws_all if A.complete(w)]
@@ -79,7 +85,7 @@ def holm_matrix(p: np.ndarray, alpha: float) -> np.ndarray:
 
 class Pop:
     def __init__(self, clusters: list[str], tests: dict[str, np.ndarray], effect_scale: float = 1.0,
-                 sd_scale: float = 1.0):
+                 sd_scale: float = 1.0, strata: list[str] | None = None, mix: dict[str, float] | None = None):
         self.names = list(tests)
         ids = sorted(set(clusters))
         pos = {c: j for j, c in enumerate(ids)}
@@ -94,21 +100,25 @@ class Pop:
         self.n = np.bincount(cl, minlength=self.k).astype(float)
         self.s = np.column_stack([np.bincount(cl, weights=D[:, j], minlength=self.k) for j in range(D.shape[1])])
         self.n_windows = len(clusters)
+        self.mix = None
+        if mix:
+            if strata is None or len(strata) != len(clusters):
+                raise ValueError("mix needs one stratum label per window")
+            lab: dict[int, str] = {}
+            for c, g in zip(cl, strata):
+                if lab.setdefault(int(c), g) != g:
+                    raise ValueError(f"cluster {ids[c]} spans strata")
+            if abs(sum(mix.values()) - 1.0) > 1e-9 or set(mix) - set(lab.values()):
+                raise ValueError(f"mix {mix} must sum to 1 over strata present {sorted(set(lab.values()))}")
+            self.mix = {g: (w, np.array([j for j in range(self.k) if lab[j] == g])) for g, w in mix.items() if w > 0}
 
     def simulate(self, N: int, sims: int, seed: int, alpha: float = A.ALPHA) -> np.ndarray:
         """Boolean (sims, K) rejections at N windows."""
         rng = np.random.default_rng(seed)
-        kmax = min(int(math.ceil(N / self.n.min())), int(math.ceil(4 * N / self.n.mean())) + 50)
-        while True:
-            pick = rng.integers(0, self.k, size=(sims, kmax))
-            cum = np.cumsum(self.n[pick], axis=1)
-            if (cum[:, -1] >= N).all():
-                break
-            kmax *= 2                                     # rare: draw again with a longer sequence
-        use = np.concatenate([np.ones((sims, 1), bool), cum[:, :-1] < N], axis=1)
-        W = np.zeros((sims, self.k))
-        rows = np.repeat(np.arange(sims), kmax)
-        np.add.at(W, (rows[use.ravel()], pick.ravel()[use.ravel()]), 1.0)
+        if self.mix is None:
+            W = self._draw(np.arange(self.k), N, sims, rng)
+        else:                                           # stratified: share w of the N windows from each stratum
+            W = sum(self._draw(pool, max(1, int(round(w * N))), sims, rng) for w, pool in self.mix.values())
         sn, sn2 = W @ self.n, W @ (self.n ** 2)
         S, S2, SN = W @ self.s, W @ (self.s ** 2), W @ (self.s * self.n[:, None])
         kk = W.sum(1)
@@ -118,6 +128,26 @@ class Pop:
         z = np.where(se > 0, mean / np.where(se > 0, se, 1), np.where(mean > 0, np.inf, -np.inf))
         p = _phi_sf(z)
         return holm_matrix(p, alpha)
+
+
+def _draw_impl(self: "Pop", pool: np.ndarray, N: int, sims: int, rng: np.random.Generator) -> np.ndarray:
+    """(sims, k) cluster multiplicities: clusters of `pool` drawn with replacement until >= N windows."""
+    n = self.n[pool]
+    kmax = min(int(math.ceil(N / n.min())), int(math.ceil(4 * N / n.mean())) + 50)
+    while True:
+        pick = pool[rng.integers(0, pool.size, size=(sims, kmax))]
+        cum = np.cumsum(self.n[pick], axis=1)
+        if (cum[:, -1] >= N).all():
+            break
+        kmax *= 2                                         # rare: draw again with a longer sequence
+    use = np.concatenate([np.ones((sims, 1), bool), cum[:, :-1] < N], axis=1)
+    W = np.zeros((sims, self.k))
+    rows = np.repeat(np.arange(sims), kmax)
+    np.add.at(W, (rows[use.ravel()], pick.ravel()[use.ravel()]), 1.0)
+    return W
+
+
+Pop._draw = _draw_impl
 
 
 def _first_stable(grid: list[int], ok: list[bool]) -> int | None:
@@ -130,10 +160,11 @@ def _first_stable(grid: list[int], ok: list[bool]) -> int | None:
 
 def plan(clusters: list[str], tests: dict[str, np.ndarray], sims: int = SIMS, step: int = STEP, cap: int = CAP,
          target: float = TARGET, effect_scale: float = 1.0, seed: int = SEED, sd_scale: float = 1.0,
-         criterion: str = "joint", source: str = "unspecified") -> dict[str, Any]:
+         criterion: str = "joint", source: str = "unspecified", strata: list[str] | None = None,
+         mix: dict[str, float] | None = None) -> dict[str, Any]:
     if criterion not in CRITERIA:
         raise ValueError(f"criterion {criterion!r} not in {CRITERIA}")
-    pop = Pop(clusters, tests, effect_scale, sd_scale)
+    pop = Pop(clusters, tests, effect_scale, sd_scale, strata, mix)
     grid = list(range(step, cap + 1, step))
     curve = {}
     for N in grid:
@@ -147,7 +178,7 @@ def plan(clusters: list[str], tests: dict[str, np.ndarray], sims: int = SIMS, st
                    for j, t in enumerate(pop.names) if at_cap[t] < target]
     per_test_n = {t: _first_stable(grid, [curve[M]["per_test"][t] >= target for M in grid]) for t in pop.names}
     return {"criterion": criterion, "source": source, "target": target, "cap": cap, "step": step, "sims": sims,
-            "seed": seed, "effect_scale": effect_scale, "sd_scale": sd_scale, "ml_seed_rule": "imod",
+            "seed": seed, "effect_scale": effect_scale, "sd_scale": sd_scale, "ml_seed_rule": "imod", "mix": mix,
             "n_tests": len(pop.names), "dev_windows": pop.n_windows, "dev_recordings": pop.k,
             "dev_mean_advantage": dict(zip(pop.names, map(float, pop.dev_mean))),
             "N": n_req, "N_joint": n_joint, "N_all_per_test": n_per, "N_per_test": per_test_n,
@@ -221,6 +252,19 @@ def selftest() -> dict[str, Any]:
     p0 = Pop(c, t)
     assert np.allclose(pe.s.sum(0) / pe.n.sum(), 0.5 * p0.dev_mean)
     out["plan_N_joint"], out["plan_N_joint_sd2"] = rj["N"], rs["N"]
+    # (c3) stratified mix: a test whose effect lives only in the "slow" stratum (5% of rows) is far better
+    # powered on a 50/50 mix than on the natural rows; draws keep the shares
+    m = 4000
+    lab = ["slow" if i < m // 20 else "normal" for i in range(m)]
+    dd = np.where(np.array(lab) == "slow", rng.normal(0.5, 1, m), rng.normal(0.0, 1, m))
+    clm = [f"c{i}" for i in range(m)]
+    nat = float(Pop(clm, {"t": dd}).simulate(1000, 2000, 2).mean())
+    p50 = Pop(clm, {"t": dd}, strata=lab, mix={"slow": 0.5, "normal": 0.5})
+    enr = float(p50.simulate(1000, 2000, 2).mean())
+    assert enr > 0.95 and nat < 0.6, (nat, enr)
+    W = p50._draw(p50.mix["slow"][1], 500, 10, np.random.default_rng(0))
+    assert (W @ p50.n >= 500).all() and (W[:, p50.mix["normal"][1]] == 0).all()
+    out["mix_power_nat_vs_5050"] = [nat, enr]
     t2 = dict(t)
     t2["fugu:vmaf_mean"] = t2["fugu:vmaf_mean"] - t2["fugu:vmaf_mean"].mean() - 0.05
     r2 = plan(c, t2, sims=300, step=500, cap=2000)
@@ -245,6 +289,9 @@ def main() -> None:
     ap.add_argument("--effect-scale", type=float, default=1.0)
     ap.add_argument("--sd-scale", type=float, default=1.0)
     ap.add_argument("--criterion", choices=CRITERIA, default="joint")
+    ap.add_argument("--mix", default="slow=0.5,normal=0.5",
+                    help="stratum shares of the planned sample (rows need a 'stratum'; DECISIONS 02:35Z); 'none' = "
+                         "draw from the rows as they are")
     ap.add_argument("--source", choices=SOURCES, help="where the rows come from (recorded; freeze14 refuses "
                     "effect scale 1.0 on simulator rows)")
     ap.add_argument("--seed", type=int, default=SEED)
@@ -256,19 +303,25 @@ def main() -> None:
         return
     if not a.source:
         ap.error("--source required (browser, confirm, simulator or synthetic)")
+    strata = None
     if a.diffs:
         j = json.loads(Path(a.diffs).read_text())
         cl, tests = j["clusters"], {k: np.asarray(v, float) for k, v in j["tests"].items()}
+        strata = j.get("strata")
     elif a.rows:
-        cl, tests = dev_diffs(A.read_jsonl(Path(a.rows)))
+        rows = A.read_jsonl(Path(a.rows))
+        cl, tests = dev_diffs(rows)
+        strata = dev_strata(rows)
     else:
         ap.error("DEV_ROWS.jsonl or --diffs required")
-    r = plan(cl, tests, a.sims, a.step, a.cap, a.target, a.effect_scale, a.seed, a.sd_scale, a.criterion, a.source)
+    mix = None if a.mix == "none" else {k: float(v) for k, v in (x.split("=") for x in a.mix.split(","))}
+    r = plan(cl, tests, a.sims, a.step, a.cap, a.target, a.effect_scale, a.seed, a.sd_scale, a.criterion, a.source,
+             strata, mix)
     js = json.dumps(r, indent=1)
     if a.out:
         Path(a.out).write_text(js + "\n")
     summary = {k: r[k] for k in ("criterion", "source", "effect_scale", "sd_scale", "N", "N_joint", "N_all_per_test",
-                                 "N_per_test", "unreachable_at_cap", "all_12_joint_power_at_N",
+                                 "N_per_test", "unreachable_at_cap", "all_12_joint_power_at_N", "mix",
                                  "all_12_joint_power_at_cap", "dev_windows")}
     print(json.dumps(summary, indent=1))
 
