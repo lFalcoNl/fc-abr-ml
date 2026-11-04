@@ -17,6 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "metrics"))
+sys.path.insert(0, str(ROOT / "third_party" / "itu_p1203"))
 import score_session as S  # noqa: E402
 
 

@@ -27,6 +27,7 @@ from typing import Any
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "realplayer13"))
+sys.path.insert(0, str(ROOT / "third_party" / "itu_p1203"))        # vendored P.1203 (p4.py needs it at import)
 sys.path.insert(0, str(ROOT / "pipeline" / "r14"))
 
 from control import Download, MeasuredSession, RealTCP  # noqa: E402
