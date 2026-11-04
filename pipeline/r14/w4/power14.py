@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """R14 sample size: smallest N (windows) at which ALL 12 primary tests pass (Holm) with probability >= 0.9 (cap 6000).
 
-Family (DECISIONS 2026-11-04 04:50Z, analysis14.default_tests): 10 superiority tests + 2 rebuffer-ratio NON-INFERIORITY
-tests (vs dashjs_bola, robustmpc; margin 0.001). An NI test uses the same simulated mean advantage and cluster-robust
+Family (DECISIONS 2026-11-04 04:50Z, amended 14:35Z; analysis14.default_tests): 9 superiority tests + 3 NON-INFERIORITY
+tests (rebuffer ratio vs dashjs_bola, robustmpc, margin 0.001; mean VMAF vs fugu, margin 1.0). An NI test uses the same simulated mean advantage and cluster-robust
 SE with the margin added: z = (mean + margin) / se (H0: advantage <= -margin), exactly as analysis14 shifts the
 bootstrap distribution. The joint power (all 12 pass, Holm over the 12) is the criterion. margins: Pop(...,
 margins={"c:m": delta}) / plan(..., margins=...); default = the analysis14 family's margins by test key, else 0.
@@ -278,9 +278,9 @@ def selftest() -> dict[str, Any]:
     assert (W @ p50.n >= 500).all() and (W[:, p50.mix["normal"][1]] == 0).all()
     out["mix_power_nat_vs_5050"] = [nat, enr]
     t2 = dict(t)
-    t2["fugu:vmaf_mean"] = t2["fugu:vmaf_mean"] - t2["fugu:vmaf_mean"].mean() - 0.05
+    t2["dashjs_throughput:vmaf_mean"] = t2["dashjs_throughput:vmaf_mean"] - t2["dashjs_throughput:vmaf_mean"].mean() - 0.05
     r2 = plan(c, t2, sims=300, step=500, cap=2000)
-    assert r2["N"] is None and [u["test"] for u in r2["unreachable_at_cap"]] == ["fugu:vmaf_mean"], r2
+    assert r2["N"] is None and [u["test"] for u in r2["unreachable_at_cap"]] == ["dashjs_throughput:vmaf_mean"], r2
     # (d) normal approximation vs analysis14's bootstrap on the same design
     Nv = 400
     approx = Pop(c, t).simulate(Nv, 2000, 3).mean(0)
