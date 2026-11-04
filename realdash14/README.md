@@ -32,3 +32,19 @@ UNCALIBRATED on the new media until W3 delivers). Event log = pipeline/r14/metri
     # then analysis: python3 pipeline/r14/w4/analysis14.py <smoke.scored.jsonl>   (branch claude/r14-w4)
 Before any restart: no stale processes (ps for play14/decider14/server14/mm-link/session.py; kill by PID), port 8800 free.
 Slices for worker sessions: play14.py --slice k/N.
+
+
+## Scorer rule (review fix 2, DECISIONS 17:20Z) - what is scored
+
+`score_rows.py` scores each session from its event log with `pipeline/r14/metrics` (main, MANIFEST.sha256) after crediting, per segment, the copy that was
+**actually on screen** (`onscreen.py`, shared with sim15). dash.js fast switch (the default) re-downloads buffered segments; each segment's copies are
+timed against the playhead rebuilt from `first_frame` and the `waiting`/`playing` events (matches `session_end.media_time_s`).
+- **Primary (time-weighted):** `vmaf_mean`, Yin bitrate term (q = nominal ladder rate of the rung on screen, 17:20Z item 6), `yin_qoe_vmaf`, `ssim_db_mean`,
+  `puffer_objective`: every copy is weighted by the seconds it was shown. Yin / Puffer **smoothness** and the **whole-segment features (P.1203 O46, switch
+  counts, worst-switch step) use the per-segment DOMINANT copy** (the copy shown longest; P.1203 and switch counters take one rendition per segment). `redownload_bytes` /
+  `total_bytes` are taken over the unfiltered log (every download).
+- **Sensitivities (registered):** `*_strict` (the copy present when the playhead reached the segment; a later replacement gets no credit) and `*_lastdl`
+  (the legacy last-download rule; reproduces the pre-fix scores exactly), plus `yin_qoe_bitrate_twsplit` (mid-segment switches counted as switches).
+- Also reported: `stall_in_replacement_s` (stall seconds overlapping an in-flight replacement download), `replacement_downloads`, `first_rung`.
+- Final-run workers push rows + hashed event logs only (`RD14_BLIND=1`); `launch/merge_score.py --from-logs` verifies `row_sha256` and scores centrally.
+PREREG note (for W4c): "Primary VMAF / Yin-bitrate / SSIM terms are time-weighted over the copy on screen; switches, P.1203 and Yin smoothness use the per-segment dominant copy; strict and last-download rules are registered sensitivities."

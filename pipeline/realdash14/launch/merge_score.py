@@ -149,7 +149,7 @@ def main() -> None:
                     dups.append(f"window {w['i']} twice (machine {rows[w['i']]['machine']} and {K}/{S})")
                     continue
                 rows[w["i"]] = {"i": w["i"], "name": w["name"], "recording": str(w["name"]).split("#")[0], "arms": w["arms"], "machine": K, "segment": S}
-                if set(w["arms"]) != set(ARMS):
+                if not set(ARMS) <= set(w["arms"]):
                     rep["windows_with_missing_arms"].append({"i": w["i"], "arms": sorted(w["arms"])})
             for slot, n in st.get("failed_arms", {}).items():
                 rep["arm_failures"][slot] = rep["arm_failures"].get(slot, 0) + n
