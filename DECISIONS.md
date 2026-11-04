@@ -116,3 +116,6 @@
 
 ## 2026-11-03 23:05Z: browser = Chrome for Testing 141.0.7390.37 (owner approved)
 - Open-source Chromium (Playwright chromium-1243 / repo chromium-1194) has no H.264, so dash.js could not play the R14 media. Owner chose "Allow Chrome": Google Chrome for Testing 141.0.7390.37 linux64, sha256 128b0505afab...669, fetched and verified by pipeline/r14/browser/fetch_chrome.sh. Verified: MediaSource avc1.640028 true. Same browser for all 5 arms; media stays H.264 (r14-media); P.1203 stays computable. The VP9 fallback started by W1 is cancelled.
+
+## 2026-11-04 02:20Z: gate kept strict; wait for the full retrain (owner)
+- W3 rounds 1-5 (dev-train screens only, no holdout look): under planner tuning the slow-link cells trade against each other (VMAF vs Fugu; rebuffer vs BOLA/RobustMPC ties at best; startup vs RobustMPC). Owner chose: keep the gate exactly as defined 22:35Z, finish the full consistent retrain (forecaster, stall nets, trigger), rescreen; if it still cannot win all cells, the gate question returns to the owner before any holdout look.
