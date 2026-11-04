@@ -237,13 +237,15 @@ def synth_run(tid: str, seed: int) -> dict:
 
 Q4_VARIANT = HERE_T / "frozen" / "q4_variant.json"
 Q4_CONFIG = HERE_T / "frozen" / "r14_shared_q4.json"
+SW15_VARIANT = HERE_T / "frozen" / "sw15_variant.json"
+SW15_CONFIG = HERE_T / "frozen" / "r14_shared_sw15.json"
 ROW_WINDOWS = [("rp13", 8), ("rp9", 426), ("rp13", 684), ("rp13", 1826)]    # round9 ml_q4 rows: no event / rp9 even / abandonment / 47 s stall
 
 
-def test_q4_rows() -> dict:
+def test_q4_rows(rowfile: Path | None = None, chunk0: int = 2) -> dict:
     """sim14 + candidate14-built q4 (frozen files) reproduces round9's ml_q4 rows exactly (every metric, == on floats)."""
     import gzip
-    rows = {(r["split"], r["i"]): r for r in map(json.loads, gzip.open(HERE_T.parent / "round9" / "runs" / "ml_q4.jsonl.gz", "rt"))}
+    rows = {(r["split"], r["i"]): r for r in map(json.loads, gzip.open(rowfile or HERE_T.parent / "round9" / "runs" / "ml_q4.jsonl.gz", "rt"))}
     res = {}
     for split, i in ROW_WINDOWS:
         w = sim14._D["C"].window(split, i)
@@ -251,7 +253,7 @@ def test_q4_rows() -> dict:
         assert w.name == ref["name"]
         s = sim14.session("ml", w, i % 5)
         m = score14.score14(s, 50)
-        assert s.rungs[0] == ref["chunk0_rung"] == 2
+        assert s.rungs[0] == ref["chunk0_rung"] == chunk0
         diff = [k for k in set(m) | set(ref["m"]) if m.get(k) != ref["m"].get(k)]
         assert not diff, (split, i, [(k, m.get(k), ref["m"].get(k)) for k in diff])
         res[f"{split}/{i}"] = {"metrics_compared": len(ref["m"]), "mismatches": 0, "stalls": m["stall_count"], "abandons": m.get("abandons")}
@@ -332,5 +334,8 @@ if __name__ == "__main__":
     sim14.configure(Q4_VARIANT, Q4_CONFIG)                      # ---- q4: chunk0 rung 2 + stall_p0 (round5/6 build path)
     out["q4"] = {"rows": test_q4_rows(), "refusals": test_refusals(), "parity": test_parity(), "abandon_parity": test_abandon_parity(),
                  "synth_abandon_parity": test_synth_abandon_parity("expected_synth_q4.json"), "stats": sim14.STATS}
+    sim14.configure(SW15_VARIANT, SW15_CONFIG)                  # ---- sw15 = t4 + switch_weight 1.5 (round13b)
+    out["sw15"] = {"rows": test_q4_rows(HERE_T.parent / "round13" / "runs" / "ml_sw15.jsonl.gz"), "parity": test_parity(), "abandon_parity": test_abandon_parity(),
+                   "synth_abandon_parity": test_synth_abandon_parity("expected_synth_sw15.json"), "stats": sim14.STATS}
     print(json.dumps(out, indent=1))
     print("ALL PASS")

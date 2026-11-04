@@ -52,8 +52,9 @@ def _wrap_adapter_log() -> None:
 
 
 W3_SIM = ROOT / "pipeline" / "r14" / "w3" / "sim14"
-VARIANT = W3_SIM / "frozen" / "q4_variant.json"          # the frozen ML candidate q4 (W3), pinned by SHARED
-SHARED = W3_SIM / "frozen" / "r14_shared_q4.json"
+CAND = os.environ.get("RD14_CANDIDATE", "sw15")           # the frozen ML candidate (W3): sw15 (supersedes q4, n2); pinned by SHARED
+VARIANT = W3_SIM / "frozen" / f"{CAND}_variant.json"
+SHARED = W3_SIM / "frozen" / f"r14_shared_{CAND}.json"
 
 
 def abandon_from_spec(spec: dict, policy: Any) -> Any:
