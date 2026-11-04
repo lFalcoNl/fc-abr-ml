@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
-"""R14 sample size: smallest N (windows) with >= 90% Holm-adjusted power on all 12 primary tests (cap 6000).
+"""R14 sample size: smallest N (windows) at which ALL 12 primary tests pass (Holm) with probability >= 0.9 (cap 6000).
 
-    python pipeline/r14/w4/power14.py DEV_ROWS.jsonl [--sims 2000] [--step 100] [--cap 6000] [--effect-scale 1.0]
-    python pipeline/r14/w4/power14.py --diffs diffs.json ...     # {"clusters": [...], "tests": {"c:m": [...]}}
+    python pipeline/r14/w4/power14.py ROWS.jsonl --source browser|confirm|simulator [--effect-scale S] [--sd-scale T]
+                                      [--criterion joint|per_test] [--sims 2000] [--step 500] [--cap 6000]
+    python pipeline/r14/w4/power14.py --diffs diffs.json --source ...   # {"clusters": [...], "tests": {"c:m": [...]}}
     python pipeline/r14/w4/power14.py --selftest
+
+DECISIONS 02:45Z: criterion "joint" (default) = the smallest N on the grid 500, 1000, ..., 6000 at which the share of
+simulated tests with all 12 rejected is >= 0.9 and stays >= 0.9 at every larger grid N. "per_test" (the earlier rule:
+every test's own power >= 0.9) is reported alongside. Power comes from browser / confirm rows, or from simulator rows
+discounted by the RP13 sim-vs-browser shrinkage (--effect-scale < 1; freeze14 refuses effect scale 1.0 on simulator
+rows). The ML row of window i is seed i mod 5 (analysis14.windows, ml_seed_rule "imod").
 
 Input: development (burned-week) windows scored for all 5 arms, in analysis14's row format; the per-window ML
 advantages of the 12 tests are taken with analysis14.advantage (positive = ML better), so the power analysis and the
@@ -15,9 +22,9 @@ computes for each of the 12 tests the mean advantage and its cluster-robust stan
 from the normal approximation of the bootstrap (validated against analysis14's bootstrap in the self-test), and
 applies Holm at alpha 0.05 across the 12. Power of a test = share of simulated tests in which it is rejected.
 --effect-scale s < 1 shrinks each test's mean advantage to s times its dev value (variance kept) for a conservative
-plan. Grid: N = step, 2*step, ..., cap (step = 100 = 50 machines x 2 segments). Reported N = the smallest grid N at
-which every test has power >= target AND which stays so at every larger grid N (robust to simulation noise; common
-random numbers across N). Tests that do not reach the target at the cap are listed.
+plan; --sd-scale t > 1 widens each test's per-window deviations from its mean by t (mean kept). Grid: N = step,
+2*step, ..., cap (step = 500: 50 machines x 2 segments x blocks of 5). Common random numbers across N. Tests that do not
+reach the target at the cap are listed.
 """
 from __future__ import annotations
 
@@ -35,13 +42,20 @@ import analysis14 as A  # noqa: E402
 
 TARGET = 0.90
 CAP = 6000
-STEP = 100          # 50 machines x 2 segments
+STEP = 500          # 50 machines x 2 segments x blocks of 5 (draw14.owner)
 SIMS = 2000
 SEED = 14060
+CRITERIA = ("joint", "per_test")
+SOURCES = ("browser", "confirm", "simulator", "synthetic")
 
 
 def dev_diffs(rows: list[dict[str, Any]]) -> tuple[list[str], dict[str, np.ndarray]]:
-    ws = [w for w in A.windows(rows) if A.complete(w)]
+    ws_all = A.windows(rows, "imod")
+    ws = [w for w in ws_all if A.complete(w)]
+    dr = A.drop_report(ws_all)
+    if dr["n_windows_dropped"]:
+        print(f"power14: dropped {dr['n_windows_dropped']} incomplete windows: {json.dumps(dr['by_arm_and_cause'])}",
+              file=sys.stderr)
     tests = {f"{c}:{m}": A.advantage(A.column(ws, A.ML, m), A.column(ws, c, m), m)
              for c in A.COMPARATORS for m in A.PRIMARY}
     return [w["recording"] for w in ws], tests
@@ -64,7 +78,8 @@ def holm_matrix(p: np.ndarray, alpha: float) -> np.ndarray:
 
 
 class Pop:
-    def __init__(self, clusters: list[str], tests: dict[str, np.ndarray], effect_scale: float = 1.0):
+    def __init__(self, clusters: list[str], tests: dict[str, np.ndarray], effect_scale: float = 1.0,
+                 sd_scale: float = 1.0):
         self.names = list(tests)
         ids = sorted(set(clusters))
         pos = {c: j for j, c in enumerate(ids)}
@@ -73,6 +88,7 @@ class Pop:
         if np.isnan(D).any():
             raise ValueError("NaN advantage in dev data")
         self.dev_mean = D.mean(0)
+        D = self.dev_mean + sd_scale * (D - self.dev_mean)
         D = D - (1.0 - effect_scale) * self.dev_mean
         self.k = len(ids)
         self.n = np.bincount(cl, minlength=self.k).astype(float)
@@ -104,31 +120,40 @@ class Pop:
         return holm_matrix(p, alpha)
 
 
+def _first_stable(grid: list[int], ok: list[bool]) -> int | None:
+    """Smallest grid N with ok there and at every larger grid N."""
+    for j, N in enumerate(grid):
+        if all(ok[j:]):
+            return N
+    return None
+
+
 def plan(clusters: list[str], tests: dict[str, np.ndarray], sims: int = SIMS, step: int = STEP, cap: int = CAP,
-         target: float = TARGET, effect_scale: float = 1.0, seed: int = SEED) -> dict[str, Any]:
-    pop = Pop(clusters, tests, effect_scale)
+         target: float = TARGET, effect_scale: float = 1.0, seed: int = SEED, sd_scale: float = 1.0,
+         criterion: str = "joint", source: str = "unspecified") -> dict[str, Any]:
+    if criterion not in CRITERIA:
+        raise ValueError(f"criterion {criterion!r} not in {CRITERIA}")
+    pop = Pop(clusters, tests, effect_scale, sd_scale)
     grid = list(range(step, cap + 1, step))
     curve = {}
     for N in grid:
         rej = pop.simulate(N, sims, seed)
         curve[N] = {"per_test": dict(zip(pop.names, map(float, rej.mean(0)))), "all_12": float(rej.all(1).mean())}
-    ok = [all(v >= target for v in curve[N]["per_test"].values()) for N in grid]
-    n_req = None
-    for j, N in enumerate(grid):
-        if all(ok[j:]):
-            n_req = N
-            break
+    n_joint = _first_stable(grid, [curve[N]["all_12"] >= target for N in grid])
+    n_per = _first_stable(grid, [all(v >= target for v in curve[N]["per_test"].values()) for N in grid])
+    n_req = n_joint if criterion == "joint" else n_per
     at_cap = curve[grid[-1]]["per_test"]
     unreachable = [{"test": t, "power_at_cap": at_cap[t], "dev_mean_advantage": float(pop.dev_mean[j])}
                    for j, t in enumerate(pop.names) if at_cap[t] < target]
-    per_test_n = {}
-    for t in pop.names:
-        per_test_n[t] = next((N for j, N in enumerate(grid) if all(curve[M]["per_test"][t] >= target for M in grid[j:])), None)
-    return {"target": target, "cap": cap, "step": step, "sims": sims, "seed": seed, "effect_scale": effect_scale,
-            "dev_windows": pop.n_windows, "dev_recordings": pop.k,
+    per_test_n = {t: _first_stable(grid, [curve[M]["per_test"][t] >= target for M in grid]) for t in pop.names}
+    return {"criterion": criterion, "source": source, "target": target, "cap": cap, "step": step, "sims": sims,
+            "seed": seed, "effect_scale": effect_scale, "sd_scale": sd_scale, "ml_seed_rule": "imod",
+            "n_tests": len(pop.names), "dev_windows": pop.n_windows, "dev_recordings": pop.k,
             "dev_mean_advantage": dict(zip(pop.names, map(float, pop.dev_mean))),
-            "N": n_req, "N_per_test": per_test_n, "unreachable_at_cap": unreachable,
+            "N": n_req, "N_joint": n_joint, "N_all_per_test": n_per, "N_per_test": per_test_n,
+            "unreachable_at_cap": unreachable,
             "all_12_joint_power_at_N": None if n_req is None else curve[n_req]["all_12"],
+            "all_12_joint_power_at_cap": curve[grid[-1]]["all_12"],
             "curve": {str(N): curve[N] for N in grid}}
 
 
@@ -180,9 +205,22 @@ def selftest() -> dict[str, Any]:
     # (c) 12 tests from synthetic 5-arm rows: plan finds an N, wrong-sign test reported unreachable
     rows = A.synthetic(1200, {"yin_qoe_bitrate": 0.25, "rebuffer_ratio": 0.25, "vmaf_mean": 0.3}, 5)
     c, t = dev_diffs(rows)
-    r = plan(c, t, sims=500, step=100, cap=2000)
+    r = plan(c, t, sims=500, step=100, cap=2000, criterion="per_test")
     assert r["N"] is not None and not r["unreachable_at_cap"], r["N"]
     out["plan_N"] = r["N"]
+    # (c2) joint criterion: N on the 500 grid, joint power >= target there and above, and never below the
+    # per-test N (all 12 at once is harder than each alone); a larger sd needs a larger N; effect scale shrinks
+    rj = plan(c, t, sims=500, step=500, cap=6000)
+    assert rj["criterion"] == "joint" and rj["N"] is not None and rj["N"] % 500 == 0, rj["N"]
+    assert all(rj["curve"][str(N)]["all_12"] >= 0.9 for N in range(rj["N"], 6001, 500)), rj["curve"]
+    assert rj["N"] - 500 < 500 or rj["curve"][str(rj["N"] - 500)]["all_12"] < 0.9
+    assert rj["N_all_per_test"] is None or rj["N"] >= rj["N_all_per_test"], (rj["N"], rj["N_all_per_test"])
+    rs = plan(c, t, sims=500, step=500, cap=6000, sd_scale=2.0)
+    assert rs["N"] is None or rs["N"] >= rj["N"], (rs["N"], rj["N"])
+    pe = Pop(c, t, effect_scale=0.5, sd_scale=1.0)
+    p0 = Pop(c, t)
+    assert np.allclose(pe.s.sum(0) / pe.n.sum(), 0.5 * p0.dev_mean)
+    out["plan_N_joint"], out["plan_N_joint_sd2"] = rj["N"], rs["N"]
     t2 = dict(t)
     t2["fugu:vmaf_mean"] = t2["fugu:vmaf_mean"] - t2["fugu:vmaf_mean"].mean() - 0.05
     r2 = plan(c, t2, sims=300, step=500, cap=2000)
@@ -205,6 +243,10 @@ def main() -> None:
     ap.add_argument("--cap", type=int, default=CAP)
     ap.add_argument("--target", type=float, default=TARGET)
     ap.add_argument("--effect-scale", type=float, default=1.0)
+    ap.add_argument("--sd-scale", type=float, default=1.0)
+    ap.add_argument("--criterion", choices=CRITERIA, default="joint")
+    ap.add_argument("--source", choices=SOURCES, help="where the rows come from (recorded; freeze14 refuses "
+                    "effect scale 1.0 on simulator rows)")
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--out")
     ap.add_argument("--selftest", action="store_true")
@@ -212,6 +254,8 @@ def main() -> None:
     if a.selftest:
         print(json.dumps(selftest(), indent=1))
         return
+    if not a.source:
+        ap.error("--source required (browser, confirm, simulator or synthetic)")
     if a.diffs:
         j = json.loads(Path(a.diffs).read_text())
         cl, tests = j["clusters"], {k: np.asarray(v, float) for k, v in j["tests"].items()}
@@ -219,11 +263,13 @@ def main() -> None:
         cl, tests = dev_diffs(A.read_jsonl(Path(a.rows)))
     else:
         ap.error("DEV_ROWS.jsonl or --diffs required")
-    r = plan(cl, tests, a.sims, a.step, a.cap, a.target, a.effect_scale, a.seed)
+    r = plan(cl, tests, a.sims, a.step, a.cap, a.target, a.effect_scale, a.seed, a.sd_scale, a.criterion, a.source)
     js = json.dumps(r, indent=1)
     if a.out:
         Path(a.out).write_text(js + "\n")
-    summary = {k: r[k] for k in ("N", "N_per_test", "unreachable_at_cap", "all_12_joint_power_at_N", "dev_windows")}
+    summary = {k: r[k] for k in ("criterion", "source", "effect_scale", "sd_scale", "N", "N_joint", "N_all_per_test",
+                                 "N_per_test", "unreachable_at_cap", "all_12_joint_power_at_N",
+                                 "all_12_joint_power_at_cap", "dev_windows")}
     print(json.dumps(summary, indent=1))
 
 

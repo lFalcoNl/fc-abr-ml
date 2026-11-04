@@ -1,6 +1,8 @@
 {
- "_note": "Copy to freeze14.json, fill with the real paths and expected sha256 (sha256sum), commit, then run freeze_draw14.sh.",
- "candidate": {"pipeline/r14/w3/cand/CANDIDATE_FILE": "<sha256>"},
+ "_note": "Copy to freeze14.json, fill with the real paths and expected sha256 (sha256sum), commit, then run freeze_draw14.sh. pinned must list every tracked file of realdash14/, realplayer13/harness.py and pipeline/r14/metrics/score_session.py (freeze14.py check names any missing one).",
+ "candidate": {
+  "pipeline/r14/w3/cand/CANDIDATE_FILE": "<sha256>"
+ },
  "pinned": {
   "<dash.js v4.7.4 bundle used by the harness>": "<sha256>",
   "<vendored Puffer 7694567 RobustMPC / Fugu sources + manifest>": "<sha256>",
@@ -9,10 +11,43 @@
   "pipeline/r14/metrics/score_session.py": "<sha256>",
   "pipeline/r14/metrics/cta2066.py": "<sha256>",
   "pipeline/r14/metrics/yin_qoe.py": "<sha256>",
-  "pipeline/r14/metrics/p1203_inputs.py": "<sha256>"
+  "pipeline/r14/metrics/p1203_inputs.py": "<sha256>",
+  "realplayer13/harness.py": "<sha256>",
+  "realdash14/<every tracked file>": "<sha256>"
  },
- "media": {"branch": "r14-media", "commit": "<full sha of origin/r14-media>",
-           "vmaf_table": "pipeline/r14/media/vmaf_table.json", "vmaf_table_sha256": "<sha256>"},
- "power": {"path": "pipeline/r14/w4/power_holdout.json", "sha256": "<sha256>"},
- "N": 0
+ "media": {
+  "branch": "r14-media",
+  "commit": "<full sha of origin/r14-media>",
+  "vmaf_table": "pipeline/r14/media/vmaf_table.json",
+  "vmaf_table_sha256": "<sha256>"
+ },
+ "power": {
+  "path": "pipeline/r14/w4/power_holdout.json",
+  "sha256": "<sha256>",
+  "_note": "power14.py ... --source browser|confirm|simulator [--effect-scale <RP13 shrinkage>]; joint criterion; simulator rows need effect scale < 1.0"
+ },
+ "N": 0,
+ "environment": {
+  "chrome_for_testing_version": "141.0.7390.37",
+  "chrome_binary_sha256": "128b0505afab<...>669",
+  "mahimahi_commit": "<sha, f1346c3...>",
+  "torch_wheel": "<e.g. torch-2.x.y+cpu-cp3XX-...whl>",
+  "python": "<python --version of the analysis interpreter>",
+  "numpy": "<numpy.__version__>",
+  "scipy": "<scipy.__version__ or 'not installed'>",
+  "dashjs": {
+   "version": "4.7.4",
+   "settings": {
+    "stableBufferTime": 12,
+    "bufferTimeAtTopQuality": 30,
+    "fastSwitchEnabled": true,
+    "_other": "as in realdash14/player.html"
+   }
+  },
+  "lanes": "<browser lanes per machine, int, same on all 50>"
+ },
+ "commits": {
+  "score_session": "<40-hex commit of pipeline/r14/metrics/score_session.py>",
+  "p1203": "<40-hex commit of third_party/itu_p1203>"
+ }
 }

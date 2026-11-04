@@ -10,8 +10,11 @@ Input (JSONL, one object per line), either form:
 SCORE is the dict returned by pipeline/r14/metrics/score_session.score() (branch claude/r14-w2, ab26f35): it holds
 "primary" = {yin_qoe_bitrate, rebuffer_ratio, vmaf_mean} and the secondary metrics as top-level keys. The cluster
 (recording) of a window is row["recording"] if given, else name.split("#")[0] (common.recording_of). An optional
-row["regime"] (network regime label) adds a per-regime secondary table. If the ML arm is given as seeds "ml_s0".."ml_sK"
-and no "ml" arm exists, the ML score of a window is the mean over its seeds (per metric).
+row["regime"] (network regime label) adds a per-regime secondary table. ML seeds (DECISIONS 02:45Z): if the ML arm is
+given as seeds "ml_s0".."ml_s4" and no "ml" arm exists, the ML score of window i is seed i mod 5 (ml_seed_rule "imod",
+the only rule used for the tests and the gate); giving both "ml" and "ml_sK" for one window is an error. The mean over
+seeds is computed only as a descriptive table behind --seed-mean-descriptive. Comparator replicates "<arm>_rK" (if any)
+are used only by the worst-case sensitivity.
 
 Primary (the claim): 12 one-sided superiority tests, ML vs each of 4 comparators x 3 metrics, on the paired per-window
 difference oriented so that positive = ML better (rebuffer ratio: comparator minus ML). Statistic: the mean
@@ -20,9 +23,22 @@ default_rng(seed)); p = (1 + #{bootstrap means <= 0}) / (B + 1); Holm step-down 
 Every window must have all 5 arms with all 3 primary metrics (paired design); otherwise the analysis refuses unless
 allow_incomplete=True, which drops such windows and reports how many (the prereg states which rule applies).
 
+Drops: every dropped window is counted per arm and cause (missing arm, missing ML seed i mod 5, missing primary metric).
+
 Secondary (reported, not part of the claim): for every secondary metric and arm the mean with a two-sided 95%
 cluster-bootstrap CI, and the ML-minus-comparator difference (ML-better orientation) with its 95% CI; across-window
-tails (p90/p99/max stall time, p99/max startup) per arm with 95% CIs; per-regime primary differences with 95% CIs.
+tails (p90/p99/max stall time, p90/p99/max startup) per arm with 95% CIs, and paired tail differences; per-regime
+differences on every metric with 95% CIs. A secondary metric that is missing (NaN) for every window and arm is a hard
+failure (a scorer or wiring fault), unless named in allow_missing_secondary.
+
+Gate (dev gate, DECISIONS 22:35Z as worded 02:45Z; reported in the final look too): passes when all 12 primary tests
+are rejected AND no comparator is significantly better than the ML (one-sided 0.05, same paired cluster bootstrap:
+p_comp = (1 + #{bootstrap mean advantage >= 0}) / (B + 1) <= 0.05) on any secondary metric, on any metric within any
+network regime, or on the p90/p99 tails of stall time and startup (CI-based: the one-sided 95% upper bound, i.e. the
+95th percentile of the bootstrap distribution of the paired tail advantage comparator_q - ML_q, is below 0).
+
+Worst-case sensitivity (descriptive): the 12 tests again with, per window and metric, the ML's worst seed and each
+comparator's best replicate (only differs from the main analysis when seeds / replicates are present).
 """
 from __future__ import annotations
 
@@ -47,7 +63,11 @@ LOWER_BETTER = frozenset({"rebuffer_ratio", "stall_count", "stall_duration_s", "
                           "switch_magnitude_rungs", "switch_magnitude_kbps", "worst_stall_s",
                           "worst_switch_step_rungs"})
 TAILS = (("stall_duration_s", 0.90), ("stall_duration_s", 0.99), ("stall_duration_s", 1.0),
-         ("startup_time_s", 0.99), ("startup_time_s", 1.0))
+         ("startup_time_s", 0.90), ("startup_time_s", 0.99), ("startup_time_s", 1.0))
+GATE_TAILS = (("stall_duration_s", 0.90), ("stall_duration_s", 0.99), ("startup_time_s", 0.90),
+              ("startup_time_s", 0.99))
+ML_SEEDS = 5
+ML_SEED_RULES = ("imod", "mean", "worst")
 ALPHA = 0.05
 B = 10000
 SEED = 14050
@@ -67,20 +87,40 @@ def _metric(score: dict[str, Any], m: str) -> float | None:
     return None if v is None else float(v)
 
 
-def _ml_from_seeds(arms: dict[str, Any]) -> dict[str, Any] | None:
-    seeds = [arms[k] for k in sorted(arms) if k.startswith("ml_s")]
-    if not seeds:
-        return None
+def _seed_keys(arms: dict[str, Any]) -> list[str]:
+    return sorted((k for k in arms if k.startswith("ml_s") and k[4:].isdigit()), key=lambda k: int(k[4:]))
+
+
+def _combine(scores: list[dict[str, Any]], how: str, flip: bool = False) -> dict[str, Any]:
+    """Per metric: mean, or worst (flip=False) / best (flip=True) over scores; None if any is None."""
     out: dict[str, Any] = {"primary": {}}
     for m in (*PRIMARY, *SECONDARY):
-        vals = [_metric(s, m) for s in seeds]
-        v = None if any(x is None for x in vals) else float(np.mean(vals))
+        vals = [_metric(s, m) for s in scores]
+        if any(x is None for x in vals):
+            v = None
+        elif how == "mean":
+            v = float(np.mean(vals))
+        else:
+            worst_is_max = (m in LOWER_BETTER) != flip
+            v = float(max(vals) if worst_is_max else min(vals))
         (out["primary"] if m in PRIMARY else out)[m] = v
     return out
 
 
-def windows(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Normalise arm rows / window rows to window rows {"i", "name", "recording", "regime", "arms": {arm: score}}."""
+def _ml_from_seeds(i: int, arms: dict[str, Any], rule: str) -> dict[str, Any] | None:
+    seeds = _seed_keys(arms)
+    if not seeds:
+        return None
+    if rule == "imod":
+        return arms.get(f"ml_s{i % ML_SEEDS}")
+    return _combine([arms[k] for k in seeds], rule)
+
+
+def windows(rows: Iterable[dict[str, Any]], ml_seed_rule: str = "imod") -> list[dict[str, Any]]:
+    """Normalise arm rows / window rows to window rows {"i", "name", "recording", "regime", "arms": {arm: score}}.
+    The seed / replicate arms stay in "arms" (ignored by the tests; used by the sensitivity)."""
+    if ml_seed_rule not in ML_SEED_RULES:
+        raise ValueError(f"ml_seed_rule {ml_seed_rule!r} not in {ML_SEED_RULES}")
     by: dict[int, dict[str, Any]] = {}
     for r in rows:
         w = by.setdefault(int(r["i"]), {"i": int(r["i"]), "name": r["name"], "recording": recording_of(r),
@@ -95,16 +135,45 @@ def windows(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
             w["arms"][r["arm"]] = r["score"]
         if dup:
             raise ValueError(f"window {r['i']}: arm(s) {sorted(dup)} given twice")
+    any_seeds = any(_seed_keys(w["arms"]) for w in by.values())
     for w in by.values():
-        if ML not in w["arms"]:
-            s = _ml_from_seeds(w["arms"])
-            if s is not None:
-                w["arms"][ML] = s
+        has_seeds = bool(_seed_keys(w["arms"]))
+        if ML in w["arms"] and has_seeds:
+            raise ValueError(f"window {w['i']}: both an 'ml' arm and ML seed arms given (ambiguous)")
+        w["ml_from_seeds"] = has_seeds or (any_seeds and ML not in w["arms"])   # cause label for a missing seed
+        if has_seeds:
+            sc = _ml_from_seeds(w["i"], w["arms"], ml_seed_rule)
+            if sc is not None:
+                w["arms"][ML] = sc
     return [by[i] for i in sorted(by)]
 
 
 def complete(w: dict[str, Any]) -> bool:
-    return all(a in w["arms"] and all(_metric(w["arms"][a], m) is not None for m in PRIMARY) for a in ARMS)
+    return not drop_causes(w)
+
+
+def drop_causes(w: dict[str, Any]) -> list[tuple[str, str]]:
+    """(arm, cause) for every reason window w cannot enter the paired analysis; empty = complete."""
+    out = []
+    for a in ARMS:
+        if a not in w["arms"]:
+            out.append((a, f"missing_seed_ml_s{w['i'] % ML_SEEDS}" if a == ML and w.get("ml_from_seeds")
+                        else "missing_arm"))
+            continue
+        out += [(a, f"missing_{m}") for m in PRIMARY if _metric(w["arms"][a], m) is None]
+    return out
+
+
+def drop_report(ws_all: list[dict[str, Any]]) -> dict[str, Any]:
+    by: dict[str, dict[str, int]] = {}
+    n = 0
+    for w in ws_all:
+        c = drop_causes(w)
+        n += bool(c)
+        for a, why in c:
+            by.setdefault(a, {}).setdefault(why, 0)
+            by[a][why] += 1
+    return {"n_windows_dropped": n, "by_arm_and_cause": {a: by[a] for a in ARMS if a in by}}
 
 
 def column(ws: list[dict[str, Any]], arm: str, m: str) -> np.ndarray:
@@ -154,9 +223,33 @@ class Boot:
 
     def quantile(self, x: np.ndarray, q: float, b: int) -> np.ndarray:
         """Bootstrap distribution (first b resamples) of the across-window q-quantile of x (q = 1.0: max)."""
-        ok = ~np.isnan(x)
-        xs, cl = x[ok], self.cl[ok]
-        return np.array([_wquantile(xs, row[cl], q) for w in self.weights(b) for row in w])
+        return self.quantiles([x], q, b)[0]
+
+    def quantile_pair(self, x: np.ndarray, y: np.ndarray, q: float, b: int) -> tuple[np.ndarray, np.ndarray]:
+        """Bootstrap distributions of the q-quantiles of x and of y from the SAME resamples (paired windows)."""
+        qx, qy = self.quantiles([x, y], q, b)
+        return qx, qy
+
+    def quantiles(self, xs: list[np.ndarray], q: float, b: int) -> list[np.ndarray]:
+        """Bootstrap distributions of the q-quantile of each x, all from the same first b resamples; NaN windows
+        excluded per series. Each x is sorted once; per resample chunk a vectorised weighted cumulative sum."""
+        prep = []
+        for v in xs:
+            ok = ~np.isnan(v)
+            o = np.argsort(v[ok], kind="stable")
+            prep.append((v[ok][o], self.cl[ok][o]))
+        out: list[list[np.ndarray]] = [[] for _ in xs]
+        for w in self.weights(b):
+            for j, (sx, cl) in enumerate(prep):
+                ww = w[:, cl]                                   # (chunk, n) window weights, sorted order
+                if q >= 1.0:
+                    last = sx.size - 1 - np.argmax((ww > 0)[:, ::-1], axis=1)
+                    out[j].append(sx[last])
+                else:
+                    cw = np.cumsum(ww, axis=1)
+                    thr = q * cw[:, -1:] - 1e-9
+                    out[j].append(sx[np.minimum((cw < thr).sum(axis=1), sx.size - 1)])
+        return [np.concatenate(o) for o in out]
 
 
 def _wquantile(x: np.ndarray, w: np.ndarray, q: float) -> float:
@@ -186,17 +279,7 @@ def _ci(d: np.ndarray, level: float = 0.95) -> list[float]:
 
 
 # -------------------------------------------------------------------------------------------------- analysis
-def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha: float = ALPHA,
-            allow_incomplete: bool = False, secondary: bool = True) -> dict[str, Any]:
-    ws_all = windows(rows)
-    ws = [w for w in ws_all if complete(w)]
-    dropped = len(ws_all) - len(ws)
-    if dropped and not allow_incomplete:
-        bad = [w["i"] for w in ws_all if not complete(w)][:10]
-        raise SystemExit(f"{dropped} of {len(ws_all)} windows lack an arm or a primary metric (first {bad}): refusing")
-    if len(ws) < 2:
-        raise SystemExit("fewer than 2 complete windows")
-    boot = Boot([w["recording"] for w in ws], b, seed)
+def _primary_tests(ws: list[dict[str, Any]], boot: Boot, b: int, alpha: float) -> list[dict[str, Any]]:
     tests = []
     pairs = [(c, m) for c in COMPARATORS for m in PRIMARY]
     diffs = [advantage(column(ws, ML, m), column(ws, c, m), m) for c, m in pairs]
@@ -207,56 +290,179 @@ def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha:
     adj, rej = holm([t["p"] for t in tests], alpha)
     for t, a, r in zip(tests, adj, rej):
         t["p_holm"], t["reject"] = a, r
+    return tests
+
+
+def analyse(rows: Iterable[dict[str, Any]], seed: int = SEED, b: int = B, alpha: float = ALPHA,
+            allow_incomplete: bool = False, secondary: bool = True,
+            allow_missing_secondary: Iterable[str] = (), seed_mean_descriptive: bool = False) -> dict[str, Any]:
+    rows = list(rows)
+    ws_all = windows(rows, "imod")
+    ws = [w for w in ws_all if complete(w)]
+    drops = drop_report(ws_all)
+    dropped = drops["n_windows_dropped"]
+    if dropped and not allow_incomplete:
+        bad = [w["i"] for w in ws_all if not complete(w)][:10]
+        raise SystemExit(f"{dropped} of {len(ws_all)} windows lack an arm or a primary metric (first {bad}; "
+                         f"per arm and cause {json.dumps(drops['by_arm_and_cause'])}): refusing")
+    if len(ws) < 2:
+        raise SystemExit("fewer than 2 complete windows")
+    boot = Boot([w["recording"] for w in ws], b, seed)
+    tests = _primary_tests(ws, boot, b, alpha)
+    rej = [t["reject"] for t in tests]
     out: dict[str, Any] = {
         "analysis": "R14 analysis14", "analysis_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
-        "seed": seed, "B": b, "alpha": alpha, "n_windows": len(ws), "n_recordings": boot.k,
-        "n_windows_input": len(ws_all), "n_windows_dropped_incomplete": dropped,
+        "seed": seed, "B": b, "alpha": alpha, "ml_seed_rule": "imod", "ml_seeds": ML_SEEDS,
+        "n_windows": len(ws), "n_recordings": boot.k,
+        "n_windows_input": len(ws_all), "n_windows_dropped_incomplete": dropped, "drops": drops,
         "primary": tests, "passed": int(sum(rej)), "of": len(tests),
         "decision": "PASS" if all(rej) else "FAIL"}
     if secondary:
-        out["secondary"] = _secondary(ws, boot)
+        out["secondary"] = _secondary(ws, boot, set(allow_missing_secondary))
+        out["gate"] = gate(out)
+        out["sensitivity_worst_case"] = sensitivity(ws, b, seed, alpha)
+    if seed_mean_descriptive:
+        wm = [w for w in windows(rows, "mean") if complete(w)]
+        out["descriptive_seed_mean"] = {
+            "note": "descriptive only (ML = mean over seeds); the tests and the gate use seed i mod 5",
+            "n_windows": len(wm),
+            "primary": _primary_tests(wm, Boot([w["recording"] for w in wm], b, seed), b, alpha)}
     return out
 
 
-def _secondary(ws: list[dict[str, Any]], boot: Boot) -> dict[str, Any]:
+def _p_comp_better(bm: np.ndarray) -> float:
+    """One-sided p that the comparator is better (mean ML advantage < 0)."""
+    return (1 + int(np.sum(bm >= 0.0))) / (len(bm) + 1)
+
+
+def _adv_entry(d: np.ndarray, bm: np.ndarray) -> dict[str, Any]:
+    return {"mean": float(np.nanmean(d)), "ci95": _ci(bm), "p_comparator_better": _p_comp_better(bm),
+            "n": int((~np.isnan(d)).sum())}
+
+
+def _metric_block(ws: list[dict[str, Any]], boot: Boot, allow_missing: set[str],
+                  hard_fail: bool) -> dict[str, Any]:
+    """Arm means and ML advantages of every metric, all bootstrap means from one batched pass."""
     per_metric: dict[str, Any] = {}
+    jobs: list[tuple[str, str, str, np.ndarray]] = []           # (metric, kind, arm/comparator, vector)
     for m in (*PRIMARY, *SECONDARY):
         cols = {a: column(ws, a, m) for a in ARMS}
         if all(np.isnan(v).all() for v in cols.values()):
+            if hard_fail and m not in allow_missing:
+                raise SystemExit(f"secondary metric {m!r} is missing for every window and arm (scorer or wiring "
+                                 "fault): refusing (pass allow_missing_secondary only if the prereg says so)")
             per_metric[m] = {"missing": True}
             continue
-        e: dict[str, Any] = {"lower_better": m in LOWER_BETTER, "arms": {}, "ml_advantage": {}}
+        per_metric[m] = {"lower_better": m in LOWER_BETTER, "arms": {}, "ml_advantage": {}}
         for a, v in cols.items():
-            e["arms"][a] = {"mean": None if np.isnan(v).all() else float(np.nanmean(v)),
-                            "ci95": None if np.isnan(v).all() else _ci(boot.means(v)),
-                            "n": int((~np.isnan(v)).sum())}
+            if np.isnan(v).all():
+                per_metric[m]["arms"][a] = {"mean": None, "ci95": None, "n": 0}
+            else:
+                jobs.append((m, "arm", a, v))
         for c in COMPARATORS:
             d = advantage(cols[ML], cols[c], m)
-            e["ml_advantage"][c] = None if np.isnan(d).all() else {
-                "mean": float(np.nanmean(d)), "ci95": _ci(boot.means(d)), "n": int((~np.isnan(d)).sum())}
-        per_metric[m] = e
+            if np.isnan(d).all():
+                per_metric[m]["ml_advantage"][c] = None
+            else:
+                jobs.append((m, "adv", c, d))
+    for (m, kind, a, v), bm in zip(jobs, boot.means_many([j[3] for j in jobs]) if jobs else []):
+        if kind == "arm":
+            per_metric[m]["arms"][a] = {"mean": float(np.nanmean(v)), "ci95": _ci(bm), "n": int((~np.isnan(v)).sum())}
+        else:
+            per_metric[m]["ml_advantage"][a] = _adv_entry(v, bm)
+    return per_metric
+
+
+def _tail_key(m: str, q: float) -> str:
+    return f"{m}_{'max' if q >= 1 else 'p%d' % round(q * 100)}"
+
+
+def _secondary(ws: list[dict[str, Any]], boot: Boot, allow_missing: set[str] = frozenset()) -> dict[str, Any]:
+    per_metric = _metric_block(ws, boot, allow_missing, hard_fail=True)
+    bt = min(boot.b, B_TAIL)
     tails: dict[str, Any] = {}
     for m, q in TAILS:
-        key = f"{m}_{'max' if q >= 1 else 'p%d' % round(q * 100)}"
-        tails[key] = {}
+        key = _tail_key(m, q)
+        tails[key] = {"arms": {}, "ml_advantage": {}}
+        cols = {a: column(ws, a, m) for a in ARMS}
+        have = [a for a in ARMS if not np.isnan(cols[a]).all()]
+        dist = dict(zip(have, boot.quantiles([cols[a] for a in have], q, bt)))   # same resamples for every arm
+        val = {}
         for a in ARMS:
-            v = column(ws, a, m)
-            if np.isnan(v).all():
-                tails[key][a] = None
+            if a not in dist:
+                tails[key]["arms"][a] = None
                 continue
-            ok = ~np.isnan(v)
-            tails[key][a] = {"value": _wquantile(v[ok], np.ones(ok.sum()), q),
-                             "ci95": _ci(boot.quantile(v, q, min(boot.b, B_TAIL)))}
+            ok = ~np.isnan(cols[a])
+            val[a] = _wquantile(cols[a][ok], np.ones(ok.sum()), q)
+            tails[key]["arms"][a] = {"value": val[a], "ci95": _ci(dist[a])}
+        for c in COMPARATORS:
+            if c not in dist or ML not in dist:
+                tails[key]["ml_advantage"][c] = None
+                continue
+            d = dist[c] - dist[ML]                        # lower is better for both tail metrics
+            tails[key]["ml_advantage"][c] = {"value": val[c] - val[ML], "ci95": _ci(d),
+                                             "upper95_one_sided": float(np.quantile(d, 0.95)), "B": bt}
     regimes: dict[str, Any] = {}
     labels = sorted({w["regime"] for w in ws if w["regime"] is not None})
     for g in labels:
         sub = [w for w in ws if w["regime"] == g]
         sb = Boot([w["recording"] for w in sub], boot.b, boot.seed)
-        regimes[g] = {"n": len(sub), "ml_advantage": {
-            c: {m: {"mean": float(d.mean()), "ci95": _ci(sb.means(d))}
-                for m in PRIMARY for d in [advantage(column(sub, ML, m), column(sub, c, m), m)]}
-            for c in COMPARATORS}}
+        regimes[g] = {"n": len(sub), "metrics": _metric_block(sub, sb, allow_missing, hard_fail=False)}
     return {"metrics": per_metric, "tails": tails, "regimes": regimes}
+
+
+def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
+    """Dev gate (DECISIONS 22:35Z, 02:45Z): all 12 primary rejected; no comparator significantly better (one-sided
+    alpha_secondary) on any secondary metric, any metric within any regime, or the p90/p99 stall/startup tails."""
+    sec = res["secondary"]
+    viol: list[dict[str, Any]] = []
+
+    def scan(block: dict[str, Any], where: str, metrics: Iterable[str]) -> None:
+        for m in metrics:
+            e = block.get(m)
+            if not e or e.get("missing"):
+                continue
+            for c, adv in e["ml_advantage"].items():
+                if adv is not None and adv["p_comparator_better"] <= alpha_secondary:
+                    viol.append({"where": where, "metric": m, "comparator": c, "ml_advantage": adv["mean"],
+                                 "p_comparator_better": adv["p_comparator_better"]})
+
+    scan(sec["metrics"], "pooled", SECONDARY)
+    for g, e in sec["regimes"].items():
+        scan(e["metrics"], f"regime:{g}", (*PRIMARY, *SECONDARY))
+    for m, q in GATE_TAILS:
+        for c, adv in sec["tails"][_tail_key(m, q)]["ml_advantage"].items():
+            if adv is not None and adv["upper95_one_sided"] < 0:
+                viol.append({"where": "tail", "metric": _tail_key(m, q), "comparator": c,
+                             "ml_advantage": adv["value"], "upper95_one_sided": adv["upper95_one_sided"]})
+    primary_ok = all(t["reject"] for t in res["primary"])
+    return {"primary_all_rejected": primary_ok, "violations": viol, "n_violations": len(viol),
+            "pass": primary_ok and not viol,
+            "rule": "12 Holm-rejected primaries; no comparator significantly better (one-sided 0.05) on any "
+                    "secondary metric, any regime x metric, or the p90/p99 stall-time/startup tails (CI-based)"}
+
+
+def sensitivity(ws: list[dict[str, Any]], b: int, seed: int, alpha: float) -> dict[str, Any]:
+    """The 12 tests with the ML's worst seed and each comparator's best replicate per window and metric."""
+    sw = []
+    n_seeded = n_rep = 0
+    for w in ws:
+        arms = dict(w["arms"])
+        seeds = _seed_keys(arms)
+        if seeds:
+            arms[ML] = _combine([arms[k] for k in seeds], "worst")
+            n_seeded += 1
+        for c in COMPARATORS:
+            reps = [k for k in arms if k.startswith(c + "_r") and k[len(c) + 2:].isdigit()]
+            if reps:
+                arms[c] = _combine([arms[c], *(arms[k] for k in reps)], "best", flip=True)
+                n_rep += 1
+        sw.append({**w, "arms": arms})
+    sw = [w for w in sw if complete(w)]
+    tests = _primary_tests(sw, Boot([w["recording"] for w in sw], b, seed), b, alpha)
+    return {"note": "descriptive: ML worst seed / comparator best replicate per window and metric",
+            "windows_with_ml_seeds": n_seeded, "comparator_windows_with_replicates": n_rep, "n_windows": len(sw),
+            "passed": int(sum(t["reject"] for t in tests)), "of": len(tests), "primary": tests}
 
 
 # -------------------------------------------------------------------------------------------------- markdown
@@ -290,18 +496,42 @@ def markdown(res: dict[str, Any]) -> str:
                        f"{f(e['ml_advantage'][c]['mean'])} [{f(e['ml_advantage'][c]['ci95'][0])}, "
                        f"{f(e['ml_advantage'][c]['ci95'][1])}]") for c in COMPARATORS]
             L.append(f"| {m}{' (lower better)' if e['lower_better'] else ''} | " + " | ".join(cells) + " |")
-        L += ["", "### Tails (across windows)", "", "| tail | " + " | ".join(ARMS) + " |", "|---|" + "---|" * len(ARMS)]
+        L += ["", "### Tails (across windows): value [95% CI]; ML advantage = comparator minus ML (one-sided 95% upper bound)",
+              "", "| tail | " + " | ".join(ARMS) + " | " + " | ".join(f"adv vs {c}" for c in COMPARATORS) + " |",
+              "|---|" + "---|" * (len(ARMS) + len(COMPARATORS))]
         for k, e in sec["tails"].items():
-            L.append(f"| {k} | " + " | ".join("n/a" if e[a] is None else f(e[a]["value"]) + (
-                f" [{f(e[a]['ci95'][0])}, {f(e[a]['ci95'][1])}]" if e[a]["ci95"] else "") for a in ARMS) + " |")
+            cells = ["n/a" if e["arms"][a] is None else
+                     f"{f(e['arms'][a]['value'])} [{f(e['arms'][a]['ci95'][0])}, {f(e['arms'][a]['ci95'][1])}]"
+                     for a in ARMS]
+            cells += ["n/a" if e["ml_advantage"][c] is None else
+                      f"{f(e['ml_advantage'][c]['value'])} (ub {f(e['ml_advantage'][c]['upper95_one_sided'])})"
+                      for c in COMPARATORS]
+            L.append(f"| {k} | " + " | ".join(cells) + " |")
         if sec["regimes"]:
-            L += ["", "### Per regime: ML advantage on the primary metrics, 95% CIs", "",
+            L += ["", "### Per regime: ML advantage on the primary metrics, 95% CIs (every metric in the JSON)", "",
                   "| regime | n | comparator | " + " | ".join(PRIMARY) + " |", "|---|---|---|" + "---|" * len(PRIMARY)]
             for g, e in sec["regimes"].items():
                 for c in COMPARATORS:
-                    L.append(f"| {g} | {e['n']} | {c} | " + " | ".join(
-                        f"{f(e['ml_advantage'][c][m]['mean'])} [{f(e['ml_advantage'][c][m]['ci95'][0])}, "
-                        f"{f(e['ml_advantage'][c][m]['ci95'][1])}]" for m in PRIMARY) + " |")
+                    cells = []
+                    for m in PRIMARY:
+                        adv = e["metrics"][m]["ml_advantage"][c] if not e["metrics"][m].get("missing") else None
+                        cells.append("n/a" if adv is None else
+                                     f"{f(adv['mean'])} [{f(adv['ci95'][0])}, {f(adv['ci95'][1])}]")
+                    L.append(f"| {g} | {e['n']} | {c} | " + " | ".join(cells) + " |")
+    g = res.get("gate")
+    if g:
+        L += ["", f"## Gate: {'PASS' if g['pass'] else 'FAIL'} (primary all rejected: {g['primary_all_rejected']}; "
+              f"violations: {g['n_violations']})", "", g["rule"] + "."]
+        for v in g["violations"][:50]:
+            L.append(f"- {v['where']} / {v['metric']} / {v['comparator']}: ML advantage {f(v['ml_advantage'])}")
+    sv = res.get("sensitivity_worst_case")
+    if sv:
+        L += ["", f"## Worst-case sensitivity (descriptive): {sv['passed']} of {sv['of']} rejected "
+              f"(ML worst seed on {sv['windows_with_ml_seeds']} windows, comparator best replicate on "
+              f"{sv['comparator_windows_with_replicates']} arm-windows)"]
+    dr = res.get("drops")
+    if dr and dr["n_windows_dropped"]:
+        L += ["", f"## Dropped windows: {dr['n_windows_dropped']}", "", "```", json.dumps(dr["by_arm_and_cause"]), "```"]
     return "\n".join(L) + "\n"
 
 
@@ -329,7 +559,10 @@ def synthetic(n: int, effect: dict[str, float], seed: int, per_rec: int = 4, rec
                 if a == ML:
                     v += -effect.get(m, 0.0) if m in LOWER_BETTER else effect.get(m, 0.0)
                 p[m] = float(v)
-            w["arms"][a] = {"primary": p, "stall_count": float(rng.poisson(1.0)), "startup_time_s": float(rng.gamma(2, .5))}
+            sc: dict[str, Any] = {"primary": p}
+            for m in SECONDARY:                       # same distribution for every arm (no secondary effect)
+                sc[m] = float(rng.poisson(1.0)) if m in ("stall_count", "switch_count") else float(rng.gamma(2, .5))
+            w["arms"][a] = sc
     return rows
 
 
@@ -339,6 +572,22 @@ def selftest(sims: int = 400, n: int = 200) -> dict[str, Any]:
     eff = {m: 0.6 for m in PRIMARY}
     r = analyse(synthetic(400, eff, 1), seed=7, b=2000)
     assert r["decision"] == "PASS" and r["passed"] == 12, r["passed"]
+    # (c) seeds: window i takes seed i mod 5; the seed-mean is descriptive only
+    rs = synthetic(60, {}, 2)
+    for w in rs:
+        ml = w["arms"].pop(ML)
+        for k in range(ML_SEEDS):
+            w["arms"][f"ml_s{k}"] = {**ml, "primary": {m: v + k for m, v in ml["primary"].items()}}
+    for w in windows(rs):
+        assert w["arms"][ML]["primary"]["vmaf_mean"] == rs[w["i"]]["arms"][f"ml_s{w['i'] % 5}"]["primary"]["vmaf_mean"]
+    # (d) gate: a comparator clearly better on a secondary metric is a violation
+    rg = synthetic(400, eff, 3)
+    for w in rg:
+        w["arms"]["fugu"]["stall_count"] = max(0.0, w["arms"][ML]["stall_count"] - 1.0)
+        w["arms"][ML]["stall_count"] += 1.0
+    gg = analyse(rg, seed=7, b=999)["gate"]
+    assert not gg["pass"] and any(v["metric"] == "stall_count" and v["comparator"] == "fugu"
+                                  for v in gg["violations"]), gg
     rate_raw, fwer = [], 0
     for s in range(sims):
         rr = analyse(synthetic(n, {}, 1000 + s), seed=s, b=999, secondary=False)
@@ -360,6 +609,9 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--B", type=int, default=B)
     ap.add_argument("--allow-incomplete", action="store_true")
+    ap.add_argument("--allow-missing-secondary", default="", help="comma-separated secondary metrics allowed all-NaN")
+    ap.add_argument("--seed-mean-descriptive", action="store_true",
+                    help="add a descriptive table with ML = mean over seeds (never used for the tests or the gate)")
     ap.add_argument("--out")
     ap.add_argument("--md")
     ap.add_argument("--selftest", action="store_true")
@@ -369,7 +621,9 @@ def main() -> None:
         return
     if not a.rows:
         ap.error("ROWS.jsonl required")
-    res = analyse(read_jsonl(Path(a.rows)), seed=a.seed, b=a.B, allow_incomplete=a.allow_incomplete)
+    res = analyse(read_jsonl(Path(a.rows)), seed=a.seed, b=a.B, allow_incomplete=a.allow_incomplete,
+                  allow_missing_secondary=[x for x in a.allow_missing_secondary.split(",") if x],
+                  seed_mean_descriptive=a.seed_mean_descriptive)
     js = json.dumps(res, indent=1)
     if a.out:
         Path(a.out).write_text(js + "\n")
