@@ -1,7 +1,7 @@
 #!/bin/bash
 # End-to-end test of the R14 dash.js launch kit on BURNED data (RP13 week only; never rp9, never a test week). ~45-60 min on 4 CPUs.
 #   bash pipeline/realdash14/launch/e2e_test.sh [WORKDIR]
-# Works in a throwaway clone of the committed HEAD whose origin is a local bare repo (nothing is pushed to GitHub). Machine 0, a
+# Works in a throwaway SPARSE clone (sparse_paths.txt) of the committed HEAD whose origin is a local bare repo (nothing is pushed to GitHub). Machine 0, a
 # 255-position scratch list (machine 0 owns positions 0-4 and 250-254), segment length 3 (RD14_SEG_LEN, test only), 2 lanes.
 # Steps: selfcheck+stamp, keeper (seg 0, seg 1), SIGKILL of the play14 PID once segment 1 has its first row, keeper resume,
 # idempotent rerun after wiping the local rows (restore from the branch), merge_score, analysis14 --selftest and on the scratch rows.
@@ -14,8 +14,11 @@ export RD14_MEDIA=${RD14_MEDIA:-/home/user/r14official}
 fail() { echo "E2E FAIL: $*"; exit 1; }
 ok() { echo "E2E PASS: $*"; }
 rm -rf "$T"; mkdir -p "$T"
-git clone -q "$SRC" "$T/seed" && git clone -q --bare "$T/seed" "$T/origin.git" && git clone -q "$T/origin.git" "$T/repo" || fail clone
-git -C "$T/repo" checkout -q --detach "$(git -C "$SRC" rev-parse HEAD)" || fail "checkout of the committed HEAD"
+HEADSHA=$(git -C "$SRC" rev-parse HEAD)
+git clone -q --bare --local "$SRC" "$T/origin.git" || fail "bare clone"
+git clone -q --no-checkout "$T/origin.git" "$T/repo" || fail clone
+git -C "$T/repo" sparse-checkout set --no-cone --stdin < "$SRC/pipeline/realdash14/launch/sparse_paths.txt" || fail sparse
+git -C "$T/repo" checkout -q --detach "$HEADSHA" || fail "checkout of the committed HEAD"
 for d in third_party/puffer_shim/build third_party/puffer-models third_party/npm; do
   [ -e "$SHIM_FROM/$d" ] && mkdir -p "$T/repo/$(dirname $d)" && rsync -a --ignore-existing "$SHIM_FROM/$d" "$T/repo/$(dirname $d)/"
 done
