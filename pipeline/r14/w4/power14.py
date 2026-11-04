@@ -8,7 +8,7 @@ bootstrap distribution. The joint power (all 12 pass, Holm over the 12) is the c
 margins={"c:m": delta}) / plan(..., margins=...); default = the analysis14 family's margins by test key, else 0.
 
     python pipeline/r14/w4/power14.py ROWS.jsonl --source browser|confirm|simulator [--effect-scale S] [--sd-scale T]
-                                      [--criterion joint|per_test] [--sims 2000] [--step 500] [--cap 12000]
+                                      [--criterion joint|per_test] [--sims 2000] [--step 3000] [--cap 12000]
     python pipeline/r14/w4/power14.py --diffs diffs.json --source ...   # {"clusters": [...], "tests": {"c:m": [...]}}
     python pipeline/r14/w4/power14.py --selftest
 
@@ -29,7 +29,7 @@ from the normal approximation of the bootstrap (validated against analysis14's b
 applies Holm at alpha 0.05 across the 12. Power of a test = share of simulated tests in which it is rejected.
 --effect-scale s < 1 shrinks each test's mean advantage to s times its dev value (variance kept) for a conservative
 plan; --sd-scale t > 1 widens each test's per-window deviations from its mean by t (mean kept). Grid: N = step,
-2*step, ..., cap (step = 500: 50 machines x 2 segments x blocks of 5). Common random numbers across N. Tests that do not
+2*step, ..., cap (step = 3000: 50 machines x 60-window segments, the launch kit's unit). Common random numbers across N. Tests that do not
 reach the target at the cap are listed.
 """
 from __future__ import annotations
@@ -48,7 +48,7 @@ import analysis14 as A  # noqa: E402
 
 TARGET = 0.99       # DECISIONS 15:00Z (owner: every test won with ~99-100% probability); was 0.90
 CAP = 12000         # DECISIONS 15:00Z; was 6000
-STEP = 500          # 50 machines x 2 segments x blocks of 5 (draw14.owner)
+STEP = 3000         # 50 machines x 60-window segments (W1 launch kit; draw14.N_UNIT)
 SIMS = 2000
 SEED = 14060
 CRITERIA = ("joint", "per_test")
