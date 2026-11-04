@@ -130,6 +130,37 @@ class TestAnalysis(unittest.TestCase):
         g2 = A.analyse(rows, b=999)["gate"]
         self.assertFalse(any(v["where"] == "tail" for v in g2["violations"]), g2["violations"])
 
+    def test_gate_holm_family_null(self):
+        """DECISIONS 02:50Z: an ML equal to the comparators on every secondary passes the Holm-corrected family
+        (the uncorrected list still shows chance cells); the family covers pooled, regime and tail cells."""
+        for seed in (21, 22, 23):
+            rows = A.synthetic(1200, {m: 0.6 for m in A.PRIMARY}, seed)
+            for w in rows:
+                w["regime"] = "r%d" % (w["i"] % 4)
+            g = A.analyse(rows, b=999)["gate"]
+            self.assertTrue(g["pass"], (seed, g["violations"]))
+            self.assertGreater(g["family_size"], 300)
+            self.assertGreater(len(g["uncorrected_005"]), 0)
+
+    def test_natural_mix_reweighting(self):
+        rows = A.synthetic(800, {m: 0.6 for m in A.PRIMARY}, 24)
+        for w in rows:      # half slow; the VMAF advantage exists only in the slow stratum
+            w["stratum"] = "slow" if (w["i"] // 4) % 2 else "normal"
+            if w["stratum"] == "normal":
+                w["arms"]["ml"]["primary"]["vmaf_mean"] -= 0.6
+        r = A.analyse(rows, b=999, natural_slow_share=0.05)
+        nm = r["natural_mix"]
+        self.assertEqual(r["strata_counts"], {"normal": 400, "slow": 400})
+        self.assertAlmostEqual(nm["sample_shares"]["slow"], 0.5)
+        full = [t for t in r["primary"] if t["metric"] == "vmaf_mean" and t["comparator"] == "fugu"][0]["advantage"]
+        nat = nm["metrics"]["vmaf_mean"]["fugu"]["mean"]
+        self.assertAlmostEqual(full, 0.3, delta=0.15)
+        self.assertAlmostEqual(nat, 0.03, delta=0.15)
+        self.assertIn("## Natural mix", A.markdown(r))
+        bad = [dict(w, stratum="x") if w["i"] == 0 else w for w in rows]
+        with self.assertRaises(SystemExit):
+            A.analyse(bad, b=200, natural_slow_share=0.05)
+
     def test_incomplete_refused(self):
         rows = A.synthetic(40, {}, 7)
         del rows[3]["arms"]["fugu"]
@@ -219,6 +250,47 @@ class TestDraw(unittest.TestCase):
             self.assertNotIn(m, nr)
         self.assertEqual(len(nr) + len(D.EXCLUDED), 36)
 
+    def test_slow_rule(self):
+        self.assertEqual(D.slow_features([10000.0] * 100), (10000.0, 10000.0))
+        dip = [10000.0] * 100
+        dip[40:48] = [1000.0] * 8                 # one 8-s dip at 1 Mb/s: slow by the m8 clause
+        self.assertTrue(D.is_slow(dip))
+        dip[47] = 10000.0                         # only 7 s low: mean of the worst 8 s = (7*1000+10000)/8 > 1500
+        self.assertFalse(D.is_slow(dip))
+        self.assertTrue(D.is_slow([5000.0] * 100))         # median clause
+        self.assertFalse(D.is_slow([6000.0] * 100))
+        self.assertFalse(D.is_slow([10000.0] * 100 + [0.0] * 50))   # only the first 100 s count
+        with self.assertRaises(ValueError):
+            D.slow_features([1.0] * 99)
+        # same verdicts as the numpy computation of slowrule.py on burned rp9 traces
+        z = np.load(W4.parents[2] / "datasets" / "puffer" / "windows6_rp9.npz") if (
+            W4.parents[2] / "datasets" / "puffer" / "windows6_rp9.npz").exists() else None
+        if z is not None:
+            cap = z["cap"][:300, :100]
+            m8 = np.array([np.convolve(r, np.ones(8) / 8, "valid").min() for r in cap])
+            ref = (m8 < 1500) | (np.median(cap, 1) < 6000)
+            self.assertEqual([D.is_slow(r) for r in cap], list(ref))
+
+    def test_enrich_select(self):
+        rng = np.random.default_rng(3)
+        flags = list(rng.random(20000) < 0.05)
+        e = D.enrich_select(flags, 1000, 7)
+        self.assertEqual((e["status"], e["fallback"], e["n"], e["n_slow"]), ("ok", False, 1000, 500))
+        self.assertEqual([w["i"] for w in e["windows"]], list(range(1000)))
+        self.assertEqual(sum(w["stratum"] == "slow" for w in e["windows"]), 500)
+        self.assertTrue(all(flags[w["hash_pos"]] == (w["stratum"] == "slow") for w in e["windows"]))
+        self.assertAlmostEqual(e["natural_slow_share"], 0.05, delta=0.01)
+        self.assertEqual(e, D.enrich_select(flags, 1000, 7))           # deterministic
+        self.assertNotEqual(e["windows"], D.enrich_select(flags, 1000, 8)["windows"])
+        first = [w["stratum"] for w in e["windows"][:250]]               # strata mixed in analysis order
+        self.assertTrue(80 < first.count("slow") < 170, first.count("slow"))
+        f2 = D.enrich_select(flags[:8000], 1000, 7)                      # 8000 * 5 % ~ 400 slow < 500: fallback
+        self.assertEqual(f2["status"], "too_few_slow") if sum(flags[:8000]) < D.SLOW_MIN else None
+        f3 = D.enrich_select(flags[:16000], 2000, 7)                     # ~800 slow < 1000: fallback, all slow
+        self.assertEqual((f3["status"], f3["fallback"]), ("ok", True))
+        self.assertEqual(f3["n_slow"], sum(flags[:16000]))
+        self.assertEqual(f3["n"], 2 * f3["n_slow"])
+
     def test_window_lists(self):
         wl = D.window_lists(3000, 123)
         allw = sorted(x["i"] for segs in wl.values() for s in segs for x in s)
@@ -231,6 +303,11 @@ class TestDraw(unittest.TestCase):
         self.assertTrue(all(x["i"] < 1500 for s in wl.values() for x in s[0]))
         self.assertEqual(sorted(wl[0][0][0]["arm_order"]), sorted(D.ARMS))
         self.assertEqual(D.arm_order(123, 7), D.arm_order(123, 7))
+
+
+def _mix(clusters):
+    """50/50 strata for synthetic rows (alternate recordings)."""
+    return {"strata": ["slow" if int(c[3:]) % 2 else "normal" for c in clusters], "mix": {"slow": 0.5, "normal": 0.5}}
 
 
 def _sh(cmd, cwd, env=None, check=True):
@@ -335,7 +412,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.pins = ["pin.py", "realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
                      "pipeline/r14/metrics/score_session.py"]
         c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
-        pj = P.plan(c, t, sims=300, source="browser")
+        pj = P.plan(c, t, sims=300, source="browser", **_mix(c))
         self.N = pj["N"]
         self.assertIsNotNone(self.N)
         (r / "power.json").write_text(json.dumps(pj))
@@ -370,7 +447,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
 
     def write_power(self, **kw):
         c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
-        pj = P.plan(c, t, sims=300, **kw)
+        pj = P.plan(c, t, sims=300, **{**_mix(c), **kw})
         (self.repo / "power.json").write_text(json.dumps(pj))
         self.N = pj["N"]
         self.write_conf()
@@ -434,6 +511,12 @@ class TestFreezeEndToEnd(unittest.TestCase):
         p = self.run_freeze()
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("criterion", p.stdout + p.stderr)
+
+    def test_refuses_no_mix(self):
+        self.write_power(source="browser", strata=None, mix=None)
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("50/50", p.stdout + p.stderr)
 
     def test_refuses_wrong_origin(self):
         _sh("git remote set-url origin https://github.com/someone/mirror.git", self.repo)
