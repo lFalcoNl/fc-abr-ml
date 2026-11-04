@@ -55,6 +55,17 @@ W3_SIM = ROOT / "pipeline" / "r14" / "w3" / "sim14"
 VARIANT = W3_SIM / "frozen" / "n2_variant.json"          # the frozen ML candidate (W3, pinned by frozen/r14_shared_n2.json)
 
 
+def abandon_from_spec(spec: dict, policy: Any) -> Any:
+    """``control.make_abandon`` for a spec dict (the frozen candidate's): the learned11 trigger of abr.eval.abandon11, one per seed."""
+    from abr.eval.abandon11 import Learned11
+    from abr.policy.stallnet import StallNet
+    rule, args = spec["abandon"]
+    if rule != "learned11" or "refetch_frac" in spec:
+        raise ValueError(f"unsupported abandon rule in the frozen spec: {rule}")
+    ts, margin, fill, guard, min_k, smk, persist = args
+    return Learned11(policy, StallNet(str(ROOT / spec["abandon_net"])), float(spec["abandon_threshold"]) * ts, margin, fill, guard, min_k, smk, int(persist))
+
+
 class CandidateSession(MeasuredSession):
     """The ML arm on the R14 media: W3's candidate14.build() (frozen variant, R14 ladder, hash-checked models and code) with the same
     MeasuredSession bookkeeping as every arm. Asserts that the candidate's ladder (2.0 s, 8 rungs, sizes) is exactly media_spec.json."""
@@ -77,7 +88,8 @@ class CandidateSession(MeasuredSession):
                 assert abs(lad.real_sizes[r][k] - spec["sizes_bytes"][r][k] * 8 / 1000) < 1e-6, (r, k)
         self.cand, self.ladder = cand, lad
         self.window = sim_config(True).feature.window
-        self.policy, self.abandon = cand.policy, cand.fetch_rule
+        self.policy = cand.policy
+        self.abandon = abandon_from_spec(cand.spec, self.policy)      # the step-function form of the candidate's own rule (as realplayer13/control.make_abandon)
         self.ps = PlayerState(lcb=ConformalLCB(sim_config(True).policy.step_delta))
         self.policy.reset()
         self.meta = {"candidate_sha256": cand.frozen["sha256"], "variant_sha256": cand.frozen["variant_sha256"], "variant_id": cand.frozen["variant_id"],
