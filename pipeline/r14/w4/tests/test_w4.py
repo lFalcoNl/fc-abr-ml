@@ -55,15 +55,80 @@ class TestAnalysis(unittest.TestCase):
         self.assertEqual(json.dumps(r1), json.dumps(A.analyse(rows, b=500)))
         self.assertIn("| fugu | vmaf_mean |", A.markdown(r1))
 
-    def test_ml_seed_mean(self):
+    def test_ml_seed_imod(self):
         rows = A.synthetic(40, {}, 6)
         for w in rows:
             ml = w["arms"].pop("ml")
-            w["arms"]["ml_s0"] = {"primary": {m: v + 1 for m, v in ml["primary"].items()}}
-            w["arms"]["ml_s1"] = {"primary": {m: v - 1 for m, v in ml["primary"].items()}}
+            for k in range(5):
+                w["arms"][f"ml_s{k}"] = {**ml, "primary": {m: v + k for m, v in ml["primary"].items()}}
             w["_ml"] = ml
         ws = A.windows(rows)
-        self.assertAlmostEqual(A._metric(ws[0]["arms"]["ml"], "vmaf_mean"), rows[0]["_ml"]["primary"]["vmaf_mean"])
+        for w, r in zip(ws, rows):
+            self.assertAlmostEqual(A._metric(w["arms"]["ml"], "vmaf_mean"), r["_ml"]["primary"]["vmaf_mean"] + w["i"] % 5)
+        wm = A.windows(rows, "mean")
+        self.assertAlmostEqual(A._metric(wm[0]["arms"]["ml"], "vmaf_mean"), rows[0]["_ml"]["primary"]["vmaf_mean"] + 2)
+        r = A.analyse(rows, b=300, seed_mean_descriptive=True)
+        self.assertEqual(r["ml_seed_rule"], "imod")
+        self.assertIn("descriptive", r["descriptive_seed_mean"]["note"])
+        # worst-case sensitivity uses the worst seed: ML lower on higher-better metrics than the imod analysis
+        sv = r["sensitivity_worst_case"]
+        self.assertEqual(sv["windows_with_ml_seeds"], 40)
+        vm = [t for t in sv["primary"] if t["metric"] == "vmaf_mean"][0]
+        self.assertLess(vm["ml_mean"], [t for t in r["primary"] if t["metric"] == "vmaf_mean"][0]["ml_mean"])
+        # only seed i mod 5 present (the final test): the window is complete; a missing seed is a reported drop
+        one = [{"i": w["i"], "name": w["name"], "arms": {**{a: w["arms"][a] for a in A.COMPARATORS},
+                                                         f"ml_s{w['i'] % 5}": w["arms"][f"ml_s{w['i'] % 5}"]}}
+               for w in rows]
+        self.assertTrue(all(A.complete(w) for w in A.windows(one)))
+        del one[7]["arms"]["ml_s2"]
+        r2 = A.analyse(one, b=200, allow_incomplete=True, secondary=False)
+        self.assertEqual(r2["drops"]["by_arm_and_cause"], {"ml": {"missing_seed_ml_s2": 1}})
+        both = [dict(rows[0], arms={**rows[0]["arms"], "ml": rows[0]["_ml"]})]
+        with self.assertRaises(ValueError):
+            A.windows(both)
+
+    def test_drops_per_arm_and_cause(self):
+        rows = A.synthetic(40, {}, 8)
+        del rows[1]["arms"]["fugu"]
+        del rows[2]["arms"]["fugu"]
+        rows[3]["arms"]["robustmpc"]["primary"]["vmaf_mean"] = None
+        with self.assertRaises(SystemExit) as cm:
+            A.analyse(rows, b=200)
+        self.assertIn("missing_arm", str(cm.exception))
+        r = A.analyse(rows, b=200, allow_incomplete=True, secondary=False)
+        self.assertEqual(r["drops"], {"n_windows_dropped": 3, "by_arm_and_cause": {
+            "robustmpc": {"missing_vmaf_mean": 1}, "fugu": {"missing_arm": 2}}})
+
+    def test_all_nan_secondary_hard_fails(self):
+        rows = A.synthetic(40, {}, 9)
+        for w in rows:
+            for s in w["arms"].values():
+                s["p1203_o46"] = None
+        with self.assertRaises(SystemExit) as cm:
+            A.analyse(rows, b=200)
+        self.assertIn("p1203_o46", str(cm.exception))
+        r = A.analyse(rows, b=200, allow_missing_secondary=["p1203_o46"])
+        self.assertEqual(r["secondary"]["metrics"]["p1203_o46"], {"missing": True})
+
+    def test_gate_tails_and_regimes(self):
+        rows = A.synthetic(400, {m: 0.6 for m in A.PRIMARY}, 10)
+        for w in rows:      # ML has long startups in 15 % of windows; BOLA never does
+            w["arms"]["ml"]["startup_time_s"] = 8.0 if w["i"] % 20 < 3 else 1.0
+            w["arms"]["dashjs_bola"]["startup_time_s"] = 1.0
+            w["regime"] = "slow" if w["i"] % 2 else "fast"
+        r = A.analyse(rows, b=999)
+        g = r["gate"]
+        self.assertTrue(g["primary_all_rejected"])
+        self.assertFalse(g["pass"])
+        self.assertTrue(any(v["where"] == "tail" and v["metric"] == "startup_time_s_p90" and
+                            v["comparator"] == "dashjs_bola" for v in g["violations"]), g["violations"])
+        self.assertTrue(any(v["where"].startswith("regime:") for v in g["violations"]))
+        self.assertIn("## Gate: FAIL", A.markdown(r))
+        # same rows without the startup defect: no tail violation
+        for w in rows:
+            w["arms"]["ml"]["startup_time_s"] = 1.0
+        g2 = A.analyse(rows, b=999)["gate"]
+        self.assertFalse(any(v["where"] == "tail" for v in g2["violations"]), g2["violations"])
 
     def test_incomplete_refused(self):
         rows = A.synthetic(40, {}, 7)
@@ -83,7 +148,8 @@ class TestAnalysis(unittest.TestCase):
                 for i in range(20)]
         for w in rows:
             w["arms"]["ml"]["primary"]["vmaf_mean"] += 1 + 0.1 * (w["i"] % 3)
-        r = A.analyse(rows, b=300)
+        miss = [m for m in A.SECONDARY if m not in s]
+        r = A.analyse(rows, b=300, allow_missing_secondary=miss)
         self.assertEqual(r["secondary"]["metrics"]["switch_magnitude_kbps"], {"missing": True})
         self.assertGreater(r["primary"][2]["advantage"], 0)
 
@@ -92,6 +158,58 @@ class TestPower(unittest.TestCase):
     def test_selftest(self):
         out = P.selftest()
         self.assertIsNotNone(out["plan_N"])
+        self.assertEqual(out["plan_N_joint"] % 500, 0)
+
+    def test_joint_default_and_source(self):
+        c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
+        r = P.plan(c, t, sims=300, source="browser")
+        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"]), ("joint", 500, 6000, "browser"))
+        self.assertEqual(r["N"], r["N_joint"])
+        self.assertGreaterEqual(r["all_12_joint_power_at_N"], 0.9)
+
+
+@unittest.skipUnless((W4.parents[2] / "pipeline" / "TEST_LOOKS.jsonl").exists(), "not in the full repository")
+class TestExcludedSuperset(unittest.TestCase):
+    """EXCLUDED holds every week drawn in any draw*.json and every week of a TEST_LOOKS.jsonl look."""
+    ROOT = W4.parents[2]
+    DATE = __import__("re").compile(r"^(20\d\d-\d\d)(-\d\d)?$")
+
+    def _drawn(self):
+        out = {}
+        for f in sorted(self.ROOT.glob("pipeline/**/draw*.json")):
+            if "r14/w4/freeze" in str(f):
+                continue
+            d = json.loads(f.read_text())
+            for k, v in d.items():          # top-level date values are the drawn weeks (lists = orders, not draws)
+                if isinstance(v, str) and self.DATE.match(v):
+                    out.setdefault(v[:7], []).append(f"{f.name}:{k}")
+        return out
+
+    def _looks(self):
+        out = {}
+
+        def walk(x, path):
+            if isinstance(x, dict):
+                for k, v in x.items():
+                    if k in ("week", "test_week", "month") and isinstance(v, str) and self.DATE.match(v):
+                        out.setdefault(v[:7], []).append(path + k)
+                    walk(v, path + k + ".")
+            elif isinstance(x, list):
+                for v in x:
+                    walk(v, path)
+        tl = self.ROOT / "pipeline" / "TEST_LOOKS.jsonl"
+        for n, line in enumerate(tl.read_text().splitlines()):
+            if line.strip():
+                walk(json.loads(line), f"TEST_LOOKS:{n + 1}:")
+        return out
+
+    def test_superset(self):
+        drawn, looks = self._drawn(), self._looks()
+        self.assertGreaterEqual(len(drawn), 6, drawn)          # draw9, draw_rp9, rp10, s11, r13 (3 weeks)
+        self.assertGreaterEqual(len(looks), 6, looks)
+        for m, src in {**drawn, **looks}.items():
+            self.assertIn(m, D.EXCLUDED, f"{m} ({src}) is not excluded")
+        self.assertFalse(set(D.EXCLUDED) & set(D.never_read()))
 
 
 class TestDraw(unittest.TestCase):
@@ -137,25 +255,52 @@ class TestFreezeEndToEnd(unittest.TestCase):
         (r / "pipeline" / "r14" / "media" / "vmaf_table.json").write_text('{"x": 1}\n')
         (r / "cand.json").write_text('{"cand": 1}\n')
         (r / "pin.py").write_text("# pinned\n")
+        for f in ("realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
+                  "pipeline/r14/metrics/score_session.py", "third_party/itu_p1203/itu_p1203/__init__.py"):
+            (r / f).parent.mkdir(parents=True, exist_ok=True)
+            (r / f).write_text(f"# {f}\n")
+        self.pins = ["pin.py", "realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
+                     "pipeline/r14/metrics/score_session.py"]
         c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
-        pj = P.plan(c, t, sims=300, step=100, cap=2000)
+        pj = P.plan(c, t, sims=300, source="browser")
         self.N = pj["N"]
+        self.assertIsNotNone(self.N)
         (r / "power.json").write_text(json.dumps(pj))
-        _sh("git init -q -b claude/test && git config user.email t@t && git config user.name t && git add -A && "
+        _sh("git init -q -b claude/test && git config user.email t@t && git config user.name t && "
+            "git remote add origin https://github.com/lFalcoNl/fc-abr-ml.git && git add -A && "
             "git commit -qm base && git update-ref refs/remotes/origin/r14-media HEAD", r)
         self.repo = r
+        self.base = _sh("git rev-parse HEAD", r).stdout.strip()
         self.write_conf()
 
-    def write_conf(self, cand_sha=None):
+    def write_conf(self, cand_sha=None, drop_pin=None, env=None):
+        import platform
         r = self.repo
         sha = lambda p: __import__("hashlib").sha256((r / p).read_bytes()).hexdigest()  # noqa: E731
-        conf = {"candidate": {"cand.json": cand_sha or sha("cand.json")}, "pinned": {"pin.py": sha("pin.py")},
+        conf = {"candidate": {"cand.json": cand_sha or sha("cand.json")},
+                "pinned": {p: sha(p) for p in self.pins if p != drop_pin},
                 "media": {"branch": "r14-media", "commit": _sh("git rev-parse origin/r14-media", r).stdout.strip(),
                           "vmaf_table": "pipeline/r14/media/vmaf_table.json",
                           "vmaf_table_sha256": sha("pipeline/r14/media/vmaf_table.json")},
-                "power": {"path": "power.json", "sha256": sha("power.json")}, "N": self.N}
+                "power": {"path": "power.json", "sha256": sha("power.json")}, "N": self.N,
+                "environment": {"chrome_for_testing_version": "141.0.7390.37",
+                                "chrome_binary_sha256": "128b0505afab" + "0" * 49 + "669",
+                                "mahimahi_commit": "f1346c3", "torch_wheel": "torch-2.4.1+cpu-cp312-linux_x86_64",
+                                "python": platform.python_version(), "numpy": np.__version__, "scipy": "none",
+                                "dashjs": {"version": "4.7.4", "settings": {"stableBufferTime": 12,
+                                                                            "bufferTimeAtTopQuality": 30,
+                                                                            "fastSwitchEnabled": True}},
+                                "lanes": 4, **(env or {})},
+                "commits": {"score_session": self.base, "p1203": self.base}}
         (r / "pipeline" / "r14" / "w4" / "freeze14.json").write_text(json.dumps(conf, indent=1))
         _sh("git add -A && git commit -qm conf", r)
+
+    def write_power(self, **kw):
+        c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
+        pj = P.plan(c, t, sims=300, **kw)
+        (self.repo / "power.json").write_text(json.dumps(pj))
+        self.N = pj["N"]
+        self.write_conf()
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -182,6 +327,8 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertNotIn("TEMPLATE.", pre)
         self.assertIn("Frozen 20", pre)
         self.assertIn(f"N = {self.N} windows", pre)
+        self.assertIn("141.0.7390.37", pre)
+        self.assertIn("criterion joint", pre)
         # the seed was committed in its own commit, after the prereg, before the draw
         seed_commit = _sh("git log -1 --format=%H -- pipeline/r14/w4/freeze/seed14.json", self.repo).stdout.strip()
         self.assertEqual(dr["seed_commit"], seed_commit)
@@ -202,6 +349,41 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("cand.json", p.stdout + p.stderr)
         self.assertFalse((self.repo / "pipeline" / "r14" / "w4" / "freeze").exists())
+
+    def test_refuses_simulator_effect_scale_1(self):
+        self.write_power(source="simulator", effect_scale=1.0)
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("effect scale 1.0 on simulator rows", p.stdout + p.stderr)
+
+    def test_refuses_non_joint_power(self):
+        self.write_power(source="browser", criterion="per_test")
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("criterion", p.stdout + p.stderr)
+
+    def test_refuses_wrong_origin(self):
+        _sh("git remote set-url origin https://github.com/someone/mirror.git", self.repo)
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("origin", p.stderr)
+
+    def test_refuses_missing_pin_and_bad_env(self):
+        self.write_conf(drop_pin="realplayer13/harness.py",
+                        env={"dashjs": {"version": "4.7.4", "settings": {"stableBufferTime": 15}}})
+        p = self.run_freeze()
+        out = p.stdout + p.stderr
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("realplayer13/harness.py not pinned", out)
+        self.assertIn("stableBufferTime", out)
+
+    def test_refuses_score_session_commit_mismatch(self):
+        f = self.repo / "pipeline" / "r14" / "metrics" / "score_session.py"
+        f.write_text("# changed\n")
+        self.write_conf()          # pins the changed file; the commit still points at the old one
+        p = self.run_freeze()
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("score_session.py differs from its version", p.stdout + p.stderr)
 
     def test_refuses_modified_analysis(self):
         f = self.repo / "pipeline" / "r14" / "w4" / "analysis14.py"

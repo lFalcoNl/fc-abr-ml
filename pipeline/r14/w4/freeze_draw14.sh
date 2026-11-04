@@ -6,8 +6,10 @@
 #   FREEZE14_NO_PUSH=1 bash ...                      # tests only (no push, no fetch)
 #
 # Order (each step refuses on any failure; nothing is drawn unless every earlier step succeeded):
-#   1. tree clean (no modified or untracked files), HEAD == origin/<branch>, freeze14.py check (W4 code hashes,
-#      candidate / pinned / media / power hashes, N, earlier locks, run-once), analysis14 + power14 self-tests;
+#   1. origin is https://github.com/lFalcoNl/fc-abr-ml(.git); tree clean (no modified or untracked files),
+#      HEAD == origin/<branch>, freeze14.py check (W4 code hashes, candidate / pinned / media / power hashes, power
+#      source + joint criterion + no effect scale 1.0 on simulator rows, N multiple of 500, environment block, pins of
+#      realdash14 / realplayer13 harness / score_session + p1203 commits, earlier locks, run-once), W4 self-tests;
 #   2. fill the prereg -> pipeline/PREREG_R14.md + pipeline/R14.lock; commit; push;
 #   3. generate the seed (OS randomness) -> freeze/seed14.json; commit; push;
 #   4. verify R14.lock again, draw the week (file metadata only) and write the 50 machines' window lists; commit; push.
@@ -21,6 +23,11 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD)
 die() { echo "freeze_draw14: REFUSE: $*" >&2; exit 1; }
 
 [ "$BRANCH" != HEAD ] || die "detached HEAD"
+ORIGIN=$(git remote get-url origin 2>/dev/null || true)
+case "$ORIGIN" in
+  https://github.com/lFalcoNl/fc-abr-ml.git|https://github.com/lFalcoNl/fc-abr-ml) ;;
+  *) die "git remote origin is '$ORIGIN', not https://github.com/lFalcoNl/fc-abr-ml.git (no mirrors)" ;;
+esac
 [ -z "$(git status --porcelain)" ] || die "working tree dirty: $(git status --porcelain | head -5 | tr '\n' ' ')"
 
 push() {
