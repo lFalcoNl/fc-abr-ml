@@ -1,29 +1,46 @@
 # R14 analysis: FAIL (4 of 12 primary tests)
 
-119 windows, 118 recordings (dropped incomplete: 0); cluster bootstrap B=10000, seed 14050; one-sided, Holm across 12, alpha 0.05; analysis14 sha256 2145e356a3c49896.
+119 windows, 118 recordings (dropped incomplete: 0); cluster bootstrap B=10000, seed 14050; one-sided, Holm across 12, alpha 0.05; analysis14 sha256 479cecc287728e1b.
 
 ## Primary (ML advantage: positive = ML better)
 
-| comparator | metric | ML mean | comparator mean | ML advantage | 95% CI | p | p (Holm) | reject |
-|---|---|---|---|---|---|---|---|---|
-| dashjs_throughput | yin_qoe_bitrate | 4926 | 4912 | 13.92 | [-13.98, 39.76] | 0.14729 | 1.00000 | no |
-| dashjs_throughput | rebuffer_ratio | 0.0008355 | 0.0006896 | -0.0001459 | [-0.001334, 0.001026] | 0.59824 | 1.00000 | no |
-| dashjs_throughput | vmaf_mean | 97.15 | 97.22 | -0.07085 | [-0.2325, 0.05414] | 0.83722 | 1.00000 | no |
-| dashjs_bola | yin_qoe_bitrate | 4926 | 4931 | -5.213 | [-57.4, 36.62] | 0.56194 | 1.00000 | no |
-| dashjs_bola | rebuffer_ratio | 0.0008355 | 3.42e-05 | -0.0008013 | [-0.001805, -8.459e-05] | 0.98740 | 1.00000 | no |
-| dashjs_bola | vmaf_mean | 97.15 | 97.26 | -0.1114 | [-0.4174, 0.1199] | 0.78082 | 1.00000 | no |
-| robustmpc | yin_qoe_bitrate | 4926 | 4564 | 361.5 | [291.5, 436.7] | 0.00010 | 0.00120 | yes |
-| robustmpc | rebuffer_ratio | 0.0008355 | 0.0002124 | -0.0006231 | [-0.001429, -6.932e-05] | 0.98560 | 1.00000 | no |
-| robustmpc | vmaf_mean | 97.15 | 95.35 | 1.791 | [1.414, 2.183] | 0.00010 | 0.00120 | yes |
-| fugu | yin_qoe_bitrate | 4926 | 4793 | 132.7 | [86.32, 166.3] | 0.00010 | 0.00120 | yes |
-| fugu | rebuffer_ratio | 0.0008355 | 0.001051 | 0.0002154 | [-0.00105, 0.001518] | 0.36866 | 1.00000 | no |
-| fugu | vmaf_mean | 97.15 | 96.26 | 0.8806 | [0.5962, 1.091] | 0.00010 | 0.00120 | yes |
+| comparator | metric | test | ML mean | comparator mean | ML advantage | 95% CI | p | p (Holm) | reject |
+|---|---|---|---|---|---|---|---|---|---|
+| dashjs_throughput | yin_qoe_bitrate | superiority | 5697 | 5682 | 15.5 | [-14.29, 43.59] | 0.13879 | 1.00000 | no |
+| dashjs_throughput | rebuffer_ratio | superiority | 0.0008355 | 0.0006896 | -0.0001459 | [-0.001334, 0.001026] | 0.59824 | 1.00000 | no |
+| dashjs_throughput | vmaf_mean | superiority | 97.15 | 97.22 | -0.07085 | [-0.2325, 0.05414] | 0.83722 | 1.00000 | no |
+| dashjs_bola | yin_qoe_bitrate | superiority | 5697 | 5702 | -4.558 | [-63.57, 42.18] | 0.54015 | 1.00000 | no |
+| dashjs_bola | rebuffer_ratio | superiority | 0.0008355 | 3.42e-05 | -0.0008013 | [-0.001805, -8.459e-05] | 0.98740 | 1.00000 | no |
+| dashjs_bola | vmaf_mean | superiority | 97.15 | 97.26 | -0.1114 | [-0.4174, 0.1199] | 0.78082 | 1.00000 | no |
+| robustmpc | yin_qoe_bitrate | superiority | 5697 | 5253 | 444.3 | [363.5, 532.5] | 0.00010 | 0.00120 | yes |
+| robustmpc | rebuffer_ratio | superiority | 0.0008355 | 0.0002124 | -0.0006231 | [-0.001429, -6.932e-05] | 0.98560 | 1.00000 | no |
+| robustmpc | vmaf_mean | superiority | 97.15 | 95.35 | 1.791 | [1.414, 2.183] | 0.00010 | 0.00120 | yes |
+| fugu | yin_qoe_bitrate | superiority | 5697 | 5515 | 182.2 | [129.5, 220] | 0.00010 | 0.00120 | yes |
+| fugu | rebuffer_ratio | superiority | 0.0008355 | 0.001051 | 0.0002154 | [-0.00105, 0.001518] | 0.36866 | 1.00000 | no |
+| fugu | vmaf_mean | superiority | 97.15 | 96.26 | 0.8806 | [0.5962, 1.091] | 0.00010 | 0.00120 | yes |
+
+## Main table: pooled (claim population: enriched 50/50 sample), per stratum, natural mix; 95% CIs
+
+| test | pooled | natural mix | SESOI label |
+|---|---|---|---|
+| dashjs_throughput:yin_qoe_bitrate | 15.5 [-14.29, 43.59] | n/a | 0.2728 % of the comparator's mean Yin QoE |
+| dashjs_throughput:rebuffer_ratio | -0.0001459 [-0.001334, 0.001026] | n/a | -0.5252 stall s per hour of session (ratio x 3600) |
+| dashjs_throughput:vmaf_mean | -0.07085 [-0.2325, 0.05414] | n/a | -0.07085 VMAF points (SESOI 2: below) |
+| dashjs_bola:yin_qoe_bitrate | -4.558 [-63.57, 42.18] | n/a | -0.07995 % of the comparator's mean Yin QoE |
+| dashjs_bola:rebuffer_ratio | -0.0008013 [-0.001805, -8.459e-05] | n/a | -2.885 stall s per hour of session (ratio x 3600) |
+| dashjs_bola:vmaf_mean | -0.1114 [-0.4174, 0.1199] | n/a | -0.1114 VMAF points (SESOI 2: below) |
+| robustmpc:yin_qoe_bitrate | 444.3 [363.5, 532.5] | n/a | 8.459 % of the comparator's mean Yin QoE |
+| robustmpc:rebuffer_ratio | -0.0006231 [-0.001429, -6.932e-05] | n/a | -2.243 stall s per hour of session (ratio x 3600) |
+| robustmpc:vmaf_mean | 1.791 [1.414, 2.183] | n/a | 1.791 VMAF points (SESOI 2: below) |
+| fugu:yin_qoe_bitrate | 182.2 [129.5, 220] | n/a | 3.303 % of the comparator's mean Yin QoE |
+| fugu:rebuffer_ratio | 0.0002154 [-0.00105, 0.001518] | n/a | 0.7753 stall s per hour of session (ratio x 3600) |
+| fugu:vmaf_mean | 0.8806 [0.5962, 1.091] | n/a | 0.8806 VMAF points (SESOI 2: below) |
 
 ## Secondary (reported, not tested): arm means and ML advantage, 95% CIs
 
 | metric | ml | dashjs_throughput | dashjs_bola | robustmpc | fugu | adv vs dashjs_throughput | adv vs dashjs_bola | adv vs robustmpc | adv vs fugu |
 |---|---|---|---|---|---|---|---|---|---|
-| yin_qoe_bitrate | 4926 [4871, 4965] | 4912 [4866, 4947] | 4931 [4903, 4955] | 4564 [4493, 4625] | 4793 [4778, 4807] | 13.92 [-13.98, 39.76] | -5.213 [-57.4, 36.62] | 361.5 [291.5, 436.7] | 132.7 [86.32, 166.3] |
+| yin_qoe_bitrate | 5697 [5635, 5741] | 5682 [5629, 5721] | 5702 [5669, 5730] | 5253 [5170, 5323] | 5515 [5499, 5529] | 15.5 [-14.29, 43.59] | -4.558 [-63.57, 42.18] | 444.3 [363.5, 532.5] | 182.2 [129.5, 220] |
 | rebuffer_ratio (lower better) | 0.0008355 [0.0001174, 0.001846] | 0.0006896 [7.398e-05, 0.001612] | 3.42e-05 [8.436e-06, 6.917e-05] | 0.0002124 [1.344e-05, 0.000575] | 0.001051 [0.0001426, 0.002305] | -0.0001459 [-0.001334, 0.001026] | -0.0008013 [-0.001805, -8.459e-05] | -0.0006231 [-0.001429, -6.932e-05] | 0.0002154 [-0.00105, 0.001518] |
 | vmaf_mean | 97.15 [96.85, 97.37] | 97.22 [97.01, 97.34] | 97.26 [97.15, 97.34] | 95.35 [95.01, 95.64] | 96.26 [96.23, 96.3] | -0.07085 [-0.2325, 0.05414] | -0.1114 [-0.4174, 0.1199] | 1.791 [1.414, 2.183] | 0.8806 [0.5962, 1.091] |
 | p1203_o46 | 4.42 [4.351, 4.474] | 4.4 [4.337, 4.451] | 4.46 [4.439, 4.478] | 4.293 [4.246, 4.334] | 4.336 [4.274, 4.385] | 0.01951 [-0.05057, 0.09433] | -0.04008 [-0.1045, 0.01257] | 0.1267 [0.0616, 0.1871] | 0.0841 [0.01614, 0.1498] |
@@ -40,6 +57,11 @@
 | vmaf_p5 | 94.08 [92.21, 95.5] | 94.36 [93.22, 95.18] | 94.42 [93.36, 95.2] | 88.99 [86.67, 91.05] | 95.21 [94.98, 95.41] | -0.2818 [-1.486, 0.6452] | -0.3385 [-2.278, 1.333] | 5.087 [2.599, 7.715] | -1.133 [-2.882, 0.216] |
 | worst_segment_bitrate_kbps | 589.9 [573.2, 602.6] | 598 [589.4, 602.6] | 595.1 [583.8, 602.6] | 116.2 [116, 116.4] | 116.4 [116.4, 116.4] | -8.13 [-21.28, 0.7115] | -5.196 [-23.97, 11.2] | 473.6 [456.9, 486.4] | 473.4 [456.7, 486.2] |
 | worst_switch_step_rungs (lower better) | 4.857 [4.739, 4.975] | 4.773 [4.65, 4.882] | 4.765 [4.613, 4.9] | 4 [3.714, 4.288] | 6.361 [6.119, 6.576] | -0.08403 [-0.2034, 0.01681] | -0.09244 [-0.2542, 0.04237] | -0.8571 [-1.151, -0.563] | 1.504 [1.263, 1.714] |
+| redownload_bytes (lower better) | 8.096e+05 [6.158e+05, 1.05e+06] | 1.066e+06 [8.029e+05, 1.365e+06] | 1.089e+06 [8.139e+05, 1.427e+06] | 6.5e+06 [5.765e+06, 7.31e+06] | 6.685e+05 [5.489e+05, 8.044e+05] | 2.564e+05 [-1.824e+04, 5.57e+05] | 2.794e+05 [-1.441e+04, 6.085e+05] | 5.69e+06 [4.953e+06, 6.497e+06] | -1.412e+05 [-3.3e+05, 2.266e+04] |
+| total_bytes (lower better) | 9.668e+07 [9.62e+07, 9.7e+07] | 9.673e+07 [9.621e+07, 9.714e+07] | 9.703e+07 [9.679e+07, 9.727e+07] | 9.654e+07 [9.518e+07, 9.778e+07] | 9.61e+07 [9.6e+07, 9.621e+07] | 4.966e+04 [-3.309e+05, 3.743e+05] | 3.461e+05 [-5.8e+04, 8.528e+05] | -1.387e+05 [-1.449e+06, 1.097e+06] | -5.781e+05 [-9.045e+05, -9.128e+04] |
+| ssim_db_mean | 20.34 [20.28, 20.38] | 20.34 [20.3, 20.37] | 20.35 [20.32, 20.37] | 19.98 [19.9, 20.04] | 20.22 [20.21, 20.24] | -0.001262 [-0.02581, 0.01937] | -0.0101 [-0.06189, 0.02905] | 0.3595 [0.2839, 0.4429] | 0.1128 [0.06369, 0.1476] |
+| ssim_db_abs_change (lower better) | 0.729 [0.718, 0.7439] | 0.7304 [0.722, 0.7428] | 0.7259 [0.7179, 0.7352] | 0.7327 [0.7186, 0.7488] | 0.7014 [0.7002, 0.7024] | 0.001366 [-0.006969, 0.008758] | -0.003062 [-0.02124, 0.01205] | 0.003676 [-0.01579, 0.02315] | -0.02764 [-0.04334, -0.0166] |
+| puffer_objective | 19.59 [19.51, 19.65] | 19.6 [19.53, 19.64] | 19.63 [19.61, 19.66] | 19.25 [19.16, 19.33] | 19.49 [19.44, 19.53] | -0.005865 [-0.0666, 0.05251] | -0.04556 [-0.1265, 0.02011] | 0.3378 [0.2392, 0.439] | 0.09474 [0.01078, 0.1671] |
 
 ### Tails (across windows): value [95% CI]; ML advantage = comparator minus ML (one-sided 95% upper bound)
 
@@ -52,13 +74,23 @@
 | startup_time_s_p99 | 1.919 [1.36, 2.008] | 1.907 [1.35, 1.95] | 1.915 [1.341, 1.949] | 1.766 [1.216, 2.047] | 1.67 [1.322, 1.833] | -0.0128 (ub 0.0308) | -0.0041 (ub -0.0041) | -0.1534 (ub 0.2152) | -0.2491 (ub -0.0725) |
 | startup_time_s_max | 2.008 [1.496, 2.008] | 1.95 [1.478, 1.95] | 1.949 [1.446, 1.949] | 2.047 [1.369, 2.047] | 1.833 [1.41, 1.833] | -0.0578 (ub 0.0308) | -0.0587 (ub -0.0041) | 0.0386 (ub 0.2152) | -0.1748 (ub -0.1271) |
 
-## Gate: FAIL (primary all rejected: False; violations: 4)
+## Gate: FAIL (primary all rejected: False; violations: 5)
 
-12 Holm-rejected primaries; no comparator significantly better after Holm (one-sided, family-wise 0.05) across 72 cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails.
-- pooled / startup_time_s / dashjs_throughput: ML advantage -0.02043, p 6.7e-12, Holm 4.8e-10
-- pooled / startup_time_s / dashjs_bola: ML advantage -0.02297, p 4.6e-16, Holm 3.3e-14
-- pooled / worst_switch_step_rungs / robustmpc: ML advantage -0.8571, p 6e-09, Holm 4.2e-07
-- tail / startup_time_s_p99 / fugu: ML advantage -0.2491, p 0.00026, Holm 0.018
-(uncorrected one-sided 0.05 cells, descriptive: 9 of 72)
+12 Holm-rejected primaries; no comparator significantly better after Holm (one-sided, family-wise 0.05) across 92 cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails.
+- pooled / startup_time_s / dashjs_throughput: ML advantage -0.02043, p 6.7e-12, Holm 6.1e-10
+- pooled / startup_time_s / dashjs_bola: ML advantage -0.02297, p 4.6e-16, Holm 4.3e-14
+- pooled / worst_switch_step_rungs / robustmpc: ML advantage -0.8571, p 6e-09, Holm 5.4e-07
+- pooled / ssim_db_abs_change / fugu: ML advantage -0.02764, p 4.1e-05, Holm 0.0036
+- tail / startup_time_s_p99 / fugu: ML advantage -0.2491, p 0.00026, Holm 0.023
+(uncorrected one-sided 0.05 cells, descriptive: 11 of 92)
+
+## Yin-weight sensitivity (registered, descriptive, outside Holm): ML advantage [95% CI], p
+
+| preset | dashjs_throughput | dashjs_bola | robustmpc | fugu |
+|---|---|---|---|---|
+| balanced (lambda 1, mu = mu_s = 3000; the primary) | 15.5 [-14.29, 43.59], p 0.139 | -4.558 [-63.57, 42.18], p 0.54 | 444.3 [363.5, 532.5], p 0.0001 | 182.2 [129.5, 220], p 0.0001 |
+| avoid instability (lambda 3, mu = mu_s = 3000) | 32.68 [-14.35, 78.25], p 0.0784 | 4.188 [-81.32, 74.5], p 0.436 | 719.1 [613, 826.4], p 0.0001 | 424 [351.8, 476.9], p 0.0001 |
+| avoid rebuffering (lambda 1, mu = mu_s = 6000) | 13.41 [-19.73, 44.92], p 0.202 | -10.78 [-70.5, 37.23], p 0.632 | 444.1 [362.7, 532.3], p 0.0001 | 190.5 [136, 231.5], p 0.0001 |
+| balanced weights, q = delivered bytes rate (pre-17:20Z form) | 13.92 [-13.98, 39.76], p 0.147 | -5.213 [-57.4, 36.62], p 0.562 | 361.5 [291.5, 436.7], p 0.0001 | 132.7 [86.32, 166.3], p 0.0001 |
 
 ## Worst-case sensitivity (descriptive): 4 of 12 rejected (ML worst seed on 0 windows, comparator best replicate on 0 arm-windows)
