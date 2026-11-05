@@ -160,3 +160,7 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   s0 0.0443, s1 0.0445, s2 0.0438, s3 0.0444, s4 0.0442; coverage at tau 0.1/0.5/0.9/0.99 within 0.004 of nominal for every seed.
   Calibration + eval_E (23:15Z): R15-0's procedure (r15_cal_runner.sh: cal_r150 collect -> fit_bins x1 -> rq_map; eval_E collect -> lc_eval) with the
   N4 serving hooks, x1/n4/cal_eval_n4.sh.
+- N4 calibration + eval_E (23:35Z; models/r150n4/rq_map.json, rq_cov.json, eval_E.json): OOF bins map on cal_r150 (thresholds 6323 / 46068 kbit/s);
+  held-out coverage after the map, slow 2 s: P05 0.053, P20 0.211, P50 0.511. eval_E (339 windows, 16611 decisions; 42 slow windows): calibrated pinball
+  pooled 0.0607, slow 0.0698. Descriptive only (R15-0's eval_E not published yet): vs W3's f100 on the same E windows, paired by recording,
+  pinball reduction slow -2.5% [-10.1%, +4.3%], pooled +0.6% [-0.7%, +1.8%] (no detectable difference; E has 41 slow recordings).
