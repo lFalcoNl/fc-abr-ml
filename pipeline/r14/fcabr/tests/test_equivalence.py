@@ -1,0 +1,66 @@
+"""Equivalence with the experimental stack (W3 srch_abm): a quick in-test sample plus the recorded full runs.
+
+The full runs are ``tests/equivalence/run_sel.py`` (1200 SEL windows x 5 seeds) and
+``tests/equivalence/browser_parity.py``; their summaries are committed in ``tests/equivalence/results``.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent / "equivalence"
+RESULTS = HERE / "results"
+sys.path.insert(0, str(HERE))
+
+needs_stack = pytest.mark.skipif(
+    not (os.environ.get("R15_SELNPZ") and (Path(os.environ.get("FCABR_W3", "/home/user/w3")) / "pipeline").exists()),
+    reason="experimental stack not available (FCABR_W3, LADDER14_BASE, R15_SELNPZ)",
+)
+
+
+@pytest.mark.experimental
+@needs_stack
+@pytest.mark.parametrize(("i", "seed"), [(0, 0), (61, 3), (300, 4), (650, 1)])
+def test_sel_sample_identical(i: int, seed: int) -> None:
+    import stacks
+
+    w = next(w for w in stacks.setup()["windows"] if w["i"] == i)
+    r = stacks.compare(w, seed)
+    assert r["identical"], r
+
+
+@pytest.mark.experimental
+@needs_stack
+def test_browser_sample_identical() -> None:
+    import browser_parity
+
+    name, kbps, rtt, _ = browser_parity.traces(0)[4]  # synth_e: 15 s at 2 Mb/s, abandons in every seed
+    for seed in (0, 2):
+        r = browser_parity.drive(kbps, rtt, seed)
+        assert r["mismatches"] == [], (name, seed, r["mismatches"][:3])
+        assert r["calls"]["abandon"] >= 1
+
+
+@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1", "srch_abm_rqbins1_never_j2"])
+def test_recorded_sel_run_is_identical(sub: str) -> None:
+    f = RESULTS / sub / "SEL_SUMMARY.json"
+    if not f.exists():
+        pytest.skip("no recorded SEL run")
+    s = json.loads(f.read_text())
+    assert s["sessions"] == 6000 and s["windows"] == 1200 and s["seeds"] == [0, 1, 2, 3, 4]
+    assert s["identical"] == s["sessions"] and not s["not_identical"]
+
+
+@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1", "srch_abm_rqbins1_never_j2"])
+def test_recorded_browser_parity(sub: str) -> None:
+    f = RESULTS / sub / "BROWSER_PARITY.json"
+    if not f.exists():
+        pytest.skip("no recorded browser parity run")
+    s = json.loads(f.read_text())
+    assert s["mismatches"] == 0 and s["decide"] > 0 and s["progress"] > 0
+    assert (s["abandon"] == 0) == sub.endswith("never_j2")  # the never rule is consulted but never fires
