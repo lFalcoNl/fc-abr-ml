@@ -135,3 +135,16 @@ def install_bank():
     fetch_a1._n4 = True
     AB.fetch_a1, F8.rollout_a1, R6.features6 = fetch_a1, rollout_a1, features6
     install_forecaster()
+    import ml6                                                   # the DAgger behaviour: ml6 infers context from the net width (28 = features6 + context);
+    if not getattr(ml6.ml_policy, "_n4", False):                 # a 36-input net is features6 + context + N4, so context stays on
+        mp0 = ml6.ml_policy
+
+        def ml_policy(net_path, *a, **k):
+            import dataclasses
+            from abr.training.capacity6 import load
+            pol = mp0(net_path, *a, **k)
+            if int(load(str(ml6.REPO / net_path))[0].d_in) == D_N4 and not pol.cfg.context:
+                pol.cfg = dataclasses.replace(pol.cfg, context=True)
+            return pol
+        ml_policy._n4 = True
+        ml6.ml_policy = ml_policy
