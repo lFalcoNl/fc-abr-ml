@@ -68,3 +68,70 @@ def install_tap():
         return r0(pol, tap, w, first, native, o)
     run_session15._n4 = True
     sim15.run_session15 = run_session15
+
+
+# ---- the forecaster's input: features6 (28) + N4 (8) = 36 -------------------------------------------------------------------------------------------
+D_BASE, D_N4 = 28, 28 + N_EXTRA
+_C: dict = {"trace": None, "C": None}
+
+
+def _cum_of(trace):
+    if _C["trace"] is not trace:
+        _C.update(trace=trace, C=cum(trace))
+    return _C["C"]
+
+
+def augment(feats):
+    """features6(context=True) of the current decision (28) -> + the 8 N4 inputs from the current session's recorded requests.  The level is
+    features6's own (index 16 = log(lvl / 1000 kbit/s))."""
+    f = np.asarray(feats, np.float32)
+    if f.shape[-1] != D_BASE:
+        return f
+    lvl = 1000.0 * math.exp(float(f[16]))
+    tr = _REC["trace"]
+    x = n4(_REC["recs"], _cum_of(tr), lvl) if tr is not None else [0.0] * N_EXTRA
+    return np.concatenate([f, np.asarray(x, np.float32)])
+
+
+def install_forecaster():
+    """capacity6.as_forecaster: a net with 36 inputs gets augment() in front (every loader imports it at call time: ml6, roster8, candidate15)."""
+    import abr.training.capacity6 as C6
+    if getattr(C6.as_forecaster, "_n4", False):
+        return
+    a0 = C6.as_forecaster
+
+    def as_forecaster(net):
+        f = a0(net)
+        if int(net.mu.shape[-1]) != D_N4:
+            return f
+        return lambda feats: f(augment(feats))
+    as_forecaster._n4 = True
+    C6.as_forecaster = as_forecaster
+
+
+def install_bank():
+    """Bank processes only (forecast8 rollouts, simulator.player_step physics under rule A1): record every fetch of the rolled-out trace, reset per
+    rollout, and give the bank rows (and ml6's own forecaster call) the 36 inputs."""
+    import abr.eval.abandon as AB
+    import abr.policy.rcabr6 as R6
+    import forecast8 as F8
+    if getattr(AB.fetch_a1, "_n4", False):
+        return
+    fa0, ro0, f60 = AB.fetch_a1, F8.rollout_a1, R6.features6
+
+    def fetch_a1(trace, t0, rung, sizes, rtt_s, *rest):
+        f = fa0(trace, t0, rung, sizes, rtt_s, *rest)
+        if trace is _REC["trace"]:
+            _REC["recs"].append((float(t0), float(rtt_s), float(f.time_s), float(sizes[f.rung]), bool(f.abandoned)))
+        return f
+
+    def rollout_a1(policy, trace, ladder, on_decision):
+        _REC.update(trace=trace, recs=[])
+        return ro0(policy, trace, ladder, on_decision)
+
+    def features6(sizes_kbit, dls_s, rtts_ms, context=False):
+        f, lvl = f60(sizes_kbit, dls_s, rtts_ms, context)
+        return (augment(f) if context else f), lvl
+    fetch_a1._n4 = True
+    AB.fetch_a1, F8.rollout_a1, R6.features6 = fetch_a1, rollout_a1, features6
+    install_forecaster()

@@ -141,3 +141,7 @@ Survivor: R15-0 recipe retrain with the N4 inputs on own runners (r150 positions
 with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
 - N4 pre-filter result (20:15Z; out/n4_gate.json; cal_r150, 1942 windows x 49 decisions, 742 slow windows): PASS. Slow pinball h<=8 s -2.95%
   (fold 0 -3.38%, fold 1 -2.51%), normal -0.27%, slow coverage deviation change -0.0001; the progress split is defined on 42% of slow decisions.
+- N4 GO (coordinator 19:56Z). Retrain = R15-0 sharded recipe (W3 lc_shard.py imported unchanged) with the 8 inputs: x1/n4/n4_shard.py, hooks
+  x1/n4feat.py (bank: rule-A1 fetch recorder + 36-input features6; serving: 36-input nets get the inputs in front of the forecaster call, other nets
+  untouched). Runners: x1/n4/n4_runner.sh; 16 r1 bank shards -> r1 s0 -> 16 r2 shards -> 5 final seeds; rq bins map on cal_r150 (as R15-0);
+  held-out eval_E (lc_eval) vs R15-0 on the same E; then D300 under the Stage 1 kill rule vs R15-0.
