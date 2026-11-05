@@ -9,7 +9,7 @@ LC=$(pwd); ROOT=$(cd ../../../../.. && pwd)
 mode=$1; shift
 if [ "$mode" = bank ]; then
   TAG=$1; RND=$2; K=$3; N=$4; B=$5
-  if [ "$RND" = r2 ]; then (cd $ROOT && git fetch -q origin r14-w3-lcm-r1s0 && git checkout origin/r14-w3-lcm-r1s0 -- pipeline/r14/w3/progF/lc/models/$TAG/rc8_${TAG}r1_s0.pt); fi
+  if [ "$RND" = r2 ]; then (cd $ROOT && git fetch -q origin ${R1S0_BRANCH:-r14-w3-lcm-r1s0} && git checkout origin/${R1S0_BRANCH:-r14-w3-lcm-r1s0} -- pipeline/r14/w3/progF/lc/models/$TAG/rc8_${TAG}r1_s0.pt); fi
   (cd /home/user/fc-abr-fable/abr_v2 && WORKERS=4 python3 -I $LC/lc_shard.py bank $TAG $RND $K $N)
   files=$(ls bank/${TAG}_${RND}_k$(printf %02d $K)_c*.npz)
 else
