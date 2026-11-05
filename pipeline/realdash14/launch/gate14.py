@@ -76,7 +76,7 @@ def n_segments(lst: dict) -> int:
     """Numbered segments per machine: positions owned / segment length (test mode: 2)."""
     if "RD14_SEG_LEN" in os.environ:
         return 2
-    return len(lst["windows"]) // MACHINES // SEG_LEN_DEFAULT
+    return -(-(len(lst["windows"]) // MACHINES) // SEG_LEN_DEFAULT)      # ceil: the last segment of a machine may be shorter than 60 (N is a multiple of 500)
 
 
 def segment_ids(lst: dict) -> list:
@@ -114,8 +114,8 @@ def plan(lst: dict, machine: int, segment, machine_file: dict | None) -> dict:
     wl = lst["windows"]
     mine = [i for i in range(len(wl)) if owner(i) == machine]          # list positions, list order
     test = "RD14_SEG_LEN" in os.environ
-    if not test and (len(mine) != len(wl) // MACHINES or len(mine) % SEG_LEN_DEFAULT):
-        raise Refuse(f"machine {machine} owns {len(mine)} positions of {len(wl)}, expected {len(wl) // MACHINES} (a multiple of {SEG_LEN_DEFAULT})")
+    if not test and (len(wl) % 500 or len(mine) != len(wl) // MACHINES):
+        raise Refuse(f"machine {machine} owns {len(mine)} positions of {len(wl)}, expected {len(wl) // MACHINES} (N a multiple of 500)")
     sl = seg_len()
     pos = mine[sl * segment: sl * segment + sl]
     if not pos:

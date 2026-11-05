@@ -111,7 +111,7 @@ def main() -> None:
     tmpdir = Path(tempfile.mkdtemp(prefix="rd14_merge_"))
     rows: dict[int, dict] = {}
     rep_rows: dict[int, dict] = {}
-    nseg = 2 if "RD14_SEG_LEN" in os.environ else len(wl) // MACHINES // a.seg_len
+    nseg = 2 if "RD14_SEG_LEN" in os.environ else -(-(len(wl) // MACHINES) // a.seg_len)      # ceil: shorter last segment
     segs = list(range(nseg)) + (["r"] if lst.get("replicate") else [])
     dups: list[str] = []
     rep: dict = {"week": lst.get("week"), "machines": {}, "arm_failures": {}, "windows_with_missing_arms": [], "window_session_s": {}}

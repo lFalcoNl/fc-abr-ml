@@ -10,14 +10,26 @@
 
 Config: pipeline/r14/w4/freeze14.json (the coordinator writes and commits it before the freeze; see
 freeze14.example.json): {"candidate": {path: sha256}, "pinned": {path: sha256}, "media": {"branch", "commit",
-"vmaf_table", "vmaf_table_sha256"}, "power": {"path", "sha256"}, "N": int, "environment": {...}, "commits":
-{"score_session": sha, "p1203": sha}}. Every sha256 there is the expected value; any difference refuses the freeze.
+"vmaf_table", "vmaf_table_sha256"}, "power": {"path", "sha256"}, "N": int, "time_cap": {...}, "environment": {...},
+"commits": {"score_session": sha, "p1203": sha}}. Every sha256 there is the expected value; any difference refuses the
+freeze.
+
+N rule (DECISIONS 2026-11-05 14:09Z; owner deadline: R14 done by 00:05Z on 2026-11-06): N = min(3000, P, T).
+P = power14's N_joint on the grid 500, 1000, ..., 3000 (step 500, cap 3000 required): the smallest N with joint power
+over the 10 >= 0.99 (none: P is ignored). T = "time_cap"."n", the largest multiple of 500 that fits the measured worker
+throughput times the time remaining before the run deadline: "time_cap" = {"n": T, "windows_per_hour": measured
+complete windows (all arms) per hour over the whole fleet, "measured_utc": ISO time of the measurement,
+"deadline_utc": "2026-11-05T23:30:00Z", "reserved_windows": windows that must also finish before the deadline (e.g. the
+500-window replicate block; default 0), "basis": free text}; `check` recomputes T = 500 * floor((windows_per_hour *
+hours from measured_utc to deadline_utc - reserved_windows) / 500) and refuses another value or T < 500. The achieved
+joint power at the frozen N (from the power curve) is recorded in the prereg and seed14.json; there is no refusal on
+power (the 14:10Z cap: "achieved power reported").
 
 Also refused (DECISIONS 02:45Z, 15:00Z, 17:20Z item 5): git remote origin other than
 https://github.com/lFalcoNl/fc-abr-ml(.git); a power result from simulator rows (any effect scale) or with no recorded
 source; a power result of ANY source whose effect scale is missing or >= 1 (the RP13-style browser shrinkage < 1 is
-applied to browser / confirm rows too); not computed with the joint criterion, or whose joint power at N is below 0.99,
-or not on the 50/50 slow/normal mix; N not a multiple of 3000; an environment block that is incomplete or disagrees
+applied to browser / confirm rows too); not computed with the joint criterion, or with a target below 0.99, or not on
+the grid 500..3000, or not on the 50/50 slow/normal mix; N other than min(3000, P, T) or not a multiple of 500; an environment block that is incomplete or disagrees
 with the pinned browser / buffer settings / this interpreter; pinned files that leave out any tracked file of
 realdash14/, realplayer13/harness.py or score_session.py; score_session / itu-p1203 commits whose files differ from the
 pinned working-tree files.
@@ -65,7 +77,8 @@ W4_CODE = ["analysis14.py", "power14.py", "draw14.py", "draw_devweek14.py", "fre
 OLD_LOCKS = ["lock_rp10.py", "lock_s11.py", "lock_r13.py"]
 PLACEHOLDERS = ("CANDIDATE_HASHES", "PINNED_HASHES", "MEDIA_COMMIT", "VMAF_TABLE_SHA256", "ANALYSIS_SHA256", "N",
                 "POWER_SUMMARY", "WEEK", "EXCLUDED_MONTHS", "SEED", "ENVIRONMENT", "COMMITS")
-MAX_N, STEP = 12000, 3000    # DECISIONS 15:00Z: N cap 12000; step 3000 = 50 machines x 60-window segments (W1 kit)
+MAX_N, STEP = 3000, 500      # DECISIONS 2026-11-05 14:10Z / 14:09Z: N cap 3000 (was 12000); N a multiple of 500 (was 3000)
+RUN_DEADLINE_UTC = "2026-11-05T23:30:00Z"   # DECISIONS 2026-11-05 14:09Z (owner: R14 done by 00:05Z 2026-11-06)
 ORIGINS = ("https://github.com/lFalcoNl/fc-abr-ml.git", "https://github.com/lFalcoNl/fc-abr-ml")
 CHROME_VERSION = "141.0.7390.37"
 CHROME_SHA_PREFIX, CHROME_SHA_SUFFIX = "128b0505afab", "669"     # DECISIONS 23:05Z (fetch_chrome.sh)
@@ -130,10 +143,54 @@ def check_origin() -> list[str]:
     return [] if url in ORIGINS else [f"git remote origin is {url!r}, not {ORIGINS[0]}"]
 
 
+def _utc(s: Any) -> dt.datetime | None:
+    try:
+        t = dt.datetime.fromisoformat(str(s).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None
+
+
+def time_cap(c: dict[str, Any]) -> tuple[int | None, list[str]]:
+    """T of the N rule (DECISIONS 2026-11-05 14:09Z), recomputed from the recorded throughput measurement."""
+    tc = c.get("time_cap")
+    if not isinstance(tc, dict):
+        return None, ["time_cap: missing (DECISIONS 2026-11-05 14:09Z: N = min(3000, P, T))"]
+    wph, res, n = tc.get("windows_per_hour"), tc.get("reserved_windows", 0), tc.get("n")
+    t0, t1 = _utc(tc.get("measured_utc")), _utc(tc.get("deadline_utc"))
+    if tc.get("deadline_utc") != RUN_DEADLINE_UTC or t1 is None:
+        return None, [f"time_cap: deadline_utc {tc.get('deadline_utc')!r} must be {RUN_DEADLINE_UTC}"]
+    if t0 is None or t0 > dt.datetime.now(dt.timezone.utc):
+        return None, [f"time_cap: measured_utc {tc.get('measured_utc')!r} must be a past ISO time with a zone"]
+    if not isinstance(wph, (int, float)) or isinstance(wph, bool) or wph <= 0 or not isinstance(res, int) or res < 0:
+        return None, [f"time_cap: windows_per_hour {wph!r} must be > 0, reserved_windows {res!r} an int >= 0"]
+    want = int(max(0.0, wph * (t1 - t0).total_seconds() / 3600.0 - res) // STEP) * STEP
+    if n != want:
+        return None, [f"time_cap: n {n!r} != {want} = 500 * floor(({wph} windows/h x hours to {RUN_DEADLINE_UTC} - "
+                      f"{res}) / 500)"]
+    if n < STEP:
+        return None, [f"time_cap: T = {n} < {STEP}: no N fits before {RUN_DEADLINE_UTC}"]
+    return n, []
+
+
+def frozen_n(c: dict[str, Any], pj: dict[str, Any]) -> tuple[int | None, list[str]]:
+    """N = min(3000, P, T) (DECISIONS 2026-11-05 14:09Z); P = power14's N_joint (None: ignored)."""
+    T, errs = time_cap(c)
+    if pj.get("step") != STEP or pj.get("cap") != MAX_N:
+        errs.append(f"power: grid step {pj.get('step')} / cap {pj.get('cap')} must be {STEP} / {MAX_N}")
+    if errs:
+        return None, errs
+    P = pj.get("N_joint")
+    return min(MAX_N, MAX_N if P is None else int(P), T), []
+
+
 def check_power(c: dict[str, Any], pj: dict[str, Any]) -> list[str]:
-    errs = []
-    if pj.get("N") is None or pj.get("N") != c.get("N"):
-        errs.append(f"N: config {c.get('N')} != power14 result {pj.get('N')}")
+    n, errs = frozen_n(c, pj)
+    if n is not None and c.get("N") != n:
+        errs.append(f"N: config {c.get('N')} != min(3000, P = {pj.get('N_joint')}, T = {c['time_cap']['n']}) = {n} "
+                    "(DECISIONS 2026-11-05 14:09Z)")
+    if n is not None and not isinstance((pj.get("curve") or {}).get(str(n), {}).get("all"), (int, float)):
+        errs.append(f"power: no joint power at N = {n} in the power curve")
     if pj.get("criterion") != "joint":
         errs.append(f"power: criterion {pj.get('criterion')!r}, must be 'joint' (DECISIONS 02:45Z)")
     src = pj.get("source")
@@ -147,10 +204,32 @@ def check_power(c: dict[str, Any], pj: dict[str, Any]) -> list[str]:
                     "(DECISIONS 15:00Z rule 1, 17:20Z item 5)")
     if pj.get("mix") != {"slow": 0.5, "normal": 0.5}:
         errs.append(f"power: mix {pj.get('mix')} must be the 50/50 slow/normal composition (DECISIONS 02:35Z)")
-    jp, tg = pj.get("all_12_joint_power_at_N"), pj.get("target", 0.9)
-    if jp is None or jp < tg or tg < 0.99:
-        errs.append(f"power: joint power of all 12 at N is {jp} (target {tg}, must be >= 0.99; DECISIONS 15:00Z)")
+    # DECISIONS 2026-11-05 14:10Z / 14:09Z: no refusal on achieved power; the power result must be self-consistent.
+    jp, tg, below = pj.get("joint_power_at_N"), pj.get("target", 0.9), pj.get("power_below_target")
+    if not isinstance(tg, (int, float)) or tg < 0.99:
+        errs.append(f"power: target {tg} must be >= 0.99 (DECISIONS 15:00Z)")
+    if not isinstance(jp, (int, float)) or isinstance(jp, bool) or not isinstance(below, bool):
+        errs.append(f"power: joint_power_at_N {jp!r} / power_below_target {below!r} missing (power14 too old?)")
+    elif below != (pj.get("N_joint") is None) or (not below and jp < tg):
+        errs.append(f"power: inconsistent result (power_below_target {below}, N_joint {pj.get('N_joint')}, "
+                    f"joint power at N {jp}, target {tg})")
+    elif below and pj.get("N") != pj.get("cap"):
+        errs.append(f"power: below target but N {pj.get('N')} != cap {pj.get('cap')} (power14 result)")
     return errs
+
+
+def achieved_power(c: dict[str, Any], pj: dict[str, Any]) -> float | None:
+    """Joint power over the 10 at the frozen N, from the power curve (recorded, never a refusal)."""
+    v = (pj.get("curve") or {}).get(str(c.get("N")), {}).get("all")
+    return float(v) if isinstance(v, (int, float)) else None
+
+
+def n_record(c: dict[str, Any]) -> dict[str, Any]:
+    """The N rule's inputs and the achieved power, for seed14.json (the freeze record)."""
+    pj = json.loads((REPO / c["power"]["path"]).read_text())
+    return {"n_rule": "min(3000, P, T) (DECISIONS 2026-11-05 14:09Z)", "P_power_N_joint": pj.get("N_joint"),
+            "T_time_cap": c.get("time_cap"), "joint_power_at_N": achieved_power(c, pj),
+            "power_target": pj.get("target")}
 
 
 def drand_round_time(chain: str, rnd: int) -> int:
@@ -319,8 +398,10 @@ def cmd_prereg() -> None:
             "MEDIA_COMMIT": c["media"]["commit"], "VMAF_TABLE_SHA256": c["media"]["vmaf_table_sha256"],
             "ANALYSIS_SHA256": sha(HERE / "analysis14.py"), "N": str(c["N"]),
             "POWER_SUMMARY": f"`{c['power']['path']}` (sha256 {c['power']['sha256'][:16]}); source "
-                             f"{pj.get('source')}; criterion {pj.get('criterion')}; joint power of all 12 at N "
-                             f"{pj.get('all_12_joint_power_at_N')}; effect scale {pj.get('effect_scale')}; sd scale "
+                             f"{pj.get('source')}; criterion {pj.get('criterion')}; joint power of all "
+                             f"{pj.get('n_tests')} at the frozen N = min(3000, P = {pj.get('N_joint')}, T = "
+                             f"{c['time_cap']['n']}): {achieved_power(c, pj)} (target {pj.get('target')}; "
+                             f"time cap {json.dumps(c['time_cap'], sort_keys=True)}); effect scale {pj.get('effect_scale')}; sd scale "
                              f"{pj.get('sd_scale')}; {pj.get('dev_windows')} rows, {pj.get('dev_recordings')} "
                              f"recordings; N_per_test {json.dumps(pj.get('N_per_test'))}",
             "ENVIRONMENT": "\n".join(f"- {k}: `{json.dumps(c['environment'][k], sort_keys=True)}`" for k in ENV_KEYS),
@@ -396,7 +477,8 @@ def cmd_seed(beacon_path: str | None = None) -> None:
     c = json.loads(CONF.read_text())
     if c.get("seed_source") == "os":
         draw14.FREEZE.mkdir(parents=True, exist_ok=True)
-        draw14.SEED_FILE.write_text(json.dumps({"seed": secrets.randbits(31), "N": c["N"], "prereg_commit": pc,
+        draw14.SEED_FILE.write_text(json.dumps({"seed": secrets.randbits(31), "N": c["N"], **n_record(c),
+                                                "prereg_commit": pc,
                                                 "r14_lock_sha256": sha(LOCK), "seed_source": "os",
                                                 "utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")},
                                                indent=1) + "\n")
@@ -416,7 +498,7 @@ def cmd_seed(beacon_path: str | None = None) -> None:
     draw14.FREEZE.mkdir(parents=True, exist_ok=True)
     (draw14.FREEZE / "drand_beacon14.json").write_text(json.dumps(beacon, indent=1, sort_keys=True) + "\n")
     draw14.SEED_FILE.write_text(json.dumps({"seed": drand_seed(d["chain_hash"], d["round"], beacon["randomness"]),
-                                            "N": c["N"], "prereg_commit": pc, "r14_lock_sha256": sha(LOCK),
+                                            "N": c["N"], **n_record(c), "prereg_commit": pc, "r14_lock_sha256": sha(LOCK),
                                             "seed_source": "drand", "drand": {"chain_hash": d["chain_hash"], "round": d["round"],
                                                       "round_time_unix": drand_round_time(d["chain_hash"], d["round"]),
                                                       "randomness": beacon["randomness"],
