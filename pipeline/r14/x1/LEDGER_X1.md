@@ -88,3 +88,11 @@ in_flight rule: disclosed, it was seen before this registration.)
 - (13:36Z, descriptive addition) B0 also reports the "equivalent w" of W3's D1 ladder: blending truth with weight w in log space scales the log error by
   (1 - w), so w_eq = 1 - MAE_X1 / MAE_X0 of the P50 log-capacity forecast (slow windows, horizons <= 8 s, held out), next to 1 - pinball_X1 / pinball_X0.
   Reference (coordinator, from D1): w = 0.5 gives VMAF vs Fugu +0.22 and 12/12; w = 0.25 is not enough.
+
+## B0 result and B1 start (2026-11-05 14:40Z)
+- B0 PASS (out/b0_gate.json): slow pinball h<=8 s -4.03% (fold 0 -4.38%, fold 1 -3.68%), normal -2.02%, equivalent w 0.043.
+- B1 started as registered, amended for the clean pool: W3's f100 recipe (lc_train.py, g8c cycle, f100 positions) with the tcpfeat.py inputs in bank,
+  DAgger and serving -> x1/b1/models/f100tcp; control = W3's f100 (same recipe without the inputs) and its SEL imod rows; rq bins refit on cal_100
+  for the new forecaster (W3's lc_runner steps); SEL 1200 imod K50, acceptance rule as registered (frontier anchored at the f100 baseline).
+  Serving in sim: the same tcpfeat hook (R1 rate of the world trace x browser error sample). Disclosed approximation: the decision time used for the
+  rate window is the world's state-building _sample_at time in both training and serving.
