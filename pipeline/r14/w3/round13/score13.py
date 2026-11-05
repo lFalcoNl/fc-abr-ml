@@ -3,8 +3,11 @@ on the pooled 300 windows (ML unit i%5 is built into the played rows). python3 -
 import sys, json, gzip, importlib.util
 from pathlib import Path
 HERE = Path(__file__).resolve().parent; W3 = HERE.parent
-spec = importlib.util.spec_from_file_location("analysis14", HERE / "analysis14.py"); A = importlib.util.module_from_spec(spec)
-sys.modules["analysis14"] = A; spec.loader.exec_module(A)
+import hashlib, subprocess, types                  # PIPELINE_SPEED A11: no local copy; the exact R13 version from git (dc034dff), sha-checked
+_src = subprocess.run(["git", "-C", str(HERE), "show", "dc034dff:pipeline/r14/w4/analysis14.py"], check=True, capture_output=True).stdout
+assert hashlib.sha256(_src).hexdigest() == "ac375fb6be7619e67f2e2532f62846206781dbff0b2ea09458a06b74d6703382", "analysis14 @ dc034dff sha mismatch"
+A = types.ModuleType("analysis14"); A.__file__ = "analysis14@dc034dff"
+sys.modules["analysis14"] = A; exec(compile(_src, A.__file__, "exec"), A.__dict__)
 DIRS = ("round13", "round12", "round10", "round9", "round8")
 MAP = {"dashjs_throughput": "dashjs_throughput", "dashjs_bola": "dashjs_bola", "robustmpc": "released_robustmpc", "fugu": "released_fugu"}
 def load(a):
