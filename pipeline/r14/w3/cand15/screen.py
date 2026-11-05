@@ -68,7 +68,10 @@ def loader():
     if "train6" in sets:                                       # train6 lives only in the main checkout (the fable worktree has no copy)
         import hashlib
         f6 = Path(os.environ.get("R15_MAIN", "/home/user/fc-abr")) / "datasets" / "puffer" / "windows6_train6.npz"
-        assert hashlib.sha256(f6.read_bytes()).hexdigest() == "491a57ff43329fa4b16e09dad32d598bff223b12155609b79f8294eadd594499", "train6 window file changed"
+        want = "491a57ff43329fa4b16e09dad32d598bff223b12155609b79f8294eadd594499"
+        if os.environ.get("R15_TRAIN6"):                   # learning-curve runners: train6 with every non-needed position blanked (progF/lc/make_train6_lc.py)
+            f6, want = Path(os.environ["R15_TRAIN6"]), os.environ["R15_TRAIN6_SHA"]
+        assert hashlib.sha256(f6.read_bytes()).hexdigest() == want, "train6 window file changed"
         z["train6"] = dict(np.load(f6))
 
     def mk(s, p):
