@@ -297,6 +297,11 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 `analysis14.gate()`: `primary_all_rejected` (all 10 registered primaries Holm-rejected) AND `secondary_ok` (no comparator
 significantly better after Holm on the secondary / regime x metric / p90-p99 tail family of section 5). The 2 excluded
 cells (fugu:vmaf_mean, dashjs_bola:rebuffer_ratio) are skipped in every scan of the gate and reported descriptively only.
+So are the secondary / regime / tail cells that measure the same dimension as those two (`EXCLUDED_SECONDARY`, DECISIONS
+2026-11-05 14:54Z, fixed before any confirmatory data): vs fugu vmaf_p5, worst_segment_vmaf, delivered_bitrate_kbps,
+worst_segment_bitrate_kbps, ssim_db_mean, p1203_o46, yin_qoe_vmaf (picture-quality level); vs dashjs_bola stall_count,
+stall_duration_s, worst_stall_s and the stall_duration_s p90/p99 tails (stalling). ssim_db_abs_change (switch
+smoothness, a different dimension) stays in the gate against every comparator.
 
 None of the rows of steps 1-5 is test data. The dev week (DECISIONS 02:40Z): 2024-05-01..07, drawn by
 `draw_devweek14.py` (seed committed first, LEDGER, added to the excluded months; commits d65d623, 7629790), holds the

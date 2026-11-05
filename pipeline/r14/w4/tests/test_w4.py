@@ -166,6 +166,31 @@ class TestAnalysis(unittest.TestCase):
         self.assertEqual(len(ex), 1)
         self.assertLess(ex[0]["p"], 0.001)
 
+    def test_gate_excluded_secondary(self):
+        """DECISIONS 2026-11-05 14:54Z: a Fugu-better vmaf_p5 (same dimension as the excluded fugu:vmaf_mean) no longer
+        fails the gate and is listed descriptively; a Fugu-better ssim_db_abs_change (switch smoothness) still does."""
+        self.assertIn(("fugu", "vmaf_p5"), A.EXCLUDED_SECONDARY)
+        self.assertIn(("dashjs_bola", "stall_duration_s_p90"), A.EXCLUDED_SECONDARY)
+        self.assertFalse(any(m == "ssim_db_abs_change" for _, m in A.EXCLUDED_SECONDARY))
+        for c, m in A.EXCLUDED_SECONDARY:
+            self.assertTrue(m in A.SECONDARY or m in {A._tail_key(t, q) for t, q in A.TAILS}, m)
+        rows = A.synthetic(400, {m: 0.6 for m in A.PRIMARY}, 41)
+        for w in rows:
+            w["arms"]["fugu"]["vmaf_p5"] = w["arms"][A.ML]["vmaf_p5"] + 2.0
+        g = A.analyse(rows, b=999)["gate"]
+        self.assertTrue(g["gate_holds"], g["violations"])
+        ex = [x for x in g["excluded_cells_descriptive"] if x["comparator"] == "fugu" and x["metric"] == "vmaf_p5"]
+        self.assertEqual(len(ex), 1)
+        self.assertLess(ex[0]["p"], 0.001)
+        rows = A.synthetic(400, {m: 0.6 for m in A.PRIMARY}, 41)
+        for w in rows:
+            w["arms"]["fugu"]["ssim_db_abs_change"] = max(0.0, w["arms"][A.ML]["ssim_db_abs_change"] - 1.0)
+            w["arms"][A.ML]["ssim_db_abs_change"] += 1.0
+        g = A.analyse(rows, b=999)["gate"]
+        self.assertFalse(g["gate_holds"])
+        self.assertTrue(any(v["comparator"] == "fugu" and v["metric"] == "ssim_db_abs_change"
+                            for v in g["violations"]), g["violations"])
+
     def test_primary_rows_carry_z(self):
         """Audit R3 A3: boot_sd and z = advantage / boot_sd on every primary and excluded-cell row."""
         r = A.analyse(A.synthetic(200, {m: 0.6 for m in A.PRIMARY}, 5), b=999, secondary=False)
