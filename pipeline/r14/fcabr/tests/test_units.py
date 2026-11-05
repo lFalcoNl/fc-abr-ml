@@ -28,6 +28,12 @@ def cfg():
 
 
 @pytest.fixture(scope="module")
+def learned_cfg(cfg):
+    """The default configuration with the learned abandonment rule (the default never abandons)."""
+    return dataclasses.replace(cfg, abandon=dataclasses.replace(cfg.abandon, rule="learned"))
+
+
+@pytest.fixture(scope="module")
 def media():
     return load_media()
 
@@ -129,32 +135,32 @@ def make_rule(cfg, seed: int = 0, h: History | None = None) -> AbandonRule:
     )
 
 
-def test_progress_features_shape(cfg):
-    rule = make_rule(cfg)
+def test_progress_features_shape(learned_cfg):
+    rule = make_rule(learned_cfg)
     ctx = rule.context()
     x = progress_features(2.0, 500.0, [200.0, 300.0], 4000.0, 300.0, 6.0, 2.0, 5, 8, ctx)
     assert x.shape == (rule.net.n_inputs,) and x.dtype == np.float32
 
 
-def test_rule_never_checks_lowest_rung_or_startup(cfg, media):
-    rule = make_rule(cfg)
+def test_rule_never_checks_lowest_rung_or_startup(learned_cfg, media):
+    rule = make_rule(learned_cfg)
     p = CapacityPath((50.0,) * 60, 0.0)
     sizes = media.size_row(5)
     assert not rule.fetch(p, 0.0, 0, sizes, 0.05, 2.0, 6.0, True).abandoned
     assert not rule.fetch(p, 0.0, 7, sizes, 0.05, 2.0, 6.0, False).abandoned
 
 
-def test_rule_abandons_in_an_outage_and_refetches_lowest(cfg, media):
-    rule = make_rule(cfg)
+def test_rule_abandons_in_an_outage_and_refetches_lowest(learned_cfg, media):
+    rule = make_rule(learned_cfg)
     p = CapacityPath((200.0,) * 60, 0.0)
     f = rule.fetch(p, 0.0, 7, media.size_row(5), 0.05, 2.0, 4.0, True)
-    assert f.abandoned and f.rung == cfg.abandon.refetch_rung and f.wasted_s >= 1.0
+    assert f.abandoned and f.rung == learned_cfg.abandon.refetch_rung and f.wasted_s >= 1.0
 
 
 @pytest.mark.parametrize("kbps", [150.0, 600.0, 1500.0, 4000.0])
-def test_stepwise_equals_whole_download(cfg, media, kbps):
+def test_stepwise_equals_whole_download(learned_cfg, media, kbps):
     """The browser form (start/check) and the simulator form (fetch) fire at the same second."""
-    rule = make_rule(cfg, 1)
+    rule = make_rule(learned_cfg, 1)
     rng = np.random.default_rng(int(kbps))
     p = CapacityPath(tuple(float(x) for x in kbps * rng.lognormal(0, 0.6, 80)), 0.0)
     sizes, rtt = media.size_row(9), 0.08
@@ -309,7 +315,7 @@ def test_jump_widens_the_continuation(cfg, media):
     from fcabr.planner import Search
 
     s = decision_state(50, 4, 6.0, True, 3, [3] * 4, 0.0)
-    one = dataclasses.replace(cfg.planner, horizon=1)  # one continuation step: the max over a superset
+    one = dataclasses.replace(cfg.planner, horizon=1, jump=1)  # one continuation step: the max over a superset
     v1 = Search(model(cfg, media, 8000.0), one).values(s)
     v2 = Search(model(cfg, media, 8000.0), dataclasses.replace(one, jump=2)).values(s)
     assert all(b >= a for a, b in zip(v1, v2, strict=True)) and v1 != v2

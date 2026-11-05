@@ -6,7 +6,8 @@ the r11c networks via `abr_v2/src`. Configurations shipped:
 
 | config | W3 variant | status |
 |---|---|---|
-| `srch_abm_rqbins1` (**default**) | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1` (W3 accepted V3, `d4c60121`) | current candidate |
+| `srch_abm_rqbins1_never_j2` (**default**) | `..._abm_rqbins1_abrnever_j2` (W3 round-1 pick: V3 + E1 never + E2 jump 2; `7fcbb652`) | current candidate |
+| `srch_abm_rqbins1` | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1` (W3 accepted V3, `d4c60121`) | fix 1 |
 | `srch_abm` | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm` (`fc07509a`) | previous base (W4b-copied regime flag) |
 | `srch_abm_rqall` | `..._abm_rqall` | V3 alternative, not accepted (sample-checked only) |
 
@@ -84,15 +85,20 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
      that lands before playback counts on screen;
    - each rung change adds 0.36 s of dead time;
    - new segments are fetched under the controller's **own abandonment rule** (the "abm" in srch_abm). An abandoned
-     request costs half the link queue in stale bytes, and the refetch needs two RTTs.
-5. **Search (planner).** For every first rung, deliver the segment, then continue greedily with {hold, -1, +1} for
-   6 more segments (beam 1). The objective is
+     request costs half the link queue in stale bytes, and the refetch needs two RTTs. With `abandon.rule = "never"`
+     (default) every request completes, in the model as in the player.
+5. **Search (planner).** For every first rung, deliver the segment, then continue greedily for 6 more segments
+   (beam 1) with hold or a change of at most `jump` rungs (`jump` = 2 by default, 1 in srch_abm and rqbins1). The objective is
 
    `J = sum VMAF shown of the unplayed segments - 40 x (stall + startup s) + 2 x min(end buffer, 20 s)`.
 
    The terminal term is dropped at the end of the video. Combine the scenarios with weights 0.5/0.3/0.2 and play the
    first rung with the highest value (ties go to the lower rung).
-6. **Abandonment (abandon).** While a segment above rung 0 downloads during playback, the rule checks once per
+6. **Abandonment (abandon).** The default configuration never abandons (`rule = "never"`: W3 found that the learned
+   rule's rung-0 refetch plus the 10-s ABANDON_LOAD lock cost more VMAF than the stalls it avoids; AUDIT_ML_DEEP R1).
+   In the browser the rule is still consulted every second and answers "continue", so dash.js's own
+   AbandonRequestsRule never takes over. The `learned` rule (srch_abm, rqbins1): while a segment above rung 0
+   downloads during playback, the rule checks once per
    second. It re-requests the segment at rung 0 when abandoning is worth it (what is left, minus the queued bytes,
    exceeds the rung-0 size plus 2 RTTs) and either:
    - the steady-rate test fires: the rate is steady within 20 % and finishing would stall longer than refetching; or
@@ -122,13 +128,15 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
   calibration data.
 - **One decision per segment, downward only by abandonment.** As in W1's `svc:` arms, replacements are never
   abandoned and are not decision points.
-- Every constant lives in the configuration (`srch_abm_rqbins1` sha256 `9e0a8ec6…`; `srch_abm` `61ee1f78…`).
+- Every constant lives in the configuration (sha256: `srch_abm_rqbins1_never_j2` `a05f0639…`, `srch_abm_rqbins1`
+  `9b4a9a46…`, `srch_abm` `7c200cce…`).
   Nothing reads a global or an environment variable.
 
 ## Equivalence
 
 | config | SEL sessions identical (1200 windows x seeds 0-4) | decisions compared | browser parity mismatches |
 |---|---|---|---|
+| `srch_abm_rqbins1_never_j2` vs W3 `cfc7816b` (browser: `7fcbb652`) | 6000 / 6000 (no abandons by design) | 294 000 | 0 (3250 /decide, 2439 /progress, 0 abandons) |
 | `srch_abm_rqbins1` vs W3 `d4c60121` | 6000 / 6000 (583 with abandons) | 294 000 | 0 (3250 /decide, 2167 /progress, 18 abandons) |
 | `srch_abm` vs W3 `fc07509a` | 6000 / 6000 (607 with abandons) | 294 000 | 0 (3250 /decide, 2198 /progress, 17 abandons) |
 

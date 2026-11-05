@@ -46,7 +46,7 @@ def test_browser_sample_identical() -> None:
         assert r["calls"]["abandon"] >= 1
 
 
-@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1"])
+@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1", "srch_abm_rqbins1_never_j2"])
 def test_recorded_sel_run_is_identical(sub: str) -> None:
     f = RESULTS / sub / "SEL_SUMMARY.json"
     if not f.exists():
@@ -56,10 +56,11 @@ def test_recorded_sel_run_is_identical(sub: str) -> None:
     assert s["identical"] == s["sessions"] and not s["not_identical"]
 
 
-@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1"])
+@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1", "srch_abm_rqbins1_never_j2"])
 def test_recorded_browser_parity(sub: str) -> None:
     f = RESULTS / sub / "BROWSER_PARITY.json"
     if not f.exists():
         pytest.skip("no recorded browser parity run")
     s = json.loads(f.read_text())
-    assert s["mismatches"] == 0 and s["decide"] > 0 and s["progress"] > 0 and s["abandon"] > 0
+    assert s["mismatches"] == 0 and s["decide"] > 0 and s["progress"] > 0
+    assert (s["abandon"] == 0) == sub.endswith("never_j2")  # the never rule is consulted but never fires
