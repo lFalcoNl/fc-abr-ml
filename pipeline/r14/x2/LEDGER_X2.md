@@ -175,3 +175,15 @@ hys5 is the only cell that keeps the primaries (min z 3.50) and closes the Robus
 - Amendment A-N5-1 (before any N5 run, after the list counts only): under natural sampling the held-out set had only 85 slow windows of 1000.
   The held-out regret set is now 500 slow + 500 normal H windows (W4b stratum; one per recording; seeds 15599/15598). The play sets stay natural (round 1: 280 slow of 4000).
   Lists: x2/n5/lists/. r150 has 70,174 recordings: H 14,200, loop 55,974. The extended file windows6_train6x.npz has sha256 3fe95dac... (load15x extend).
+
+### N5 round 1 result (M1 vs M0 = R14 pick + f100, K76): DOES NOT IMPROVE. The loop stops with no survivor (pre-registered stop rule)
+- Data: 4000 loop windows, 196,000 labelled decisions, mean regret 0.47 J/decision.
+- Regret model (covariate-only, OOF): Spearman(g, c) 0.33; the top decile of g holds 90.5% of the regret. Weights: slow mean 4.23, normal 0.76.
+- Fine-tune: weighted validation pinball improves in every instance (s0 0.0661 -> 0.0609 ... s4 0.0676 -> 0.0620).
+- Pre-filter (a), eval_E calibrated pinball:
+  - slow 0.0681 -> 0.0681; normal 0.0601 -> 0.0569;
+  - slow P05/P20/P50 0.061/0.223/0.533 -> 0.071/0.237/0.563.
+- Pre-filter (b), held-out regret (500 slow + 500 normal H windows): Δ (M1 − M0) pooled −0.030 [−0.162, +0.094]; slow −0.051 (4.017 -> 3.965), normal −0.008. The upper bound ≥ 0, so M1 does NOT improve.
+- Reading: on-policy, regret-weighted data improves the forecaster's own loss but not the decisions on held-out recordings (slow −1.3%, CI includes 0).
+  This agrees with MISTAKES.md: the binding error is information that the observation features do not carry, not a fitting or weighting problem.
+- Files: x2/n5/results/r1/ (models, rq map, eval_E, held-out). Nothing goes to D300; nothing goes to W6.
