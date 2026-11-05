@@ -3,7 +3,7 @@
 # usage: runner2_push.sh K [N=16]
 cd "$(dirname "$0")"
 K=$1; N=${2:-16}
-B=r14-w3-runner2-$K
+B=${RUNNER_BRANCH:-r14-w3-runner2-$K}
 if [ "$(git branch --show-current)" != "$B" ]; then git checkout -q -b $B; fi
 n=0
 for j in 0 1 2 3; do
