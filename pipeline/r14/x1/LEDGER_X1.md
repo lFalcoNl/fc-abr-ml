@@ -139,3 +139,5 @@ Pre-filter (implementation of W3's registered rule "OOF slow pinball >= 2% vs th
   mean) is not worse by more than 0.005. Fail -> N4 killed before D300.
 Survivor: R15-0 recipe retrain with the N4 inputs on own runners (r150 positions, same shards/seeds), rq out of fold on cal_r150, then the D300 screen
 with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
+- N4 pre-filter result (20:15Z; out/n4_gate.json; cal_r150, 1942 windows x 49 decisions, 742 slow windows): PASS. Slow pinball h<=8 s -2.95%
+  (fold 0 -3.38%, fold 1 -2.51%), normal -0.27%, slow coverage deviation change -0.0001; the progress split is defined on 42% of slow decisions.

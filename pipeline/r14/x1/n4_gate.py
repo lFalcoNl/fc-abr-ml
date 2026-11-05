@@ -7,7 +7,8 @@ import sys
 
 import numpy as np
 
-import b0_gate as B
+sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
+import b0_gate as B  # noqa: E402
 
 IDX = [list(B.TAUS).index(t) for t in (0.05, 0.2, 0.5)]
 
