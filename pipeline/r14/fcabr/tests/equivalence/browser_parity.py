@@ -30,7 +30,6 @@ import stacks  # noqa: E402
 W1 = Path(os.environ.get("FCABR_W1MIN", "/home/user/w1min"))
 SYNTH = stacks.W3 / "sim14" / "traces"
 SEG_S = 2.0
-N_SEGMENTS = 50
 
 
 def reference_session(seed: int) -> Any:
@@ -92,7 +91,7 @@ def drive(trace_kbps: list[float], rtt_ms: list[float], seed: int) -> dict[str, 
     last: dict[str, Any] | None = None
     calls = {"decide": 0, "progress": 0, "abandon": 0}
     bad: list[tuple[Any, ...]] = []
-    for idx in range(N_SEGMENTS):
+    for idx in range(new.session.ctl.cfg.player.n_segments):  # the whole video the configuration plans for
         body = {"path": "/decide", "k": idx, "buffer_s": buf, "playing": playing, "last": last}
         a_ref, a_new = answer(ref, dict(body)), answer(new, dict(body))
         calls["decide"] += 1
