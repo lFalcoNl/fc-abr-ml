@@ -47,7 +47,8 @@ N_TICKS = 128            # length of a scenario trace (s); beyond it the trace w
 WEIGHTS = (0.5, 0.3, 0.2)
 RISKS = ("cvar", "wmean", "pmass")
 Q_SETS = {"P05_P20_P50": (0.05, 0.2, 0.5), "P10_P30_P50": (0.1, 0.3, 0.5),
-          "P10_P50_P90": (0.1, 0.5, 0.9), "P10_P30_P50_P70_P90": (0.1, 0.3, 0.5, 0.7, 0.9)}       # audit-1 E3: symmetric sets (with risk 'pmass')
+          "P10_P50_P90": (0.1, 0.5, 0.9), "P10_P30_P50_P70_P90": (0.1, 0.3, 0.5, 0.7, 0.9),       # audit-1 E3: symmetric sets (with risk 'pmass')
+          "P05_P30_P50_P70_P95": (0.05, 0.3, 0.5, 0.7, 0.95), "P05_P20_P50_P80_P95": (0.05, 0.2, 0.5, 0.8, 0.95)}   # triage-5: P05-anchored (TAUS6 grid points; no P25/P75 on it)
 
 
 def q_levels(name: str) -> tuple[float, ...]:

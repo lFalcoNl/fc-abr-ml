@@ -9,9 +9,10 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 tag, base, cells = sys.argv[1], sys.argv[2], sys.argv[3].split(",")
-res = {m: json.loads((HERE / f"results/sel_v2msavg/{f}").read_text())["variants"] for m, f in (("raw", "SCREEN.json"), ("sym", "SCREEN_sym.json"))}
+D = sys.argv[4] if len(sys.argv) > 4 else "sel_v2msavg"          # rows/results dir (re-check on fresh seeds: sel_v2ms59avg)
+res = {m: json.loads((HERE / f"results/{D}/{f}").read_text())["variants"] for m, f in (("raw", "SCREEN.json"), ("sym", "SCREEN_sym.json"))}
 SIX = [(c, m) for c in ("dashjs_bola", "fugu") for m in ("yin_qoe_bitrate", "rebuffer_ratio", "vmaf_mean")]
-rows = lambda k: {json.loads(l)["i"]: json.loads(l) for l in open(HERE / f"runs/sel_v2msavg/{k}.jsonl")}  # noqa: E731
+rows = lambda k: {json.loads(l)["i"]: json.loads(l) for l in open(HERE / f"runs/{D}/{k}.jsonl")}  # noqa: E731
 B = rows(base)
 rng = np.random.default_rng(15)
 
@@ -50,5 +51,5 @@ for k in [base] + cells:
     L.append(f"| {'BASE ' + k if k == base else k.replace(base, 'BASE')} | {zz['raw'][1]}/{zz['sym'][1]} | {', '.join(f'{x:.2f}' for x in zz['raw'][0])} | "
              f"{', '.join(f'{x:.2f}' for x in zz['sym'][0])} | {min(zz['raw'][0]):.2f}/{min(zz['sym'][0]):.2f} | {vf['advantage']:+.3f} [{vf['ci95'][0]:+.3f},{vf['ci95'][1]:+.3f}] | "
              f"{rb[0]:+.4f}/{rb[1]:+.4f} | " + " | ".join(d) + " |")
-(HERE / f"results/sel_v2msavg/MS_{tag}.md").write_text("\n".join(L) + "\n")
+(HERE / f"results/{D}/MS_{tag}.md").write_text("\n".join(L) + "\n")
 print("\n".join(L))

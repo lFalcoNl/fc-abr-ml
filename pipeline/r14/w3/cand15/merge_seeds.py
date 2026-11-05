@@ -1,7 +1,7 @@
 """Audit-1 multi-seed rows -> one row per window and ML cell: the mean over the 5 ML seeds of every numeric metric (m, alt, st scalars), so that score_screen.py /
 analysis14 (one paired row per window and arm, recording-clustered bootstrap) run unchanged.  Comparator rows (seed-free) are copied from runs/<list>_v2.
 Rows must be rescored with main's metrics first (rescore_main.py runs/<list>_v2ms).  A cell is merged only when every window has every seed.
-  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4] [--bola-fix]   ->  runs/<list>_v2msavg/<key>.jsonl (+ comparator files)
+  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4] [--bola-fix] [--out=DIR]   ->  runs/<DIR or list_v2msavg>/<key>.jsonl (+ comparator files)
 --bola-fix: dashjs_bola rows from runs/<list>_v2bf (audit-1 V1 fixed port) instead of runs/<list>_v2."""
 import glob
 import json
@@ -33,7 +33,8 @@ def main():
     lst = args[0]
     seeds = [int(x) for x in (args[1] if len(args) > 1 else "0,1,2,3,4").split(",")]
     src, base = HERE / "runs" / f"{lst}_v2ms", HERE / "runs" / f"{lst}_v2"
-    dst = HERE / "runs" / f"{lst}_v2msavg"
+    out = next((x.split("=", 1)[1] for x in sys.argv if x.startswith("--out=")), f"{lst}_v2msavg")     # re-check on fresh seeds: own dir
+    dst = HERE / "runs" / out
     dst.mkdir(exist_ok=True)
     wins = {w["i"] for w in json.loads((HERE / "lists" / f"{lst}.json").read_text())["windows"]}
     by = defaultdict(lambda: defaultdict(dict))                      # key -> i -> seed -> row
@@ -41,7 +42,8 @@ def main():
         for l in open(f):
             r = json.loads(l)
             assert r.get("metrics") == MAIN, (f, "rescore first")
-            by[r["key"]][r["i"]][r["seed"]] = r
+            if r["seed"] in seeds:                                   # only the requested seeds (seeds 0-4 and 5-9 share runs/<list>_v2ms)
+                by[r["key"]][r["i"]][r["seed"]] = r
     for key, d in sorted(by.items()):
         if set(d) != wins or any(set(d[i]) != set(seeds) for i in d):
             print("incomplete", key, len(d), "windows")

@@ -239,7 +239,7 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         out["srch_q"] = str(lv.get("srch_q", "P05_P20_P50"))
         out["srch_risk"] = str(lv.get("srch_risk", "cvar"))
         if out["srch_lam"] <= 0 or out["srch_H"] < 1 or out["srch_beam"] < 1 or out["srch_risk"] not in ("cvar", "wmean", "pmass") \
-                or out["srch_q"] not in ("P05_P20_P50", "P10_P30_P50", "P10_P50_P90", "P10_P30_P50_P70_P90"):
+                or out["srch_q"] not in ("P05_P20_P50", "P10_P30_P50", "P10_P50_P90", "P10_P30_P50_P70_P90", "P05_P30_P50_P70_P95", "P05_P20_P50_P80_P95"):
             raise ValueError(f"srch levers {out}")
         # terminal value of the rollout buffer (srch15.RungValues): present in the normalised dict only when on (>0)
         for kk, dflt in (("srch_tv", 0.0), ("srch_tvr", 0.0), ("srch_tv_cap", 20.0), ("srch_tv_ref", 8.0)):
