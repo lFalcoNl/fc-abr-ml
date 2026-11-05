@@ -120,3 +120,30 @@ class BrowserSession:
     @property
     def refetch_rung(self) -> int:
         return self.ctl.abandon.refetch_rung
+
+
+class DeciderSession:
+    """:class:`BrowserSession` with the surface of W1's decision service (``realplayer13/decider.answer``):
+    ``record(Download)``, ``decide``, ``checking``, ``check``, ``rule`` and ``abandon.refetch``."""
+
+    rule = "ml"  # the page asks /progress every second; dash.js's own AbandonRequestsRule never runs
+
+    def __init__(self, ctl: Controller) -> None:
+        self.session = BrowserSession(ctl)
+        self.abandon = self
+        self.refetch = self.session.refetch_rung
+        self.meta = {"fcabr_config": ctl.cfg.name, "config_sha256": ctl.cfg.sha256, "seed": ctl.seed}
+
+    def record(self, d: Any) -> None:
+        """``d``: the decider's Download (rung, size_kbit, fetch_s, final_s, rtt_ms = time to first byte)."""
+        self.session.record(d.rung, d.size_kbit, d.fetch_s, d.final_s, d.rtt_ms / 1000.0)
+
+    def decide(self, buffer_s: float, playing: bool) -> int:
+        return self.session.decide(buffer_s, playing)
+
+    @property
+    def checking(self) -> bool:
+        return self.session.checking
+
+    def check(self, sec: float, got_kbit: float, ttfb_s: float | None, buffer_s: float) -> bool:
+        return self.session.check(sec, got_kbit, ttfb_s, buffer_s)

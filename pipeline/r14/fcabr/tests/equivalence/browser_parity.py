@@ -2,11 +2,12 @@
 
 Reference = W1's browser bookkeeping (realplayer13/control.py ``MeasuredSession``: download records, physics-v4
 state, the candidate's own first rung as in realdash14/decider14.py) around W3's Candidate15 srch_abm policy and its
-stepwise abandonment rule (``Candidate15.stepwise_abandon``). New = :class:`fcabr.adapters.BrowserSession`.
+stepwise abandonment rule (``Candidate15.stepwise_abandon``). New = :class:`fcabr.adapters.DeciderSession`.
 
-A small player emulator drives both on a capacity trace: one /decide per segment (with the record of the previous
-download), one /progress per second of a download under the rule, a refetch at the answered rung after an
-abandonment. The emulator follows the reference's answers; every answer of fcabr must equal it.
+A small player emulator drives both through W1's ``realplayer13/decider.answer`` (the harness's wire bodies) on a
+capacity trace: one /decide per segment (with the record of the previous download), one /progress per second of a
+download under the rule, a refetch at the answered rung after an abandonment. The emulator follows the reference's
+answers; every answer of fcabr (rung, rule, check flag, abandon, refetch rung) must equal it.
 
 Traces: the five synthetic outage traces of the W1 decider parity set (pipeline/r14/w3/sim14/traces/synth_*.json),
 seeds 0-4, plus the first SEL windows of each stratum.
@@ -70,56 +71,55 @@ def reference_session(seed: int) -> Any:
 
 def fcabr_session(seed: int) -> Any:
     stacks.setup()
-    from fcabr.adapters import BrowserSession
+    from fcabr.adapters import DeciderSession
     from fcabr.controller import Controller
 
-    return BrowserSession(Controller.build(seed, stacks.PKG_ROOT / "fcabr" / "configs" / f"{stacks.CONFIG}.json"))
+    return DeciderSession(Controller.build(seed, stacks.PKG_ROOT / "fcabr" / "configs" / f"{stacks.CONFIG}.json"))
 
 
 def drive(trace_kbps: list[float], rtt_ms: list[float], seed: int) -> dict[str, Any]:
-    """Emulate one session; return call counts and mismatches."""
+    """Emulate one session through W1's ``decider.answer`` (wire bodies); return call counts and mismatches."""
     sys.path.insert(0, str(W1 / "realplayer13"))
-    from control import Download
+    from decider import answer
 
     from fcabr.ttp import CapacityPath, deliver
 
     ref, new = reference_session(seed), fcabr_session(seed)
+    sizes_of = new.session.ctl.media.size_row
     path = CapacityPath(tuple(trace_kbps), 0.0)
     rtt_at = lambda t: rtt_ms[max(0, int(t)) % len(rtt_ms)] / 1000.0  # noqa: E731
     t, buf, playing = 0.0, 0.0, False
+    last: dict[str, Any] | None = None
     calls = {"decide": 0, "progress": 0, "abandon": 0}
     bad: list[tuple[Any, ...]] = []
     for idx in range(N_SEGMENTS):
-        r_ref, r_new = ref.decide(buf, playing), new.decide(buf, playing)
+        body = {"path": "/decide", "k": idx, "buffer_s": buf, "playing": playing, "last": last}
+        a_ref, a_new = answer(ref, dict(body)), answer(new, dict(body))
         calls["decide"] += 1
-        if r_ref != r_new:
-            bad.append(("decide", idx, r_ref, r_new))
-        rung = r_ref
+        if a_ref != a_new:
+            bad.append(("decide", idx, a_ref, a_new))
+        rung = a_ref["rung"]
         target = 30.0 if rung == 7 else 12.0
         if playing and buf + SEG_S > target + SEG_S:
             w = buf + SEG_S - target - SEG_S
             t, buf = t + w, buf - w
-        sizes = ref._request[1]
+        sizes = sizes_of(idx)
         buf_req, t0, rtt = buf, t, rtt_at(t)
         end, _, _ = deliver(path, t0, sizes[rung], rtt)
-        if ref.checking != new.checking:
-            bad.append(("checking", idx, ref.checking, new.checking))
         final_rung, t_final = rung, t0
-        if ref.checking:
+        if a_ref["check"]:
             k = 1.0
             while t0 + k < end:
                 got = deliver(path, t0, sizes[rung], rtt, stop_at=t0 + k)[1]
-                a_ref = ref.check(k, got, rtt, buf_req)
-                a_new = new.check(k, got, rtt, buf_req)
+                pb = {"path": "/progress", "sec": k, "got_kbit": got, "ttfb_s": rtt, "buffer_s": buf_req}
+                p_ref, p_new = answer(ref, dict(pb)), answer(new, dict(pb))
                 calls["progress"] += 1
-                if a_ref != a_new:
-                    bad.append(("progress", idx, k, a_ref, a_new))
-                if a_ref:
+                if p_ref != p_new:
+                    bad.append(("progress", idx, k, p_ref, p_new))
+                if p_ref["abandon"]:
                     calls["abandon"] += 1
-                    final_rung, t_final = 0, t0 + k
-                    if new.refetch_rung != 0:
-                        bad.append(("refetch", idx, 0, new.refetch_rung))
-                    end, _, _ = deliver(path, t_final, sizes[0], rtt)
+                    final_rung, t_final = p_ref["rung"], t0 + k
+                    end, _, _ = deliver(path, t_final, sizes[final_rung], rtt)
                     break
                 k += 1.0
         dl, final = end - t0, end - t_final
@@ -129,9 +129,14 @@ def drive(trace_kbps: list[float], rtt_ms: list[float], seed: int) -> dict[str, 
         else:
             buf += SEG_S
             playing = buf >= 2.0
-        size = sizes[final_rung]
-        ref.record(Download(final_rung, size, dl, final, rtt * 1000.0, final_rung != rung))
-        new.record(final_rung, size, dl, final, rtt)
+        last = {
+            "rung": final_rung,
+            "bytes": sizes[final_rung] * 1000 / 8,
+            "fetch_s": dl,
+            "final_s": final,
+            "ttfb_s": rtt,
+            "abandoned": final_rung != rung,
+        }
     return {"calls": calls, "mismatches": bad}
 
 
