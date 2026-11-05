@@ -20,7 +20,7 @@ import x3common as X  # noqa: E402
 OUT = X.OUT / "r15"
 ROOT = HERE.parents[2]
 BANK_MAX = 4_000_000
-N_SHARDS = 16
+N_SHARDS = {"r1": 16, "r2": 32}                                   # W3 19:55Z: r2 built in 32 contiguous shards (same row order)
 
 
 def branches():
@@ -51,7 +51,7 @@ def shard_files(branch):
 
 def need():
     have = branches()
-    want = [f"r14-w3-r15b-{r}-{k}" for r in ("r1", "r2") for k in range(N_SHARDS)]
+    want = [f"r14-w3-r15b-{r}-{k}" for r in ("r1", "r2") for k in range(N_SHARDS[r])]
     missing = [b for b in want if b not in have]
     if missing:
         raise SystemExit(f"missing shard branches: {missing}")
