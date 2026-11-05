@@ -20,6 +20,8 @@ HERE = Path(__file__).resolve().parent
 FABLE = Path(os.environ.get("R15_FABLE", "/home/user/fc-abr-fable"))
 sys.path[:0] = [str(FABLE / "pipeline"), str(FABLE / "abr_v2" / "src")]
 import forecast8 as F8  # noqa: E402
+sys.path.insert(0, str(HERE))
+import p6cache  # noqa: E402,F401  (PIPELINE_SPEED A2: puffer6.load reads each split once per process; identical traces)
 
 N_SEEDS = 5
 
@@ -36,7 +38,7 @@ def bank(behaviours, pos, path, fset):
 def train_seed(job):
     """forecast8._train_seed with the output directory as an argument (same code otherwise)."""
     import torch
-    torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "1")))
+    torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))    # A8: f-series value (1 vs 4 threads give different weights)
     from abr.training.capacity6 import save, train
     k, tag, conf, banks, out_dir = job
     zs = [np.load(b) for b in banks]
@@ -49,7 +51,8 @@ def train_seed(job):
                       log=lambda s: print(f"[lc {tag} s{k}] {s}", flush=True), grid=np.asarray(conf["grid"], dtype=np.float64))
     out = Path(out_dir) / f"rc8_{tag}_s{k}.pt"
     save(str(out), net, {**meta, "seed": 1000 + k, "banks": [Path(b).name for b in banks]})
-    return {"seed": k, "net": str(out), "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "val_pinball": meta["val_pinball"], "n_bank": int(len(x))}
+    return {"seed": k, "net": str(out), "sha256": hashlib.sha256(out.read_bytes()).hexdigest(), "val_pinball": meta["val_pinball"], "n_bank": int(len(x)),
+            "torch_threads": torch.get_num_threads(), "torch_version": torch.__version__}
 
 
 def main():
@@ -68,12 +71,8 @@ def main():
         bank(conf["behaviours"], pos, b1, fset)
     print(f"[lc {tag}] bank r1 {time.time() - t0:.0f}s", flush=True)
     tw = int(os.environ.get("TRAIN_WORKERS", "1"))
-    r1 = [out / f"rc8_{tag}r1_s{k}.pt" for k in range(N_SEEDS)]
-    if all(f.exists() for f in r1):
-        seeds = [{"seed": k, "net": str(f)} for k, f in enumerate(r1)]
-    else:
-        with ProcessPoolExecutor(tw) as ex:
-            seeds = list(ex.map(train_seed, [(k, f"{tag}r1", conf, [str(b1)], str(out)) for k in range(N_SEEDS)]))
+    r1 = out / f"rc8_{tag}r1_s0.pt"                                    # A3: only round-1 seed 0 feeds DAgger (seeds 1-4 were never read; final nets identical)
+    seeds = [{"seed": 0, "net": str(r1)}] if r1.exists() else [train_seed((0, f"{tag}r1", conf, [str(b1)], str(out)))]
     d = conf["dagger"]
     dpos = [p for p in pos if any(lo <= p < hi for lo, hi in d["ranges"])]
     b2 = work / f"bank_{tag}_r2.npz"
