@@ -8,7 +8,8 @@ ROOT=$(cd "$(dirname "$0")/../../../.." && pwd); X=$ROOT/pipeline/r14/x1/n4
 cd $ROOT; git fetch -q origin claude/r14-x1
 git config user.email >/dev/null || git config user.email noreply@anthropic.com; git config user.name >/dev/null || git config user.name x1-n4-runner
 # ---- setup
-python3 -c "import torch" 2>/dev/null || python3 -m pip install -q --no-cache-dir --timeout 30 --retries 20 torch scipy numpy
+for i in 1 2 3 4 5 6; do python3 -c "import torch, scipy" 2>/dev/null && break; python3 -m pip install -q --no-cache-dir --timeout 60 --retries 20 torch scipy numpy || sleep $((20*i)); done
+python3 -c "import torch, scipy" || { echo "torch install Error"; exit 1; }
 python3 -c "import itu_p1203" 2>/dev/null || (git show origin/claude/r14-x1:pipeline/r14/w3/cand15/runner_p1203.sh > /tmp/runner_p1203.sh && bash /tmp/runner_p1203.sh >/dev/null)
 if [ ! -d /home/user/fc-abr-fable ]; then
   git fetch -q origin claude/r14-fable
