@@ -20,7 +20,7 @@ import x3common as X  # noqa: E402
 OUT = X.OUT / "r15"
 ROOT = HERE.parents[2]
 BANK_MAX = 4_000_000
-N_SHARDS = {"r1": 16, "r2": 32}                                   # W3 19:55Z: r2 built in 32 contiguous shards (same row order)
+N_SHARDS = {"r1": 16, "r2": 8}                                    # W3 20:00Z: r2 = 8 contiguous shards (6204 dagger-range positions)
 
 
 def branches():
