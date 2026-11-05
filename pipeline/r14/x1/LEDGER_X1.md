@@ -150,3 +150,4 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   (manifest included + guard); local check: position 70590, all 5 behaviours, first 28 inputs and targets identical to R15-0's rows (max diff 0.0).
   All r1 shards are rebuilt; the wrong ones are overwritten on the same branches.
 - N4 runners restarted as fresh sessions on branches r14-x1-n4b-* (old r14-x1-n4-* branches hold the invalid nominal-size banks; not used).
+- r1 shard check (check_shards.py, 20:35Z): old-prefix branches r14-x1-n4-r1-k1..k15 were rebuilt by the old runners with the fixed script and pass (size inputs vary; chunk 0 identical to R15-0 on the 28 base inputs and targets, k11 has no R15-0 counterpart to compare); k0 comes from r14-x1-n4b-r1-k0. Trainer sources = these verified branches (N4_R1_SRCS).

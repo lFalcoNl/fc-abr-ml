@@ -39,7 +39,7 @@ if [ "$mode" = bank ]; then
   files=$(cd $ROOT && ls pipeline/r14/x1/n4/bank/r150n4_${RND}_k$(printf %02d $K)_c*.npz)
 else
   SEED=$1; WHAT=$2; B=r14-x1-n4b-t$WHAT-s$SEED
-  SRCS=$(for k in $(seq 0 15); do printf "r14-x1-n4b-r1-k%d," $k; done)
+  SRCS=${N4_R1_SRCS:-$(for k in $(seq 0 15); do printf "r14-x1-n4b-r1-k%d," $k; done)}     # N4_R1_SRCS: explicit verified r1 shard branches
   [ "$WHAT" = final ] && SRCS=$SRCS$(for k in $(seq 0 7); do printf "r14-x1-n4b-r2-k%d," $k; done)
   (cd /home/user/fc-abr-fable/abr_v2 && TORCH_THREADS=$(nproc) python3 -I $X/n4_shard.py train r150n4 $SEED $WHAT ${SRCS%,})
   rm -f $X/bank/_r150n4_*
