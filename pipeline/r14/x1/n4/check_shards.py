@@ -3,9 +3,10 @@ R15-0's shard (W3 branch r14-w3-r15b-<rnd>-K), when that branch exists.   python
 import io, subprocess, sys
 import numpy as np
 rnd, n = sys.argv[1], int(sys.argv[2])
+PFX = sys.argv[3] if len(sys.argv) > 3 else "r14-x1-n4b"
 g = lambda *a: subprocess.run(["git", *a], capture_output=True, check=False)
 for k in range(n):
-    b = f"r14-x1-n4b-{rnd}-k{k}"
+    b = f"{PFX}-{rnd}-k{k}"
     if g("fetch", "-q", "origin", b).returncode:
         print(k, "no branch"); continue
     fs = [f for f in g("ls-tree", "-r", "--name-only", f"origin/{b}").stdout.decode().split() if f"/x1/n4/bank/r150n4_{rnd}_k{k:02d}_c" in f]
