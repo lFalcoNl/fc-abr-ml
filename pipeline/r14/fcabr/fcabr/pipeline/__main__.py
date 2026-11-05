@@ -1,6 +1,7 @@
 """One command line for the pipeline stages (PIPELINE_SPEED C2).
 
     python3 -I -m fcabr.pipeline screen --w3 ROOT --list d300 --config CONFIG [--shard K/N] [--out DIR] [--cache DIR]
+    python3 -I -m fcabr.pipeline gate --arm ml=GLOB --arm dashjs_throughput=GLOB ... [--ref REF] --out gate.json
     python3 -I -m fcabr.pipeline boot PLAN.json K N
 
 Further stages (data, bank, train, calibrate, gate, compare, collect) are added here as they move into fcabr.
@@ -23,6 +24,12 @@ def main(argv: list[str]) -> int:
     sc.add_argument("--shard", default="0/1")
     sc.add_argument("--out", type=Path, default=Path("runs/fcabr"))
     sc.add_argument("--cache", type=Path, default=None)
+    gt = sub.add_parser("gate", help="the registered analysis (main's analysis14) on scored rows")
+    gt.add_argument("--arm", action="append", required=True, metavar="ARM=GLOB", help="arm rows, in analysis order")
+    gt.add_argument("--ref", default=None, help="git ref of analysis14 (default: the working tree's, = main's)")
+    gt.add_argument("--b", type=int, default=10000)
+    gt.add_argument("--seed", type=int, default=14050)
+    gt.add_argument("--out", type=Path, required=True)
     bt = sub.add_parser("boot", help="run a runner plan (preflight, stages, push)")
     bt.add_argument("plan")
     bt.add_argument("k")
@@ -32,6 +39,15 @@ def main(argv: list[str]) -> int:
         from fcabr.pipeline.boot import main as boot_main
 
         return boot_main([a.plan, a.k, a.n])
+    if a.stage == "gate":
+        from fcabr.pipeline.gate import run as gate_run
+
+        arms = dict(x.split("=", 1) for x in a.arm)
+        g = gate_run(arms, a.ref, a.seed, a.b, a.out)
+        print(
+            "GATE", g["decision"], f"{g['primary_passed']}/{g['primary_of']}", f"min z {g['primary_min_z']:.2f}", a.out
+        )
+        return 0
     from fcabr.pipeline.screen import ScreenArgs, run
 
     k, n = (int(x) for x in a.shard.split("/"))

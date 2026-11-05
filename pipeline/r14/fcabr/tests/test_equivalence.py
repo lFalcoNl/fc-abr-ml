@@ -120,3 +120,12 @@ def test_recorded_pipeline_screen_d300() -> None:
         pytest.skip("no recorded pipeline screen")
     s = json.loads(f.read_text())
     assert s["rows"] == s["committed"] == s["identical"] == 300 and set(s["manifests"]) == {"done"}
+
+
+def test_recorded_gate_check() -> None:
+    """C2 gate: fcabr.pipeline.gate reproduces W3's committed E1 gate.json for every cell."""
+    f = RESULTS / "GATE_CHECK.json"
+    if not f.exists():
+        pytest.skip("no recorded gate check")
+    cells = json.loads(f.read_text())["cells"]
+    assert len(cells) == 8 and all(c["identical"] for c in cells.values())
