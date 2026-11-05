@@ -71,8 +71,8 @@ for name, rule in RULES.items():
     for tag, T in (("actual_k3", tests), ("perfect_ml_rebuffer", tests_pm)):
         for subset in ("12", "9"):
             TT = T if subset == "12" else {k: v for k, v in T.items() if not k.startswith("fugu")}
-            r = P.plan(cl, TT, sims=2000, source="simulator", strata=lab, mix={"slow": .5, "normal": .5})
-            res[f"{tag}_{subset}"] = {"N_joint": r["N"], "joint": {N: r["curve"][N]["all"] for N in ("2000", "4000", "6000")},
+            r = P.plan(cl, TT, sims=2000, source="simulator", strata=lab, mix={"slow": .5, "normal": .5}, cap=12000)
+            res[f"{tag}_{subset}"] = {"N_joint": r["N_joint"], "joint": {N: r["curve"][N]["all"] for N in ("2000", "4000", "6000")},
                                       "per_test_at_6000": r["curve"]["6000"]["per_test"],
                                       "dev_mean_advantage_5050": None}
     out["rules"][name] = res
