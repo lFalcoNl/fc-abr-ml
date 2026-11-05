@@ -96,3 +96,11 @@ in_flight rule: disclosed, it was seen before this registration.)
   for the new forecaster (W3's lc_runner steps); SEL 1200 imod K50, acceptance rule as registered (frontier anchored at the f100 baseline).
   Serving in sim: the same tcpfeat hook (R1 rate of the world trace x browser error sample). Disclosed approximation: the decision time used for the
   rate window is the world's state-building _sample_at time in both training and serving.
+
+## Close-out (2026-11-05 ~14:50Z, coordinator decision)
+- B1 killed before any result (bank stage only; no model, no SEL row). Reason: time (ETA past the 19:15Z deadline) and size (equivalent w 0.043 vs the
+  >= 0.25..0.5 the D1 ladder needs to move the Fugu VMAF test).
+- Recorded evidence: TCP_INFO delivery_rate (browser-realistic) adds ~4% slow-window forecast skill (B0, clean pool, cross-fitted by recording);
+  not promoted.
+- B-fix: R1 adopted by the registered tie-break with no material effect (Fugu agreement 0.8941 -> 0.8944; VMAF vs Fugu -0.448 -> -0.455).
+- A (ensemble): stopped unrun when the owner narrowed scope (g8c diagnostic collections killed; clean ensemble never built). No result.
