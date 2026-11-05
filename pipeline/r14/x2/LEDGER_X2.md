@@ -1,0 +1,24 @@
+# X2 LEDGER: imitation of the clairvoyant search (cost-sensitive DAgger), pre-registered 2026-11-05 before any collection run
+
+Code (sha256[:12]): 497c97942984 harness.py; 34aff8568bed collect.py; e13e6f0414d6 student.py; 22b6c7531801 fit.py; c2cdec26fa8c gate.py; c31aa05c38c9 run_sel.py; 
+Train list: w3/imit15/lists/train_windows.json sha256[:12] 449d9cfe3240 (2240 train6 windows, 1120 slow / 1120 normal, 1701 recordings, disjoint by recording from SEL/CONF/reserve_fresh).
+Base: origin/claude/r14-w3 e7647c4b.  Harness check: the pick through harness.py reproduces stored sel_v2ms pick rows bit-identically (copies arrays), 40/40 sessions (20 SEL windows x label on/off).
+
+## X2-C0 design (fixed)
+- Teacher: the pick's own search (sim_b model, lam 40, H6, beam 1, j2, tv2, srch_abm never-abandon fetch rule, rung-2 start, sim15 SCREEN_OPTS_V2) evaluated on the TRUE future
+  trace from the decider's rebuilt state on the true clock (= progF blend:1 / D1 w=1). Jt[r] for all 8 first rungs; label argmax (ties lower); cost c = max Jt - Jt.
+- Folds: sha256(recording) % 2. Instance = pos % 5.
+- DAgger: round 0 roll-in = the pick; rounds 1, 2 roll-in = student (variant a) of round r-1 trained on the OTHER fold. Every visited decision labelled. Data aggregated over rounds.
+- Student: student.py features (114, causal: forecaster features6, rq table subset, state, replacement state, scenario rates, the pick's comb and per-scenario J, the pick's choice),
+  MLP 128-128, loss w*CE(argmax Jt) + E_softmax[c]/s, w = 1 + c[r_pick]/s, s = median positive cost, strata 50/50; Adam 1e-3, wd 1e-4, 30 epochs, batch 512, seed 10r+f.
+- Variants: (a) argmax student; (b1) top3 = pick's comb argmax restricted to the student's top-3; (b2) prior = argmax(comb + s * log_softmax z).
+- Kill (per variant, gate.py after each round): cross-fit one-step clairvoyant regret c[r_variant] - c[r_pick] over all held-out decisions of rounds 0..r, pooled 0.5/0.5, recording-clustered
+  bootstrap B=2000; kill if the upper 95% bound >= 0. A variant killed at round r is not taken to SEL. Rounds stop early if all three are killed at round 1 (report negative).
+- SEL (survivors at round 2 only): run_sel.py, SEL 1200, instance i mod 5 (registered imod), decider = mean logits of r2_f0, r2_f1. Rows -> cand15/runs/sel_v2/x2_<mode>_r2.
+  Scoring: W3's pipeline (rescore_main_keys, rescore_v4, score_screen --calibrated rawsym) at B=2000; report all 12 z raw + sym, VMAF vs Fugu and reb vs BOLA with clustered CIs,
+  paired delta vs the pick (imod rows of sel_v2ms), stall split. Acceptance: beats the pick's lam 40/80/160 frontier (r2_frontier.py: reb-vs-BOLA z above the interpolated
+  frontier at the cell's VMAF-vs-Fugu advantage, raw AND sym), decider causal, latency p99 < 50 ms per decision (search + student, measured on the SEL rows), and no worse VMAF vs Fugu
+  than the pick by more than 0.05 unless the frontier criterion is met. Seed-mean (5 instances) only descriptive, only for an accepted cell.
+- Frontier/paired control: pick lam 40/80/160 at K=50 (sel_v2ms imod), the K under which all three exist. The K=76 pick is reported alongside as a descriptive pair.
+- Disclosure: the pick's forecaster and rq map were fit on train6, so its J features on train6 decisions are in-sample (audit R2: no measurable inflation); the student may over-trust them on SEL.
+  Teacher values are hindsight-optimistic (clairvoyant continuation).
