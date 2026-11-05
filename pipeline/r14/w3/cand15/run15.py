@@ -61,6 +61,12 @@ def key_of(lv: dict[str, Any]) -> str:
             k += f"_fd{n['srch_fade']:g}"
         if "srch_jump" in n:
             k += f"_j{n['srch_jump']}"
+        if "srch_shared" in n:
+            k += "_sh"
+        if "srch_tvs" in n:
+            k += f"_tvs{n['srch_tvs']:g}"
+        if "srch_cpr" in n:
+            k += "_cpr"
         if "fc_f1" in n:
             k += "_f1" + n["fc_f1"].replace("/", "-")
     if "ab_rule" in n:

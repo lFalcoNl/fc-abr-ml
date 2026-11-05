@@ -76,7 +76,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -238,8 +238,8 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         out["srch_beam"] = int(lv.get("srch_beam", 1))
         out["srch_q"] = str(lv.get("srch_q", "P05_P20_P50"))
         out["srch_risk"] = str(lv.get("srch_risk", "cvar"))
-        if out["srch_lam"] <= 0 or out["srch_H"] < 1 or out["srch_beam"] < 1 or out["srch_risk"] not in ("cvar", "wmean") \
-                or out["srch_q"] not in ("P05_P20_P50", "P10_P30_P50"):
+        if out["srch_lam"] <= 0 or out["srch_H"] < 1 or out["srch_beam"] < 1 or out["srch_risk"] not in ("cvar", "wmean", "pmass") \
+                or out["srch_q"] not in ("P05_P20_P50", "P10_P30_P50", "P10_P50_P90", "P10_P30_P50_P70_P90"):
             raise ValueError(f"srch levers {out}")
         # terminal value of the rollout buffer (srch15.RungValues): present in the normalised dict only when on (>0)
         for kk, dflt in (("srch_tv", 0.0), ("srch_tvr", 0.0), ("srch_tv_cap", 20.0), ("srch_tv_ref", 8.0)):
@@ -257,6 +257,16 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
     elif any(lv.get(x) not in (None, 0, False, "none", "None") for x in SRCH_KEYS[1:]):
         raise ValueError("srch_* levers need srch=1")
     # audit-1 E2: srch_fade = weight of the train6 fade scenario (search15/fade_e2.json); srch_jump = continuation jumps up to +-k rungs.  Present only when on.
+    # audit-1 E3/E5: srch_shared (one continuation for all scenarios), srch_tvs = s_ref (spread-aware terminal value), srch_cpr (change-point level reset)
+    for kk in ("srch_shared", "srch_cpr"):
+        if lv.get(kk) not in (None, 0, False, "none", "None"):
+            if not out.get("srch"):
+                raise ValueError(f"{kk} needs srch")
+            out[kk] = 1
+    if lv.get("srch_tvs") not in (None, 0, 0.0, False, "none", "None"):
+        if not out.get("srch") or "srch_tv" not in out or float(lv["srch_tvs"]) <= 0:
+            raise ValueError("srch_tvs needs srch and srch_tv")
+        out["srch_tvs"] = float(lv["srch_tvs"])
     if lv.get("srch_fade") not in (None, 0, 0.0, False, "none", "None"):
         if not out.get("srch") or not (0.0 < float(lv["srch_fade"]) < 1.0):
             raise ValueError("srch_fade needs srch and 0 < w < 1")
@@ -435,6 +445,10 @@ class ReplAwarePolicy:
                 self._srch.fade_w = self.lv["srch_fade"]
             if "srch_jump" in self.lv:
                 self._srch.jump = self.lv["srch_jump"]
+            if "srch_shared" in self.lv:                                       # audit-1 E3
+                self._srch.shared = True
+            if "srch_tvs" in self.lv:                                          # audit-1 E5
+                self._srch.tv_spread = self.lv["srch_tvs"]
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
         if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or "up_f" in self.lv or F3.TEST_FORCE:
@@ -800,6 +814,11 @@ class ReplAwarePolicy:
                 table = self._f1s.table(state, feats)
             else:
                 table = np.sort(inner._fc(feats), axis=0)                   # (taus, horizons) log relative capacity: the planner's own forecast
+            if "srch_cpr" in self.lv:                                       # audit-1 E5: change-point level reset (the last two goodputs both < lvl/2 or > 2 lvl)
+                from abr.policy.rcabr6 import transfer_goodputs
+                gp = transfer_goodputs(sizes, dls, rtts)
+                if len(gp) >= 2 and (all(g < 0.5 * lvl for g in gp[-2:]) or all(g > 2.0 * lvl for g in gp[-2:])):
+                    lvl = float(np.mean(gp[-2:]))
             traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms), lvl)
             S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
             if self._s16:

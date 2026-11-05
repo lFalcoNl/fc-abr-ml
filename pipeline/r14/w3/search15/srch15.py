@@ -45,8 +45,9 @@ assert FETCH_A1.__module__ == "abr.eval.abandon" and FETCH_A1.__name__ == "fetch
 
 N_TICKS = 128            # length of a scenario trace (s); beyond it the trace would wrap (sim physics): a rollout of H = 6 never gets there
 WEIGHTS = (0.5, 0.3, 0.2)
-RISKS = ("cvar", "wmean")
-Q_SETS = {"P05_P20_P50": (0.05, 0.2, 0.5), "P10_P30_P50": (0.1, 0.3, 0.5)}
+RISKS = ("cvar", "wmean", "pmass")
+Q_SETS = {"P05_P20_P50": (0.05, 0.2, 0.5), "P10_P30_P50": (0.1, 0.3, 0.5),
+          "P10_P50_P90": (0.1, 0.5, 0.9), "P10_P30_P50_P70_P90": (0.1, 0.3, 0.5, 0.7, 0.9)}       # audit-1 E3: symmetric sets (with risk 'pmass')
 
 
 def q_levels(name: str) -> tuple[float, ...]:
@@ -55,9 +56,18 @@ def q_levels(name: str) -> tuple[float, ...]:
     return Q_SETS[name]
 
 
-def combine(J: np.ndarray, risk: str) -> np.ndarray:
+def pmass_weights(taus: tuple[float, ...]) -> np.ndarray:
+    """audit-1 E3: probability mass of each quantile scenario = the length of its interval between the midpoints to its neighbours in [0, 1]."""
+    t = np.asarray(taus, float)
+    edges = np.concatenate([[0.0], (t[1:] + t[:-1]) / 2.0, [1.0]])
+    return np.diff(edges)
+
+
+def combine(J: np.ndarray, risk: str, taus: tuple[float, ...] | None = None) -> np.ndarray:
     """J: (K scenarios, n rungs) -> (n rungs,) risk-adjusted objective."""
     K = J.shape[0]
+    if risk == "pmass":
+        return pmass_weights(taus) @ J
     if risk == "wmean":
         w = np.asarray(WEIGHTS[:K] if K <= len(WEIGHTS) else [1.0] * K, float)
         return (w / w.sum()) @ J
@@ -184,6 +194,8 @@ class Srch:
         self.fade_w = 0.0                        # audit-1 E2 lever srch_fade: weight of the train6 fade scenario (fade_e2.json); 0 = off
         self.jump = 1                            # audit-1 E2 lever srch_jump: continuation children last + d, |d| <= jump (1 = hold/-1/+1 = off)
         self.fade_log_rel: Any = None
+        self.shared = False                      # audit-1 E3 lever srch_shared: one continuation for all scenarios (chosen on the combined objective)
+        self.tv_spread = 0.0                     # audit-1 E5 lever srch_tvs = s_ref: tv scaled by min(2, spread / s_ref), spread = log(P50 / lowest) mean rate over 8 s
 
     def row_index(self, taus6: np.ndarray) -> list[int]:
         return [int(np.flatnonzero(np.isclose(taus6, q))[0]) for q in self.taus]
@@ -227,9 +239,69 @@ class Srch:
             J.append(sr.values(S, self.lam))
         return np.asarray(J, float)
 
+    def _comb(self, J: np.ndarray) -> np.ndarray:
+        return combine(J, self.risk, self.taus) if not self.fade_w else (1.0 - self.fade_w) * combine(J[:-1], self.risk, self.taus) + self.fade_w * J[-1]
+
+    def _shared_values(self, traces: list[Any], S: B.St) -> np.ndarray:
+        """audit-1 E3: for every first rung, one continuation (hold / +-jump) applied to ALL scenarios, chosen step by step on the combined objective
+        (beam 1); returns J (K scenarios, n) of that common plan.  The non-shared search plans each scenario's continuation knowing its future."""
+        srs = []
+        for tr in traces:
+            env = ScenEnv(tr, self.K)
+            if self.fetch_rule is not None:
+                from abr.eval.physics5 import penalized
+                env.fetch = penalized(self.fetch_rule, 0.5)
+            sr = RungValues(env, self.H, self.beam)
+            sr.tv, sr.tvr, sr.tv_cap, sr.tv_ref, sr.jump = self.tv, self.tvr, self.tv_cap, self.tv_ref, self.jump
+            srs.append(sr)
+        E = srs[0].E
+        seg = E.seg
+        lo = max(0, int((seg * (S.nmax + 1) - S.buf) // seg)) if S.playing else 0
+        tvon = self.tv or self.tvr
+        out = np.empty((len(srs), E.n))
+        for r in range(E.n):
+            nodes = []
+            for sr in srs:
+                S1, i1 = sr.adv(S, r)
+                st = i1.rebuf + i1.startup_inc
+                nodes.append((sr.vsum(S1, lo) - self.lam * st, S1, st))
+            for _ in range(self.H):
+                if nodes[0][1].nmax >= E.K - 1:
+                    break
+                last = nodes[0][1].last
+                kids = (last, max(0, last - 1), min(E.n - 1, last + 1)) if self.jump == 1 else \
+                    tuple([last] + [min(E.n - 1, max(0, last + d)) for a in range(1, self.jump + 1) for d in (-a, a)])
+                best, best_v = None, -1e300
+                for rr in dict.fromkeys(kids):
+                    cand = []
+                    for sr, (_, Sx, stx) in zip(srs, nodes):
+                        S2, i2 = sr.adv(Sx, rr)
+                        st2 = stx + i2.rebuf + i2.startup_inc
+                        cand.append((sr.vsum(S2, lo) - self.lam * st2, S2, st2))
+                    v = self._comb(np.array([[c[0] + (sr.tvf(c[1]) if tvon else 0.0)] for c, sr in zip(cand, srs)]))[0]
+                    if v > best_v + 1e-12:
+                        best, best_v = cand, v
+                nodes = best
+            for si, (sr, (v, Sx, _)) in enumerate(zip(srs, nodes)):
+                out[si, r] = v + (sr.tvf(Sx) if tvon else 0.0)
+        return out
+
     def choose(self, traces: list[Any], S: B.St) -> int:
-        J = self.values_on(traces, S)
-        comb = combine(J, self.risk) if not self.fade_w else (1.0 - self.fade_w) * combine(J[:-1], self.risk) + self.fade_w * J[-1]
+        if self.tv_spread:                                           # audit-1 E5: spread-aware terminal value (restored after the decision)
+            def m8(tr):
+                return float(np.mean([s.bandwidth_kbps for s in tr.samples[:8]]))
+            spread = float(np.log(max(m8(traces[len(self.taus) - 1]), 1.0) / max(m8(traces[0]), 1.0)))
+            tv0 = self.tv
+            self.tv = tv0 * min(2.0, spread / self.tv_spread)
+            try:
+                return self._choose(traces, S)
+            finally:
+                self.tv = tv0
+        return self._choose(traces, S)
+
+    def _choose(self, traces: list[Any], S: B.St) -> int:
+        J = self._shared_values(traces, S) if self.shared else self.values_on(traces, S)
+        comb = self._comb(J)
         r = pick(comb)
         self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r}
         return r
