@@ -7,6 +7,7 @@ Sim: sim15 replacement ON, abandon block ON, dash.js 4.7.4 port, qc_delay_s 0.36
 """
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -56,6 +57,8 @@ def main():
         RUNS = RUNS.parent / f"{S.LIST_NAME}_v2" if S.LIST_NAME != "screen" else HERE / "runs" / "screen_v2"
     if a.start0:
         RUNS = RUNS.parent / (RUNS.name + "_start0")
+    if os.environ.get("R15_PLAN_K"):                       # DECISIONS 10:35Z: planning arms bound to the video length (76): own rows dir runs/<list>_v2k76[ms]
+        RUNS = RUNS.parent / (RUNS.name + f"k{int(os.environ['R15_PLAN_K'])}")
     seeds = [int(x) for x in a.seeds.split(",")] if a.seeds else None
     if a.bola_fix:
         if not a.v2 or seeds is not None or a.start0:

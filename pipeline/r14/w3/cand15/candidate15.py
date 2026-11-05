@@ -45,6 +45,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -426,6 +427,7 @@ class ReplAwarePolicy:
             import srch15 as SRCH
             self._SRCH = SRCH
             self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"],
+                                    n_segments=int(os.environ.get("R15_PLAN_K", "50")),        # DECISIONS 10:35Z: the planner's video length (76 = all arms bound to the video)
                                     tv=self.lv.get("srch_tv", 0.0), tvr=self.lv.get("srch_tvr", 0.0),
                                     tv_cap=self.lv.get("srch_tv_cap", 20.0), tv_ref=self.lv.get("srch_tv_ref", 8.0))
             if any(x in self.lv for x in S16_KEYS):                           # strat16: subclass of Srch; all s16 levers off never gets here

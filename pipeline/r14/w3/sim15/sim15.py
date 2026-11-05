@@ -19,6 +19,7 @@ What is added (all of it switchable; ``Opts(replace=False, abandon_block=False)`
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 from dataclasses import dataclass
@@ -362,7 +363,17 @@ def session(arm: str, w: Any, seed: int = 0, o: Opts = ON) -> Any:
         first = o.puffer_first_rung                      # start-rung fix (Opts.puffer_first_rung): the first request is this rung, nothing else changes
     if arm.startswith("released"):
         import released14 as rel
-        rel.bind_sim(pol, w, sim14._D["C"]._W["tcp"])
+        pk = int(os.environ.get("R15_PLAN_K", str(K)))
+        if pk == K:
+            rel.bind_sim(pol, w, sim14._D["C"]._W["tcp"])
+        else:                                            # DECISIONS 10:35Z: bind the Puffer arm to the video length pk (the session itself still ends at K)
+            import abr.eval.simulator as SIM
+            f0 = SIM.n_segments_for
+            SIM.n_segments_for = lambda trace, ladder: pk
+            try:
+                rel.bind_sim(pol, w, sim14._D["C"]._W["tcp"])
+            finally:
+                SIM.n_segments_for = f0
     return run_session15(pol, rule, w, first, is_native(arm), o)
 
 

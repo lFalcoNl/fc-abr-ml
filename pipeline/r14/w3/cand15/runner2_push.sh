@@ -8,7 +8,7 @@ if [ "$(git branch --show-current)" != "$B" ]; then git checkout -q -b $B; fi
 n=0
 for j in 0 1 2 3; do
   s=$((4*K+j))
-  for f in runs/sel_v2/*.s${s}of${N}.jsonl runs/sel_v2ms/*.s${s}of${N}.jsonl; do      # one file at a time: a pattern matching nothing must not abort the add
+  for f in runs/sel_v2/*.s${s}of${N}.jsonl runs/sel_v2ms/*.s${s}of${N}.jsonl runs/sel_v2k*/*.s${s}of${N}.jsonl; do      # one file at a time: a pattern matching nothing must not abort the add
     [ -f "$f" ] && git add -f "$f" && n=$((n+1))
   done
 done
