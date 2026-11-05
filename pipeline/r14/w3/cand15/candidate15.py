@@ -76,7 +76,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -258,7 +258,7 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         raise ValueError("srch_* levers need srch=1")
     # audit-1 E2: srch_fade = weight of the train6 fade scenario (search15/fade_e2.json); srch_jump = continuation jumps up to +-k rungs.  Present only when on.
     # audit-1 E3/E5: srch_shared (one continuation for all scenarios), srch_tvs = s_ref (spread-aware terminal value), srch_cpr (change-point level reset)
-    for kk in ("srch_shared", "srch_cpr"):
+    for kk in ("srch_shared", "srch_cpr", "srch_rw"):                   # audit-2 step 1: srch_rw (first-step replacement-chain feasibility, variant b)
         if lv.get(kk) not in (None, 0, False, "none", "None"):
             if not out.get("srch"):
                 raise ValueError(f"{kk} needs srch")
@@ -372,7 +372,7 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
     # audit-1 E1 (abandon15.py): the ML world's abandonment rule.  never = no abandonment; floor2 = learned trigger, refetch at max(1, rung - 2); plan = planner-owned
     # (srch's model decides continue vs abandon+refetch at every progress check).  Present only when on.
     if lv.get("ab_rule") not in off_:
-        if lv["ab_rule"] not in ("never", "floor2", "plan"):
+        if lv["ab_rule"] not in ("never", "floor2", "plan", "imm"):
             raise ValueError(f"ab_rule {lv['ab_rule']!r}")
         if "ab_a1" in out or "ab_ts" in out or "ab_g" in out:
             raise ValueError("ab_rule replaces the abandonment rule: ab_a1 / ab_ts / ab_g are refused with it")
@@ -449,6 +449,8 @@ class ReplAwarePolicy:
                 self._srch.shared = True
             if "srch_tvs" in self.lv:                                          # audit-1 E5
                 self._srch.tv_spread = self.lv["srch_tvs"]
+            if "srch_rw" in self.lv:                                           # audit-2 step 1
+                self._srch.rw = True
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
         if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or "up_f" in self.lv or F3.TEST_FORCE:
@@ -846,6 +848,11 @@ class ReplAwarePolicy:
                     d["ab"] = [Sr.abandon_until - Sr.t, T.abandon_until - T.t]
                 D.diffs.append(d)
                 S = Sr
+        if "srch_rw" in self.lv:                                            # audit-2 step 1: feasibility rate = min(last 5 new-segment goodputs, P05 mean over 8 s)
+            from abr.policy.rcabr6 import transfer_goodputs
+            gp = transfer_goodputs(sizes, dls, rtts)
+            p05 = float(np.mean([s_.bandwidth_kbps for s_ in traces[0].samples[:8]]))
+            self._srch.rw_rate = min([p05] + [float(g) for g in gp[-5:]])
         rung = max(0, min(n - 1, self._srch.choose(traces, S)))
         if self._s16:
             self._srch.commit(rung)
@@ -1015,6 +1022,8 @@ class Candidate15:
                 r = self.levers["ab_rule"]
                 if r == "never":
                     self.__dict__["_e1_rule"] = A15.fetch_none
+                elif r == "imm":                                   # audit-2 step 2: physics-only rescue abandonment
+                    self.__dict__["_e1_rule"] = A15.fetch_imm
                 elif r == "floor2":
                     from abr.policy.stallnet import StallNet
                     spec = self.base.spec
@@ -1046,6 +1055,8 @@ class Candidate15:
             import abandon15 as A15
             if self.levers["ab_rule"] == "never":
                 return A15.NeverStepwise()
+            if self.levers["ab_rule"] == "imm":
+                return A15.ImmStepwise()
             raise NotImplementedError(f"stepwise form of ab_rule {self.levers['ab_rule']!r} (not a candidate)")
         if "ab_a1" in self.levers:
             return None                                           # ablation: dash.js' own AbandonRequestsRule (player rule A1)

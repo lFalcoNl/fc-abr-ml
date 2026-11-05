@@ -1,7 +1,7 @@
 """Audit-1 multi-seed rows -> one row per window and ML cell: the mean over the 5 ML seeds of every numeric metric (m, alt, st scalars), so that score_screen.py /
 analysis14 (one paired row per window and arm, recording-clustered bootstrap) run unchanged.  Comparator rows (seed-free) are copied from runs/<list>_v2.
 Rows must be rescored with main's metrics first (rescore_main.py runs/<list>_v2ms).  A cell is merged only when every window has every seed.
-  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4] [--bola-fix] [--out=DIR] [--heldout]   ->  runs/<DIR or list_v2msavg>/<key>.jsonl (+ comparator files)
+  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4] [--bola-fix] [--out=DIR] [--heldout | --imod]   ->  runs/<DIR or list_v2msavg>/<key>.jsonl (+ comparator files)
 --bola-fix: dashjs_bola rows from runs/<list>_v2bf (audit-1 V1 fixed port) instead of runs/<list>_v2."""
 import glob
 import json
@@ -40,6 +40,7 @@ def main():
     wins = {w["i"] for w in W}
     ho = "--heldout" in sys.argv          # amendment c6dc66ca+: per window drop its selection instance (1-seed screens use w["seed"]): 4 held-out instances
     sel_seed = {w["i"]: int(w["seed"]) for w in W}
+    im = "--imod" in sys.argv                 # audit-2 / DECISIONS 10:20Z: acceptance, gates and stop use analysis14's imod rule; seed-mean is descriptive
     by = defaultdict(lambda: defaultdict(dict))                      # key -> i -> seed -> row
     for f in sorted(glob.glob(str(src / "*.jsonl"))):
         for l in open(f):
@@ -48,7 +49,10 @@ def main():
             if r["seed"] in seeds:                                   # only the requested seeds (seeds 0-4 and 5-9 share runs/<list>_v2ms)
                 by[r["key"]][r["i"]][r["seed"]] = r
     for key, d in sorted(by.items()):
-        want = (lambda i: set(seeds) - {sel_seed[i]}) if ho else (lambda i: set(seeds))
+        if im:                                # registered analysis14 estimator (ml_seed_rule 'imod'): the ML score of window i is instance i mod 5
+            want = lambda i: {i % 5}          # noqa: E731
+        else:
+            want = (lambda i: set(seeds) - {sel_seed[i]}) if ho else (lambda i: set(seeds))
         if set(d) != wins or any(not want(i) <= set(d[i]) for i in d):
             print("incomplete", key, len(d), "windows")
             continue

@@ -67,6 +67,8 @@ def key_of(lv: dict[str, Any]) -> str:
             k += f"_tvs{n['srch_tvs']:g}"
         if "srch_cpr" in n:
             k += "_cpr"
+        if "srch_rw" in n:
+            k += "_rw"
         if "fc_f1" in n:
             k += "_f1" + n["fc_f1"].replace("/", "-")
     if "ab_rule" in n:

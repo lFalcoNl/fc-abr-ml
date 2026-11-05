@@ -60,6 +60,63 @@ def learned_refetch(policy: Any, net: Any, threshold: float, margin_s: float, fi
     return rule
 
 
+def imm_decide(k: float, got: float, rung: int, sizes: Any, buffer_s: float, rtt_s: float) -> int | None:
+    """Audit-2 step 2, ab_rule 'imm' (physics-only rescue abandonment), one check at second k of a new-segment download of ``rung`` (> 0, playing):
+    g = in-flight rate got / max(k - rtt_s, 1e-3) (kbit/s, floored at 1); b = buffer_s - k (buffer left at the check);
+    stall(continue) = max(0, (size[rung] - got) / g - b); stall(refetch r') = max(0, rtt_s + size[r'] / g - b) (same rate);
+    r* = the highest r' < rung that fits (stall 0), else 0.  Returns r* if stall(continue) > stall(r*), else None.  No learned part, no forecast."""
+    g = max(1.0, got / max(k - rtt_s, 1e-3))
+    b = buffer_s - k
+    st_c = max(0.0, (float(sizes[rung]) - got) / g - b)
+    if st_c <= 0.0:
+        return None
+    st = [max(0.0, rtt_s + float(sizes[r]) / g - b) for r in range(rung)]
+    fit = [r for r in range(rung) if st[r] <= 0.0]
+    r2 = fit[-1] if fit else 0
+    return r2 if st_c > st[r2] else None
+
+
+def fetch_imm(trace: Any, t0: float, rung: int, sizes: Any, rtt_s: float, seg_s: float, buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+    """ab_rule 'imm' as a sim fetch rule (world and srch_abm model; the browser uses ImmStepwise: same decisions by construction)."""
+    end, _, capped = _deliver(trace, t0, sizes[rung], rtt_s, wrap)
+    if rung == 0 or not playing:
+        return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+    k = MIN_ELAPSED_S
+    while t0 + k < end:
+        _, got, _ = _deliver(trace, t0, sizes[rung], rtt_s, wrap, stop_at=t0 + k)
+        r2 = imm_decide(k, got, rung, sizes, buffer_s, rtt_s)
+        if r2 is not None:
+            t1 = t0 + k
+            end2, _, capped2 = _deliver(trace, t1, sizes[r2], rtt_s, wrap)
+            return Fetch(r2, end2 - t0, end2 - t1, True, k, capped2)
+        k += 1.0
+    return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
+
+
+class ImmStepwise:
+    """The browser decider's stepwise form of ab_rule 'imm' (Learned11/Learned13 protocol: start(...), check(k, got, rtt_s) -> bool; after True,
+    ``refetch`` holds the rung, as abandon13.Learned13)."""
+
+    def __init__(self) -> None:
+        self.active, self.refetch = False, 0
+
+    def start(self, rung: int, sizes: Any, seg_s: float, buffer_s: float, playing: bool) -> None:
+        self.active = rung > 0 and playing
+        self.rung, self.sizes, self.buffer_s, self.k, self.refetch = rung, list(sizes), float(buffer_s), MIN_ELAPSED_S, 0
+
+    def check(self, k: float, got: float, rtt_s: float) -> bool:
+        if not self.active:
+            return False
+        if abs(k - self.k) > 1e-9:
+            raise ValueError(f"checks come every whole second: expected k={self.k}, got {k}")
+        self.k = k + 1.0
+        r2 = imm_decide(k, got, self.rung, self.sizes, self.buffer_s, rtt_s)
+        if r2 is None:
+            return False
+        self.active, self.refetch = False, r2
+        return True
+
+
 class NeverStepwise:
     """The browser decider's stepwise form of ab_rule 'never' (Learned11's protocol: start(...), check(k, got, rtt_s) -> bool): never fires.  Not None:
     None means dash.js' own AbandonRequestsRule (A1) in W1's harness."""
