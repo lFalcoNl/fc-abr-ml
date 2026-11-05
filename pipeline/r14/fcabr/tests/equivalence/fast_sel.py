@@ -24,6 +24,7 @@ sys.path.insert(0, str(HERE))
 import stacks  # noqa: E402
 
 RESULTS = HERE / "results" / stacks.CONFIG
+PREFIX = "fast" if stacks.LIST == "sel" else f"fast_{stacks.LIST}"  # other lists: fast_<list>_K_of_N
 
 
 def committed_rows(d: str, imod: bool = False) -> dict[tuple[int, int], dict]:
@@ -41,7 +42,7 @@ def committed_rows(d: str, imod: bool = False) -> dict[tuple[int, int], dict]:
 
 def summary(d: str, imod: bool) -> int:
     got = {}
-    for f in sorted(RESULTS.glob("fast_*_of_*.jsonl")):
+    for f in sorted(RESULTS.glob(f"{PREFIX}_[0-9]*_of_*.jsonl")):
         for line in f.read_text().splitlines():
             r = json.loads(line)
             got[(r["i"], r["seed"])] = r
@@ -56,7 +57,7 @@ def summary(d: str, imod: bool) -> int:
         "not_identical": [list(k) for k in bad],
         "st_sha256": hashlib.sha256("".join(f"{k}:{got[k]['st_sha256']}\n" for k in sorted(got)).encode()).hexdigest(),
     }
-    (RESULTS / "FAST_SUMMARY.json").write_text(json.dumps(out, indent=1) + "\n")
+    (RESULTS / f"{PREFIX.upper()}_SUMMARY.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "not_identical"}), "not identical:", bad[:10])
     return 0 if not bad and len(got) == out["committed_sessions"] else 1
 
@@ -75,7 +76,7 @@ def main() -> int:
     ctx = stacks.setup()
     windows = {w["i"]: w for w in ctx["windows"]}
     RESULTS.mkdir(parents=True, exist_ok=True)
-    out = RESULTS / f"fast_{k}_of_{n}.jsonl"
+    out = RESULTS / f"{PREFIX}_{k}_of_{n}.jsonl"
     done = {(r["i"], r["seed"]) for r in map(json.loads, out.read_text().splitlines())} if out.exists() else set()
     with out.open("a") as fh:
         for i, s in sorted(rows):
