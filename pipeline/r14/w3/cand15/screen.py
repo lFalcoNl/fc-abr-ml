@@ -85,7 +85,7 @@ def loader():
     w13 = puffer6.load("rp13", [11])[0]
     assert w13.name == mk("rp13", 11).name and w13.samples == mk("rp13", 11).samples
     if "train6" in z:       # same Trace construction as puffer6.load("train6", ...) (rp9/rp13 parity above uses the same constructor code)
-        assert len(z["train6"]["names"]) == 30000
+        assert len(z["train6"]["names"]) in (30000, 135000)        # 135000: the R15 extended file (train6 + train15x, load15x extend; X2 N5)
     return mk
 
 

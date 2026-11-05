@@ -18,12 +18,12 @@ play() {  # play FCDIR MAP LIST OUT
 play $PREV $PREVMAP $HERE/lists/round$R.json $N5_DATA/r$R
 [ -f $M/n5_train.json ] || (cd $HERE && python3 -I n5_train.py $R $PREV $M > $L/n5_r${R}_train.log 2>&1)
 if [ ! -f $M/rq_map.json ]; then
-  R15_FC_DIR=$M python3 -I $W3/recal15/collect.py $LC/lists/cal_r150.json $N5_DATA/_cal_r$R.npz > $L/n5_r${R}_cal.log 2>&1
+  R15_FC_DIR=$M env -u R15_SELNPZ python3 -I $W3/recal15/collect.py $LC/lists/cal_r150.json $N5_DATA/_cal_r$R.npz > $L/n5_r${R}_cal.log 2>&1
   python3 -I $W3/recal15/fit_bins.py $N5_DATA/_cal_r$R.npz --x 1.0 --out $M/rq_map.json --report $M/rq_cov.json >> $L/n5_r${R}_cal.log 2>&1
   rm -f $N5_DATA/_cal_r$R.npz
 fi
 if [ ! -f $M/eval_E.json ]; then
-  R15_FC_DIR=$M python3 -I $W3/recal15/collect.py $LC/lists/eval_E.json $N5_DATA/_E_r$R.npz > $L/n5_r${R}_evalE.log 2>&1
+  R15_FC_DIR=$M env -u R15_SELNPZ python3 -I $W3/recal15/collect.py $LC/lists/eval_E.json $N5_DATA/_E_r$R.npz > $L/n5_r${R}_evalE.log 2>&1
   python3 -I $LC/lc_eval.py $N5_DATA/_E_r$R.npz $M/rq_map.json $M/eval_E.json >> $L/n5_r${R}_evalE.log 2>&1
   rm -f $N5_DATA/_E_r$R.npz
 fi
