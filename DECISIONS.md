@@ -283,3 +283,8 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 - Estimator: lever acceptance, gates and the stop condition use the registered analysis14 rule (ML seed i mod 5, DECISIONS 02:45Z); the 5-seed mean is descriptive only. This follows the registration, not the more favourable number.
 - Validity tasks: W1 runs the fcabr pick in the browser on the 472 burned windows to measure the ML rebuffer calibration ratio jointly with BOLA's (the sym BOLA lead currently uses sw15's ratio; its sign is undetermined); bind every planning arm to the same n_segments in sim and browser; record the pick's decision latency.
 - Stop rule for the loop (unchanged from 21:20Z, made concrete): stop after this round if no cell beats the lam frontier; then report the honest result (claim set decided by the registered tests, not chosen after the fact).
+
+## 2026-11-05 10:35Z: planning horizon = video length for every arm
+- Facts (W1): the browser video has 76 segments; every session stops at 100 s of media (50 segments played); browser Fugu/RobustMPC bind their lookahead to 76; the sim bound all arms to 50.
+- Rule: no arm may use knowledge of the experiment's 100-s cut-off. Every planning arm (ML, Fugu, RobustMPC) binds to the video length (76) in both sim and browser; the comparators' released browser behaviour is unchanged. W3 re-runs the pick at 76 as the paired round-2 baseline.
+- Browser rebuffer calibration (audit R2 validity a): W1 runs the fcabr pick on a 100-window burned slice (50 slow / 50 normal) after the V5 build and kit e2e; a full 472-window run on workers after the weekly reset only if the slice leaves the sign of the sym BOLA rebuffer lead undetermined (worker quota is reserved for the final run).
