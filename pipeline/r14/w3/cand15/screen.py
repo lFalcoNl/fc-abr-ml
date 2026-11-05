@@ -40,6 +40,23 @@ BASE_KEY = "c0_gnone_q0"
 
 def loader():
     import numpy as np
+    if os.environ.get("R15_SELNPZ"):                           # runner mode (audit-1 scale-out): the list's windows only, from one npz (lists/<list>_windows.sha256)
+        import hashlib
+        from abr.data.traces import Trace, TraceSample
+        f = Path(os.environ["R15_SELNPZ"])
+        want = (HERE / "lists" / f"{LIST_NAME}_windows.sha256").read_text().split()[0]
+        assert hashlib.sha256(f.read_bytes()).hexdigest() == want, "window npz differs from the committed sha256"
+        z = dict(np.load(f))
+        ix = {(str(a), int(b)): i for i, (a, b) in enumerate(zip(z["set"], z["pos"]))}
+        for w in json.loads(LIST.read_text())["windows"]:
+            assert str(z["names"][ix[(w["set"], w["pos"])]]) == w["name"], w
+
+        def mk_sel(s_, p_):
+            i = ix[(s_, int(p_))]
+            return Trace(name=str(z["names"][i]), seed=0, samples=tuple(
+                TraceSample(bandwidth_kbps=float(b), rtt_ms=float(r), queue_delay_ms=0.0, jitter_ms=0.0, packet_loss=0.0, cross_traffic=0.0)
+                for b, r in zip(z["cap"][i], z["rtt"][i])))
+        return mk_sel
     sys.path[:0] = [os.environ.get("R15_MAIN", "/home/user/fc-abr") + "/pipeline"]
     import puffer6
     from puffer4 import CACHE
