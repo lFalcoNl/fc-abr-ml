@@ -12,7 +12,7 @@ import json
 import math
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Any, TypeVar
+from typing import Any
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIGS = PACKAGE / "configs"
@@ -109,10 +109,7 @@ def canonical(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"))
 
 
-T = TypeVar("T")
-
-
-def _build(cls: type[T], d: dict[str, Any]) -> T:
+def _build[T](cls: type[T], d: dict[str, Any]) -> T:
     names = {f.name for f in fields(cls)}  # type: ignore[arg-type]
     if set(d) != names:
         raise ValueError(f"{cls.__name__}: expected keys {sorted(names)}, got {sorted(d)}")
@@ -143,7 +140,7 @@ def validate(cfg: Config) -> None:
         raise ValueError("planner.quantiles and planner.weights must have the same nonzero length")
     if pl.horizon < 0 or pl.beam < 1 or pl.stall_price <= 0:
         raise ValueError("planner horizon >= 0, beam >= 1, stall_price > 0")
-    if not 0 <= p.first_rung or p.n_segments < 1:
+    if p.first_rung < 0 or p.n_segments < 1:
         raise ValueError("player.first_rung >= 0, n_segments >= 1")
 
 

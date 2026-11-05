@@ -38,7 +38,8 @@ FetchFn = Callable[[CapacityPath, float, int, Sequence[float], float, float, flo
 @dataclass(frozen=True)
 class ModelState:
     """Player state between two requests. ``final[i]`` = rung shown for segment i, ``last_dl[i]`` = rung of its
-    latest request (-1 = not requested); ``pending`` = stall accrued by replacements, charged to the next new segment."""
+    latest request (-1 = not requested); ``pending`` = stall accrued by replacements, charged to the next new segment.
+    """
 
     t: float
     buf: float
@@ -52,8 +53,18 @@ class ModelState:
     last_dl: tuple[int, ...]
 
     def key(self) -> tuple[object, ...]:
-        return (self.t, self.buf, self.playing, self.last, self.nmax, self.ptr, self.abandon_until, self.pending,
-                self.final, self.last_dl)
+        return (
+            self.t,
+            self.buf,
+            self.playing,
+            self.last,
+            self.nmax,
+            self.ptr,
+            self.abandon_until,
+            self.pending,
+            self.final,
+            self.last_dl,
+        )
 
 
 @dataclass(frozen=True)
@@ -64,14 +75,24 @@ class Step:
     startup_s: float
 
 
-def decision_state(n_segments: int, k: int, buffer_s: float, playing: bool, last: int, rungs: Sequence[int],
-                   lock_remaining_s: float) -> ModelState:
+def decision_state(
+    n_segments: int, k: int, buffer_s: float, playing: bool, last: int, rungs: Sequence[int], lock_remaining_s: float
+) -> ModelState:
     """The model state at the decision for new segment ``k`` (time 0 = now). ``rungs[i]`` = rung of the latest
     request of segment i < k (the controller's own record); ``lock_remaining_s`` > 0 = time left in ABANDON_LOAD."""
     fin = tuple(int(rungs[i]) if i < k else -1 for i in range(n_segments))
-    return ModelState(t=0.0, buf=float(buffer_s), playing=bool(playing), last=int(last), nmax=k - 1, ptr=k,
-                      abandon_until=lock_remaining_s if lock_remaining_s > 1e-9 else NO_LOCK, pending=0.0,
-                      final=fin, last_dl=fin)
+    return ModelState(
+        t=0.0,
+        buf=float(buffer_s),
+        playing=bool(playing),
+        last=int(last),
+        nmax=k - 1,
+        ptr=k,
+        abandon_until=lock_remaining_s if lock_remaining_s > 1e-9 else NO_LOCK,
+        pending=0.0,
+        final=fin,
+        last_dl=fin,
+    )
 
 
 def link_queue_kbit(path: CapacityPath, ab: AbandonConfig) -> float:
@@ -84,8 +105,16 @@ def with_abandon_cost(rule: FetchFn, ab: AbandonConfig) -> FetchFn:
     """``rule`` plus the cost of an abandonment on a real link (stale queued bytes, refetch after two round trips)."""
     cache: dict[int, float] = {}
 
-    def fetch(path: CapacityPath, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
-              buffer_s: float, playing: bool) -> Fetch:
+    def fetch(
+        path: CapacityPath,
+        t0: float,
+        rung: int,
+        sizes: Sequence[float],
+        rtt_s: float,
+        seg_s: float,
+        buffer_s: float,
+        playing: bool,
+    ) -> Fetch:
         f = rule(path, t0, rung, sizes, rtt_s, seg_s, buffer_s, playing)
         if not f.abandoned:
             return f
@@ -189,6 +218,16 @@ class PlayerModel:
                 final[idx] = rung
             pending += rebuffer
             step = Step(0.0, 0.0)
-        s2 = ModelState(t=t, buf=buf, playing=playing, last=rung, nmax=nmax, ptr=idx + 1, abandon_until=abandon_until,
-                        pending=pending, final=tuple(final), last_dl=tuple(last_dl))
+        s2 = ModelState(
+            t=t,
+            buf=buf,
+            playing=playing,
+            last=rung,
+            nmax=nmax,
+            ptr=idx + 1,
+            abandon_until=abandon_until,
+            pending=pending,
+            final=tuple(final),
+            last_dl=tuple(last_dl),
+        )
         return s2, step, is_new

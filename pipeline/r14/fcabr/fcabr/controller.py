@@ -143,8 +143,9 @@ class Controller:
         ctx = self.abandon.context()  # the session context is fixed during one decision
         rule, media, player, ab = self.abandon, self.media, self.cfg.player, self.cfg.abandon
 
-        def fetch(path: CapacityPath, t0: float, rung: int, sizes: Any, rtt_s: float, seg_s: float, buf: float,
-                  playing: bool) -> Any:
+        def fetch(
+            path: CapacityPath, t0: float, rung: int, sizes: Any, rtt_s: float, seg_s: float, buf: float, playing: bool
+        ) -> Any:
             return rule.fetch(path, t0, rung, sizes, rtt_s, seg_s, buf, playing, ctx)
 
         out = []

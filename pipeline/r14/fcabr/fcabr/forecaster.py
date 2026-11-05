@@ -160,7 +160,9 @@ class Forecast:
 class Forecaster:
     """Features -> network -> calibration -> capacity quantiles."""
 
-    def __init__(self, net: QuantileNet, calibration: Calibration, mode: str, slow_mean4: float, slow_median: float) -> None:
+    def __init__(
+        self, net: QuantileNet, calibration: Calibration, mode: str, slow_mean4: float, slow_median: float
+    ) -> None:
         self.net, self.calibration, self.mode = net, calibration, mode
         self._slow = (slow_mean4, slow_median)
 

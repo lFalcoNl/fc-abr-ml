@@ -42,8 +42,8 @@ def reference_session(seed: int) -> Any:
     from p4 import sim_config
 
     class Reference(MeasuredSession):
-        def __init__(self) -> None:  # noqa: D107 - W1's CandidateSession, with Candidate15 instead of candidate14
-            cand = ctx["R"].cand15(seed, ctx["levers"])
+        def __init__(self) -> None:
+            cand = ctx["run15"].cand15(seed, ctx["levers"])
             sc = sim_config(True)
             self.ladder, self.window = Config().ladder, sc.feature.window
             self.policy, self.abandon = cand.policy, cand.stepwise_abandon()
@@ -141,7 +141,9 @@ def traces(n_sel: int) -> list[tuple[str, list[float], list[float], list[int]]]:
     for stratum in ("slow", "normal"):
         for w in [w for w in ctx["windows"] if w["stratum"] == stratum][:n_sel]:
             tr = ctx["load"](w["set"], w["pos"])
-            out.append((f"sel{w['i']}", [s.bandwidth_kbps for s in tr.samples], [s.rtt_ms for s in tr.samples], [w["seed"]]))
+            out.append(
+                (f"sel{w['i']}", [s.bandwidth_kbps for s in tr.samples], [s.rtt_ms for s in tr.samples], [w["seed"]])
+            )
     return out
 
 

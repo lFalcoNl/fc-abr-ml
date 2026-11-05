@@ -1,7 +1,7 @@
 """Equivalence on SEL: every window x every ML seed (0-4), experimental stack vs fcabr; resumable, sharded.
 
-    python3 -I tests/equivalence/run_sel.py --shard K/N [--seeds 0,1,2,3,4] [--limit M]   (rows -> results/sel_K_of_N.jsonl)
-    python3 -I tests/equivalence/run_sel.py --summary                                      (results/SEL_SUMMARY.json)
+python3 -I tests/equivalence/run_sel.py --shard K/N [--seeds 0,1,2,3,4] [--limit M]   (rows -> results/sel_K_of_N.jsonl)
+python3 -I tests/equivalence/run_sel.py --summary                                      (results/SEL_SUMMARY.json)
 """
 
 from __future__ import annotations
@@ -31,9 +31,9 @@ def summary() -> int:
         "decisions_compared": sum(r["n_decisions"] for r in rows.values()),
         "sessions_with_abandon": sum(1 for r in rows.values() if r["abandons"]),
         "not_identical": [list(k) for k in bad],
-        "rows_sha256": __import__("hashlib").sha256(
-            "".join(f"{i},{s},{rows[(i, s)]['row_sha256']}\n" for i, s in sorted(rows)).encode()
-        ).hexdigest(),
+        "rows_sha256": __import__("hashlib")
+        .sha256("".join(f"{i},{s},{rows[(i, s)]['row_sha256']}\n" for i, s in sorted(rows)).encode())
+        .hexdigest(),
     }
     (RESULTS / "SEL_SUMMARY.json").write_text(json.dumps(out, indent=1) + "\n")
     print(json.dumps({k: v for k, v in out.items() if k != "not_identical"}), "not identical:", bad[:10])

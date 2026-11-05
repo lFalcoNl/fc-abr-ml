@@ -31,7 +31,9 @@ from fcabr.rollout import ModelState, PlayerModel, Step
 TIE_EPS = 1e-12
 
 
-def scenario_kbps(grid_s: NDArray[np.float64], rate: NDArray[np.float32], n_s: int, floor: float) -> NDArray[np.float64]:
+def scenario_kbps(
+    grid_s: NDArray[np.float64], rate: NDArray[np.float32], n_s: int, floor: float
+) -> NDArray[np.float64]:
     """Per-second capacity of the cumulative curve ``grid * rate`` over ``n_s`` seconds."""
     s = np.concatenate([[0.0], grid_s])
     c = np.concatenate([[0.0], np.maximum.accumulate(grid_s * rate)])
@@ -139,4 +141,7 @@ def plan(models: Sequence[PlayerModel], s: ModelState, cfg: PlannerConfig) -> Pl
 
 def scenario_paths_kbps(fc: Forecast, cfg: PlannerConfig) -> list[NDArray[np.float64]]:
     """The per-second capacity of every scenario path of a forecast."""
-    return [scenario_kbps(fc.grid_s, fc.rates[i], cfg.scenario_s, cfg.min_scenario_kbps) for i in scenario_rows(cfg.quantiles)]
+    return [
+        scenario_kbps(fc.grid_s, fc.rates[i], cfg.scenario_s, cfg.min_scenario_kbps)
+        for i in scenario_rows(cfg.quantiles)
+    ]

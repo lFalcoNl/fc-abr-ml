@@ -42,18 +42,33 @@ class SimPolicy:
             rtt_ms=float(state.rtt_ms),
             goodput_kbps=float(state.throughput_kbps),
         )
-        rung = self.ctl.decide(Observation(self._k, float(state.buffer_s), bool(state.playing), int(state.last_rung), last))
+        rung = self.ctl.decide(
+            Observation(self._k, float(state.buffer_s), bool(state.playing), int(state.last_rung), last)
+        )
         self._k += 1
         return rung
 
-    def fetch_rule(self, trace: Any, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
-                   buffer_s: float, playing: bool, wrap: bool) -> Fetch:
+    def fetch_rule(
+        self,
+        trace: Any,
+        t0: float,
+        rung: int,
+        sizes: Sequence[float],
+        rtt_s: float,
+        seg_s: float,
+        buffer_s: float,
+        playing: bool,
+        wrap: bool,
+    ) -> Fetch:
         """One new-segment download on the simulator's trace under the controller's abandonment rule."""
         if not wrap:
             raise ValueError("the controller's transfer model assumes real-time (periodic) playback of the trace")
         hit = self._paths.get(id(trace))
         if hit is None or hit[0] is not trace:
-            hit = self._paths[id(trace)] = (trace, CapacityPath(tuple(s.bandwidth_kbps for s in trace.samples), 0.0, trace.tick_s))
+            hit = self._paths[id(trace)] = (
+                trace,
+                CapacityPath(tuple(s.bandwidth_kbps for s in trace.samples), 0.0, trace.tick_s),
+            )
         return self.ctl.abandon.fetch(hit[1], t0, rung, sizes, rtt_s, seg_s, buffer_s, playing)
 
 

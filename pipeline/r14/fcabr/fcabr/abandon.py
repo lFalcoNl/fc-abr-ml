@@ -98,8 +98,16 @@ def session_context(h: History, cfg: AbandonConfig) -> SessionContext:
 
 
 def progress_features(
-    k: float, got: float, rates: Sequence[float], size: float, low_size: float, buffer_s: float, seg_s: float,
-    rung: int, n_rungs: int, ctx: SessionContext,
+    k: float,
+    got: float,
+    rates: Sequence[float],
+    size: float,
+    low_size: float,
+    buffer_s: float,
+    seg_s: float,
+    rung: int,
+    n_rungs: int,
+    ctx: SessionContext,
 ) -> NDArray[np.float32]:
     """Trigger input at second ``k`` of a download (``rates`` = kbit received in each second so far)."""
     lvl = ctx.level_kbps
@@ -130,7 +138,7 @@ def progress_features(
     return np.concatenate(
         [
             np.asarray(head, dtype=np.float32),
-            np.asarray(per_s + [slowest, low], dtype=np.float32),
+            np.asarray([*per_s, slowest, low], dtype=np.float32),
             np.asarray(ctx.features, dtype=np.float32),
         ]
     )
@@ -179,9 +187,13 @@ class AbandonRule:
             return False
         left = p.buffer_s - k
         steady = len(rates) >= 2 and min(rates[-2:]) >= 0.8 * max(rates[-2:]) > 0.0
-        if k >= cfg.steady_min_k_s and steady:
-            if (size - got) / rate - left > max(0.0, 2.0 * rtt_s + (stale + low) / rate - left) + cfg.margin_s:
-                return True
+        # steady rate (> 0): abandon if finishing at it stalls longer than refetching would
+        if (
+            k >= cfg.steady_min_k_s
+            and steady
+            and (size - got) / rate - left > max(0.0, 2.0 * rtt_s + (stale + low) / rate - left) + cfg.margin_s
+        ):
+            return True
         if k < cfg.min_k_s:
             return False
         x = progress_features(k, got, rates, size, low, p.buffer_s, p.seg_s, rung, len(sizes), p.ctx)
@@ -189,7 +201,9 @@ class AbandonRule:
             return False
         return not self._guard_blocks(size, got, rates, k, rtt_s, left)
 
-    def _guard_blocks(self, size: float, got: float, rates: Sequence[float], k: float, rtt_s: float, left: float) -> bool:
+    def _guard_blocks(
+        self, size: float, got: float, rates: Sequence[float], k: float, rtt_s: float, left: float
+    ) -> bool:
         if math.isinf(self.cfg.guard_s):
             return False
         rate = min(rates[-1] / max(1e-3, min(1.0, k - rtt_s)), got / max(1e-3, k - rtt_s))
@@ -206,8 +220,16 @@ class AbandonRule:
 
     # ---- whole download on a known capacity path ------------------------------------------------------------------
     def fetch(
-        self, path: CapacityPath, t0: float, rung: int, sizes: Sequence[float], rtt_s: float, seg_s: float,
-        buffer_s: float, playing: bool, ctx: SessionContext | None = None,
+        self,
+        path: CapacityPath,
+        t0: float,
+        rung: int,
+        sizes: Sequence[float],
+        rtt_s: float,
+        seg_s: float,
+        buffer_s: float,
+        playing: bool,
+        ctx: SessionContext | None = None,
     ) -> Fetch:
         """Download ``sizes[rung]`` from ``t0`` on ``path`` under the rule (``ctx``: precomputed session context)."""
         end, _, capped = deliver(path, t0, sizes[rung], rtt_s)

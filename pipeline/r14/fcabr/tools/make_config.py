@@ -21,19 +21,56 @@ def sha(rel: str) -> str:
 
 
 def main() -> None:
-    files = ["data/media.json", "data/calibration.json"] + [f"models/{k}_s{s}.npz" for k in ("forecaster", "trigger") for s in range(5)]
+    files = ["data/media.json", "data/calibration.json"] + [
+        f"models/{k}_s{s}.npz" for k in ("forecaster", "trigger") for s in range(5)
+    ]
     cfg = Config(
         name="srch_abm",
-        player=PlayerConfig(n_segments=50, first_rung=2, startup_buffer_s=2.0, buffer_target_s=12.0, top_buffer_target_s=30.0,
-                            safe_factor=1.5, abandon_lock_s=10.0, quality_change_s=0.36, abandon_lock_frac=0.9),
-        forecast=ForecastConfig(model="forecaster_s{seed}.npz", calibration="calibration.json", calibration_mode="regime",
-                                regime_slow_mean4_kbps=1500.0, regime_slow_median_kbps=6000.0),
-        abandon=AbandonConfig(model="trigger_s{seed}.npz", thresholds=(0.24, 0.2, 0.19, 0.22, 0.19), threshold_scale=1.5,
-                              margin_s=0.0, queue_fill=0.5, guard_s=math.inf, min_k_s=1.0, steady_min_k_s=1.0, persist=1,
-                              refetch_rung=0, queue_s=0.5, queue_min_kbit=64_000 * 8 / 1000, queue_max_kbit=4_000_000 * 8 / 1000,
-                              cost_fill=0.5),
-        planner=PlannerConfig(stall_price=40.0, horizon=6, beam=1, quantiles=(0.05, 0.2, 0.5), weights=(0.5, 0.3, 0.2),
-                              terminal_value_per_s=2.0, terminal_cap_s=20.0, scenario_s=128, min_scenario_kbps=1.0),
+        player=PlayerConfig(
+            n_segments=50,
+            first_rung=2,
+            startup_buffer_s=2.0,
+            buffer_target_s=12.0,
+            top_buffer_target_s=30.0,
+            safe_factor=1.5,
+            abandon_lock_s=10.0,
+            quality_change_s=0.36,
+            abandon_lock_frac=0.9,
+        ),
+        forecast=ForecastConfig(
+            model="forecaster_s{seed}.npz",
+            calibration="calibration.json",
+            calibration_mode="regime",
+            regime_slow_mean4_kbps=1500.0,
+            regime_slow_median_kbps=6000.0,
+        ),
+        abandon=AbandonConfig(
+            model="trigger_s{seed}.npz",
+            thresholds=(0.24, 0.2, 0.19, 0.22, 0.19),
+            threshold_scale=1.5,
+            margin_s=0.0,
+            queue_fill=0.5,
+            guard_s=math.inf,
+            min_k_s=1.0,
+            steady_min_k_s=1.0,
+            persist=1,
+            refetch_rung=0,
+            queue_s=0.5,
+            queue_min_kbit=64_000 * 8 / 1000,
+            queue_max_kbit=4_000_000 * 8 / 1000,
+            cost_fill=0.5,
+        ),
+        planner=PlannerConfig(
+            stall_price=40.0,
+            horizon=6,
+            beam=1,
+            quantiles=(0.05, 0.2, 0.5),
+            weights=(0.5, 0.3, 0.2),
+            terminal_value_per_s=2.0,
+            terminal_cap_s=20.0,
+            scenario_s=128,
+            min_scenario_kbps=1.0,
+        ),
         files_sha256={f: sha(f) for f in files},
     )
     dump_config(cfg, PKG / "configs" / "srch_abm.json")
