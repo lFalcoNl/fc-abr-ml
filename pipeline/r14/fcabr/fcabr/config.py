@@ -40,7 +40,7 @@ class ForecastConfig:
 
     model: str  # weight file, relative to fcabr/models, with ``{seed}``
     calibration: str  # calibration map file, relative to fcabr/data
-    calibration_mode: str  # "regime" (map chosen by the online regime label) or "all" (one map)
+    calibration_mode: str  # "level_bins" (map of the level bin), "all" (one map) or "regime" (online label)
     regime_slow_mean4_kbps: float  # regime label: slow if the lowest 4-download mean goodput is below this ...
     regime_slow_median_kbps: float  # ... or the median goodput is below this
 
@@ -134,7 +134,7 @@ def from_dict(d: dict[str, Any]) -> Config:
 
 def validate(cfg: Config) -> None:
     p, pl = cfg.player, cfg.planner
-    if cfg.forecast.calibration_mode not in ("regime", "all"):
+    if cfg.forecast.calibration_mode not in ("level_bins", "all", "regime"):
         raise ValueError(f"calibration_mode {cfg.forecast.calibration_mode!r}")
     if len(pl.quantiles) != len(pl.weights) or not pl.quantiles:
         raise ValueError("planner.quantiles and planner.weights must have the same nonzero length")

@@ -8,8 +8,12 @@ Features (:func:`session_features`): the transfer goodputs of the last 8 downloa
 Calibration (:class:`Calibration`): a monotone level map per horizon column, fitted on held-out decisions by the
 probability-integral transform. ``T'[i, j] = Q_j(h_j(TAUS[i]))`` where ``Q_j`` is the forecast quantile curve
 (linear in ``u`` between rows, linear in ``probit(u)`` beyond the outermost rows) and ``h_j(tau)`` the
-tau-quantile of the calibration PITs. The map is chosen per decision: one map for every decision (mode ``all``)
-or the map of the session's online regime label (mode ``regime``, see :func:`regime_label`).
+tau-quantile of the calibration PITs. The map is chosen per decision:
+
+* ``level_bins``: the map of the forecaster's own capacity level, binned at thresholds fitted on the calibration
+  decisions (terciles; stored with the maps);
+* ``all``: one map for every decision;
+* ``regime``: the map of the session's online regime label (:func:`regime_label`; historical, see README).
 """
 
 from __future__ import annotations
@@ -138,6 +142,13 @@ class Calibration:
     def __init__(self, path: Path) -> None:
         d = json.loads(path.read_text())
         self.maps = {k: np.asarray(v, float) for k, v in d["h"].items()}
+        self.level_bins = [float(b) for b in d.get("bins", [])]  # kbit/s thresholds of the level bins (mode level_bins)
+
+    def level_key(self, level_kbps: float) -> str:
+        """Map key of a capacity level: ``b<number of thresholds at or below it>``."""
+        if not self.level_bins:
+            raise ValueError("this calibration file has no level bins")
+        return f"b{int(np.searchsorted(self.level_bins, level_kbps, side='right'))}"
 
     def apply(self, table: NDArray[np.float32], key: str) -> NDArray[np.float32]:
         h = self.maps[key]
@@ -168,6 +179,11 @@ class Forecaster:
 
     def forecast(self, h: History) -> Forecast:
         x, level = session_features(h)
-        key = "all" if self.mode == "all" else regime_label(h.goodputs_kbps, *self._slow)
+        if self.mode == "level_bins":
+            key = self.calibration.level_key(level)
+        elif self.mode == "all":
+            key = "all"
+        else:
+            key = regime_label(h.goodputs_kbps, *self._slow)
         table = np.sort(self.calibration.apply(self.net(x), key), axis=0)
         return Forecast(np.exp(table) * level, self.net.grid_s, level, x)

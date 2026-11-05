@@ -4,6 +4,7 @@ Values are the frozen sw15 base (sim14/frozen/sw15_variant.json, seeds ml_s0..ml
 (cand15/variants15_abm.json): srch lam 40, H 6, beam 1, P05/P20/P50 weighted 0.5/0.3/0.2, terminal value 2/s (cap 20 s),
 rq calibration (mode cond = "regime"), srch_abm (the rollout model uses the controller's own abandonment rule).
 srch_abm_rqall = srch_abm with one calibration map for every decision (W3 lever rq_mode all, V3): no regime label.
+srch_abm_rqbins1 = srch_abm with the map of the forecaster's level tercile (W3 rq_mode bins, rq_bins_x 1; accepted V3).
 """
 
 from __future__ import annotations
@@ -78,7 +79,17 @@ def main() -> None:
     rqall = dataclasses.replace(
         cfg, name="srch_abm_rqall", forecast=dataclasses.replace(cfg.forecast, calibration_mode="all")
     )
-    for c in (cfg, rqall):
+    rqbins = dataclasses.replace(
+        cfg,
+        name="srch_abm_rqbins1",
+        forecast=dataclasses.replace(cfg.forecast, calibration="calibration_bins.json", calibration_mode="level_bins"),
+        files_sha256={
+            ("data/calibration_bins.json" if f == "data/calibration.json" else f): h
+            for f, h in cfg.files_sha256.items()
+        },
+    )
+    rqbins = dataclasses.replace(rqbins, files_sha256={f: sha(f) for f in rqbins.files_sha256})
+    for c in (cfg, rqall, rqbins):
         dump_config(c, PKG / "configs" / f"{c.name}.json")
         print(c.name, c.sha256)
 

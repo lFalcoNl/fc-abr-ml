@@ -277,3 +277,19 @@ def test_sim_policy_refuses_legacy_clamped_traces(cfg):
     trace = dataclasses.make_dataclass("T", ["samples", "tick_s"])((), 1.0)
     with pytest.raises(ValueError):
         pol.fetch_rule(trace, 0.0, 1, [1.0] * 8, 0.05, 2.0, 4.0, True, False)
+
+
+def test_level_bins_key():
+    cal = Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_bins.json")
+    lo, hi = cal.level_bins
+    assert set(cal.maps) == {"b0", "b1", "b2"}
+    assert cal.level_key(lo - 1.0) == "b0" and cal.level_key(lo) == "b1" and cal.level_key(hi + 1.0) == "b2"
+    with pytest.raises(ValueError):
+        Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration.json").level_key(1000.0)
+
+
+@pytest.mark.parametrize("name", ["srch_abm", "srch_abm_rqall", "srch_abm_rqbins1"])
+def test_every_shipped_config_loads(name):
+    c = load_config(DEFAULT_CONFIG.parent / f"{name}.json")
+    ctl = Controller(c, 0)
+    assert run_browser(ctl, 3000.0, 6)[0] == c.player.first_rung

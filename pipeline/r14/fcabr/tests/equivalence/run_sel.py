@@ -12,8 +12,11 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-RESULTS = HERE / "results"
 sys.path.insert(0, str(HERE))
+import stacks  # noqa: E402
+
+# srch_abm rows in results/, every other configuration in results/<config>/
+RESULTS = HERE / "results" if stacks.CONFIG == "srch_abm" else HERE / "results" / stacks.CONFIG
 
 
 def summary() -> int:
@@ -49,11 +52,9 @@ def main() -> int:
     a = ap.parse_args()
     if a.summary:
         return summary()
-    import stacks
-
     k, n = (int(x) for x in a.shard.split("/"))
     seeds = [int(s) for s in a.seeds.split(",")]
-    RESULTS.mkdir(exist_ok=True)
+    RESULTS.mkdir(parents=True, exist_ok=True)
     out = RESULTS / f"sel_{k}_of_{n}.jsonl"
     done = set()
     if out.exists():
