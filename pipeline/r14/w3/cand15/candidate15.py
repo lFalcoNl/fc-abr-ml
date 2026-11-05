@@ -77,7 +77,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs",
               "fc_ens", "rq_file",                                  # R14 X1 (A): ensemble forecaster, refitted rq bins map
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
@@ -285,6 +285,10 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             if "srch_rw" not in out:
                 raise ValueError(f"{kk} needs srch_rw")
             out[kk] = float(lv[kk])
+    if lv.get("srch_fs") not in (None, 0, False, "none", "None"):     # R15 N3 (LEDGER 18:45Z): (rung, fastSwitch on/off) action
+        if not out.get("srch"):
+            raise ValueError("srch_fs needs srch")
+        out["srch_fs"] = 1
     if lv.get("srch_traj") not in (None, 0, False, "none", "None"):     # R15 N1' (LEDGER 19:40Z): number of empirical PIT-trajectory paths
         if not out.get("srch"):
             raise ValueError("srch_traj needs srch")
@@ -480,6 +484,8 @@ class ReplAwarePolicy:
                 self._srch.shared = True
             if "srch_tvs" in self.lv:                                          # audit-1 E5
                 self._srch.tv_spread = self.lv["srch_tvs"]
+            if "srch_fs" in self.lv:                                           # N3
+                self._srch.fs_action = True
             if "srch_traj" in self.lv:                                         # N1': pool = progF/n1p_pool.npz (cal_100 clean-pool training trajectories)
                 self._srch.traj_pool = np.load(W3 / "progF" / "n1p_pool.npz")["u"]
                 self._srch.traj_n = self.lv["srch_traj"]
@@ -533,6 +539,8 @@ class ReplAwarePolicy:
 
     def reset(self) -> None:
         self.inner.reset()
+        if "srch_fs" in getattr(self, "lv", {}):                             # N3: every session starts with fastSwitch on (dash.js default)
+            self.last_fast_switch = True
         if getattr(self, "_f1s", None) is not None:
             self._f1s.reset()
         self.rungs: list[int] = [self._first]        # rung of the latest executed request of every buffered index 0..k-1
@@ -895,6 +903,8 @@ class ReplAwarePolicy:
             p05 = float(np.mean([s_.bandwidth_kbps for s_ in traces[0].samples[:8]]))
             self._srch.rw_rate = min([p05] + [float(g) for g in gp[-5:]])
         rung = max(0, min(n - 1, self._srch.choose(traces, S)))
+        if "srch_fs" in self.lv:                                           # N3: read by sim15._fast_switch (and the browser hook) for this request
+            self.last_fast_switch = bool(self._srch.last.get("fs", True))
         if self._s16:
             self._srch.commit(rung)
         n_rep, cov, ecov = F1.fs_replay(self.rungs, k, buf, last, rung, tgt, in_ab, playing)
