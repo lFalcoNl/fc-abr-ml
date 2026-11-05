@@ -82,11 +82,11 @@ def rule_metrics(rules, vmaf, ssim, reb, st):
     for name, sl in rules.items():
         if not sl:
             continue
-        sfx = "" if name == "tw" else "_" + name
+        sfx = "" if name == "primary" else "_" + name
         v = [(vmaf["per_segment"][str(c["rung"])][int(c["index"])], d) for c, d in sl]
         rn = [(float(ladder[int(c["rung"])]), d) for c, d in sl]
         rd = [(c["bytes"] * 8 / c["media_duration_s"] / 1e3, d) for c, d in sl]
-        dom = {}                                                  # per segment index: the slice shown longest
+        dom = {}                                                  # per segment index: the slice shown longest (primary: one slice per segment)
         for k, (c, d) in enumerate(sl):
             if c["index"] not in dom or d > sl[dom[c["index"]]][1]:
                 dom[c["index"]] = k
@@ -94,7 +94,7 @@ def rule_metrics(rules, vmaf, ssim, reb, st):
         seq = lambda q: [q[k][0] for k in order]                  # noqa: E731
         out["vmaf_mean" + sfx] = sum(q * d for q, d in v) / sum(d for _, d in v)
         out["yin_qoe_bitrate" + sfx] = _linear(rn, reb, st, *Y.WEIGHTS["balanced"], seq(rn))
-        if name != "tw":
+        if name != "primary":
             continue
         for preset, w in Y.WEIGHTS.items():
             if preset != "balanced":

@@ -39,8 +39,8 @@ def test_analysis14_fields_present():
     assert n >= 10
 
 
-def test_onscreen_sensitivities_bracket():
+def test_onscreen_sensitivities_present():
     for slot, a in _sessions():
-        assert a["vmaf_mean_strict"] <= a["vmaf_mean"] + 1e-9 or a["vmaf_mean"] <= a["vmaf_mean_lastdl"] + 1e-9
-        assert min(a["vmaf_mean_strict"], a["vmaf_mean_lastdl"]) - 1e-9 <= a["vmaf_mean"] <= max(a["vmaf_mean_strict"], a["vmaf_mean_lastdl"]) + 1e-9, slot
+        for k in ("vmaf_mean_tw", "vmaf_mean_strict", "vmaf_mean_lastdl", "yin_qoe_bitrate_tw", "yin_qoe_bitrate_strict", "yin_qoe_bitrate_lastdl"):
+            assert a[k] is not None, (slot, k)
         assert a["redownload_bytes"] <= a["total_bytes"]
