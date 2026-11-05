@@ -113,7 +113,7 @@
  ],
  "secondary_cells_checked": 72,
  "secondary_rule": "no comparator significantly better (two-sided 95% clustered CI of ML advantage entirely < 0) on any pooled secondary metric; startup_time_s excluded",
- "analysis14_sha256": "56f269c163cc1dcdb276689ebd60583f815229598bdff7044ab973bbe810fee1",
+ "analysis14_sha256": "90f7ccbe478ddf0f53565ce28907814c5e4f72bb315497e3f3a304309a0095d9",
  "analysis14_ref": "origin/main",
  "seed": 14050,
  "B": 1000,
@@ -130,39 +130,9 @@
  },
  "analysis14_gate_crosscheck": {
   "pass": false,
-  "n_violations": 5,
-  "family_size": 92,
+  "n_violations": 2,
+  "family_size": 80,
   "violations": [
-   {
-    "where": "pooled",
-    "metric": "delivered_bitrate_kbps",
-    "comparator": "fugu",
-    "ml_advantage": -194.73802800000018,
-    "p": 8.245452728302524e-45,
-    "p_bootstrap": 0.000999000999000999,
-    "p_holm": 7.585816510038323e-43,
-    "reject": true
-   },
-   {
-    "where": "pooled",
-    "metric": "vmaf_p5",
-    "comparator": "fugu",
-    "ml_advantage": -0.698340833333333,
-    "p": 1.4591718074034091e-08,
-    "p_bootstrap": 0.000999000999000999,
-    "p_holm": 1.2986629085890342e-06,
-    "reject": true
-   },
-   {
-    "where": "pooled",
-    "metric": "ssim_db_mean",
-    "comparator": "fugu",
-    "ml_advantage": -0.1383180983333338,
-    "p": 2.5376140056555335e-29,
-    "p_bootstrap": 0.000999000999000999,
-    "p_holm": 2.2838526050899802e-27,
-    "reject": true
-   },
    {
     "where": "pooled",
     "metric": "ssim_db_abs_change",
@@ -170,7 +140,7 @@
     "ml_advantage": -0.013653909863945598,
     "p": 0.00024327308534589142,
     "p_bootstrap": 0.001998001998001998,
-    "p_holm": 0.021408031510438446,
+    "p_holm": 0.019218573742325423,
     "reject": true
    },
    {
@@ -180,7 +150,7 @@
     "ml_advantage": -0.05614125340136054,
     "p": 2.30667200703611e-40,
     "p_bootstrap": 0.000999000999000999,
-    "p_holm": 2.09907152640286e-38,
+    "p_holm": 1.845337605628888e-38,
     "reject": true
    }
   ]
@@ -188,7 +158,7 @@
  "descriptive_bba_mpc": {},
  "analysis": {
   "analysis": "R14 analysis14",
-  "analysis_sha256": "56f269c163cc1dcdb276689ebd60583f815229598bdff7044ab973bbe810fee1",
+  "analysis_sha256": "90f7ccbe478ddf0f53565ce28907814c5e4f72bb315497e3f3a304309a0095d9",
   "seed": 14050,
   "B": 1000,
   "alpha": 0.05,
@@ -2949,42 +2919,12 @@
    "violations": [
     {
      "where": "pooled",
-     "metric": "delivered_bitrate_kbps",
-     "comparator": "fugu",
-     "ml_advantage": -194.73802800000018,
-     "p": 8.245452728302524e-45,
-     "p_bootstrap": 0.000999000999000999,
-     "p_holm": 7.585816510038323e-43,
-     "reject": true
-    },
-    {
-     "where": "pooled",
-     "metric": "vmaf_p5",
-     "comparator": "fugu",
-     "ml_advantage": -0.698340833333333,
-     "p": 1.4591718074034091e-08,
-     "p_bootstrap": 0.000999000999000999,
-     "p_holm": 1.2986629085890342e-06,
-     "reject": true
-    },
-    {
-     "where": "pooled",
-     "metric": "ssim_db_mean",
-     "comparator": "fugu",
-     "ml_advantage": -0.1383180983333338,
-     "p": 2.5376140056555335e-29,
-     "p_bootstrap": 0.000999000999000999,
-     "p_holm": 2.2838526050899802e-27,
-     "reject": true
-    },
-    {
-     "where": "pooled",
      "metric": "ssim_db_abs_change",
      "comparator": "robustmpc",
      "ml_advantage": -0.013653909863945598,
      "p": 0.00024327308534589142,
      "p_bootstrap": 0.001998001998001998,
-     "p_holm": 0.021408031510438446,
+     "p_holm": 0.019218573742325423,
      "reject": true
     },
     {
@@ -2994,12 +2934,12 @@
      "ml_advantage": -0.05614125340136054,
      "p": 2.30667200703611e-40,
      "p_bootstrap": 0.000999000999000999,
-     "p_holm": 2.09907152640286e-38,
+     "p_holm": 1.845337605628888e-38,
      "reject": true
     }
    ],
-   "n_violations": 5,
-   "family_size": 92,
+   "n_violations": 2,
+   "family_size": 80,
    "uncorrected_005": [
     {
      "where": "pooled",
@@ -3008,7 +2948,7 @@
      "ml_advantage": -0.038763298333333335,
      "p": 0.0121037276934972,
      "p_bootstrap": 0.002997002997002997,
-     "p_holm": 1.0,
+     "p_holm": 0.9440907600927816,
      "reject": false
     },
     {
@@ -3018,38 +2958,8 @@
      "ml_advantage": -0.038763298333333335,
      "p": 0.0121037276934972,
      "p_bootstrap": 0.002997002997002997,
-     "p_holm": 1.0,
+     "p_holm": 0.9440907600927816,
      "reject": false
-    },
-    {
-     "where": "pooled",
-     "metric": "delivered_bitrate_kbps",
-     "comparator": "fugu",
-     "ml_advantage": -194.73802800000018,
-     "p": 8.245452728302524e-45,
-     "p_bootstrap": 0.000999000999000999,
-     "p_holm": 7.585816510038323e-43,
-     "reject": true
-    },
-    {
-     "where": "pooled",
-     "metric": "vmaf_p5",
-     "comparator": "fugu",
-     "ml_advantage": -0.698340833333333,
-     "p": 1.4591718074034091e-08,
-     "p_bootstrap": 0.000999000999000999,
-     "p_holm": 1.2986629085890342e-06,
-     "reject": true
-    },
-    {
-     "where": "pooled",
-     "metric": "ssim_db_mean",
-     "comparator": "fugu",
-     "ml_advantage": -0.1383180983333338,
-     "p": 2.5376140056555335e-29,
-     "p_bootstrap": 0.000999000999000999,
-     "p_holm": 2.2838526050899802e-27,
-     "reject": true
     },
     {
      "where": "pooled",
@@ -3058,7 +2968,7 @@
      "ml_advantage": -0.013653909863945598,
      "p": 0.00024327308534589142,
      "p_bootstrap": 0.001998001998001998,
-     "p_holm": 0.021408031510438446,
+     "p_holm": 0.019218573742325423,
      "reject": true
     },
     {
@@ -3068,12 +2978,111 @@
      "ml_advantage": -0.05614125340136054,
      "p": 2.30667200703611e-40,
      "p_bootstrap": 0.000999000999000999,
-     "p_holm": 2.09907152640286e-38,
+     "p_holm": 1.845337605628888e-38,
      "reject": true
     }
    ],
-   "excluded_cells_descriptive": [],
-   "rule": "gate_holds = primary_all_rejected (10 Holm-rejected primaries) AND secondary_ok (no comparator significantly better after Holm, one-sided, family-wise 0.05, across 92 cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the 0 cells of EXCLUDED_CELLS are outside the family, descriptive only; audit R3 A1)"
+   "excluded_cells_descriptive": [
+    {
+     "where": "pooled",
+     "metric": "p1203_o46",
+     "comparator": "fugu",
+     "ml_advantage": 0.5104417972552581,
+     "p": 1.0,
+     "p_bootstrap": 1.0
+    },
+    {
+     "where": "pooled",
+     "metric": "stall_count",
+     "comparator": "dashjs_bola",
+     "ml_advantage": 0.24833333333333332,
+     "p": 0.9999999999999992,
+     "p_bootstrap": 1.0
+    },
+    {
+     "where": "pooled",
+     "metric": "stall_duration_s",
+     "comparator": "dashjs_bola",
+     "ml_advantage": 0.03511099083333334,
+     "p": 0.7111833389251312,
+     "p_bootstrap": 0.7042957042957043
+    },
+    {
+     "where": "pooled",
+     "metric": "delivered_bitrate_kbps",
+     "comparator": "fugu",
+     "ml_advantage": -194.73802800000018,
+     "p": 8.245452728302524e-45,
+     "p_bootstrap": 0.000999000999000999
+    },
+    {
+     "where": "pooled",
+     "metric": "yin_qoe_vmaf",
+     "comparator": "fugu",
+     "ml_advantage": 14.36063488666667,
+     "p": 0.9990261560804129,
+     "p_bootstrap": 1.0
+    },
+    {
+     "where": "pooled",
+     "metric": "worst_stall_s",
+     "comparator": "dashjs_bola",
+     "ml_advantage": 0.05724906083333335,
+     "p": 0.980897459512187,
+     "p_bootstrap": 0.9820179820179821
+    },
+    {
+     "where": "pooled",
+     "metric": "worst_segment_vmaf",
+     "comparator": "fugu",
+     "ml_advantage": -0.14075416666666668,
+     "p": 0.16412783412583618,
+     "p_bootstrap": 0.16583416583416583
+    },
+    {
+     "where": "pooled",
+     "metric": "vmaf_p5",
+     "comparator": "fugu",
+     "ml_advantage": -0.698340833333333,
+     "p": 1.4591718074034091e-08,
+     "p_bootstrap": 0.000999000999000999
+    },
+    {
+     "where": "pooled",
+     "metric": "worst_segment_bitrate_kbps",
+     "comparator": "fugu",
+     "ml_advantage": 4.150313333333333,
+     "p": 0.9875071812619656,
+     "p_bootstrap": 0.987012987012987
+    },
+    {
+     "where": "pooled",
+     "metric": "ssim_db_mean",
+     "comparator": "fugu",
+     "ml_advantage": -0.1383180983333338,
+     "p": 2.5376140056555335e-29,
+     "p_bootstrap": 0.000999000999000999
+    },
+    {
+     "where": "tail",
+     "metric": "stall_duration_s_p90",
+     "comparator": "dashjs_bola",
+     "ml_advantage": 0.6141399999999999,
+     "p": 0.999999654741954,
+     "p_bootstrap": 1.0,
+     "upper95_one_sided": 0.7529889000000118
+    },
+    {
+     "where": "tail",
+     "metric": "stall_duration_s_p99",
+     "comparator": "dashjs_bola",
+     "ml_advantage": -4.953461999999979,
+     "p": 0.13920009453774912,
+     "p_bootstrap": 0.027972027972027972,
+     "upper95_one_sided": -0.5606869999999864
+    }
+   ],
+   "rule": "gate_holds = primary_all_rejected (10 Holm-rejected primaries) AND secondary_ok (no comparator significantly better after Holm, one-sided, family-wise 0.05, across 80 cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the 12 cells of EXCLUDED_CELLS / EXCLUDED_SECONDARY are outside the family, descriptive only; audit R3 A1, DECISIONS 2026-11-05 14:54Z)"
   },
   "sensitivity_worst_case": {
    "note": "descriptive: ML worst seed / comparator best replicate per window and metric",

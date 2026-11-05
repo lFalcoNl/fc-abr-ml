@@ -1,6 +1,6 @@
 # R14 dev-holdout gate: FAIL  (STAND-IN PLUMBING TEST, NOT A GATE RESULT)
 
-Candidate plumb_k76. 1200 windows, 1200 recordings, B=1000, seed 14050. analysis14 56f269c163cc1dcd from git origin/main (matches HASHES14.json). Primary: 10 of 10 Holm-rejected (all); min z 3.60. analysis14 gate: primary_all_rejected True, secondary_ok False (5 violations of 92 cells) -> gate_holds False.
+Candidate plumb_k76. 1200 windows, 1200 recordings, B=1000, seed 14050. analysis14 90f7ccbe478ddf0f from git origin/main (matches HASHES14.json). Primary: 10 of 10 Holm-rejected (all); min z 3.60. analysis14 gate: primary_all_rejected True, secondary_ok False (2 violations of 80 cells) -> gate_holds False.
 
 PASS iff analysis14 gate_holds (all 10 primaries Holm-rejected AND secondary_ok).
 
@@ -46,7 +46,7 @@ PASS iff analysis14 gate_holds (all 10 primaries Holm-rejected AND secondary_ok)
 
 # R14 analysis: PASS (10 of 10 primary tests)
 
-1200 windows, 1200 recordings (dropped incomplete: 0); cluster bootstrap B=1000, seed 14050; one-sided, Holm across 10, alpha 0.05; analysis14 sha256 56f269c163cc1dcd.
+1200 windows, 1200 recordings (dropped incomplete: 0); cluster bootstrap B=1000, seed 14050; one-sided, Holm across 10, alpha 0.05; analysis14 sha256 90f7ccbe478ddf0f.
 
 ## Primary (ML advantage: positive = ML better)
 
@@ -132,15 +132,13 @@ descriptive, outside Holm (DECISIONS 2026-11-05 14:10Z): same estimator as the p
 | startup_time_s_p99 | 6.082 [4.513, 10.51] | 5.666 [4.404, 7.088] | 5.666 [4.404, 7.088] | 6.082 [4.513, 10.51] | 6.082 [4.513, 10.51] | -0.4163 (ub 0.6204) | -0.4163 (ub 0.6204) | 0 (ub 0) | 0 (ub 0) |
 | startup_time_s_max | 22.85 [12.9, 22.85] | 14.83 [8.642, 14.83] | 14.83 [8.642, 14.83] | 22.85 [12.9, 22.85] | 22.85 [12.9, 22.85] | -8.022 (ub 0) | -8.022 (ub 0) | 0 (ub 0) | 0 (ub 0) |
 
-## Gate: FAIL (gate_holds: False; primary_all_rejected: True; secondary_ok: False; violations: 5)
+## Gate: FAIL (gate_holds: False; primary_all_rejected: True; secondary_ok: False; violations: 2)
 
-gate_holds = primary_all_rejected (10 Holm-rejected primaries) AND secondary_ok (no comparator significantly better after Holm, one-sided, family-wise 0.05, across 92 cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the 0 cells of EXCLUDED_CELLS are outside the family, descriptive only; audit R3 A1).
-- pooled / delivered_bitrate_kbps / fugu: ML advantage -194.7, p 8.2e-45, Holm 7.6e-43
-- pooled / vmaf_p5 / fugu: ML advantage -0.6983, p 1.5e-08, Holm 1.3e-06
-- pooled / ssim_db_mean / fugu: ML advantage -0.1383, p 2.5e-29, Holm 2.3e-27
-- pooled / ssim_db_abs_change / robustmpc: ML advantage -0.01365, p 0.00024, Holm 0.021
-- pooled / ssim_db_abs_change / fugu: ML advantage -0.05614, p 2.3e-40, Holm 2.1e-38
-(uncorrected one-sided 0.05 cells, descriptive: 7 of 92)
+gate_holds = primary_all_rejected (10 Holm-rejected primaries) AND secondary_ok (no comparator significantly better after Holm, one-sided, family-wise 0.05, across 80 cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the 12 cells of EXCLUDED_CELLS / EXCLUDED_SECONDARY are outside the family, descriptive only; audit R3 A1, DECISIONS 2026-11-05 14:54Z).
+- pooled / ssim_db_abs_change / robustmpc: ML advantage -0.01365, p 0.00024, Holm 0.019
+- pooled / ssim_db_abs_change / fugu: ML advantage -0.05614, p 2.3e-40, Holm 1.8e-38
+(uncorrected one-sided 0.05 cells, descriptive: 4 of 80)
+(excluded cells, outside the gate family, descriptive: 12 cells, 3 with uncorrected p <= 0.05)
 
 ## Yin-weight sensitivity (registered, descriptive, outside Holm): ML advantage [95% CI], p
 
