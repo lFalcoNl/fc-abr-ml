@@ -90,7 +90,9 @@ def eval_loss(net, data, ix, use_mask=True) -> float:
 
 
 def fit(data: D.Data, train_ix: np.ndarray, es_ix: np.ndarray, arch: str = "gru", epochs: int = 12, bs: int = 1024, lr: float = 2e-3, hidden: int = 96,
-        layers: int = 2, patience: int = 3, use_mask: bool = True, seed: int = 0, log=print, max_minutes: float | None = None) -> tuple[MD.Net, dict]:
+        layers: int = 2, patience: int = 3, use_mask: bool = True, seed: int = 0, log=print, max_minutes: float | None = None,
+        ckpt: Path | None = None) -> tuple[MD.Net, dict]:
+    """ckpt: per-epoch checkpoint (net, optimiser, scheduler, rng, early-stopping state); an existing one is resumed (container restarts)."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     f = data["feats"][train_ix]
@@ -100,9 +102,17 @@ def fit(data: D.Data, train_ix: np.ndarray, es_ix: np.ndarray, arch: str = "gru"
     warm = max(1, int(0.05 * steps))
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda i: min(1.0, (i + 1) / warm) * (0.5 * (1 + np.cos(np.pi * min(i, steps) / max(steps, 1))) * 0.97 + 0.03))
     best, best_state, bad, hist = float("inf"), None, 0, []
-    t_start = time.time()
+    t_start, ep0, prior_s = time.time(), 0, 0.0
+    if ckpt is not None and Path(ckpt).exists():
+        ck = torch.load(ckpt, map_location="cpu", weights_only=False)
+        net.load_state_dict(ck["net"]); opt.load_state_dict(ck["opt"]); sched.load_state_dict(ck["sched"])
+        rng.bit_generator.state = ck["rng"]
+        best, best_state, bad, hist, ep0, prior_s = ck["best"], ck["best_state"], ck["bad"], ck["hist"], ck["ep"], ck["elapsed"]
+        log(f"[f1 train] resumed from {ckpt} after epoch {ep0}")
+    t_start -= prior_s
     log(f"[f1 train] {arch} params {MD.n_params(net)} train {len(train_ix)} es {len(es_ix)}")
-    for ep in range(epochs):
+    stop = ep0 > 0 and (bad >= patience or (max_minutes and prior_s / 60 > max_minutes))
+    for ep in range(ep0, 0 if stop else epochs):
         net.train()
         perm = rng.permutation(train_ix)
         t_ep, tot, nb = time.time(), 0.0, 0
@@ -122,8 +132,13 @@ def fit(data: D.Data, train_ix: np.ndarray, es_ix: np.ndarray, arch: str = "gru"
             best, best_state, bad = vl, {k: v.clone() for k, v in net.state_dict().items()}, 0
         else:
             bad += 1
-            if bad >= patience:
-                break
+        if ckpt is not None:
+            tmp = Path(str(ckpt) + ".tmp")
+            torch.save({"net": net.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(), "rng": rng.bit_generator.state, "best": best,
+                        "best_state": best_state, "bad": bad, "hist": hist, "ep": ep + 1, "elapsed": time.time() - t_start}, tmp)
+            tmp.replace(ckpt)
+        if bad >= patience:
+            break
         if max_minutes and (time.time() - t_start) / 60 > max_minutes:
             log("[f1 train] time limit")
             break
@@ -163,7 +178,8 @@ def run(a) -> None:
             print(f"[f1 train] {tag} done already")
             continue
         sp = splits(data, tf)
-        net, info = fit(data, sp["train"], sp["es"], a.arch, a.epochs, a.bs, a.lr, a.hidden, a.layers, a.patience, not a.no_mask, a.seed, max_minutes=a.max_minutes)
+        net, info = fit(data, sp["train"], sp["es"], a.arch, a.epochs, a.bs, a.lr, a.hidden, a.layers, a.patience, not a.no_mask, a.seed, max_minutes=a.max_minutes,
+                        ckpt=out_dir / f"{tag}.ckpt")
         rep, fc = evaluate(net, data, sp, use_mask=not a.no_mask)
         fc.save(out_dir / f"{tag}.pt")
         done.write_text(json.dumps({"arch": a.arch, "fold": tf, "args": vars(a), "n": {k: len(v) for k, v in sp.items()}, "fit": info, "eval": rep}, indent=1))
