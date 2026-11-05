@@ -70,6 +70,14 @@ the secondary / regime / tail cells measuring the same dimension as the excluded
 worst_segment_vmaf, delivered_bitrate_kbps, worst_segment_bitrate_kbps, ssim_db_mean, p1203_o46, yin_qoe_vmaf; vs
 dashjs_bola: stall_count, stall_duration_s, worst_stall_s, stall_duration_s p90/p99), are skipped by gate() the same way
 and listed in gate["excluded_cells_descriptive"]; ssim_db_abs_change stays in the gate vs every comparator.
+AMENDED by DECISIONS 2026-11-05 18:12Z (owner, "smoothness in the gate = real switching"; decided before any
+confirmatory data, disclosed): ssim_db_abs_change mostly measures which rungs are played (W3 Stage 0, claude/r14-w3
+138f64b5: the ML - Fugu gap is entirely the rung-mix part). The gate's smoothness cell is ssim_db_switch_part (lower
+better): per session, mean |dSSIM dB| between consecutive played segments minus the same-rung content variation, i.e.
+(1/(n-1)) * sum of |s_i - s_(i-1)| over consecutive played pairs whose rung differs (score_session.ssim_db_split, the
+W3 stage0.py split(); switch + rung-mix part = ssim_db_abs_change exactly). switch_count and switch_magnitude_rungs
+were already gate cells. ssim_db_abs_change stays in SECONDARY (reported vs every comparator, pooled and per regime)
+but is outside the gate (DESCRIPTIVE_SECONDARY: its cells are listed in gate["excluded_cells_descriptive"]).
 
 Worst-case sensitivity (descriptive): the primary tests again with, per window and metric, the ML's worst seed and each
 comparator's best replicate (only differs from the main analysis when seeds / replicates are present).
@@ -111,7 +119,11 @@ SECONDARY = ("p1203_o46", "stall_count", "stall_duration_s", "startup_time_s", "
              "switch_count", "switch_magnitude_rungs", "switch_magnitude_kbps", "yin_qoe_vmaf", "worst_stall_s",
              "worst_segment_vmaf", "vmaf_p5", "worst_segment_bitrate_kbps", "worst_switch_step_rungs",
              # DECISIONS 17:20Z item 5 (registered in PREREG section 5, was missing here) and item 6
-             "redownload_bytes", "total_bytes", "ssim_db_mean", "ssim_db_abs_change", "puffer_objective")
+             "redownload_bytes", "total_bytes", "ssim_db_mean", "ssim_db_abs_change", "puffer_objective",
+             # DECISIONS 2026-11-05 18:12Z (owner): the gate's smoothness cell (switching part of |dSSIM dB|)
+             "ssim_db_switch_part")
+# DECISIONS 2026-11-05 18:12Z (owner): reported vs every comparator, never a gate cell (mostly rung mix, not switching).
+DESCRIPTIVE_SECONDARY = ("ssim_db_abs_change",)
 # DECISIONS 17:20Z item 6: registered Yin-weight sensitivity (score_session keys; Yin et al. 2015 Sec. 7 presets).
 YIN_SENSITIVITY = {"yin_qoe_bitrate": "balanced (lambda 1, mu = mu_s = 3000; the primary)",
                    "yin_qoe_bitrate_avoid_instability": "avoid instability (lambda 3, mu = mu_s = 3000)",
@@ -119,7 +131,8 @@ YIN_SENSITIVITY = {"yin_qoe_bitrate": "balanced (lambda 1, mu = mu_s = 3000; the
                    "yin_qoe_bitrate_delivered": "balanced weights, q = delivered bytes rate (pre-17:20Z form)"}
 LOWER_BETTER = frozenset({"rebuffer_ratio", "stall_count", "stall_duration_s", "startup_time_s", "switch_count",
                           "switch_magnitude_rungs", "switch_magnitude_kbps", "worst_stall_s",
-                          "worst_switch_step_rungs", "redownload_bytes", "total_bytes", "ssim_db_abs_change"})
+                          "worst_switch_step_rungs", "redownload_bytes", "total_bytes", "ssim_db_abs_change",
+                          "ssim_db_switch_part"})
 FAMILY = ("DECISIONS 2026-11-05 14:10Z: 10 one-sided SUPERIORITY tests (Yin QoE vs all 4; rebuffer ratio vs "
           "dashjs_throughput, robustmpc, fugu; mean VMAF vs dashjs_throughput, dashjs_bola, robustmpc), pooled enriched "
           "50/50 sample, Holm over the 10, no margins; fugu:vmaf_mean and dashjs_bola:rebuffer_ratio are reported "
@@ -130,14 +143,17 @@ EXCLUDED_CELLS = frozenset({("fugu", "vmaf_mean"), ("dashjs_bola", "rebuffer_rat
 # DECISIONS 2026-11-05 14:54Z (coordinator, consistent with the owner 14:10Z narrowing): gate cells that measure the
 # same dimension as the 2 excluded primary cells (fugu: picture-quality level; dashjs_bola: stalling) are skipped by
 # gate() in every scan (pooled, regime x metric, tails) and listed descriptively; ssim_db_abs_change (switch smoothness,
-# a different dimension) stays in the gate vs every comparator. stall_duration_s_max is not a GATE_TAILS cell (listed
+# a different dimension) stays in the gate vs every comparator (SUPERSEDED 18:12Z: replaced by ssim_db_switch_part). stall_duration_s_max is not a GATE_TAILS cell (listed
 # for completeness).
 EXCLUDED_SECONDARY = frozenset(
     {("fugu", m) for m in ("vmaf_p5", "worst_segment_vmaf", "delivered_bitrate_kbps", "worst_segment_bitrate_kbps",
                            "ssim_db_mean", "p1203_o46", "yin_qoe_vmaf")}
     | {("dashjs_bola", m) for m in ("stall_count", "stall_duration_s", "worst_stall_s", "stall_duration_s_p90",
                                     "stall_duration_s_p99", "stall_duration_s_max")})
-GATE_EXCLUDED = EXCLUDED_CELLS | EXCLUDED_SECONDARY
+# DECISIONS 2026-11-05 18:12Z (owner): ssim_db_abs_change leaves the gate vs every comparator (descriptive only); the
+# gate's smoothness cell is ssim_db_switch_part.
+EXCLUDED_DESCRIPTIVE = frozenset((c, m) for c in COMPARATORS for m in DESCRIPTIVE_SECONDARY)
+GATE_EXCLUDED = EXCLUDED_CELLS | EXCLUDED_SECONDARY | EXCLUDED_DESCRIPTIVE
 # DECISIONS 17:20Z item 7: smallest effects of interest, interpretive labels only (never change a test).
 SESOI_VMAF = 2.0        # VMAF points; about 6 points = 1 JND
 JND_VMAF = 6.0
@@ -737,7 +753,8 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
     approximation with the bootstrap SD (p_comparator_better_z); the uncorrected cells at 0.05 are listed too.
     The EXCLUDED_CELLS (comparator, metric) pairs are skipped in every scan (pooled, regime x metric, tails) and listed
     in excluded_cells_descriptive; so are the EXCLUDED_SECONDARY cells (same dimension as the excluded primaries;
-    DECISIONS 2026-11-05 14:54Z). Output: primary_all_rejected, secondary_ok, gate_holds = both ("pass" = gate_holds)."""
+    DECISIONS 2026-11-05 14:54Z), and the DESCRIPTIVE_SECONDARY cells (ssim_db_abs_change vs every comparator;
+    DECISIONS 2026-11-05 18:12Z: the smoothness cell is ssim_db_switch_part). Output: primary_all_rejected, secondary_ok, gate_holds = both ("pass" = gate_holds)."""
     sec = res["secondary"]
     cells: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []      # audit R3 A1: EXCLUDED_CELLS are skipped in every scan, reported only
@@ -776,8 +793,8 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
             "rule": f"gate_holds = primary_all_rejected ({len(res['primary'])} Holm-rejected primaries) AND secondary_ok "
                     f"(no comparator significantly better after Holm, one-sided, family-wise {alpha_secondary}, across "
                     f"{len(cells)} cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the "
-                    f"{len(excluded)} cells of EXCLUDED_CELLS / EXCLUDED_SECONDARY are outside the family, descriptive only; "
-                    f"audit R3 A1, DECISIONS 2026-11-05 14:54Z)"}
+                    f"{len(excluded)} cells of EXCLUDED_CELLS / EXCLUDED_SECONDARY / DESCRIPTIVE_SECONDARY are outside the "
+                    f"family, descriptive only; audit R3 A1, DECISIONS 2026-11-05 14:54Z, 18:12Z)"}
 
 
 def natural_mix(ws: list[dict[str, Any]], boot: Boot, shares: dict[str, float]) -> dict[str, Any]:

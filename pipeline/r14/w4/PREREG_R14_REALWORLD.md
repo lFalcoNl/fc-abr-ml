@@ -190,7 +190,8 @@ implementation, mode 0, O46), stall count, stall time, startup time (CTA-2066), 
 (count, magnitude), Yin QoE with VMAF as the quality term, worst stall, worst-segment VMAF, VMAF p5, worst segment
 bitrate, worst switch step, re-downloaded bytes (fastSwitch, `redownload_bytes`), total downloaded bytes
 (`total_bytes`), SSIM dB mean (`ssim_db_mean`, Puffer's SSIM dB of `pipeline/r14/media/ssim_table.json`), mean
-|dSSIM dB| between consecutive played segments (`ssim_db_abs_change`), and Puffer's own objective (`puffer_objective`:
+|dSSIM dB| between consecutive played segments (`ssim_db_abs_change`, descriptive since DECISIONS 2026-11-05 18:12Z) and
+its switching part (`ssim_db_switch_part`, section 7), and Puffer's own objective (`puffer_objective`:
 (sum SSIM dB - 1 * sum |dSSIM dB| - 20 * stall_s) / n, coefficients SSIM_DIFF_COEFF = 1 and REBUFFER_LENGTH_COEFF = 20
 as released, StanfordSNR/puffer@7694567 `src/abr/puffer.hh:22-23` and `src/abr/mpc.hh:21-22`; startup is not in
 Puffer's per-chunk objective) (DECISIONS 17:20Z items 5, 6); tails across windows: p90 / p99 / max of stall time and of
@@ -300,8 +301,14 @@ cells (fugu:vmaf_mean, dashjs_bola:rebuffer_ratio) are skipped in every scan of 
 So are the secondary / regime / tail cells that measure the same dimension as those two (`EXCLUDED_SECONDARY`, DECISIONS
 2026-11-05 14:54Z, fixed before any confirmatory data): vs fugu vmaf_p5, worst_segment_vmaf, delivered_bitrate_kbps,
 worst_segment_bitrate_kbps, ssim_db_mean, p1203_o46, yin_qoe_vmaf (picture-quality level); vs dashjs_bola stall_count,
-stall_duration_s, worst_stall_s and the stall_duration_s p90/p99 tails (stalling). ssim_db_abs_change (switch
-smoothness, a different dimension) stays in the gate against every comparator.
+stall_duration_s, worst_stall_s and the stall_duration_s p90/p99 tails (stalling). The gate's smoothness cell
+(DECISIONS 2026-11-05 18:12Z, owner, "smoothness in the gate = real switching"; decided before any confirmatory data,
+disclosed) is `ssim_db_switch_part` (lower better) against every comparator: per session, the mean |dSSIM dB| between
+consecutive played segments minus the same-rung content variation, i.e. (1/(n-1)) times the sum of |dSSIM dB| over the
+consecutive played pairs whose rung differs (`score_session.ssim_db_split`, the split of W3 Stage 0, claude/r14-w3
+138f64b5; switch part + rung-mix part = `ssim_db_abs_change` exactly). switch_count and switch_magnitude_rungs stay gate
+cells. `ssim_db_abs_change` (mostly which rungs are played: the ML - Fugu gap on SEL is entirely its rung-mix part) is
+reported against every comparator but is outside the gate (`DESCRIPTIVE_SECONDARY`).
 
 None of the rows of steps 1-5 is test data. The dev week (DECISIONS 02:40Z): 2024-05-01..07, drawn by
 `draw_devweek14.py` (seed committed first, LEDGER, added to the excluded months; commits d65d623, 7629790), holds the

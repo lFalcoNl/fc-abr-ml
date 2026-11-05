@@ -377,3 +377,15 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 - Stage 0 (offline, committed logs) -> Stage 1 D300 (max 6 cells, paired deltas on the binding metrics, kill rule) -> Stage 2 SEL (max 3 cells + 1 leave-one-out). Release comparison R9..R14 vs R15 on identical conditions; only R15 vs the R14 pick decides advancement, older releases descriptive.
 - Gate before comparators/CONF/browser: as section 6 of the audit.
 - Metric finding for the owner: ssim_db_abs_change mostly measures which rungs are played (holding one rung scores 0.48-1.18 dB); the ML's smoothness gap to Fugu comes from playing lower rungs, not from switching more (ML 3.78 switches/session vs Fugu 13.33). Any change to how this cell gates is the owner's decision, before CONF.
+
+## 2026-11-05 18:12Z: smoothness in the gate = real switching (owner)
+- Owner: the gate's smoothness cell ssim_db_abs_change mostly measures which rungs are played (W3 Stage 0, claude/r14-w3 138f64b5, pipeline/r14/w3/cand15/results/STAGE0_R15.md: ML 0.7315 = rung-mix 0.524 + switch 0.208; Fugu 0.6752 = 0.346 + 0.329; the ML - Fugu gap is entirely rung-mix). From R15 on the gate uses the switching part instead.
+- New secondary ssim_db_switch_part (lower better, gate cell vs every comparator): per session, mean |dSSIM dB| between consecutive played segments minus the same-rung content variation = (1/(n-1)) * sum of |s_i - s_(i-1)| over consecutive played pairs whose rung differs; rung-mix part = the same sum over same-rung pairs; switch + rung-mix = ssim_db_abs_change exactly (W3 stage0.py split(), reproduced exactly). Computed in pipeline/r14/metrics/score_session.py (ssim_db_split, from the played sequence and SSIM table that ssim_db_abs_change uses; also emits ssim_db_rungmix_part); gated in pipeline/r14/w4/analysis14.py.
+- switch_count and switch_magnitude_rungs were already gate cells and stay. ssim_db_abs_change stays in SECONDARY, reported vs all comparators (pooled and per regime), outside the gate (DESCRIPTIVE_SECONDARY; listed in gate["excluded_cells_descriptive"]).
+- Decided before any confirmatory data was read; disclosed. PREREG section 7 (and section 5 list) updated; tests test_smoothness_cell_is_switch_part, test_switch_part_reproduces_w3_decomposition, test_gate_excluded_secondary, test_ssim_switch_part_matches_w3_split; HASHES14.json and metrics MANIFEST.sha256 regenerated.
+
+## 2026-11-05 18:16Z: updated R15 objectives (owner)
+- R15 must outperform the advanced baselines (RobustMPC, Fugu) on most of the 10 evaluation metrics, with significant improvements in the key metrics and better results on the majority of the rest: clear, measurable, across-the-board gains, not marginal gains on one or two.
+- Prioritise genuinely superior algorithms over tuning.
+- Clean, professional, maintainable code with no unnecessary complexity; never trade code quality or experimental integrity for speed.
+- Simulator first; comparators / browser only after convincing simulator evidence vs R9-R14.

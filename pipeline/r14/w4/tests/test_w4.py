@@ -168,7 +168,8 @@ class TestAnalysis(unittest.TestCase):
 
     def test_gate_excluded_secondary(self):
         """DECISIONS 2026-11-05 14:54Z: a Fugu-better vmaf_p5 (same dimension as the excluded fugu:vmaf_mean) no longer
-        fails the gate and is listed descriptively; a Fugu-better ssim_db_abs_change (switch smoothness) still does."""
+        fails the gate and is listed descriptively. DECISIONS 2026-11-05 18:12Z (owner): a Fugu-better ssim_db_abs_change
+        is descriptive only; a Fugu-better ssim_db_switch_part (real switching) fails the gate."""
         self.assertIn(("fugu", "vmaf_p5"), A.EXCLUDED_SECONDARY)
         self.assertIn(("dashjs_bola", "stall_duration_s_p90"), A.EXCLUDED_SECONDARY)
         self.assertFalse(any(m == "ssim_db_abs_change" for _, m in A.EXCLUDED_SECONDARY))
@@ -182,14 +183,70 @@ class TestAnalysis(unittest.TestCase):
         ex = [x for x in g["excluded_cells_descriptive"] if x["comparator"] == "fugu" and x["metric"] == "vmaf_p5"]
         self.assertEqual(len(ex), 1)
         self.assertLess(ex[0]["p"], 0.001)
-        rows = A.synthetic(400, {m: 0.6 for m in A.PRIMARY}, 41)
-        for w in rows:
-            w["arms"]["fugu"]["ssim_db_abs_change"] = max(0.0, w["arms"][A.ML]["ssim_db_abs_change"] - 1.0)
-            w["arms"][A.ML]["ssim_db_abs_change"] += 1.0
-        g = A.analyse(rows, b=999)["gate"]
-        self.assertFalse(g["gate_holds"])
-        self.assertTrue(any(v["comparator"] == "fugu" and v["metric"] == "ssim_db_abs_change"
-                            for v in g["violations"]), g["violations"])
+        for m in ("ssim_db_abs_change", "ssim_db_switch_part"):
+            rows = A.synthetic(400, {x: 0.6 for x in A.PRIMARY}, 41)
+            for w in rows:
+                w["arms"]["fugu"][m] = max(0.0, w["arms"][A.ML][m] - 1.0)
+                w["arms"][A.ML][m] += 1.0
+            g = A.analyse(rows, b=999)["gate"]
+            if m == "ssim_db_abs_change":
+                self.assertTrue(g["gate_holds"], g["violations"])
+                ex = [x for x in g["excluded_cells_descriptive"] if x["comparator"] == "fugu" and x["metric"] == m]
+                self.assertEqual(len(ex), 1)
+                self.assertLess(ex[0]["p"], 0.001)
+            else:
+                self.assertFalse(g["gate_holds"])
+                self.assertTrue(any(v["comparator"] == "fugu" and v["metric"] == m for v in g["violations"]))
+
+    def test_smoothness_cell_is_switch_part(self):
+        """DECISIONS 2026-11-05 18:12Z (owner): ssim_db_switch_part is a lower-better gate cell vs every comparator;
+        ssim_db_abs_change is reported (SECONDARY) but outside the gate; switch_count / switch_magnitude_rungs gate."""
+        self.assertIn("ssim_db_switch_part", A.SECONDARY)
+        self.assertIn("ssim_db_switch_part", A.LOWER_BETTER)
+        self.assertIn("ssim_db_abs_change", A.SECONDARY)
+        for c in A.COMPARATORS:
+            self.assertIn((c, "ssim_db_abs_change"), A.GATE_EXCLUDED)
+            for m in ("ssim_db_switch_part", "switch_count", "switch_magnitude_rungs"):
+                self.assertNotIn((c, m), A.GATE_EXCLUDED)
+        g = A.analyse(A.synthetic(200, {m: 0.6 for m in A.PRIMARY}, 3), b=499)["gate"]
+        excluded = {(x["metric"], x["comparator"]) for x in g["excluded_cells_descriptive"]}
+        for c in A.COMPARATORS:
+            self.assertIn(("ssim_db_abs_change", c), excluded)
+            self.assertNotIn(("ssim_db_switch_part", c), excluded)
+        self.assertIn("ssim_db_switch_part", A.analyse(A.synthetic(40, {}, 3), b=199)["secondary"]["metrics"])
+
+    def test_switch_part_reproduces_w3_decomposition(self):
+        """The scorer's split (score_session.ssim_db_split) reproduces W3 Stage 0's decomposition (claude/r14-w3
+        138f64b5, pipeline/r14/w3/cand15/stage0.py split(), copied verbatim below) per session and pooled 50/50 over
+        slow / normal, for an ML-, Fugu- and RobustMPC-like arm on a tiny synthetic example; switch + rung-mix =
+        ssim_db_abs_change exactly."""
+        sys.path.insert(0, str(W4.parent / "metrics"))
+        import score_session as S
+
+        def w3_split(rungs, ss):
+            sd = [ss[str(r)][i] for i, r in enumerate(rungs)]
+            n = len(sd) - 1
+            mix = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 == r1) / n
+            sw = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 != r1) / n
+            return mix, sw
+
+        rng = np.random.default_rng(15)
+        ss = {str(r): list(8.0 + 2.0 * r + rng.normal(0, 0.6, 12)) for r in range(6)}
+        arms = {"ml": [[2] * 6 + [3] * 6, [1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1, 1]],          # few switches, rung-mix heavy
+                "fugu": [[3, 4, 3, 4, 3, 3, 4, 3, 4, 4, 3, 4], [2, 3, 2, 2, 3, 2, 3, 3, 2, 3, 2, 2]],
+                "robustmpc": [[2, 3, 4, 3, 2, 3, 4, 4, 3, 2, 3, 4], [1, 2, 1, 2, 3, 2, 1, 2, 2, 1, 2, 3]]}
+        for arm, (slow, normal) in arms.items():
+            pooled = {}
+            for k, rungs in (("slow", slow), ("normal", normal)):
+                sd = [ss[str(r)][i] for i, r in enumerate(rungs)]
+                mix, sw = S.ssim_db_split(rungs, sd)
+                self.assertEqual((mix, sw), w3_split(rungs, ss), arm)
+                absc = sum(abs(b - a) for a, b in zip(sd, sd[1:])) / (len(sd) - 1)   # score_session's abs_change
+                self.assertAlmostEqual(mix + sw, absc, places=12)
+                pooled[k] = (mix, sw, absc)
+            p = [0.5 * a + 0.5 * b for a, b in zip(pooled["slow"], pooled["normal"])]
+            self.assertAlmostEqual(p[0] + p[1], p[2], places=12)
+        self.assertEqual(S.ssim_db_split([3], [10.0]), (0.0, 0.0))
 
     def test_primary_rows_carry_z(self):
         """Audit R3 A3: boot_sd and z = advantage / boot_sd on every primary and excluded-cell row."""
@@ -791,9 +848,12 @@ class TestFreezeEndToEnd(unittest.TestCase):
         (r / "cand.json").write_text('{"cand": 1}\n')
         (r / "pin.py").write_text("# pinned\n")
         for f in ("realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
-                  "pipeline/r14/metrics/score_session.py", "third_party/itu_p1203/itu_p1203/__init__.py"):
+                  "third_party/itu_p1203/itu_p1203/__init__.py"):
             (r / f).parent.mkdir(parents=True, exist_ok=True)
             (r / f).write_text(f"# {f}\n")
+        (r / "pipeline" / "r14" / "metrics").mkdir()
+        for f in ("score_session.py", "cta2066.py", "p1203_inputs.py", "yin_qoe.py"):   # the real scorer: the W4
+            shutil.copy(W4.parent / "metrics" / f, r / "pipeline" / "r14" / "metrics" / f)  # tests import it
         self.pins = ["pin.py", "realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
                      "pipeline/r14/metrics/score_session.py"]
         c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
