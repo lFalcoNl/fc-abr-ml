@@ -122,3 +122,15 @@ Code/maps (sha256[:12]): 0d1e7cfb0c41 x2/harness.py; 040b7c5169f6 x2/rqfix/rq_co
 - mu30: S −1.944 [−2.549, −1.337]. dVMAF −2.167; dReb −0.00036; 17.5 deviations per session.
 - Reading: hysteresis mostly suppresses up-switches and slides down the frontier.
 Summary of the X2 fix round: fixes 2, 3 and 4 are all killed on the D300 screen, so there is no merge note for W3. Fix 1 (chain feasibility, rw/rw-soft) stays with W3 and is the only fix that beats the frontier.
+
+## GATE: quality-switch smoothness cells (coordinator 14:56Z; deadline 18:45Z). Pre-registered before any cell row
+Code (sha256[:12]): c5172b24f841 x2/gate/cell_sel.py; aa321ed801bf x2/gate/assemble.py; 0d1e7cfb0c41 x2/harness.py; 81e084348fd6 w3/gate14/score_gate14.py; 
+- Tooling check: assemble.py + W3's score_gate14 (4b87b317, analysis14 origin/main 56f269c1) on the pick@K76 imod rows reproduce W3's plumb_k76 preview exactly:
+  10/10 Holm, min z 3.60, secondary_ok False (5 cells; ssim_db_abs_change vs Fugu −0.05614 [−0.0638, −0.04775], vs RobustMPC −0.01365).
+- Arms: dashjs_throughput sel_v2, dashjs_bola sel_v2bf, released_robustmpc sel_v2k76, released_fugu sel_v2_x1ck76 (mode c), as in W3's preview. ML = the cell (SEL 1200, instance i mod 5, K=76, g8c).
+- Cells (gate/cell_sel.py):
+  - hys5, hys10: rung = argmax(comb − mu·1[r != last]).
+  - sc1, sc3: planner switch cost w·|ΔSSIM_dB| inside every rollout, with w = x·6.859 VMAF/dB (x=1 = Fugu's relative weight). Off (sc0) = the pick, 12/12 identical.
+- Report per cell: gate_holds; the ssim_db_abs_change cells vs Fugu/RobustMPC (advantage, CI); min z over the 10 primaries; the other secondary violations.
+  score_gate14 --standin B=1000, as in W3's preview.
+- Merge note to W3 only for a cell with gate_holds = True (then rerun on f100 by W3).
