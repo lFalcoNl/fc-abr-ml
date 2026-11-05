@@ -56,7 +56,8 @@ def run_window(tr, seed, lv):
         buf, last = float(state.buffer_s), int(state.last_rung)
         thr = list(pol._thr) + [float(state.throughput_kbps)]
         recs.append({"t_top": last_t[0], "wait": max(0.0, buf - L.target_s(last, pol.n_rungs)) if state.playing else 0.0, "buf": buf, "playing": bool(state.playing),
-                     "slow": int(pol._slow_of(thr)), "rtt": float(state.rtt_ms) / 1000.0})
+                     "slow": int(pol._slow_of(thr)), "rtt": float(state.rtt_ms) / 1000.0,
+                     "dl": float(state.download_history_s[-1]) if state.download_history_s else 0.0})
         return sc0(state)
     SIM._sample_at, R9.features6, inner._fc, inner.scores = sample_at, features6, fc, scores
     try:
@@ -78,19 +79,22 @@ def run_window(tr, seed, lv):
     bw = np.array([s.bandwidth_kbps for s in tr.samples], float)
     rt = np.array([s.rtt_ms for s in tr.samples], float)
     nT = len(bw)
-    out = []
+    out, seen = [], []
     for r, lg in zip(recs, log):
         t0 = r["t_top"] + r["wait"]
         R_real = (C(t0 + rq.GRID) - C(t0)) / rq.GRID
         size = pol.size_at(lg["rung"], lg["k"])
         dl = _download(tr, t0, size, r["rtt"])[0]
         tcp = (bw[int(max(0.0, r["t_top"] - 1e-3)) % nT], rt[int(t0) % nT], float(rt[:min(nT, int(t0) + 1)].min()))
+        w_ = max(1e-6, min(r["rtt"], r["dl"] - r["rtt"])) if r["dl"] > 0 else 1.0     # R1: last min(RTT, transfer) of the previous download
+        seen.append(r["rtt"])
+        r1 = ((C(r["t_top"]) - C(r["t_top"] - w_)) / w_, r["rtt"] * 1000.0, min(seen) * 1000.0, r["dl"])
         out.append(dict(table=r["table"], lvl=r["lvl"], t0=t0, R=R_real, slow=r["slow"], k=lg["k"], buf=r["buf"], rung=lg["rung"],
-                        rate_next=size / max(dl - r["rtt"], 1e-3), feats=r["feats"], tcp=tcp, t_top=r["t_top"]))
+                        rate_next=size / max(dl - r["rtt"], 1e-3), feats=r["feats"], tcp=tcp, t_top=r["t_top"], r1=r1))
     return out
 
 
-KEYS = ("table", "lvl", "t0", "R", "slow", "k", "buf", "rung", "rate_next", "feats", "tcp", "t_top")
+KEYS = ("table", "lvl", "t0", "R", "slow", "k", "buf", "rung", "rate_next", "feats", "tcp", "t_top", "r1")
 DT = {"table": np.float32, "R": np.float32, "slow": np.int8, "k": np.int16, "buf": np.float32, "rung": np.int8, "rate_next": np.float32, "feats": np.float32}
 
 
@@ -101,6 +105,7 @@ def main():
     ap.add_argument("--lv", default=None)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--merge", type=int, default=None)
+    ap.add_argument("--list", default=str(LIST))
     a = ap.parse_args()
     if a.merge:
         zs = [dict(np.load(f"{a.out}.s{k}of{a.merge}.npz")) for k in range(a.merge)]
@@ -109,8 +114,8 @@ def main():
         return
     k, n = map(int, a.shard.split("/"))
     lv = json.loads(a.lv) if a.lv else CO.ANCHOR
-    S.LIST = LIST
-    wins = [w for w in json.loads(LIST.read_text())["windows"] if w["i"] % n == k][:a.limit]
+    S.LIST = Path(a.list)
+    wins = [w for w in json.loads(S.LIST.read_text())["windows"] if w["i"] % n == k][:a.limit]
     R.init()
     mk = S.loader()
     cols = {c: [] for c in KEYS + ("win", "stratum", "rec")}

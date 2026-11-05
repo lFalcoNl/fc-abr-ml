@@ -57,4 +57,5 @@ for nm, msk in (("all", np.ones(len(rows), bool)), ("slow", R["slow"] == 1), ("n
             out[nm][f"dur[{lo},{hi}) n={int(mm.sum())} log(dr/cap_end)"] = q(np.log(R["dr"][mm] / R["cap_end"][mm]))
             out[nm][f"dur[{lo},{hi}) log(gp/cap_end)"] = q(np.log(R["gp"][mm] / R["cap_end"][mm]))
 Path(sys.argv[3]).write_text(json.dumps(out, indent=1))
+np.savez(Path(sys.argv[3]).with_suffix(".npz"), lr=np.log(R["dr"] / R["cap_end"]), dur=R["dur"], slow=R["slow"])   # B0 noise samples
 print(json.dumps(out, indent=1))
