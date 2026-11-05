@@ -6,8 +6,9 @@ K=${1:-0}; N=${2:-1}
 export RD14_ML=fcabr RD14_MEDIA=${RD14_MEDIA:-/home/user/rd14m} PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/../../abr_v2"
 export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
-for W in rp13 rp9; do
-  python3 ../realdash14/play14.py --week $W --windows ../realdash14/lists/fcabr472_$W.json --slice $K/$N --lanes 4 --play-s 100 \
+LIST=${LIST:-fcabr472}; WEEKS=${WEEKS:-"rp13 rp9"}
+for W in $WEEKS; do
+  python3 ../realdash14/play14.py --week $W --windows ../realdash14/lists/${LIST}_$W.json --slice $K/$N --lanes 4 --play-s 100 \
     --tag fcabr_${W}_$K --outdir ../realdash14/runs/fcabr --push-branch claude/r14-w1-fcabr-$K > /tmp/fcabr_${W}_$K.log 2>&1 || echo "play14 $W failed (rerun to resume)"
 done
 echo FCABR_RUN_DONE
