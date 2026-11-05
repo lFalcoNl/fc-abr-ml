@@ -21,30 +21,7 @@ CHUNK = 200_000
 BANK = HERE / "bank"
 
 
-def _cache_puffer6_load():
-    """R15-0: the extended train6 file (train6 + train15x, 135000 windows) is large; puffer6.load re-reads cap/rtt from the npz for EVERY window.
-    Same function with the split's arrays read once per process (identical Trace objects); forked bank workers inherit it."""
-    import puffer6
-    if getattr(puffer6.load, "_cached", False):
-        return
-    f0, memo = puffer6.load, {}
-
-    def load(split, positions=None):
-        if split not in puffer6.OPEN and not puffer6.SEALED_OK:
-            return f0(split, positions)
-        from abr.data.traces import Trace, TraceSample
-        if split not in memo:
-            z = np.load(puffer6.CACHE / f"windows6_{split}.npz")
-            memo[split] = (z["names"], z["cap"], z["rtt"])
-        nm, cap, rtt = memo[split]
-        idx = list(positions) if positions is not None else range(len(nm))
-        return [Trace(name=str(nm[i]), seed=0, samples=tuple(TraceSample(bandwidth_kbps=float(b), rtt_ms=float(r), queue_delay_ms=0.0, jitter_ms=0.0,
-                                                                          packet_loss=0.0, cross_traffic=0.0) for b, r in zip(cap[i], rtt[i]))) for i in idx]
-    load._cached = True
-    puffer6.load = load
-
-
-_cache_puffer6_load()
+import p6cache  # noqa: E402,F401  (A2: cached puffer6.load)
 
 
 def positions(tag, rnd, conf):
@@ -112,7 +89,7 @@ def train_stream(tag, seed, what, srcs):
             for k_ in parts:
                 parts[k_].append(z[k_][sel])
     x, fut, grp = (np.concatenate(parts[k_]) for k_ in ("x", "fut", "group"))
-    torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "1")))
+    torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "4")))    # A8: f-series value; recorded in the train json
     from abr.training.capacity6 import save, train as _train
     name = f"{tag}r1" if what == "r1" else tag
     k = int(seed)
@@ -124,7 +101,8 @@ def train_stream(tag, seed, what, srcs):
     save(str(pt), net, {**meta, "seed": 1000 + k, "banks": names})
     import hashlib
     res = {"seed": k, "net": str(pt), "sha256": hashlib.sha256(pt.read_bytes()).hexdigest(), "val_pinball": meta["val_pinball"], "n_bank": int(len(x)),
-           "n_bank_total": tot, "chunks": len(names), "streamed": True}
+           "n_bank_total": tot, "chunks": len(names), "streamed": True,
+           "torch_threads": torch.get_num_threads(), "torch_version": torch.__version__}
     if what == "final":
         (out / f"rc8_lc_s{k}.pt").write_bytes(pt.read_bytes())
     (out / f"train_{name}_s{k}.json").write_text(json.dumps(res))
