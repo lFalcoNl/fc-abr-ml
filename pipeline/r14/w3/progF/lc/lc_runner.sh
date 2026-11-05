@@ -13,12 +13,12 @@ if [ ! -f models/$TAG/$TAG.json ]; then
 fi
 export R15_FC_DIR=$LC/models/$TAG
 if [ ! -f models/$TAG/rq_map.json ]; then
-  python3 -I $W3/recal15/collect.py $LC/lists/cal_$S.json /tmp/lc_cal_$TAG.npz > logs/${TAG}_cal.log 2>&1
+  env -u R15_SELNPZ python3 -I $W3/recal15/collect.py $LC/lists/cal_$S.json /tmp/lc_cal_$TAG.npz > logs/${TAG}_cal.log 2>&1
   python3 -I $W3/recal15/fit_bins.py /tmp/lc_cal_$TAG.npz --x 1.0 --out models/$TAG/rq_map.json --report models/$TAG/rq_cov.json >> logs/${TAG}_cal.log 2>&1
   rm -f /tmp/lc_cal_$TAG.npz
 fi
 if [ ! -f models/$TAG/eval_E.json ]; then
-  python3 -I $W3/recal15/collect.py $LC/lists/eval_E.json /tmp/lc_E_$TAG.npz > logs/${TAG}_eval.log 2>&1
+  env -u R15_SELNPZ python3 -I $W3/recal15/collect.py $LC/lists/eval_E.json /tmp/lc_E_$TAG.npz > logs/${TAG}_eval.log 2>&1
   python3 -I lc_eval.py /tmp/lc_E_$TAG.npz models/$TAG/rq_map.json models/$TAG/eval_E.json >> logs/${TAG}_eval.log 2>&1
   rm -f /tmp/lc_E_$TAG.npz
 fi
