@@ -389,3 +389,8 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 - Prioritise genuinely superior algorithms over tuning.
 - Clean, professional, maintainable code with no unnecessary complexity; never trade code quality or experimental integrity for speed.
 - Simulator first; comparators / browser only after convincing simulator evidence vs R9-R14.
+
+## 2026-11-05 20:01Z: autonomous idea testing for R15 (owner)
+- Owner: keep generating and testing new ideas; the coordinator may approve new candidates autonomously.
+- Guardrails (every candidate): (1) targets a measured weakness (MISTAKES, Stage 0, screens, audits) and says which; (2) pre-registered in the proposing session's LEDGER before any run (mechanism, expected effect, kill rule, fixed parameters; at most 2 parameter values chosen before the run, no post-hoc tuning); (3) offline pre-filter first where one exists; (4) D300 screen with the unchanged Stage-1 kill rule, then SEL only for survivors (max 3 SEL cells per round + held-out-instance re-check); (5) training/selection data only, protected data never opened; (6) fair: comparators unchanged, ML signals must exist identically in the browser; (7) implemented in fcabr as a pluggable flag, off = bit-identical; (8) every result reported, kills included. The owner is informed of each new candidate and result; the owner can veto at any time.
+- Multiple-comparison control: candidates screened on the same SEL windows are disclosed; the window-level guard remains CONF (single look) and the browser checks.
