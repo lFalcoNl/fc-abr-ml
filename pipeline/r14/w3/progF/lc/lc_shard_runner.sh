@@ -15,12 +15,13 @@ if [ "$mode" = bank ]; then
 else
   TAG=$1; SEED=$2; WHAT=$3; B=$4; SRCS=$5
   cd $ROOT
-  for s in ${SRCS//,/ }; do
+  if [ -n "$R15_STREAM" ]; then SRCS_SKIP=1; fi
+  [ -n "$SRCS_SKIP" ] || for s in ${SRCS//,/ }; do
     git fetch -q origin $s
     git checkout origin/$s -- $(git ls-tree -r --name-only origin/$s | grep -E "progF/lc/bank/${TAG}_r[12]_k[0-9]+_c[0-9]+\.npz$")
   done
   cd $LC
-  (cd /home/user/fc-abr-fable/abr_v2 && TORCH_THREADS=4 python3 -I $LC/lc_shard.py train $TAG $SEED $WHAT)
+  (cd /home/user/fc-abr-fable/abr_v2 && TORCH_THREADS=4 ${R15_STREAM:+env R15_BANK_SRCS=$SRCS} python3 -I $LC/lc_shard.py train $TAG $SEED $WHAT)
   rm -f bank/_${TAG}_r*_merged.npz bank/_${TAG}_*_sub.npz
   if [ "$WHAT" = r1 ]; then files="models/$TAG/rc8_${TAG}r1_s$SEED.pt models/$TAG/train_${TAG}r1_s$SEED.json"; else files="models/$TAG/rc8_${TAG}_s$SEED.pt models/$TAG/rc8_lc_s$SEED.pt models/$TAG/train_${TAG}_s$SEED.json"; fi
 fi

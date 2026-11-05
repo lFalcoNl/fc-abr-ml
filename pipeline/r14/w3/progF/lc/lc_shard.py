@@ -79,6 +79,58 @@ def bank(tag, rnd, k, n):
     print(f"[lc_shard] {tag} {rnd} shard {k}/{n}: positions {lo}..{hi - 1} ({len(pk)}), rows {len(z['x'])}", flush=True)
 
 
+def train_stream(tag, seed, what, srcs):
+    """R15-0 (bank too large for a runner's disk): the chunks are read straight from the shard branches (git show, in memory), in the same order as
+    train() concatenates them (sorted chunk names, r1 before r2); forecast8._train_seed's subsample (rng 1000+seed over the concatenation) is drawn once
+    the chunk lengths are known, the selected rows are gathered chunk by chunk, and the net is trained on exactly those rows (identical to train())."""
+    import io
+    import subprocess
+    import torch
+    conf = json.loads((LT.FABLE / "pipeline" / "p8_cycles" / "g8c.json").read_text())
+    rounds = ["r1"] if what == "r1" else ["r1", "r2"]
+    root = HERE.parents[4]
+    loc = {}
+    for b in srcs:
+        subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", b], check=True)
+        for f in subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", f"origin/{b}"], check=True, capture_output=True, text=True).stdout.split():
+            n = Path(f).name
+            if f"/lc/bank/{tag}_" in f and n.endswith(".npz") and n.split("_")[1] in rounds:
+                loc[n] = (b, f)
+    names = sorted(loc, key=lambda n: (rounds.index(n.split("_")[1]), n))
+    show = lambda n: np.load(io.BytesIO(subprocess.run(["git", "-C", str(root), "show", f"origin/{loc[n][0]}:{loc[n][1]}"], check=True,   # noqa: E731
+                                                       capture_output=True).stdout))
+    lens = [len(show(n)["group"]) for n in names]
+    tot = int(sum(lens))
+    rng = np.random.default_rng(1000 + int(seed))
+    keep = np.sort(rng.choice(tot, size=conf["bank_max"], replace=False)) if tot > conf["bank_max"] else np.arange(tot)
+    off = np.cumsum([0] + lens)
+    parts = {k_: [] for k_ in ("x", "fut", "group")}
+    for j, n in enumerate(names):
+        sel = keep[(keep >= off[j]) & (keep < off[j + 1])] - off[j]
+        if len(sel):
+            z = show(n)
+            for k_ in parts:
+                parts[k_].append(z[k_][sel])
+    x, fut, grp = (np.concatenate(parts[k_]) for k_ in ("x", "fut", "group"))
+    torch.set_num_threads(int(os.environ.get("TORCH_THREADS", "1")))
+    from abr.training.capacity6 import save, train as _train
+    name = f"{tag}r1" if what == "r1" else tag
+    k = int(seed)
+    net, meta = _train(x, fut, grp, seed=1000 + k, hidden=conf["hidden"], epochs=conf["epochs"],
+                       log=lambda s_: print(f"[lc {name} s{k}] {s_}", flush=True), grid=np.asarray(conf["grid"], dtype=np.float64))
+    out = HERE / "models" / tag
+    out.mkdir(parents=True, exist_ok=True)
+    pt = out / f"rc8_{name}_s{k}.pt"
+    save(str(pt), net, {**meta, "seed": 1000 + k, "banks": names})
+    import hashlib
+    res = {"seed": k, "net": str(pt), "sha256": hashlib.sha256(pt.read_bytes()).hexdigest(), "val_pinball": meta["val_pinball"], "n_bank": int(len(x)),
+           "n_bank_total": tot, "chunks": len(names), "streamed": True}
+    if what == "final":
+        (out / f"rc8_lc_s{k}.pt").write_bytes(pt.read_bytes())
+    (out / f"train_{name}_s{k}.json").write_text(json.dumps(res))
+    print(f"[lc_shard] trained {name} s{k} (streamed {len(names)} chunks, {tot} rows): {res}", flush=True)
+
+
 def train(tag, seed, what):
     conf = json.loads((LT.FABLE / "pipeline" / "p8_cycles" / "g8c.json").read_text())
     rounds = ["r1"] if what == "r1" else ["r1", "r2"]
@@ -126,5 +178,7 @@ if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "bank":
         bank(sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]))
+    elif os.environ.get("R15_BANK_SRCS"):
+        train_stream(sys.argv[2], sys.argv[3], sys.argv[4], os.environ["R15_BANK_SRCS"].split(","))
     else:
         train(sys.argv[2], sys.argv[3], sys.argv[4])
