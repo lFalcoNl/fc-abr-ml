@@ -37,7 +37,7 @@ class TestAnalysis(unittest.TestCase):
 
     def test_known_effect_and_null_selftest(self):
         out = A.selftest(sims=2000 if os.environ.get("FREEZE14_FULL") else 300, n=200)
-        self.assertEqual(out["known_effect_passed"], 12)
+        self.assertEqual(out["known_effect_passed"], 10)
 
     def test_direction_rebuffer(self):
         rows = A.synthetic(300, {"rebuffer_ratio": 0.8}, 2)
@@ -57,7 +57,18 @@ class TestAnalysis(unittest.TestCase):
         r1, r2 = A.analyse(rows, b=500), A.analyse(arm_rows, b=500)
         self.assertEqual(json.dumps(r1["primary"]), json.dumps(r2["primary"]))
         self.assertEqual(json.dumps(r1), json.dumps(A.analyse(rows, b=500)))
-        self.assertIn("| fugu | vmaf_mean |", A.markdown(r1))
+        md = A.markdown(r1)
+        prim, _, rest = md.partition("## Excluded cells (descriptive, outside Holm)")
+        self.assertTrue(rest, md)
+        excl = rest.split("\n## ", 1)[0]
+        self.assertNotIn("| fugu | vmaf_mean |", prim)          # DECISIONS 2026-11-05 14:10Z: outside Holm
+        self.assertIn("| fugu | vmaf_mean | superiority |", excl)
+        self.assertIn("| dashjs_bola | rebuffer_ratio | superiority |", excl)
+        self.assertIn("| fugu | rebuffer_ratio |", prim)
+        self.assertEqual(excl.count("| n/a | n/a |"), 2)
+        self.assertIn("Holm across 10,", md)
+        self.assertIn("\n10 Holm-rejected primaries;", md)
+        self.assertNotIn("12 Holm-rejected", md)
 
     def test_ml_seed_imod(self):
         rows = A.synthetic(40, {}, 6)
@@ -156,8 +167,8 @@ class TestAnalysis(unittest.TestCase):
         nm = r["natural_mix"]
         self.assertEqual(r["strata_counts"], {"normal": 400, "slow": 400})
         self.assertAlmostEqual(nm["sample_shares"]["slow"], 0.5)
-        full = [t for t in r["primary"] if t["metric"] == "vmaf_mean" and t["comparator"] == "fugu"][0]["advantage"]
-        nat = nm["metrics"]["vmaf_mean"]["fugu"]["mean"]
+        full = [t for t in r["primary"] if t["metric"] == "vmaf_mean" and t["comparator"] == "robustmpc"][0]["advantage"]
+        nat = nm["metrics"]["vmaf_mean"]["robustmpc"]["mean"]
         self.assertAlmostEqual(full, 0.3, delta=0.15)
         self.assertAlmostEqual(nat, 0.03, delta=0.15)
         self.assertIn("## Natural mix", A.markdown(r))
@@ -199,9 +210,11 @@ class TestPanelFixes(unittest.TestCase):
             self.assertIn(m, A.LOWER_BETTER)
         self.assertNotIn("puffer_objective", A.LOWER_BETTER)
         r = A.analyse(A.synthetic(40, {}, 1), b=200, secondary=False)
-        self.assertTrue(r["family"].startswith("DECISIONS 2026-11-04 14:50Z: 12 one-sided SUPERIORITY"))
+        self.assertTrue(r["family"].startswith("DECISIONS 2026-11-05 14:10Z: 10 one-sided SUPERIORITY"))
         self.assertNotIn("04:50Z", r["family"])
-        self.assertTrue(all(t["type"] == "sup" for t in r["primary"]) and len(r["primary"]) == 12)
+        self.assertTrue(all(t["type"] == "sup" for t in r["primary"]) and len(r["primary"]) == 10)
+        self.assertEqual({(t["comparator"], t["metric"]) for t in r["excluded_cells"]["tests"]}, set(A.EXCLUDED_CELLS))
+        self.assertNotIn("fugu:vmaf_mean", [A.test_key(t) for t in A.default_tests()])
         r2 = A.analyse(A.synthetic(40, {}, 1), b=200, secondary=False, tests=A.ni_family())
         self.assertIn("NON-DEFAULT", r2["family"])
 
@@ -226,8 +239,8 @@ class TestPanelFixes(unittest.TestCase):
             w["stratum"] = "slow" if w["i"] % 2 else "normal"
         r = A.analyse(rows, b=300, natural_slow_share=0.05)
         mt = {x["test"]: x for x in r["main_table"]}
-        self.assertEqual(len(mt), 12)
-        v = mt["fugu:vmaf_mean"]
+        self.assertEqual(len(mt), 10)
+        v = mt["dashjs_bola:vmaf_mean"]
         self.assertEqual(set(v["strata"]), {"slow", "normal"})
         self.assertIsNotNone(v["natural_mix"])
         self.assertEqual(v["sesoi_label"]["sesoi"], 2.0)
@@ -305,9 +318,13 @@ class TestNonInferiority(unittest.TestCase):
         return rows
 
     def test_default_family(self):
-        d = A.default_tests()                 # DECISIONS 14:50Z: 12 superiority tests
-        self.assertEqual(len(d), 12)
+        d = A.default_tests()                 # DECISIONS 2026-11-05 14:10Z: 10 superiority tests (14:50Z: 12)
+        self.assertEqual(len(d), 10)
         self.assertTrue(all(t["type"] == "sup" and t["margin"] == 0.0 for t in d))
+        self.assertEqual({(t["comparator"], t["metric"]) for t in d} | set(A.EXCLUDED_CELLS),
+                         {(t["comparator"], t["metric"]) for t in A.full_family()})
+        self.assertEqual(A.EXCLUDED_CELLS, {("fugu", "vmaf_mean"), ("dashjs_bola", "rebuffer_ratio")})
+        self.assertEqual(len(A.full_family()), 12)
         spec = A.ni_family()                  # superseded 14:35Z family, kept for the NI machinery
         self.assertEqual(len(spec), 12)
         ni = {(t["comparator"], t["metric"]) for t in spec if t["type"] == "ni"}
@@ -384,7 +401,7 @@ class TestNonInferiority(unittest.TestCase):
             w["stratum"] = "slow" if w["i"] % 8 < 4 else "normal"
         r = A.analyse(rows, b=500, secondary=False)
         self.assertEqual(set(r["strata_primary"]), {"slow", "normal"})
-        self.assertEqual(len(r["strata_primary"]["slow"]["tests"]), 12)
+        self.assertEqual(len(r["strata_primary"]["slow"]["tests"]), 10)
         self.assertIn("non-inferiority", A.markdown({**A.analyse(rows, b=300, tests=A.ni_family()), "secondary": None}))
 
 
@@ -407,10 +424,10 @@ class TestNIPower(unittest.TestCase):
         self.assertAlmostEqual(sup, 0.05, delta=0.02)
 
     def test_joint_power_family(self):
-        # 12 independent-ish tests (one window per recording), 10 sup + 2 NI at the family's own keys
+        # 12 independent-ish tests (one window per recording), 9 sup + 3 NI at the NI family's own keys
         rng = np.random.default_rng(9)
         n = 6000
-        keys = [A.test_key(t) for t in A.default_tests()]
+        keys = [A.test_key(t) for t in A.ni_family()]
         tests = {}
         for k in keys:
             x = rng.normal(0, 1, n)
@@ -459,9 +476,11 @@ class TestPower(unittest.TestCase):
     def test_joint_default_and_source(self):
         c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
         r = P.plan(c, t, sims=300, source="browser")
-        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 3000, 12000, "browser", 0.99))
+        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 3000, 3000, "browser", 0.99))
+        self.assertEqual(r["n_tests"], 10)
         self.assertEqual(r["N"], r["N_joint"])
-        self.assertGreaterEqual(r["all_12_joint_power_at_N"], 0.99)
+        self.assertGreaterEqual(r["joint_power_at_N"], 0.99)
+        self.assertEqual(r["joint_power_at_cap"], r["curve"]["3000"]["all"])
 
 
 @unittest.skipUnless((W4.parents[2] / "pipeline" / "TEST_LOOKS.jsonl").exists(), "not in the full repository")

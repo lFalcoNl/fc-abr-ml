@@ -147,9 +147,9 @@ def check_power(c: dict[str, Any], pj: dict[str, Any]) -> list[str]:
                     "(DECISIONS 15:00Z rule 1, 17:20Z item 5)")
     if pj.get("mix") != {"slow": 0.5, "normal": 0.5}:
         errs.append(f"power: mix {pj.get('mix')} must be the 50/50 slow/normal composition (DECISIONS 02:35Z)")
-    jp, tg = pj.get("all_12_joint_power_at_N"), pj.get("target", 0.9)
+    jp, tg = pj.get("joint_power_at_N"), pj.get("target", 0.9)
     if jp is None or jp < tg or tg < 0.99:
-        errs.append(f"power: joint power of all 12 at N is {jp} (target {tg}, must be >= 0.99; DECISIONS 15:00Z)")
+        errs.append(f"power: joint power of all {pj.get('n_tests')} at N is {jp} (target {tg}, must be >= 0.99; DECISIONS 15:00Z)")
     return errs
 
 
@@ -319,8 +319,8 @@ def cmd_prereg() -> None:
             "MEDIA_COMMIT": c["media"]["commit"], "VMAF_TABLE_SHA256": c["media"]["vmaf_table_sha256"],
             "ANALYSIS_SHA256": sha(HERE / "analysis14.py"), "N": str(c["N"]),
             "POWER_SUMMARY": f"`{c['power']['path']}` (sha256 {c['power']['sha256'][:16]}); source "
-                             f"{pj.get('source')}; criterion {pj.get('criterion')}; joint power of all 12 at N "
-                             f"{pj.get('all_12_joint_power_at_N')}; effect scale {pj.get('effect_scale')}; sd scale "
+                             f"{pj.get('source')}; criterion {pj.get('criterion')}; joint power of all "
+                             f"{pj.get('n_tests')} at N {pj.get('joint_power_at_N')}; effect scale {pj.get('effect_scale')}; sd scale "
                              f"{pj.get('sd_scale')}; {pj.get('dev_windows')} rows, {pj.get('dev_recordings')} "
                              f"recordings; N_per_test {json.dumps(pj.get('N_per_test'))}",
             "ENVIRONMENT": "\n".join(f"- {k}: `{json.dumps(c['environment'][k], sort_keys=True)}`" for k in ENV_KEYS),
