@@ -1,309 +1,61 @@
 {
- "anchor": "f1",
- "n": 16,
  "variants": [
   {
-   "name": "f1_c0_F1_t10_sw0.75",
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_tv2_abm_f1tcn",
    "levers": {
     "repl_scale": 0.0,
     "repl_guard": null,
-    "qc_s": 0.36,
+    "qc_s": 0.0,
     "bola_floor": null,
     "step_up": null,
     "chance_eps": null,
-    "f1": 1,
+    "f1": 0,
     "credit": 0,
     "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P10eff",
-    "switch_weight": 0.75,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
     "dwell_s": 0.0,
-    "step_scope": "slow"
+    "step_scope": "slow",
+    "srch_abm": 1,
+    "rq": null,
+    "fc_f1": "progF/f1/runs/tcn_f0/fold0.pt"
    }
   },
   {
-   "name": "f1_c0_F1_t10_sw1.5",
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_tv2_abm_f1gru",
    "levers": {
     "repl_scale": 0.0,
     "repl_guard": null,
-    "qc_s": 0.36,
+    "qc_s": 0.0,
     "bola_floor": null,
     "step_up": null,
     "chance_eps": null,
-    "f1": 1,
+    "f1": 0,
     "credit": 0,
     "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P10eff",
-    "switch_weight": 1.5,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
     "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c0_F1_t05_sw0.75",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 0,
-    "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P05eff",
-    "switch_weight": 0.75,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c0_F1_t05_sw1.5",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 0,
-    "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P05eff",
-    "switch_weight": 1.5,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c0_F2_t10_sw0.75",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 0,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P10eff",
-    "switch_weight": 0.75,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c0_F2_t10_sw1.5",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 0,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P10eff",
-    "switch_weight": 1.5,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c0_F2_t05_sw0.75",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 0,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P05eff",
-    "switch_weight": 0.75,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c0_F2_t05_sw1.5",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 0,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P05eff",
-    "switch_weight": 1.5,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F1_t10_sw0.75",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P10eff",
-    "switch_weight": 0.75,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F1_t10_sw1.5",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P10eff",
-    "switch_weight": 1.5,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F1_t05_sw0.75",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P05eff",
-    "switch_weight": 0.75,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F1_t05_sw1.5",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 1.0,
-    "tau": "P05eff",
-    "switch_weight": 1.5,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F2_t10_sw0.75",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P10eff",
-    "switch_weight": 0.75,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F2_t10_sw1.5",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P10eff",
-    "switch_weight": 1.5,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F2_t05_sw0.75",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P05eff",
-    "switch_weight": 0.75,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
-   }
-  },
-  {
-   "name": "f1_c1_F2_t05_sw1.5",
-   "levers": {
-    "repl_scale": 0.0,
-    "repl_guard": null,
-    "qc_s": 0.36,
-    "bola_floor": null,
-    "step_up": null,
-    "chance_eps": null,
-    "f1": 1,
-    "credit": 1,
-    "f1_price": 1,
-    "floor_s": 2.0,
-    "tau": "P05eff",
-    "switch_weight": 1.5,
-    "dwell_s": 0.0,
-    "step_scope": "slow"
+    "step_scope": "slow",
+    "srch_abm": 1,
+    "rq": null,
+    "fc_f1": "progF/f1/runs/gru_f0/fold0.pt"
    }
   }
  ]

@@ -76,7 +76,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -265,6 +265,11 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         if not out.get("srch") or int(lv["srch_jump"]) < 2:
             raise ValueError("srch_jump needs srch and k >= 2")
         out["srch_jump"] = int(lv["srch_jump"])
+    # audit-1 E4 / Program F1: fc_f1 = path (relative to pipeline/r14/w3) of a learned forecaster (fcf1_15.F1Serve) replacing the net inside srch; refuses rq
+    if lv.get("fc_f1") not in (None, 0, False, "none", "None"):
+        if not out.get("srch") or "rq" in out:
+            raise ValueError("fc_f1 needs srch and refuses rq (the F1 model carries its own conformal recalibration)")
+        out["fc_f1"] = str(lv["fc_f1"])
     # srch_abm (model-world consistency): srch's rollout model uses the ML's own abandonment rule (Candidate15.__init__); present only when on
     if lv.get("srch_abm") not in (None, 0, False, "none", "None"):
         if not out.get("srch"):
@@ -423,6 +428,9 @@ class ReplAwarePolicy:
                                         tree=lv.get("s16_tree"), tree_dt=lv.get("s16_dt", 4.0), alpha=lv.get("s16_alpha"), ah=bool(lv.get("s16_ah")),
                                         ah_lo=lv.get("s16_ah_lo", 4), ah_hi=lv.get("s16_ah_hi", 10), ah_sp=lv.get("s16_ah_sp", 0.0),
                                         vf=(W3 / lv["s16_vf"]) if lv.get("s16_vf") else None, vf_w=lv.get("s16_vf_w", 1.0))
+            if "fc_f1" in self.lv:                                             # audit-1 E4 / F1
+                import fcf1_15 as FCF1
+                self._f1s = FCF1.F1Serve(self.lv["fc_f1"])
             if "srch_fade" in self.lv:                                         # audit-1 E2
                 self._srch.fade_w = self.lv["srch_fade"]
             if "srch_jump" in self.lv:
@@ -468,6 +476,8 @@ class ReplAwarePolicy:
 
     def reset(self) -> None:
         self.inner.reset()
+        if getattr(self, "_f1s", None) is not None:
+            self._f1s.reset()
         self.rungs: list[int] = [self._first]        # rung of the latest executed request of every buffered index 0..k-1
         self._thr: list[float] = []                  # measured goodput of every download seen (for the slow classification)
         self._k_up = -10 ** 6                        # index of the last up-switch decision
@@ -786,7 +796,10 @@ class ReplAwarePolicy:
             feats, lvl = features6(sizes, dls, rtts, context=True)
             if self._rq is not None and self._rq.mode == "bins":
                 self._rq.lvl = float(lvl)                                   # rq_mode bins: the bin of the forecaster's own level
-            table = np.sort(inner._fc(feats), axis=0)                       # (taus, horizons) log relative capacity: the planner's own forecast
+            if getattr(self, "_f1s", None) is not None:                      # fc_f1: the learned F1 forecaster's table (same layout and level)
+                table = self._f1s.table(state, feats)
+            else:
+                table = np.sort(inner._fc(feats), axis=0)                   # (taus, horizons) log relative capacity: the planner's own forecast
             traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms), lvl)
             S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
             if self._s16:
