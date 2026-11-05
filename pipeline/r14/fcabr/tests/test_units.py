@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import itertools
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -428,3 +430,11 @@ def test_objective_registry(cfg, media):
     shown = m.shown_vmaf(s, 1)
     assert obj.path_value(m, s, 1, 0.5) == shown - cfg.objective.stall_price * 0.5
     assert obj.score(m, s, 10.0) == 10.0 + cfg.objective.terminal_value_per_s * min(6.0, cfg.objective.terminal_cap_s)
+
+
+def test_single_scorer_is_mains_analysis14():
+    from fcabr.analysis import SCORER, pinned_sha256, scorer
+
+    assert hashlib.sha256(SCORER.read_bytes()).hexdigest() == pinned_sha256()
+    mod = scorer()
+    assert hasattr(mod, "__file__") and Path(mod.__file__) == SCORER
