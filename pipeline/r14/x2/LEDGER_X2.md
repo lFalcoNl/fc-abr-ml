@@ -39,3 +39,17 @@ Data: round 0 (roll-in = the pick, g8c forecaster), 2240 train6 windows, 109,760
 - (b2) prior: +0.073 [-0.003, +0.156] -> kill.
 Reading: the predictable part of the oracle's choice is already in the pick's search. What remains is future information that the causal inputs (forecast, history, state) do not carry. This matches audit R2 V2: normal windows are already at the clairvoyant level, and the slow gap is forecast information.
 Under the rule that a variant killed at round r is not taken to SEL, rounds 1–2, the f100 re-collection (A1) and SEL are not run. No new cell is opened without a new LEDGER entry.
+
+## HZ: outage hazard lever (audit R2 section 4 step 6; coordinator 13:38Z). Gate 1 pre-registered 2026-11-05 before any hazard data was collected (smoke run on 1/40 shard only, discarded)
+Code (sha256[:12]): bcd3cdf10da5 harness.py; 92951c49f36b hz_collect.py; 7b7c8dc42bbf hz_gate1.py; c2cdec26fa8c gate.py; 34aff8568bed collect.py; 
+harness.py change: stores the true clock rec["t"] for offline labels only (never read by a decider). The pick through the harness is still bit-identical to the stored rows (40/40).
+- Data: the X2 train6 list (2240 clean-pool windows, 0 recordings in any protected list), the pick's decisions (roll-in = the pick, g8c forecaster + rq bins1 as in the current rows), instance pos % 5.
+- Label: y = 1 iff the true capacity of any 1-s tick floor(t)+2 .. floor(t)+7 is below the rung-1 nominal rate 360.5 kb/s (t = the decision's true clock).
+- Hazard h: MLP 64-64 on observation features only (features6, buffer, last rung, log(360.5/level)); 2 folds by recording (the X2 folds), out-of-fold logits.
+- Gate 1: B0 = logistic regression on the pick's scenario paths P05/P20/P50 (log min and log mean over ticks 2..7, relative to 360.5). This baseline is stricter than P05 alone, which is reported too.
+  B1 = B0 + h. Both are cross-fit. Primary statistic: delta log-loss LL(B0) − LL(B1), pooled 0.5/0.5, recording-clustered bootstrap B = 2000.
+  PASS iff the lower 95% bound > 0. Reported but not gating: the onset subset (no tick < 360.5 in the last 2 s), the P05-only baseline, AUCs.
+- Fail -> stop and go idle.
+- Pass -> gate 2 (registered here before it runs): hazard-weighted low scenario or an up-switch buffer guard at hazard > h, screened on X3's validated D300 screen.
+  Then SEL 1200 imod on f100, only if the cell beats the lam frontier.
+- Disclosure: the g8c forecaster was trained on train6 including these positions, so B0 is in-sample (optimistic). This makes the gate conservative for h.

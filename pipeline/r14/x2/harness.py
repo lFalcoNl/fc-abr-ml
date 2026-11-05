@@ -96,6 +96,9 @@ class Probe:
                "last_dl": [int(x) for x in St.last_dl[:St.ptr]], "J": np.asarray(last["J"], float), "comb": np.asarray(last["comb"], float),
                "r_pick": r_pick, "scen": np.array([[s.bandwidth_kbps for s in tr.samples[:24]] for tr in traces[:3]], float),
                "rtt": float(traces[0].samples[0].rtt_ms)}
+        tb = FB.CLOCK.get("t_dec")
+        if tb is not None and abs(tb[1] - St.buf) < 1e-9:
+            rec["t"] = float(tb[0])                                         # the true clock: stored for offline labels only, never read by a decider
         if self._last_fc is not None:
             rec["f6"], rec["tab"] = self._last_fc
         self._last_fc = None
