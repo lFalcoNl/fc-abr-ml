@@ -56,11 +56,21 @@ def test_recorded_sel_run_is_identical(sub: str) -> None:
     assert s["identical"] == s["sessions"] and not s["not_identical"]
 
 
-@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1", "srch_abm_rqbins1_never_j2"])
+@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1", "srch_abm_rqbins1_never_j2", "srch_abm_rqbins1_never_j2_k76"])
 def test_recorded_browser_parity(sub: str) -> None:
     f = RESULTS / sub / "BROWSER_PARITY.json"
     if not f.exists():
         pytest.skip("no recorded browser parity run")
     s = json.loads(f.read_text())
     assert s["mismatches"] == 0 and s["decide"] > 0 and s["progress"] > 0
-    assert (s["abandon"] == 0) == sub.endswith("never_j2")  # the never rule is consulted but never fires
+    assert (s["abandon"] == 0) == ("never" in sub)  # the never rule is consulted but never fires
+
+
+@pytest.mark.parametrize("sub", ["srch_abm_rqbins1_never_j2_k76"])
+def test_recorded_fast_sel_run_is_identical(sub: str) -> None:
+    """fcabr against W3's committed rows of the same variant (fast_sel.py): every committed session identical."""
+    f = RESULTS / sub / "FAST_SUMMARY.json"
+    if not f.exists():
+        pytest.skip("no recorded fast SEL run")
+    s = json.loads(f.read_text())
+    assert s["sessions"] == s["committed_sessions"] == 6000 and s["identical"] == 6000 and not s["not_identical"]

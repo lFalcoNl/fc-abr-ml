@@ -326,6 +326,34 @@ def media_env() -> dict:
     return env
 
 
+def check_fcabr() -> None:
+    """The ML arm is fcabr at an explicit config whose tree equals the frozen manifest (audit R3 D5)."""
+    if os.environ.get("RD14_ML") != "fcabr" or not os.environ.get("RD14_FCABR_CONFIG"):
+        raise Refuse("RD14_ML=fcabr and RD14_FCABR_CONFIG must be set (source pipeline/realdash14/ml_env.sh)")
+    if os.environ.get("RD14_FCABR_ALLOW_UNFROZEN") == "1":
+        say("WARNING: RD14_FCABR_ALLOW_UNFROZEN=1 (dev/e2e only)")
+        return
+    sys.path.insert(0, str(REPO / "pipeline/r14/fcabr"))
+    from fcabr.frozen import verify
+    bad = verify(Path(os.environ["RD14_FCABR_CONFIG"]).stem)
+    if bad:
+        raise Refuse(f"fcabr tree differs from the frozen manifest: {bad[:5]}")
+
+
+def check_rows_tree(rows: Path) -> None:
+    """Every ML arm row must carry the frozen tree hash, one and the same value."""
+    seen = set()
+    for ln in rows.read_text().splitlines():
+        a = json.loads(ln)["arms"].get("ml")
+        if a is None or "error" in a:
+            continue
+        if not a.get("tree_sha256"):
+            raise Refuse(f"ML row of window {json.loads(ln)['i']} has no tree_sha256")
+        seen.add(a["tree_sha256"])
+    if len(seen) > 1:
+        raise Refuse(f"ML rows carry {len(seen)} different tree hashes")
+
+
 def check_windows(prefix: str, lst: dict) -> None:
     """The selected-window file of the drawn week: manifest ok, npz sha256 as in the manifest, N as in the list, every id of the list present."""
     import hashlib
@@ -479,7 +507,7 @@ def run(a: argparse.Namespace) -> int:
         + (["--windows-npz", str(a.windows_npz)] if getattr(a, "windows_npz", "") else [])      # dashjs_dynamic on every window (descriptive); replicate: fastSwitch off
     say(f"machine {K} segment {S}: {len(pl['indices'])} windows (list positions {pl['positions'][0]}..{pl['positions'][-1]}), week {week}")
     say("command: " + " ".join(cmd))
-    checks = [("freeze/HEAD", lambda: check_freeze(Path(a.freeze))), ("host", check_host), ("scoring", check_scoring)]
+    checks = [("freeze/HEAD", lambda: check_freeze(Path(a.freeze))), ("host", check_host), ("scoring", check_scoring), ("fcabr", check_fcabr)]
     if getattr(a, "windows_npz", ""):
         checks.append(("windows", lambda: check_windows(a.windows_npz, lst)))
     fails, frozen = [], None
@@ -533,9 +561,11 @@ def run(a: argparse.Namespace) -> int:
             rc = play(cmd, env, plog, len(want - done))
             repair(rows, logs)
             done = rows_done(rows)
+            check_rows_tree(rows)
             if rc != 0 or not want <= done:
                 say(f"play14 ended rc={rc} with {len(want & done)}/{len(want)} windows: retryable")
                 return 4
+        check_rows_tree(rows)                             # also for rows restored from the branch / an already complete segment
         BLIND = os.environ.get("RD14_BLIND") == "1"      # final run: no scoring on the worker, nothing outcome-bearing is pushed (merge_score --from-logs scores centrally)
         if BLIND:
             sc_idx, no_o46, n_scored = set(), [], 0

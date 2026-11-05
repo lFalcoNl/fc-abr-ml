@@ -319,3 +319,62 @@ def test_jump_widens_the_continuation(cfg, media):
     v1 = Search(model(cfg, media, 8000.0), one).values(s)
     v2 = Search(model(cfg, media, 8000.0), dataclasses.replace(one, jump=2)).values(s)
     assert all(b >= a for a, b in zip(v1, v2, strict=True)) and v1 != v2
+
+
+@dataclasses.dataclass
+class _WireDownload:  # realplayer13/control.Download
+    rung: int
+    size_kbit: float
+    fetch_s: float
+    final_s: float
+    rtt_ms: float
+    abandoned: bool = False
+
+
+def run_decider(sess, kbps: float, n: int) -> tuple[list[int], int, list[float]]:
+    """A browser session the way W1's decider drives it: /decide per segment, /progress per second."""
+    from fcabr.adapters import DeciderSession
+
+    assert isinstance(sess, DeciderSession) and sess.rule == "ml"
+    probs: list[float] = []
+    orig = sess.abandon.net.prob
+
+    def logged(x):  # realdash14/decider14.handle: logs p[0] of every trigger evaluation
+        p = orig(x)
+        probs.append(float(p[0]))
+        return p
+
+    sess.abandon.net.prob = logged
+    media, rungs, checks, buf = sess.policy.media, [], 0, 0.0
+    for k in range(n):
+        r = sess.decide(buf, k > 0)
+        rungs.append(r)
+        size = media.size_row(k)[r]
+        t = 0.05 + size / kbps
+        if sess.checking:
+            for sec in range(1, int(t) + 1):
+                checks += 1
+                sess.check(float(sec), min(size, kbps * (sec - 0.05)), 0.05, buf)
+        sess.record(_WireDownload(r, size, t, t, 50.0))
+        buf = min(12.0, max(0.0, buf - t) + 2.0)
+    return rungs, checks, probs
+
+
+def test_full_76_segment_browser_session(cfg):
+    from fcabr.adapters import DeciderSession
+
+    assert cfg.player.n_segments == 76
+    sess = DeciderSession(Controller(cfg, 2))
+    rungs, checks, _ = run_decider(sess, 1800.0, 76)
+    assert len(rungs) == 76 and sess.policy.k == 76 and checks > 0
+    with pytest.raises(ValueError, match="76 segments"):
+        sess.decide(4.0, True)
+
+
+def test_decider_probability_log_with_the_learned_rule(learned_cfg):
+    from fcabr.adapters import DeciderSession
+
+    sess = DeciderSession(Controller(learned_cfg, 0))
+    _, checks, probs = run_decider(sess, 900.0, 30)
+    assert checks > 0 and probs and all(0.0 <= p <= 1.0 for p in probs)
+    assert sess.abandon.refetch == learned_cfg.abandon.refetch_rung
