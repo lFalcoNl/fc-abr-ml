@@ -49,3 +49,14 @@ Inputs at decision time (code, not docs):
   (the parity signal carries no material forecast information), reported with numbers.
 - B1 (only if B0 passes): g8c recipe retrain (forecast8 g8c cycle; train6 only) with X1 inputs from SimTCP, plus a matched control retrain with X0 on
   the same banks; 5 instances each; rq bins refit for each; SEL as above. Lever = B1 cell, judged by the acceptance rule; B1 - control reported.
+
+## Amendment 1 (2026-11-05 13:30Z, before any run; coordinator rule 13:16Z)
+g8c (the pick's forecaster) was trained on train6 positions whose recordings overlap SEL/CONF. Any forecaster used as a candidate must come from W3's
+clean pool (progF/lc/lists/subsets.json f100, 23977 positions; LEDGER a800fd28).
+- A_q / A_l / A_q0 on the g8c instances become DIAGNOSTIC ONLY (not eligible), calibration list cal_train6 as registered.
+- Candidate cells A_q_c / A_l_c: the ensemble of W3's 5 clean f100 instances (models/f100/rc8_lc_s{0..4}.pt, via R15_FC_DIR; ens15 loads them),
+  rq bins map refitted on W3's clean calibration list progF/lc/lists/cal_100.json (W3's f100 procedure, unchanged) for the ensemble.
+  Paired baseline = the pick with the clean f100 forecaster, imod (W3 rows runs/sel_v2imod_lcf100). Frontier: the g8c lam 40/80/160 deltas are the only
+  frontier rows; the acceptance rule is applied with that frontier shape anchored at the f100 baseline (stated limitation; if W3 runs lam80/160 with f100,
+  those replace it). Runs start only after W3 publishes the f100 models.
+- B0 gate data = collect_x1 on cal_100.json (clean pool) instead of cal_train6; B1 (if it passes) trains on f100 positions only.

@@ -9,6 +9,7 @@ With an ensemble every ML 'seed' runs the same forecaster: the imod rule (instan
 per-instance component the policy uses (srch + ab_rule never: true for the pick; checked by run_ens's seed-equality check)."""
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -21,9 +22,14 @@ def instance_forecasters() -> list[Any]:
     """The five instances' raw forecaster callables (feats -> (taus, horizons)), built once per process from the frozen sw15 specs."""
     global _NETS
     if _NETS is None:
-        import candidate15 as C15
-        import candidate14 as CAND14
-        _NETS = [CAND14.build(f"ml_s{k}", C15.BASE_VARIANT, C15.BASE_SHARED).policy._fc for k in range(5)]
+        import os
+        if os.environ.get("R15_FC_DIR"):                      # W3 learning-curve switch: the 5 instances retrained on a clean data subset
+            from abr.training.capacity6 import as_forecaster, load
+            _NETS = [as_forecaster(load(str(Path(os.environ["R15_FC_DIR"]) / f"rc8_lc_s{k}.pt"))[0]) for k in range(5)]
+        else:
+            import candidate15 as C15
+            import candidate14 as CAND14
+            _NETS = [CAND14.build(f"ml_s{k}", C15.BASE_VARIANT, C15.BASE_SHARED).policy._fc for k in range(5)]
     return _NETS
 
 
