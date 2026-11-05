@@ -15,3 +15,17 @@ Checks (each with file:line or data evidence; 2 skeptics per major claim):
 5. Code quality. The fcabr package implements exactly the final pick (bit-identical sim, browser parity), is clean and documented.
 
 Verdict (required): "most advanced we can make: YES" with the evidence, or "NO" with a ranked list of untried levers (expected gain, cost, probability). If NO, those levers run before any freeze. If YES, the loop stops and the project moves to the 12-test scoring, CONF and the freeze.
+
+## Part 2 (after the verdict): decision-error forensics and fixes (owner)
+
+Goal: find every decision where the final ML made a mistake, why it made it, and remove every avoidable one.
+
+1. Mistake census on SEL (all decisions of the final pick, registered estimator's model instances) and on the browser rows of burned windows:
+   - per decision: regret vs the clairvoyant search (same rules, true future) and vs the best causal alternative;
+   - categorise: wrong up-switch (stall or wasted download followed), late or missed down-switch, stall-causing in-flight segment, wasted fastSwitch replacement, startup error, end-of-video error, oscillation, any decision that violates the ML's own model (e.g. predicted no stall, stalled with capacity above its own P05).
+2. Root cause per category, with examples and counts: (F) forecast error that no causal input could avoid; (C) mis-calibration (coverage off on that regime); (L) decision-logic error (search, terminal value, constraints, jump/fetch rules); (M) wrong model of the player (dash.js mechanics, abandon, replacement, dead time); (B) implementation bug (sim, fcabr, browser decider, bridge); (P) sim-vs-browser mismatch.
+3. Fix every avoidable cause (C, L, M, B, P): each fix pre-registered, off-switch bit-identical, tested on SEL paired vs the pick and against the frontier, ported to fcabr with bit-identical sim + browser parity. F-type mistakes are quantified (share of total regret) and reported as the irreducible floor, not "fixed".
+4. Re-audit after the fixes: repeat the census; the loop ends when no avoidable category has a verified fix with a measurable gain (paired CI excludes 0) and no bug remains open.
+5. Report: mistake table (category x count x regret share x slow/normal x before/after), the irreducible floor, every bug found and fixed (file:line, commit).
+
+Note: "mistake-free" is defined as free of avoidable mistakes (bugs, mis-calibration, logic and player-model errors). Mistakes caused only by the unknowable future cannot be removed by any causal controller; they are measured and disclosed.
