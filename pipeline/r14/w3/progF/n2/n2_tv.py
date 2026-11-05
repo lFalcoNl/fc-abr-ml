@@ -18,6 +18,7 @@ W3 = HERE.parents[1]
 sys.path[:0] = [str(W3 / "oracle15"), str(W3 / "cand15"), str(W3 / "search15")]
 
 LAM, H, M, L_LAB, EPS, PER_WIN, K = 40.0, 6, 12, 18, 0.25, 10, 50
+PAIRS = False          # N2' (gen --pairs): grouped end states
 
 
 def feats(E, S, Ctrue=None, rate16=None):
@@ -64,6 +65,36 @@ class VNet:
         return h[:, 0] * self.ysd + self.ymu
 
 
+def end_states(E, S):
+    """N2': per first rung r, the end state of the pick's own continuation (RungValues H6 beam 1 jump 2, lam 40, tv off) on E's trace (= values()'s best node)."""
+    import srch15 as SR
+    sr = SR.RungValues(E, H, 1)
+    sr.jump = 2
+    seg = E.seg
+    lo = max(0, int((seg * (S.nmax + 1) - S.buf) // seg)) if S.playing else 0
+    out = []
+    for r in range(E.n):
+        S1, i1 = sr.adv(S, r)
+        nodes = [(sr.vsum(S1, lo) - LAM * (i1.rebuf + i1.startup_inc), S1, i1.rebuf + i1.startup_inc)]
+        for _ in range(H):
+            if nodes[0][1].nmax >= E.K - 1:
+                break
+            cand, seen = [], set()
+            for _, Sx, stx in nodes:
+                kids = tuple([Sx.last] + [min(E.n - 1, max(0, Sx.last + d)) for a in range(1, 3) for d in (-a, a)])
+                for rr in dict.fromkeys(kids):
+                    S2, i2 = sr.adv(Sx, rr)
+                    if S2.key() in seen:
+                        continue
+                    seen.add(S2.key())
+                    st2 = stx + i2.rebuf + i2.startup_inc
+                    cand.append((sr.vsum(S2, lo) - LAM * st2, S2, st2))
+            cand.sort(key=lambda x: -x[0])
+            nodes = cand[:1]
+        out.append(nodes[0][1])
+    return out
+
+
 def rung_scores(E, S, tv, V=None):
     """The pick's search (RungValues H6 beam 1 jump 2, lam 40) on the true trace from S: tv2 (V None) or V as the terminal value."""
     import srch15 as SR
@@ -106,7 +137,11 @@ def gen(lst, out, shard, eval_v=None):
             if rng.random() < EPS:
                 r = int(np.clip(r + rng.integers(-2, 3), 0, E.n - 1))
             if kk in pick and S.playing:
-                if V is None:
+                if V is None and PAIRS:                              # N2': the 8 end states of one decision, with their oracle returns (one group)
+                    ends = end_states(E, S)
+                    rows["X"].append([feats(E, e, rate16=rate16_of(tr, e.t)) for e in ends])
+                    rows["y"].append([oracle_return(E, sr, e, M)[0] if e.nmax < E.K - 1 else 0.0 for e in ends])
+                elif V is None:
                     y, _ = oracle_return(E, sr, S, M)
                     rows["X"].append(feats(E, S, rate16=rate16_of(tr, S.t)))
                     rows["y"].append(y)
@@ -155,19 +190,24 @@ def fit(files, out):
 
     def train(Xt, yt):
         torch.manual_seed(15)
-        mu, sd = Xt.mean(0), Xt.std(0) + 1e-6
-        ymu, ysd = yt.mean(), yt.std() + 1e-6
-        net = torch.nn.Sequential(torch.nn.Linear(Xt.shape[1], 64), torch.nn.ReLU(), torch.nn.Linear(64, 64), torch.nn.ReLU(), torch.nn.Linear(64, 1))
+        Xf = Xt.reshape(-1, Xt.shape[-1])
+        mu, sd = Xf.mean(0), Xf.std(0) + 1e-6
+        ymu, ysd = yt.mean(), ((yt - yt.mean(-1, keepdims=True)).std() if yt.ndim == 2 else yt.std()) + 1e-6
+        net = torch.nn.Sequential(torch.nn.Linear(Xt.shape[-1], 64), torch.nn.ReLU(), torch.nn.Linear(64, 64), torch.nn.ReLU(), torch.nn.Linear(64, 1))
         opt = torch.optim.Adam(net.parameters(), 1e-3)
         xt = torch.tensor((Xt - mu) / sd, dtype=torch.float32)
-        tt = torch.tensor((yt - ymu) / ysd, dtype=torch.float32)[:, None]
+        tt = torch.tensor((yt - ymu) / ysd, dtype=torch.float32)[..., None]
         g = torch.Generator().manual_seed(15)
         for _ in range(30):
             perm = torch.randperm(len(xt), generator=g)
             for i in range(0, len(xt), 256):
                 b = perm[i:i + 256]
                 opt.zero_grad()
-                loss = ((net(xt[b]) - tt[b]) ** 2).mean()
+                if xt.dim() == 3:                                    # N2' within-group loss: centred predictions vs centred targets
+                    pr = net(xt[b])[..., 0]
+                    loss = (((pr - pr.mean(1, keepdim=True)) - (tt[b][..., 0] - tt[b][..., 0].mean(1, keepdim=True))) ** 2).mean()
+                else:
+                    loss = ((net(xt[b]) - tt[b]) ** 2).mean()
                 loss.backward()
                 opt.step()
         layers = [(m.weight.detach().numpy().tolist(), m.bias.detach().numpy().tolist()) for m in net if isinstance(m, torch.nn.Linear)]
@@ -177,8 +217,11 @@ def fit(files, out):
     for f_ in (0, 1):
         m = train(X[fold != f_], y[fold != f_])
         torch.save(m, "/tmp/_n2_cv.pt")
-        p = VNet("/tmp/_n2_cv.pt")(X[fold == f_])
-        r2.append(1 - float(np.mean((p - y[fold == f_]) ** 2) / np.var(y[fold == f_])))
+        Xv, yv = X[fold == f_], y[fold == f_]
+        p = VNet("/tmp/_n2_cv.pt")(Xv.reshape(-1, Xv.shape[-1])).reshape(yv.shape)
+        if yv.ndim == 2:                                             # within-group R^2 (centred)
+            p, yv = p - p.mean(1, keepdims=True), yv - yv.mean(1, keepdims=True)
+        r2.append(1 - float(np.mean((p - yv) ** 2) / np.mean((yv - (0 if yv.ndim == 2 else yv.mean())) ** 2)))
     m = train(X, y)
     torch.save(m, out)
     rep = {"n_states": int(len(y)), "recordings": len(ur), "cv_r2_by_recording": r2}
@@ -222,6 +265,9 @@ def evaluate(files, out):
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
+    if "--pairs" in sys.argv:
+        PAIRS = True
+        sys.argv.remove("--pairs")
     if cmd == "gen":
         gen(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[6] if len(sys.argv) > 6 and sys.argv[5] == "--eval" else None)
     elif cmd == "fit":
