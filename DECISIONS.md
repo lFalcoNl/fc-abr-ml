@@ -365,3 +365,9 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 
 ## 2026-11-05 16:54Z: R14 result: did not qualify, stopped before CONF
 - W3 E1 gate table (fa558a87): 8 cells on SEL 1200 imod, f100, K76, mode-c Fugu; all reject 10/10 primaries but no cell holds the gate (ssim_db_abs_change vs Fugu in all; vs RobustMPC in pick/l80/l160) and none reaches z >= 4 on all 10 (best min z 3.67). Per the registered rule R14 stops before CONF; no confirmatory data was read. Report: pipeline/r14/R14_RESULT.md. R15 starts per the owner's decision (more training data).
+
+## 2026-11-05 17:31Z: R15 focus = beating the advanced algorithms; clean code (owner)
+- Owner: the paper's accent is ML vs the advanced algorithms (RobustMPC, model-based; Fugu, learned). The dash.js rules (ThroughputRule, BOLA) stay in every comparison as the industry reference and are reported in full (not dropped).
+- R15 development objective: win vs RobustMPC and Fugu on Yin QoE, rebuffer ratio, mean VMAF and quality-switch smoothness (ssim_db_abs_change), without new losses vs the dash.js rules. The R15 registered family is written before any confirmatory data is read, from development evidence only.
+- Code: R15 is implemented in the clean fcabr package style (typed, modular: forecaster / risk / planner / player model / config, unit tests, lint clean); experimental code only for screening; the frozen R15 and the released code are the clean package, bit-identical to what was evaluated.
+- Added R15 design candidate (from the owner discussion): confidence-aware fallback — trust the forecast-driven plan when forecast uncertainty is low, fall back to buffer-based caution (BOLA-like) when it is high; judged by the same evidence and kill rules.
