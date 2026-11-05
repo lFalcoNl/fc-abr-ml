@@ -172,3 +172,6 @@ hys5 is the only cell that keeps the primaries (min z 3.50) and closes the Robus
 - Survivor: D300 Stage 1 via W3's screen tooling. Kill rule = W3's Stage 1 rule (LEDGER 18:45Z): paired deltas vs the R15-0 base (and vs the R14 pick) on the binding metrics; dies if any regresses with CI excluding 0, or none improves. Then the R15 pipeline.
   W6 gets the final model + rq map (tagged).
 - Compute: this machine (4 cores), about 1–1.5 h per round.
+- Amendment A-N5-1 (before any N5 run, after the list counts only): under natural sampling the held-out set had only 85 slow windows of 1000.
+  The held-out regret set is now 500 slow + 500 normal H windows (W4b stratum; one per recording; seeds 15599/15598). The play sets stay natural (round 1: 280 slow of 4000).
+  Lists: x2/n5/lists/. r150 has 70,174 recordings: H 14,200, loop 55,974. The extended file windows6_train6x.npz has sha256 3fe95dac... (load15x extend).
