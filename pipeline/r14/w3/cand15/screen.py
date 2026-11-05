@@ -140,7 +140,7 @@ def play_one_v2(w, key: str, seed: int, start0: bool = False):
 
 def mode_rows(r: dict, mode: str) -> dict:
     """A v2 row as a v1-shaped row for one scoring mode (r["m"] replaced)."""
-    if mode == "onscreen_tw" or "alt" not in r:
+    if mode == r.get("m_mode", "onscreen_tw") or "alt" not in r:
         return r
     return {**r, "m": {**r["m"], **r["alt"][mode]}}
 

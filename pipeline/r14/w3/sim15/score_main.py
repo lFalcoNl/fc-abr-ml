@@ -48,6 +48,11 @@ def load() -> Any:
     w1 = importlib.util.module_from_spec(sp)
     assert hashlib.sha256((HERE / "w1_ref" / "onscreen_af6f45bc.py").read_bytes()).hexdigest() == "3fa692b7ab48a2260e58bc2dc897a41aaab30052364e9a8195e3deddce079c95"
     sp.loader.exec_module(w1)
+    sp4 = importlib.util.spec_from_file_location("w1_onscreen_d0d4b21e", HERE / "w1_ref" / "onscreen_d0d4b21e.py")     # V4 (W1 d0d4b21e): primary rule, LEAD_S 0.33
+    w1v4 = importlib.util.module_from_spec(sp4)
+    assert hashlib.sha256((HERE / "w1_ref" / "onscreen_d0d4b21e.py").read_bytes()).hexdigest() == "d57cb66ab35d6f2c91b4edc4b57637e7eca093e93932abe56cb0d45a6533a111"
+    sp4.loader.exec_module(w1v4)
+    _S["w1v4"] = w1v4
     vmaf = json.loads((MM / "vmaf_table.json").read_text())
     ssim = json.loads((MM / "ssim_table.json").read_text())
     _S.update(ss=score_session, cta=cta2066, yin=yin_qoe, w1=w1, vmaf=vmaf, ssim=ssim, sizes=vmaf["sizes_bytes"], ladder=vmaf["ladder_kbps"])
@@ -162,4 +167,31 @@ def rescore_row(row: dict[str, Any], k: int = 50) -> tuple[dict[str, Any], dict[
         _qc(e2, [c["rung"] for c, _ in r["slices"][key]], row, w1)
         mm = _aliases(dict(_score(e2)), k)
         alt[name] = {f: v for f, v in mm.items() if m.get(f) != v}
+    return m, alt
+
+
+V4_TAG = "main@53b0c107+v4lead0.33"
+
+
+def rescore_row_v4(row: dict[str, Any], k: int = 50) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+    """Audit-1 V4 (W1 d0d4b21e, DECISIONS 02:00Z): PRIMARY = per segment the latest copy landed >= LEAD_S (0.33 s) before the playhead reached the segment start,
+    whole segment -> main's metric code on that single copy per index (like strict / last_download).  alt = the differing fields of the sensitivities
+    onscreen_tw (the former primary, rescore_row's m), last_download and strict_in_time."""
+    S = load()
+    m_tw, alt_tw = rescore_row(row, k)
+    st = row["st"]
+    ph = st["playhead"]
+    stalls = [(t0, t1) for (t0, p0), (t1, p1) in zip(ph, ph[1:]) if abs(p1 - p0) < 1e-9 and t1 > t0 + 1e-9 and 1e-9 < p0 < 2.0 * k - 1e-6]
+    cb = {i: [{"t": a, "rung": r, "bytes": int(S["sizes"][str(r)][i]), "index": i, "ord": j} for j, (r, a) in enumerate(cs)] for i, cs in enumerate(st["copies"][:k])}
+    for i, cs in cb.items():
+        cs.sort(key=lambda c: c["t"])
+        for j, c in enumerate(cs):
+            c["ord"] = j
+    r = S["w1v4"].onscreen(cb, ph[0][0], stalls, 2.0 * k, 2.0, ticks_per_s=1.0)
+    sl = r["slices"]["primary"]
+    e = events(row, [c["ord"] for c, _ in sl], k)
+    _qc(e, [c["rung"] for c, _ in sl], row, S["w1"])
+    m = _aliases(dict(_score(e)), k)
+    full = {"onscreen_tw": m_tw, **{name: {**m_tw, **d} for name, d in alt_tw.items()}}
+    alt = {name: {f: v for f, v in mm.items() if m.get(f) != v} for name, mm in full.items()}
     return m, alt

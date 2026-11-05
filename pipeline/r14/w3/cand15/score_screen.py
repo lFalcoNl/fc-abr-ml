@@ -204,7 +204,8 @@ def main():
     ap.add_argument("--seed", type=int, default=14050)
     ap.add_argument("--list", default="screen")
     ap.add_argument("--rows", default=None, help="v2 rows dir under runs/ (e.g. sel_v2); outputs go to results/<rows>/")
-    ap.add_argument("--scoring", default="onscreen_tw", choices=("onscreen_tw", "last_download", "strict_in_time"))
+    ap.add_argument("--scoring", default="onscreen_primary", choices=("onscreen_primary", "onscreen_tw", "last_download", "strict_in_time"),
+                    help="onscreen_primary = audit-1 V4 rule (rows rescored by rescore_v4.py); the others are sensitivities")
     ap.add_argument("--calibrated", default="off", choices=("off", "on", "both", "sym", "rawsym"),
                     help="sym (audit-1 V2): every arm incl. the ML scaled by its own browser/sim slow ratio (v1bola/results/SYM_CAL.json; BOLA = fixed port); rawsym = off + sym")
     a = ap.parse_args()
@@ -216,7 +217,7 @@ def main():
     odir = OUT if lname == "screen" else OUT / lname
     if a.rows:
         odir = OUT / a.rows
-    tag = "" if a.scoring == "onscreen_tw" else "_" + a.scoring
+    tag = "" if a.scoring == "onscreen_primary" else "_" + a.scoring
     odir.mkdir(parents=True, exist_ok=True)
     A, a_sha = SG.load_analysis("origin/main", OUT)
     by = load_rows(lname)

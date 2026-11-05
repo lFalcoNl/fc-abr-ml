@@ -11,7 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-MAIN = "main@53b0c107"
+MAIN = "main@53b0c107+v4lead0.33"      # rows rescored by rescore_main.py then rescore_v4.py
 
 
 def mean_dict(ds):
@@ -51,7 +51,9 @@ def main():
             rs = [d[i][s] for s in seeds]
             r0 = rs[0]
             rows.append({"i": i, "name": r0["name"], "stratum": r0["stratum"], "key": key, "v": 2, "metrics": MAIN, "seeds": seeds,
-                         "m": mean_dict([r["m"] for r in rs]), "alt": {}, "st": mean_dict([r["st"] for r in rs])})
+                         "m": mean_dict([r["m"] for r in rs]), "m_mode": "onscreen_primary",
+                         "alt": {md: mean_dict([{**r["m"], **r["alt"].get(md, {})} for r in rs]) for md in ("onscreen_tw", "last_download", "strict_in_time")},
+                         "st": mean_dict([r["st"] for r in rs])})
         (dst / f"{key}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
         print("merged", key, len(rows), "windows x", len(seeds), "seeds")
     for f in glob.glob(str(dst / "dashjs_*.jsonl")) + glob.glob(str(dst / "released_*.jsonl")):
