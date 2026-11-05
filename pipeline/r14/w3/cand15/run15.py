@@ -176,8 +176,8 @@ def ml_session(w: Any, seed: int, lv: dict[str, Any], o: sim15.Opts = SCREEN_OPT
     """One sim15 session of the wrapped ML (svc family: consulted once per new segment).  lv {"prev": "r11c"}: the RP13 candidate instead."""
     if lv.get("prev") in PREV_RELEASES:
         pol = prev_release(lv["prev"], seed)
-        pol.reset()
-        return sim15.run_session15(sim14._watch(pol), pol.fetch_rule, w, 0, False, o)
+        pol.reset()                                     # first_rung: release-harness start adapter (coordinator 17:17Z: 2 = the registered fair start; absent = 0, as before)
+        return sim15.run_session15(sim14._watch(pol), pol.fetch_rule, w, int(lv.get("first_rung", 0)), False, o)
     c = cand15(seed, lv)
     return sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, o)
 
