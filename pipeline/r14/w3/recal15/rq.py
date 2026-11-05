@@ -89,17 +89,29 @@ def map_sha256(path: Path | str = RQ_MAP) -> str:
 
 class RQForecaster:
     """Wraps the planner's forecaster callable (feats -> (taus, horizons) log relative capacity).  ``flag`` ("slow" / "normal") is set by the policy before each
-    decision.  mode "cond": the map of the flag; "slowonly": the slow map when flag == "slow", identity otherwise."""
+    decision.  mode "cond": the map of the flag; "slowonly": the slow map when flag == "slow", identity otherwise.
+    Audit-1 V3 (the slow/normal flag copies the W4b stratum thresholds): mode "all" = the single map "all" (no flag); mode "bins" = the map "b<i>" of the bin
+    of the forecaster's own level (lvl, kbit/s): i = number of thresholds ``bins`` (fitted on the calibration decisions, fit_bins.py) that lvl reaches.
+    The level is set by the policy before each decision (``lvl``)."""
 
-    def __init__(self, fc: Any, maps: dict[str, np.ndarray], mode: str) -> None:
-        if mode not in ("cond", "slowonly"):
+    def __init__(self, fc: Any, maps: dict[str, np.ndarray], mode: str, bins: list[float] | None = None) -> None:
+        if mode not in ("cond", "slowonly", "all", "bins"):
             raise ValueError(mode)
+        if mode == "bins" and not bins:
+            raise ValueError("mode bins needs the bin thresholds")
         self.fc, self.maps, self.mode = fc, maps, mode
+        self.bins = list(bins or [])
         self.flag = "normal"
+        self.lvl: float | None = None
 
     def __call__(self, feats: Any) -> Any:
         t0 = self.fc(feats)
         key = self.flag
+        if self.mode == "all":
+            key = "all"
+        elif self.mode == "bins":
+            assert self.lvl is not None, "mode bins: the policy sets lvl before each decision"
+            key = f"b{int(np.searchsorted(self.bins, self.lvl, side='right'))}"
         if self.mode == "slowonly" and key != "slow":
             return t0                                # untouched: bit-identical to the unwrapped forecaster
         t = np.asarray(t0)

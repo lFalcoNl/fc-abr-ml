@@ -73,7 +73,7 @@ RQ_PY = W3 / "recal15" / "rq.py"
 F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); pinned by sha256 in the frozen shared config
 LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
-              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly",
+              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
@@ -91,6 +91,11 @@ VU_VALUES, NR0_VALUES, FU_VALUES = (0.0, 0.5, 1.0), (None, 4.0, 8.0), (None, 14.
 F1_TAUS = (None, "P10eff", "P05eff")
 QC_UP_S = 0.36     # L3 up: measured dead time of a quality change (sim15/SOURCE.md qc_delay_s), used for the burst of a non-F1 cell
 AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB_FRAC * (T - T0), T0 = decider clock at the previous decision, T at the detecting one (best of {0.65, 0.8, 0.9, 1.0} on 88 fit windows)
+
+
+def rq_bins_file(x: float) -> Path:
+    """audit-1 V3: the level-bin recalibration map (recal15/fit_bins.py) at threshold scale x."""
+    return W3 / "recal15" / f"rq_map_bins_x{x:g}.json"
 
 
 def load_rq_module() -> Any:
@@ -177,6 +182,18 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         out["rq"] = 1
         if lv.get("rq_slowonly") not in off_:
             out["rq_slowonly"] = 1
+    # audit-1 V3: rq_mode 'all' (one map, no flag) / 'bins' (map of the tercile of the forecaster's own level; thresholds fitted on the calibration
+    # decisions, recal15/fit_bins.py; rq_bins_x = threshold scale of the sensitivity cells 0.7 / 1.3).  Absent = 'cond' (the W4b-copied flag: historical).
+    if lv.get("rq_mode") not in off_ + ("cond",):
+        if "rq" not in out or "rq_slowonly" in out or lv["rq_mode"] not in ("all", "bins"):
+            raise ValueError(f"rq_mode {lv.get('rq_mode')!r} needs rq (not rq_slowonly) and is one of all / bins")
+        out["rq_mode"] = lv["rq_mode"]
+        if lv["rq_mode"] == "bins":
+            if not lv.get("srch"):
+                raise ValueError("rq_mode bins is wired for srch only (the level is set before the forecaster call there)")
+            out["rq_bins_x"] = float(lv.get("rq_bins_x") or 1.0)
+    elif lv.get("rq_bins_x") not in off_:
+        raise ValueError("rq_bins_x needs rq_mode bins")
 
     # R14 W3 L3/L4 levers: present only when on.  up_f = F_up (s of post-burst buffer on the P10eff path), up_w = weight of the upgraded segments' VMAF credit.
     # ab_ts > 0 (!= 1) divides the learned abandon threshold (ts > 1 = earlier), ab_g = buffer guard (s): fire only if buffer_left < g + remaining expected download.
@@ -392,7 +409,12 @@ class ReplAwarePolicy:
                 self.tau_cal = float(load_f1_config()["tau_cal"][self.lv["tau"]])
         if "rq" in self.lv:
             rqm = load_rq_module()
-            self._rq = rqm.RQForecaster(inner._fc, rqm.load_map(RQ_MAP)["h"], "slowonly" if "rq_slowonly" in self.lv else "cond")
+            md = self.lv.get("rq_mode")
+            if md == "bins":
+                bm = rqm.load_map(rq_bins_file(self.lv["rq_bins_x"]))
+                self._rq = rqm.RQForecaster(inner._fc, bm["h"], "bins", bm["bins"])
+            else:
+                self._rq = rqm.RQForecaster(inner._fc, rqm.load_map(RQ_MAP)["h"], md or ("slowonly" if "rq_slowonly" in self.lv else "cond"))
             inner._fc = self._rq
         if "ab_hm" in self.lv or "ab_nottp" in self.lv or "ab_nostall" in self.lv:
             import ablate15 as AB
@@ -598,7 +620,7 @@ class ReplAwarePolicy:
             for i, r in enumerate(pend[3]):
                 self.rungs[k - 1 - len(pend[3]) + i] = r
         self.rungs[k - 1] = int(state.last_rung)                           # the played rung of segment k-1 (after any abandonment)
-        if self._rq is not None:                                           # L2 lever rq: the online slow flag (goodputs of the downloads seen, incl. the last one)
+        if self._rq is not None and self._rq.mode in ("cond", "slowonly"):  # L2 lever rq: the online slow flag (goodputs of the downloads seen, incl. the last one)
             self._rq.flag = "slow" if self._slow_of(self._thr + [float(state.throughput_kbps)]) else "normal"
         lv, n = self.lv, self.n_rungs
         if lv.get("srch"):
@@ -731,6 +753,8 @@ class ReplAwarePolicy:
         D = self._dbg
         if D is None or getattr(D, "blend", False):
             feats, lvl = features6(sizes, dls, rtts, context=True)
+            if self._rq is not None and self._rq.mode == "bins":
+                self._rq.lvl = float(lvl)                                   # rq_mode bins: the bin of the forecaster's own level
             table = np.sort(inner._fc(feats), axis=0)                       # (taus, horizons) log relative capacity: the planner's own forecast
             traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms))
             S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
@@ -1003,7 +1027,9 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
                        "w": lv.get("imit_w"), "decide_latency_budget_ms": 50}
         cfg["code_sha256"]["imit15/feat.py"] = _sha((IMIT_DIR / "feat.py").read_bytes())
     if "rq" in lv:                                                  # L2: recalibration map + its code pinned (only when the lever is on: other frozen configs unchanged)
-        cfg["rq"] = {"map_file": "recal15/rq_map.json", "map_file_sha256": _sha(RQ_MAP.read_bytes()), "mode": "slowonly" if "rq_slowonly" in lv else "cond"}
+        mf = rq_bins_file(lv["rq_bins_x"]) if lv.get("rq_mode") == "bins" else RQ_MAP
+        cfg["rq"] = {"map_file": str(mf.relative_to(W3)), "map_file_sha256": _sha(mf.read_bytes()),
+                     "mode": lv.get("rq_mode") or ("slowonly" if "rq_slowonly" in lv else "cond")}
         cfg["code_sha256"]["recal15/rq.py"] = _sha(RQ_PY.read_bytes())
     if any(x in lv for x in ("ab_hm", "ab_nottp", "ab_nostall")):
         cfg["code_sha256"]["cand15/ablate15.py"] = _sha((HERE / "ablate15.py").read_bytes())
@@ -1028,7 +1054,7 @@ def build_frozen15(spec: str | int | dict[str, Any], variant_json: str | Path, s
         raise RuntimeError("F1 calibration config (f1_config.json tau_cal / AB_FRAC) differs from the frozen one")
     if "rq" in cfg["levers"]:
         here["recal15/rq.py"] = RQ_PY
-        if "rq" not in cfg or _sha(RQ_MAP.read_bytes()) != cfg["rq"]["map_file_sha256"]:
+        if "rq" not in cfg or _sha((W3 / cfg["rq"].get("map_file", "recal15/rq_map.json")).read_bytes()) != cfg["rq"]["map_file_sha256"]:
             raise RuntimeError("rq recalibration map differs from the frozen one")
     if "cand15/ablate15.py" in cfg["code_sha256"]:
         here["cand15/ablate15.py"] = HERE / "ablate15.py"
