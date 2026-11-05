@@ -105,6 +105,8 @@ def suffix_f3(n: dict[str, Any]) -> str:
             k += "all"
         elif n.get("rq_mode") == "bins":
             k += f"bins{n['rq_bins_x']:g}"
+        if "rq_map" in n:
+            k += f"_rqm{Path(n['rq_map']).stem}" + (f"e{n['rq_early']}" if "rq_early" in n else "")
     if "nr0" in n:
         k += f"_nr0{int(n['nr0'])}"
     for key in ("mu", "md", "dd"):

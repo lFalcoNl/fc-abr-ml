@@ -85,7 +85,8 @@ class Probe:
 
     def _fc(self, feats: Any) -> Any:
         out = self._fc0(feats)
-        self._last_fc = (np.asarray(feats, float).copy(), np.sort(np.asarray(out, float), axis=0))
+        rqf = getattr(self.pol, "_rq", None)
+        self._last_fc = (np.asarray(feats, float).copy(), np.sort(np.asarray(out, float), axis=0), getattr(rqf, "lvl", None))
         return out
 
     def _choose(self, traces: list, St: Any) -> int:
@@ -101,7 +102,7 @@ class Probe:
         if tb is not None and abs(tb[1] - St.buf) < 1e-9:
             rec["t"] = float(tb[0])                                         # the true clock: stored for offline labels only, never read by a decider
         if self._last_fc is not None:
-            rec["f6"], rec["tab"] = self._last_fc
+            rec["f6"], rec["tab"], rec["lvl"] = self._last_fc
         self._last_fc = None
         self._cur = (traces, St)
         if callable(self.decider):

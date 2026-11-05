@@ -80,3 +80,28 @@ Code/model (sha256[:12]): bcc668e9b6b9 harness.py; d4c212d337c9 hz_lever.py; 979
 - Latency: medians of per-session p99 are 21 ms (mix) and 16 ms (guard). The per-session p99 maxima are 59 and 66 ms, measured with 4 parallel processes.
   The guard adds only an MLP over the pick, so the pooled per-decision p99 must be measured on the SEL rows before any acceptance.
 - Next (as registered): guard -> SEL 1200 imod on f100 after refitting the hazard on f100 features. Waiting for W3 to publish the f100 forecaster/rq map and runs/sel_v2imod_lcf100 (not on origin/claude/r14-w3 a850ae41).
+
+### HZ closed (coordinator 13:54Z): not promoted
+The guard's S CI includes 0 and the cell sits on the frontier. No SEL run, no f100 refit.
+
+## RQ: MISTAKES.md fixes 2 + 3 (coordinator 14:03Z). Pre-registered 2026-11-05 ~14:40Z, before any screen row
+Code/maps (sha256[:12]): 0d1e7cfb0c41 x2/harness.py; 040b7c5169f6 x2/rqfix/rq_collect.py; af43325c8c2e x2/rqfix/rq_fit.py; 8694456ae75e x2/rqfix/rq_screen.py; bcc4364b150b x2/hz_score.py; 1549def25efa w3/recal15/rq_x2.py; f96189fca13a w3/recal15/rq_map_x2op_g8c.json; 1d0b32502f1d w3/recal15/rq_map_x2ope_g8c.json; 739f4b438c3a w3/cand15/candidate15.py; 8ed8d50abc5c w3/cand15/run15.py; 
+- Levers, off = bit-identical (the pick through the harness: 40/40 identical after the edits):
+  - rq_map: a bins map file, relative to w3/; needs rq_mode bins at x 1;
+  - rq_early: k threshold for the early maps e<i>.
+  Implementation: w3/recal15/rq_x2.py (new file; rq.py untouched); candidate15.py (lever, k handed to the wrapper, frozen-config pin); run15.key_of.
+- Maps fitted ON-POLICY:
+  - Data: the pick's own decisions (g8c) on the clean-pool calibration list progF/lc/lists/cal_100.json (1942 train6 windows, 95,158 decisions). t0 = the decision time (srch's scenario origin).
+  - Method: recal15/rq.py PIT and level map unchanged.
+  - op (fix 3): terciles of lvl, one map per bin.
+  - ope (fix 2+3): the same bins; b-maps fitted on k >= 5 and e-maps on k <= 4; served with rq_early 4.
+- Offline check (results/rqfit_g8c.json; 2-fold by recording; mean |coverage − tau| over P05/P20/P50 x 2 s/8 s x stratum x phase):
+  raw 0.0897, current map 0.0323, op 0.0331 (held-out), ope 0.0157 (held-out).
+  - ope fixes startup: slow k<=4 P50@8s 0.615 -> 0.548; normal k<=4 P05@2s 0.117 -> 0.090.
+  - ope fixes normal: k>=5 P50@2s 0.453 -> 0.491.
+- Screen: X3's D300, instance i mod 2, paired vs W3's stored pick rows; S = dVMAF − 617·dReb (as HZ gate 2).
+  - Cells: x2rq_op (rq_map op) and x2rq_ope (rq_map ope + rq_early 4).
+  - Kill: S < 0.
+- Continue: the best surviving cell (S > 0) goes to SEL 1200 imod on f100. First rq_collect with the f100 pick, refit, re-check held-out calibration. Then sharded SEL.
+  Paired vs W3's f100 pick rows; accept only if it beats the frontier (r2_frontier, raw AND sym; f100 frontier = W3's f100 lam80/160 rows, variants15_f100.json) and the latency p99 < 50 ms.
+- Merge note to W3 per accepted fix. Hard stop 22:00Z.

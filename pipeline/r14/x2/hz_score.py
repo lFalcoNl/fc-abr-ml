@@ -2,6 +2,7 @@
 instance i mod 2, V4-rescored), pooled 0.5 slow + 0.5 normal, recording-clustered bootstrap within strata (B = 2000, rng 31402).
 S = dVMAF - 617 dReb (kappa frozen by X3).  Also dYin, deviations from the pick, latency.   python3 -I hz_score.py KEY[,KEY...]"""
 import glob
+import os
 import json
 import sys
 from pathlib import Path
@@ -38,7 +39,7 @@ def main():
     draws = {s: rng.integers(0, len(groups[s]), (2000, len(groups[s]))) for s in groups}
     out = {}
     for key in sys.argv[1].split(","):
-        var = load(CAND / "runs" / "x2hz" / f"{key}.s*of*.jsonl")
+        var = load(CAND / "runs" / os.environ.get("X2_ROWS", "x2hz") / f"{key}.s*of*.jsonl")
         assert all(k in var for k in keys), (key, len(var))
         res, B = {}, {}
         for nm, f in MET.items():
