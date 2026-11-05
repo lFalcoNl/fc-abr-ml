@@ -6,9 +6,13 @@ V=$1
 X3=/home/user/fc-abr-ml/pipeline/r14/x3; W3=$X3/../w3; LC=/home/user/fc-abr-ml/pipeline/r14/w3/progF/lc/lists
 export X3_OUT=${X3_OUT:-/home/user/x3out} LADDER14_BASE=/home/user/fc-abr-fable R15_MAIN=/home/user/fc-abr
 M=$X3_OUT/models/$V; L=$X3_OUT/logs; mkdir -p $M $L
-for s in 0 1; do [ -f $M/fc_s$s.pt ] || flock $X3_OUT/train.lock.$((s % 2)) nice python3 -I $X3/train_fc.py $V $s > $L/${V}_train_s$s.log 2>&1; done
+train() {   # at most 3 trainings at once (memory): take the first free of 3 lock slots
+  while true; do for j in 0 1 2; do flock -n $X3_OUT/train.lock.$j nice python3 -I $X3/train_fc.py $V $1 > $L/${V}_train_s$1.log 2>&1 && return 0; [ -f $M/fc_s$1.pt ] && return 0; done; sleep 20; done
+}
+for s in 0 1; do [ -f $M/fc_s$s.pt ] || train $s & done; wait
+for s in 0 1; do [ -f $M/fc_s$s.pt ] || { echo "TRAIN FAIL $V s$s"; exit 1; }; done
 if [ ! -f $M/rq_map.json ]; then
-  env -u R15_SELNPZ nice python3 -I $X3/x3run.py $V 2 $W3/recal15/collect.py $LC/cal_100.json $X3_OUT/cal_$V.npz > $L/${V}_cal.log 2>&1
+  env -u R15_SELNPZ nice python3 -I $X3/x3run.py $V 2 $W3/recal15/collect.py $X3/lists/cal_half.json $X3_OUT/cal_$V.npz > $L/${V}_cal.log 2>&1
   nice python3 -I $W3/recal15/fit_bins.py $X3_OUT/cal_$V.npz --x 1.0 --out $M/rq_map.json --report $M/rq_cov.json >> $L/${V}_cal.log 2>&1
   rm -f $X3_OUT/cal_$V.npz
 fi

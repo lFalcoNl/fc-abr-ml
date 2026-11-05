@@ -76,3 +76,8 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
 
 ## Amendment A3 (coordinator 13:53Z; before any variant row)
 - Promotion: at most ONE variant (the top by S among S > 0) goes to full SEL. Screen table due 19:00Z, full SEL target 21:00Z.
+
+## Amendment A4 (coordinator 14:06Z deadline: screen table 17:30Z; before any variant row)
+- Variants run, in this order: B0, A1, Bq2, E1, C4, F1, G14. Dropped for time (not run): A2, Bq1, C2, D128, D512 (the stronger arm of each family is kept).
+- rq bins map re-fit on x3/lists/cal_half.json (every other window by i of cal_100: 971 windows, 371 slow) for every variant incl. B0 (time).
+- Whatever is finished at 17:30Z is reported; unfinished variants are listed as not run.
