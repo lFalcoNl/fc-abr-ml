@@ -328,3 +328,8 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 ## 2026-11-05 13:50Z: decision-error forensics after audit round 3 (owner)
 - Owner: after everything finishes, check where the ML made mistakes and why, audit and fix everything so the ML is error- and mistake-free.
 - Added as Part 2 of pipeline/r14/AUDIT_ML_R3_PROMPT.md: mistake census (regret per decision vs clairvoyant and best causal alternative, categorised), root cause per category (forecast / calibration / logic / player model / bug / sim-browser mismatch), fix every avoidable cause (pre-registered, paired SEL, fcabr parity), re-audit until no avoidable category has a verified fix and no bug is open. Mistakes caused only by the unknowable future are measured as the irreducible floor and disclosed, not claimed fixed.
+
+## 2026-11-05 14:30Z: no long browser runs before the simulator shows the ML wins (owner)
+- Owner: save time; no long browser tests until the simulator proves the ML outperforms the existing algorithms.
+- W1's 100-window calibration slice is stopped; completed rows are kept and labelled partial (descriptive only; with the BOLA rebuffer cell now outside the claim, the calibration ratio is no longer decision-relevant).
+- Order: sim fixes -> SEL comparison (previous ML vs new ML vs 4 comparators) -> CONF (sim, single look). Browser runs (reserve_fresh re-check, dev week, stage B, final) start only after the candidate clears the freeze bar on the registered family in SEL and CONF. W1 does preparation only until then.
