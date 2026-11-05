@@ -83,3 +83,18 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
 - Whatever is finished at 17:30Z is reported; unfinished variants are listed as not run.
 
 ## STOPPED 2026-11-05 15:49Z (coordinator/owner: focus on finishing R14): screen validated (PASS); f100 banks rebuilt; trained B0 s0-1, E1 s0-1, A1 s1, Bq2 s1, B0 s3 partial; only E1 screened (no B0 reference rows, so no variant comparison exists); no promotion, no claim. Sweep not completed.
+
+# N6 (R15 Stage-1 candidate, coordinator 19:42Z): slow-network weighting on R15-0 — pre-registration (before any N6 run)
+- Variants: A1, A2 exactly as registered in section 3 (covariate-only row weights on the decision's own level x[16]; never realised capacity).
+- Data/recipe = W3's R15-0 (LEDGER 20:05Z): pool r150 (progF/lc/lists/subsets_r15.json, 116200 positions, train6 + train15x via
+  claude/r15-data load15x.py), g8c recipe, W3's own r1+r2 bank shards (branches r14-w3-r15b-*), and for seed s exactly R15-0's training rows
+  (lc_shard.train's bank_max subsample, rng 1000+s over the same chunk order). Only difference from R15-0 seed s: the row weights. Seeds 0, 1.
+- Reference = R15-0 seeds 0, 1 (W3's nets). rq bins map re-fit out of fold for reference and variants alike: recal15 collect + fit_bins x1 on
+  progF/lc/lists/cal_r150.json (W3's OOF fold), instance = window seed mod 2.
+- Pre-filter (held-out eval_E, lc_eval, after each own OOF map, mean over seeds via instance pos mod 5 -> net seed mod 2): slow pinball must be
+  >= 2% lower than the reference's. Fail -> variant dropped, no screen.
+- Stage 1 screen: x3 D300 (validated, SEL subset 200/100), instance i mod 2, the pick with R15_PLAN_K=76, V4 + switch split; paired
+  variant - reference (pick + R15-0) per window, pooled 0.5/0.5, recording-clustered bootstrap B=2000 95% CI. Binding metrics and kill rule =
+  W3's R15 Stage 1 (LEDGER 20:45Z): Yin (+), rebuffer_ratio (-), ssim_db_switch_part (-), vmaf_mean (+); DIES if any binding metric
+  regresses with CI excluding 0, or if none improves with CI excluding 0. Survivor -> model + map to W6 (and W3) with the table.
+- Disk: the stopped sweep's f100 banks are deleted to make room (models and logs kept); disclosed.
