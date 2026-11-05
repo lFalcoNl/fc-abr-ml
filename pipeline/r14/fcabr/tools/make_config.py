@@ -22,6 +22,7 @@ from fcabr.config import (
     AbandonConfig,
     Config,
     ForecastConfig,
+    ObjectiveConfig,
     PlannerConfig,
     PlayerConfig,
     RiskConfig,
@@ -94,14 +95,8 @@ def main() -> None:
             scenario_s=128,
             min_scenario_kbps=1.0,
         ),
-        planner=PlannerConfig(
-            stall_price=40.0,
-            horizon=6,
-            beam=1,
-            jump=1,
-            terminal_value_per_s=2.0,
-            terminal_cap_s=20.0,
-        ),
+        objective=ObjectiveConfig(model="vmaf_stall", stall_price=40.0, terminal_value_per_s=2.0, terminal_cap_s=20.0),
+        planner=PlannerConfig(horizon=6, beam=1, jump=1),
     )
     cfg = pin(cfg)
     rqall = pin(

@@ -16,6 +16,7 @@ from fcabr.config import DEFAULT_CONFIG, from_dict, load_config
 from fcabr.controller import Controller
 from fcabr.forecaster import N_FEATURES, TAUS, Calibration, quantile_curve, regime_label, session_features
 from fcabr.media import load_media
+from fcabr.objective import OBJECTIVES, build_objective
 from fcabr.planner import pick
 from fcabr.player_model import NO_LOCK, PlayerModel, decision_state, link_queue_kbit, with_abandon_cost
 from fcabr.risk import RISK_MODELS, build_risk, scenario_kbps, scenario_rows, weighted_mean
@@ -56,7 +57,7 @@ def test_config_hash_and_roundtrip(cfg):
 
 def test_config_refuses_tampering(tmp_path):
     d = json.loads(DEFAULT_CONFIG.read_text())
-    d["planner"]["stall_price"] = 41.0
+    d["objective"]["stall_price"] = 41.0
     p = tmp_path / "c.json"
     p.write_text(json.dumps(d))
     with pytest.raises(ValueError, match="sha256"):
@@ -317,8 +318,9 @@ def test_jump_widens_the_continuation(cfg, media):
 
     s = decision_state(50, 4, 6.0, True, 3, [3] * 4, 0.0)
     one = dataclasses.replace(cfg.planner, horizon=1, jump=1)  # one continuation step: the max over a superset
-    v1 = Search(model(cfg, media, 8000.0), one).values(s)
-    v2 = Search(model(cfg, media, 8000.0), dataclasses.replace(one, jump=2)).values(s)
+    obj = build_objective(cfg.objective)
+    v1 = Search(model(cfg, media, 8000.0), one, obj).values(s)
+    v2 = Search(model(cfg, media, 8000.0), dataclasses.replace(one, jump=2), obj).values(s)
     assert all(b >= a for a, b in zip(v1, v2, strict=True)) and v1 != v2
 
 
@@ -415,3 +417,14 @@ def test_risk_registry(cfg):
     assert len(paths) == len(cfg.risk.quantiles) and all(len(p) == cfg.risk.scenario_s for p in paths)
     means = [float(p.mean()) for p in paths]  # quantile paths, lowest first
     assert means == sorted(means)
+
+
+def test_objective_registry(cfg, media):
+    assert set(OBJECTIVES) == {"vmaf_stall"}
+    with pytest.raises(ValueError, match=r"objective\.model"):
+        build_objective(dataclasses.replace(cfg.objective, model="nope"))
+    obj, m = build_objective(cfg.objective), model(cfg, media, 8000.0)
+    s = decision_state(cfg.player.n_segments, 4, 6.0, True, 3, [3] * 4, 0.0)
+    shown = m.shown_vmaf(s, 1)
+    assert obj.path_value(m, s, 1, 0.5) == shown - cfg.objective.stall_price * 0.5
+    assert obj.score(m, s, 10.0) == 10.0 + cfg.objective.terminal_value_per_s * min(6.0, cfg.objective.terminal_cap_s)

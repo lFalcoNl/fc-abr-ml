@@ -44,13 +44,16 @@
   "regime_slow_median_kbps": 6000.0
  },
  "name": "srch_abm_rqall",
- "planner": {
-  "beam": 1,
-  "horizon": 6,
-  "jump": 1,
+ "objective": {
+  "model": "vmaf_stall",
   "stall_price": 40.0,
   "terminal_cap_s": 20.0,
   "terminal_value_per_s": 2.0
+ },
+ "planner": {
+  "beam": 1,
+  "horizon": 6,
+  "jump": 1
  },
  "player": {
   "abandon_lock_frac": 0.9,
@@ -78,5 +81,5 @@
    0.2
   ]
  },
- "sha256": "f0e688057ac28b9bcdcdaf6c356dd50c391b77433e859fa1c24dc433e8188ac0"
+ "sha256": "a663c2ccc90cd881ff3494c8cb6d8425973de8f9a330bf8aa380b42d23baf527"
 }

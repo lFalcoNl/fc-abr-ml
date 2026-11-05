@@ -28,6 +28,7 @@ from fcabr.abandon import build_abandon
 from fcabr.config import DEFAULT_CONFIG, Config, load_config
 from fcabr.forecaster import build_forecaster
 from fcabr.media import Media, load_media
+from fcabr.objective import build_objective
 from fcabr.planner import plan
 from fcabr.player_model import PlayerModel, decision_state, with_abandon_cost
 from fcabr.risk import build_risk
@@ -57,14 +58,15 @@ class DecisionLog:
 
 class Controller:
     """Forecast -> risk (scenarios) -> search on the player model, with the player-state record and the abandonment
-    rule. The components are built from the configuration by ``build_forecaster``, ``build_risk`` and
-    ``build_abandon``; the controller only wires them and keeps the session record."""
+    rule. The components are built from the configuration by ``build_forecaster``, ``build_risk``,
+    ``build_objective`` and ``build_abandon``; the controller only wires them and keeps the session record."""
 
     def __init__(self, cfg: Config, seed: int, media: Media | None = None) -> None:
         self.cfg, self.seed = cfg, seed
         self.media = media or load_media()
         self.forecaster = build_forecaster(cfg, seed)
         self.risk = build_risk(cfg.risk)
+        self.objective = build_objective(cfg.objective)
         self.abandon = build_abandon(cfg, seed, lambda: self.history)
         self.log: list[DecisionLog] = []
         self.reset()
@@ -120,7 +122,7 @@ class Controller:
         forecast = self.forecaster.forecast(self.history)
         state = decision_state(self.cfg.player.n_segments, k, buf, playing, last, self.rungs, lock_left)
         models = self._scenario_models(forecast, float(obs.last.rtt_ms))
-        p = plan(models, state, self.cfg.planner, self.risk)
+        p = plan(models, state, self.cfg.planner, self.objective, self.risk)
         rung = max(0, min(self.media.n_rungs - 1, p.rung))
 
         # fastSwitch: the decision re-requests segments cov..k-1 at the new rung

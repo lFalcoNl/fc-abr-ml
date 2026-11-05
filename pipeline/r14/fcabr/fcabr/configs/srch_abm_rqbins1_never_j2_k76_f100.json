@@ -44,13 +44,16 @@
   "regime_slow_median_kbps": 6000.0
  },
  "name": "srch_abm_rqbins1_never_j2_k76_f100",
- "planner": {
-  "beam": 1,
-  "horizon": 6,
-  "jump": 2,
+ "objective": {
+  "model": "vmaf_stall",
   "stall_price": 40.0,
   "terminal_cap_s": 20.0,
   "terminal_value_per_s": 2.0
+ },
+ "planner": {
+  "beam": 1,
+  "horizon": 6,
+  "jump": 2
  },
  "player": {
   "abandon_lock_frac": 0.9,
@@ -78,5 +81,5 @@
    0.2
   ]
  },
- "sha256": "9d133bab608cbfbe9b5b271c32da84e81bcfde718ebdc5e43d6735db7e31c418"
+ "sha256": "bb8f308e2edbd334fd357c0f0eef01553eba0020d81a43b0157642539d70eb88"
 }

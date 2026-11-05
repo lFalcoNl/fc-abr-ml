@@ -44,13 +44,16 @@
   "regime_slow_median_kbps": 6000.0
  },
  "name": "srch_abm_rqbins1",
- "planner": {
-  "beam": 1,
-  "horizon": 6,
-  "jump": 1,
+ "objective": {
+  "model": "vmaf_stall",
   "stall_price": 40.0,
   "terminal_cap_s": 20.0,
   "terminal_value_per_s": 2.0
+ },
+ "planner": {
+  "beam": 1,
+  "horizon": 6,
+  "jump": 1
  },
  "player": {
   "abandon_lock_frac": 0.9,
@@ -78,5 +81,5 @@
    0.2
   ]
  },
- "sha256": "45a335c887b6f778d0f0afe703b36adccf7418a8cc4c7467dca7969d3e7c4d53"
+ "sha256": "aaf093f4d03a7d1a047139e82dff157880e385fb6647fa81c6d25d87ce5d71c9"
 }

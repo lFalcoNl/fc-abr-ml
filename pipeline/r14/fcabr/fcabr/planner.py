@@ -1,11 +1,10 @@
-"""Receding-horizon search over capacity scenarios (the scenarios and their aggregation: :mod:`fcabr.risk`).
+"""Receding-horizon search over capacity scenarios (scenarios and their aggregation: :mod:`fcabr.risk`; the value of
+a rollout: :mod:`fcabr.objective`).
 
-Objective. On each scenario, for a first rung ``r`` the player model (:mod:`fcabr.player_model`) delivers the next
-segment, then the continuation is chosen greedily (beam ``beam``) for ``horizon`` more segments among hold and every
-change of at most ``jump`` rungs (clamped to the ladder), each step maximising
-
-    J = sum of VMAF shown for the not yet played segments - stall_price x (stall + startup seconds)
-        + terminal_value_per_s x min(buffer at the end, terminal_cap_s)        (not at the end of the video)
+On each scenario, for a first rung ``r`` the player model (:mod:`fcabr.player_model`) delivers the next segment, then
+the continuation is chosen greedily (beam ``beam``) for ``horizon`` more segments among hold and every change of at
+most ``jump`` rungs (clamped to the ladder), each step maximising the objective's score. The values are taken over
+the not yet played segments (index >= the playhead's segment at the decision).
 
 The risk model combines the scenario values into one value per first rung; the first rung with the highest value is
 played (ties to the lower rung).
@@ -19,6 +18,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from fcabr.config import PlannerConfig
+from fcabr.objective import Objective
 from fcabr.player_model import ModelState, PlayerModel, Step
 from fcabr.risk import RiskModel
 
@@ -44,8 +44,8 @@ class _Node:
 class Search:
     """The search on one scenario (one player model), memoising the model's transitions."""
 
-    def __init__(self, model: PlayerModel, cfg: PlannerConfig) -> None:
-        self.model, self.cfg = model, cfg
+    def __init__(self, model: PlayerModel, cfg: PlannerConfig, objective: Objective) -> None:
+        self.model, self.cfg, self.objective = model, cfg, objective
         self._memo: dict[tuple[object, ...], tuple[ModelState, Step]] = {}
 
     def _advance(self, s: ModelState, r: int) -> tuple[ModelState, Step]:
@@ -55,24 +55,18 @@ class Search:
             v = self._memo[key] = self.model.advance(s, r)
         return v
 
-    def terminal_value(self, s: ModelState) -> float:
-        cfg = self.cfg
-        if cfg.terminal_value_per_s == 0.0 or s.nmax >= self.model.n_segments - 1:
-            return 0.0
-        return cfg.terminal_value_per_s * min(max(s.buf, 0.0), cfg.terminal_cap_s)
-
     def _score(self, n: _Node) -> float:
-        return n.value + self.terminal_value(n.state) if self.cfg.terminal_value_per_s else n.value
+        return self.objective.score(self.model, n.state, n.value)
 
     def values(self, s: ModelState) -> list[float]:
         """Objective of every first rung from decision state ``s``."""
-        m, cfg, lam = self.model, self.cfg, self.cfg.stall_price
+        m, cfg, obj = self.model, self.cfg, self.objective
         lo = max(0, int((m.seg * (s.nmax + 1) - s.buf) // m.seg)) if s.playing else 0
         out = []
         for r in range(m.n):
             s1, st1 = self._advance(s, r)
             cost1 = st1.stall_s + st1.startup_s
-            nodes = [_Node(m.shown_vmaf(s1, lo) - lam * cost1, s1, cost1)]
+            nodes = [_Node(obj.path_value(m, s1, lo, cost1), s1, cost1)]
             for _ in range(cfg.horizon):
                 if nodes[0].state.nmax >= m.n_segments - 1:
                     break
@@ -88,7 +82,7 @@ class Search:
                             continue
                         seen.add(key)
                         cost = nd.stall_s + st2.stall_s + st2.startup_s
-                        cand.append(_Node(m.shown_vmaf(s2, lo) - lam * cost, s2, cost))
+                        cand.append(_Node(obj.path_value(m, s2, lo, cost), s2, cost))
                 cand.sort(key=lambda x: -self._score(x))
                 nodes = cand[: cfg.beam]
             out.append(self._score(nodes[0]))
@@ -104,8 +98,10 @@ class Plan:
     combined: list[float]
 
 
-def plan(models: Sequence[PlayerModel], s: ModelState, cfg: PlannerConfig, risk: RiskModel) -> Plan:
+def plan(
+    models: Sequence[PlayerModel], s: ModelState, cfg: PlannerConfig, objective: Objective, risk: RiskModel
+) -> Plan:
     """Search every scenario's player model from ``s``; the risk model aggregates; pick the first rung."""
-    j = np.asarray([Search(m, cfg).values(s) for m in models], float)
+    j = np.asarray([Search(m, cfg, objective).values(s) for m in models], float)
     comb = risk.combine(j)
     return Plan(pick(comb), j.tolist(), comb.tolist())

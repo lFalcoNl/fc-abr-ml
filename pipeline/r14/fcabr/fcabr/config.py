@@ -80,15 +80,22 @@ class RiskConfig:
 
 
 @dataclass(frozen=True)
+class ObjectiveConfig:
+    """The value of a rollout (``fcabr.objective``)."""
+
+    model: str  # a key of fcabr.objective.OBJECTIVES ("vmaf_stall")
+    stall_price: float  # VMAF points per second of stall or startup delay
+    terminal_value_per_s: float  # VMAF points per second of buffer left at the end of a rollout
+    terminal_cap_s: float  # buffer above this earns no terminal value
+
+
+@dataclass(frozen=True)
 class PlannerConfig:
     """Receding-horizon search over the scenarios (``fcabr.planner``)."""
 
-    stall_price: float  # VMAF points per second of stall or startup delay
     horizon: int  # continuation segments after the first one
     beam: int
     jump: int  # continuation choices per step: hold and every change of at most ``jump`` rungs
-    terminal_value_per_s: float  # VMAF points per second of buffer left at the end of a rollout
-    terminal_cap_s: float  # buffer above this earns no terminal value
 
 
 @dataclass(frozen=True)
@@ -100,6 +107,7 @@ class Config:
     forecast: ForecastConfig
     abandon: AbandonConfig
     risk: RiskConfig
+    objective: ObjectiveConfig
     planner: PlannerConfig
     files_sha256: dict[str, str] = field(default_factory=dict)  # data/model files, relative to the package
 
@@ -138,6 +146,7 @@ def from_dict(d: dict[str, Any]) -> Config:
         forecast=_build(ForecastConfig, d["forecast"]),
         abandon=_build(AbandonConfig, ab),
         risk=_build(RiskConfig, d["risk"]),
+        objective=_build(ObjectiveConfig, d["objective"]),
         planner=_build(PlannerConfig, d["planner"]),
         files_sha256=dict(d.get("files_sha256", {})),
     )
@@ -151,8 +160,8 @@ def validate(cfg: Config) -> None:
         raise ValueError(f"calibration_mode {cfg.forecast.calibration_mode!r}")
     if len(rk.quantiles) != len(rk.weights) or not rk.quantiles:
         raise ValueError("risk.quantiles and risk.weights must have the same nonzero length")
-    if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or pl.stall_price <= 0:
-        raise ValueError("planner horizon >= 0, beam >= 1, jump >= 1, stall_price > 0")
+    if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or cfg.objective.stall_price <= 0:
+        raise ValueError("planner horizon >= 0, beam >= 1, jump >= 1; objective stall_price > 0")
     if cfg.abandon.rule not in ("learned", "never"):
         raise ValueError(f"abandon.rule {cfg.abandon.rule!r}")
     if p.first_rung < 0 or p.n_segments < 1:
