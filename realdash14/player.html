@@ -51,6 +51,16 @@ async function main() {
   const ffc = () => { if (!firstFrame) { firstFrame = true; ev("first_frame"); ev("playing"); } };
   if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(ffc);
   else v.addEventListener("loadeddata", ffc, {once: true});
+  if (cfg.probe && v.requestVideoFrameCallback) {      // V4 probe (RD14_PROBE=1 only, never in the official run): the decoded frame size at every presented frame; a change of size = the rendition really on screen
+    extra.frames = []; extra.frame_count = 0; let lastWH = null;
+    const vfc = (now, md) => {
+      extra.frame_count++;
+      const k = md.width + "x" + md.height;
+      if (k !== lastWH) { lastWH = k; extra.frames.push({t: t(), mt: md.mediaTime, w: md.width, h: md.height, pf: md.presentedFrames}); }
+      v.requestVideoFrameCallback(vfc);
+    };
+    v.requestVideoFrameCallback(vfc);
+  }
   player.on(E.QUALITY_CHANGE_RENDERED, e => {
     if (e.mediaType !== "video" || !Number.isInteger(e.oldQuality) || !Number.isInteger(e.newQuality)) return;   // the first rendered quality has no "from"
     ev("quality_change", {from_rung: e.oldQuality, to_rung: e.newQuality});
