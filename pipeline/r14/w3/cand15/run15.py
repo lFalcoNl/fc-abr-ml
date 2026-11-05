@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import dataclasses
 import os
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -68,7 +69,11 @@ def key_of(lv: dict[str, Any]) -> str:
         if "srch_cpr" in n:
             k += "_cpr"
         if "srch_rw" in n:
-            k += "_rw"
+            k += "_rw" + (f"a{n['srch_rw_a']:g}" if "srch_rw_a" in n else "") + (f"b{n['srch_rw_b']:g}" if "srch_rw_b" in n else "")
+        if "srch_traj" in n:
+            k += f"_traj{n['srch_traj']}"
+        if "srch_hys" in n:
+            k += f"_hys{n['srch_hys']:g}"
         if "fc_f1" in n:
             k += "_f1" + n["fc_f1"].replace("/", "-")
     if "ab_rule" in n:
@@ -135,8 +140,50 @@ def cand15(seed: int, lv: dict[str, Any]) -> Any:
     return _BUILT[k]
 
 
+_PREV: dict[Any, Any] = {}
+
+
+PREV_RELEASES = ("r9i", "r10b", "r11c")
+
+
+def prev_release(name: str, seed: int) -> Any:
+    """A past ML release, built exactly as its own registration built it (fc-abr-fable, origin/claude/r14-fable), for the release harness:
+    r9i  = PREREG9's frozen candidate (gate9.candidate_specs -> r9.build: RC-ABR 10 + its learned abandonment rule);
+    r10b = RP9's candidate (r10.ml_specs(p10_specs/cand_r10b.json, "learned10:0.2,0,0.5", "c") -> r11.build);
+    r11c = RP10 / S11 / R13's candidate (cand13.specs('r11c') -> specs13.build: r10b + learned11).
+    Each seed ml_s{seed}; first rung 0 (none of them has chunk0).  The world (sim15, physics v5 penalized rule, V4 scoring) is the harness's."""
+    key = (name, seed)
+    if key not in _PREV:
+        sys.path.insert(0, str(Path("/home/user/fc-abr-fable") / "pipeline"))
+        if name == "r11c":
+            import cand13
+            import specs13
+            _PREV[key] = specs13.build(cand13.specs("r11c")[f"ml_s{seed}"])
+        elif name == "r10b":
+            import r10
+            import r11
+            spec = r10.ml_specs(json.loads((Path("/home/user/fc-abr-fable") / "pipeline" / "p10_specs" / "cand_r10b.json").read_text()),
+                                "learned10:0.2,0,0.5", "c")[f"ml_s{seed}"]
+            _PREV[key] = r11.build(spec)
+        elif name == "r9i":
+            import gate9
+            import r9
+            _PREV[key] = r9.build(gate9.candidate_specs()[f"ml_s{seed}"])
+        else:
+            raise ValueError(name)
+    return _PREV[key]
+
+
+def prev_r11c(seed: int) -> Any:
+    return prev_release("r11c", seed)
+
+
 def ml_session(w: Any, seed: int, lv: dict[str, Any], o: sim15.Opts = SCREEN_OPTS) -> Any:
-    """One sim15 session of the wrapped ML (svc family: consulted once per new segment)."""
+    """One sim15 session of the wrapped ML (svc family: consulted once per new segment).  lv {"prev": "r11c"}: the RP13 candidate instead."""
+    if lv.get("prev") in PREV_RELEASES:
+        pol = prev_release(lv["prev"], seed)
+        pol.reset()                                     # first_rung: release-harness start adapter (coordinator 17:17Z: 2 = the registered fair start; absent = 0, as before)
+        return sim15.run_session15(sim14._watch(pol), pol.fetch_rule, w, int(lv.get("first_rung", 0)), False, o)
     c = cand15(seed, lv)
     return sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, o)
 
