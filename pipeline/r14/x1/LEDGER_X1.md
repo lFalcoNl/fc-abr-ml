@@ -156,3 +156,7 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   reproduces W3's committed rows (final rungs identical); with the 36-input r1 net the N4 inputs are live (106 of 147 decisions with a progress split).
   8 r2 shards and 5 final trainers pre-warmed (wait for their inputs).
 - N4 r2 fix (20:55Z): ml6 infers 'context' from the net width (28); for the 36-input N4 net context is kept on (features6 + context + N4). First 8 r2 runners crashed on it (nothing pushed); local DAgger part on positions 0,1: 36 inputs, context present.
+- N4 final seeds (21:12-21:19Z, branches r14-x1-n4b-tfinal-s0..4; bank 28.19M rows / 152 chunks, 4M subsample each): held-out pinball
+  s0 0.0443, s1 0.0445, s2 0.0438, s3 0.0444, s4 0.0442; coverage at tau 0.1/0.5/0.9/0.99 within 0.004 of nominal for every seed.
+  Calibration + eval_E (23:15Z): R15-0's procedure (r15_cal_runner.sh: cal_r150 collect -> fit_bins x1 -> rq_map; eval_E collect -> lc_eval) with the
+  N4 serving hooks, x1/n4/cal_eval_n4.sh.
