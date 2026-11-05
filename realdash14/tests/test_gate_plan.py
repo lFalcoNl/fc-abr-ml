@@ -21,15 +21,16 @@ def lst(n, rep=0):
     return d
 
 
-@pytest.mark.parametrize("n,nseg", [(6000, 2), (9000, 3), (12000, 4)])
-def test_segments_scale_with_n(n, nseg):
+@pytest.mark.parametrize("n,nseg,last", [(500, 1, 10), (1500, 1, 30), (2500, 1, 50), (3000, 1, 60), (3500, 2, 10), (6000, 2, 60), (9000, 3, 60), (12000, 4, 60)])
+def test_segments_scale_with_n(n, nseg, last):
+    """N in multiples of 500: N/50 windows per machine in segments of 60, the last one shorter when N/50 is not a multiple of 60 (DECISIONS 14:09Z)."""
     L = lst(n, 500)
     assert G.segment_ids(L) == list(range(nseg)) + ["r"]
     seen = set()
     for K in range(50):
         for S in range(nseg):
             p = G.plan(L, K, S, None)
-            assert len(p["indices"]) == 60
+            assert len(p["indices"]) == (60 if S < nseg - 1 else last)
             seen |= set(p["indices"])
     assert seen == set(range(n))                     # every window played exactly once across machines/segments
 
@@ -63,3 +64,20 @@ def test_w4_draw14_lists_and_machine_files():
         pr = G.plan(L, K, "r", mf)
         assert len(pr["indices"]) == 10 and pr["indices"][0] >= 3000 and all(len(v) == 5 and "dashjs_dynamic" not in v for v in pr["arm_orders"].values())
     assert G.segment_ids(L) == [0, "r"]
+
+
+def test_draw14_n1500_lists_and_machine_files():
+    """N = 1500 as the time-fit rule will give it: 30 windows per machine, one short segment; plan() agrees with draw14's own machine files."""
+    sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "w4"))
+    import draw14 as D
+    L = D.list_record(1500, "rp13", replicate=0)
+    L.pop("replicate", None)
+    wl = D.window_lists(1500, 14, replicate=0)
+    assert G.segment_ids(L) == [0]
+    seen = set()
+    for K in range(50):
+        mf = {"machine": K, "week": "rp13", "N": 1500, **wl[K]}
+        p = G.plan(L, K, 0, mf)
+        assert len(p["indices"]) == 30 and all(len(v) == 5 for v in p["arm_orders"].values())
+        seen |= set(p["indices"])
+    assert seen == set(range(1500))
