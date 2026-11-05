@@ -45,6 +45,7 @@ class Opts:
     puffer_first_rung: int = 0     # first-request rung of the released Puffer arms (released_*): 0 = sim14/sim15 historical default; the cand15 screen
                                    # uses 2 (dash.js's default start rung, as the ML and the dash.js arms; panel item 1): flag, default unchanged
     log: bool = False              # record the per-index copies (rung, arrival wall time) and the playhead breakpoints in session.sim15 (for sim15/onscreen.py); default off
+    bola_fix: bool = False         # V1 fix of the dashjs14 BOLA under replacement (port="dashjs14" only; default off = bit-identical): see sim14/dashjs14.py
     port: str = "ladder14"         # native arms: "ladder14" (ladder14/dashjs.py, sim14 default) or "dashjs14" (sim14/dashjs14.py, 4.7.4 port;
                                    # as round8/gate14 run it: BOLA pause + 500 ms polling hook, applied here per request)
 
@@ -83,6 +84,7 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         import dashjs14 as D
         hook = D._HOOK
         hook["extra"] = 0.0
+        hook["bola_fix"], hook["rep"] = o.bola_fix, False
     extractor = FeatureExtractor(cfg.feature)
     ps = PlayerState(lcb=ConformalLCB(cfg.policy.step_delta))
     policy.reset()
@@ -197,7 +199,9 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
             buffers.append(pre_buffer)
         # ---- dead time of a quality change (flag; browser logs: median 0.36 s between the previous completion and the next request)
         qc_stall = 0.0
+        qc_dead = 0.0
         if o.qc_delay_s > 0 and not first and rung != ps.last_rung:
+            qc_dead = o.qc_delay_s
             _pre(o.qc_delay_s)
             ps.t_s += o.qc_delay_s
             ps.time_since_switch_s += o.qc_delay_s
@@ -227,6 +231,9 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
             measured_tp = size_kbit / dl_s if dl_s > 1e-9 else sample.bandwidth_kbps
         rung = f_rung
         seq.append((idx, rung))
+        if hook is not None and o.bola_fix:
+            hook["rep"] = not is_new                                     # tells the dashjs14 port whether this request replaces buffered media
+            hook["dead"] = qc_dead
         st["requests"] += 1
         st["total_kbit"] += size_kbit
         observe = is_new or native
@@ -297,6 +304,8 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
                 switch_count=ps.cum_switches, time_since_switch_s=ps.time_since_switch_s, time_since_stall_s=ps.time_since_stall_s))
         else:
             pending_rebuf += rebuffer          # a stall while replacing ends with the next NEW segment: it is charged to it
+    if hook is not None:
+        hook["bola_fix"], hook["rep"], hook["dead"] = False, False, 0.0      # leave the shared hook clean for the next session / the sim14 path
     assert all(x is not None for x in final), final
     s = Session(rungs=tuple(int(x) for x in final), rebuffer_s=tuple(rebuf), ladder=ladder, scenario=trace.name, seed=trace.seed,
                 startup_s=startup_s, buffer_before_s=tuple(buffers), download_s=tuple(downloads), decide_s=tuple(decide_times),
