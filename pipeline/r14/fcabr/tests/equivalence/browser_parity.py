@@ -32,6 +32,16 @@ SEG_S = 2.0
 N_SEGMENTS = 50
 
 
+class NeverAbandon:
+    """Stepwise form of W3's abandon15.fetch_none."""
+
+    def start(self, *args: Any) -> None:
+        pass
+
+    def check(self, *args: Any) -> bool:
+        return False
+
+
 def reference_session(seed: int) -> Any:
     ctx = stacks.setup()
     sys.path.insert(0, str(W1 / "realplayer13"))
@@ -47,6 +57,10 @@ def reference_session(seed: int) -> Any:
             sc = sim_config(True)
             self.ladder, self.window = Config().ladder, sc.feature.window
             self.policy, self.abandon = cand.policy, cand.stepwise_abandon()
+            if ctx["levers"].get("ab_rule") == "never":
+                # W3's Candidate15.stepwise_abandon ignores ab_rule (it returns the learned rule): the browser form of
+                # the world's fetch_none is a rule that is consulted and never fires
+                self.abandon = NeverAbandon()
             self.ps = PlayerState(lcb=ConformalLCB(sc.policy.step_delta))
             self.policy.reset()
             self.first_rung = cand.decide_first()

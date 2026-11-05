@@ -49,6 +49,7 @@ class ForecastConfig:
 class AbandonConfig:
     """Learned abandonment rule (trigger network + guards) and the cost model of an abandonment."""
 
+    rule: str  # "learned" (the rule below) or "never" (no abandonment: every request completes)
     model: str  # trigger weight file, relative to fcabr/models, with ``{seed}``
     thresholds: tuple[float, ...]  # trigger threshold per seed (before ``threshold_scale``)
     threshold_scale: float
@@ -72,6 +73,7 @@ class PlannerConfig:
     stall_price: float  # VMAF points per second of stall or startup delay
     horizon: int  # continuation segments after the first one
     beam: int
+    jump: int  # continuation choices per step: hold and every change of at most ``jump`` rungs
     quantiles: tuple[float, ...]  # scenario quantile paths, lowest first
     weights: tuple[float, ...]  # scenario weights, same order
     terminal_value_per_s: float  # VMAF points per second of buffer left at the end of a rollout
@@ -138,8 +140,10 @@ def validate(cfg: Config) -> None:
         raise ValueError(f"calibration_mode {cfg.forecast.calibration_mode!r}")
     if len(pl.quantiles) != len(pl.weights) or not pl.quantiles:
         raise ValueError("planner.quantiles and planner.weights must have the same nonzero length")
-    if pl.horizon < 0 or pl.beam < 1 or pl.stall_price <= 0:
-        raise ValueError("planner horizon >= 0, beam >= 1, stall_price > 0")
+    if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or pl.stall_price <= 0:
+        raise ValueError("planner horizon >= 0, beam >= 1, jump >= 1, stall_price > 0")
+    if cfg.abandon.rule not in ("learned", "never"):
+        raise ValueError(f"abandon.rule {cfg.abandon.rule!r}")
     if p.first_rung < 0 or p.n_segments < 1:
         raise ValueError("player.first_rung >= 0, n_segments >= 1")
 

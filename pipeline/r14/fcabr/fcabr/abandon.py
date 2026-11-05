@@ -233,7 +233,7 @@ class AbandonRule:
     ) -> Fetch:
         """Download ``sizes[rung]`` from ``t0`` on ``path`` under the rule (``ctx``: precomputed session context)."""
         end, _, capped = deliver(path, t0, sizes[rung], rtt_s)
-        if rung == 0 or not playing:
+        if rung == 0 or not playing or self.cfg.rule == "never":
             return Fetch(rung, end - t0, end - t0, False, 0.0, capped)
         p = _Progress(rung, list(sizes), seg_s, buffer_s, ctx if ctx is not None else self.context())
         k = FIRST_CHECK_S
@@ -249,7 +249,8 @@ class AbandonRule:
     # ---- step by step, on a real player's measurements ------------------------------------------------------------
     def start(self, rung: int, sizes: Sequence[float], seg_s: float, buffer_s: float, playing: bool) -> None:
         """A download starts (``buffer_s`` = buffer when the request was sent)."""
-        self._step = _Progress(rung, list(sizes), seg_s, buffer_s, self.context()) if rung > 0 and playing else None
+        active = rung > 0 and playing and self.cfg.rule != "never"
+        self._step = _Progress(rung, list(sizes), seg_s, buffer_s, self.context()) if active else None
 
     def check(self, k: float, got_kbit: float, rtt_s: float) -> bool:
         """Whether to abandon at second ``k`` (``got_kbit`` received; ``rtt_s`` = this request's time to first byte)."""

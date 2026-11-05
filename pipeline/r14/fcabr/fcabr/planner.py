@@ -6,8 +6,8 @@ beyond them); its per-second increments, floored at ``min_scenario_kbps``, form 
 with the last measured RTT. Time 0 is the decision.
 
 Objective. For a first rung ``r`` the player model (:mod:`fcabr.rollout`) delivers the next segment, then the
-continuation is chosen greedily (beam ``beam``) among {hold, one down, one up} for ``horizon`` more segments, each
-step maximising
+continuation is chosen greedily (beam ``beam``) for ``horizon`` more segments among hold and every change of at
+most ``jump`` rungs (clamped to the ladder), each step maximising
 
     J = sum of VMAF shown for the not yet played segments - stall_price x (stall + startup seconds)
         + terminal_value_per_s x min(buffer at the end, terminal_cap_s)        (not at the end of the video)
@@ -109,7 +109,8 @@ class Search:
                 seen: set[tuple[object, ...]] = set()
                 for nd in nodes:
                     last = nd.state.last
-                    for rr in dict.fromkeys((last, max(0, last - 1), min(m.n - 1, last + 1))):
+                    steps = [d for a in range(1, cfg.jump + 1) for d in (-a, a)]
+                    for rr in dict.fromkeys([last] + [min(m.n - 1, max(0, last + d)) for d in steps]):
                         s2, st2 = self._advance(nd.state, rr)
                         key = s2.key()
                         if key in seen:

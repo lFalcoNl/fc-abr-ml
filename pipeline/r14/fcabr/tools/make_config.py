@@ -5,6 +5,8 @@ Values are the frozen sw15 base (sim14/frozen/sw15_variant.json, seeds ml_s0..ml
 rq calibration (mode cond = "regime"), srch_abm (the rollout model uses the controller's own abandonment rule).
 srch_abm_rqall = srch_abm with one calibration map for every decision (W3 lever rq_mode all, V3): no regime label.
 srch_abm_rqbins1 = srch_abm with the map of the forecaster's level tercile (W3 rq_mode bins, rq_bins_x 1; accepted V3).
+srch_abm_rqbins1_never_j2 = rqbins1 + no abandonment (W3 ab_rule never: world, rollout model and browser) + continuation
+jumps of up to 2 rungs (W3 srch_jump 2); accepted E1+E2.
 """
 
 from __future__ import annotations
@@ -48,6 +50,7 @@ def main() -> None:
             regime_slow_median_kbps=6000.0,
         ),
         abandon=AbandonConfig(
+            rule="learned",
             model="trigger_s{seed}.npz",
             thresholds=(0.24, 0.2, 0.19, 0.22, 0.19),
             threshold_scale=1.5,
@@ -67,6 +70,7 @@ def main() -> None:
             stall_price=40.0,
             horizon=6,
             beam=1,
+            jump=1,
             quantiles=(0.05, 0.2, 0.5),
             weights=(0.5, 0.3, 0.2),
             terminal_value_per_s=2.0,
@@ -89,7 +93,13 @@ def main() -> None:
         },
     )
     rqbins = dataclasses.replace(rqbins, files_sha256={f: sha(f) for f in rqbins.files_sha256})
-    for c in (cfg, rqall, rqbins):
+    never_j2 = dataclasses.replace(
+        rqbins,
+        name="srch_abm_rqbins1_never_j2",
+        abandon=dataclasses.replace(rqbins.abandon, rule="never"),
+        planner=dataclasses.replace(rqbins.planner, jump=2),
+    )
+    for c in (cfg, rqall, rqbins, never_j2):
         dump_config(c, PKG / "configs" / f"{c.name}.json")
         print(c.name, c.sha256)
 
