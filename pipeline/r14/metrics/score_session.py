@@ -11,6 +11,9 @@ the delivered-bytes form is kept as the descriptive "yin_qoe_bitrate_delivered".
 mean |dSSIM dB| between consecutive played segments, Puffer's own objective (yin_qoe.puffer_objective), the Yin weight
 sensitivity presets (yin_qoe.WEIGHTS), total_bytes (every segment download of the session) and redownload_bytes (bytes
 of downloads of an index that a later download of the same index superseded; pass the UNFILTERED log).
+R15 owner decision ("smoothness in the gate = real switching"): ssim_db_abs_change is split exactly into
+ssim_db_rungmix_part (consecutive played segments at the same rung: content variation) + ssim_db_switch_part (rung
+differs), same played sequence and denominator (ssim_db_split; W3 Stage 0 stage0.py split()).
 """
 from __future__ import annotations
 
@@ -40,6 +43,20 @@ def _bytes(log: list[dict[str, Any]]) -> tuple[float, float]:
     return total, float(sum(e["bytes"] for k, e in enumerate(segs) if last[int(e["index"])] != k))
 
 
+def ssim_db_split(rungs: list[int], sd: list[float]) -> tuple[float, float]:
+    """R15 owner decision ("smoothness in the gate = real switching"; W3 Stage 0, claude/r14-w3 138f64b5,
+    pipeline/r14/w3/cand15/stage0.py split()): ssim_db_abs_change = rung-mix part + switch part, both over the same
+    n = len(sd) - 1 consecutive played pairs. rung-mix = (1/n) sum |s_i - s_(i-1)| over pairs with r_i == r_(i-1)
+    (same-rung content variation); switch = (1/n) sum over pairs with r_i != r_(i-1). Returns (rung-mix, switch)."""
+    n = len(sd) - 1
+    if n < 1:
+        return 0.0, 0.0
+    pairs = list(zip(zip(sd, sd[1:]), rungs, rungs[1:]))
+    mix = sum(abs(b - a) for (a, b), r0, r1 in pairs if r0 == r1) / n
+    sw = sum(abs(b - a) for (a, b), r0, r1 in pairs if r0 != r1) / n
+    return mix, sw
+
+
 def score(log: list[dict[str, Any]], vmaf: dict[str, Any] | None = None, ladder_kbps: list[float] = LADDER_KBPS,
           renditions: dict[int, dict[str, Any]] | None = None, ssim: dict[str, Any] | None = None) -> dict[str, Any]:
     if vmaf is not None:        # the media's own ladder and renditions (H.264, 24 fps) override the defaults
@@ -61,9 +78,11 @@ def score(log: list[dict[str, Any]], vmaf: dict[str, Any] | None = None, ladder_
         sd = [float(ssim["ssim_db"][str(e["rung"])][int(e["index"])]) for e in played]
         m["ssim_db_mean"] = sum(sd) / len(sd) if sd else 0.0
         m["ssim_db_abs_change"] = (sum(abs(b - a) for a, b in zip(sd, sd[1:])) / (len(sd) - 1)) if len(sd) > 1 else 0.0
+        m["ssim_db_rungmix_part"], m["ssim_db_switch_part"] = ssim_db_split([int(e["rung"]) for e in played], sd)
         m["puffer_objective"] = yin_qoe.puffer_objective(sd, reb)
     else:
         m["ssim_db_mean"] = m["ssim_db_abs_change"] = m["puffer_objective"] = None
+        m["ssim_db_rungmix_part"] = m["ssim_db_switch_part"] = None
     if vmaf is not None:
         v = [vmaf["per_segment"][str(e["rung"])][int(e["index"])] for e in played]
         m["vmaf_mean"] = sum(v) / len(v) if v else 0.0
