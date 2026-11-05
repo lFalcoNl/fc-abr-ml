@@ -1042,6 +1042,11 @@ class Candidate15:
 
     def stepwise_abandon(self) -> Any:
         """The browser decider's stepwise rule (abandon11.Learned11) with the `ab` lever applied (= candidate14.stepwise_abandon when the lever is off)."""
+        if "ab_rule" in self.levers:                                # audit-1 E1 (W6 finding): the browser rule must match the simulator's world rule
+            import abandon15 as A15
+            if self.levers["ab_rule"] == "never":
+                return A15.NeverStepwise()
+            raise NotImplementedError(f"stepwise form of ab_rule {self.levers['ab_rule']!r} (not a candidate)")
         if "ab_a1" in self.levers:
             return None                                           # ablation: dash.js' own AbandonRequestsRule (player rule A1)
         a = self.ab_args()

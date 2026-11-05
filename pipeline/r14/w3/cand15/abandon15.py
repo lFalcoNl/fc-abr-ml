@@ -60,6 +60,19 @@ def learned_refetch(policy: Any, net: Any, threshold: float, margin_s: float, fi
     return rule
 
 
+class NeverStepwise:
+    """The browser decider's stepwise form of ab_rule 'never' (Learned11's protocol: start(...), check(k, got, rtt_s) -> bool): never fires.  Not None:
+    None means dash.js' own AbandonRequestsRule (A1) in W1's harness."""
+
+    active = False
+
+    def start(self, rung: int, sizes: Any, seg_s: float, buffer_s: float, playing: bool) -> None:
+        self.active = False
+
+    def check(self, k: float, got: float, rtt_s: float) -> bool:
+        return False
+
+
 class _Forced:
     """sim_b Env.fetch for one rollout: the first call returns the forced outcome of the option, later calls go to the model's fetch rule."""
 
