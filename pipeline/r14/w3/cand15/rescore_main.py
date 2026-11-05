@@ -20,7 +20,7 @@ for fi, f in enumerate(files):
         if not l.strip():
             continue
         r = json.loads(l)
-        if r.get("metrics") != "main@" + SM.MAIN_COMMIT:
+        if not str(r.get("metrics", "")).startswith("main@" + SM.MAIN_COMMIT):        # main-tagged (incl. the V4 rescore "+v4...") rows are kept
             old = r["m"]
             m, alt = SM.rescore_row(r)
             for fld in ("stall_duration_s", "startup_time_s", "stall_count", "rebuffer_ratio", "worst_stall_s"):
