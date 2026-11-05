@@ -139,3 +139,12 @@ def test_recorded_compare_and_collect_checks() -> None:
     cc = json.loads(c.read_text())
     assert cc["release"]["byte_identical"] and cc["e1_switch"]["byte_identical"]
     assert json.loads(k.read_text())["identical_to_w3_committed_d300"] == 300
+
+
+def test_recorded_n3c_check() -> None:
+    """R15 N3/N3c: fcabr fs_swk5.15 against W3's srch_fs + srch_swk 5.15 (with the proposed fs_replay fix), SEL imod."""
+    f = RESULTS / "srch_abm_rqbins1_never_j2_k76_f100_fs_swk5.15" / "N3C_CHECK.json"
+    if not f.exists():
+        pytest.skip("no recorded N3c check")
+    s = json.loads(f.read_text())["fix"]
+    assert s["sessions"] == s["identical"] == 1200 and not s["not_identical"]
