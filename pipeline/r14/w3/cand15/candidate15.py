@@ -78,6 +78,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
               "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw",
+              "fc_ens", "rq_file",                                  # R14 X1 (A): ensemble forecaster, refitted rq bins map
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -201,6 +202,16 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             out["rq_bins_x"] = float(lv.get("rq_bins_x") or 1.0)
     elif lv.get("rq_bins_x") not in off_:
         raise ValueError("rq_bins_x needs rq_mode bins")
+    # R14 X1 (A): fc_ens = 'q' / 'l' (cand15/ens15.py: the 5 forecaster instances averaged in capacity / log space); rq_file = path (relative to
+    # pipeline/r14/w3) of a refitted level-bin map replacing recal15/rq_map_bins_x<x>.json.  Present only when on (bit-identical otherwise).
+    if lv.get("fc_ens") not in off_:
+        if lv["fc_ens"] not in ("q", "l"):
+            raise ValueError(f"fc_ens {lv['fc_ens']!r}")
+        out["fc_ens"] = str(lv["fc_ens"])
+    if lv.get("rq_file") not in off_:
+        if out.get("rq_mode") != "bins":
+            raise ValueError("rq_file needs rq_mode bins")
+        out["rq_file"] = str(lv["rq_file"])
 
     # R14 W3 L3/L4 levers: present only when on.  up_f = F_up (s of post-burst buffer on the P10eff path), up_w = weight of the upgraded segments' VMAF credit.
     # ab_ts > 0 (!= 1) divides the learned abandon threshold (ts > 1 = earlier), ab_g = buffer guard (s): fire only if buffer_left < g + remaining expected download.
@@ -469,11 +480,14 @@ class ReplAwarePolicy:
             F1.install(inner)
             if self.lv["tau"] is not None:
                 self.tau_cal = float(load_f1_config()["tau_cal"][self.lv["tau"]])
+        if "fc_ens" in self.lv:                                           # R14 X1 (A): before rq, which wraps the forecaster it finds
+            import ens15
+            inner._fc = ens15.Ensemble(self.lv["fc_ens"])
         if "rq" in self.lv:
             rqm = load_rq_module()
             md = self.lv.get("rq_mode")
             if md == "bins":
-                bm = rqm.load_map(rq_bins_file(self.lv["rq_bins_x"]))
+                bm = rqm.load_map(W3 / self.lv["rq_file"] if "rq_file" in self.lv else rq_bins_file(self.lv["rq_bins_x"]))
                 self._rq = rqm.RQForecaster(inner._fc, bm["h"], "bins", bm["bins"])
             else:
                 self._rq = rqm.RQForecaster(inner._fc, rqm.load_map(RQ_MAP)["h"], md or ("slowonly" if "rq_slowonly" in self.lv else "cond"))

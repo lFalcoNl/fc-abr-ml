@@ -105,6 +105,10 @@ def suffix_f3(n: dict[str, Any]) -> str:
             k += "all"
         elif n.get("rq_mode") == "bins":
             k += f"bins{n['rq_bins_x']:g}"
+            if "rq_file" in n:                                   # R14 X1: refitted map (its file stem in the key)
+                k += "F" + Path(n["rq_file"]).stem
+    if "fc_ens" in n:                                            # R14 X1 (A): ensemble forecaster
+        k += f"_ens{n['fc_ens']}"
     if "nr0" in n:
         k += f"_nr0{int(n['nr0'])}"
     for key in ("mu", "md", "dd"):
