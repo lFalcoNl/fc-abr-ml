@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import math
 import statistics
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -30,7 +30,7 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
-from fcabr.config import AbandonConfig
+from fcabr.config import AbandonConfig, Config
 from fcabr.forecaster import N_FEATURES, session_features
 from fcabr.state import History
 from fcabr.ttp import CapacityPath, deliver
@@ -270,3 +270,8 @@ class AbandonRule:
             self._step = None
             return True
         return False
+
+
+def build_abandon(cfg: Config, seed: int, history: Callable[[], History]) -> AbandonRule:
+    """The configured abandonment rule of one seed, reading the controller's session history."""
+    return AbandonRule(cfg.abandon, TriggerNet(cfg.model_path("trigger", seed)), cfg.abandon.thresholds[seed], history)

@@ -22,13 +22,13 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import torch
 from numpy.typing import NDArray
 from scipy.special import ndtri
 
+from fcabr.config import PACKAGE, Config
 from fcabr.state import History
 
 TAUS = np.asarray([0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99])
@@ -39,7 +39,7 @@ LEVEL_FLOOR_KBPS = 50.0
 U_MIN, U_MAX = 1e-4, 1.0 - 1e-4
 _PROBIT = ndtri(TAUS)
 
-FloatArray = NDArray[Any]
+type FloatArray = NDArray[np.float64]
 
 
 def transfer_goodputs(h: History) -> list[float]:
@@ -191,3 +191,15 @@ class Forecaster:
             key = regime_label(h.goodputs_kbps, *self._slow)
         table = np.sort(self.calibration.apply(self.net(x), key), axis=0)
         return Forecast(np.exp(table) * level, self.net.grid_s, level, x)
+
+
+def build_forecaster(cfg: Config, seed: int) -> Forecaster:
+    """The configured forecaster of one seed (weights, calibration map, map selection)."""
+    fc = cfg.forecast
+    return Forecaster(
+        QuantileNet(cfg.model_path("forecaster", seed)),
+        Calibration(PACKAGE / "data" / fc.calibration),
+        fc.calibration_mode,
+        fc.regime_slow_mean4_kbps,
+        fc.regime_slow_median_kbps,
+    )

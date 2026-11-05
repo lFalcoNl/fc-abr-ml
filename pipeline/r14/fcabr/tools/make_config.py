@@ -18,7 +18,15 @@ import hashlib
 import math
 from pathlib import Path
 
-from fcabr.config import AbandonConfig, Config, ForecastConfig, PlannerConfig, PlayerConfig, dump_config
+from fcabr.config import (
+    AbandonConfig,
+    Config,
+    ForecastConfig,
+    PlannerConfig,
+    PlayerConfig,
+    RiskConfig,
+    dump_config,
+)
 
 PKG = Path(__file__).resolve().parents[1] / "fcabr"
 
@@ -79,17 +87,20 @@ def main() -> None:
             queue_max_kbit=4_000_000 * 8 / 1000,
             cost_fill=0.5,
         ),
+        risk=RiskConfig(
+            model="quantile_paths",
+            quantiles=(0.05, 0.2, 0.5),
+            weights=(0.5, 0.3, 0.2),
+            scenario_s=128,
+            min_scenario_kbps=1.0,
+        ),
         planner=PlannerConfig(
             stall_price=40.0,
             horizon=6,
             beam=1,
             jump=1,
-            quantiles=(0.05, 0.2, 0.5),
-            weights=(0.5, 0.3, 0.2),
             terminal_value_per_s=2.0,
             terminal_cap_s=20.0,
-            scenario_s=128,
-            min_scenario_kbps=1.0,
         ),
     )
     cfg = pin(cfg)

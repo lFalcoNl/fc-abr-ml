@@ -1,19 +1,14 @@
-"""Receding-horizon search over calibrated capacity scenarios.
+"""Receding-horizon search over capacity scenarios (the scenarios and their aggregation: :mod:`fcabr.risk`).
 
-Scenarios. Each configured quantile ``q`` of the calibrated forecast gives a cumulative-capacity curve
-``c(t) = g * rate_q(g)`` on the forecast horizons ``g`` (running maximum, linear between horizons, the last rate
-beyond them); its per-second increments, floored at ``min_scenario_kbps``, form a :class:`~fcabr.ttp.CapacityPath`
-with the last measured RTT. Time 0 is the decision.
-
-Objective. For a first rung ``r`` the player model (:mod:`fcabr.rollout`) delivers the next segment, then the
-continuation is chosen greedily (beam ``beam``) for ``horizon`` more segments among hold and every change of at
-most ``jump`` rungs (clamped to the ladder), each step maximising
+Objective. On each scenario, for a first rung ``r`` the player model (:mod:`fcabr.player_model`) delivers the next
+segment, then the continuation is chosen greedily (beam ``beam``) for ``horizon`` more segments among hold and every
+change of at most ``jump`` rungs (clamped to the ladder), each step maximising
 
     J = sum of VMAF shown for the not yet played segments - stall_price x (stall + startup seconds)
         + terminal_value_per_s x min(buffer at the end, terminal_cap_s)        (not at the end of the video)
 
-The scenario values are combined with the configured weights; the first rung with the highest value is played
-(ties to the lower rung).
+The risk model combines the scenario values into one value per first rung; the first rung with the highest value is
+played (ties to the lower rung).
 """
 
 from __future__ import annotations
@@ -22,36 +17,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
-from numpy.typing import NDArray
 
 from fcabr.config import PlannerConfig
-from fcabr.forecaster import TAUS, Forecast
-from fcabr.rollout import ModelState, PlayerModel, Step
+from fcabr.player_model import ModelState, PlayerModel, Step
+from fcabr.risk import RiskModel
 
 TIE_EPS = 1e-12
-
-
-def scenario_kbps(
-    grid_s: NDArray[np.float64], rate: NDArray[np.float32], n_s: int, floor: float
-) -> NDArray[np.float64]:
-    """Per-second capacity of the cumulative curve ``grid * rate`` over ``n_s`` seconds."""
-    s = np.concatenate([[0.0], grid_s])
-    c = np.concatenate([[0.0], np.maximum.accumulate(grid_s * rate)])
-    tail = max(float(rate[-1]), 1.0)
-    t = np.arange(n_s + 1, dtype=np.float64)
-    ct = np.where(t > s[-1], c[-1] + (t - s[-1]) * tail, np.interp(t, s, c))
-    return np.maximum(np.diff(ct), floor)
-
-
-def scenario_rows(quantiles: Sequence[float]) -> list[int]:
-    """Row of each scenario quantile in the forecast table."""
-    return [int(np.flatnonzero(np.isclose(TAUS, q))[0]) for q in quantiles]
-
-
-def combine(values: NDArray[np.float64], weights: Sequence[float]) -> NDArray[np.float64]:
-    """(scenarios, rungs) -> (rungs,): weighted mean over scenarios."""
-    w = np.asarray(weights, float)
-    return (w / w.sum()) @ values
 
 
 def pick(values: Sequence[float]) -> int:
@@ -133,16 +104,8 @@ class Plan:
     combined: list[float]
 
 
-def plan(models: Sequence[PlayerModel], s: ModelState, cfg: PlannerConfig) -> Plan:
-    """Search every scenario from ``s`` and pick the first rung."""
+def plan(models: Sequence[PlayerModel], s: ModelState, cfg: PlannerConfig, risk: RiskModel) -> Plan:
+    """Search every scenario's player model from ``s``; the risk model aggregates; pick the first rung."""
     j = np.asarray([Search(m, cfg).values(s) for m in models], float)
-    comb = combine(j, cfg.weights)
+    comb = risk.combine(j)
     return Plan(pick(comb), j.tolist(), comb.tolist())
-
-
-def scenario_paths_kbps(fc: Forecast, cfg: PlannerConfig) -> list[NDArray[np.float64]]:
-    """The per-second capacity of every scenario path of a forecast."""
-    return [
-        scenario_kbps(fc.grid_s, fc.rates[i], cfg.scenario_s, cfg.min_scenario_kbps)
-        for i in scenario_rows(cfg.quantiles)
-    ]

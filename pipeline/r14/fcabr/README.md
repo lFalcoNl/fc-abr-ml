@@ -22,9 +22,11 @@ fcabr/
   forecaster.py  session features, quantile network, calibration (level map), regime label
   ttp.py         transmission time along a capacity path (CapacityPath, deliver, transfer_time)
   abandon.py     learned abandonment rule (trigger network + guards), refetch rung; whole-download and stepwise forms
-  rollout.py     dash.js 4.7.4 player model: buffer targets, ABANDON_LOAD lock, fastSwitch replacement, 0.36-s dead time
-  planner.py     scenario paths, receding-horizon search, terminal value, scenario weights
+  player_model.py     dash.js 4.7.4 player model: buffer targets, ABANDON_LOAD lock, fastSwitch replacement, 0.36-s dead time
+  risk.py        scenarios from the calibrated forecast and aggregation of their values (RISK_MODELS)
+  planner.py     receding-horizon search, terminal value, pick
   controller.py  Controller: reset / first_rung / decide(Observation) / abandon.{fetch,start,check}
+  frozen.py      freeze manifests (code, config, data, models); refuses the retired g8c forecaster
   adapters.py    SimPolicy (sim15 Policy + fetch rule), BrowserSession (/decide, /progress)
   config.py      one frozen Config (dataclasses), JSON with content sha256 and pinned file hashes
   configs/srch_abm.json   the candidate's configuration
@@ -116,7 +118,7 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
 | §2 "Abandonment rule": trigger network, threshold, stable-rate test | `abandon.py` (`AbandonRule._holds`, `TriggerNet`) |
 | §3 "Cost of abandonment" (physics v5: stale queue, two RTTs) | `rollout.with_abandon_cost`, `rollout.link_queue_kbit` |
 | §3 "Uneven progress": threshold x 1.5 (r11c) | `AbandonConfig.threshold_scale` |
-| §2 "Planner" | `planner.py` + `rollout.py`. **The paper still describes the r11c DP planner** (TTP mixture, stall classifier, chance constraint). srch_abm replaces it with the scenario search over the calibrated forecast, so the text must change if srch_abm is frozen. |
+| §2 "Planner" | `planner.py` + `player_model.py`. **The paper still describes the r11c DP planner** (TTP mixture, stall classifier, chance constraint). srch_abm replaces it with the scenario search over the calibrated forecast, so the text must change if srch_abm is frozen. |
 | TTP [6], stall classifier | **Not used by srch_abm.** The candidate loads both networks but no decision reads them, so fcabr does not ship them. `ttp.py` is the transfer-time model along scenario paths. |
 | §4 environments (simulator, browser) | `adapters.SimPolicy`, `adapters.BrowserSession` |
 

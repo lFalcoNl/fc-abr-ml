@@ -16,8 +16,9 @@ from fcabr.config import DEFAULT_CONFIG, from_dict, load_config
 from fcabr.controller import Controller
 from fcabr.forecaster import N_FEATURES, TAUS, Calibration, quantile_curve, regime_label, session_features
 from fcabr.media import load_media
-from fcabr.planner import combine, pick, scenario_kbps, scenario_rows
-from fcabr.rollout import NO_LOCK, PlayerModel, decision_state, link_queue_kbit, with_abandon_cost
+from fcabr.planner import pick
+from fcabr.player_model import NO_LOCK, PlayerModel, decision_state, link_queue_kbit, with_abandon_cost
+from fcabr.risk import RISK_MODELS, build_risk, scenario_kbps, scenario_rows, weighted_mean
 from fcabr.state import Download, History, Observation
 from fcabr.ttp import CapacityPath, deliver, median_kbps, transfer_time
 
@@ -232,7 +233,7 @@ def test_pick_and_combine():
     assert pick([1.0, 3.0, 3.0 + 1e-13, 2.0]) == 1
     assert scenario_rows((0.05, 0.2, 0.5)) == [2, 4, 7]
     v = np.asarray([[1.0, 2.0], [3.0, 4.0]])
-    assert np.allclose(combine(v, (3.0, 1.0)), [1.5, 2.5])
+    assert np.allclose(weighted_mean(v, (3.0, 1.0)), [1.5, 2.5])
 
 
 # ---- controller and adapters ----------------------------------------------------------------------------------------
@@ -400,3 +401,17 @@ def test_freeze_refuses_the_retired_forecaster():
     assert "g8c" in RETIRED_FORECASTERS
     with pytest.raises(ValueError, match="retired"):
         write("srch_abm_rqbins1_never_j2_k76")
+
+
+def test_risk_registry(cfg):
+    assert set(RISK_MODELS) == {"quantile_paths"}
+    risk = build_risk(cfg.risk)
+    with pytest.raises(ValueError, match=r"risk\.model"):
+        build_risk(dataclasses.replace(cfg.risk, model="nope"))
+    ctl = Controller(cfg, 0)
+    run_browser(ctl, 2500.0, 4)
+    fc = ctl.forecaster.forecast(ctl.history)
+    paths = risk.scenarios(fc)
+    assert len(paths) == len(cfg.risk.quantiles) and all(len(p) == cfg.risk.scenario_s for p in paths)
+    means = [float(p.mean()) for p in paths]  # quantile paths, lowest first
+    assert means == sorted(means)

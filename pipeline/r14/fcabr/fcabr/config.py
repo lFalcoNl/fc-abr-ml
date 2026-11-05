@@ -18,7 +18,7 @@ import numpy as np
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIGS = PACKAGE / "configs"
-DEFAULT_CONFIG = CONFIGS / "srch_abm_rqbins1_never_j2_k76.json"  # current candidate (W3 pick, horizon = video length)
+DEFAULT_CONFIG = CONFIGS / "srch_abm_rqbins1_never_j2_k76_f100.json"  # the R14 pick: f100 forecaster, K76 (R15 base)
 
 
 @dataclass(frozen=True)
@@ -69,19 +69,26 @@ class AbandonConfig:
 
 
 @dataclass(frozen=True)
+class RiskConfig:
+    """Scenarios from the calibrated forecast and the aggregation of their values (``fcabr.risk``)."""
+
+    model: str  # a key of fcabr.risk.RISK_MODELS ("quantile_paths")
+    quantiles: tuple[float, ...]  # scenario quantile paths, lowest first
+    weights: tuple[float, ...]  # scenario weights, same order
+    scenario_s: int  # length of a scenario path (s)
+    min_scenario_kbps: float  # floor of a scenario path's per-second capacity
+
+
+@dataclass(frozen=True)
 class PlannerConfig:
-    """Receding-horizon search over calibrated capacity scenarios."""
+    """Receding-horizon search over the scenarios (``fcabr.planner``)."""
 
     stall_price: float  # VMAF points per second of stall or startup delay
     horizon: int  # continuation segments after the first one
     beam: int
     jump: int  # continuation choices per step: hold and every change of at most ``jump`` rungs
-    quantiles: tuple[float, ...]  # scenario quantile paths, lowest first
-    weights: tuple[float, ...]  # scenario weights, same order
     terminal_value_per_s: float  # VMAF points per second of buffer left at the end of a rollout
     terminal_cap_s: float  # buffer above this earns no terminal value
-    scenario_s: int  # length of a scenario path (s)
-    min_scenario_kbps: float  # floor of a scenario path's per-second capacity
 
 
 @dataclass(frozen=True)
@@ -92,6 +99,7 @@ class Config:
     player: PlayerConfig
     forecast: ForecastConfig
     abandon: AbandonConfig
+    risk: RiskConfig
     planner: PlannerConfig
     files_sha256: dict[str, str] = field(default_factory=dict)  # data/model files, relative to the package
 
@@ -129,6 +137,7 @@ def from_dict(d: dict[str, Any]) -> Config:
         player=_build(PlayerConfig, d["player"]),
         forecast=_build(ForecastConfig, d["forecast"]),
         abandon=_build(AbandonConfig, ab),
+        risk=_build(RiskConfig, d["risk"]),
         planner=_build(PlannerConfig, d["planner"]),
         files_sha256=dict(d.get("files_sha256", {})),
     )
@@ -137,11 +146,11 @@ def from_dict(d: dict[str, Any]) -> Config:
 
 
 def validate(cfg: Config) -> None:
-    p, pl = cfg.player, cfg.planner
+    p, pl, rk = cfg.player, cfg.planner, cfg.risk
     if cfg.forecast.calibration_mode not in ("level_bins", "all", "regime"):
         raise ValueError(f"calibration_mode {cfg.forecast.calibration_mode!r}")
-    if len(pl.quantiles) != len(pl.weights) or not pl.quantiles:
-        raise ValueError("planner.quantiles and planner.weights must have the same nonzero length")
+    if len(rk.quantiles) != len(rk.weights) or not rk.quantiles:
+        raise ValueError("risk.quantiles and risk.weights must have the same nonzero length")
     if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or pl.stall_price <= 0:
         raise ValueError("planner horizon >= 0, beam >= 1, jump >= 1, stall_price > 0")
     if cfg.abandon.rule not in ("learned", "never"):
@@ -167,8 +176,9 @@ def load_config(path: Path | str = DEFAULT_CONFIG) -> Config:
 
 def forecaster_tag(cfg: Config) -> str:
     """The tag shared by every seed's forecaster and the calibration map; refuses a mismatched pairing."""
-    cal = json.loads((PACKAGE / "data" / cfg.forecast.calibration).read_text()).get("forecaster_tag")
-    tags = set()
+    raw = json.loads((PACKAGE / "data" / cfg.forecast.calibration).read_text()).get("forecaster_tag")
+    cal = None if raw is None else str(raw)
+    tags: set[str | None] = set()
     for seed in range(len(cfg.abandon.thresholds)):
         with np.load(cfg.model_path("forecaster", seed)) as z:
             tags.add(str(z["tag"]) if "tag" in z else None)

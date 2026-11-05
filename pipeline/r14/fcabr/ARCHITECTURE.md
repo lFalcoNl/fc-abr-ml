@@ -1,0 +1,54 @@
+# fcabr architecture (R15 codebase)
+
+One `Controller` per session. At each new segment it observes, forecasts, turns the forecast into scenarios, searches
+them on a model of the player, and returns a rung. Each stage is a module with a narrow typed interface, and the
+configuration selects its implementation. An R15 lever is therefore a new class plus a registry entry plus a config
+value; with the lever off, decisions are bit-identical to the R14 pick.
+
+```
+ Observation ──► state.History ──► forecaster ──► risk ──► planner ──► rung
+ (buffer, last        (downloads)     Forecast     scenarios   Search on
+  rung, download)                     (calibrated  + combine   player_model
+                                       quantiles)              per scenario
+                         │                                        │
+                         └──► abandon (learned / never) ◄─────────┘ (the model fetches new segments under it)
+ controller: wiring + session record (own rungs, ABANDON_LOAD mirror, fastSwitch bookkeeping)
+ adapters:   SimPolicy (sim15), BrowserSession / DeciderSession (browser decider)
+```
+
+| module | role | interface | selected by |
+|---|---|---|---|
+| `config.py` | one frozen `Config` (player, forecast, abandon, risk, planner), JSON with content sha256 and pinned file hashes; refuses mismatched forecaster/calibration pairings | `load_config`, `forecaster_tag` | the config file |
+| `state.py` | what the player observes | `Observation`, `Download`, `History` | (none) |
+| `forecaster.py` | session features, quantile network, calibration map | `Forecaster.forecast(History) -> Forecast`; `build_forecaster(cfg, seed)` | `forecast.model` (tagged weights), `forecast.calibration`, `forecast.calibration_mode` |
+| `risk.py` | scenarios from the forecast and aggregation of their values | `RiskModel.scenarios(Forecast)`, `RiskModel.combine(values)`; `RISK_MODELS`, `build_risk` | `risk.model` (`quantile_paths`) |
+| `player_model.py` | dash.js 4.7.4 on a capacity path (buffer targets, ABANDON_LOAD, fastSwitch, 0.36-s dead time, abandonment cost) | `PlayerModel.advance(ModelState, rung)`, `decision_state` | `player.*` |
+| `planner.py` | receding-horizon search, terminal value, pick | `Search.values(state)`, `plan(models, state, cfg, risk) -> Plan` | `planner.*` |
+| `abandon.py` | abandonment rule (trigger network + guards; or never) in whole-download and stepwise forms | `AbandonRule.fetch / start / check`; `build_abandon` | `abandon.rule` |
+| `ttp.py` | transfer time along a capacity path | `CapacityPath`, `deliver`, `transfer_time` | (none) |
+| `controller.py` | wiring and the per-session record | `Controller.reset / first_rung / decide(Observation)` | (none) |
+| `adapters.py` | the simulator and browser-decider surfaces | `SimPolicy`, `BrowserSession`, `DeciderSession` | (none) |
+| `frozen.py` | freeze manifests (code + config + data + models); refuses retired forecasters (g8c) | `write`, `verify` | (none) |
+
+## Adding an R15 lever
+
+1. Put the mechanism in the module that owns it. For example, a confidence-aware fallback is a `RiskModel` in
+   `risk.py`, or a planner variant in `planner.py`. A retrained forecaster is new tagged weights plus its own map,
+   exported with `tools/export_models.py --tag`.
+2. Add the config fields it needs, with values that leave the R14 pick unchanged. Register the class in the
+   module's registry.
+3. Add a config in `tools/make_config.py`. Its base is `srch_abm_rqbins1_never_j2_k76_f100`, the R14 pick.
+4. Write unit tests for the mechanism. Re-run the off-path checks:
+   - `tests/equivalence/fast_sel.py --imod --rows <W3 f100k76 rows>`: the R14 pick, bit-identical;
+   - `tests/equivalence/browser_parity.py`.
+   W3 screens the lever on its own rows; once W3 accepts it, `run_sel.py`/`fast_sel.py` against W3's rows of the
+   accepted variant proves the port.
+5. Run `ruff check .`, `black --check .`, `mypy` (strict) and `pytest`.
+
+## Invariants
+
+- No globals, environment variables or evaluation definitions are read at decision time. Everything comes from the
+  configuration and the observation.
+- Weights and calibration maps carry the tag of the forecaster they belong to. A mismatched pairing is refused, and
+  so is freezing a retired forecaster.
+- The simulator and the browser call the same `Controller`. The adapters only translate inputs.

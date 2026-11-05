@@ -24,16 +24,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from fcabr.abandon import AbandonRule, TriggerNet
+from fcabr.abandon import build_abandon
 from fcabr.config import DEFAULT_CONFIG, Config, load_config
-from fcabr.forecaster import Calibration, Forecaster, QuantileNet
+from fcabr.forecaster import build_forecaster
 from fcabr.media import Media, load_media
-from fcabr.planner import plan, scenario_paths_kbps
-from fcabr.rollout import PlayerModel, decision_state, with_abandon_cost
+from fcabr.planner import plan
+from fcabr.player_model import PlayerModel, decision_state, with_abandon_cost
+from fcabr.risk import build_risk
 from fcabr.state import History, Observation
 from fcabr.ttp import CapacityPath
-
-DATA = Path(__file__).resolve().parent / "data"
 
 
 @dataclass
@@ -57,22 +56,16 @@ class DecisionLog:
 
 
 class Controller:
-    """Forecast -> scenarios -> search, with the player-state record and the learned abandonment rule."""
+    """Forecast -> risk (scenarios) -> search on the player model, with the player-state record and the abandonment
+    rule. The components are built from the configuration by ``build_forecaster``, ``build_risk`` and
+    ``build_abandon``; the controller only wires them and keeps the session record."""
 
     def __init__(self, cfg: Config, seed: int, media: Media | None = None) -> None:
         self.cfg, self.seed = cfg, seed
         self.media = media or load_media()
-        fc = cfg.forecast
-        self.forecaster = Forecaster(
-            QuantileNet(cfg.model_path("forecaster", seed)),
-            Calibration(DATA / fc.calibration),
-            fc.calibration_mode,
-            fc.regime_slow_mean4_kbps,
-            fc.regime_slow_median_kbps,
-        )
-        self.abandon = AbandonRule(
-            cfg.abandon, TriggerNet(cfg.model_path("trigger", seed)), cfg.abandon.thresholds[seed], lambda: self.history
-        )
+        self.forecaster = build_forecaster(cfg, seed)
+        self.risk = build_risk(cfg.risk)
+        self.abandon = build_abandon(cfg, seed, lambda: self.history)
         self.log: list[DecisionLog] = []
         self.reset()
 
@@ -127,7 +120,7 @@ class Controller:
         forecast = self.forecaster.forecast(self.history)
         state = decision_state(self.cfg.player.n_segments, k, buf, playing, last, self.rungs, lock_left)
         models = self._scenario_models(forecast, float(obs.last.rtt_ms))
-        p = plan(models, state, self.cfg.planner)
+        p = plan(models, state, self.cfg.planner, self.risk)
         rung = max(0, min(self.media.n_rungs - 1, p.rung))
 
         # fastSwitch: the decision re-requests segments cov..k-1 at the new rung
@@ -151,7 +144,7 @@ class Controller:
             return rule.fetch(path, t0, rung, sizes, rtt_s, seg_s, buf, playing, ctx)
 
         out = []
-        for kbps in scenario_paths_kbps(forecast, self.cfg.planner):
+        for kbps in self.risk.scenarios(forecast):
             path = CapacityPath(tuple(float(b) for b in kbps), rtt_ms)
             out.append(PlayerModel(path, media, player, with_abandon_cost(fetch, ab)))
         return out

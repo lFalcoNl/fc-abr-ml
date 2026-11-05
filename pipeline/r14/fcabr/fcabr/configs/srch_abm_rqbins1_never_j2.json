@@ -48,21 +48,9 @@
   "beam": 1,
   "horizon": 6,
   "jump": 2,
-  "min_scenario_kbps": 1.0,
-  "quantiles": [
-   0.05,
-   0.2,
-   0.5
-  ],
-  "scenario_s": 128,
   "stall_price": 40.0,
   "terminal_cap_s": 20.0,
-  "terminal_value_per_s": 2.0,
-  "weights": [
-   0.5,
-   0.3,
-   0.2
-  ]
+  "terminal_value_per_s": 2.0
  },
  "player": {
   "abandon_lock_frac": 0.9,
@@ -75,5 +63,20 @@
   "startup_buffer_s": 2.0,
   "top_buffer_target_s": 30.0
  },
- "sha256": "cb53380b3e273d7213b8741bfa938046a859b4a4463ea1b5281ad2d292294f04"
+ "risk": {
+  "min_scenario_kbps": 1.0,
+  "model": "quantile_paths",
+  "quantiles": [
+   0.05,
+   0.2,
+   0.5
+  ],
+  "scenario_s": 128,
+  "weights": [
+   0.5,
+   0.3,
+   0.2
+  ]
+ },
+ "sha256": "6a3e1bd5137fa24db2d63fbe42c1e1792d5fe67d795f957290a2978c6af96e21"
 }

@@ -26,16 +26,20 @@ import stacks  # noqa: E402
 RESULTS = HERE / "results" / stacks.CONFIG
 
 
-def committed_rows(d: str) -> dict[tuple[int, int], dict]:
+def committed_rows(d: str, imod: bool = False) -> dict[tuple[int, int], dict]:
+    """(window, seed) -> row; ``imod`` rows (one per window, no seed field) use instance = window i mod 5."""
     rows = {}
-    for f in glob.glob(str(Path(d) / f"{stacks.VARIANT}.sd*.jsonl")):
+    for f in glob.glob(str(Path(d) / f"{stacks.VARIANT}.s*.jsonl")):
         for line in Path(f).read_text().splitlines():
             r = json.loads(line)
-            rows[(r["i"], r["seed"])] = r
+            seed = r["seed"] if "seed" in r else (r["i"] % 5 if imod else None)
+            if seed is None:
+                raise ValueError(f"{f}: row without a seed (use --imod for imod rows)")
+            rows[(r["i"], seed)] = r
     return rows
 
 
-def summary(d: str) -> int:
+def summary(d: str, imod: bool) -> int:
     got = {}
     for f in sorted(RESULTS.glob("fast_*_of_*.jsonl")):
         for line in f.read_text().splitlines():
@@ -46,7 +50,7 @@ def summary(d: str) -> int:
         "variant": stacks.VARIANT,
         "rows_dir": d,
         "sessions": len(got),
-        "committed_sessions": len(committed_rows(d)),
+        "committed_sessions": len(committed_rows(d, imod)),
         "identical": len(got) - len(bad),
         "sessions_with_abandon": sum(1 for r in got.values() if r["abandons"]),
         "not_identical": [list(k) for k in bad],
@@ -62,11 +66,12 @@ def main() -> int:
     ap.add_argument("--rows", required=True, help="W3 rows directory of the variant")
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--summary", action="store_true")
+    ap.add_argument("--imod", action="store_true", help="W3 imod rows: one session per window, instance = i mod 5")
     a = ap.parse_args()
     if a.summary:
-        return summary(a.rows)
+        return summary(a.rows, a.imod)
     k, n = (int(x) for x in a.shard.split("/"))
-    rows = committed_rows(a.rows)
+    rows = committed_rows(a.rows, a.imod)
     ctx = stacks.setup()
     windows = {w["i"]: w for w in ctx["windows"]}
     RESULTS.mkdir(parents=True, exist_ok=True)
