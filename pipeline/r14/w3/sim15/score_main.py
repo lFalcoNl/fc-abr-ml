@@ -173,6 +173,17 @@ def rescore_row(row: dict[str, Any], k: int = 50) -> tuple[dict[str, Any], dict[
 V4_TAG = "main@53b0c107+v4lead0.33"
 
 
+def ssim_split(rungs: list[int], index: list[int]) -> dict[str, float]:
+    """R15 gate smoothness cell (owner, DECISIONS; main 137dfa23; definition cand15/results/STAGE0_R15.md, = cand15/stage0.split): ssim_db_abs_change of the
+    played (V4 primary) copies split into the SWITCH part (consecutive segments at different rungs) and the RUNG-MIX part (same rung); both / (K-1), sum = abs change."""
+    ss = load()["ssim"]["ssim_db"]
+    sd = [float(ss[str(r)][i]) for r, i in zip(rungs, index)]
+    n = max(len(sd) - 1, 1)
+    sw = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 != r1) / n
+    mix = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 == r1) / n
+    return {"ssim_db_switch_part": sw, "ssim_db_rungmix_part": mix}
+
+
 def rescore_row_v4(row: dict[str, Any], k: int = 50) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
     """Audit-1 V4 (W1 d0d4b21e, DECISIONS 02:00Z): PRIMARY = per segment the latest copy landed >= LEAD_S (0.33 s) before the playhead reached the segment start,
     whole segment -> main's metric code on that single copy per index (like strict / last_download).  alt = the differing fields of the sensitivities
@@ -192,6 +203,7 @@ def rescore_row_v4(row: dict[str, Any], k: int = 50) -> tuple[dict[str, Any], di
     e = events(row, [c["ord"] for c, _ in sl], k)
     _qc(e, [c["rung"] for c, _ in sl], row, S["w1"])
     m = _aliases(dict(_score(e)), k)
+    m.update(ssim_split([c["rung"] for c, _ in sl], [c["index"] for c, _ in sl]))
     full = {"onscreen_tw": m_tw, **{name: {**m_tw, **d} for name, d in alt_tw.items()}}
     alt = {name: {f: v for f, v in mm.items() if m.get(f) != v} for name, mm in full.items()}
     return m, alt

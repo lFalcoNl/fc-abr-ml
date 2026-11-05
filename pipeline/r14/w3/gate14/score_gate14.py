@@ -5,13 +5,13 @@
 Reads results[_standin]/NAME/<arm>.jsonl.gz (run `run_gate14.py gzip` first; shard files are merged on the fly if gzip was not run).
 analysis14.py is taken from git (`git show REF:pipeline/r14/w4/analysis14.py`, REF default origin/main; the real look passes the commit pinned in
 the LEDGER freeze line) and its sha256 must equal HASHES14.json["analysis14.py"] at the same REF, else REFUSE. Test family = analysis14.default_tests()
-(12 primaries, Holm, B=10000, seed 14050), pooled over the 1500 windows; refuses on an incomplete window (no allow_incomplete).
+(the 10 registered primaries; the 2 EXCLUDED_CELLS fugu:vmaf_mean and dashjs_bola:rebuffer_ratio are descriptive, outside Holm; B=10000, seed 14050), pooled over the 1500 windows; refuses on an incomplete window (no allow_incomplete).
 Arm names -> analysis14's: released_robustmpc -> robustmpc, released_fugu -> fugu, ml -> ml (seed i%5 unit); released_bba / released_mpc are descriptive.
 
-PASS iff all 12 primaries are Holm-rejected AND no secondary LOSS. Secondary LOSS (the W3 gate rule): a comparator significantly better than the ML
-on a pooled secondary metric (analysis14.SECONDARY, startup_time_s excluded): the two-sided 95% cluster-bootstrap CI of the ML advantage
-(positive = ML better) lies entirely below 0. analysis14's own gate() (Holm over the whole secondary/regime/tail family, startup tails included)
-is reported next to it as an informational cross-check; it does not decide PASS here.
+ALIGNED to analysis14 at main ffbcb895 (audit R3 A1/A3, coordinator 14:52Z): PASS iff analysis14.gate()["gate_holds"] = primary_all_rejected (all 10
+Holm-rejected) AND secondary_ok (no comparator significantly better after Holm over the secondary / regime / tail family, excluded cells skipped).
+The per-test z (= advantage / boot_sd, analysis14) is reported, with min z (the E1 operating-point statistic and the freeze bar z >= 4 / 2.5).
+The earlier W3 secondary-LOSS rule (pooled two-sided 95% CI entirely < 0, startup excluded) is kept as an informational column only.
 Writes results[_standin]/NAME/GATE.md and gate.json (stand-in output goes to results_standin and is for plumbing tests only).
 """
 from __future__ import annotations
@@ -114,7 +114,11 @@ def main():
             cells += 1
             if adv["ci95"][1] < 0:
                 losses.append({"metric": m, "comparator": c, "ml_advantage": adv["mean"], "ci95": adv["ci95"]})
-    passed = bool(prim_ok and not losses)
+    G = res["gate"]
+    assert "gate_holds" in G, "analysis14 at this ref predates audit R3 A1 (no gate_holds); use main >= ffbcb895"
+    passed = bool(G["gate_holds"])
+    zs = {f'{t["comparator"]}:{t["metric"]}': t["z"] for t in res["primary"]}
+    zmin = min(zs.values())
     # descriptive arms: ML advantage vs bba / mpc on the primaries (same cluster bootstrap)
     desc = {}
     if desc_rows:
@@ -129,8 +133,10 @@ def main():
                 bm = boot.means_many([dv])[0]
                 desc[c][m] = {"n": len(ws), "ml_mean": float(col("ml").mean()), "comp_mean": float(col(c).mean()),
                               "advantage": float(dv.mean()), "ci95": A._ci(bm)}
-    out = {"cand": a.cand, "standin": a.standin, "decision": "PASS" if passed else "FAIL", "primary_all_rejected": prim_ok,
-           "primary_passed": res["passed"], "primary_of": res["of"], "secondary_losses": losses, "secondary_cells_checked": cells,
+    out = {"cand": a.cand, "standin": a.standin, "decision": "PASS" if passed else "FAIL", "gate_holds": G["gate_holds"],
+           "primary_all_rejected": G["primary_all_rejected"], "secondary_ok": G["secondary_ok"], "primary_z": zs, "primary_min_z": zmin,
+           "excluded_cells_descriptive": res.get("excluded_cells"), "w3_rule_primary_all_rejected": prim_ok,
+           "primary_passed": res["passed"], "primary_of": res["of"], "w3_secondary_losses_informational": losses, "secondary_cells_checked": cells,
            "secondary_rule": "no comparator significantly better (two-sided 95% clustered CI of ML advantage entirely < 0) on any pooled "
                              "secondary metric; startup_time_s excluded",
            "analysis14_sha256": a_sha, "analysis14_ref": a.analysis_commit, "seed": a.seed, "B": a.b, "n_windows": res["n_windows"],
@@ -144,11 +150,15 @@ def main():
     L = [f"# R14 dev-holdout gate: {out['decision']}" + ("  (STAND-IN PLUMBING TEST, NOT A GATE RESULT)" if a.standin else ""), "",
          f"Candidate {a.cand}. {res['n_windows']} windows, {res['n_recordings']} recordings, B={a.b}, seed {a.seed}. "
          f"analysis14 {a_sha[:16]} from git {a.analysis_commit} (matches HASHES14.json). Primary: {res['passed']} of {res['of']} Holm-rejected "
-         f"({'all' if prim_ok else 'NOT all'}). Secondary losses: {len(losses)} of {cells} cells checked (startup excluded).", "",
-         "PASS iff all 12 primaries pass AND no secondary LOSS.", "", "## Secondary LOSS cells", ""]
+         f"({'all' if prim_ok else 'NOT all'}); min z {zmin:.2f}. analysis14 gate: primary_all_rejected {G['primary_all_rejected']}, "
+         f"secondary_ok {G['secondary_ok']} ({G['n_violations']} violations of {G['family_size']} cells) -> gate_holds {G['gate_holds']}.", "",
+         "PASS iff analysis14 gate_holds (all 10 primaries Holm-rejected AND secondary_ok).", "", "## Primary z (advantage / boot_sd)", "",
+         "| test | advantage | z | Holm reject |", "|---|---|---|---|"]
+    L += [f"| {t['comparator']}:{t['metric']} | {fnum(t['advantage'])} | {t['z']:.2f} | {t['reject']} |" for t in res["primary"]]
+    L += [f"| ({t['comparator']}:{t['metric']}, descriptive) | {fnum(t['advantage'])} | {t['z']:.2f} | - |" for t in (res.get("excluded_cells") or {}).get("tests", [])]
+    L += ["", "## Informational: W3 secondary LOSS cells (pooled 95% CI < 0, startup excluded)", ""]
     L += [f"- {x['metric']} vs {x['comparator']}: ML advantage {fnum(x['ml_advantage'])}, 95% CI [{fnum(x['ci95'][0])}, {fnum(x['ci95'][1])}]" for x in losses] or ["none"]
-    L += ["", f"Cross-check (informational): analysis14.gate() over its Holm secondary/regime/tail family says "
-          f"{'PASS' if res['gate']['pass'] else 'FAIL'} ({res['gate']['n_violations']} violations of {res['gate']['family_size']} cells).", ""]
+    L += [""]
     L += ["## Descriptive: ML vs released_bba / released_mpc (not gating)", "", "| comparator | metric | ML mean | comp mean | ML advantage | 95% CI |", "|---|---|---|---|---|---|"]
     for c, e in desc.items():
         for m, v in e.items():
@@ -156,7 +166,7 @@ def main():
     L += ["", "## Mean sim seconds per window per arm", "", "| " + " | ".join(ALL_ARMS) + " |", "|" + "---|" * len(ALL_ARMS),
           "| " + " | ".join(f"{secs[x]:.2f}" for x in ALL_ARMS) + " |", "", "---", "", "# analysis14 report (pooled; strata, secondary, tails, regimes inside)", "", A.markdown(res)]
     (d / "GATE.md").write_text("\n".join(L))
-    print(out["decision"], res["passed"], "of", res["of"], "| secondary losses", len(losses), "| wrote", d / "GATE.md")
+    print(out["decision"], res["passed"], "of", res["of"], f"| min z {zmin:.2f} | secondary_ok", G["secondary_ok"], "| wrote", d / "GATE.md")
 
 
 if __name__ == "__main__":

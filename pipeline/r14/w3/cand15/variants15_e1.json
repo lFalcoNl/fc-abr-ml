@@ -1,7 +1,7 @@
 {
  "variants": [
   {
-   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_abrnever",
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2",
    "levers": {
     "repl_scale": 0.0,
     "repl_guard": null,
@@ -26,11 +26,14 @@
     "dwell_s": 0.0,
     "step_scope": "slow",
     "srch_abm": 1,
-    "ab_rule": "never"
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_jump": 2
    }
   },
   {
-   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_abrfloor2",
+   "name": "srch_l80_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2",
    "levers": {
     "repl_scale": 0.0,
     "repl_guard": null,
@@ -46,7 +49,7 @@
     "switch_weight": null,
     "rq": 1,
     "srch": 1,
-    "srch_lam": 40.0,
+    "srch_lam": 80.0,
     "srch_H": 6,
     "srch_beam": 1,
     "srch_q": "P05_P20_P50",
@@ -55,11 +58,14 @@
     "dwell_s": 0.0,
     "step_scope": "slow",
     "srch_abm": 1,
-    "ab_rule": "floor2"
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_jump": 2
    }
   },
   {
-   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_abrplanL",
+   "name": "srch_l160_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2",
    "levers": {
     "repl_scale": 0.0,
     "repl_guard": null,
@@ -75,7 +81,7 @@
     "switch_weight": null,
     "rq": 1,
     "srch": 1,
-    "srch_lam": 40.0,
+    "srch_lam": 160.0,
     "srch_H": 6,
     "srch_beam": 1,
     "srch_q": "P05_P20_P50",
@@ -84,12 +90,14 @@
     "dwell_s": 0.0,
     "step_scope": "slow",
     "srch_abm": 1,
-    "ab_rule": "plan",
-    "ab_plan_proxy": "learned"
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_jump": 2
    }
   },
   {
-   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_abrplanN",
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_rwa0.5",
    "levers": {
     "repl_scale": 0.0,
     "repl_guard": null,
@@ -114,9 +122,145 @@
     "dwell_s": 0.0,
     "step_scope": "slow",
     "srch_abm": 1,
-    "ab_rule": "plan",
-    "ab_plan_proxy": "never"
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_rw": 1,
+    "srch_rw_a": 0.5
    }
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_rwa0.25",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "rq": 1,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "dwell_s": 0.0,
+    "step_scope": "slow",
+    "srch_abm": 1,
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_rw": 1,
+    "srch_rw_a": 0.25
+   }
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_rwb6",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "rq": 1,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "dwell_s": 0.0,
+    "step_scope": "slow",
+    "srch_abm": 1,
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_rw": 1,
+    "srch_rw_b": 6.0
+   }
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_rw",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "rq": 1,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "dwell_s": 0.0,
+    "step_scope": "slow",
+    "srch_abm": 1,
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_rw": 1
+   }
+  },
+  {
+   "name": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_hys5",
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "rq": 1,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "dwell_s": 0.0,
+    "step_scope": "slow",
+    "srch_abm": 1,
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_jump": 2,
+    "srch_hys": 5.0
+   },
+   "reported_only": true
   }
- ]
+ ],
+ "note": "E1 candidate set (coordinator audit R3 14:34Z): pick, lam80, lam160, rw-soft x3, no-j2+rw; run with R15_FC_DIR=f100, R15_RQ_MAP=f100 map, R15_PLAN_K=76, SEL 1200 imod; operating point = max over cells of min raw z over the 10 registered tests; + hys5 (srch_hys 5 on the pick) as a REPORTED cell only, not eligible (coordinator 15:22Z)"
 }
