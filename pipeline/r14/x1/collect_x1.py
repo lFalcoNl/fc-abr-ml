@@ -22,7 +22,8 @@ import run15 as R  # noqa: E402
 import rq  # noqa: E402
 import os  # noqa: E402
 N4 = bool(os.environ.get("X1_N4"))                     # N4 pre-filter: also record the 8 intra-download progress inputs (x1/n4feat.py)
-if N4:
+N4SERVE = bool(os.environ.get("X1_N4SERVE"))           # N4 model: 36-input forecasters (R15_FC_DIR) get the inputs from the session's requests
+if N4 or N4SERVE:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import n4feat  # noqa: E402
 
@@ -126,8 +127,10 @@ def main():
     S.LIST = Path(a.list)
     wins = [w for w in json.loads(S.LIST.read_text())["windows"] if w["i"] % n == k][:a.limit]
     R.init()
-    if N4:
+    if N4 or N4SERVE:
         n4feat.install_tap()
+    if N4SERVE:
+        n4feat.install_forecaster()
     if os.environ.get("X1_EXT"):                           # R15: extended train6 (train6 lc-zeroed + train15x), sha-checked; same Trace construction as screen.loader
         import hashlib
         from abr.data.traces import Trace, TraceSample
