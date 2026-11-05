@@ -6,7 +6,7 @@ configuration selects its implementation. An R15 lever is therefore a new class 
 value; with the lever off, decisions are bit-identical to the R14 pick.
 
 ```
- Observation ──► state.History ──► forecaster ──► risk ──► planner ──► rung
+ Observation ──► state.History ──► forecaster ──► risk ──► planner (objective) ──► rung
  (buffer, last        (downloads)     Forecast     scenarios   Search on
   rung, download)                     (calibrated  + combine   player_model
                                        quantiles)              per scenario
@@ -18,12 +18,13 @@ value; with the lever off, decisions are bit-identical to the R14 pick.
 
 | module | role | interface | selected by |
 |---|---|---|---|
-| `config.py` | one frozen `Config` (player, forecast, abandon, risk, planner), JSON with content sha256 and pinned file hashes; refuses mismatched forecaster/calibration pairings | `load_config`, `forecaster_tag` | the config file |
+| `config.py` | one frozen `Config` (player, forecast, abandon, risk, objective, planner), JSON with content sha256 and pinned file hashes; refuses mismatched forecaster/calibration pairings | `load_config`, `forecaster_tag` | the config file |
 | `state.py` | what the player observes | `Observation`, `Download`, `History` | (none) |
 | `forecaster.py` | session features, quantile network, calibration map | `Forecaster.forecast(History) -> Forecast`; `build_forecaster(cfg, seed)` | `forecast.model` (tagged weights), `forecast.calibration`, `forecast.calibration_mode` |
 | `risk.py` | scenarios from the forecast and aggregation of their values | `RiskModel.scenarios(Forecast)`, `RiskModel.combine(values)`; `RISK_MODELS`, `build_risk` | `risk.model` (`quantile_paths`) |
 | `player_model.py` | dash.js 4.7.4 on a capacity path (buffer targets, ABANDON_LOAD, fastSwitch, 0.36-s dead time, abandonment cost) | `PlayerModel.advance(ModelState, rung)`, `decision_state` | `player.*` |
-| `planner.py` | receding-horizon search, terminal value, pick | `Search.values(state)`, `plan(models, state, cfg, risk) -> Plan` | `planner.*` |
+| `objective.py` | the value of a rollout (shown VMAF, stall price, terminal value) | `Objective.path_value`, `Objective.score`; `OBJECTIVES`, `build_objective` | `objective.model` (`vmaf_stall`) |
+| `planner.py` | receding-horizon search (beam, jumps), pick | `Search.values(state)`, `plan(models, state, cfg, objective, risk) -> Plan` | `planner.*` |
 | `abandon.py` | abandonment rule (trigger network + guards; or never) in whole-download and stepwise forms | `AbandonRule.fetch / start / check`; `build_abandon` | `abandon.rule` |
 | `ttp.py` | transfer time along a capacity path | `CapacityPath`, `deliver`, `transfer_time` | (none) |
 | `controller.py` | wiring and the per-session record | `Controller.reset / first_rung / decide(Observation)` | (none) |
