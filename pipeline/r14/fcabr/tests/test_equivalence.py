@@ -102,3 +102,12 @@ def test_recorded_latency() -> None:
         pytest.skip("no recorded latency run")
     s = json.loads(f.read_text())
     assert s["srch_abm_rqbins1_never_j2_k76_f100_traj16"]["p99_ms"] < 50.0
+
+
+def test_recorded_inline_scoring_check() -> None:
+    """A10: fcabr sessions + fcabr.pipeline.scoring == W3's committed three-pass-scored D300 rows."""
+    f = RESULTS / "srch_abm_rqbins1_never_j2_k76_f100" / "SCORE_CHECK.json"
+    if not f.exists():
+        pytest.skip("no recorded inline-scoring check")
+    s = json.loads(f.read_text())
+    assert s["rows"] == s["committed"] == s["identical"] >= 300 and not s["not_identical"]
