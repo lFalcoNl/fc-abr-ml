@@ -75,6 +75,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
+              "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
               "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
@@ -344,6 +345,23 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         raise ValueError("imit policy does not run the planner: only ab_a1 applies")
     if "ab_a1" in out and ("ab_ts" in out or "ab_g" in out):
         raise ValueError("ab_a1 replaces the learned abandonment rule: ab_ts / ab_g (its tuning) are refused with it")
+    # audit-1 E1 (abandon15.py): the ML world's abandonment rule.  never = no abandonment; floor2 = learned trigger, refetch at max(1, rung - 2); plan = planner-owned
+    # (srch's model decides continue vs abandon+refetch at every progress check).  Present only when on.
+    if lv.get("ab_rule") not in off_:
+        if lv["ab_rule"] not in ("never", "floor2", "plan"):
+            raise ValueError(f"ab_rule {lv['ab_rule']!r}")
+        if "ab_a1" in out or "ab_ts" in out or "ab_g" in out:
+            raise ValueError("ab_rule replaces the abandonment rule: ab_a1 / ab_ts / ab_g are refused with it")
+        if lv["ab_rule"] == "plan" and not out.get("srch"):
+            raise ValueError("ab_rule plan needs srch")
+        out["ab_rule"] = lv["ab_rule"]
+        if lv["ab_rule"] == "plan":
+            out["ab_plan_margin"] = float(lv.get("ab_plan_margin") or 0.0)
+            out["ab_plan_proxy"] = str(lv.get("ab_plan_proxy") or "learned")       # srch's rollout model of future abandonments (with srch_abm)
+            if out["ab_plan_proxy"] not in ("learned", "never"):
+                raise ValueError(f"ab_plan_proxy {out['ab_plan_proxy']!r}")
+    elif lv.get("ab_plan_margin") not in off_ or lv.get("ab_plan_proxy") not in off_:
+        raise ValueError("ab_plan_margin / ab_plan_proxy need ab_rule plan")
     out["dwell_s"] = float(lv.get("dwell_s", 0.0))
     out["step_scope"] = lv.get("step_scope", "slow")
     if out["step_scope"] not in STEP_SCOPES:
@@ -790,6 +808,8 @@ class ReplAwarePolicy:
         if n_rep:
             for i in range(cov, k):
                 self.rungs[i] = rung
+        if self.lv.get("ab_rule") == "plan":                                # audit-1 E1: the decision context the planner-owned abandonment rule reuses
+            self._abp_ctx = {"traces": traces, "k": k, "rungs": list(self.rungs) + [rung], "ab_rem": ab_rem}
         self._prev = {"d": rung, "l0": last, "refused": bool(in_ab and rung > last), "p": p}
         self._thr.append(float(state.throughput_kbps))                      # the slow classification of lever rq (srch + rq); unused otherwise
         if D is not None:
@@ -921,7 +941,11 @@ class Candidate15:
         self.policy = ReplAwarePolicy(base.policy, self.levers, base.first_rung(), base.n_rungs)
         self.spec, self.key, self.n_rungs = base.spec, base.key, base.n_rungs
         if self.levers.get("srch_abm"):                           # the world's rule object (same inner policy, same trigger net) inside srch's rollouts
-            rule = self.fetch_rule
+            if self.levers.get("ab_rule") == "plan":                # plan: the world's rule is the planner itself; the model uses a proxy (no nesting)
+                import abandon15 as A15
+                rule = self.base.fetch_rule if self.levers["ab_plan_proxy"] == "learned" else A15.fetch_none
+            else:
+                rule = self.fetch_rule
             if rule is None:
                 raise ValueError("srch_abm: this candidate's world rule is A1")
             self.policy._srch.fetch_rule = rule
@@ -940,6 +964,26 @@ class Candidate15:
 
     @property
     def fetch_rule(self) -> Any:
+        if "ab_rule" in self.levers:                               # audit-1 E1
+            if "_e1_rule" not in self.__dict__:
+                import abandon15 as A15
+                r = self.levers["ab_rule"]
+                if r == "never":
+                    self.__dict__["_e1_rule"] = A15.fetch_none
+                elif r == "floor2":
+                    from abr.policy.stallnet import StallNet
+                    spec = self.base.spec
+                    rule, args = spec["abandon"]
+                    if rule != "learned11" or "refetch_frac" in spec:
+                        raise NotImplementedError(rule)
+                    ts, margin, fill, guard, min_k, smk, persist = args
+                    self.__dict__["_e1_rule"] = A15.learned_refetch(self.base.policy, StallNet(str(L.BASE / spec["abandon_net"])), float(spec["abandon_threshold"]) * ts,
+                                                                    margin, fill, guard, min_k, smk, int(persist), lambda q: max(1, q - 2))
+                else:
+                    pa = A15.PlannerAbandon(self.policy, self.levers["ab_plan_margin"])
+                    self.__dict__["_e1_planner"] = pa
+                    self.__dict__["_e1_rule"] = pa.rule
+            return self._e1_rule
         if "ab_a1" in self.levers:
             return None                                           # ablation: the player rule A1 (sim15: `rule or abandon.fetch_a1`)
         a = self.ab_args()
