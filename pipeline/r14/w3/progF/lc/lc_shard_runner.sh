@@ -21,7 +21,7 @@ else
   done
   cd $LC
   (cd /home/user/fc-abr-fable/abr_v2 && TORCH_THREADS=4 python3 -I $LC/lc_shard.py train $TAG $SEED $WHAT)
-  rm -f bank/_${TAG}_r*_merged.npz
+  rm -f bank/_${TAG}_r*_merged.npz bank/_${TAG}_*_sub.npz
   if [ "$WHAT" = r1 ]; then files="models/$TAG/rc8_${TAG}r1_s$SEED.pt models/$TAG/train_${TAG}r1_s$SEED.json"; else files="models/$TAG/rc8_${TAG}_s$SEED.pt models/$TAG/rc8_lc_s$SEED.pt models/$TAG/train_${TAG}_s$SEED.json"; fi
 fi
 cd $ROOT

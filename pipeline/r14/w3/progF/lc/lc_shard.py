@@ -21,8 +21,37 @@ CHUNK = 200_000
 BANK = HERE / "bank"
 
 
+def _cache_puffer6_load():
+    """R15-0: the extended train6 file (train6 + train15x, 135000 windows) is large; puffer6.load re-reads cap/rtt from the npz for EVERY window.
+    Same function with the split's arrays read once per process (identical Trace objects); forked bank workers inherit it."""
+    import puffer6
+    if getattr(puffer6.load, "_cached", False):
+        return
+    f0, memo = puffer6.load, {}
+
+    def load(split, positions=None):
+        if split not in puffer6.OPEN and not puffer6.SEALED_OK:
+            return f0(split, positions)
+        from abr.data.traces import Trace, TraceSample
+        if split not in memo:
+            z = np.load(puffer6.CACHE / f"windows6_{split}.npz")
+            memo[split] = (z["names"], z["cap"], z["rtt"])
+        nm, cap, rtt = memo[split]
+        idx = list(positions) if positions is not None else range(len(nm))
+        return [Trace(name=str(nm[i]), seed=0, samples=tuple(TraceSample(bandwidth_kbps=float(b), rtt_ms=float(r), queue_delay_ms=0.0, jitter_ms=0.0,
+                                                                          packet_loss=0.0, cross_traffic=0.0) for b, r in zip(cap[i], rtt[i]))) for i in idx]
+    load._cached = True
+    puffer6.load = load
+
+
+_cache_puffer6_load()
+
+
 def positions(tag, rnd, conf):
-    pos = sorted(json.loads((HERE / "lists" / "subsets.json").read_text())["subsets"][tag]["positions"])
+    subs = json.loads((HERE / "lists" / "subsets.json").read_text())["subsets"]
+    if tag not in subs:                                         # R15-0 (r15_lists.py)
+        subs = json.loads((HERE / "lists" / "subsets_r15.json").read_text())["subsets"]
+    pos = sorted(subs[tag]["positions"])
     if rnd == "r2":
         pos = [p for p in pos if any(lo <= p < hi for lo, hi in conf["dagger"]["ranges"])]
     return pos
@@ -54,14 +83,35 @@ def train(tag, seed, what):
     conf = json.loads((LT.FABLE / "pipeline" / "p8_cycles" / "g8c.json").read_text())
     rounds = ["r1"] if what == "r1" else ["r1", "r2"]
     files = []
+    allf = []
     for r in rounds:
         fs = sorted(BANK.glob(f"{tag}_{r}_k*_c*.npz"))
         assert fs, (tag, r)
-        merged = BANK / f"_{tag}_{r}_merged.npz"
-        if not merged.exists():
-            zs = [np.load(f) for f in fs]
-            np.savez(merged, **{key: np.concatenate([z[key] for z in zs]) for key in ("x", "fut", "group")})
+        allf += fs
+    lens = [len(np.load(f)["group"]) for f in allf]
+    n = int(sum(lens))
+    if n > conf["bank_max"]:                                    # R15-0 (bank too large to merge): forecast8._train_seed's OWN subsample, drawn here over the
+        rng = np.random.default_rng(1000 + int(seed))           # same concatenation (rounds, shards, chunks in order) with the same rng; train_seed then
+        keep = np.sort(rng.choice(n, size=conf["bank_max"], replace=False))      # sees exactly bank_max rows and draws nothing -> identical training set
+        off = np.cumsum([0] + lens)
+        parts = {k_: [] for k_ in ("x", "fut", "group")}
+        for j, f in enumerate(allf):
+            sel = keep[(keep >= off[j]) & (keep < off[j + 1])] - off[j]
+            if len(sel):
+                z = np.load(f)
+                for k_ in parts:
+                    parts[k_].append(z[k_][sel])
+        merged = BANK / f"_{tag}_{what}_s{seed}_sub.npz"
+        np.savez(merged, **{k_: np.concatenate(v) for k_, v in parts.items()})
         files.append(str(merged))
+    else:
+        for r in rounds:
+            fs = sorted(BANK.glob(f"{tag}_{r}_k*_c*.npz"))
+            merged = BANK / f"_{tag}_{r}_merged.npz"
+            if not merged.exists():
+                zs = [np.load(f) for f in fs]
+                np.savez(merged, **{key: np.concatenate([z[key] for z in zs]) for key in ("x", "fut", "group")})
+            files.append(str(merged))
     out = HERE / "models" / tag
     out.mkdir(parents=True, exist_ok=True)
     name = f"{tag}r1" if what == "r1" else tag
