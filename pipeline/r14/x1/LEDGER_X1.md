@@ -85,3 +85,6 @@ in_flight rule: disclosed, it was seen before this registration.)
   exp(e), e drawn i.i.d. from the empirical browser distribution of log(delivery_rate / end-of-download capacity) (x1/tcp_browser.py, 35460 burned
   requests; median -0.031, q10 -0.37, q90 +0.02), stratified by previous-transfer duration bin [0,0.5) / [0.5,2) / >=2 s, seed 15. RTT fields = R1's.
   The X1 inputs of the B0 gate are these (log(rate/lvl), rtt/100, min_rtt/100); X0, model, folds and pass rule unchanged.
+- (13:36Z, descriptive addition) B0 also reports the "equivalent w" of W3's D1 ladder: blending truth with weight w in log space scales the log error by
+  (1 - w), so w_eq = 1 - MAE_X1 / MAE_X0 of the P50 log-capacity forecast (slow windows, horizons <= 8 s, held out), next to 1 - pinball_X1 / pinball_X0.
+  Reference (coordinator, from D1): w = 0.5 gives VMAF vs Fugu +0.22 and 12/12; w = 0.25 is not enough.
