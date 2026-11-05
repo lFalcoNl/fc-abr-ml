@@ -198,6 +198,7 @@ class Srch:
         self.shared = False                      # audit-1 E3 lever srch_shared: one continuation for all scenarios (chosen on the combined objective)
         self.rw = False                          # audit-2 step 1 lever srch_rw: exclude infeasible first-step up-switches (rw_rate set by the policy)
         self.rw_rate = 0.0
+        self.rw_alpha, self.rw_bmax = 0.0, float("inf")   # rw-soft (coordinator 13:34Z): overrun must exceed alpha * buffer; check only below rw_bmax s
         self.tv_spread = 0.0                     # audit-1 E5 lever srch_tvs = s_ref: tv scaled by min(2, spread / s_ref), spread = log(P50 / lowest) mean rate over 8 s
 
     def row_index(self, taus6: np.ndarray) -> list[int]:
@@ -247,7 +248,7 @@ class Srch:
         rtt_ms = traces[0].samples[0].rtt_ms
         out = np.array(comb, float)
         for r in range(S.last + 1, len(out)):
-            if rw_infeasible(S, r, self.rw_rate, rtt_ms, self.K):
+            if rw_infeasible(S, r, self.rw_rate, rtt_ms, self.K, self.rw_alpha):
                 out[r] = -np.inf
         return out
 
@@ -314,21 +315,22 @@ class Srch:
     def _choose(self, traces: list[Any], S: B.St) -> int:
         J = self._shared_values(traces, S) if self.shared else self.values_on(traces, S)
         comb = self._comb(J)
-        if self.rw and S.playing and S.buf >= 3.0 and not (S.abandon_until > S.t):
+        if self.rw and S.playing and 3.0 <= S.buf < self.rw_bmax and not (S.abandon_until > S.t):
             comb = self._rw_mask(comb, traces, S)
         r = pick(comb)
         self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r}
         return r
 
 
-def rw_infeasible(S: B.St, r: int, rate_kbps: float, rtt_ms: float, K: int) -> bool:
+def rw_infeasible(S: B.St, r: int, rate_kbps: float, rtt_ms: float, K: int, alpha: float = 0.0) -> bool:
     """audit-2 step 1 (srch_rw, variant b): an up-switch to r (> S.last) at buffer >= 3 s is infeasible if the replacement chain dash.js starts plus the
-    new segment, delivered at the constant rate ``rate_kbps`` with sim_b's own QC dead time per request and no abandonment, would stall."""
+    new segment, delivered at the constant rate ``rate_kbps`` with sim_b's own QC dead time per request and no abandonment, would stall
+    (round-2 follow-up rw-soft: by more than alpha * buffer; alpha 0 = any stall)."""
     import abandon15 as A15
     env = ScenEnv(make_trace(np.full(N_TICKS, max(rate_kbps, 1.0)), rtt_ms, "rw"), K)
     env.fetch = A15.fetch_none
     _, inf = B.advance(env, S, r)
-    return inf.rebuf + inf.startup_inc > 1e-9
+    return inf.rebuf + inf.startup_inc > 1e-9 + alpha * S.buf
 
 
 class DebugWorld:

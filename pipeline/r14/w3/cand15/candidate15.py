@@ -77,7 +77,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -269,6 +269,11 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             if not out.get("srch"):
                 raise ValueError(f"{kk} needs srch")
             out[kk] = 1
+    for kk in ("srch_rw_a", "srch_rw_b"):                               # rw-soft parameters (present only when set; need srch_rw)
+        if lv.get(kk) not in (None, "none", "None"):
+            if "srch_rw" not in out:
+                raise ValueError(f"{kk} needs srch_rw")
+            out[kk] = float(lv[kk])
     if lv.get("srch_tvs") not in (None, 0, 0.0, False, "none", "None"):
         if not out.get("srch") or "srch_tv" not in out or float(lv["srch_tvs"]) <= 0:
             raise ValueError("srch_tvs needs srch and srch_tv")
@@ -458,6 +463,8 @@ class ReplAwarePolicy:
                 self._srch.tv_spread = self.lv["srch_tvs"]
             if "srch_rw" in self.lv:                                           # audit-2 step 1
                 self._srch.rw = True
+                self._srch.rw_alpha = self.lv.get("srch_rw_a", 0.0)
+                self._srch.rw_bmax = self.lv.get("srch_rw_b", float("inf"))
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
         if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or "up_f" in self.lv or F3.TEST_FORCE:
