@@ -25,7 +25,7 @@ value; with the lever off, decisions are bit-identical to the R14 pick.
 | `player_model.py` | dash.js 4.7.4 on a capacity path (buffer targets, ABANDON_LOAD, fastSwitch, 0.36-s dead time, abandonment cost) | `PlayerModel.advance(ModelState, rung)`, `decision_state` | `player.*` |
 | `objective.py` | the value of a rollout (shown VMAF, stall price, terminal value) | `Objective.path_value`, `Objective.score`; `OBJECTIVES`, `build_objective` | `objective.model` (`vmaf_stall`) |
 | `batch_search.py` | the same search vectorised over paths x first rungs (bit-identical; beam 1, never-abandon, vmaf_stall) | `BatchSearch.values(paths, rtt, state)` | `planner.engine = batch` |
-| `planner.py` | receding-horizon search (beam, jumps), pick | `Search.values(state)`, `plan(models, state, cfg, objective, risk) -> Plan` | `planner.*` |
+| `planner.py` | receding-horizon search (beam, jumps), pick; decision levers N3 (fastSwitch on/off per request) and N3c (switch cost per dB of \|dSSIM\|, `SwitchTable`) | `Search.values(state)`, `plan(models, state, cfg, objective, risk, switch_cost) -> Plan` (rung, fast_switch), `choose` | `planner.*` (`fast_switch_action`, `switch_cost_per_db`, `switch_table`: absent = off, so earlier configs keep their hash) |
 | `abandon.py` | abandonment rule (trigger network + guards; or never) in whole-download and stepwise forms | `AbandonRule.fetch / start / check`; `build_abandon` | `abandon.rule` |
 | `ttp.py` | transfer time along a capacity path | `CapacityPath`, `deliver`, `transfer_time` | (none) |
 | `controller.py` | wiring and the per-session record | `Controller.reset / first_rung / decide(Observation)` | (none) |
