@@ -5,11 +5,11 @@
 # Inputs: r2 needs the r1 seed-0 net from branch r14-x1-n4-tr1-s0; train needs every bank branch (fetched here).
 set -e
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd); X=$ROOT/pipeline/r14/x1/n4
-cd $ROOT
+cd $ROOT; git fetch -q origin claude/r14-x1
 git config user.email >/dev/null || git config user.email noreply@anthropic.com; git config user.name >/dev/null || git config user.name x1-n4-runner
 # ---- setup
 python3 -c "import torch" 2>/dev/null || python3 -m pip install -q --no-cache-dir --timeout 30 --retries 20 torch scipy numpy
-python3 -c "import itu_p1203" 2>/dev/null || bash pipeline/r14/w3/cand15/runner_p1203.sh >/dev/null
+python3 -c "import itu_p1203" 2>/dev/null || (git show origin/claude/r14-x1:pipeline/r14/w3/cand15/runner_p1203.sh > /tmp/runner_p1203.sh && bash /tmp/runner_p1203.sh >/dev/null)
 if [ ! -d /home/user/fc-abr-fable ]; then
   git fetch -q origin claude/r14-fable
   git worktree add --no-checkout /home/user/fc-abr-fable origin/claude/r14-fable >/dev/null
@@ -45,7 +45,7 @@ else
   if [ "$WHAT" = r1 ]; then files="pipeline/r14/x1/n4/models/r150n4/rc8_r150n4r1_s$SEED.pt pipeline/r14/x1/n4/models/r150n4/train_r150n4r1_s$SEED.json"
   else files="pipeline/r14/x1/n4/models/r150n4/rc8_r150n4_s$SEED.pt pipeline/r14/x1/n4/models/r150n4/rc8_lc_s$SEED.pt pipeline/r14/x1/n4/models/r150n4/train_r150n4_s$SEED.json"; fi
 fi
-cd $ROOT
+cd $ROOT; git fetch -q origin claude/r14-x1
 git checkout -q -B $B
 git reset -q
 for f in $files; do git add -f $f; done
