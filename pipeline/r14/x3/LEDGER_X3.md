@@ -58,7 +58,7 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
 - ACCEPT iff it beats the lam frontier at matched VMAF (cand15/r2_frontier.py rule, raw AND sym): frontier = the f100 pick point plus the g8c lam
   80/160 offsets (pick l80/l160 minus pick l40, g8c imod K50), since no f100 lam cells exist. Otherwise reported as not accepted, with numbers.
 
-## Amendment A1 (before any variant row exists; 2026-11-05 ~15:00Z)
+## Amendment A1 (before any variant row exists; 2026-11-05 ~13:30Z)
 - kappa from pick l80 is degenerate under the registered imod estimator (l80 - l40: dVMAF -0.164, dReb +0.00003, i.e. no rebuffer gain), giving
   kappa = 5803. kappa is taken instead from the far end of the frontier, pick l160 - l40 (full SEL imod): dVMAF -0.259, dReb -0.00042 ->
   kappa = 617 VMAF per unit rebuffer ratio (S = dVMAF - 617 dReb). An aliased cell (srch_l40_..._j2_l80 = srch_l80_..._j2, identical rows) counts once.
@@ -73,3 +73,6 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
 - Per variant also reported: slow-window "equivalent w" on held-out E = 1 - MAE_variant / MAE_g8c, MAE = mean |z - P50_cal| over slow-window decisions,
   horizons 2-16 s (log space, after each forecaster's own rq map; g8c = the pick's nets with rq_map_bins_x1, instance pos mod 5). D1 target: w ~ 0.5.
   Also 1 - pinball ratio. Not a promotion/kill rule. No TCP_INFO input (X1's).
+
+## Amendment A3 (coordinator 13:53Z; before any variant row)
+- Promotion: at most ONE variant (the top by S among S > 0) goes to full SEL. Screen table due 19:00Z, full SEL target 21:00Z.
