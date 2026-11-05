@@ -20,11 +20,17 @@ ROOT = HERE.parents[4]
 
 
 def main(tag, branches):
-    pos = sorted(json.loads((HERE / "lists" / "subsets.json").read_text())["subsets"][tag]["positions"])
+    subs = json.loads((HERE / "lists" / "subsets.json").read_text())["subsets"]
+    if tag not in subs:                                          # R15-0 (r15_lists.py): train6 + train15x positions; train15x names from the branches
+        subs = json.loads((HERE / "lists" / "subsets_r15.json").read_text())["subsets"]
+    pos = sorted(subs[tag]["positions"])
     sha = hashlib.sha256(json.dumps(pos).encode()).hexdigest()
     pset = set(pos)
     import calpool as CP
     names = [str(x) for x in np.load(CP.CACHE / "windows6_train6.npz")["names"]]
+    if max(pos) >= len(names):                                   # extended file: append train15x names in load15x order
+        import r15_lists as RL
+        names += RL.load15x()[0]
     prot = LL.protected_recs()
     assert not any(names[p].split("#")[0] in prot for p in pos), "f100 position list itself hits a protected recording"
     res, bad = {}, 0

@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")"
 K=$1; V=$2; N=${3:-16}; SD=${4:-}
 mkdir -p logs
-env -u R15_PLAN_K python3 -I runner_check.py      # the check replays the stored K=50 pick rows
+env -u R15_PLAN_K -u R15_FC_DIR -u R15_RQ_MAP -u R15_RUNS_TAG python3 -I runner_check.py      # the check replays the stored K=50 g8c pick rows
 for j in 0 1 2 3; do
   s=$((4*K+j))
   setsid nohup nice python3 -I run_screen.py --v2 ${R15_IMOD:+--imod} --list sel --variants "$V" --shard $s/$N ${SD:+--seeds $SD} > logs/r2_$s.log 2>&1 < /dev/null &

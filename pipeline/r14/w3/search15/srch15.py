@@ -46,6 +46,7 @@ assert FETCH_A1.__module__ == "abr.eval.abandon" and FETCH_A1.__name__ == "fetch
 N_TICKS = 128            # length of a scenario trace (s); beyond it the trace would wrap (sim physics): a rollout of H = 6 never gets there
 WEIGHTS = (0.5, 0.3, 0.2)
 RISKS = ("cvar", "wmean", "pmass")
+TRAJ_H = np.asarray([2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0])   # N1' pool horizons (progF/n1_copula.HS)
 Q_SETS = {"P05_P20_P50": (0.05, 0.2, 0.5), "P10_P30_P50": (0.1, 0.3, 0.5),
           "P10_P50_P90": (0.1, 0.5, 0.9), "P10_P30_P50_P70_P90": (0.1, 0.3, 0.5, 0.7, 0.9),       # audit-1 E3: symmetric sets (with risk 'pmass')
           "P05_P30_P50_P70_P95": (0.05, 0.3, 0.5, 0.7, 0.95), "P05_P20_P50_P80_P95": (0.05, 0.2, 0.5, 0.8, 0.95)}   # triage-5: P05-anchored (TAUS6 grid points; no P25/P75 on it)
@@ -199,12 +200,27 @@ class Srch:
         self.rw = False                          # audit-2 step 1 lever srch_rw: exclude infeasible first-step up-switches (rw_rate set by the policy)
         self.rw_rate = 0.0
         self.rw_alpha, self.rw_bmax = 0.0, float("inf")   # rw-soft (coordinator 13:34Z): overrun must exceed alpha * buffer; check only below rw_bmax s
+        self.hys = 0.0                           # X2 fix 4 (switch hysteresis) as a lever, srch_hys = mu: rung = argmax(comb - mu * [r != last]); 0 = off
+        self.traj_pool: Any = None               # R15 N1' (LEDGER 19:40Z): (M, 7) empirical PIT trajectories at TRAJ_H s; None = off
+        self.traj_n = 16
         self.tv_spread = 0.0                     # audit-1 E5 lever srch_tvs = s_ref: tv scaled by min(2, spread / s_ref), spread = log(P50 / lowest) mean rate over 8 s
 
     def row_index(self, taus6: np.ndarray) -> list[int]:
         return [int(np.flatnonzero(np.isclose(taus6, q))[0]) for q in self.taus]
 
     def scenario_traces(self, rates: np.ndarray, grid: np.ndarray, taus6: np.ndarray, rtt_ms: float, lvl: float | None = None) -> list[Any]:
+        if self.traj_pool is not None:                               # N1': traj_n capacity paths, each a joint rank vector from the empirical pool
+            import hashlib
+            seed = int.from_bytes(hashlib.sha256(np.ascontiguousarray(rates, dtype=np.float64).tobytes()).digest()[:8], "little")
+            pick = np.random.default_rng(seed).integers(0, len(self.traj_pool), self.traj_n)
+            g = np.asarray(grid, float)
+            srt = np.sort(np.asarray(rates, float), axis=0)
+            out = []
+            for p in pick:
+                ug = np.interp(g, TRAJ_H, self.traj_pool[p])             # rank at every grid horizon (held beyond 2..16 s)
+                row = np.array([np.interp(ug[j], taus6, srt[:, j]) for j in range(len(g))])
+                out.append(make_trace(scenario_bw(g, row), rtt_ms, "traj"))
+            return out
         out = [make_trace(scenario_bw(grid, rates[i]), rtt_ms, f"scen{q}") for i, q in zip(self.row_index(taus6), self.taus)]
         if self.fade_w:                                              # E2: the fade scenario (mean capacity over [0, g] = lvl * exp(profile(g))), appended last
             if self.fade_log_rel is None:
@@ -253,6 +269,8 @@ class Srch:
         return out
 
     def _comb(self, J: np.ndarray) -> np.ndarray:
+        if self.traj_pool is not None:                               # N1': equal-weight mean over the sampled paths
+            return J.mean(axis=0)
         return combine(J, self.risk, self.taus) if not self.fade_w else (1.0 - self.fade_w) * combine(J[:-1], self.risk, self.taus) + self.fade_w * J[-1]
 
     def _shared_values(self, traces: list[Any], S: B.St) -> np.ndarray:
@@ -317,6 +335,8 @@ class Srch:
         comb = self._comb(J)
         if self.rw and S.playing and 3.0 <= S.buf < self.rw_bmax and not (S.abandon_until > S.t):
             comb = self._rw_mask(comb, traces, S)
+        if self.hys:                                                 # srch_hys (X2 hys_screen.py: comb - mu * 1[r != last], first-max)
+            comb = comb - self.hys * (np.arange(len(comb)) != int(S.last))
         r = pick(comb)
         self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r}
         return r

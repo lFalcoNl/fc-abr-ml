@@ -59,6 +59,16 @@ def is_native(arm: str) -> bool:
     return arm.startswith("dashjs")
 
 
+def _fast_switch(pol: Any) -> bool:
+    """R15 N3 (replacement-scope action; W1 18:34Z: dash.js 4.7.4 reads streaming.buffer.fastSwitchEnabled only at StreamProcessor.js:672 when the quality
+    change is prepared): the ML may set `last_fast_switch` = False on its decision to make this up-switch WITHOUT the fastSwitch replacement.  Read on the
+    policy or the wrapped one; absent (every comparator, every existing ML) = True = unchanged behaviour."""
+    for x in (pol, getattr(pol, "inner", None), getattr(pol, "policy", None), getattr(pol, "pol", None)):
+        if x is not None and hasattr(x, "last_fast_switch"):
+            return bool(x.last_fast_switch)
+    return True
+
+
 def run_session15(pol: Any, rule: Any, w: Any, first_rung: int, native: bool, o: Opts = ON) -> Any:
     from abr.config import Config
     from abr.eval import abandon
@@ -182,7 +192,7 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
             st["blocked"] += 1
         # ---- StreamProcessor._prepareForFastQualitySwitch
         idx = ptr
-        if o.replace and not first and rung > ps.last_rung and ps.playing:
+        if o.replace and not first and rung > ps.last_rung and ps.playing and _fast_switch(policy):
             st["fast_switch_checks"] += 1
             pos = seg_s * (nmax + 1) - ps.buffer_s                      # playback position
             safe = SAFE_FACTOR * seg_s

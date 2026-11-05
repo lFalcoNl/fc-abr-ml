@@ -1,0 +1,20 @@
+{
+ "note": "Release harness (coordinator 17:13Z, R15 release audit): every past ML release in sim15 on identical conditions (same SEL windows, imod instance i%5, V4 scoring, same comparator rows, physics v5 world). rel_R14b must run with R15_FC_DIR/R15_RQ_MAP = progF/lc/models/f100 (separate process); all with R15_PLAN_K=76. Adapter (coordinator 17:17Z): R9/R10/R11 start at rung 2 (registered fair start); _rung0 = their own start, labelled sensitivity. Video length: the old planners see only sizes_ahead (8 segments, wrapping), so they carry no video-length knowledge to bind; sw15 neither; the pick's search uses R15_PLAN_K=76.",
+ "variants": [
+  {
+   "name": "rel_R10_r10b",
+   "levers": {
+    "prev": "r10b",
+    "first_rung": 2
+   }
+  },
+  {
+   "name": "rel_R10_r10b_rung0",
+   "levers": {
+    "prev": "r10b",
+    "first_rung": 0
+   },
+   "sensitivity": true
+  }
+ ]
+}
