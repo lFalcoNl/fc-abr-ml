@@ -111,3 +111,12 @@ def test_recorded_inline_scoring_check() -> None:
         pytest.skip("no recorded inline-scoring check")
     s = json.loads(f.read_text())
     assert s["rows"] == s["committed"] == s["identical"] >= 300 and not s["not_identical"]
+
+
+def test_recorded_pipeline_screen_d300() -> None:
+    """C2 screen: manifest + cache + fcabr sessions + inline scoring reproduce W3's committed final D300 rows."""
+    f = RESULTS / "srch_abm_rqbins1_never_j2_k76_f100" / "SCREEN_D300.json"
+    if not f.exists():
+        pytest.skip("no recorded pipeline screen")
+    s = json.loads(f.read_text())
+    assert s["rows"] == s["committed"] == s["identical"] == 300 and set(s["manifests"]) == {"done"}
