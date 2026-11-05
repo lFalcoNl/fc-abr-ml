@@ -151,3 +151,7 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   All r1 shards are rebuilt; the wrong ones are overwritten on the same branches.
 - N4 runners restarted as fresh sessions on branches r14-x1-n4b-* (old r14-x1-n4-* branches hold the invalid nominal-size banks; not used).
 - r1 shard check (check_shards.py, 20:35Z): old-prefix branches r14-x1-n4-r1-k1..k15 were rebuilt by the old runners with the fixed script and pass (size inputs vary; chunk 0 identical to R15-0 on the 28 base inputs and targets, k11 has no R15-0 counterpart to compare); k0 comes from r14-x1-n4b-r1-k0. Trainer sources = these verified branches (N4_R1_SRCS).
+- N4 r1 s0 trained (r14-x1-n4b-tr1-s0, 20:47Z): 27.89M bank rows from 144 chunks, bank_max 4M subsample, held-out pinball 0.0443, coverage at
+  tau 0.1/0.5/0.9/0.99 = 0.101/0.501/0.899/0.989. Serving smoke test (3 SEL windows, pick levers): with the hooks installed the 28-input g8c pick
+  reproduces W3's committed rows (final rungs identical); with the 36-input r1 net the N4 inputs are live (106 of 147 decisions with a progress split).
+  8 r2 shards and 5 final trainers pre-warmed (wait for their inputs).
