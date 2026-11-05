@@ -116,3 +116,26 @@ dead time and used a 12-s idle cap). Modes: c = ORIG semantics on the real clock
 - SEL 1200 K76, pick imod (rows sel_v2k76ms, rescored), Fugu rows per mode (sel_v2k76 = orig, sel_v2_x1r1k76 = r1, sel_v2_x1ck76 = c):
   Yin vs Fugu: orig +451 [306, 675] z 4.78; r1 +440 z 5.71; c +502 [298, 827] z 3.73.  Rebuffer vs Fugu: z 21.66 / 20.89 / 20.11.
   10/10 Holm rejections in all three; the z >= 4 bar fails for Yin vs Fugu under c (min z 3.73).
+
+## N4 (R15 Stage 1 candidate, taken over from W3's queue; W3 LEDGER 18:45Z) — pre-registered 2026-11-05 19:55Z, before any run
+Mechanism: intra-download progress inputs for the forecaster.
+Fairness (code read, W1 realdash14/arms.js:60-131): the browser ML decider already receives per completed download start, first_byte, end, bytes
+(/decide `last`: ttfb_s, final_s), and, for every request whose /decide answer sets `check`, the bytes loaded at every whole second since request start
+(/progress got_kbit, sec, ttfb_s; posted by the ML arm's AbandonRule, which is installed for every ml arm). So N4 needs no player or comparator change: the
+ML sets check=1 on each request (it already may), and the decider keeps the per-second byte checkpoints. Granularity: whole seconds since request
+start, bytes = value at the last progress event before that second (arms.js:116-119). The sim reproduces that grid from the trace.
+Features (8, appended to features6; computed identically in sim from the world trace and in the browser from /decide + /progress):
+  for each of the last 2 new-segment downloads (S bytes, duration D = request -> last byte, TTFB T): j* = largest whole second with T < j* <= D - 0.25;
+    if j* exists and the download was not abandoned: [log(tail/head) clipped to +-3, log(tail/lvl), 1] with head = bytes(j*)/(j* - T),
+    tail = (S - bytes(j*))/(D - j*); else [0, 0, 0];
+  TTFB of the 2nd and 3rd most recent downloads / 100 ms (the most recent one is already in features6).
+  Sim: T = the request's RTT (as the sim's state.rtt_ms today; AUDIT_ML_R3 C5 notes the browser TTFB differs, unchanged here); bytes(j) = trace kbit
+  delivered over [t_req + T, t_req + j].
+Pre-filter (implementation of W3's registered rule "OOF slow pinball >= 2% vs the same forecaster without the inputs, coverage not worse"):
+  data = collect on progF/lc/lists/cal_r150.json (W3's out-of-fold calibration windows: recordings excluded from R15-0 training; clean pool +
+  train15x, extended train6 sha c34505cd), anchor c0.4 policy as every rq collection; two quantile MLPs (as B0: 2x128, 15 taus x 12 horizons,
+  pinball, 12 epochs, 3 seeds, 2-fold cross-fit by recording) X0 = features6 vs X1 = features6 + N4.
+  PASS iff slow pinball (h <= 8 s) is >= 2% lower with X1 (mean over seeds), lower in both folds, and slow |coverage - tau| at P05/P20/P50 (h <= 8 s,
+  mean) is not worse by more than 0.005. Fail -> N4 killed before D300.
+Survivor: R15-0 recipe retrain with the N4 inputs on own runners (r150 positions, same shards/seeds), rq out of fold on cal_r150, then the D300 screen
+with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
