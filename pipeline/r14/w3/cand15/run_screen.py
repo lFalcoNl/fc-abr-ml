@@ -46,6 +46,7 @@ def main():
     ap.add_argument("--v2", action="store_true", help="panel items 1+2: released arms start at rung 2, rows hold all three scoring modes + copy/arrival/playhead logs; rows go to runs/<list>_v2/")
     ap.add_argument("--start0", action="store_true", help="with --v2: released arms keep the OLD start rung 0 (rows to runs/<list>_v2_start0/; decomposition of the start-rung effect under identical metrics)")
     ap.add_argument("--bola-fix", action="store_true", help="audit-1 V1: sim15 Opts(bola_fix=True) (dash.js BOLA replacement placeholder + qc dead time); rows to runs/<list>_v2bf/")
+    ap.add_argument("--imod", action="store_true", help="ML instance = window i mod 5 (analysis14's registered imod rule); rows to runs/<list>_v2imod")
     ap.add_argument("--seeds", default=None, help="audit-1: ML seeds per window, e.g. 0,1,2,3,4 (rows to runs/<list>_v2ms/<key>.sd<s>...; comparators are seed-free and refused)")
     ap.add_argument("--list", default="screen", help="screen (default, rows in runs/), sel, conf or a path; rows of non-default lists go to runs/<list>/")
     a = ap.parse_args()
@@ -57,6 +58,12 @@ def main():
         RUNS = RUNS.parent / f"{S.LIST_NAME}_v2" if S.LIST_NAME != "screen" else HERE / "runs" / "screen_v2"
     if a.start0:
         RUNS = RUNS.parent / (RUNS.name + "_start0")
+    if a.imod:                                             # registered analysis14 estimator: ML instance = window i mod 5 (one session per window)
+        if not a.v2 or a.start0:
+            raise SystemExit("--imod needs --v2")
+        RUNS = RUNS.parent / (RUNS.name + "imod")
+    if os.environ.get("R15_RUNS_TAG"):                     # learning curve: rows of a retrained forecaster (R15_FC_DIR) in their own dir
+        RUNS = RUNS.parent / (RUNS.name + "_" + os.environ["R15_RUNS_TAG"])
     if os.environ.get("R15_PLAN_K"):                       # DECISIONS 10:35Z: planning arms bound to the video length (76): own rows dir runs/<list>_v2k76[ms]
         RUNS = RUNS.parent / (RUNS.name + f"k{int(os.environ['R15_PLAN_K'])}")
     seeds = [int(x) for x in a.seeds.split(",")] if a.seeds else None
@@ -112,7 +119,7 @@ def main():
         for x, sd in need:
             t1 = time.perf_counter()
             if a.v2:
-                m, alt, st = S.play_one_v2(tr, x, w["seed"] if sd is None else sd, a.start0)
+                m, alt, st = S.play_one_v2(tr, x, (w["i"] % 5 if a.imod else w["seed"]) if sd is None else sd, a.start0)
                 row = {"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": x, "v": 2, "m": m, "alt": alt, "st": st,
                        "secs": round(time.perf_counter() - t1, 3)}
                 if sd is not None:

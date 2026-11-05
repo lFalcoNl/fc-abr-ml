@@ -96,7 +96,12 @@ AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB
 
 
 def rq_bins_file(x: float) -> Path:
-    """audit-1 V3: the level-bin recalibration map (recal15/fit_bins.py) at threshold scale x."""
+    """audit-1 V3: the level-bin recalibration map (recal15/fit_bins.py) at threshold scale x.  Env R15_RQ_MAP (learning curve, owner task 13:00Z):
+    a map re-fitted for a retrained forecaster replaces it (x must be 1)."""
+    if os.environ.get("R15_RQ_MAP"):
+        if x != 1.0:
+            raise ValueError("R15_RQ_MAP replaces the x=1 bins map only")
+        return Path(os.environ["R15_RQ_MAP"])
     return W3 / "recal15" / f"rq_map_bins_x{x:g}.json"
 
 
@@ -992,6 +997,13 @@ class Candidate15:
 
     def __init__(self, base: Any, levers: dict[str, Any]) -> None:
         self.base, self.levers = base, norm_levers(levers)
+        if os.environ.get("R15_FC_DIR"):                          # learning curve (owner task 13:00Z): the instance's forecaster retrained on a data subset
+            from abr.training.capacity6 import as_forecaster, load
+            k = int(str(base.key).rsplit("_s", 1)[1])
+            net, _ = load(str(Path(os.environ["R15_FC_DIR"]) / f"rc8_lc_s{k}.pt"))
+            if list(net.grid) != list(base.policy._grid):
+                raise ValueError("R15_FC_DIR: forecaster grid differs from the policy's")
+            base.policy._fc = as_forecaster(net)
         self.policy = ReplAwarePolicy(base.policy, self.levers, base.first_rung(), base.n_rungs)
         self.spec, self.key, self.n_rungs = base.spec, base.key, base.n_rungs
         if self.levers.get("srch_abm"):                           # the world's rule object (same inner policy, same trigger net) inside srch's rollouts
