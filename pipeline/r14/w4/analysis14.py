@@ -65,6 +65,11 @@ primary_all_rejected (all 10 Holm-rejected) and secondary_ok (no comparator sign
 secondary / regime / tail family); gate_holds = both (gate["pass"] is kept and equals gate_holds). PREREG section 7
 "the gate holds" means gate_holds. A3: every primary and excluded-cell row carries boot_sd (SD of the bootstrap means)
 and z = advantage / boot_sd.
+AMENDED by DECISIONS 2026-11-05 14:54Z (coordinator, consistent with the owner 14:10Z narrowing): EXCLUDED_SECONDARY,
+the secondary / regime / tail cells measuring the same dimension as the excluded primaries (vs fugu: vmaf_p5,
+worst_segment_vmaf, delivered_bitrate_kbps, worst_segment_bitrate_kbps, ssim_db_mean, p1203_o46, yin_qoe_vmaf; vs
+dashjs_bola: stall_count, stall_duration_s, worst_stall_s, stall_duration_s p90/p99), are skipped by gate() the same way
+and listed in gate["excluded_cells_descriptive"]; ssim_db_abs_change stays in the gate vs every comparator.
 
 Worst-case sensitivity (descriptive): the primary tests again with, per window and metric, the ML's worst seed and each
 comparator's best replicate (only differs from the main analysis when seeds / replicates are present).
@@ -122,6 +127,17 @@ FAMILY = ("DECISIONS 2026-11-05 14:10Z: 10 one-sided SUPERIORITY tests (Yin QoE 
 # DECISIONS 2026-11-05 14:10Z (owner): the two cells the ML does not win on development data leave the registered family;
 # they are reported with the same estimator, outside Holm, in out["excluded_cells"].
 EXCLUDED_CELLS = frozenset({("fugu", "vmaf_mean"), ("dashjs_bola", "rebuffer_ratio")})
+# DECISIONS 2026-11-05 14:54Z (coordinator, consistent with the owner 14:10Z narrowing): gate cells that measure the
+# same dimension as the 2 excluded primary cells (fugu: picture-quality level; dashjs_bola: stalling) are skipped by
+# gate() in every scan (pooled, regime x metric, tails) and listed descriptively; ssim_db_abs_change (switch smoothness,
+# a different dimension) stays in the gate vs every comparator. stall_duration_s_max is not a GATE_TAILS cell (listed
+# for completeness).
+EXCLUDED_SECONDARY = frozenset(
+    {("fugu", m) for m in ("vmaf_p5", "worst_segment_vmaf", "delivered_bitrate_kbps", "worst_segment_bitrate_kbps",
+                           "ssim_db_mean", "p1203_o46", "yin_qoe_vmaf")}
+    | {("dashjs_bola", m) for m in ("stall_count", "stall_duration_s", "worst_stall_s", "stall_duration_s_p90",
+                                    "stall_duration_s_p99", "stall_duration_s_max")})
+GATE_EXCLUDED = EXCLUDED_CELLS | EXCLUDED_SECONDARY
 # DECISIONS 17:20Z item 7: smallest effects of interest, interpretive labels only (never change a test).
 SESOI_VMAF = 2.0        # VMAF points; about 6 points = 1 JND
 JND_VMAF = 6.0
@@ -720,7 +736,8 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
     p90/p99 stall-time and startup tails) at family-wise one-sided alpha_secondary. Family p-values: normal
     approximation with the bootstrap SD (p_comparator_better_z); the uncorrected cells at 0.05 are listed too.
     The EXCLUDED_CELLS (comparator, metric) pairs are skipped in every scan (pooled, regime x metric, tails) and listed
-    in excluded_cells_descriptive. Output: primary_all_rejected, secondary_ok, gate_holds = both ("pass" = gate_holds)."""
+    in excluded_cells_descriptive; so are the EXCLUDED_SECONDARY cells (same dimension as the excluded primaries;
+    DECISIONS 2026-11-05 14:54Z). Output: primary_all_rejected, secondary_ok, gate_holds = both ("pass" = gate_holds)."""
     sec = res["secondary"]
     cells: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []      # audit R3 A1: EXCLUDED_CELLS are skipped in every scan, reported only
@@ -732,7 +749,7 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
                 continue
             for c, adv in e["ml_advantage"].items():
                 if adv is not None:
-                    (excluded if (c, m) in EXCLUDED_CELLS else cells).append({"where": where, "metric": m, "comparator": c, "ml_advantage": adv["mean"],
+                    (excluded if (c, m) in GATE_EXCLUDED else cells).append({"where": where, "metric": m, "comparator": c, "ml_advantage": adv["mean"],
                                   "p": adv["p_comparator_better_z"], "p_bootstrap": adv["p_comparator_better"]})
 
     scan(sec["metrics"], "pooled", SECONDARY)
@@ -741,7 +758,7 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
     for m, q in GATE_TAILS:
         for c, adv in sec["tails"][_tail_key(m, q)]["ml_advantage"].items():
             if adv is not None:
-                (excluded if (c, _tail_key(m, q)) in EXCLUDED_CELLS else cells).append({"where": "tail", "metric": _tail_key(m, q), "comparator": c,
+                (excluded if (c, _tail_key(m, q)) in GATE_EXCLUDED else cells).append({"where": "tail", "metric": _tail_key(m, q), "comparator": c,
                               "ml_advantage": adv["value"], "p": adv["p_comparator_better_z"],
                               "p_bootstrap": adv["p_comparator_better"],
                               "upper95_one_sided": adv["upper95_one_sided"]})
@@ -759,7 +776,8 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
             "rule": f"gate_holds = primary_all_rejected ({len(res['primary'])} Holm-rejected primaries) AND secondary_ok "
                     f"(no comparator significantly better after Holm, one-sided, family-wise {alpha_secondary}, across "
                     f"{len(cells)} cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the "
-                    f"{len(excluded)} cells of EXCLUDED_CELLS are outside the family, descriptive only; audit R3 A1)"}
+                    f"{len(excluded)} cells of EXCLUDED_CELLS / EXCLUDED_SECONDARY are outside the family, descriptive only; "
+                    f"audit R3 A1, DECISIONS 2026-11-05 14:54Z)"}
 
 
 def natural_mix(ws: list[dict[str, Any]], boot: Boot, shares: dict[str, float]) -> dict[str, Any]:
