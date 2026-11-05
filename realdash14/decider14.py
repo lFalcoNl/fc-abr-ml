@@ -176,7 +176,45 @@ def _decide_with_first(self, buffer_s: float, playing: bool) -> int:
 CandidateSession.decide = _decide_with_first
 
 
+class FcabrSession:
+    """The ML arm = W6's `fcabr` controller (clean implementation of W3's srch pick, pinned config) behind the same /decide + /progress surface as every arm.
+    Selected with RD14_ML=fcabr (config: RD14_FCABR_CONFIG, default fcabr.config.DEFAULT_CONFIG). No logic here: BrowserSession (fcabr.adapters) does the bookkeeping."""
+
+    def __init__(self, name: str, sid: str = "") -> None:
+        from types import SimpleNamespace
+        sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
+        from fcabr import Controller
+        from fcabr.adapters import BrowserSession
+        seed = int(name.rsplit("_s", 1)[1])
+        cfg = os.environ.get("RD14_FCABR_CONFIG")
+        self.ctl = Controller.build(seed=seed, **({"config": cfg} if cfg else {}))
+        self.bs = BrowserSession(self.ctl)
+        self.abandon = SimpleNamespace(net=SimpleNamespace(prob=lambda x: [0.0]), refetch=0)
+        self.ps = SimpleNamespace(segment_index=0)
+        self.meta = {"controller": self.ctl.name, "config_sha256": getattr(self.ctl.cfg, "sha256", None), "first_rung": self.ctl.first_rung()}
+
+    rule = "ml"
+
+    def record(self, d: Any) -> None:
+        self.bs.record(d.rung, d.size_kbit, d.fetch_s, d.final_s, d.rtt_ms / 1000.0)
+        self.ps.segment_index += 1
+
+    def decide(self, buffer_s: float, playing: bool) -> int:
+        return self.bs.decide(buffer_s, playing)
+
+    @property
+    def checking(self) -> bool:
+        return self.bs.checking
+
+    def check(self, k: float, got_kbit: float, ttfb_s: float | None, buffer_s: float) -> bool:
+        ab = bool(self.bs.check(k, got_kbit, ttfb_s, buffer_s))
+        self.abandon.refetch = self.bs.refetch_rung if ab else 0
+        return ab
+
+
 def make_session(policy: str, sid: str) -> MeasuredSession:
+    if policy.startswith("ml_s") and os.environ.get("RD14_ML") == "fcabr":
+        return FcabrSession(policy, sid)                           # W6 fcabr (W3 round-1 pick), same wire protocol
     if policy in RELEASED:
         return ReleasedSession(policy, sid)
     if policy.startswith("ml_s") and media_spec() is not None:
