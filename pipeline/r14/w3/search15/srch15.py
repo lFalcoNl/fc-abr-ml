@@ -199,6 +199,7 @@ class Srch:
         self.rw = False                          # audit-2 step 1 lever srch_rw: exclude infeasible first-step up-switches (rw_rate set by the policy)
         self.rw_rate = 0.0
         self.rw_alpha, self.rw_bmax = 0.0, float("inf")   # rw-soft (coordinator 13:34Z): overrun must exceed alpha * buffer; check only below rw_bmax s
+        self.hys = 0.0                           # X2 fix 4 (switch hysteresis) as a lever, srch_hys = mu: rung = argmax(comb - mu * [r != last]); 0 = off
         self.tv_spread = 0.0                     # audit-1 E5 lever srch_tvs = s_ref: tv scaled by min(2, spread / s_ref), spread = log(P50 / lowest) mean rate over 8 s
 
     def row_index(self, taus6: np.ndarray) -> list[int]:
@@ -317,6 +318,8 @@ class Srch:
         comb = self._comb(J)
         if self.rw and S.playing and 3.0 <= S.buf < self.rw_bmax and not (S.abandon_until > S.t):
             comb = self._rw_mask(comb, traces, S)
+        if self.hys:                                                 # srch_hys (X2 hys_screen.py: comb - mu * 1[r != last], first-max)
+            comb = comb - self.hys * (np.arange(len(comb)) != int(S.last))
         r = pick(comb)
         self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r}
         return r
