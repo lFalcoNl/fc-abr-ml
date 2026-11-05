@@ -373,7 +373,8 @@ def session(arm: str, w: Any, seed: int = 0, o: Opts = ON) -> Any:
         first = o.puffer_first_rung                      # start-rung fix (Opts.puffer_first_rung): the first request is this rung, nothing else changes
     if arm.startswith("released"):
         import released14 as rel
-        pk = int(os.environ.get("R15_PLAN_K", str(K)))
+        import settings15
+        pk = int(settings15.get("R15_PLAN_K", str(K)))
         if pk == K:
             rel.bind_sim(pol, w, sim14._D["C"]._W["tcp"])
         else:                                            # DECISIONS 10:35Z: bind the Puffer arm to the video length pk (the session itself still ends at K)

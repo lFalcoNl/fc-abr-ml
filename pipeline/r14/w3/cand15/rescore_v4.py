@@ -1,4 +1,6 @@
-"""Audit-1 V4: rescore v2 rows (already tagged main@53b0c107) with the V4 primary on-screen rule (sim15/score_main.rescore_row_v4, W1 d0d4b21e, LEAD_S 0.33).
+"""RETIRED for new screens (PIPELINE_SPEED A10, coordinator 20:17Z): run_screen2.py scores rows inline (fcabr InlineScorer, identical: 300/300 on the D300 pick
+cell, results/A7A10_CHECK.md).  Kept only for legacy run_screen.py rows (runners already in flight).
+Audit-1 V4: rescore v2 rows (already tagged main@53b0c107) with the V4 primary on-screen rule (sim15/score_main.rescore_row_v4, W1 d0d4b21e, LEAD_S 0.33).
 m = onscreen_primary, alt = {onscreen_tw, last_download, strict_in_time: differing fields}, "m_mode": "onscreen_primary", "metrics": V4_TAG; the previous m is kept in
 alt["onscreen_tw"] (differences) so nothing is lost.  Checks per row: stall/startup fields equal the previous m.  In place, resumable (V4-tagged rows kept).
   python3 -I rescore_v4.py runs/<dir> [K/N] [KEY,KEY...]   (keys: only files whose name starts with one of them)"""

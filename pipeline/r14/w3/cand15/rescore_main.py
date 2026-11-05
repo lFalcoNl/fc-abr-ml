@@ -1,4 +1,6 @@
-"""Rewrite the v2 rows' metric sets with main's current metrics (sim15/score_main.py).  The simulator wrote them with sim14's old pins (Yin q = delivered bytes);
+"""RETIRED for new screens (PIPELINE_SPEED A10, coordinator 20:17Z): run_screen2.py scores rows inline (fcabr InlineScorer, identical: 300/300 on the D300 pick
+cell, results/A7A10_CHECK.md).  Kept only for legacy run_screen.py rows (runners already in flight).
+Rewrite the v2 rows' metric sets with main's current metrics (sim15/score_main.py).  The simulator wrote them with sim14's old pins (Yin q = delivered bytes);
 the rows hold the copy/arrival/playhead logs, so no simulation is repeated.  Row layout is unchanged (m = onscreen_tw, alt = deltas), plus "metrics": "main@53b0c107"; the
 old-pin primary set is kept as "m_pin52751f7e".   python3 -I rescore_main.py runs/sel_v2 [K/N]   (in place, per file; resumable: rows already tagged are kept)"""
 import json

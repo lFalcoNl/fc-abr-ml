@@ -58,6 +58,8 @@ sys.path.insert(0, str(W3 / "sim14"))
 import candidate14 as CAND14  # noqa: E402
 import ladder14 as L  # noqa: E402
 sys.path.insert(0, str(HERE))
+sys.path.append(str(W3 / "sim15"))          # settings15 only (appended: import order of everything else unchanged)
+import settings15 as SET  # noqa: E402  (run settings: adapter CLI or legacy env)
 import rcabr15 as F1  # noqa: E402
 import rcabr15_f3 as F3  # noqa: E402
 import rcabr15_up as UP  # noqa: E402
@@ -98,10 +100,10 @@ AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB
 def rq_bins_file(x: float) -> Path:
     """audit-1 V3: the level-bin recalibration map (recal15/fit_bins.py) at threshold scale x.  Env R15_RQ_MAP (learning curve, owner task 13:00Z):
     a map re-fitted for a retrained forecaster replaces it (x must be 1)."""
-    if os.environ.get("R15_RQ_MAP"):
+    if SET.get("R15_RQ_MAP"):
         if x != 1.0:
             raise ValueError("R15_RQ_MAP replaces the x=1 bins map only")
-        return Path(os.environ["R15_RQ_MAP"])
+        return Path(SET.get("R15_RQ_MAP"))
     return W3 / "recal15" / f"rq_map_bins_x{x:g}.json"
 
 
@@ -453,7 +455,7 @@ class ReplAwarePolicy:
             import srch15 as SRCH
             self._SRCH = SRCH
             self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"],
-                                    n_segments=int(os.environ.get("R15_PLAN_K", "50")),        # DECISIONS 10:35Z: the planner's video length (76 = all arms bound to the video)
+                                    n_segments=int(SET.get("R15_PLAN_K", "50")),        # DECISIONS 10:35Z: the planner's video length (76 = all arms bound to the video)
                                     tv=self.lv.get("srch_tv", 0.0), tvr=self.lv.get("srch_tvr", 0.0),
                                     tv_cap=self.lv.get("srch_tv_cap", 20.0), tv_ref=self.lv.get("srch_tv_ref", 8.0))
             if any(x in self.lv for x in S16_KEYS):                           # strat16: subclass of Srch; all s16 levers off never gets here
@@ -1033,10 +1035,10 @@ class Candidate15:
 
     def __init__(self, base: Any, levers: dict[str, Any]) -> None:
         self.base, self.levers = base, norm_levers(levers)
-        if os.environ.get("R15_FC_DIR"):                          # learning curve (owner task 13:00Z): the instance's forecaster retrained on a data subset
+        if SET.get("R15_FC_DIR"):                          # learning curve (owner task 13:00Z): the instance's forecaster retrained on a data subset
             from abr.training.capacity6 import as_forecaster, load
             k = int(str(base.key).rsplit("_s", 1)[1])
-            net, _ = load(str(Path(os.environ["R15_FC_DIR"]) / f"rc8_lc_s{k}.pt"))
+            net, _ = load(str(Path(SET.get("R15_FC_DIR")) / f"rc8_lc_s{k}.pt"))
             if list(net.grid) != list(base.policy._grid):
                 raise ValueError("R15_FC_DIR: forecaster grid differs from the policy's")
             base.policy._fc = as_forecaster(net)
