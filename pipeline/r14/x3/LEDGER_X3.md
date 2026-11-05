@@ -68,3 +68,8 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
   with full |d| >= 2 SE: S 7/7, VMAF 12/12, Reb 4/4. Single-seed group (sw15, 9 D1-ladder cells): Spearman S 1.00, VMAF 1.00, Reb 0.99, signs 30/30.
   PASS -> D300 is used. D600 (not needed): 5-seed Spearman S 0.97.
 - Resolution: D300 S 95% CI half-width ~0.3-0.6 (full SEL ~0.35-0.5); forecaster-information cells (D1 ladder) rank exactly.
+
+## Amendment A2 (reporting only; coordinator 13:34Z; before any variant row)
+- Per variant also reported: slow-window "equivalent w" on held-out E = 1 - MAE_variant / MAE_g8c, MAE = mean |z - P50_cal| over slow-window decisions,
+  horizons 2-16 s (log space, after each forecaster's own rq map; g8c = the pick's nets with rq_map_bins_x1, instance pos mod 5). D1 target: w ~ 0.5.
+  Also 1 - pinball ratio. Not a promotion/kill rule. No TCP_INFO input (X1's).
