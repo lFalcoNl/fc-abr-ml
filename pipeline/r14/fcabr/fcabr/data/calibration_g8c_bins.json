@@ -1,22 +1,13 @@
 {
- "what": "audit-1 V3 rq level-bin maps: h[b<i>] (15 taus x 12 horizon columns), bin = number of thresholds lvl reaches; see recal15/rq.py mode 'bins'",
- "taus": [
-  0.01,
-  0.02,
-  0.05,
-  0.1,
-  0.2,
-  0.3,
-  0.4,
-  0.5,
-  0.6,
-  0.7,
-  0.8,
-  0.9,
-  0.95,
-  0.98,
-  0.99
+ "anchor": "c0.4_gnone_q0",
+ "bin_rule": "terciles of lvl over the calibration decisions x x",
+ "bins": [
+  6189.14404296875,
+  42477.00781249999
  ],
+ "cal_list": "recal15/lists/cal_train6.json",
+ "cal_tables_sha256": "acf89f986f9aed3cade1076ef5d061e8a39da8f94fc36c1de6959ed6ef7f49c3",
+ "forecaster_tag": "g8c",
  "grid_s": [
   1.0,
   2.0,
@@ -31,20 +22,6 @@
   40.0,
   48.0
  ],
- "x": 1.0,
- "bins": [
-  6189.14404296875,
-  42477.00781249999
- ],
- "bin_rule": "terciles of lvl over the calibration decisions x x",
- "n_decisions": {
-  "b0": 31719,
-  "b1": 31719,
-  "b2": 31720
- },
- "cal_list": "recal15/lists/cal_train6.json",
- "cal_tables_sha256": "acf89f986f9aed3cade1076ef5d061e8a39da8f94fc36c1de6959ed6ef7f49c3",
- "anchor": "c0.4_gnone_q0",
  "h": {
   "b0": [
    [
@@ -682,5 +659,30 @@
     0.997486
    ]
   ]
- }
+ },
+ "n_decisions": {
+  "b0": 31719,
+  "b1": 31719,
+  "b2": 31720
+ },
+ "source_sha256": "dfac565330e3ec2fa6d5fe6fb42543db196d63040ae9e3975d544c7473431903",
+ "taus": [
+  0.01,
+  0.02,
+  0.05,
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8,
+  0.9,
+  0.95,
+  0.98,
+  0.99
+ ],
+ "what": "audit-1 V3 rq level-bin maps: h[b<i>] (15 taus x 12 horizon columns), bin = number of thresholds lvl reaches; see recal15/rq.py mode 'bins'",
+ "x": 1.0
 }

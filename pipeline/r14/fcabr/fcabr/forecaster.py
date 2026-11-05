@@ -93,6 +93,7 @@ class QuantileNet:
         z = np.load(path)
         if not np.array_equal(z["taus"], TAUS):
             raise ValueError(f"{path}: quantile levels differ from TAUS")
+        self.tag = str(z["tag"]) if "tag" in z else None  # which forecaster (training run) the weights are
         self.grid_s = np.asarray(z["grid_s"], dtype=np.float64)
         self._mu, self._sd = torch.from_numpy(z["mu"]), torch.from_numpy(z["sd"])
         self._layers = [(torch.from_numpy(z[f"w{i}"]), torch.from_numpy(z[f"b{i}"])) for i in range(3)]
@@ -142,6 +143,7 @@ class Calibration:
     def __init__(self, path: Path) -> None:
         d = json.loads(path.read_text())
         self.maps = {k: np.asarray(v, float) for k, v in d["h"].items()}
+        self.forecaster_tag: str | None = d.get("forecaster_tag")  # the forecaster the maps were fitted for
         self.level_bins = [float(b) for b in d.get("bins", [])]  # kbit/s thresholds of the level bins (mode level_bins)
 
     def level_key(self, level_kbps: float) -> str:
@@ -174,6 +176,8 @@ class Forecaster:
     def __init__(
         self, net: QuantileNet, calibration: Calibration, mode: str, slow_mean4: float, slow_median: float
     ) -> None:
+        if net.tag is None or net.tag != calibration.forecaster_tag:
+            raise ValueError(f"forecaster {net.tag!r} paired with a calibration map for {calibration.forecaster_tag!r}")
         self.net, self.calibration, self.mode = net, calibration, mode
         self._slow = (slow_mean4, slow_median)
 

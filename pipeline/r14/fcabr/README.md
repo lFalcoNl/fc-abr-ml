@@ -28,8 +28,8 @@ fcabr/
   adapters.py    SimPolicy (sim15 Policy + fetch rule), BrowserSession (/decide, /progress)
   config.py      one frozen Config (dataclasses), JSON with content sha256 and pinned file hashes
   configs/srch_abm.json   the candidate's configuration
-  data/          media.json (R14 encode: sizes, per-segment VMAF), calibration.json (level maps)
-  models/        forecaster_s{0..4}.npz, trigger_s{0..4}.npz, PROVENANCE.json (source checkpoint hashes)
+  data/          media.json (R14 encode: sizes, per-segment VMAF), calibration_<forecaster>_<mode>.json (level maps)
+  models/        forecaster_<tag>_s{0..4}.npz, trigger_s{0..4}.npz, PROVENANCE.json (source checkpoint hashes)
 tools/           export_models.py (checkpoint -> npz), make_config.py (writes configs/srch_abm.json)
 tests/           test_units.py, test_equivalence.py, equivalence/ (full SEL and browser parity runs + results)
 ```
@@ -73,7 +73,7 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
    - **Calibration** applies a per-horizon PIT level map, fitted on held-out decisions (W3 recal15). The map is
      chosen per decision:
      - `level_bins` (default): by the tercile of the forecaster's own capacity level (thresholds 6189 / 42477 kb/s,
-       fitted on the calibration decisions and stored with the maps, `data/calibration_bins.json`);
+       fitted on the calibration decisions and stored with the maps, `data/calibration_g8c_bins.json`);
      - `all`: a single map;
      - `regime` (srch_abm only): by the online label "slow" when the minimum 4-download mean goodput is below
        1500 kb/s or the median is below 6000 kb/s, else "normal".
@@ -122,6 +122,12 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
 
 ## Disclosures
 
+- **Forecaster pairing.** Each forecaster's weights carry a tag (`g8c`, `f100`), and so does each calibration map
+  (`forecaster_tag`, written by `tools/export_models.py`). `load_config` and the `Forecaster` refuse a config that pairs
+  weights with another forecaster's map. `fcabr.frozen.write` refuses to freeze the retired `g8c` forecaster
+  (AUDIT_ML_R3 B1/D3). The shipping configuration is therefore `srch_abm_rqbins1_never_j2_k76_f100`, once W3 publishes
+  f100 and its map. Every g8c configuration remains a development reference only.
+
 - **Regime label.** The `regime` calibration mode inherits srch_abm's "slow" flag. Its thresholds (1500 / 6000 kb/s
   on the measured goodputs) were copied from the W4b slow-window definition (AUDIT_ML_DEEP §3.3). It is used only by
   the historical `srch_abm` configuration, where fcabr keeps it as explicit config values (`forecast.regime_slow_*`)
@@ -129,8 +135,8 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
   calibration data.
 - **One decision per segment, downward only by abandonment.** As in W1's `svc:` arms, replacements are never
   abandoned and are not decision points.
-- Every constant lives in the configuration (sha256: `srch_abm_rqbins1_never_j2` `a05f0639…`, `srch_abm_rqbins1`
-  `9b4a9a46…`, `srch_abm` `7c200cce…`).
+- Every constant lives in the configuration. Each config file records its own sha256; the frozen manifest
+  (`fcabr/frozen/<config>.json`) pins the code, config, data and models together.
   Nothing reads a global or an environment variable.
 
 ## Equivalence

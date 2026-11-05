@@ -14,6 +14,8 @@ from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 PACKAGE = Path(__file__).resolve().parent
 CONFIGS = PACKAGE / "configs"
 DEFAULT_CONFIG = CONFIGS / "srch_abm_rqbins1_never_j2_k76.json"  # current candidate (W3 pick, horizon = video length)
@@ -159,7 +161,20 @@ def load_config(path: Path | str = DEFAULT_CONFIG) -> Config:
         got = hashlib.sha256((PACKAGE / rel).read_bytes()).hexdigest()
         if got != h:
             raise ValueError(f"{rel}: sha256 {got} != pinned {h}")
+    forecaster_tag(cfg)
     return cfg
+
+
+def forecaster_tag(cfg: Config) -> str:
+    """The tag shared by every seed's forecaster and the calibration map; refuses a mismatched pairing."""
+    cal = json.loads((PACKAGE / "data" / cfg.forecast.calibration).read_text()).get("forecaster_tag")
+    tags = set()
+    for seed in range(len(cfg.abandon.thresholds)):
+        with np.load(cfg.model_path("forecaster", seed)) as z:
+            tags.add(str(z["tag"]) if "tag" in z else None)
+    if cal is None or tags != {cal}:
+        raise ValueError(f"{cfg.name}: forecaster weights {sorted(map(str, tags))} vs calibration map for {cal!r}")
+    return cal
 
 
 def dump_config(cfg: Config, path: Path | str) -> None:

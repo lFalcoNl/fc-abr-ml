@@ -286,12 +286,12 @@ def test_sim_policy_refuses_legacy_clamped_traces(cfg):
 
 
 def test_level_bins_key():
-    cal = Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_bins.json")
+    cal = Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_g8c_bins.json")
     lo, hi = cal.level_bins
     assert set(cal.maps) == {"b0", "b1", "b2"}
     assert cal.level_key(lo - 1.0) == "b0" and cal.level_key(lo) == "b1" and cal.level_key(hi + 1.0) == "b2"
     with pytest.raises(ValueError):
-        Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration.json").level_key(1000.0)
+        Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_g8c_cond.json").level_key(1000.0)
 
 
 @pytest.mark.parametrize("name", ["srch_abm", "srch_abm_rqall", "srch_abm_rqbins1"])
@@ -378,3 +378,25 @@ def test_decider_probability_log_with_the_learned_rule(learned_cfg):
     _, checks, probs = run_decider(sess, 900.0, 30)
     assert checks > 0 and probs and all(0.0 <= p <= 1.0 for p in probs)
     assert sess.abandon.refetch == learned_cfg.abandon.refetch_rung
+
+
+def test_forecaster_and_calibration_must_belong_together(cfg, tmp_path, monkeypatch):
+    import fcabr.config as C  # noqa: N812
+
+    data = tmp_path / "data"
+    data.mkdir()
+    d = json.loads((C.PACKAGE / "data" / cfg.forecast.calibration).read_text())
+    d["forecaster_tag"] = "other"
+    (data / cfg.forecast.calibration).write_text(json.dumps(d))
+    (tmp_path / "models").symlink_to(C.PACKAGE / "models")
+    monkeypatch.setattr(C, "PACKAGE", tmp_path)
+    with pytest.raises(ValueError, match="calibration map for 'other'"):
+        C.forecaster_tag(cfg)
+
+
+def test_freeze_refuses_the_retired_forecaster():
+    from fcabr.frozen import RETIRED_FORECASTERS, write
+
+    assert "g8c" in RETIRED_FORECASTERS
+    with pytest.raises(ValueError, match="retired"):
+        write("srch_abm_rqbins1_never_j2_k76")

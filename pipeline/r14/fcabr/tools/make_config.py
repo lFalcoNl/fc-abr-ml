@@ -8,6 +8,7 @@ srch_abm_rqbins1 = srch_abm with the map of the forecaster's level tercile (W3 r
 srch_abm_rqbins1_never_j2 = rqbins1 + no abandonment (W3 ab_rule never: world, rollout model and browser) + continuation
 jumps of up to 2 rungs (W3 srch_jump 2); accepted E1+E2.
 srch_abm_rqbins1_never_j2_k76 = never_j2 planning to the end of the 76-segment video (W3 R15_PLAN_K=76).
+srch_abm_rqbins1_never_j2_k76_f100 = k76 with the clean forecaster f100 and its own level-bin map (once exported).
 """
 
 from __future__ import annotations
@@ -26,10 +27,21 @@ def sha(rel: str) -> str:
     return hashlib.sha256((PKG / rel).read_bytes()).hexdigest()
 
 
+def pin(cfg: Config) -> Config:
+    """``cfg`` with ``files_sha256`` = the media table, the calibration map and every seed's weight files."""
+    n = len(cfg.abandon.thresholds)
+    files = ["data/media.json", f"data/{cfg.forecast.calibration}"]
+    files += [f"models/{t.format(seed=s)}" for t in (cfg.forecast.model, cfg.abandon.model) for s in range(n)]
+    return dataclasses.replace(cfg, files_sha256={f: sha(f) for f in files})
+
+
+def forecaster(cfg: Config, name: str, tag: str, calibration: str) -> Config:
+    """``cfg`` with the forecaster ``tag`` and its own calibration map."""
+    fc = dataclasses.replace(cfg.forecast, model=f"forecaster_{tag}_s{{seed}}.npz", calibration=calibration)
+    return pin(dataclasses.replace(cfg, name=name, forecast=fc))
+
+
 def main() -> None:
-    files = ["data/media.json", "data/calibration.json"] + [
-        f"models/{k}_s{s}.npz" for k in ("forecaster", "trigger") for s in range(5)
-    ]
     cfg = Config(
         name="srch_abm",
         player=PlayerConfig(
@@ -44,8 +56,8 @@ def main() -> None:
             abandon_lock_frac=0.9,
         ),
         forecast=ForecastConfig(
-            model="forecaster_s{seed}.npz",
-            calibration="calibration.json",
+            model="forecaster_g8c_s{seed}.npz",
+            calibration="calibration_g8c_cond.json",
             calibration_mode="regime",
             regime_slow_mean4_kbps=1500.0,
             regime_slow_median_kbps=6000.0,
@@ -79,21 +91,15 @@ def main() -> None:
             scenario_s=128,
             min_scenario_kbps=1.0,
         ),
-        files_sha256={f: sha(f) for f in files},
     )
-    rqall = dataclasses.replace(
-        cfg, name="srch_abm_rqall", forecast=dataclasses.replace(cfg.forecast, calibration_mode="all")
+    cfg = pin(cfg)
+    rqall = pin(
+        dataclasses.replace(
+            cfg, name="srch_abm_rqall", forecast=dataclasses.replace(cfg.forecast, calibration_mode="all")
+        )
     )
-    rqbins = dataclasses.replace(
-        cfg,
-        name="srch_abm_rqbins1",
-        forecast=dataclasses.replace(cfg.forecast, calibration="calibration_bins.json", calibration_mode="level_bins"),
-        files_sha256={
-            ("data/calibration_bins.json" if f == "data/calibration.json" else f): h
-            for f, h in cfg.files_sha256.items()
-        },
-    )
-    rqbins = dataclasses.replace(rqbins, files_sha256={f: sha(f) for f in rqbins.files_sha256})
+    rqbins = forecaster(cfg, "srch_abm_rqbins1", "g8c", "calibration_g8c_bins.json")
+    rqbins = dataclasses.replace(rqbins, forecast=dataclasses.replace(rqbins.forecast, calibration_mode="level_bins"))
     never_j2 = dataclasses.replace(
         rqbins,
         name="srch_abm_rqbins1_never_j2",
@@ -103,7 +109,10 @@ def main() -> None:
     never_j2_k76 = dataclasses.replace(
         never_j2, name="srch_abm_rqbins1_never_j2_k76", player=dataclasses.replace(never_j2.player, n_segments=76)
     )
-    for c in (cfg, rqall, rqbins, never_j2, never_j2_k76):
+    out = [cfg, rqall, rqbins, never_j2, never_j2_k76]
+    if (PKG / "data" / "calibration_f100_bins.json").exists():  # the clean forecaster with its own map (AUDIT_ML_R3 D3)
+        out.append(forecaster(never_j2_k76, "srch_abm_rqbins1_never_j2_k76_f100", "f100", "calibration_f100_bins.json"))
+    for c in out:
         dump_config(c, PKG / "configs" / f"{c.name}.json")
         print(c.name, c.sha256)
 
