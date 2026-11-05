@@ -20,6 +20,11 @@ import collect as CO  # noqa: E402
 import screen as S  # noqa: E402
 import run15 as R  # noqa: E402
 import rq  # noqa: E402
+import os  # noqa: E402
+N4 = bool(os.environ.get("X1_N4"))                     # N4 pre-filter: also record the 8 intra-download progress inputs (x1/n4feat.py)
+if N4:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import n4feat  # noqa: E402
 
 LIST = W3 / "recal15" / "lists" / "cal_train6.json"
 
@@ -50,6 +55,8 @@ def run_window(tr, seed, lv):
         t = fc0(feats)
         recs[-1]["table"] = np.sort(np.asarray(t, float), axis=0)
         recs[-1]["feats"] = np.asarray(feats, np.float32).copy()
+        if N4:
+            recs[-1]["n4"] = n4feat.n4(n4feat._REC["recs"], C4, recs[-1]["lvl"])
         return t
 
     def scores(state):
@@ -59,6 +66,7 @@ def run_window(tr, seed, lv):
                      "slow": int(pol._slow_of(thr)), "rtt": float(state.rtt_ms) / 1000.0,
                      "dl": float(state.download_history_s[-1]) if state.download_history_s else 0.0})
         return sc0(state)
+    C4 = n4feat.cum(tr) if N4 else None
     SIM._sample_at, R9.features6, inner._fc, inner.scores = sample_at, features6, fc, scores
     try:
         R.ml_session(tr, seed, lv)
@@ -90,11 +98,12 @@ def run_window(tr, seed, lv):
         seen.append(r["rtt"])
         r1 = ((C(r["t_top"]) - C(r["t_top"] - w_)) / w_, r["rtt"] * 1000.0, min(seen) * 1000.0, r["dl"])
         out.append(dict(table=r["table"], lvl=r["lvl"], t0=t0, R=R_real, slow=r["slow"], k=lg["k"], buf=r["buf"], rung=lg["rung"],
-                        rate_next=size / max(dl - r["rtt"], 1e-3), feats=r["feats"], tcp=tcp, t_top=r["t_top"], r1=r1))
+                        rate_next=size / max(dl - r["rtt"], 1e-3), feats=r["feats"], tcp=tcp, t_top=r["t_top"], r1=r1,
+                        n4=r.get("n4", [0.0] * 8)))
     return out
 
 
-KEYS = ("table", "lvl", "t0", "R", "slow", "k", "buf", "rung", "rate_next", "feats", "tcp", "t_top", "r1")
+KEYS = ("table", "lvl", "t0", "R", "slow", "k", "buf", "rung", "rate_next", "feats", "tcp", "t_top", "r1", "n4")
 DT = {"table": np.float32, "R": np.float32, "slow": np.int8, "k": np.int16, "buf": np.float32, "rung": np.int8, "rate_next": np.float32, "feats": np.float32}
 
 
@@ -117,7 +126,21 @@ def main():
     S.LIST = Path(a.list)
     wins = [w for w in json.loads(S.LIST.read_text())["windows"] if w["i"] % n == k][:a.limit]
     R.init()
-    mk = S.loader()
+    if N4:
+        n4feat.install_tap()
+    if os.environ.get("X1_EXT"):                           # R15: extended train6 (train6 lc-zeroed + train15x), sha-checked; same Trace construction as screen.loader
+        import hashlib
+        from abr.data.traces import Trace, TraceSample
+        f = Path(os.environ["X1_EXT"])
+        assert hashlib.sha256(f.read_bytes()).hexdigest().startswith("c34505cd0393ea16"), "extended train6 differs from W3's EXT_SHA"
+        ze = dict(np.load(f))
+
+        def mk(s_, p_):
+            assert s_ == "train6"
+            return Trace(name=str(ze["names"][p_]), seed=0, samples=tuple(TraceSample(bandwidth_kbps=float(b), rtt_ms=float(r), queue_delay_ms=0.0,
+                         jitter_ms=0.0, packet_loss=0.0, cross_traffic=0.0) for b, r in zip(ze["cap"][p_], ze["rtt"][p_])))
+    else:
+        mk = S.loader()
     cols = {c: [] for c in KEYS + ("win", "stratum", "rec")}
     t_start = time.time()
     for j, w in enumerate(wins):
