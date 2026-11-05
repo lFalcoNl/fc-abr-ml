@@ -75,6 +75,26 @@ def main():
             fmt = "{:+.4f}" if max(abs(lo), abs(hi)) < 1 else "{:+.2f}"
             cells.append(f"{fmt.format(est)} [{fmt.format(lo)}, {fmt.format(hi)}] ({fmt.format(x[slow].mean())})")
         L.append(f"| {lab} | " + " | ".join(cells) + " |")
+    # R15 accent (owner, DECISIONS main 2f127287): advantage of each release over the advanced comparators on the 4 target metrics; positive = ML better
+    ADV = [("Yin", lambda m: m["yin_qoe_bitrate"], 1.0), ("reb", lambda m: m["rebuffer_ratio"], -1.0), ("VMAF", lambda m: m["vmaf_mean"], 1.0),
+           ("|dSSIM|dB", lambda m: m["ssim_db_abs_change"], -1.0)]
+    for cl in ("RobustMPC", "Fugu (mode c)"):
+        c = data[cl]
+        L += ["", f"Advantage vs {cl} (positive = ML better; reb and |dSSIM| as comparator - ML), pooled, clustered 95% CI, z = est / bootstrap SD; slow-only in brackets.", "",
+              "| release | " + " | ".join(n for n, _, _ in ADV) + " |", "|---|" + "---|" * len(ADV)]
+        for lab, _ in ARMS:
+            d = data[lab]
+            if len(d) != 1200:
+                continue
+            cells = []
+            for _, f, sg in ADV:
+                x = np.array([sg * (f(d[i]["m"]) - f(c[i]["m"])) for i in ids])
+                est, bs = pooled(x), pooled(x, W)
+                lo, hi = np.percentile(bs, [2.5, 97.5])
+                z = est / bs.std() if bs.std() > 0 else float("nan")
+                fmt = "{:+.4f}" if max(abs(lo), abs(hi)) < 1 else "{:+.2f}"
+                cells.append(f"{fmt.format(est)} [{fmt.format(lo)}, {fmt.format(hi)}] z {z:.1f} ({fmt.format(x[slow].mean())})")
+            L.append(f"| {lab} | " + " | ".join(cells) + " |")
     out = "\n".join(L) + "\n"
     if len(sys.argv) > 1:
         Path(sys.argv[1]).write_text(out)
