@@ -59,14 +59,25 @@ def need():
 
 
 def lens():
+    """Resumable per shard branch ($X3_OUT/r15/lens_part.json); lens.json is written only when every wanted branch is done."""
     OUT.mkdir(parents=True, exist_ok=True)
-    res = {}
-    for b in need():
+    pf = OUT / "lens_part.json"
+    part = json.loads(pf.read_text()) if pf.exists() else {"done": [], "lens": {}}
+    want = [f"r14-w3-r15b-{r}-{k}" for r in ("r1", "r2") for k in range(N_SHARDS[r])]
+    have = set(branches())
+    for b in want:
+        if b in part["done"] or b not in have:
+            continue
         for name, f in shard_files(b):
             if name.startswith("r150_"):
-                res[name] = int(len(np.load(f)["group"]))
-        print(b, len(res), flush=True)
-    (OUT / "lens.json").write_text(json.dumps(res, indent=0))
+                part["lens"][name] = int(len(np.load(f)["group"]))
+        part["done"].append(b)
+        pf.write_text(json.dumps(part))
+        print(b, len(part["lens"]), flush=True)
+    if all(b in part["done"] for b in want):
+        (OUT / "lens.json").write_text(json.dumps(part["lens"], indent=0))
+    else:
+        raise SystemExit(f"lens incomplete: missing {[b for b in want if b not in part['done']]}")
 
 
 def sub(seeds):
