@@ -60,3 +60,20 @@ clean pool (progF/lc/lists/subsets.json f100, 23977 positions; LEDGER a800fd28).
   frontier rows; the acceptance rule is applied with that frontier shape anchored at the f100 baseline (stated limitation; if W3 runs lam80/160 with f100,
   those replace it). Runs start only after W3 publishes the f100 models.
 - B0 gate data = collect_x1 on cal_100.json (clean pool) instead of cal_train6; B1 (if it passes) trains on f100 positions only.
+
+## Amendment 2 (2026-11-05 ~14:00Z): B-fix — realistic SimTCP for the simulated Fugu (coordinator priority, before B1)
+Descriptive measurement already done (x1/tcp_browser.py, burned windows only: v1bola/windows.py list = pilot + parity40 + precheck, 512 windows,
+35460 browser Fugu requests): kernel delivery_rate at request arrival vs trace capacity at the end of the previous download: log ratio median -0.031
+(q10 -0.37, q90 +0.02), corr 0.92 (slow: median -0.026, corr 0.93); in_flight = 0 in 100% of readings. (The in_flight observation motivates R1's
+in_flight rule: disclosed, it was seen before this registration.)
+- Variants of the SIM's TCP emulation only (Fugu's released code + model bbr-20220115-1 unchanged; no Fugu parameter touched):
+  ORIG = fugu13.SimTCP;  R1 = causal kernel-like emulation, fixed a priori, no fitted parameter:
+    delivery_rate(k) = trace kbit delivered over the last min(RTT_{k-1}, transfer time) of chunk k-1's simulated transfer / that interval
+                       (chunk 0: ORIG's rule); rtt = the RTT the previous download saw; min_rtt = min of the RTTs the session's downloads saw;
+    cwnd = ORIG's formula on R1's rate/min_rtt; in_flight = 0.
+- Test (burned windows above; Fugu replayed in sim15 with the browser run's start rung and the same window): per-segment rung agreement with the browser
+  (first request of each index), exact-match share and mean |rung diff|, all / slow / normal, ORIG vs R1, paired by window, recording-clustered CI.
+- Adoption: R1 replaces ORIG for the simulated Fugu iff its exact-match share is higher with the 95% CI of (R1 - ORIG) above 0, OR equal within CI
+  and the delivery_rate/goodput distribution (KS vs browser) is closer. Otherwise ORIG stays, reported.
+- If adopted: released_fugu re-run on SEL 1200 with R1 (Fugu rows only, K=50 and K=76), the pick (imod rows unchanged) re-scored: 12 z raw + sym,
+  VMAF vs Fugu with clustered CI, reported next to the ORIG numbers.
