@@ -304,3 +304,8 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 ## 2026-11-05 13:20Z: audit round 3 = "most advanced ML" check (owner)
 - Owner: after round 2 and the other research finish, run an audit that checks whether this is the most advanced ML we can make.
 - Prompt: pipeline/r14/AUDIT_ML_R3_PROMPT.md (completeness map of every lever family, oracle-gap headroom on the final pick, literature check, validity, code quality; required YES/NO verdict). It starts only after W3 round 2, the data learning curve and X1-X3 have reported. YES = loop stops, then 12-test scoring, CONF, freeze. NO = the ranked untried levers run first.
+
+## 2026-11-05 13:25Z: forecaster trained on a clean pool (CONF out-of-sample)
+- W3 (LEDGER a800fd28) found that the pick's forecaster g8c was trained on train6 positions whose recordings overlap SEL (2731 positions) and CONF (1509 positions). SEL in-sample share was known (17:20Z caveat); the CONF overlap would make CONF partly in-sample for the ML.
+- Rule: the frozen candidate's forecaster (and any ensemble/student/variant) is trained only on the clean pool = train6 minus every SEL, CONF and protected-list recording (23977 positions / 9098 recordings). g8c is retired for anything that reaches CONF. W3's f100 clean retrain becomes the reference forecaster; the pick with f100 on SEL 1200 (imod) is the new baseline and every lever is re-judged against it. X1-X3 use the same pool file.
+- Disclosure: g8c-based SEL numbers so far are in-sample on part of SEL (reported as such).
