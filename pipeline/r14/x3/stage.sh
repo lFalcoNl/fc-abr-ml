@@ -7,7 +7,7 @@ X3=/home/user/fc-abr-ml/pipeline/r14/x3; W3=$X3/../w3; LC=/home/user/fc-abr-ml/p
 export X3_OUT=${X3_OUT:-/home/user/x3out} LADDER14_BASE=/home/user/fc-abr-fable R15_MAIN=/home/user/fc-abr
 M=$X3_OUT/models/$V; L=$X3_OUT/logs; mkdir -p $M $L
 train() {   # at most 3 trainings at once (memory): take the first free of 3 lock slots
-  while true; do for j in 0 1 2; do flock -n $X3_OUT/train.lock.$j nice python3 -I $X3/train_fc.py $V $1 > $L/${V}_train_s$1.log 2>&1 && return 0; [ -f $M/fc_s$1.pt ] && return 0; done; sleep 20; done
+  while true; do for j in 0 1 2; do flock -n $X3_OUT/train.lock.$j nice python3 -I $X3/train_fc.py $V $1 > $L/${V}_train_s$1.log 2>&1 && return 0; [ -f $M/fc_s$1.pt ] && return 0; grep -q Traceback $L/${V}_train_s$1.log 2>/dev/null && return 1; done; sleep 20; done
 }
 for s in 0 1; do [ -f $M/fc_s$s.pt ] || train $s & done; wait
 for s in 0 1; do [ -f $M/fc_s$s.pt ] || { echo "TRAIN FAIL $V s$s"; exit 1; }; done
