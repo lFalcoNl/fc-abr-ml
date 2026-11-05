@@ -70,7 +70,7 @@ def fcabr_session(seed: int) -> Any:
     from fcabr.adapters import BrowserSession
     from fcabr.controller import Controller
 
-    return BrowserSession(Controller.build(seed))
+    return BrowserSession(Controller.build(seed, stacks.PKG_ROOT / "fcabr" / "configs" / f"{stacks.CONFIG}.json"))
 
 
 def drive(trace_kbps: list[float], rtt_ms: list[float], seed: int) -> dict[str, Any]:

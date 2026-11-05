@@ -21,7 +21,9 @@ from typing import Any
 
 W3 = Path(os.environ.get("FCABR_W3", "/home/user/w3")) / "pipeline" / "r14" / "w3"
 CAND15 = W3 / "cand15"
-VARIANT = "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm"
+VARIANT = os.environ.get("FCABR_VARIANT", "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm")  # W3 variant name
+VARIANTS_FILE = os.environ.get("FCABR_VARIANTS_FILE", "variants15_abm.json")  # W3 file that defines it (cand15/)
+CONFIG = os.environ.get("FCABR_CONFIG", "srch_abm")  # fcabr/configs/<name>.json
 PKG_ROOT = Path(__file__).resolve().parents[2]
 
 _ctx: dict[str, Any] = {}
@@ -38,9 +40,7 @@ def setup() -> dict[str, Any]:
 
     screen.set_list("sel")
     run15.init()
-    levers = {v["name"]: v["levers"] for v in json.loads((CAND15 / "variants15_abm.json").read_text())["variants"]}[
-        VARIANT
-    ]
+    levers = {v["name"]: v["levers"] for v in json.loads((CAND15 / VARIANTS_FILE).read_text())["variants"]}[VARIANT]
     screen.VARIANTS[VARIANT] = levers
     _ctx.update(
         run15=run15,
@@ -103,7 +103,7 @@ def run_fcabr(w: Any, seed: int) -> dict[str, Any]:
     out: dict[str, Any] = {}
 
     def session(w_: Any, seed_: int, o: Any) -> Any:
-        ctl = Controller.build(seed_)
+        ctl = Controller.build(seed_, PKG_ROOT / "fcabr" / "configs" / f"{CONFIG}.json")
         pol = SimPolicy(ctl)
         s = run15.sim15.run_session15(pol, pol.fetch_rule, w_, ctl.first_rung(), False, o)
         out["decisions"] = [{"k": x.k, "rung": x.rung, "values": x.values} for x in ctl.log]

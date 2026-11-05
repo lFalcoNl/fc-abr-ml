@@ -1,12 +1,14 @@
-"""Write fcabr/configs/srch_abm.json: the srch_abm candidate (W3, claude/r14-w3) as one hashed configuration.
+"""Write fcabr/configs/*.json: the srch_abm candidate (W3, claude/r14-w3) and its successors, as hashed configurations.
 
 Values are the frozen sw15 base (sim14/frozen/sw15_variant.json, seeds ml_s0..ml_s4) plus the srch_abm levers
 (cand15/variants15_abm.json): srch lam 40, H 6, beam 1, P05/P20/P50 weighted 0.5/0.3/0.2, terminal value 2/s (cap 20 s),
 rq calibration (mode cond = "regime"), srch_abm (the rollout model uses the controller's own abandonment rule).
+srch_abm_rqall = srch_abm with one calibration map for every decision (W3 lever rq_mode all, V3): no regime label.
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import math
 from pathlib import Path
@@ -73,8 +75,12 @@ def main() -> None:
         ),
         files_sha256={f: sha(f) for f in files},
     )
-    dump_config(cfg, PKG / "configs" / "srch_abm.json")
-    print(cfg.sha256)
+    rqall = dataclasses.replace(
+        cfg, name="srch_abm_rqall", forecast=dataclasses.replace(cfg.forecast, calibration_mode="all")
+    )
+    for c in (cfg, rqall):
+        dump_config(c, PKG / "configs" / f"{c.name}.json")
+        print(c.name, c.sha256)
 
 
 if __name__ == "__main__":
