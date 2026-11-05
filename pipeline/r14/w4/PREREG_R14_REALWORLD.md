@@ -283,8 +283,8 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 3. **reserve_fresh browser check:** a fresh 150 slow + 150 normal browser re-check on never-used reserve windows of the
    dev week, in this harness; every one of the 10 point estimates must favour the ML with z >= 2.5. A failure stops and is
    reported; no re-pick.
-4. **Dev-week holdout look:** the gate (section 5) on the dev holdout (holdout hygiene: windows whose recording was read
-   in any dev round are dropped and refilled, the list hash committed before the first holdout look). A failure stops
+4. **Dev-week holdout look:** the gate (section 5) on the dev holdout must hold (holdout hygiene: windows whose recording
+   was read in any dev round are dropped and refilled, the list hash committed before the first holdout look). A failure stops
    and is reported; no re-pick.
 5. **Stage B:** a browser pilot of the same candidate on 300-500 dev-holdout windows in this harness; passes only if all
    10 point estimates favour the ML and the gate holds. Its rows (with the reserve_fresh rows) are the power source of
@@ -292,6 +292,12 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 6. **Freeze** (`freeze_draw14.sh`): prereg + lock, then the drand seed, then the draw (section 6).
 7. **Final look:** every window of the drawn sample by all 5 arms + `dashjs_dynamic`, plus the fastSwitch-off
    replicate (section 3); analysed once (section 5).
+
+**"The gate holds"** (steps 4 and 5; audit R3 A1, DECISIONS 2026-11-05 14:34Z) means `gate_holds` of
+`analysis14.gate()`: `primary_all_rejected` (all 10 registered primaries Holm-rejected) AND `secondary_ok` (no comparator
+significantly better after Holm on the secondary / regime x metric / p90-p99 tail family of section 5). The 2 excluded
+cells (fugu:vmaf_mean, dashjs_bola:rebuffer_ratio) are skipped in every scan of the gate and reported descriptively only.
+
 None of the rows of steps 1-5 is test data. The dev week (DECISIONS 02:40Z): 2024-05-01..07, drawn by
 `draw_devweek14.py` (seed committed first, LEDGER, added to the excluded months; commits d65d623, 7629790), holds the
 dev holdout, the confirm set, the reserve and the stage-B windows as disjoint sets, each read only under its rule, with
