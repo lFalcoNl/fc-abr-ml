@@ -288,3 +288,9 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 - Facts (W1): the browser video has 76 segments; every session stops at 100 s of media (50 segments played); browser Fugu/RobustMPC bind their lookahead to 76; the sim bound all arms to 50.
 - Rule: no arm may use knowledge of the experiment's 100-s cut-off. Every planning arm (ML, Fugu, RobustMPC) binds to the video length (76) in both sim and browser; the comparators' released browser behaviour is unchanged. W3 re-runs the pick at 76 as the paired round-2 baseline.
 - Browser rebuffer calibration (audit R2 validity a): W1 runs the fcabr pick on a 100-window burned slice (50 slow / 50 normal) after the V5 build and kit e2e; a full 472-window run on workers after the weekly reset only if the slice leaves the sign of the sym BOLA rebuffer lead undetermined (worker quota is reserved for the final run).
+
+## 2026-11-05 12:45Z: forecaster data learning curve (owner)
+- Owner asked whether the ML is short of training data (train6: 28000 x 240-s windows, 2022-01-01..14, ~1900 h). Neither audit tested data quantity.
+- W3 retrains the pick's forecaster stack unchanged on nested 25/50/100% recording subsets of the train6 training positions (2 draws at 25/50%), rq calibration re-fitted per subset; comparators unchanged. Measured: held-out forecast pinball/coverage (slow and pooled) and SEL 1200 imod 12-test z.
+- Rule (pre-registered in LEDGER before training): 50%->100% < 0.05 VMAF vs Fugu and < 2% slow pinball gain = not data-limited, stop. Log-linear extrapolation to 6x data >= +0.2 VMAF vs Fugu with no worse rebuffer vs BOLA = propose a data expansion.
+- A data expansion needs a separate entry here first: candidate Puffer days checked against every protected/registered split and the R14 final-draw pool; the added days are excluded from the draw pool before any download.
