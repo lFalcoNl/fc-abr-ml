@@ -22,3 +22,11 @@ Base: origin/claude/r14-w3 e7647c4b.  Harness check: the pick through harness.py
 - Frontier/paired control: pick lam 40/80/160 at K=50 (sel_v2ms imod), the K under which all three exist. The K=76 pick is reported alongside as a descriptive pair.
 - Disclosure: the pick's forecaster and rq map were fit on train6, so its J features on train6 decisions are in-sample (audit R2: no measurable inflation); the student may over-trust them on SEL.
   Teacher values are hindsight-optimistic (clairvoyant continuation).
+
+## Amendment A1 (2026-11-05 13:35Z, coordinator rule; round 0 running, no gate or result seen yet)
+- Clean pool: all 2240 training windows are in W3's clean pool (progF/lc/lists/subsets.json f100.positions, a800fd28): 2240/2240 checked. No change to the data.
+- Forecaster: rounds 0–2 as registered run on the pick's current forecaster (g8c, which overlapped SEL/CONF recordings) and serve only as the method's development/gate check.
+  The SEL cell is collected and trained again, unchanged otherwise, with the pick on the clean f100 forecaster + its rq map (W3's R15_FC_DIR / R15_RQ_MAP) once W3 publishes them.
+  Rounds 0–2 are repeated on the same windows and folds, and the kill gate is applied again to the f100 data. SEL pairs with W3's runs/sel_v2imod_lcf100 pick rows.
+  The lam 80/160 frontier with f100: use W3's rows if they exist; otherwise I run them with the same imod rule and register them here first.
+- If f100 is not published, nothing goes to SEL from the g8c students (g8c features are in-sample on SEL recordings).
