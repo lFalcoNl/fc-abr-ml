@@ -102,6 +102,7 @@ class Probe:
         if self._last_fc is not None:
             rec["f6"], rec["tab"] = self._last_fc
         self._last_fc = None
+        self._cur = (traces, St)
         if callable(self.decider):
             r = int(self.decider(rec, self))
         else:

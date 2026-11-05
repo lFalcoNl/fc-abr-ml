@@ -53,3 +53,22 @@ harness.py change: stores the true clock rec["t"] for offline labels only (never
 - Pass -> gate 2 (registered here before it runs): hazard-weighted low scenario or an up-switch buffer guard at hazard > h, screened on X3's validated D300 screen.
   Then SEL 1200 imod on f100, only if the cell beats the lam frontier.
 - Disclosure: the g8c forecaster was trained on train6 including these positions, so B0 is in-sample (optimistic). This makes the gate conservative for h.
+
+### HZ gate 1 result (results/hz_gate1.json): PASS as registered, small effect
+n = 109,760 decisions. Base rate of y: 6.6% slow, 3.2% normal.
+- Primary (B0 = P05/P20/P50): delta log-loss +0.00412 [+0.00144, +0.00700]. Relative gain 2.3%.
+  AUC B0 0.698 -> B1 0.720; slow 0.734 -> 0.735 (no gain on slow windows); hazard alone 0.716 (not the audit's 0.86).
+- Onset subset: +0.00413 [+0.00232, +0.00587]; slow AUC 0.678 -> 0.696.
+- P05-only baseline: +0.00684 [+0.00349, +0.01020]; slow AUC 0.672 -> 0.730.
+
+### HZ gate 2, pre-registered before any screen row (smoke rows on 10 windows deleted; control 'pick' through hz_screen = W3's stored rows 10/10 after rescore)
+Code/model (sha256[:12]): bcc668e9b6b9 harness.py; d4c212d337c9 hz_lever.py; 9794161f8701 hz_screen.py; a3686d10975b hz_score.py; 34946049cf4c models/hz.npz; 24617d978138 lists/D300.json; 
+- Model: models/hz.npz (hz_lever.py fit, train6 hz data only). p = B1 probability (scenario-path features + mean of the two fold MLP logits). Mean p 0.049; p > 0.2 on 1.9% of decisions (3.8% slow).
+- Cells, pick on g8c (K=50):
+  - x2hz_mix: comb' = (1-p) comb + p J_out. J_out = the pick's search on the P05 path with ticks 2..7 = min(P05, 180 kb/s).
+  - x2hz_guard: no up-switch while p > 0.2.
+- Screen: X3's validated D300 (200 slow + 100 normal SEL windows), instance i mod 2. Paired vs W3's stored pick rows at instance i mod 2 (sel_v2ms, V4-rescored).
+  Pooled 50/50, recording-clustered bootstrap. S = dVMAF − 617·dReb (X3 kappa).
+- Kill: S < 0. If both are killed, stop.
+- Continue: the surviving cell with the higher S goes to SEL 1200 imod on f100, after refitting the hazard with f100 features on the same train6 data. Paired vs runs/sel_v2imod_lcf100.
+  Accept only if it beats the frontier (r2_frontier rule, raw AND sym) and latency p99 < 50 ms. Mix adds one search scenario; smoke p99 was up to 42 ms (Python sim).
