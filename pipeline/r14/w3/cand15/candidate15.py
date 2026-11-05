@@ -902,6 +902,8 @@ class ReplAwarePolicy:
         if self._s16:
             self._srch.commit(rung)
         n_rep, cov, ecov = F1.fs_replay(self.rungs, k, buf, last, rung, tgt, in_ab, playing)
+        if not getattr(self, "last_fast_switch", True):                   # N3 fs off: no replacement chain (sim15 does none; W6 23:12Z bookkeeping fix)
+            n_rep = 0
         if n_rep:
             for i in range(cov, k):
                 self.rungs[i] = rung
