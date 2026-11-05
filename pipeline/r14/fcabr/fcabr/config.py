@@ -1,0 +1,168 @@
+"""All parameters of the controller, in one frozen configuration with a content hash.
+
+A configuration is a JSON file (``fcabr/configs/*.json``) parsed into :class:`Config`. ``Config.sha256`` is the
+sha256 of its canonical JSON; :func:`load_config` refuses a file whose recorded ``sha256`` differs, and checks the
+sha256 of every data and model file the configuration names.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from dataclasses import asdict, dataclass, field, fields
+from pathlib import Path
+from typing import Any, TypeVar
+
+PACKAGE = Path(__file__).resolve().parent
+CONFIGS = PACKAGE / "configs"
+DEFAULT_CONFIG = CONFIGS / "srch_abm.json"
+
+
+@dataclass(frozen=True)
+class PlayerConfig:
+    """dash.js 4.7.4 behaviour that the controller models (``rollout``) and mirrors (``controller``)."""
+
+    n_segments: int  # segments per session
+    first_rung: int  # rung of segment 0 (the controller's start rung)
+    startup_buffer_s: float  # playback starts once this much media is buffered
+    buffer_target_s: float  # dash.js stableBufferTime
+    top_buffer_target_s: float  # dash.js bufferTimeAtTopQuality (applies while the last rung is the top rung)
+    safe_factor: float  # fastSwitch replaces only with >= safe_factor x segment of buffer (safeBufferLevel)
+    abandon_lock_s: float  # AbandonRequestsRule ABANDON_LOAD: increases refused this long after an abandonment
+    quality_change_s: float  # measured dead time between two requests when the rung changes
+    abandon_lock_frac: float  # where between two decisions the controller places a detected abandonment (mirror)
+
+
+@dataclass(frozen=True)
+class ForecastConfig:
+    """Quantile capacity forecaster and its calibration map."""
+
+    model: str  # weight file, relative to fcabr/models, with ``{seed}``
+    calibration: str  # calibration map file, relative to fcabr/data
+    calibration_mode: str  # "regime" (map chosen by the online regime label) or "all" (one map)
+    regime_slow_mean4_kbps: float  # regime label: slow if the lowest 4-download mean goodput is below this ...
+    regime_slow_median_kbps: float  # ... or the median goodput is below this
+
+
+@dataclass(frozen=True)
+class AbandonConfig:
+    """Learned abandonment rule (trigger network + guards) and the cost model of an abandonment."""
+
+    model: str  # trigger weight file, relative to fcabr/models, with ``{seed}``
+    thresholds: tuple[float, ...]  # trigger threshold per seed (before ``threshold_scale``)
+    threshold_scale: float
+    margin_s: float  # steady-rate test margin
+    queue_fill: float  # share of the bottleneck queue assumed stale when abandoning (the rule's own estimate)
+    guard_s: float  # buffer guard (s); inf = no guard
+    min_k_s: float  # earliest second at which the trigger may fire
+    steady_min_k_s: float  # earliest second at which the steady-rate test may fire
+    persist: int  # consecutive positive checks needed
+    refetch_rung: int  # rung re-requested after an abandonment
+    queue_s: float  # bottleneck queue (s of the median goodput) of the rule's queue estimate
+    queue_min_kbit: float
+    queue_max_kbit: float
+    cost_fill: float  # share of the link's queue that the abandoned request leaves to drain (the model's cost)
+
+
+@dataclass(frozen=True)
+class PlannerConfig:
+    """Receding-horizon search over calibrated capacity scenarios."""
+
+    stall_price: float  # VMAF points per second of stall or startup delay
+    horizon: int  # continuation segments after the first one
+    beam: int
+    quantiles: tuple[float, ...]  # scenario quantile paths, lowest first
+    weights: tuple[float, ...]  # scenario weights, same order
+    terminal_value_per_s: float  # VMAF points per second of buffer left at the end of a rollout
+    terminal_cap_s: float  # buffer above this earns no terminal value
+    scenario_s: int  # length of a scenario path (s)
+    min_scenario_kbps: float  # floor of a scenario path's per-second capacity
+
+
+@dataclass(frozen=True)
+class Config:
+    """The complete controller configuration."""
+
+    name: str
+    player: PlayerConfig
+    forecast: ForecastConfig
+    abandon: AbandonConfig
+    planner: PlannerConfig
+    files_sha256: dict[str, str] = field(default_factory=dict)  # data/model files, relative to the package
+
+    @property
+    def sha256(self) -> str:
+        return hashlib.sha256(canonical(self.to_dict()).encode()).hexdigest()
+
+    def to_dict(self) -> dict[str, Any]:
+        d = asdict(self)
+        d["abandon"]["guard_s"] = None if math.isinf(self.abandon.guard_s) else self.abandon.guard_s
+        return d
+
+    def model_path(self, kind: str, seed: int) -> Path:
+        tmpl = self.forecast.model if kind == "forecaster" else self.abandon.model
+        return PACKAGE / "models" / tmpl.format(seed=seed)
+
+
+def canonical(obj: Any) -> str:
+    return json.dumps(obj, sort_keys=True, separators=(",", ":"))
+
+
+T = TypeVar("T")
+
+
+def _build(cls: type[T], d: dict[str, Any]) -> T:
+    names = {f.name for f in fields(cls)}  # type: ignore[arg-type]
+    if set(d) != names:
+        raise ValueError(f"{cls.__name__}: expected keys {sorted(names)}, got {sorted(d)}")
+    kw = {k: tuple(v) if isinstance(v, list) else v for k, v in d.items()}
+    return cls(**kw)
+
+
+def from_dict(d: dict[str, Any]) -> Config:
+    ab = dict(d["abandon"])
+    ab["guard_s"] = math.inf if ab["guard_s"] is None else float(ab["guard_s"])
+    cfg = Config(
+        name=d["name"],
+        player=_build(PlayerConfig, d["player"]),
+        forecast=_build(ForecastConfig, d["forecast"]),
+        abandon=_build(AbandonConfig, ab),
+        planner=_build(PlannerConfig, d["planner"]),
+        files_sha256=dict(d.get("files_sha256", {})),
+    )
+    validate(cfg)
+    return cfg
+
+
+def validate(cfg: Config) -> None:
+    p, pl = cfg.player, cfg.planner
+    if cfg.forecast.calibration_mode not in ("regime", "all"):
+        raise ValueError(f"calibration_mode {cfg.forecast.calibration_mode!r}")
+    if len(pl.quantiles) != len(pl.weights) or not pl.quantiles:
+        raise ValueError("planner.quantiles and planner.weights must have the same nonzero length")
+    if pl.horizon < 0 or pl.beam < 1 or pl.stall_price <= 0:
+        raise ValueError("planner horizon >= 0, beam >= 1, stall_price > 0")
+    if not 0 <= p.first_rung or p.n_segments < 1:
+        raise ValueError("player.first_rung >= 0, n_segments >= 1")
+
+
+def load_config(path: Path | str = DEFAULT_CONFIG) -> Config:
+    """Read a configuration, check its recorded hash and the hash of every file it pins."""
+    d = json.loads(Path(path).read_text())
+    want = d.pop("sha256", None)
+    cfg = from_dict(d)
+    if want is not None and want != cfg.sha256:
+        raise ValueError(f"{path}: recorded sha256 {want} != content sha256 {cfg.sha256}")
+    for rel, h in cfg.files_sha256.items():
+        got = hashlib.sha256((PACKAGE / rel).read_bytes()).hexdigest()
+        if got != h:
+            raise ValueError(f"{rel}: sha256 {got} != pinned {h}")
+    return cfg
+
+
+def dump_config(cfg: Config, path: Path | str) -> None:
+    """Write ``cfg`` with its content hash."""
+    d = cfg.to_dict()
+    d["sha256"] = cfg.sha256
+    Path(path).write_text(json.dumps(d, indent=1, sort_keys=True) + "\n")
