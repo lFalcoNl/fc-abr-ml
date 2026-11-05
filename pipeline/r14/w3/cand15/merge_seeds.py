@@ -1,7 +1,8 @@
 """Audit-1 multi-seed rows -> one row per window and ML cell: the mean over the 5 ML seeds of every numeric metric (m, alt, st scalars), so that score_screen.py /
 analysis14 (one paired row per window and arm, recording-clustered bootstrap) run unchanged.  Comparator rows (seed-free) are copied from runs/<list>_v2.
 Rows must be rescored with main's metrics first (rescore_main.py runs/<list>_v2ms).  A cell is merged only when every window has every seed.
-  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4]      ->  runs/<list>_v2msavg/<key>.jsonl (+ comparator files)"""
+  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4] [--bola-fix]   ->  runs/<list>_v2msavg/<key>.jsonl (+ comparator files)
+--bola-fix: dashjs_bola rows from runs/<list>_v2bf (audit-1 V1 fixed port) instead of runs/<list>_v2."""
 import glob
 import json
 import shutil
@@ -27,8 +28,10 @@ def mean_dict(ds):
 
 
 def main():
-    lst = sys.argv[1]
-    seeds = [int(x) for x in (sys.argv[2] if len(sys.argv) > 2 else "0,1,2,3,4").split(",")]
+    args = [x for x in sys.argv[1:] if not x.startswith("--")]
+    bf = "--bola-fix" in sys.argv
+    lst = args[0]
+    seeds = [int(x) for x in (args[1] if len(args) > 1 else "0,1,2,3,4").split(",")]
     src, base = HERE / "runs" / f"{lst}_v2ms", HERE / "runs" / f"{lst}_v2"
     dst = HERE / "runs" / f"{lst}_v2msavg"
     dst.mkdir(exist_ok=True)
@@ -51,8 +54,14 @@ def main():
                          "m": mean_dict([r["m"] for r in rs]), "alt": {}, "st": mean_dict([r["st"] for r in rs])})
         (dst / f"{key}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
         print("merged", key, len(rows), "windows x", len(seeds), "seeds")
-    for f in glob.glob(str(base / "dashjs_*.jsonl")) + glob.glob(str(base / "released_*.jsonl")):
+    for f in glob.glob(str(dst / "dashjs_*.jsonl")) + glob.glob(str(dst / "released_*.jsonl")):
+        Path(f).unlink()
+    bola = glob.glob(str(HERE / "runs" / f"{lst}_v2bf" / "dashjs_bola*.jsonl")) if bf else glob.glob(str(base / "dashjs_bola*.jsonl"))
+    if bf and not bola:
+        raise SystemExit("--bola-fix: no runs/<list>_v2bf/dashjs_bola rows")
+    for f in glob.glob(str(base / "dashjs_throughput*.jsonl")) + bola + glob.glob(str(base / "released_*.jsonl")):
         shutil.copy(f, dst / Path(f).name)
+    print("comparators copied; BOLA from", "v2bf (fixed port)" if bf else "v2")
 
 
 if __name__ == "__main__":

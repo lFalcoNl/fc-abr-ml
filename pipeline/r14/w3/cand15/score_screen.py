@@ -205,7 +205,8 @@ def main():
     ap.add_argument("--list", default="screen")
     ap.add_argument("--rows", default=None, help="v2 rows dir under runs/ (e.g. sel_v2); outputs go to results/<rows>/")
     ap.add_argument("--scoring", default="onscreen_tw", choices=("onscreen_tw", "last_download", "strict_in_time"))
-    ap.add_argument("--calibrated", default="off", choices=("off", "on", "both"))
+    ap.add_argument("--calibrated", default="off", choices=("off", "on", "both", "sym", "rawsym"),
+                    help="sym (audit-1 V2): every arm incl. the ML scaled by its own browser/sim slow ratio (v1bola/results/SYM_CAL.json; BOLA = fixed port); rawsym = off + sym")
     a = ap.parse_args()
     import screen as S
     S.set_list(a.list)
@@ -232,9 +233,17 @@ def main():
     wins = {w["i"]: w for w in json.loads(S.LIST.read_text())["windows"]}
     nslow = sum(1 for i in full if wins[i]["stratum"] == "slow")
     rat = browser_ratios()
-    for mode in (("off", "on") if a.calibrated == "both" else (a.calibrated,)):
-        cal = mode == "on"
-        row_of = lambda i, k: calibrate_row(full[i][k], rat[k]) if (cal and k in rat) else full[i][k]  # noqa: E731
+    modes = {"both": ("off", "on"), "rawsym": ("off", "sym")}.get(a.calibrated, (a.calibrated,))
+    for mode in modes:
+        cal = mode in ("on", "sym")
+        if mode == "sym":
+            sc = json.loads((W3 / "v1bola" / "results" / "SYM_CAL.json").read_text())
+            rat = {k: {"slow": {"rebuffer": v["slow"], "stall_count": v["slow"]}, "normal": {"rebuffer": 1.0, "stall_count": 1.0}} for k, v in sc.items()}
+            rat_ml = rat.pop("ml")
+            row_of = lambda i, k: calibrate_row(full[i][k], rat[k] if k in rat else rat_ml)  # noqa: E731
+        else:
+            rat = browser_ratios()
+            row_of = lambda i, k: calibrate_row(full[i][k], rat[k]) if (cal and k in rat) else full[i][k]  # noqa: E731
         rows_by_key = {k: [row_of(i, k) for i in sorted(full)] for k in keys}
         summ = summarize(rows_by_key)
         comp_rows = []
@@ -244,7 +253,8 @@ def main():
                 comp_rows.append({"i": i, "name": r["name"], "arm": ARM_MAP[c], "score": r["m"], "stratum": r["stratum"], "regime": r["stratum"]})
         res_all, t0 = {}, time.time()
         for key in (a.only.split(",") if a.only else list(S.VARIANTS)):
-            ml_rows = [{"i": i, "name": full[i][key]["name"], "arm": "ml", "score": full[i][key]["m"], "stratum": full[i][key]["stratum"],
+            mlr = (lambda i: row_of(i, key)) if mode == "sym" else (lambda i: full[i][key])  # noqa: E731
+            ml_rows = [{"i": i, "name": full[i][key]["name"], "arm": "ml", "score": mlr(i)["m"], "stratum": full[i][key]["stratum"],
                         "regime": full[i][key]["stratum"]} for i in sorted(full)]
             res = A.analyse(ml_rows + comp_rows, seed=a.seed, b=a.b, tests=A.default_tests())
             pooled, regime, tail = losses_of(A, res)
@@ -262,10 +272,10 @@ def main():
             print(f"[{mode}] {key}: {res['passed']}/{res['of']} primaries, min_z {min_z:.2f}, secondary violations {res_all[key]['n_secondary_violations']} "
                   f"({len(pooled)}p/{len(regime)}r/{len(tail)}t)  [{time.time() - t0:.0f}s]", flush=True)
         doc = {"analysis14_sha256": a_sha, "analysis14_ref": "origin/main", "B": a.b, "seed": a.seed, "list": lname, "rows": a.rows, "scoring": a.scoring, "metrics": sorted(TAGS), "calibrated": cal,
-               "calibration_ratios": rat if cal else None, "n_windows": len(full), "n_slow": nslow, "n_normal": len(full) - nslow,
+               "calibration_mode": mode, "calibration_ratios": ({**rat, "ml": rat_ml} if mode == "sym" else rat) if cal else None, "n_windows": len(full), "n_slow": nslow, "n_normal": len(full) - nslow,
                "sim": "sim15 replacement ON, abandon block ON, dash.js 4.7.4 port, qc_delay_s 0.36 for all arms",
                "variants": res_all, "comparators": {c: summ[c] for c in COMPS}}
-        sfx = tag + ("_cal" if cal else "")
+        sfx = tag + {"on": "_cal", "sym": "_sym"}.get(mode, "")
         (odir / f"SCREEN{sfx}.json").write_text(json.dumps(doc, indent=1))
         with gzip.open(odir / f"rows_screen{sfx}.jsonl.gz", "wt") as g:
             for k in keys:

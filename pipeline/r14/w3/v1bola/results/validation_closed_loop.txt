@@ -1,0 +1,54 @@
+dashjs_bola        slow   n=127 | browser VMAF 84.49  kbps 2378  stall 1.362s  redownloads 20.1  abandons 0.48
+   sim14like  VMAF 85.41 (sim-browser +0.92 [-0.05,+1.86])  kbps 2644 (+266 [+168,+363])  stall 0.650s (-0.712 [-1.006,-0.458])  rebuf-ratio 0.485% (-0.655pp [-0.926,-0.420])
+              rung agreement 44.9% [40.6,49.4], within 1 rung 73.9%, windows >=90%: 6%;  redownloads 0.0, abandons 0.42, mean rung browser/sim 3.83/4.08
+   repl_noqc  VMAF 80.00 (sim-browser -4.49 [-5.55,-3.43])  kbps 1691 (-688 [-829,-546])  stall 0.665s (-0.697 [-0.979,-0.451])  rebuf-ratio 0.500% (-0.640pp [-0.882,-0.418])
+              rung agreement 32.4% [28.0,37.1], within 1 rung 58.0%, windows >=90%: 7%;  redownloads 23.1, abandons 0.30, mean rung browser/sim 3.83/2.98
+   old        VMAF 77.18 (sim-browser -7.31 [-8.47,-6.14])  kbps 1452 (-926 [-1080,-777])  stall 0.798s (-0.564 [-0.824,-0.346])  rebuf-ratio 0.631% (-0.508pp [-0.736,-0.301])
+              rung agreement 28.1% [23.6,32.7], within 1 rung 51.1%, windows >=90%: 6%;  redownloads 24.7, abandons 0.23, mean rung browser/sim 3.83/2.62
+   fix        VMAF 84.81 (sim-browser +0.32 [-0.40,+1.04])  kbps 2543 (+165 [+85,+246])  stall 1.034s (-0.328 [-0.559,-0.122])  rebuf-ratio 0.856% (-0.283pp [-0.485,-0.097])
+              rung agreement 51.6% [47.4,55.6], within 1 rung 78.7%, windows >=90%: 9%;  redownloads 20.3, abandons 0.37, mean rung browser/sim 3.83/4.01
+dashjs_bola        normal n=345 | browser VMAF 97.27  kbps 5896  stall 0.002s  redownloads 1.4  abandons 0.03
+   sim14like  VMAF 97.20 (sim-browser -0.07 [-0.22,+0.05])  kbps 5824 (-72 [-97,-47])  stall 0.000s (-0.002 [-0.003,-0.001])  rebuf-ratio 0.000% (-0.002pp [-0.003,-0.001])
+              rung agreement 97.4% [96.4,98.3], within 1 rung 98.8%, windows >=90%: 94%;  redownloads 0.0, abandons 0.01, mean rung browser/sim 6.85/6.86
+   repl_noqc  VMAF 97.10 (sim-browser -0.17 [-0.36,-0.02])  kbps 5757 (-140 [-190,-95])  stall 0.000s (-0.002 [-0.003,-0.001])  rebuf-ratio 0.000% (-0.002pp [-0.003,-0.001])
+              rung agreement 95.9% [94.2,97.4], within 1 rung 97.3%, windows >=90%: 93%;  redownloads 1.2, abandons 0.03, mean rung browser/sim 6.85/6.81
+   old        VMAF 96.88 (sim-browser -0.39 [-0.64,-0.19])  kbps 5679 (-217 [-291,-150])  stall 0.000s (-0.002 [-0.003,-0.001])  rebuf-ratio 0.000% (-0.002pp [-0.003,-0.001])
+              rung agreement 94.0% [91.9,96.0], within 1 rung 95.7%, windows >=90%: 91%;  redownloads 1.8, abandons 0.05, mean rung browser/sim 6.85/6.75
+   fix        VMAF 97.12 (sim-browser -0.15 [-0.31,-0.02])  kbps 5821 (-76 [-100,-51])  stall 0.000s (-0.002 [-0.003,-0.001])  rebuf-ratio 0.000% (-0.002pp [-0.003,-0.001])
+              rung agreement 97.8% [96.9,98.5], within 1 rung 98.8%, windows >=90%: 94%;  redownloads 0.9, abandons 0.04, mean rung browser/sim 6.85/6.86
+dashjs_bola        all    n=472 | browser VMAF 93.83  kbps 4950  stall 0.368s  redownloads 6.5  abandons 0.15
+   sim14like  VMAF 94.03 (sim-browser +0.19 [-0.08,+0.48])  kbps 4968 (+19 [-17,+54])  stall 0.175s (-0.193 [-0.280,-0.120])  rebuf-ratio 0.130% (-0.177pp [-0.254,-0.112])
+              rung agreement 83.3% [80.7,86.0], within 1 rung 92.1%, windows >=90%: 70%;  redownloads 0.0, abandons 0.12, mean rung browser/sim 6.04/6.11
+   repl_noqc  VMAF 92.50 (sim-browser -1.34 [-1.71,-0.98])  kbps 4663 (-287 [-344,-230])  stall 0.179s (-0.189 [-0.267,-0.118])  rebuf-ratio 0.134% (-0.173pp [-0.249,-0.109])
+              rung agreement 78.8% [75.4,82.0], within 1 rung 86.7%, windows >=90%: 70%;  redownloads 7.1, abandons 0.10, mean rung browser/sim 6.04/5.78
+   old        VMAF 91.58 (sim-browser -2.26 [-2.75,-1.79])  kbps 4542 (-408 [-481,-339])  stall 0.215s (-0.153 [-0.225,-0.087])  rebuf-ratio 0.170% (-0.138pp [-0.203,-0.080])
+              rung agreement 76.3% [72.6,79.8], within 1 rung 83.7%, windows >=90%: 68%;  redownloads 7.9, abandons 0.10, mean rung browser/sim 6.04/5.64
+   fix        VMAF 93.81 (sim-browser -0.03 [-0.25,+0.19])  kbps 4939 (-11 [-41,+18])  stall 0.278s (-0.090 [-0.150,-0.030])  rebuf-ratio 0.230% (-0.078pp [-0.136,-0.026])
+              rung agreement 85.4% [83.1,87.7], within 1 rung 93.4%, windows >=90%: 71%;  redownloads 6.1, abandons 0.13, mean rung browser/sim 6.04/6.09
+dashjs_throughput  slow   n=127 | browser VMAF 86.34  kbps 2498  stall 1.498s  redownloads 16.6  abandons 0.76
+   sim14like  VMAF 88.02 (sim-browser +1.68 [+1.16,+2.21])  kbps 2746 (+248 [+171,+328])  stall 0.795s (-0.704 [-1.124,-0.232])  rebuf-ratio 0.603% (-0.662pp [-1.035,-0.253])
+              rung agreement 50.6% [46.1,55.3], within 1 rung 82.0%, windows >=90%: 8%;  redownloads 0.0, abandons 0.41, mean rung browser/sim 4.01/4.30
+   repl_noqc  VMAF 87.96 (sim-browser +1.62 [+1.23,+2.01])  kbps 2788 (+290 [+227,+358])  stall 0.945s (-0.554 [-0.932,-0.115])  rebuf-ratio 0.748% (-0.517pp [-0.840,-0.127])
+              rung agreement 60.2% [56.2,64.1], within 1 rung 86.7%, windows >=90%: 13%;  redownloads 13.7, abandons 0.39, mean rung browser/sim 4.01/4.32
+   old        VMAF 87.01 (sim-browser +0.66 [+0.22,+1.09])  kbps 2641 (+143 [+83,+208])  stall 1.358s (-0.140 [-0.530,+0.304])  rebuf-ratio 1.145% (-0.119pp [-0.447,+0.258])
+              rung agreement 61.4% [57.1,65.7], within 1 rung 86.6%, windows >=90%: 14%;  redownloads 13.6, abandons 0.53, mean rung browser/sim 4.01/4.17
+   fix        VMAF 87.01 (sim-browser +0.66 [+0.23,+1.09])  kbps 2641 (+143 [+82,+207])  stall 1.358s (-0.140 [-0.522,+0.309])  rebuf-ratio 1.145% (-0.119pp [-0.446,+0.287])
+              rung agreement 61.4% [57.2,65.6], within 1 rung 86.6%, windows >=90%: 14%;  redownloads 13.6, abandons 0.53, mean rung browser/sim 4.01/4.17
+dashjs_throughput  normal n=345 | browser VMAF 97.33  kbps 5911  stall 0.025s  redownloads 1.2  abandons 0.03
+   sim14like  VMAF 97.24 (sim-browser -0.09 [-0.21,+0.02])  kbps 5830 (-81 [-104,-59])  stall 0.000s (-0.025 [-0.058,-0.003])  rebuf-ratio 0.000% (-0.024pp [-0.054,-0.003])
+              rung agreement 98.0% [97.2,98.7], within 1 rung 99.0%, windows >=90%: 94%;  redownloads 0.0, abandons 0.01, mean rung browser/sim 6.87/6.87
+   repl_noqc  VMAF 97.28 (sim-browser -0.05 [-0.13,+0.03])  kbps 5840 (-70 [-88,-54])  stall 0.000s (-0.025 [-0.060,-0.003])  rebuf-ratio 0.000% (-0.024pp [-0.056,-0.003])
+              rung agreement 98.4% [97.8,99.0], within 1 rung 99.2%, windows >=90%: 96%;  redownloads 0.4, abandons 0.02, mean rung browser/sim 6.87/6.88
+   old        VMAF 97.24 (sim-browser -0.09 [-0.17,-0.02])  kbps 5830 (-80 [-96,-65])  stall 0.000s (-0.025 [-0.055,-0.003])  rebuf-ratio 0.000% (-0.024pp [-0.055,-0.003])
+              rung agreement 98.3% [97.7,98.9], within 1 rung 99.2%, windows >=90%: 95%;  redownloads 0.6, abandons 0.04, mean rung browser/sim 6.87/6.87
+   fix        VMAF 97.24 (sim-browser -0.09 [-0.17,-0.02])  kbps 5830 (-80 [-98,-65])  stall 0.000s (-0.025 [-0.059,-0.003])  rebuf-ratio 0.000% (-0.024pp [-0.056,-0.003])
+              rung agreement 98.3% [97.6,98.9], within 1 rung 99.2%, windows >=90%: 95%;  redownloads 0.6, abandons 0.04, mean rung browser/sim 6.87/6.87
+dashjs_throughput  all    n=472 | browser VMAF 94.37  kbps 4992  stall 0.421s  redownloads 5.4  abandons 0.23
+   sim14like  VMAF 94.76 (sim-browser +0.38 [+0.20,+0.57])  kbps 5000 (+8 [-23,+38])  stall 0.214s (-0.208 [-0.324,-0.072])  rebuf-ratio 0.162% (-0.196pp [-0.300,-0.084])
+              rung agreement 85.3% [82.8,87.7], within 1 rung 94.4%, windows >=90%: 71%;  redownloads 0.0, abandons 0.12, mean rung browser/sim 6.10/6.18
+   repl_noqc  VMAF 94.78 (sim-browser +0.40 [+0.26,+0.55])  kbps 5019 (+27 [-0,+53])  stall 0.254s (-0.167 [-0.275,-0.046])  rebuf-ratio 0.201% (-0.157pp [-0.253,-0.053])
+              rung agreement 88.1% [86.2,90.1], within 1 rung 95.9%, windows >=90%: 73%;  redownloads 4.0, abandons 0.12, mean rung browser/sim 6.10/6.19
+   old        VMAF 94.49 (sim-browser +0.12 [-0.02,+0.25])  kbps 4972 (-20 [-42,+3])  stall 0.365s (-0.056 [-0.160,+0.066])  rebuf-ratio 0.308% (-0.050pp [-0.139,+0.054])
+              rung agreement 88.4% [86.2,90.3], within 1 rung 95.8%, windows >=90%: 74%;  redownloads 4.1, abandons 0.17, mean rung browser/sim 6.10/6.14
+   fix        VMAF 94.49 (sim-browser +0.12 [-0.02,+0.24])  kbps 4972 (-20 [-42,+4])  stall 0.365s (-0.056 [-0.163,+0.060])  rebuf-ratio 0.308% (-0.050pp [-0.143,+0.054])
+              rung agreement 88.4% [86.4,90.3], within 1 rung 95.8%, windows >=90%: 74%;  redownloads 4.1, abandons 0.17, mean rung browser/sim 6.10/6.14

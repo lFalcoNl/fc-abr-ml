@@ -44,6 +44,7 @@ def main():
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--v2", action="store_true", help="panel items 1+2: released arms start at rung 2, rows hold all three scoring modes + copy/arrival/playhead logs; rows go to runs/<list>_v2/")
     ap.add_argument("--start0", action="store_true", help="with --v2: released arms keep the OLD start rung 0 (rows to runs/<list>_v2_start0/; decomposition of the start-rung effect under identical metrics)")
+    ap.add_argument("--bola-fix", action="store_true", help="audit-1 V1: sim15 Opts(bola_fix=True) (dash.js BOLA replacement placeholder + qc dead time); rows to runs/<list>_v2bf/")
     ap.add_argument("--seeds", default=None, help="audit-1: ML seeds per window, e.g. 0,1,2,3,4 (rows to runs/<list>_v2ms/<key>.sd<s>...; comparators are seed-free and refused)")
     ap.add_argument("--list", default="screen", help="screen (default, rows in runs/), sel, conf or a path; rows of non-default lists go to runs/<list>/")
     a = ap.parse_args()
@@ -56,6 +57,12 @@ def main():
     if a.start0:
         RUNS = RUNS.parent / (RUNS.name + "_start0")
     seeds = [int(x) for x in a.seeds.split(",")] if a.seeds else None
+    if a.bola_fix:
+        if not a.v2 or seeds is not None or a.start0:
+            raise SystemExit("--bola-fix: v2 comparator rows only")
+        import dataclasses
+        R.SCREEN_OPTS_V2 = dataclasses.replace(R.SCREEN_OPTS_V2, bola_fix=True)
+        RUNS = RUNS.parent / (RUNS.name + "bf")
     if seeds is not None:
         if not a.v2 or a.start0:
             raise SystemExit("--seeds needs --v2 (and not --start0)")
