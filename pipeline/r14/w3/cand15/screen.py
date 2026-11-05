@@ -100,6 +100,9 @@ def play_one(w, key: str, seed: int):
     return m, st
 
 
+_REFUSED = False
+
+
 def play_one_v2(w, key: str, seed: int, start0: bool = False):
     """v2 row payload: (m, alt, st).  m = metrics under the PRIMARY rule (onscreen_tw); alt = {mode: {field: value}} only the fields of the other two modes that differ
     from m (stall/startup fields are identical in all modes), so that all three metric sets are stored: {**m, **alt[mode]}.  st also holds the per-index copies
@@ -112,12 +115,15 @@ def play_one_v2(w, key: str, seed: int, start0: bool = False):
         s = sim15.session(key, w, 0, o)
     import score15
     try:
+        if _REFUSED:                 # the pin check refused once in this process (it git-fetches main per call, ~0.5 s): same outcome, skip the call
+            raise RuntimeError("refusing to run (cached)")
         ms = score15.score_modes(s, R.sim14.K)
         m = ms["onscreen_tw"]
         alt = {k: {f: v for f, v in ms[k].items() if m.get(f) != v} for k in ("last_download", "strict_in_time")}
     except RuntimeError as e:        # sim14.score14 refuses (its pins != main's MANIFEST since main 53b0c107): rows carry the logs only; sim15/score_main.py (rescore_main.py) scores them
         if "refusing to run" not in str(e):
             raise
+        globals()["_REFUSED"] = True
         rb = [float(x) for x in s.rebuffer_s]
         m = {"unscored": True, "stall_duration_s": sum(rb), "startup_time_s": float(s.startup_s), "stall_count": float(sum(1 for x in rb if x > 1e-6)),
              "rebuffer_ratio": sum(rb) / (sum(rb) + 2.0 * R.sim14.K), "worst_stall_s": max(rb)}
