@@ -30,3 +30,12 @@ Base: origin/claude/r14-w3 e7647c4b.  Harness check: the pick through harness.py
   Rounds 0–2 are repeated on the same windows and folds, and the kill gate is applied again to the f100 data. SEL pairs with W3's runs/sel_v2imod_lcf100 pick rows.
   The lam 80/160 frontier with f100: use W3's rows if they exist; otherwise I run them with the same imod rule and register them here first.
 - If f100 is not published, nothing goes to SEL from the g8c students (g8c features are in-sample on SEL recordings).
+
+## Result R0 (2026-11-05 ~13:45Z): all three variants KILLED at round 0. Stop, nothing goes to SEL (pre-registered rule)
+Data: round 0 (roll-in = the pick, g8c forecaster), 2240 train6 windows, 109,760 labelled decisions. Cross-fit one-step clairvoyant regret, pooled 50/50, recording-clustered 95% CI (results/gate_r0.json):
+- pick regret 2.217 J/decision (slow 4.11, normal 0.32); the pick agrees with the teacher on 63.7% of slow and 96.0% of normal decisions.
+- (a) student alone: +2.039 [+1.698, +2.392] -> kill. Slow 8.16 vs 4.11. It switches up relative to the pick in 22.7% of slow decisions and down in 3.1%: it copies the oracle's up-switches, which only pay off with knowledge of the future.
+- (b1) top3: -0.002 [-0.036, +0.036] -> kill (upper bound >= 0). Agrees with the pick on 98.0% of decisions: no information beyond the pick.
+- (b2) prior: +0.073 [-0.003, +0.156] -> kill.
+Reading: the predictable part of the oracle's choice is already in the pick's search. What remains is future information that the causal inputs (forecast, history, state) do not carry. This matches audit R2 V2: normal windows are already at the clairvoyant level, and the slow gap is forecast information.
+Under the rule that a variant killed at round r is not taken to SEL, rounds 1–2, the f100 re-collection (A1) and SEL are not run. No new cell is opened without a new LEDGER entry.
