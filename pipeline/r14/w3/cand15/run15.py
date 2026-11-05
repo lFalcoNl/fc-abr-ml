@@ -131,8 +131,26 @@ def cand15(seed: int, lv: dict[str, Any]) -> Any:
     return _BUILT[k]
 
 
+_PREV: dict[Any, Any] = {}
+
+
+def prev_r11c(seed: int) -> Any:
+    """The RP13 ML candidate r11c, built exactly as RP13's simulator harness built it (fc-abr-fable pipeline/cand13.specs('r11c') + specs13.build:
+    RC-ABR 10 planner + its learned11 abandonment rule); first rung 0 (r11c has no chunk0).  Comparison-table reference only."""
+    if seed not in _PREV:
+        sys.path.insert(0, str(Path("/home/user/fc-abr-fable") / "pipeline"))
+        import cand13
+        import specs13
+        _PREV[seed] = specs13.build(cand13.specs("r11c")[f"ml_s{seed}"])
+    return _PREV[seed]
+
+
 def ml_session(w: Any, seed: int, lv: dict[str, Any], o: sim15.Opts = SCREEN_OPTS) -> Any:
-    """One sim15 session of the wrapped ML (svc family: consulted once per new segment)."""
+    """One sim15 session of the wrapped ML (svc family: consulted once per new segment).  lv {"prev": "r11c"}: the RP13 candidate instead."""
+    if lv.get("prev") == "r11c":
+        pol = prev_r11c(seed)
+        pol.reset()
+        return sim15.run_session15(sim14._watch(pol), pol.fetch_rule, w, 0, False, o)
     c = cand15(seed, lv)
     return sim15.run_session15(sim14._watch(c.policy), c.fetch_rule, w, c.first_rung(), False, o)
 
