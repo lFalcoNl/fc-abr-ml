@@ -2,9 +2,11 @@
 
     python3 -I -m fcabr.pipeline screen --w3 ROOT --list d300 --config CONFIG [--shard K/N] [--out DIR] [--cache DIR]
     python3 -I -m fcabr.pipeline gate --arm ml=GLOB --arm dashjs_throughput=GLOB ... [--ref REF] --out gate.json
+    python3 -I -m fcabr.pipeline compare --runs RUNS_DIR [--spec SPEC.json] [--out OUT.md]
+    python3 -I -m fcabr.pipeline collect SHARD_OUTPUT ... --out MERGED.jsonl [--expect N] [--commit MSG]
     python3 -I -m fcabr.pipeline boot PLAN.json K N
 
-Further stages (data, bank, train, calibrate, gate, compare, collect) are added here as they move into fcabr.
+Further stages (data, bank, train, calibrate) are added here as they move into fcabr.
 """
 
 from __future__ import annotations
@@ -30,6 +32,15 @@ def main(argv: list[str]) -> int:
     gt.add_argument("--b", type=int, default=10000)
     gt.add_argument("--seed", type=int, default=14050)
     gt.add_argument("--out", type=Path, required=True)
+    cp = sub.add_parser("compare", help="descriptive table of arms vs a reference arm and the comparators")
+    cp.add_argument("--runs", type=Path, required=True, help="rows directory the spec's globs are relative to")
+    cp.add_argument("--spec", type=Path, default=None, help="spec JSON (default: the R9->R14 release baseline)")
+    cp.add_argument("--out", type=Path, default=None)
+    co = sub.add_parser("collect", help="verify a run's shard outputs (manifests) and merge them")
+    co.add_argument("outputs", nargs="+", type=Path)
+    co.add_argument("--out", type=Path, required=True)
+    co.add_argument("--expect", type=int, default=None)
+    co.add_argument("--commit", default=None, help="commit the merged rows and record with this message")
     bt = sub.add_parser("boot", help="run a runner plan (preflight, stages, push)")
     bt.add_argument("plan")
     bt.add_argument("k")
@@ -47,6 +58,20 @@ def main(argv: list[str]) -> int:
         print(
             "GATE", g["decision"], f"{g['primary_passed']}/{g['primary_of']}", f"min z {g['primary_min_z']:.2f}", a.out
         )
+        return 0
+    if a.stage == "collect":
+        from fcabr.pipeline.collect import collect
+
+        rec = collect(a.outputs, a.out, a.expect, a.commit)
+        print("COLLECTED", rec["rows"], "rows from", len(rec["shards"]), "shards ->", a.out)
+        return 0
+    if a.stage == "compare":
+        from fcabr.pipeline.compare import RELEASE_BASELINE, Spec, table
+
+        text = table(Spec.load(a.spec) if a.spec else RELEASE_BASELINE, a.runs)
+        if a.out:
+            a.out.write_text(text)
+        print(text)
         return 0
     from fcabr.pipeline.screen import ScreenArgs, run
 

@@ -113,3 +113,28 @@ def test_row_cache(tmp_path):
     c.put(k, {"i": 2, "m": {"vmaf_mean": 80.0}})  # same row: fine
     with pytest.raises(RuntimeError, match="different row"):
         c.put(k, {"i": 2, "m": {"vmaf_mean": 81.0}})
+
+
+def test_collect(tmp_path):
+    from fcabr.pipeline.collect import collect
+
+    outs = []
+    for k in range(2):
+        ident = identity("screen", "", [], seeds="imod", shard=(k, 2))
+        out = tmp_path / f"rows.s{k}of2.jsonl"
+        m = open_run(out, ident)
+        out.write_text("".join(json.dumps({"i": i, "run_key": m["run_key"]}) + "\n" for i in range(k, 6, 2)))
+        close_run(out)
+        outs.append(out)
+    rec = collect(outs, tmp_path / "merged.jsonl", expect=6)
+    assert rec["rows"] == 6 and [
+        json.loads(x)["i"] for x in (tmp_path / "merged.jsonl").read_text().splitlines()
+    ] == list(range(6))
+    with pytest.raises(RuntimeError, match="cover"):
+        collect(outs[:1], tmp_path / "m2.jsonl")
+    other = tmp_path / "other.s1of2.jsonl"
+    m = open_run(other, identity("screen", "", [], seeds="0", shard=(1, 2)))
+    other.write_text(json.dumps({"i": 1, "run_key": m["run_key"]}) + "\n")
+    close_run(other)
+    with pytest.raises(RuntimeError, match="different runs"):
+        collect([outs[0], other], tmp_path / "m3.jsonl")

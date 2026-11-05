@@ -129,3 +129,12 @@ def test_recorded_gate_check() -> None:
         pytest.skip("no recorded gate check")
     cells = json.loads(f.read_text())["cells"]
     assert len(cells) == 8 and all(c["identical"] for c in cells.values())
+
+
+def test_recorded_compare_and_collect_checks() -> None:
+    """C2 compare: byte-identical REL_BASELINE_R15.md; collect: merged D300 rows identical to W3's committed rows."""
+    c, k = RESULTS / "COMPARE_CHECK.json", RESULTS / "COLLECT_CHECK.json"
+    if not (c.exists() and k.exists()):
+        pytest.skip("no recorded compare / collect check")
+    assert json.loads(c.read_text())["byte_identical"]
+    assert json.loads(k.read_text())["identical_to_w3_committed_d300"] == 300
