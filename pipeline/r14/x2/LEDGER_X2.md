@@ -72,3 +72,11 @@ Code/model (sha256[:12]): bcc668e9b6b9 harness.py; d4c212d337c9 hz_lever.py; 979
 - Kill: S < 0. If both are killed, stop.
 - Continue: the surviving cell with the higher S goes to SEL 1200 imod on f100, after refitting the hazard with f100 features on the same train6 data. Paired vs runs/sel_v2imod_lcf100.
   Accept only if it beats the frontier (r2_frontier rule, raw AND sym) and latency p99 < 50 ms. Mix adds one search scenario; smoke p99 was up to 42 ms (Python sim).
+
+### HZ gate 2 result (results/hz_gate2.json; D300, instance i mod 2, paired vs the pick, S = dVMAF − 617·dReb)
+- x2hz_mix: S −0.083 [−0.575, +0.431]. dVMAF −0.737 [−0.861, −0.623] (slow −1.344); dReb −0.00106 [−0.00193, −0.00023]; dYin −210; 5.4 deviations per session. KILLED (S < 0): it moves along the lam frontier.
+- x2hz_guard: S +0.064 [−0.228, +0.353]. dVMAF −0.169 [−0.315, −0.059] (slow −0.264); dReb −0.00038 [−0.00088, +0.00007] (slow −0.00071); dYin −8; 0.32 deviations per session. Survives (S > 0, CI includes 0).
+  For comparison, the pick at lam160 vs lam40 (full SEL imod) gives −0.259 VMAF / −0.00042 reb.
+- Latency: medians of per-session p99 are 21 ms (mix) and 16 ms (guard). The per-session p99 maxima are 59 and 66 ms, measured with 4 parallel processes.
+  The guard adds only an MLP over the pick, so the pooled per-decision p99 must be measured on the SEL rows before any acceptance.
+- Next (as registered): guard -> SEL 1200 imod on f100 after refitting the hazard on f100 features. Waiting for W3 to publish the f100 forecaster/rq map and runs/sel_v2imod_lcf100 (not on origin/claude/r14-w3 a850ae41).
