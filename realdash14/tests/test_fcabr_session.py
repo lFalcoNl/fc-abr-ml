@@ -55,3 +55,27 @@ def test_wire_equals_browsersession_and_latency():
         lat.append((time.perf_counter() - t) * 1000)
     lat.sort()
     assert lat[int(0.99 * (len(lat) - 1))] < 50.0, lat[-3:]
+
+
+def test_handle_loop_over_a_socket():
+    """The decider's own per-connection loop (handle) with an FcabrSession: /decide and /progress over a socket pair, as the browser sends them."""
+    import json
+    import socket
+    import threading
+    a, b = socket.socketpair()
+    th = threading.Thread(target=D.handle, args=(b,), daemon=True)
+    th.start()
+    f = a.makefile("rw")
+    f.write(json.dumps({"policy": "ml_s2", "sid": "t"}) + "\n"); f.flush(); f.readline()
+    def call(body):
+        f.write(json.dumps(body) + "\n"); f.flush()
+        return json.loads(f.readline())
+    r0 = call({"path": "/decide", "k": 0, "buffer_s": 0.0, "playing": False, "last": None})
+    assert r0["rung"] in range(8) and "meta" in r0
+    r1 = call({"path": "/decide", "k": 1, "buffer_s": 2.0, "playing": True, "last": {"rung": r0["rung"], "bytes": 90000, "fetch_s": 0.5, "final_s": 0.4, "ttfb_s": 0.06, "abandoned": False}})
+    assert r1["rung"] in range(8)
+    if r1["check"]:
+        p = call({"path": "/progress", "sec": 1.0, "got_kbit": 600.0, "ttfb_s": 0.06, "buffer_s": 2.0})
+        assert p["abandon"] in (True, False) and "prob" in p
+    a.close()
+    th.join(timeout=5)

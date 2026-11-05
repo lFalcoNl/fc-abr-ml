@@ -191,6 +191,7 @@ class FcabrSession:
         self.bs = BrowserSession(self.ctl)
         self.abandon = SimpleNamespace(net=SimpleNamespace(prob=lambda x: [0.0]), refetch=0)
         self.ps = SimpleNamespace(segment_index=0)
+        self.policy = SimpleNamespace(k=None)                      # handle() reads ms.policy.tcp / .k (no Puffer TCP state here)
         self.meta = {"controller": self.ctl.name, "config_sha256": getattr(self.ctl.cfg, "sha256", None), "first_rung": self.ctl.first_rung()}
 
     rule = "ml"
