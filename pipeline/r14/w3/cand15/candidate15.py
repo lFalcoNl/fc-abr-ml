@@ -76,7 +76,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -256,6 +256,15 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             raise ValueError("srch replaces the planner: it does not stack with the other levers")
     elif any(lv.get(x) not in (None, 0, False, "none", "None") for x in SRCH_KEYS[1:]):
         raise ValueError("srch_* levers need srch=1")
+    # audit-1 E2: srch_fade = weight of the train6 fade scenario (search15/fade_e2.json); srch_jump = continuation jumps up to +-k rungs.  Present only when on.
+    if lv.get("srch_fade") not in (None, 0, 0.0, False, "none", "None"):
+        if not out.get("srch") or not (0.0 < float(lv["srch_fade"]) < 1.0):
+            raise ValueError("srch_fade needs srch and 0 < w < 1")
+        out["srch_fade"] = float(lv["srch_fade"])
+    if lv.get("srch_jump") not in (None, 0, 1, False, "none", "None"):
+        if not out.get("srch") or int(lv["srch_jump"]) < 2:
+            raise ValueError("srch_jump needs srch and k >= 2")
+        out["srch_jump"] = int(lv["srch_jump"])
     # srch_abm (model-world consistency): srch's rollout model uses the ML's own abandonment rule (Candidate15.__init__); present only when on
     if lv.get("srch_abm") not in (None, 0, False, "none", "None"):
         if not out.get("srch"):
@@ -414,6 +423,10 @@ class ReplAwarePolicy:
                                         tree=lv.get("s16_tree"), tree_dt=lv.get("s16_dt", 4.0), alpha=lv.get("s16_alpha"), ah=bool(lv.get("s16_ah")),
                                         ah_lo=lv.get("s16_ah_lo", 4), ah_hi=lv.get("s16_ah_hi", 10), ah_sp=lv.get("s16_ah_sp", 0.0),
                                         vf=(W3 / lv["s16_vf"]) if lv.get("s16_vf") else None, vf_w=lv.get("s16_vf_w", 1.0))
+            if "srch_fade" in self.lv:                                         # audit-1 E2
+                self._srch.fade_w = self.lv["srch_fade"]
+            if "srch_jump" in self.lv:
+                self._srch.jump = self.lv["srch_jump"]
         if self.lv["switch_weight"] is not None:
             inner.cfg = dataclasses.replace(inner.cfg, switch_weight=self.lv["switch_weight"])
         if "vu" in self.lv or "ct" in self.lv or "la" in self.lv or "up_f" in self.lv or F3.TEST_FORCE:
@@ -774,7 +787,7 @@ class ReplAwarePolicy:
             if self._rq is not None and self._rq.mode == "bins":
                 self._rq.lvl = float(lvl)                                   # rq_mode bins: the bin of the forecaster's own level
             table = np.sort(inner._fc(feats), axis=0)                       # (taus, horizons) log relative capacity: the planner's own forecast
-            traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms))
+            traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms), lvl)
             S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
             if self._s16:
                 self._srch.begin(inner, state, k, table, lvl, abandoned, self._first)
@@ -809,7 +822,7 @@ class ReplAwarePolicy:
             for i in range(cov, k):
                 self.rungs[i] = rung
         if self.lv.get("ab_rule") == "plan":                                # audit-1 E1: the decision context the planner-owned abandonment rule reuses
-            self._abp_ctx = {"traces": traces, "k": k, "rungs": list(self.rungs) + [rung], "ab_rem": ab_rem}
+            self._abp_ctx = {"traces": traces[:len(self._srch.taus)], "k": k, "rungs": list(self.rungs) + [rung], "ab_rem": ab_rem}
         self._prev = {"d": rung, "l0": last, "refused": bool(in_ab and rung > last), "p": p}
         self._thr.append(float(state.throughput_kbps))                      # the slow classification of lever rq (srch + rq); unused otherwise
         if D is not None:

@@ -57,6 +57,10 @@ def key_of(lv: dict[str, Any]) -> str:
             k += f"_tvf{n['srch_tv_ref']:g}"
         if n.get("srch_abm"):
             k += "_abm"
+        if "srch_fade" in n:
+            k += f"_fd{n['srch_fade']:g}"
+        if "srch_jump" in n:
+            k += f"_j{n['srch_jump']}"
     if "ab_rule" in n:
         k += f"_abr{n['ab_rule']}" + (f"m{n['ab_plan_margin']:g}{n['ab_plan_proxy'][0]}" if n["ab_rule"] == "plan" else "")
     if n.get("s16_tree"):

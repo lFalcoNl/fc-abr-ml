@@ -22,6 +22,7 @@ rebuilt state with the true absolute clock; both with the TRUE trace as the sing
 """
 from __future__ import annotations
 
+import json
 import math
 import sys
 from pathlib import Path
@@ -118,6 +119,7 @@ class RungValues(SB.Searcher):
     # points per second of stall; tv / tvr are VMAF points per second of buffer.  A rollout that reaches the end of the video gets no terminal value.
     tv = tvr = 0.0
     tv_cap, tv_ref = 20.0, 8.0
+    jump = 1
 
     def tvf(self, S: B.St) -> float:
         if self.tv == 0.0 and self.tvr == 0.0:
@@ -140,7 +142,9 @@ class RungValues(SB.Searcher):
                 cand = []
                 seen = set()
                 for _, Sx, stx in nodes:
-                    for rr in dict.fromkeys((Sx.last, max(0, Sx.last - 1), min(E.n - 1, Sx.last + 1))):
+                    kids = (Sx.last, max(0, Sx.last - 1), min(E.n - 1, Sx.last + 1)) if self.jump == 1 else \
+                        tuple([Sx.last] + [min(E.n - 1, max(0, Sx.last + d)) for a in range(1, self.jump + 1) for d in (-a, a)])
+                    for rr in dict.fromkeys(kids):
                         S2, i2 = self.adv(Sx, rr)
                         kk = S2.key()
                         if kk in seen:
@@ -177,12 +181,22 @@ class Srch:
         self.q_name, self.taus = q_name, q_levels(q_name)
         self.last: dict[str, Any] = {}
         self.fetch_rule: Any = None              # lever srch_abm: the ML's own abandonment rule in the rollout model (None = rule A1, as oracle B)
+        self.fade_w = 0.0                        # audit-1 E2 lever srch_fade: weight of the train6 fade scenario (fade_e2.json); 0 = off
+        self.jump = 1                            # audit-1 E2 lever srch_jump: continuation children last + d, |d| <= jump (1 = hold/-1/+1 = off)
+        self.fade_log_rel: Any = None
 
     def row_index(self, taus6: np.ndarray) -> list[int]:
         return [int(np.flatnonzero(np.isclose(taus6, q))[0]) for q in self.taus]
 
-    def scenario_traces(self, rates: np.ndarray, grid: np.ndarray, taus6: np.ndarray, rtt_ms: float) -> list[Any]:
-        return [make_trace(scenario_bw(grid, rates[i]), rtt_ms, f"scen{q}") for i, q in zip(self.row_index(taus6), self.taus)]
+    def scenario_traces(self, rates: np.ndarray, grid: np.ndarray, taus6: np.ndarray, rtt_ms: float, lvl: float | None = None) -> list[Any]:
+        out = [make_trace(scenario_bw(grid, rates[i]), rtt_ms, f"scen{q}") for i, q in zip(self.row_index(taus6), self.taus)]
+        if self.fade_w:                                              # E2: the fade scenario (mean capacity over [0, g] = lvl * exp(profile(g))), appended last
+            if self.fade_log_rel is None:
+                d = json.loads((HERE / "fade_e2.json").read_text())
+                self.fade_log_rel = (np.asarray(d["grid_s"], float), np.asarray(d["log_rel"], float))
+            g, lr = self.fade_log_rel
+            out.append(make_trace(scenario_bw(grid, float(lvl) * np.exp(np.interp(grid, g, lr))), rtt_ms, "fade"))
+        return out
 
     def values_on(self, traces: list[Any], S: B.St) -> np.ndarray:
         """(K scenarios, 8) objective of every first rung on the given traces from state S (S.t on the traces' clock)."""
@@ -209,12 +223,13 @@ class Srch:
                 env.fetch = penalized(self.fetch_rule, 0.5)
             sr = RungValues(env, self.H, self.beam)
             sr.tv, sr.tvr, sr.tv_cap, sr.tv_ref = self.tv, self.tvr, self.tv_cap, self.tv_ref
+            sr.jump = self.jump
             J.append(sr.values(S, self.lam))
         return np.asarray(J, float)
 
     def choose(self, traces: list[Any], S: B.St) -> int:
         J = self.values_on(traces, S)
-        comb = combine(J, self.risk)
+        comb = combine(J, self.risk) if not self.fade_w else (1.0 - self.fade_w) * combine(J[:-1], self.risk) + self.fade_w * J[-1]
         r = pick(comb)
         self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r}
         return r
