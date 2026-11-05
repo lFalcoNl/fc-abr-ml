@@ -1,8 +1,14 @@
 # fcabr: forecast-calibrated, abandonment-aware ABR for dash.js
 
-`fcabr` is the clean implementation of the R14 ML candidate **srch_abm**. The experimental source is W3's stack on
-`claude/r14-w3` @ `fc07509a`: `cand15/candidate15.py` + `search15/srch15.py` + `oracle15/sim_b.py` + `recal15/rq.py`,
-running on the r11c networks via `abr_v2/src`.
+`fcabr` is the clean implementation of the R14 ML candidate. The experimental source is W3's stack on
+`claude/r14-w3`: `cand15/candidate15.py` + `search15/srch15.py` + `oracle15/sim_b.py` + `recal15/rq.py`, running on
+the r11c networks via `abr_v2/src`. Configurations shipped:
+
+| config | W3 variant | status |
+|---|---|---|
+| `srch_abm_rqbins1` (**default**) | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1` (W3 accepted V3, `d4c60121`) | current candidate |
+| `srch_abm` | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm` (`fc07509a`) | previous base (W4b-copied regime flag) |
+| `srch_abm_rqall` | `..._abm_rqall` | V3 alternative, not accepted (sample-checked only) |
 
 Every decision is bit-identical to that stack. So is every simulator session and every screen row (see
 [Equivalence](#equivalence)). It is self-contained: Python 3.13, numpy, scipy and torch (CPU), with no imports from
@@ -31,7 +37,7 @@ tests/           test_units.py, test_equivalence.py, equivalence/ (full SEL and 
 ```python
 from fcabr import Controller, Download, Observation
 
-ctl = Controller.build(seed=2)          # configs/srch_abm.json; refuses if any pinned hash differs
+ctl = Controller.build(seed=2)          # configs/srch_abm_rqbins1.json; refuses if any pinned hash differs
 ctl.reset()
 r0 = ctl.first_rung()                   # segment 0
 r1 = ctl.decide(Observation(k=1, buffer_s=2.0, playing=True, last_rung=r0,
@@ -64,9 +70,11 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
      `g` in {1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 40, 48} s.
    - **Calibration** applies a per-horizon PIT level map, fitted on held-out decisions (W3 recal15). The map is
      chosen per decision:
-     - `regime` (srch_abm): by the online label "slow" when the minimum 4-download mean goodput is below 1500 kb/s
-       or the median is below 6000 kb/s, else "normal";
-     - `all`: a single map.
+     - `level_bins` (default): by the tercile of the forecaster's own capacity level (thresholds 6189 / 42477 kb/s,
+       fitted on the calibration decisions and stored with the maps, `data/calibration_bins.json`);
+     - `all`: a single map;
+     - `regime` (srch_abm only): by the online label "slow" when the minimum 4-download mean goodput is below
+       1500 kb/s or the median is below 6000 kb/s, else "normal".
 3. **Scenarios (planner).** The calibrated P05, P20 and P50 rows each give a cumulative-capacity curve. Each curve
    becomes a 128-s per-second capacity path (floor 1 kb/s) with the last RTT.
 4. **Rollout model (rollout).** On each path, dash.js 4.7.4 is simulated request by request:
@@ -108,15 +116,24 @@ The controller makes one decision per new segment `k >= 1`. Segment 0 is request
 ## Disclosures
 
 - **Regime label.** The `regime` calibration mode inherits srch_abm's "slow" flag. Its thresholds (1500 / 6000 kb/s
-  on the measured goodputs) were copied from the W4b slow-window definition (AUDIT_ML_DEEP §3.3). fcabr keeps them
-  only as explicit config values (`forecast.regime_slow_*`) so that it reproduces srch_abm exactly. The `all` mode
-  needs no label. When W3 accepts V3 (`rq_mode all`/`bins`), the frozen configuration will switch.
+  on the measured goodputs) were copied from the W4b slow-window definition (AUDIT_ML_DEEP §3.3). It is used only by
+  the historical `srch_abm` configuration, where fcabr keeps it as explicit config values (`forecast.regime_slow_*`)
+  to reproduce srch_abm exactly. The default `srch_abm_rqbins1` does not use it: its bins come from the
+  calibration data.
 - **One decision per segment, downward only by abandonment.** As in W1's `svc:` arms, replacements are never
   abandoned and are not decision points.
-- Every constant lives in `configs/srch_abm.json` (sha256 `61ee1f78…`). Nothing reads a global or an environment
-  variable.
+- Every constant lives in the configuration (`srch_abm_rqbins1` sha256 `9e0a8ec6…`; `srch_abm` `61ee1f78…`).
+  Nothing reads a global or an environment variable.
 
 ## Equivalence
+
+| config | SEL sessions identical (1200 windows x seeds 0-4) | decisions compared | browser parity mismatches |
+|---|---|---|---|
+| `srch_abm_rqbins1` vs W3 `d4c60121` | 6000 / 6000 (583 with abandons) | 294 000 | 0 (3250 /decide, 2167 /progress, 18 abandons) |
+| `srch_abm` vs W3 `fc07509a` | 6000 / 6000 (607 with abandons) | 294 000 | 0 (3250 /decide, 2198 /progress, 17 abandons) |
+
+Results: `tests/equivalence/results/` (srch_abm) and `tests/equivalence/results/<config>/`. Select the pair with
+`FCABR_VARIANT`, `FCABR_VARIANTS_FILE` (W3 `cand15/` file) and `FCABR_CONFIG`.
 
 Run from this directory with `LADDER14_BASE` (`claude/r14-fable`), `FCABR_W3` (a `claude/r14-w3` checkout) and
 `R15_SELNPZ` (`sel_windows.npz` of `r14-w3-data2`):

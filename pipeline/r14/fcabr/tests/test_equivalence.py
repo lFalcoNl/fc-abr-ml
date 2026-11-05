@@ -46,8 +46,9 @@ def test_browser_sample_identical() -> None:
         assert r["calls"]["abandon"] >= 1
 
 
-def test_recorded_sel_run_is_identical() -> None:
-    f = RESULTS / "SEL_SUMMARY.json"
+@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1"])
+def test_recorded_sel_run_is_identical(sub: str) -> None:
+    f = RESULTS / sub / "SEL_SUMMARY.json"
     if not f.exists():
         pytest.skip("no recorded SEL run")
     s = json.loads(f.read_text())
@@ -55,8 +56,9 @@ def test_recorded_sel_run_is_identical() -> None:
     assert s["identical"] == s["sessions"] and not s["not_identical"]
 
 
-def test_recorded_browser_parity() -> None:
-    f = RESULTS / "BROWSER_PARITY.json"
+@pytest.mark.parametrize("sub", ["", "srch_abm_rqbins1"])
+def test_recorded_browser_parity(sub: str) -> None:
+    f = RESULTS / sub / "BROWSER_PARITY.json"
     if not f.exists():
         pytest.skip("no recorded browser parity run")
     s = json.loads(f.read_text())

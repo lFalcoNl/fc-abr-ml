@@ -16,7 +16,7 @@ from typing import Any
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIGS = PACKAGE / "configs"
-DEFAULT_CONFIG = CONFIGS / "srch_abm.json"
+DEFAULT_CONFIG = CONFIGS / "srch_abm_rqbins1.json"  # current candidate (W3 srch_abm + accepted V3)
 
 
 @dataclass(frozen=True)

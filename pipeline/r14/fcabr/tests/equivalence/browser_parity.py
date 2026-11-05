@@ -158,8 +158,9 @@ def main() -> int:
                 tot[k] += r["calls"][k]
             tot["mismatches"] += len(r["mismatches"])
             print(name, s, r["calls"], "mismatches", r["mismatches"][:3], flush=True)
-    (HERE / "results").mkdir(exist_ok=True)
-    (HERE / "results" / "BROWSER_PARITY.json").write_text(json.dumps(tot, indent=1) + "\n")
+    out = HERE / "results" if stacks.CONFIG == "srch_abm" else HERE / "results" / stacks.CONFIG
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "BROWSER_PARITY.json").write_text(json.dumps(tot, indent=1) + "\n")
     print("BROWSER PARITY", tot)
     return 0 if tot["mismatches"] == 0 else 1
 
