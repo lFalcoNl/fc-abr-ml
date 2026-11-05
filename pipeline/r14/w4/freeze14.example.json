@@ -24,9 +24,17 @@
  "power": {
   "path": "pipeline/r14/w4/power_holdout.json",
   "sha256": "<sha256>",
-  "_note": "power14.py ... --source browser|confirm --effect-scale <RP13-style browser shrinkage, 0 < s < 1>; joint criterion, target 0.99, cap 12000; simulator rows and effect scale >= 1 are refused (DECISIONS 15:00Z, 17:20Z item 5)"
+  "_note": "power14.py ... --source browser|confirm --effect-scale <RP13-style browser shrinkage, 0 < s < 1>; joint criterion, target 0.99, --step 500 --cap 3000 (the defaults); simulator rows and effect scale >= 1 are refused (DECISIONS 15:00Z, 17:20Z item 5, 2026-11-05 14:09Z)"
  },
- "N": "<multiple of 3000, <= 12000 (power14 --step 3000)>",
+ "N": "<min(3000, P = power N_joint, T = time_cap.n); freeze14 check prints the value it expects (DECISIONS 2026-11-05 14:09Z)>",
+ "time_cap": {
+  "n": "<T = 500 * floor((windows_per_hour * hours from measured_utc to deadline_utc - reserved_windows) / 500)>",
+  "windows_per_hour": "<measured complete windows (all arms) per hour, whole fleet>",
+  "measured_utc": "<ISO time of the throughput measurement, e.g. 2026-11-05T15:00:00Z>",
+  "deadline_utc": "2026-11-05T23:30:00Z",
+  "reserved_windows": 500,
+  "basis": "<how windows_per_hour was measured (workers, window count, interval)>"
+ },
  "environment": {
   "chrome_for_testing_version": "141.0.7390.37",
   "chrome_binary_sha256": "128b0505afab<...>669",
