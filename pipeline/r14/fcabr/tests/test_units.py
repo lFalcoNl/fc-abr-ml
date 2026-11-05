@@ -293,3 +293,23 @@ def test_every_shipped_config_loads(name):
     c = load_config(DEFAULT_CONFIG.parent / f"{name}.json")
     ctl = Controller(c, 0)
     assert run_browser(ctl, 3000.0, 6)[0] == c.player.first_rung
+
+
+def test_never_rule_completes_every_request(cfg, media):
+    never = dataclasses.replace(cfg, abandon=dataclasses.replace(cfg.abandon, rule="never"))
+    rule = make_rule(never)
+    p = CapacityPath((200.0,) * 60, 0.0)
+    f = rule.fetch(p, 0.0, 7, media.size_row(5), 0.05, 2.0, 4.0, True)
+    assert not f.abandoned and f.rung == 7
+    rule.start(7, media.size_row(5), 2.0, 4.0, True)
+    assert not any(rule.check(float(k), 100.0 * k, 0.05) for k in range(1, 30))
+
+
+def test_jump_widens_the_continuation(cfg, media):
+    from fcabr.planner import Search
+
+    s = decision_state(50, 4, 6.0, True, 3, [3] * 4, 0.0)
+    one = dataclasses.replace(cfg.planner, horizon=1)  # one continuation step: the max over a superset
+    v1 = Search(model(cfg, media, 8000.0), one).values(s)
+    v2 = Search(model(cfg, media, 8000.0), dataclasses.replace(one, jump=2)).values(s)
+    assert all(b >= a for a, b in zip(v1, v2, strict=True)) and v1 != v2
