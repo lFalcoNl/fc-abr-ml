@@ -11,7 +11,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 BIND = [("Yin", "yin_qoe_bitrate", 1.0), ("rebuffer", "rebuffer_ratio", -1.0), ("switch part", "ssim_db_switch_part", -1.0), ("VMAF", "vmaf_mean", 1.0)]
-DESC = [("stall_s", "stall_duration_s"), ("switches", "switch_count"), ("total_bytes", "total_bytes"), ("rungmix", "ssim_db_rungmix_part")]
+DESC = [("stall_s", "stall_duration_s"), ("switches", "switch_count"), ("total_bytes", "total_bytes"), ("redownload_bytes", "redownload_bytes"),
+        ("rungmix", "ssim_db_rungmix_part")]   # bytes: gate secondary family (coordinator 20:16Z: report in every N3c table)
 
 
 def rows(d, key):
