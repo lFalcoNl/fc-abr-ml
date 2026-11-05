@@ -77,6 +77,7 @@ class Probe:
         self.world = None
         self.recs: list[dict] = []
         self._last_fc: tuple | None = None
+        self.post: Any = None
 
     def start(self, trace: Any, decider: Any = "pick", label: bool = False) -> None:
         self.decider, self.label, self.recs, self._last_fc = decider, label, [], None
@@ -115,6 +116,8 @@ class Probe:
             tr = self.world._paths(traces[:1], t, rec["rtt"])[0]
             St_t = dataclasses.replace(St, t=t, t_last_new=t, abandon_until=(t + rec["ab"]) if rec["ab"] > 1e-9 else -1e18)
             rec["Jt"] = np.asarray(self.srch.values_on([tr], St_t), float)[0]
+            if self.post is not None:                                       # offline audit hook (mistake audit); never changes the decision
+                self.post(rec, traces, St, St_t, tr, self)
         self.srch.last = last
         self.recs.append(rec)
         return r
