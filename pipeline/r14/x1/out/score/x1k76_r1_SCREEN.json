@@ -1,0 +1,781 @@
+{
+ "analysis14_sha256": "6cf7d3cfbad9cfd4d42ad0e651409cfd4ea3338ee102bacb2dc72666d0b17023",
+ "analysis14_ref": "origin/main",
+ "B": 2000,
+ "seed": 14050,
+ "list": "sel",
+ "rows": "x1k76_r1",
+ "scoring": "onscreen_primary",
+ "metrics": [
+  "main@53b0c107+v4lead0.33"
+ ],
+ "calibrated": false,
+ "calibration_mode": "off",
+ "calibration_ratios": null,
+ "n_windows": 1200,
+ "n_slow": 600,
+ "n_normal": 600,
+ "sim": "sim15 replacement ON, abandon block ON, dash.js 4.7.4 port, qc_delay_s 0.36 for all arms",
+ "variants": {
+  "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2": {
+   "levers": {
+    "repl_scale": 0.0,
+    "repl_guard": null,
+    "qc_s": 0.0,
+    "bola_floor": null,
+    "step_up": null,
+    "chance_eps": null,
+    "f1": 0,
+    "credit": 0,
+    "f1_price": 1,
+    "floor_s": null,
+    "tau": null,
+    "switch_weight": null,
+    "rq": 1,
+    "srch": 1,
+    "srch_lam": 40.0,
+    "srch_H": 6,
+    "srch_beam": 1,
+    "srch_q": "P05_P20_P50",
+    "srch_risk": "wmean",
+    "srch_tv": 2.0,
+    "dwell_s": 0.0,
+    "step_scope": "slow",
+    "srch_abm": 1,
+    "rq_mode": "bins",
+    "rq_bins_x": 1.0,
+    "ab_rule": "never",
+    "srch_jump": 2
+   },
+   "primary_passed": 10,
+   "primary_of": 10,
+   "primary": [
+    {
+     "comparator": "dashjs_throughput",
+     "metric": "yin_qoe_bitrate",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      247.94361292749997,
+      317.2733818191667
+     ],
+     "advantage": 282.15726268333333,
+     "margin": 0.0
+    },
+    {
+     "comparator": "dashjs_throughput",
+     "metric": "rebuffer_ratio",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      0.0009643665061504328,
+      0.002733080833538049
+     ],
+     "advantage": 0.0018559448272998673,
+     "margin": 0.0
+    },
+    {
+     "comparator": "dashjs_throughput",
+     "metric": "vmaf_mean",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      2.276576625416666,
+      2.8407858683333327
+     ],
+     "advantage": 2.5535130999999995,
+     "margin": 0.0
+    },
+    {
+     "comparator": "dashjs_bola",
+     "metric": "yin_qoe_bitrate",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      322.87541665375,
+      401.1681955904167
+     ],
+     "advantage": 360.34902821666674,
+     "margin": 0.0
+    },
+    {
+     "comparator": "dashjs_bola",
+     "metric": "vmaf_mean",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      3.883314290000001,
+      4.583023864166665
+     ],
+     "advantage": 4.2324605166666665,
+     "margin": 0.0
+    },
+    {
+     "comparator": "robustmpc",
+     "metric": "yin_qoe_bitrate",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      471.03757895333337,
+      530.4009848958333
+     ],
+     "advantage": 499.75139870000004,
+     "margin": 0.0
+    },
+    {
+     "comparator": "robustmpc",
+     "metric": "rebuffer_ratio",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      0.014747668237406437,
+      0.01833235638220552
+     ],
+     "advantage": 0.016532467085097056,
+     "margin": 0.0
+    },
+    {
+     "comparator": "robustmpc",
+     "metric": "vmaf_mean",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      1.455949489583335,
+      1.7960591495833345
+     ],
+     "advantage": 1.623151500000002,
+     "margin": 0.0
+    },
+    {
+     "comparator": "fugu",
+     "metric": "yin_qoe_bitrate",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      318.01260021625006,
+      620.3725417033331
+     ],
+     "advantage": 440.3207823166666,
+     "margin": 0.0
+    },
+    {
+     "comparator": "fugu",
+     "metric": "rebuffer_ratio",
+     "type": "sup",
+     "reject": true,
+     "p_holm": 0.004997501249375312,
+     "ci95": [
+      0.033736718692553576,
+      0.040682608669875206
+     ],
+     "advantage": 0.037021197473368586,
+     "margin": 0.0
+    }
+   ],
+   "z": {
+    "dashjs_throughput:yin_qoe_bitrate": 15.953264695343544,
+    "dashjs_throughput:rebuffer_ratio": 4.113253328893033,
+    "dashjs_throughput:vmaf_mean": 17.74091372078994,
+    "dashjs_bola:yin_qoe_bitrate": 18.04179471802819,
+    "dashjs_bola:vmaf_mean": 23.711181182472036,
+    "robustmpc:yin_qoe_bitrate": 32.999951227542326,
+    "robustmpc:rebuffer_ratio": 18.078582576276705,
+    "robustmpc:vmaf_mean": 18.707604521118327,
+    "fugu:yin_qoe_bitrate": 5.708513353640607,
+    "fugu:rebuffer_ratio": 20.892992696861857
+   },
+   "min_z": 4.113253328893033,
+   "gates": null,
+   "secondary_pooled_losses": [
+    {
+     "metric": "delivered_bitrate_kbps",
+     "comparator": "fugu",
+     "adv": -193.45657386666684,
+     "ci95": [
+      -221.22923154333347,
+      -167.54324247833338
+     ]
+    },
+    {
+     "metric": "worst_segment_vmaf",
+     "comparator": "fugu",
+     "adv": -0.29823416666666674,
+     "ci95": [
+      -0.5918811875,
+      -0.0424319583333336
+     ]
+    },
+    {
+     "metric": "vmaf_p5",
+     "comparator": "fugu",
+     "adv": -0.8549216666666662,
+     "ci95": [
+      -1.0851328124999993,
+      -0.6036389999999996
+     ]
+    },
+    {
+     "metric": "ssim_db_mean",
+     "comparator": "fugu",
+     "adv": -0.13812913166666713,
+     "ci95": [
+      -0.16136497058333368,
+      -0.11648102166666716
+     ]
+    },
+    {
+     "metric": "ssim_db_abs_change",
+     "comparator": "robustmpc",
+     "adv": -0.013653909863945598,
+     "ci95": [
+      -0.021090483630952388,
+      -0.005580469430272117
+     ]
+    },
+    {
+     "metric": "ssim_db_abs_change",
+     "comparator": "fugu",
+     "adv": -0.05746831972789115,
+     "ci95": [
+      -0.06499254438775502,
+      -0.04930341581632649
+     ]
+    }
+   ],
+   "secondary_regime_losses": [
+    {
+     "regime": "normal",
+     "metric": "vmaf_mean",
+     "comparator": "fugu",
+     "adv": -0.0350604333333298,
+     "ci95": [
+      -0.06855084499999659,
+      -0.0033449883333296925
+     ]
+    },
+    {
+     "regime": "normal",
+     "metric": "delivered_bitrate_kbps",
+     "comparator": "fugu",
+     "adv": -37.98465280000034,
+     "ci95": [
+      -67.89193250333354,
+      -10.576883553333701
+     ]
+    },
+    {
+     "regime": "normal",
+     "metric": "vmaf_p5",
+     "comparator": "fugu",
+     "adv": -0.2650866666666664,
+     "ci95": [
+      -0.3712777499999997,
+      -0.16966979166666657
+     ]
+    },
+    {
+     "regime": "normal",
+     "metric": "worst_switch_step_rungs",
+     "comparator": "robustmpc",
+     "adv": -0.06333333333333334,
+     "ci95": [
+      -0.12,
+      -0.008333333333333333
+     ]
+    },
+    {
+     "regime": "normal",
+     "metric": "redownload_bytes",
+     "comparator": "fugu",
+     "adv": -167954.09666666668,
+     "ci95": [
+      -283058.10012499994,
+      -57192.27258333336
+     ]
+    },
+    {
+     "regime": "normal",
+     "metric": "ssim_db_abs_change",
+     "comparator": "robustmpc",
+     "adv": -0.07670704421768713,
+     "ci95": [
+      -0.08219818911564618,
+      -0.07147907925170059
+     ]
+    },
+    {
+     "regime": "normal",
+     "metric": "ssim_db_abs_change",
+     "comparator": "fugu",
+     "adv": -0.09726858843537421,
+     "ci95": [
+      -0.10122524812925153,
+      -0.09298039515306109
+     ]
+    },
+    {
+     "regime": "normal",
+     "metric": "puffer_objective",
+     "comparator": "fugu",
+     "adv": -0.057180889333333054,
+     "ci95": [
+      -0.07686736714999967,
+      -0.03496271073333306
+     ]
+    },
+    {
+     "regime": "slow",
+     "metric": "vmaf_mean",
+     "comparator": "fugu",
+     "adv": -0.7903252666666672,
+     "ci95": [
+      -1.0363838075000003,
+      -0.5683749908333338
+     ]
+    },
+    {
+     "regime": "slow",
+     "metric": "delivered_bitrate_kbps",
+     "comparator": "fugu",
+     "adv": -348.92849493333335,
+     "ci95": [
+      -392.1900236066668,
+      -307.2184542866668
+     ]
+    },
+    {
+     "regime": "slow",
+     "metric": "worst_segment_vmaf",
+     "comparator": "fugu",
+     "adv": -0.6112216666666668,
+     "ci95": [
+      -1.152729875,
+      -0.10798495833333337
+     ]
+    },
+    {
+     "regime": "slow",
+     "metric": "vmaf_p5",
+     "comparator": "fugu",
+     "adv": -1.444756666666666,
+     "ci95": [
+      -1.9318669166666664,
+      -0.9854011666666659
+     ]
+    },
+    {
+     "regime": "slow",
+     "metric": "ssim_db_mean",
+     "comparator": "fugu",
+     "adv": -0.2667918866666667,
+     "ci95": [
+      -0.3059879333333333,
+      -0.2304622543333334
+     ]
+    },
+    {
+     "regime": "slow",
+     "metric": "ssim_db_abs_change",
+     "comparator": "fugu",
+     "adv": -0.017668051020408086,
+     "ci95": [
+      -0.031951523129251626,
+      -0.002087816241496562
+     ]
+    }
+   ],
+   "secondary_tail_losses": [],
+   "n_secondary_violations": 20,
+   "holm_gate_crosscheck": {
+    "pass": false,
+    "n_violations": 12,
+    "family_size": 268,
+    "violations": [
+     {
+      "where": "pooled",
+      "metric": "delivered_bitrate_kbps",
+      "comparator": "fugu",
+      "ml_advantage": -193.45657386666684,
+      "p": 2.1382685208179317e-46,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 5.666411580167519e-44,
+      "reject": true
+     },
+     {
+      "where": "pooled",
+      "metric": "vmaf_p5",
+      "comparator": "fugu",
+      "ml_advantage": -0.8549216666666662,
+      "p": 4.207666404973608e-12,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 1.0982009316981116e-09,
+      "reject": true
+     },
+     {
+      "where": "pooled",
+      "metric": "ssim_db_mean",
+      "comparator": "fugu",
+      "ml_advantage": -0.13812913166666713,
+      "p": 3.2834534102069026e-33,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 8.602647934742086e-31,
+      "reject": true
+     },
+     {
+      "where": "pooled",
+      "metric": "ssim_db_abs_change",
+      "comparator": "fugu",
+      "ml_advantage": -0.05746831972789115,
+      "p": 1.2517253212543752e-45,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 3.3045548481115504e-43,
+      "reject": true
+     },
+     {
+      "where": "regime:normal",
+      "metric": "vmaf_p5",
+      "comparator": "fugu",
+      "ml_advantage": -0.2650866666666664,
+      "p": 1.2058596451466936e-07,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 3.0990592880270025e-05,
+      "reject": true
+     },
+     {
+      "where": "regime:normal",
+      "metric": "ssim_db_abs_change",
+      "comparator": "robustmpc",
+      "ml_advantage": -0.07670704421768713,
+      "p": 4.838016261578408e-171,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 1.291750341841435e-168,
+      "reject": true
+     },
+     {
+      "where": "regime:normal",
+      "metric": "ssim_db_abs_change",
+      "comparator": "fugu",
+      "ml_advantage": -0.09726858843537421,
+      "p": 0.0,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 0.0,
+      "reject": true
+     },
+     {
+      "where": "regime:normal",
+      "metric": "puffer_objective",
+      "comparator": "fugu",
+      "ml_advantage": -0.057180889333333054,
+      "p": 5.483802737084974e-08,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 1.4148211061679233e-05,
+      "reject": true
+     },
+     {
+      "where": "regime:slow",
+      "metric": "vmaf_mean",
+      "comparator": "fugu",
+      "ml_advantage": -0.7903252666666672,
+      "p": 1.053729569368663e-11,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 2.7396968803585238e-09,
+      "reject": true
+     },
+     {
+      "where": "regime:slow",
+      "metric": "delivered_bitrate_kbps",
+      "comparator": "fugu",
+      "ml_advantage": -348.92849493333335,
+      "p": 1.2668768862799674e-59,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 3.3698925175047134e-57,
+      "reject": true
+     },
+     {
+      "where": "regime:slow",
+      "metric": "vmaf_p5",
+      "comparator": "fugu",
+      "ml_advantage": -1.444756666666666,
+      "p": 7.137980716961795e-10,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 1.848737005693105e-07,
+      "reject": true
+     },
+     {
+      "where": "regime:slow",
+      "metric": "ssim_db_mean",
+      "comparator": "fugu",
+      "ml_advantage": -0.2667918866666667,
+      "p": 9.301979298131688e-44,
+      "p_bootstrap": 0.0004997501249375312,
+      "p_holm": 2.446420555408634e-41,
+      "reject": true
+     }
+    ]
+   },
+   "n_windows": 1200,
+   "n_recordings": 1200,
+   "means": {
+    "slow": {
+     "n": 600,
+     "rebuffer_ratio": 0.0089202350948697,
+     "stall_duration_s": 1.0607643116666665,
+     "vmaf_mean": 88.80982163333333,
+     "yin_qoe_bitrate": 2287.881422533333,
+     "bitrate_kbps": 2533.6340192000002,
+     "redownloads_per_session": 4.073333333333333,
+     "redo_mb_per_session": 2.2790360233333335,
+     "upswitches_per_session": 3.7083333333333335,
+     "switch_count": 5.881666666666667,
+     "abandons_per_session": 0.0,
+     "stall_count": 0.8116666666666666,
+     "episodes_per_session": 1.7383333333333333,
+     "stall_count_per_episode": 0.4669223394055609
+    },
+    "normal": {
+     "n": 600,
+     "rebuffer_ratio": 9.352262578518625e-05,
+     "stall_duration_s": 0.009446690000000008,
+     "vmaf_mean": 97.2158061,
+     "yin_qoe_bitrate": 5650.491799266668,
+     "bitrate_kbps": 5749.686274133333,
+     "redownloads_per_session": 0.51,
+     "redo_mb_per_session": 0.6370285333333334,
+     "upswitches_per_session": 1.2983333333333333,
+     "switch_count": 1.4416666666666667,
+     "abandons_per_session": 0.0,
+     "stall_count": 0.018333333333333333,
+     "episodes_per_session": 0.225,
+     "stall_count_per_episode": 0.08148148148148147
+    },
+    "all": {
+     "n": 1200,
+     "rebuffer_ratio": 0.004506878860327443,
+     "stall_duration_s": 0.5351055008333333,
+     "vmaf_mean": 93.01281386666666,
+     "yin_qoe_bitrate": 3969.1866109000007,
+     "bitrate_kbps": 4141.660146666667,
+     "redownloads_per_session": 2.2916666666666665,
+     "redo_mb_per_session": 1.4580322783333335,
+     "upswitches_per_session": 2.5033333333333334,
+     "switch_count": 3.6616666666666666,
+     "abandons_per_session": 0.0,
+     "stall_count": 0.415,
+     "episodes_per_session": 0.9816666666666667,
+     "stall_count_per_episode": 0.4227504244482173
+    }
+   }
+  }
+ },
+ "comparators": {
+  "dashjs_throughput": {
+   "slow": {
+    "n": 600,
+    "rebuffer_ratio": 0.012469417336821345,
+    "stall_duration_s": 1.4530202766666667,
+    "vmaf_mean": 84.19234703333333,
+    "yin_qoe_bitrate": 1801.0622070000002,
+    "bitrate_kbps": 2207.377059066667,
+    "redownloads_per_session": 15.516666666666667,
+    "redo_mb_per_session": 10.53957743,
+    "upswitches_per_session": 5.82,
+    "switch_count": 10.265,
+    "abandons_per_session": 1.045,
+    "stall_count": 1.605,
+    "episodes_per_session": 5.468333333333334,
+    "stall_count_per_episode": 0.29350807680585184
+   },
+   "normal": {
+    "n": 600,
+    "rebuffer_ratio": 0.00025623003843327466,
+    "stall_duration_s": 0.0259233,
+    "vmaf_mean": 96.7262545,
+    "yin_qoe_bitrate": 5572.996489433333,
+    "bitrate_kbps": 5690.623954933332,
+    "redownloads_per_session": 1.2266666666666666,
+    "redo_mb_per_session": 1.579086165,
+    "upswitches_per_session": 1.4466666666666668,
+    "switch_count": 1.8466666666666667,
+    "abandons_per_session": 0.07666666666666666,
+    "stall_count": 0.06833333333333333,
+    "episodes_per_session": 0.4583333333333333,
+    "stall_count_per_episode": 0.14909090909090908
+   },
+   "all": {
+    "n": 1200,
+    "rebuffer_ratio": 0.00636282368762731,
+    "stall_duration_s": 0.7394717883333333,
+    "vmaf_mean": 90.45930076666666,
+    "yin_qoe_bitrate": 3687.0293482166667,
+    "bitrate_kbps": 3949.0005069999993,
+    "redownloads_per_session": 8.371666666666666,
+    "redo_mb_per_session": 6.0593317975,
+    "upswitches_per_session": 3.6333333333333333,
+    "switch_count": 6.055833333333333,
+    "abandons_per_session": 0.5608333333333333,
+    "stall_count": 0.8366666666666667,
+    "episodes_per_session": 2.9633333333333334,
+    "stall_count_per_episode": 0.2823397075365579
+   }
+  },
+  "dashjs_bola": {
+   "slow": {
+    "n": 600,
+    "rebuffer_ratio": 0.009589308667802303,
+    "stall_duration_s": 1.1270314816666667,
+    "vmaf_mean": 81.06935886666666,
+    "yin_qoe_bitrate": 1661.5218680333332,
+    "bitrate_kbps": 2091.8258965333334,
+    "redownloads_per_session": 24.67,
+    "redo_mb_per_session": 11.56411076,
+    "upswitches_per_session": 8.883333333333333,
+    "switch_count": 13.321666666666667,
+    "abandons_per_session": 0.8466666666666667,
+    "stall_count": 1.29,
+    "episodes_per_session": 10.296666666666667,
+    "stall_count_per_episode": 0.1252832631919715
+   },
+   "normal": {
+    "n": 600,
+    "rebuffer_ratio": 0.00013246695201678884,
+    "stall_duration_s": 0.013401501666666664,
+    "vmaf_mean": 96.49134783333332,
+    "yin_qoe_bitrate": 5556.153297333334,
+    "bitrate_kbps": 5677.035737999999,
+    "redownloads_per_session": 2.0366666666666666,
+    "redo_mb_per_session": 1.569054418333333,
+    "upswitches_per_session": 1.7116666666666667,
+    "switch_count": 2.0316666666666667,
+    "abandons_per_session": 0.07166666666666667,
+    "stall_count": 0.03666666666666667,
+    "episodes_per_session": 1.0,
+    "stall_count_per_episode": 0.03666666666666667
+   },
+   "all": {
+    "n": 1200,
+    "rebuffer_ratio": 0.004860887809909546,
+    "stall_duration_s": 0.5702164916666667,
+    "vmaf_mean": 88.78035335,
+    "yin_qoe_bitrate": 3608.8375826833335,
+    "bitrate_kbps": 3884.430817266666,
+    "redownloads_per_session": 13.353333333333333,
+    "redo_mb_per_session": 6.566582589166667,
+    "upswitches_per_session": 5.2975,
+    "switch_count": 7.676666666666667,
+    "abandons_per_session": 0.45916666666666667,
+    "stall_count": 0.6633333333333333,
+    "episodes_per_session": 5.648333333333333,
+    "stall_count_per_episode": 0.11743877249926232
+   }
+  },
+  "released_robustmpc": {
+   "slow": {
+    "n": 600,
+    "rebuffer_ratio": 0.04080943456235759,
+    "stall_duration_s": 4.557737416666667,
+    "vmaf_mean": 85.77221616666667,
+    "yin_qoe_bitrate": 1565.2923695666666,
+    "bitrate_kbps": 2294.5969072,
+    "redownloads_per_session": 21.236666666666668,
+    "redo_mb_per_session": 12.281472423333334,
+    "upswitches_per_session": 9.8,
+    "switch_count": 18.316666666666666,
+    "abandons_per_session": 0.0,
+    "stall_count": 3.2066666666666666,
+    "episodes_per_session": 8.626666666666667,
+    "stall_count_per_episode": 0.37171561051004637
+   },
+   "normal": {
+    "n": 600,
+    "rebuffer_ratio": 0.0012692573284914148,
+    "stall_duration_s": 0.1340952083333333,
+    "vmaf_mean": 97.00710856666667,
+    "yin_qoe_bitrate": 5373.578054833334,
+    "bitrate_kbps": 5657.708655333334,
+    "redownloads_per_session": 2.8983333333333334,
+    "redo_mb_per_session": 3.3764624616666667,
+    "upswitches_per_session": 3.8016666666666667,
+    "switch_count": 6.596666666666667,
+    "abandons_per_session": 0.0,
+    "stall_count": 0.12833333333333333,
+    "episodes_per_session": 1.0266666666666666,
+    "stall_count_per_episode": 0.125
+   },
+   "all": {
+    "n": 1200,
+    "rebuffer_ratio": 0.021039345945424504,
+    "stall_duration_s": 2.3459163125,
+    "vmaf_mean": 91.38966236666667,
+    "yin_qoe_bitrate": 3469.4352122,
+    "bitrate_kbps": 3976.1527812666664,
+    "redownloads_per_session": 12.0675,
+    "redo_mb_per_session": 7.828967442500001,
+    "upswitches_per_session": 6.800833333333333,
+    "switch_count": 12.456666666666667,
+    "abandons_per_session": 0.0,
+    "stall_count": 1.6675,
+    "episodes_per_session": 4.826666666666667,
+    "stall_count_per_episode": 0.34547651933701656
+   }
+  },
+  "released_fugu": {
+   "slow": {
+    "n": 600,
+    "rebuffer_ratio": 0.08182868644244291,
+    "stall_duration_s": 13.209371406666667,
+    "vmaf_mean": 89.60014689999998,
+    "yin_qoe_bitrate": 1512.8134968333334,
+    "bitrate_kbps": 2882.5625141333335,
+    "redownloads_per_session": 10.606666666666667,
+    "redo_mb_per_session": 7.9752493583333335,
+    "upswitches_per_session": 11.04,
+    "switch_count": 20.811666666666667,
+    "abandons_per_session": 0.0,
+    "stall_count": 7.515,
+    "episodes_per_session": 8.133333333333333,
+    "stall_count_per_episode": 0.9239754098360656
+   },
+   "normal": {
+    "n": 600,
+    "rebuffer_ratio": 0.00122746622494915,
+    "stall_duration_s": 0.12846845000000004,
+    "vmaf_mean": 97.25086653333334,
+    "yin_qoe_bitrate": 5544.918160333333,
+    "bitrate_kbps": 5787.670926933333,
+    "redownloads_per_session": 0.29,
+    "redo_mb_per_session": 0.36297362833333335,
+    "upswitches_per_session": 3.235,
+    "switch_count": 5.425,
+    "abandons_per_session": 0.0,
+    "stall_count": 0.20166666666666666,
+    "episodes_per_session": 0.255,
+    "stall_count_per_episode": 0.7908496732026143
+   },
+   "all": {
+    "n": 1200,
+    "rebuffer_ratio": 0.04152807633369604,
+    "stall_duration_s": 6.668919928333334,
+    "vmaf_mean": 93.42550671666666,
+    "yin_qoe_bitrate": 3528.8658285833335,
+    "bitrate_kbps": 4335.116720533333,
+    "redownloads_per_session": 5.448333333333333,
+    "redo_mb_per_session": 4.169111493333333,
+    "upswitches_per_session": 7.1375,
+    "switch_count": 13.118333333333334,
+    "abandons_per_session": 0.0,
+    "stall_count": 3.8583333333333334,
+    "episodes_per_session": 4.194166666666667,
+    "stall_count_per_episode": 0.919928472084244
+   }
+  }
+ }
+}

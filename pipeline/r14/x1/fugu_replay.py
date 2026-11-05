@@ -12,6 +12,7 @@ import screen as S  # noqa: E402
 import run15 as R  # noqa: E402
 import v1lib as V  # noqa: E402
 import simtcp_r1  # noqa: E402
+import simtcp_clock  # noqa: E402  (audit R3 C1: modes c / r1c on sim15's real clock)
 
 N_CMP = 50
 
@@ -43,7 +44,8 @@ def main():
     R.init()
     import abr.policy.fugu13 as F
     ORIG = F.SimTCP
-    R1 = simtcp_r1.make_class()
+    simtcp_clock.install()
+    MODES = os.environ.get("X1_MODES", "orig,r1,c,r1c").split(",")
     done = set()
     if Path(a.out).exists():
         done = {(json.loads(l)["run"], json.loads(l)["i"]) for l in open(a.out)}
@@ -68,12 +70,12 @@ def main():
                 tr = mkw(x["set"], x["pos"])
                 rec = {"run": run, "i": d["i"], "set": x["set"], "pos": x["pos"], "slow": x["slow"], "rec": tr.name.split("#")[0], "b": [b.get(j) for j in range(N_CMP)]}
                 o = dataclasses.replace(R.SCREEN_OPTS, puffer_first_rung=b.get(0, 0))
-                for nm, cls in (("orig", ORIG), ("r1", R1)):
-                    F.SimTCP = cls
+                for nm in MODES:
+                    simtcp_clock.set_mode(nm)
                     try:
                         s = R.sim15.session("released_fugu", tr, 0, o)
                     finally:
-                        F.SimTCP = ORIG
+                        simtcp_clock.set_mode("orig")
                     sf = sim_first(s)
                     rec[nm] = [sf.get(j) for j in range(N_CMP)]
                 fh.write(json.dumps(rec) + "\n"); fh.flush()

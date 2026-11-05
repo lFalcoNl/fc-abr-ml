@@ -104,3 +104,15 @@ in_flight rule: disclosed, it was seen before this registration.)
   not promoted.
 - B-fix: R1 adopted by the registered tie-break with no material effect (Fugu agreement 0.8941 -> 0.8944; VMAF vs Fugu -0.448 -> -0.455).
 - A (ensemble): stopped unrun when the owner narrowed scope (g8c diagnostic collections killed; clean ensemble never built). No result.
+
+## Audit R3 C1 (coordinator task 14:35Z): sim Fugu TCP_INFO on sim15's real clock
+Fix (x1/simtcp_clock.py, read-only taps; Fugu code/model and sim15 unchanged): the TCP source reads sim15's real decision instants, new-segment request
+times and every completed transfer (replacements included), instead of rebuilding the clock from policy states (which omitted replacements, the 0.36-s
+dead time and used a 12-s idle cap). Modes: c = ORIG semantics on the real clock, r1c = R1 semantics on the real clock. Taps verified read-only
+(orig / r1 rows reproduce out/fugu_replay.s* bit-identically on 6 slow windows).
+- Rung agreement sim vs browser (511 burned windows, 25039 segments; out/agree_*.json):
+  all: orig 0.8941, r1 0.8944, c 0.8950 (c-orig +0.0010 [-0.0023, +0.0042]), r1c 0.8928;
+  slow: orig 0.6582, r1 0.6594, c 0.6620 (c-orig +0.0038 [-0.0089, +0.0175]), r1c 0.6535 (r1c-r1 -0.0059 [-0.0178, +0.0058]).
+- SEL 1200 K76, pick imod (rows sel_v2k76ms, rescored), Fugu rows per mode (sel_v2k76 = orig, sel_v2_x1r1k76 = r1, sel_v2_x1ck76 = c):
+  Yin vs Fugu: orig +451 [306, 675] z 4.78; r1 +440 z 5.71; c +502 [298, 827] z 3.73.  Rebuffer vs Fugu: z 21.66 / 20.89 / 20.11.
+  10/10 Holm rejections in all three; the z >= 4 bar fails for Yin vs Fugu under c (min z 3.73).
