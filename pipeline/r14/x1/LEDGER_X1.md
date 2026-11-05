@@ -164,3 +164,7 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   held-out coverage after the map, slow 2 s: P05 0.053, P20 0.211, P50 0.511. eval_E (339 windows, 16611 decisions; 42 slow windows): calibrated pinball
   pooled 0.0607, slow 0.0698. Descriptive only (R15-0's eval_E not published yet): vs W3's f100 on the same E windows, paired by recording,
   pinball reduction slow -2.5% [-10.1%, +4.3%], pooled +0.6% [-0.7%, +1.8%] (no detectable difference; E has 41 slow recordings).
+- N4 D300 cell (23:45Z): pick + N4 forecaster (models/r150n4, OOF map), K76, imod, W3 run_screen2 (manifests + inline scoring) with the N4 hooks
+  (x1/n4/run_screen2_n4.py); rows cand15/runs/m/d300_n4k76 (300/300). Registered comparison = vs R15-0's pick rows (pending W3).
+  Descriptive only, vs the f100 pick (Stage-1 rows d300_v2imod_s1f100k76; differs in forecaster AND training data), s1_score: Yin +14 [-11, +39],
+  rebuffer +0.0013 [+0.0004, +0.0023], switch part -0.0047 [-0.0154, +0.0054], VMAF +0.004 [-0.096, +0.095] (+ = better); stall -0.14 s/session.
