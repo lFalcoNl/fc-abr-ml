@@ -16,14 +16,14 @@ from typing import Any
 
 PACKAGE = Path(__file__).resolve().parent
 CONFIGS = PACKAGE / "configs"
-DEFAULT_CONFIG = CONFIGS / "srch_abm_rqbins1_never_j2.json"  # current candidate (W3 round-1 pick)
+DEFAULT_CONFIG = CONFIGS / "srch_abm_rqbins1_never_j2_k76.json"  # current candidate (W3 pick, horizon = video length)
 
 
 @dataclass(frozen=True)
 class PlayerConfig:
     """dash.js 4.7.4 behaviour that the controller models (``rollout``) and mirrors (``controller``)."""
 
-    n_segments: int  # segments per session
+    n_segments: int  # segments of the video: the planner's rollouts end there (the session itself may be shorter)
     first_rung: int  # rung of segment 0 (the controller's start rung)
     startup_buffer_s: float  # playback starts once this much media is buffered
     buffer_target_s: float  # dash.js stableBufferTime

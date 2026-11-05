@@ -6,7 +6,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "realdash14"), str(ROOT / "realplayer13"), str(ROOT / "abr_v2" / "src"), str(ROOT / "pipeline"), str(ROOT / "pipeline" / "r14" / "fcabr")]
-os.environ.setdefault("RD14_ML", "fcabr")
+os.environ["RD14_ML"] = "fcabr"
+os.environ["RD14_FCABR_CONFIG"] = str(ROOT / "pipeline/r14/fcabr/fcabr/configs/srch_abm_rqbins1_never_j2_k76.json")
+os.environ["RD14_FCABR_ALLOW_UNFROZEN"] = "1"          # the tests run before any freeze manifest exists; the frozen path is tested below
 import decider14 as D  # noqa: E402
 from fcabr import Controller  # noqa: E402
 from fcabr.adapters import BrowserSession  # noqa: E402
@@ -41,11 +43,11 @@ def drive(session_like, wire):
 
 
 def test_wire_equals_browsersession_and_latency():
-    a = drive(D.FcabrSession("ml_s2"), True)
+    a = drive(D.make_session("ml_s2", "t"), True)
     ctl = Controller.build(seed=2)
     b = drive(BrowserSession(ctl), False)
     assert a == b
-    ms = D.FcabrSession("ml_s2")
+    ms = D.make_session("ml_s2", "t")
     lat = []
     buf = 2.0
     for k in range(1, 40):
@@ -79,3 +81,39 @@ def test_handle_loop_over_a_socket():
         assert p["abandon"] in (True, False) and "prob" in p
     a.close()
     th.join(timeout=5)
+
+
+def test_no_fallback_and_frozen_required(monkeypatch):
+    import pytest
+    monkeypatch.delenv("RD14_ML")
+    with pytest.raises(RuntimeError):
+        D.make_session("ml_s0", "t")                       # no silent candidate14 fallback
+    monkeypatch.setenv("RD14_ML", "fcabr")
+    monkeypatch.delenv("RD14_FCABR_CONFIG")
+    with pytest.raises(RuntimeError):
+        D.make_session("ml_s0", "t")                       # config must be explicit
+    monkeypatch.setenv("RD14_FCABR_CONFIG", os.environ.get("RD14_FCABR_CONFIG", str(ROOT / "pipeline/r14/fcabr/fcabr/configs/srch_abm_rqbins1_never_j2_k76.json")))
+    monkeypatch.delenv("RD14_FCABR_ALLOW_UNFROZEN")
+    with pytest.raises(Exception):
+        D.make_session("ml_s0", "t")                       # no frozen manifest in the repo yet: verify() must stop the decider
+
+
+def test_meta_carries_tree_hash():
+    ms = D.make_session("ml_s1", "t")
+    assert len(ms.meta["tree_sha256"]) == 64 and ms.meta["frozen_verified"] is False
+
+
+def test_gate_refuses_rows_without_tree_hash(tmp_path):
+    import importlib.util, json
+    spec = importlib.util.spec_from_file_location("gate14", ROOT / "pipeline/realdash14/launch/gate14.py")
+    G = importlib.util.module_from_spec(spec); sys.modules["gate14"] = G; spec.loader.exec_module(G)
+    good = {"i": 1, "arms": {"ml": {"tree_sha256": "a" * 64}, "fugu": {}}}
+    f = tmp_path / "r.jsonl"
+    f.write_text(json.dumps(good) + "\n"); G.check_rows_tree(f)
+    f.write_text(json.dumps({"i": 2, "arms": {"ml": {"tree_sha256": None}}}) + "\n")
+    import pytest
+    with pytest.raises(G.Refuse):
+        G.check_rows_tree(f)
+    f.write_text(json.dumps(good) + "\n" + json.dumps({"i": 3, "arms": {"ml": {"tree_sha256": "b" * 64}}}) + "\n")
+    with pytest.raises(G.Refuse):
+        G.check_rows_tree(f)

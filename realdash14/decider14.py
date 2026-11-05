@@ -176,46 +176,30 @@ def _decide_with_first(self, buffer_s: float, playing: bool) -> int:
 CandidateSession.decide = _decide_with_first
 
 
-class FcabrSession:
-    """The ML arm = W6's `fcabr` controller (clean implementation of W3's srch pick, pinned config) behind the same /decide + /progress surface as every arm.
-    Selected with RD14_ML=fcabr (config: RD14_FCABR_CONFIG, default fcabr.config.DEFAULT_CONFIG). No logic here: BrowserSession (fcabr.adapters) does the bookkeeping."""
-
-    def __init__(self, name: str, sid: str = "") -> None:
-        from types import SimpleNamespace
-        sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
-        from fcabr import Controller
-        from fcabr.adapters import BrowserSession
-        seed = int(name.rsplit("_s", 1)[1])
-        cfg = os.environ.get("RD14_FCABR_CONFIG")
-        self.ctl = Controller.build(seed=seed, **({"config": cfg} if cfg else {}))
-        self.bs = BrowserSession(self.ctl)
-        self.abandon = SimpleNamespace(net=SimpleNamespace(prob=lambda x: [0.0]), refetch=0)
-        self.ps = SimpleNamespace(segment_index=0)
-        self.policy = SimpleNamespace(k=None)                      # handle() reads ms.policy.tcp / .k (no Puffer TCP state here)
-        self.meta = {"controller": self.ctl.name, "config_sha256": getattr(self.ctl.cfg, "sha256", None), "first_rung": self.ctl.first_rung()}
-
-    rule = "ml"
-
-    def record(self, d: Any) -> None:
-        self.bs.record(d.rung, d.size_kbit, d.fetch_s, d.final_s, d.rtt_ms / 1000.0)
-        self.ps.segment_index += 1
-
-    def decide(self, buffer_s: float, playing: bool) -> int:
-        return self.bs.decide(buffer_s, playing)
-
-    @property
-    def checking(self) -> bool:
-        return self.bs.checking
-
-    def check(self, k: float, got_kbit: float, ttfb_s: float | None, buffer_s: float) -> bool:
-        ab = bool(self.bs.check(k, got_kbit, ttfb_s, buffer_s))
-        self.abandon.refetch = self.bs.refetch_rung if ab else 0
-        return ab
+def fcabr_session(name: str) -> Any:
+    """The ML arm = W6's fcabr (DeciderSession) at the EXPLICIT frozen config RD14_FCABR_CONFIG; refuses to start unless fcabr.frozen.verify() == [] (the manifest written by
+    tools/freeze.py), and puts the frozen tree hash into the session meta (-> logs, rows). RD14_FCABR_ALLOW_UNFROZEN=1 is for dev/selfcheck only (no manifest yet)."""
+    sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
+    from fcabr.adapters import DeciderSession
+    from fcabr.controller import Controller
+    from fcabr.frozen import manifest, verify
+    cfg = Path(os.environ["RD14_FCABR_CONFIG"])
+    cname = cfg.stem
+    unfrozen_ok = os.environ.get("RD14_FCABR_ALLOW_UNFROZEN") == "1"
+    if not unfrozen_ok:
+        bad = verify(cname)
+        if bad:
+            raise RuntimeError(f"fcabr tree differs from the frozen manifest of {cname}: {bad[:5]}")
+    ds = DeciderSession(Controller.build(int(name.rsplit("_s", 1)[1]), cfg))
+    ds.meta = {**dict(getattr(ds, "meta", None) or {}), "config": cname, "tree_sha256": manifest(cname)["tree_sha256"], "frozen_verified": not unfrozen_ok}
+    return ds
 
 
 def make_session(policy: str, sid: str) -> MeasuredSession:
-    if policy.startswith("ml_s") and os.environ.get("RD14_ML") == "fcabr":
-        return FcabrSession(policy, sid)                           # W6 fcabr (W3 round-1 pick), same wire protocol
+    if policy.startswith("ml_s"):
+        if os.environ.get("RD14_ML") != "fcabr" or not os.environ.get("RD14_FCABR_CONFIG"):
+            raise RuntimeError("ml_s*: RD14_ML=fcabr and an explicit RD14_FCABR_CONFIG are required (source pipeline/realdash14/ml_env.sh); there is no fallback candidate")
+        return fcabr_session(policy)                               # W6 fcabr, frozen-verified, same wire protocol
     if policy in RELEASED:
         return ReleasedSession(policy, sid)
     if policy.startswith("ml_s") and media_spec() is not None:
@@ -246,7 +230,7 @@ def handle(conn: socket.socket) -> None:
                 reply = answer(ms, body)
             except Exception:
                 import traceback
-                print(f"DECIDER ERROR sid={first.get('sid')} k={body.get('k')} policy_k={getattr(ms.policy, 'k', None)} seg_index={ms.ps.segment_index}", file=sys.stderr, flush=True)
+                print(f"DECIDER ERROR sid={first.get('sid')} k={body.get('k')} policy_k={getattr(ms.policy, 'k', None)} seg_index={getattr(getattr(ms, 'ps', None), 'segment_index', None)}", file=sys.stderr, flush=True)
                 traceback.print_exc()
                 raise
             tcp_log = getattr(getattr(ms.policy, "tcp", None), "calls", None)

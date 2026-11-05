@@ -7,6 +7,7 @@ srch_abm_rqall = srch_abm with one calibration map for every decision (W3 lever 
 srch_abm_rqbins1 = srch_abm with the map of the forecaster's level tercile (W3 rq_mode bins, rq_bins_x 1; accepted V3).
 srch_abm_rqbins1_never_j2 = rqbins1 + no abandonment (W3 ab_rule never: world, rollout model and browser) + continuation
 jumps of up to 2 rungs (W3 srch_jump 2); accepted E1+E2.
+srch_abm_rqbins1_never_j2_k76 = never_j2 planning to the end of the 76-segment video (W3 R15_PLAN_K=76).
 """
 
 from __future__ import annotations
@@ -99,7 +100,10 @@ def main() -> None:
         abandon=dataclasses.replace(rqbins.abandon, rule="never"),
         planner=dataclasses.replace(rqbins.planner, jump=2),
     )
-    for c in (cfg, rqall, rqbins, never_j2):
+    never_j2_k76 = dataclasses.replace(
+        never_j2, name="srch_abm_rqbins1_never_j2_k76", player=dataclasses.replace(never_j2.player, n_segments=76)
+    )
+    for c in (cfg, rqall, rqbins, never_j2, never_j2_k76):
         dump_config(c, PKG / "configs" / f"{c.name}.json")
         print(c.name, c.sha256)
 

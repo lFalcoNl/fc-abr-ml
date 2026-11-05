@@ -4,6 +4,7 @@
 set -u
 NAME=$1; K=$2; N=$3; PREFIX=$4
 export RD14_BLIND=1 RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media} PYTHONDONTWRITEBYTECODE=1
+. "$(dirname "$0")/ml_env.sh"
 cd "$(dirname "$0")/../../abr_v2"
 export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
 python3 ../realdash14/play14.py --week "$NAME" --windows "${PREFIX}_ids.json" --windows-npz "$PREFIX" --slice "$K/$N" --lanes 4 --play-s 100 \

@@ -25,6 +25,10 @@ for d in third_party/puffer_shim/build third_party/puffer-models third_party/npm
 done
 cd "$T/repo" || fail cd
 FROZEN=$(git rev-parse HEAD)
+. pipeline/realdash14/ml_env.sh                    # RD14_ML=fcabr + explicit config (no fallback); the scratch clone gets its OWN fcabr manifest below (as the real freeze will)
+sh pipeline/realdash14/fcabr_setup.sh > "$T/fcabr_setup.log" 2>&1 || { tail -n 5 "$T/fcabr_setup.log"; fail "fcabr weights"; }
+python3 -I pipeline/r14/fcabr/tools/freeze.py "$(basename "$RD14_FCABR_CONFIG" .json)" > "$T/fcabr_freeze.log" 2>&1 && python3 -I pipeline/r14/fcabr/tools/freeze.py "$(basename "$RD14_FCABR_CONFIG" .json)" --check | grep -q "FROZEN OK" || fail "fcabr freeze/verify"
+ok "fcabr frozen manifest written and verified (the deciders refuse to start otherwise)"
 python3 - "$T" "$FROZEN" <<'EOF' || fail "scratch files"
 import json, sys
 sys.path.insert(0, "pipeline/r14/w4")
@@ -107,7 +111,8 @@ echo "== 5. merge_score (blind: central scoring from hashed logs; N check) + ana
 python3 pipeline/realdash14/launch/merge_score.py --from-logs --list "$T/list.json" --machines 0-0 --out "$T/rows_n.jsonl" > /dev/null 2>&1 && fail "merge_score accepted 6 windows against a frozen N of 260" || ok "merge_score refuses N != frozen N"
 python3 pipeline/realdash14/launch/merge_score.py --from-logs --allow-incomplete --list "$T/list.json" --machines 0-0 --out "$T/rows.jsonl" --replicate-out "$T/rep_rows.jsonl" --report "$T/report.json" || fail merge_score
 [ "$(wc -l < "$T/rep_rows.jsonl")" -eq 5 ] && ok "merge_score keeps the replicate apart (5 rows, not in the primary rows)" || fail "replicate rows"
-git -C "$SRC" show origin/claude/r14-w4:pipeline/r14/w4/analysis14.py > "$T/analysis14.py" || fail "analysis14 not found"
+cp pipeline/r14/w4/analysis14.py "$T/analysis14.py"       # main's analysis14 (synced into the repo); the registered family must have exactly 10 primaries
+PYTHONPATH="$T" python3 -c "import analysis14 as A; assert len(A.default_tests()) == 10, len(A.default_tests())" || fail "analysis14 has not 10 primary tests"
 python3 "$T/analysis14.py" --selftest > "$T/selftest.json" 2>&1 && ok "analysis14 --selftest" || { tail -n 5 "$T/selftest.json"; fail "analysis14 selftest"; }
 python3 "$T/analysis14.py" "$T/rows.jsonl" --allow-incomplete --B 1000 --out "$T/result.json" --md "$T/result.md" > "$T/analysis.log" 2>&1 && ok "analysis14 on the scratch rows (6 windows, allow_incomplete)" || { tail -n 8 "$T/analysis.log"; fail "analysis14 run"; }
 echo "E2E ALL PASS (artifacts in $T)"

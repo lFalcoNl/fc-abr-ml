@@ -53,13 +53,14 @@ class TriggerNet:
     def n_inputs(self) -> int:
         return len(self.mu)
 
-    def prob(self, x: NDArray[np.float32]) -> float:
-        h = (x[None, :] - self.mu) / self.sd
+    def prob(self, x: NDArray[np.float32]) -> NDArray[np.float32]:
+        """Stall probability of every row of ``x`` (batch, n_inputs)."""
+        h = (x - self.mu) / self.sd
         for i in range(3):
             h = h @ self.w[i].T + self.b[i]
             if i < 2:
                 h = np.maximum(h, 0.0)
-        return float((1.0 / (1.0 + np.exp(-h[:, 0])))[0])
+        return 1.0 / (1.0 + np.exp(-h[:, 0]))
 
 
 @dataclass(frozen=True)
@@ -174,6 +175,11 @@ class AbandonRule:
     def refetch_rung(self) -> int:
         return self.cfg.refetch_rung
 
+    @property
+    def refetch(self) -> int:
+        """``refetch_rung`` under the name the browser decider protocol reads."""
+        return self.cfg.refetch_rung
+
     def context(self) -> SessionContext:
         return session_context(self._history(), self.cfg)
 
@@ -197,7 +203,7 @@ class AbandonRule:
         if k < cfg.min_k_s:
             return False
         x = progress_features(k, got, rates, size, low, p.buffer_s, p.seg_s, rung, len(sizes), p.ctx)
-        if self.net.prob(x) <= self.threshold:
+        if float(self.net.prob(x[None, :])[0]) <= self.threshold:
             return False
         return not self._guard_blocks(size, got, rates, k, rtt_s, left)
 

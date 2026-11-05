@@ -74,6 +74,7 @@ build=third_party/puffer_shim/build/puffer_adapter; "$build" --selftest 2>&1 | t
 export PYTHONPATH="$R/abr_v2/src:$R/pipeline:$R/pipeline/r14"
 if [ "$1" != "--no-selfcheck" ]; then
   rm -rf /tmp/rd14_selfcheck_log
+  . pipeline/realdash14/ml_env.sh; export RD14_FCABR_ALLOW_UNFROZEN=1      # selfcheck before the freeze: the fcabr manifest does not exist yet
   (cd abr_v2 && RD14_MEDIA=$OUT RD14_CHECKLOG=/tmp/rd14_selfcheck_log python3 ../realdash14/harness14.py selfcheck &&
    RD14_MEDIA_SPEC=$OUT/media_spec.json python3 ../realdash14/replay_parity.py /tmp/rd14_selfcheck_log)    # must print DISAGREEMENTS 0
 fi

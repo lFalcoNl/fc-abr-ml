@@ -10,6 +10,7 @@
 # Kills only PIDs it knows. No pkill/pgrep.
 R=$(cd "$(dirname "$0")/../../.." && pwd); cd "$R"
 export PYTHONDONTWRITEBYTECODE=1      # a rewritten .pyc must never dirty the freeze check
+. "$(dirname "$0")/../ml_env.sh"          # RD14_ML=fcabr + explicit config (no fallback)
 LOG=${RD14_KEEPER_LOG:-/tmp/rd14_keeper.log}
 PIDF=/tmp/rd14_keeper.pid
 HB=/tmp/rd14_keeper.hb
