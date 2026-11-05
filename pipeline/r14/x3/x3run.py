@@ -15,9 +15,28 @@ sys.path.insert(0, str(HERE))
 import x3common as X  # noqa: E402
 
 V, NS, SCRIPT = sys.argv[1], int(sys.argv[2]), sys.argv[3]
-assert V in X.VARIANTS
-FC_DIR = (X.OUT / "models" / V).resolve()
+assert V in X.VARIANTS or V == "REF"                           # REF: plain capacity6 nets in $R15_FC_DIR (no hook), only the loader patch below
+FC_DIR = Path(os.environ["R15_FC_DIR"]).resolve() if V == "REF" else (X.OUT / "models" / V).resolve()
 os.environ["R15_FC_DIR"] = str(FC_DIR)
+
+
+def _patch_screen_loader():
+    """N6: cand15/screen.loader asserts exactly 30000 train6 windows; the R15 extended file (train6 + train15x, W3's own R15-0 input) has 135000.
+    Load screen.py with that one assert relaxed to >= 30000 (nothing else changed) and register it as module 'screen' before the script imports it."""
+    import types
+    src_p = HERE.parent / "w3" / "cand15" / "screen.py"
+    src = src_p.read_text()
+    old = 'assert len(z["train6"]["names"]) == 30000'
+    assert src.count(old) == 1
+    m = types.ModuleType("screen")
+    m.__file__ = str(src_p)
+    sys.path.insert(0, str(src_p.parent))
+    exec(compile(src.replace(old, 'assert len(z["train6"]["names"]) >= 30000'), str(src_p), "exec"), m.__dict__)
+    sys.modules["screen"] = m
+
+
+if os.environ.get("R15_TRAIN6"):
+    _patch_screen_loader()
 
 
 class _Net:
@@ -57,6 +76,7 @@ class _Hook(importlib.abc.MetaPathFinder):
         return spec
 
 
-sys.meta_path.insert(0, _Hook())
+if V != "REF":
+    sys.meta_path.insert(0, _Hook())
 sys.argv = [SCRIPT] + sys.argv[4:]
 runpy.run_path(SCRIPT, run_name="__main__")

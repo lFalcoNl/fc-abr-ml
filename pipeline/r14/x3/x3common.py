@@ -40,6 +40,8 @@ VARIANTS: dict[str, dict[str, Any]] = {
                    "std of the last-8 log download times", "extra": 1},
     "F1": {"desc": "per-horizon training: 12 independent MLPs (hidden 64 each, ~same total parameters), one per horizon column", "per_h": 64},
     "G8C": {"desc": "TEST ONLY (not a sweep variant): the pick's g8c nets loaded into the X3 serving path; must reproduce the pick bit for bit"},
+    "N6A1": {"desc": "N6: A1 on R15-0's exact training rows (x3r15.py sub)", "w_lvl_q": [0.10, 3.0], "r15": 1},
+    "N6A2": {"desc": "N6: A2 on R15-0's exact training rows (x3r15.py sub)", "w_lvl_inv": 0.5, "r15": 1},
     "G14": {"desc": "deployed-ladder banks: W3 V1 (retrain14, ladder14) forecaster banks r1+dag filtered to clean-pool recordings", "banks": "v1"},
 }
 

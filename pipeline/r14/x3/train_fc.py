@@ -53,17 +53,24 @@ def main():
         return
     out.parent.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    x, fut, grp = load_rows(v)
-    n_all = len(x)
     seed = 1000 + a.seed
-    cap = a.limit_rows or X.RECIPE["bank_max"]
-    if len(x) > cap:                                            # forecast8._train_seed: its own rng(1000 + k) for the cap
-        keep = np.sort(np.random.default_rng(seed).choice(len(x), size=cap, replace=False))
-        x, fut, grp = x[keep], fut[keep], grp[keep]
-    torch.manual_seed(seed)                                     # capacity6.train order: manual_seed, rng(seed), y, split, net
-    rng = np.random.default_rng(seed)
-    y = X.log_mean_capacity(fut)
-    del fut
+    if v.get("r15"):                                            # N6: R15-0's exact (already subsampled) training rows and targets
+        z = np.load(X.OUT / "r15" / f"sub_s{a.seed}.npz")
+        x, y, grp = z["x"], z["y"], z["group"]
+        n_all = len(x)
+        torch.manual_seed(seed)
+        rng = np.random.default_rng(seed)
+    else:
+        x, fut, grp = load_rows(v)
+        n_all = len(x)
+        cap = a.limit_rows or X.RECIPE["bank_max"]
+        if len(x) > cap:                                        # forecast8._train_seed: its own rng(1000 + k) for the cap
+            keep = np.sort(np.random.default_rng(seed).choice(len(x), size=cap, replace=False))
+            x, fut, grp = x[keep], fut[keep], grp[keep]
+        torch.manual_seed(seed)                                 # capacity6.train order: manual_seed, rng(seed), y, split, net
+        rng = np.random.default_rng(seed)
+        y = X.log_mean_capacity(fut)
+        del fut
     x = X.transform(x, v)
     gid = np.unique(grp, return_inverse=True)[1]
     held = rng.choice(gid.max() + 1, size=max(1, int((gid.max() + 1) * X.RECIPE["val_frac"])), replace=False)

@@ -25,7 +25,7 @@ def main():
     ap.add_argument("--list", default=str(HERE / "lists" / "D300.json"))
     ap.add_argument("--ns", type=int, default=2)
     a = ap.parse_args()
-    assert not os.environ.get("R15_PLAN_K"), "K50 screen"
+    plan_k = int(os.environ.get("R15_PLAN_K", "50"))          # N6 (R15 Stage 1): K76
     k, n = map(int, a.shard.split("/"))
     S.set_list("sel")
     R.init()
@@ -45,7 +45,7 @@ def main():
             sd = w["i"] % a.ns
             m, alt, st = S.play_one_v2(mk(w["set"], w["pos"]), PICK, sd, False)
             row = {"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": PICK, "v": 2, "m": m, "alt": alt, "st": st,
-                   "secs": round(time.perf_counter() - t1, 3), "seed": sd}
+                   "secs": round(time.perf_counter() - t1, 3), "seed": sd, "plan_k": plan_k}
             fh.write(json.dumps(row) + "\n")
             fh.flush()
     print("X3SCREEN DONE", a.tag, a.shard)
