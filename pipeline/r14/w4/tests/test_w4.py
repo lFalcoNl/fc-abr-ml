@@ -476,7 +476,7 @@ class TestPower(unittest.TestCase):
     def test_joint_default_and_source(self):
         c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
         r = P.plan(c, t, sims=300, source="browser")
-        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 3000, 3000, "browser", 0.99))
+        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 500, 3000, "browser", 0.99))
         self.assertEqual(r["n_tests"], 10)
         self.assertEqual(r["N"], r["N_joint"])
         self.assertGreaterEqual(r["joint_power_at_N"], 0.99)
@@ -602,7 +602,15 @@ class TestDraw(unittest.TestCase):
         self.assertEqual(D.arm_order(123, 7), D.arm_order(123, 7))
         self.assertEqual(D.arm_order6(123, 7), D.arm_order6(123, 7))
         with self.assertRaises(ValueError):
-            D.segment(0, 4500)
+            D.segment(0, 4250)
+        for n in (500, 1500, 2500, 3500):               # DECISIONS 2026-11-05 14:09Z: N a multiple of 500
+            wl = D.window_lists(n, 123)
+            self.assertEqual(sorted(x["i"] for d in wl.values() for s in d["segments"] for x in s), list(range(n)))
+            own = n // 50
+            self.assertEqual({tuple(len(s) for s in d["segments"]) for d in wl.values()},
+                             {tuple([60] * (own // 60) + ([own % 60] if own % 60 else []))})
+        with self.assertRaises(ValueError):
+            D.window_lists(1250, 123)
         lr = D.list_record(6000, "2023-04-01")
         self.assertEqual(lr["windows"], list(range(6000)))
         self.assertEqual(lr["replicate"]["windows"], list(range(6000, 6500)))
@@ -757,7 +765,10 @@ class TestFreezeEndToEnd(unittest.TestCase):
         rd = randomness or __import__("hashlib").sha256(bytes.fromhex(sig)).hexdigest()
         self.beacon.write_text(json.dumps({"round": rnd, "randomness": rd, "signature": sig}))
 
-    def write_conf(self, cand_sha=None, drop_pin=None, env=None, drand=None):
+    TIME_CAP = {"n": 11500, "windows_per_hour": 1000, "measured_utc": "2026-11-05T12:00:00Z",
+                "deadline_utc": "2026-11-05T23:30:00Z", "reserved_windows": 0, "basis": "test"}
+
+    def write_conf(self, cand_sha=None, drop_pin=None, env=None, drand=None, time_cap=None):
         import platform
         r = self.repo
         sha = lambda p: __import__("hashlib").sha256((r / p).read_bytes()).hexdigest()  # noqa: E731
@@ -767,6 +778,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
                           "vmaf_table": "pipeline/r14/media/vmaf_table.json",
                           "vmaf_table_sha256": sha("pipeline/r14/media/vmaf_table.json")},
                 "power": {"path": "power.json", "sha256": sha("power.json")}, "N": self.N,
+                "time_cap": time_cap or self.TIME_CAP,
                 "environment": {"chrome_for_testing_version": "141.0.7390.37",
                                 "chrome_binary_sha256": "128b0505afab" + "0" * 49 + "669",
                                 "mahimahi_commit": "f1346c3", "torch_wheel": "torch-2.4.1+cpu-cp312-linux_x86_64",
@@ -808,7 +820,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertEqual(len(list((fz / "windows").glob("m*.json"))), 50)
         n = sum(len(s) for f in (fz / "windows").glob("m*.json") for s in json.loads(f.read_text())["segments"])
         self.assertEqual(n, self.N)
-        self.assertEqual(self.N % 3000, 0)
+        self.assertEqual(self.N % 500, 0)
         lst = json.loads((fz / "list14.json").read_text())
         self.assertEqual(lst["windows"], list(range(self.N)))
         self.assertEqual(len(lst["replicate"]["windows"]), 500)
@@ -907,6 +919,37 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertIn("not sha256(signature)", p.stdout + p.stderr)
         self.assertTrue((self.repo / "pipeline" / "PREREG_R14.md").exists())        # prereg committed first
         self.assertFalse((self.repo / "pipeline" / "r14" / "w4" / "freeze" / "seed14.json").exists())
+
+    def test_n_rule_min_cap_power_time(self):
+        # DECISIONS 2026-11-05 14:09Z: N = min(3000, P, T); P ignored when no grid N reaches 0.99; no refusal on power
+        self.write_power(source="browser", effect_scale=0.02)
+        pj = json.loads((self.repo / "power.json").read_text())
+        self.assertEqual((pj["N"], pj["step"], pj["cap"], pj["power_below_target"], pj["N_joint"]),
+                         (3000, 500, 3000, True, None))
+        self.assertLess(pj["joint_power_at_N"], 0.99)
+        tc = {**self.TIME_CAP, "reserved_windows": 10000, "n": 1500}          # 1000/h x 11.5 h - 10000 -> T = 1500
+        self.assertEqual(F.frozen_n({"time_cap": tc}, pj), (1500, []))
+        self.assertEqual(F.frozen_n({"time_cap": self.TIME_CAP}, pj), (3000, []))   # T 11500, P none -> cap
+        self.assertEqual(F.frozen_n({"time_cap": self.TIME_CAP}, {**pj, "N_joint": 1000}), (1000, []))   # P binds
+        self.assertIn("time_cap: n", F.frozen_n({"time_cap": {**tc, "n": 2000}}, pj)[1][0])            # T recomputed
+        self.assertTrue(F.frozen_n({"time_cap": {**tc, "deadline_utc": "2026-11-06T23:30:00Z"}}, pj)[1])
+        self.assertTrue(F.frozen_n({"time_cap": {**tc, "reserved_windows": 11400, "n": 0}}, pj)[1])     # T < 500
+        self.assertTrue(F.frozen_n({"time_cap": tc}, {**pj, "step": 3000})[1])                          # grid 500
+        self.assertTrue(F.check_power({"N": 3000, "time_cap": tc}, pj))                                  # N != rule
+        self.assertTrue(F.check_power({"N": 1500, "time_cap": tc}, {**pj, "power_below_target": False}))
+        self.N = 1500
+        self.write_conf(time_cap=tc)
+        p = self.run_freeze()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        fz = self.repo / "pipeline" / "r14" / "w4" / "freeze"
+        sd = json.loads((fz / "seed14.json").read_text())
+        self.assertEqual((sd["N"], sd["P_power_N_joint"], sd["T_time_cap"]["n"]), (1500, None, 1500))
+        self.assertEqual(sd["joint_power_at_N"], pj["curve"]["1500"]["all"])
+        self.assertEqual(json.loads((fz / "list14.json").read_text())["windows"], list(range(1500)))
+        n = sum(len(s) for f in (fz / "windows").glob("m*.json") for s in json.loads(f.read_text())["segments"])
+        self.assertEqual(n, 1500)
+        pre = (self.repo / "pipeline" / "PREREG_R14.md").read_text()
+        self.assertIn(f"min(3000, P = None, T = 1500): {pj['curve']['1500']['all']}", pre)
 
     def test_refuses_non_joint_power(self):
         self.write_power(source="browser", criterion="per_test")

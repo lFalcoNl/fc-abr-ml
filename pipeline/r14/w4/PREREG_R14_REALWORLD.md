@@ -231,17 +231,22 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 
 ## 6. Sample size, power and data
 
-- **N = {N} windows** ({N}/2 slow, {N}/2 normal), from `pipeline/r14/w4/power14.py` with the **joint criterion**
-  (DECISIONS 02:45Z) on the **50/50 slow/normal mix** (stratified resampling, `--mix slow=0.5,normal=0.5`): the
-  smallest multiple of 3000 (50 machines x 60-window segments of the launch kit; owner blocks of 5), **cap 3000**
-  (DECISIONS 2026-11-05 14:10Z, for the schedule; was 12000), at which the simulated probability that ALL 10 primary
-  tests are rejected after Holm is **>= 0.99** and stays >= 0.99 at every larger multiple of 3000 up to the cap
-  (DECISIONS 15:00Z rule 1; was 0.9 / 6000). The achieved joint power over the 10 at N is reported. **Power source:** scored browser rows only (stage B + the reserve_fresh
+- **N = {N} windows** ({N}/2 slow, {N}/2 normal). **N rule (DECISIONS 2026-11-05 14:09Z; owner deadline: R14 done by
+  00:05Z on 2026-11-06): N = min(3000, P, T).** P = the smallest multiple of 500 up to 3000 at which
+  `pipeline/r14/w4/power14.py` (**joint criterion**, DECISIONS 02:45Z; **50/50 slow/normal mix**, stratified
+  resampling, `--mix slow=0.5,normal=0.5`; grid `--step 500 --cap 3000`) gives a simulated probability that ALL 10
+  primary tests are rejected after Holm of **>= 0.99** that stays >= 0.99 at every larger grid N up to 3000 (DECISIONS
+  15:00Z rule 1 target; the 14:10Z cap of 3000 replaces the 12000 cap); if no grid N reaches 0.99, P is ignored. T = the
+  largest multiple of 500 that fits the measured worker throughput times the time remaining before the run deadline
+  2026-11-05 23:30Z (`freeze14.json` "time_cap": windows per hour over the whole fleet, the time of the measurement,
+  windows reserved for the same deadline such as the replicate block; `freeze14.py check` recomputes T and refuses
+  any other value). The achieved joint power over the 10 at N is recorded in the power summary below and in
+  `freeze/seed14.json`, and reported with the result; **there is no refusal on achieved power** (a result below the 0.99
+  target is reported as such). `freeze14.py` refuses N other than min(3000, P, T), N not a multiple of 500, and N > 3000.
+  **Power source:** scored browser rows only (stage B + the reserve_fresh
   browser re-check, section 7), with each test's mean advantage multiplied by the RP13-style browser shrinkage (effect
   scale < 1). `freeze14.py` refuses simulator power rows at any effect scale and refuses an effect scale >= 1 (or none)
-  for any source (DECISIONS 17:20Z item 5). If N would exceed the cap, the family is not narrowed after any result:
-  the owner decides before the look, by amendment, and the result is reported as underpowered, with the achieved joint
-  power at the cap. ML row = seed i mod 5. Power
+  for any source (DECISIONS 17:20Z item 5). The family is not narrowed after any result. ML row = seed i mod 5. Power
   result: {POWER_SUMMARY}
 - **Week:** {WEEK}. Draw rule (`pipeline/r14/w4/draw14.py`): every month of 2022-2024 except those read, reserved,
   drawn or burned by any earlier study here (a test checks that this list contains every week of every `draw*.json`
@@ -294,8 +299,8 @@ the same 50/50 composition and slow rule as the test. The test week is drawn lat
 never-read.
 
 - **Machines:** 50 (coordinator + 49 runners). Window i (list position i of `freeze/list14.json`) is played by machine
-  (i // 5) % 50; a machine's own positions, in list order, form N/3000 segments of 60 (segment s = own positions
-  [60 s, 60 s + 60)); then segment "r" (its 10 replicate windows). Arm orders: `freeze/windows/mKK.json`. During the run each machine pushes **only metric-free rows** (window, arm, attempt, completion
+  (i // 5) % 50; a machine's own positions (N/50 of them), in list order, form ceil(N/3000) segments of 60 (segment s =
+  own positions [60 s, 60 s + 60); the last one shorter when N is not a multiple of 3000); then segment "r" (its 10 replicate windows). Arm orders: `freeze/windows/mKK.json`. During the run each machine pushes **only metric-free rows** (window, arm, attempt, completion
   flag, sha256 of the event log) after each segment (`pipeline/r14/w4/freeze/windows/mNN.json`); the event logs are
   pushed and scored only when every window is complete. Every window is played; no early stopping; no interim look.
 - **Run integrity (DECISIONS 17:20Z item 10):** the media are fetched by the pinned `r14-media` commit and every segment

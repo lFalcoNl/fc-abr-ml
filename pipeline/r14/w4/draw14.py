@@ -17,8 +17,9 @@ normal, seeded analysis order, fallback and minimum count as in enrich_select). 
   - list file freeze/list14.json = {"week", "N", "windows": [0..N-1] (window i at list position i), "replicate":
     {"windows": [N..N+499], ...}}; window ids N..N+499 are the REPLICATE block (DECISIONS 17:20Z item 3: 250 slow + 250
     normal, seeded, disjoint from the main sample; enrich_select(..., replicate_each=250) picks them);
-  - list position i belongs to machine (i // 5) % 50; a machine's own positions, in list order, form N / 3000 segments of
-    60 (segment s = own positions [60 s, 60 s + 60)), so N must be a multiple of 3000 (50 machines x 60);
+  - list position i belongs to machine (i // 5) % 50; a machine's own positions (N / 50 of them), in list order, form
+    ceil(N / 3000) segments of 60 (segment s = own positions [60 s, 60 s + 60); the last one shorter when N is not a
+    multiple of 3000), so N must be a multiple of 500 (DECISIONS 2026-11-05 14:09Z; was 3000 = 50 machines x 60);
   - replicate position p (window N + p) belongs to machine (p // 5) % 50: 10 per machine, played as segment "r" with
     fastSwitchEnabled=false;
   - per machine freeze/windows/mKK.json = {"machine", "week", "N", "segments": [[{"i", "arm_order" (the 5 registered
@@ -46,7 +47,7 @@ BUCKET = "https://storage.googleapis.com/puffer-data-release"
 MACHINES = 50
 BLOCK = 5
 SEG_LEN = 60                 # windows per machine segment (W1 launch kit)
-N_UNIT = MACHINES * SEG_LEN  # N must be a multiple of this (3000)
+N_UNIT = 500                 # N must be a multiple of this (DECISIONS 2026-11-05 14:09Z; was MACHINES * SEG_LEN = 3000)
 REPLICATE_EACH = 250         # DECISIONS 17:20Z item 3: 250 slow + 250 normal
 LIST_FILE = FREEZE / "list14.json"
 
@@ -115,7 +116,7 @@ def owner(i: int) -> int:
 def segment(i: int, n: int) -> int:
     """Segment of list position i: its rank among its machine's own positions (list order) // SEG_LEN."""
     if n % N_UNIT:
-        raise ValueError(f"N = {n} is not a multiple of {N_UNIT} (50 machines x {SEG_LEN})")
+        raise ValueError(f"N = {n} is not a multiple of {N_UNIT}")
     return (((i // BLOCK) // MACHINES) * BLOCK + i % BLOCK) // SEG_LEN
 
 
@@ -220,8 +221,11 @@ def arm_order6(seed: int, i: int) -> list[str]:
 
 
 def window_lists(n: int, seed: int, replicate: int = 2 * REPLICATE_EACH) -> dict[int, dict]:
-    """Per machine: N / 3000 segments of 60 own list positions (list order) and its share of the replicate block."""
-    nseg = n // N_UNIT
+    """Per machine: ceil(N / 3000) segments of up to 60 own list positions (list order; N / 50 own positions) and its
+    share of the replicate block."""
+    if n % N_UNIT:
+        raise ValueError(f"N = {n} is not a multiple of {N_UNIT}")
+    nseg = -(-(n // MACHINES) // SEG_LEN)
     out: dict[int, dict] = {k: {"segments": [[] for _ in range(nseg)], "replicate": []} for k in range(MACHINES)}
     for i in range(n):
         out[owner(i)]["segments"][segment(i, n)].append({"i": i, "arm_order": arm_order(seed, i),
@@ -254,7 +258,7 @@ def draw() -> dict:
     seed_rec = json.loads(SEED_FILE.read_text())
     seed, n = int(seed_rec["seed"]), int(seed_rec["N"])
     if n % N_UNIT:
-        raise SystemExit(f"N = {n} is not a multiple of {N_UNIT} (50 machines x {SEG_LEN}-window segments)")
+        raise SystemExit(f"N = {n} is not a multiple of {N_UNIT} (DECISIONS 2026-11-05 14:09Z)")
     assert not set(EXCLUDED) & set(never_read())
     order = never_read()
     random.Random(seed).shuffle(order)
@@ -268,7 +272,7 @@ def draw() -> dict:
     rec = {"seed": seed, "seed_commit": _git("log", "-1", "--format=%H", "--", rel), "N": n,
            "excluded": EXCLUDED, "never_read": never_read(), "order": order, "skipped_incomplete": skipped,
            "week": f"{m}-01", "week_days": f"{m}-01..{m}-07", "machines": MACHINES,
-           "owner_rule": "(i // 5) % 50", "segment_rule": "own positions in list order, 60 per segment, N/3000 segments",
+           "owner_rule": "(i // 5) % 50", "segment_rule": "own positions in list order, 60 per segment (last one shorter), ceil(N/3000) segments",
            "arm_order_rule": "random.Random(f'{seed}:{i}').shuffle(ARMS)",
            "arm_order6_rule": "random.Random(f'{seed}:{i}:6').shuffle(ARMS + ('dashjs_dynamic',))",
            "replicate": {"windows": f"{n}..{n + 2 * REPLICATE_EACH - 1}", "each": REPLICATE_EACH,
