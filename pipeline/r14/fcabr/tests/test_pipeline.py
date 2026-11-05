@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 
 import pytest
@@ -44,3 +45,39 @@ def test_refuses_rows_without_manifest(tmp_path):
     out.write_text('{"i": 0}\n')
     with pytest.raises(RuntimeError, match="no manifest"):
         open_run(out, identity("screen", "", [], shard=(0, 1)))
+
+
+def test_plan_shards():
+    from fcabr.pipeline.boot import plan_shards
+
+    # 1200 windows x 2.6 s, 4 min setup, 20 min target -> 4 shards
+    assert plan_shards(1200, 2.6, 240.0, 1200.0) == 4
+    assert plan_shards(10, 1.0, 10.0, 600.0) == 1
+    assert plan_shards(1200, 2.6, 900.0, 600.0, max_shards=8) == 8
+
+
+def test_boot_preflight_stages_and_resume(tmp_path):
+    from fcabr.pipeline.boot import Plan, Stage, preflight, run_stages, stage_done
+
+    (tmp_path / "in.txt").write_text("x")
+    from fcabr.pipeline.manifest import sha256_file
+
+    plan = Plan(
+        name="t",
+        branch="b",
+        state_dir="state",
+        min_free_gb=0.0,
+        imports=("json",),
+        files_sha256={"in.txt": sha256_file(tmp_path / "in.txt")},
+        stages=(Stage("make", "echo {k}-{n} >> out{k}.txt", ("out{k}.txt",)),),
+        push=(),
+    )
+    assert preflight(plan, tmp_path) == []
+    run_stages(plan, tmp_path, 1, 3)
+    assert stage_done(plan, tmp_path, plan.stages[0], 1, 3)
+    run_stages(plan, tmp_path, 1, 3)  # resume: the stage is skipped, its output is not appended to again
+    assert (tmp_path / "out1.txt").read_text() == "1-3\n"
+    (tmp_path / "out1.txt").write_text("changed")
+    assert not stage_done(plan, tmp_path, plan.stages[0], 1, 3)  # an output that changed means not done
+    bad = dataclasses.replace(plan, files_sha256={"in.txt": "0" * 64}, imports=("no_such_module",))
+    assert len(preflight(bad, tmp_path)) == 2
