@@ -136,5 +136,6 @@ def test_recorded_compare_and_collect_checks() -> None:
     c, k = RESULTS / "COMPARE_CHECK.json", RESULTS / "COLLECT_CHECK.json"
     if not (c.exists() and k.exists()):
         pytest.skip("no recorded compare / collect check")
-    assert json.loads(c.read_text())["byte_identical"]
+    cc = json.loads(c.read_text())
+    assert cc["release"]["byte_identical"] and cc["e1_switch"]["byte_identical"]
     assert json.loads(k.read_text())["identical_to_w3_committed_d300"] == 300

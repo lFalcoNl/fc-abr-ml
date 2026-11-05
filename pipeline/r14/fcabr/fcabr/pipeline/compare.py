@@ -196,3 +196,69 @@ def table(spec: Spec, runs: Path) -> str:
                 )
             lines.append(f"| {lab} | " + " | ".join(cells) + " |")
     return "\n".join(lines) + "\n"
+
+
+@dataclass(frozen=True)
+class CellSpec:
+    """Cells (ML variants) against comparators on one lower-is-better metric: ML level and advantage (comp - ML)."""
+
+    title: str
+    cells: Sequence[tuple[str, str]]  # (label, rows glob)
+    comparators: Sequence[tuple[str, str]]
+    reference: str  # comparator label whose rows define the windows, strata and recordings
+    metric: str  # key of the scored metrics m
+    metric_label: str
+    b: int = 2000
+    seed: int = 14
+
+
+_E1 = "sel_v2imod_f100k76/srch_{}_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_{}.s*of32.jsonl"
+E1_SWITCHPART = CellSpec(
+    title="# E1 cells under the new smoothness cell (|dSSIM| switch part), descriptive (f100, SEL 1200 imod K76)",
+    cells=[
+        (f"{lam}_{suf}", _E1.format(lam, suf))
+        for lam, suf in (
+            ("l40", "j2"),
+            ("l80", "j2"),
+            ("l160", "j2"),
+            ("l40", "rwa0.5"),
+            ("l40", "rwa0.25"),
+            ("l40", "rwb6"),
+            ("l40", "rw"),
+            ("l40", "j2_hys5"),
+        )
+    ],
+    comparators=[
+        ("Fugu (mode c)", "sel_v2_x1ck76/released_fugu.s*"),
+        ("RobustMPC", "sel_v2k76imod/released_robustmpc.s*"),
+    ],
+    reference="RobustMPC",
+    metric="ssim_db_switch_part",
+    metric_label="switch part",
+)
+
+
+def cell_table(spec: CellSpec, runs: Path) -> str:
+    comps = {lab: load_rows(runs, p) for lab, p in spec.comparators}
+    ref = comps[spec.reference]
+    ids = sorted(ref)
+    pooled = Pooled(ref, ids, spec.b, spec.seed)
+    ones = np.ones(len(ids))
+    head = " | ".join(f"adv vs {c.split(' (')[0]}: est [95% CI] z" for c, _ in spec.comparators)
+    lines = [
+        spec.title,
+        "",
+        f"| cell | ML {spec.metric_label} (pooled) | {head} |",
+        "|---|---|" + "---|" * len(spec.comparators),
+    ]
+    for label, pattern in spec.cells:
+        ml = load_rows(runs, pattern)
+        x_ml = np.array([float(ml[i]["m"][spec.metric]) for i in ids])
+        cells = []
+        for c, _ in spec.comparators:
+            d = np.array([float(comps[c][i]["m"][spec.metric]) for i in ids]) - x_ml
+            est, bs = pooled(d, ones), pooled(d, pooled.weights)
+            lo, hi = np.percentile(bs, [2.5, 97.5])
+            cells.append(f"{est:+.4f} [{lo:+.4f}, {hi:+.4f}] z {est / bs.std():.1f}")
+        lines.append(f"| {label} | {pooled(x_ml, ones):.4f} | " + " | ".join(cells) + " |")
+    return "\n".join(lines) + "\n"

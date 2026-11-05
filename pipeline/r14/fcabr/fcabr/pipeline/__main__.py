@@ -2,7 +2,7 @@
 
     python3 -I -m fcabr.pipeline screen --w3 ROOT --list d300 --config CONFIG [--shard K/N] [--out DIR] [--cache DIR]
     python3 -I -m fcabr.pipeline gate --arm ml=GLOB --arm dashjs_throughput=GLOB ... [--ref REF] --out gate.json
-    python3 -I -m fcabr.pipeline compare --runs RUNS_DIR [--spec SPEC.json] [--out OUT.md]
+    python3 -I -m fcabr.pipeline compare --runs RUNS_DIR [--table release|e1_switch] [--spec SPEC.json] [--out OUT.md]
     python3 -I -m fcabr.pipeline collect SHARD_OUTPUT ... --out MERGED.jsonl [--expect N] [--commit MSG]
     python3 -I -m fcabr.pipeline boot PLAN.json K N
 
@@ -34,7 +34,8 @@ def main(argv: list[str]) -> int:
     gt.add_argument("--out", type=Path, required=True)
     cp = sub.add_parser("compare", help="descriptive table of arms vs a reference arm and the comparators")
     cp.add_argument("--runs", type=Path, required=True, help="rows directory the spec's globs are relative to")
-    cp.add_argument("--spec", type=Path, default=None, help="spec JSON (default: the R9->R14 release baseline)")
+    cp.add_argument("--spec", type=Path, default=None, help="release-table spec JSON (default: the R9->R14 baseline)")
+    cp.add_argument("--table", choices=("release", "e1_switch"), default="release", help="built-in table")
     cp.add_argument("--out", type=Path, default=None)
     co = sub.add_parser("collect", help="verify a run's shard outputs (manifests) and merge them")
     co.add_argument("outputs", nargs="+", type=Path)
@@ -66,9 +67,12 @@ def main(argv: list[str]) -> int:
         print("COLLECTED", rec["rows"], "rows from", len(rec["shards"]), "shards ->", a.out)
         return 0
     if a.stage == "compare":
-        from fcabr.pipeline.compare import RELEASE_BASELINE, Spec, table
+        from fcabr.pipeline.compare import E1_SWITCHPART, RELEASE_BASELINE, Spec, cell_table, table
 
-        text = table(Spec.load(a.spec) if a.spec else RELEASE_BASELINE, a.runs)
+        if a.table == "e1_switch":
+            text = cell_table(E1_SWITCHPART, a.runs)
+        else:
+            text = table(Spec.load(a.spec) if a.spec else RELEASE_BASELINE, a.runs)
         if a.out:
             a.out.write_text(text)
         print(text)
