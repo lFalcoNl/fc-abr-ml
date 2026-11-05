@@ -81,3 +81,5 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
 - Variants run, in this order: B0, A1, Bq2, E1, C4, F1, G14. Dropped for time (not run): A2, Bq1, C2, D128, D512 (the stronger arm of each family is kept).
 - rq bins map re-fit on x3/lists/cal_half.json (every other window by i of cal_100: 971 windows, 371 slow) for every variant incl. B0 (time).
 - Whatever is finished at 17:30Z is reported; unfinished variants are listed as not run.
+
+## STOPPED 2026-11-05 15:49Z (coordinator/owner: focus on finishing R14): screen validated (PASS); f100 banks rebuilt; trained B0 s0-1, E1 s0-1, A1 s1, Bq2 s1, B0 s3 partial; only E1 screened (no B0 reference rows, so no variant comparison exists); no promotion, no claim. Sweep not completed.
