@@ -145,3 +145,7 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   x1/n4feat.py (bank: rule-A1 fetch recorder + 36-input features6; serving: 36-input nets get the inputs in front of the forecaster call, other nets
   untouched). Runners: x1/n4/n4_runner.sh; 16 r1 bank shards -> r1 s0 -> 16 r2 shards -> 5 final seeds; rq bins map on cal_r150 (as R15-0);
   held-out eval_E (lc_eval) vs R15-0 on the same E; then D300 under the Stage 1 kill rule vs R15-0.
+- N4 execution fix (20:20Z): the first r1 bank shards were built without the real segment-size manifest (runner sparse checkout omitted
+  _work/scopus/pensieve/; nominal sizes). Detected by comparing shard 8 with R15-0's shard 8 (same rows/groups, different size features). Fixed
+  (manifest included + guard); local check: position 70590, all 5 behaviours, first 28 inputs and targets identical to R15-0's rows (max diff 0.0).
+  All r1 shards are rebuilt; the wrong ones are overwritten on the same branches.

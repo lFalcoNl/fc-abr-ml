@@ -24,6 +24,8 @@ if [ ! -f $EXT ]; then
   mv $EXT.tmp.npz $EXT; rm -rf /home/user/r15x /home/user/train6_lc.npz
 fi
 sha256sum $EXT | grep -q '^c34505cd0393ea16' || { echo "EXT sha mismatch"; exit 1; }
+(cd /home/user/fc-abr-fable && git sparse-checkout add '/_work/scopus/pensieve/' && git checkout -q 2>/dev/null; true)    # real segment sizes (Config().ladder)
+(cd /home/user/fc-abr-fable/abr_v2 && python3 -I -c "import sys; sys.path.insert(0,'src'); from abr.config import Config; assert Config().ladder.real_sizes, 'real sizes missing'") || { echo "real sizes Error"; exit 1; }
 mkdir -p /home/user/fc-abr-fable/datasets/puffer && ln -sf $EXT /home/user/fc-abr-fable/datasets/puffer/windows6_train6.npz
 echo SETUP_OK
 # ---- job
@@ -31,6 +33,7 @@ mode=$1; shift
 if [ "$mode" = bank ]; then
   RND=$1; K=$2; N=$3; B=r14-x1-n4-$RND-k$K
   if [ "$RND" = r2 ]; then git fetch -q origin r14-x1-n4-tr1-s0 && git checkout origin/r14-x1-n4-tr1-s0 -- pipeline/r14/x1/n4/models/r150n4/rc8_r150n4r1_s0.pt; fi
+  rm -f $X/bank/r150n4_${RND}_k$(printf %02d $K)_c*.npz
   (cd /home/user/fc-abr-fable/abr_v2 && WORKERS=$(nproc) python3 -I $X/n4_shard.py bank r150n4 $RND $K $N)
   files=$(cd $ROOT && ls pipeline/r14/x1/n4/bank/r150n4_${RND}_k$(printf %02d $K)_c*.npz)
 else
