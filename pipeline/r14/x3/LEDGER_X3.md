@@ -57,3 +57,14 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
   fixed BOLA, raw + sym; all 12 z, VMAF vs Fugu and reb vs BOLA with clustered CIs; paired vs the f100 pick (W3 lc f100 rows; else our B0 at 5 seeds).
 - ACCEPT iff it beats the lam frontier at matched VMAF (cand15/r2_frontier.py rule, raw AND sym): frontier = the f100 pick point plus the g8c lam
   80/160 offsets (pick l80/l160 minus pick l40, g8c imod K50), since no f100 lam cells exist. Otherwise reported as not accepted, with numbers.
+
+## Amendment A1 (before any variant row exists; 2026-11-05 ~15:00Z)
+- kappa from pick l80 is degenerate under the registered imod estimator (l80 - l40: dVMAF -0.164, dReb +0.00003, i.e. no rebuffer gain), giving
+  kappa = 5803. kappa is taken instead from the far end of the frontier, pick l160 - l40 (full SEL imod): dVMAF -0.259, dReb -0.00042 ->
+  kappa = 617 VMAF per unit rebuffer ratio (S = dVMAF - 617 dReb). An aliased cell (srch_l40_..._j2_l80 = srch_l80_..._j2, identical rows) counts once.
+
+## Screen validation result (results/VALIDATION.md, validation.json; g8c K50 rows of W3, no new sims)
+- D300, 5-seed group (13 cells vs the pick; screen instance i mod 2 vs full imod): Spearman S 0.93, dVMAF 0.99, dReb 0.86; sign agreement on cells
+  with full |d| >= 2 SE: S 7/7, VMAF 12/12, Reb 4/4. Single-seed group (sw15, 9 D1-ladder cells): Spearman S 1.00, VMAF 1.00, Reb 0.99, signs 30/30.
+  PASS -> D300 is used. D600 (not needed): 5-seed Spearman S 0.97.
+- Resolution: D300 S 95% CI half-width ~0.3-0.6 (full SEL ~0.35-0.5); forecaster-information cells (D1 ladder) rank exactly.
