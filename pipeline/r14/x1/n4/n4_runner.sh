@@ -1,8 +1,8 @@
 #!/bin/bash
 # R14 X1 N4 runner (one Claude Code cloud session = one runner).  Idempotent setup, then one job; pushes only its outputs to its own branch.
-#   n4_runner.sh bank r1|r2 K N          -> branch r14-x1-n4-<rnd>-k<K>   (bank chunks x1/n4/bank/r150n4_<rnd>_kKK_c*.npz)
-#   n4_runner.sh train SEED r1|final     -> branch r14-x1-n4-t<what>-s<SEED> (models x1/n4/models/r150n4/*)
-# Inputs: r2 needs the r1 seed-0 net from branch r14-x1-n4-tr1-s0; train needs every bank branch (fetched here).
+#   n4_runner.sh bank r1|r2 K N          -> branch r14-x1-n4b-<rnd>-k<K>   (bank chunks x1/n4/bank/r150n4_<rnd>_kKK_c*.npz)
+#   n4_runner.sh train SEED r1|final     -> branch r14-x1-n4b-t<what>-s<SEED> (models x1/n4/models/r150n4/*)
+# Inputs: r2 needs the r1 seed-0 net from branch r14-x1-n4b-tr1-s0; train needs every bank branch (fetched here).
 set -e
 ROOT=$(cd "$(dirname "$0")/../../../.." && pwd); X=$ROOT/pipeline/r14/x1/n4
 cd $ROOT; git fetch -q origin claude/r14-x1
@@ -31,15 +31,15 @@ echo SETUP_OK
 # ---- job
 mode=$1; shift
 if [ "$mode" = bank ]; then
-  RND=$1; K=$2; N=$3; B=r14-x1-n4-$RND-k$K
-  if [ "$RND" = r2 ]; then git fetch -q origin r14-x1-n4-tr1-s0 && git checkout origin/r14-x1-n4-tr1-s0 -- pipeline/r14/x1/n4/models/r150n4/rc8_r150n4r1_s0.pt; fi
+  RND=$1; K=$2; N=$3; B=r14-x1-n4b-$RND-k$K
+  if [ "$RND" = r2 ]; then git fetch -q origin r14-x1-n4b-tr1-s0 && git checkout origin/r14-x1-n4b-tr1-s0 -- pipeline/r14/x1/n4/models/r150n4/rc8_r150n4r1_s0.pt; fi
   rm -f $X/bank/r150n4_${RND}_k$(printf %02d $K)_c*.npz
   (cd /home/user/fc-abr-fable/abr_v2 && WORKERS=$(nproc) python3 -I $X/n4_shard.py bank r150n4 $RND $K $N)
   files=$(cd $ROOT && ls pipeline/r14/x1/n4/bank/r150n4_${RND}_k$(printf %02d $K)_c*.npz)
 else
-  SEED=$1; WHAT=$2; B=r14-x1-n4-t$WHAT-s$SEED
-  SRCS=$(for k in $(seq 0 15); do printf "r14-x1-n4-r1-k%d," $k; done)
-  [ "$WHAT" = final ] && SRCS=$SRCS$(for k in $(seq 0 7); do printf "r14-x1-n4-r2-k%d," $k; done)
+  SEED=$1; WHAT=$2; B=r14-x1-n4b-t$WHAT-s$SEED
+  SRCS=$(for k in $(seq 0 15); do printf "r14-x1-n4b-r1-k%d," $k; done)
+  [ "$WHAT" = final ] && SRCS=$SRCS$(for k in $(seq 0 7); do printf "r14-x1-n4b-r2-k%d," $k; done)
   (cd /home/user/fc-abr-fable/abr_v2 && TORCH_THREADS=$(nproc) python3 -I $X/n4_shard.py train r150n4 $SEED $WHAT ${SRCS%,})
   rm -f $X/bank/_r150n4_*
   if [ "$WHAT" = r1 ]; then files="pipeline/r14/x1/n4/models/r150n4/rc8_r150n4r1_s$SEED.pt pipeline/r14/x1/n4/models/r150n4/train_r150n4r1_s$SEED.json"

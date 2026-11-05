@@ -149,3 +149,4 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   _work/scopus/pensieve/; nominal sizes). Detected by comparing shard 8 with R15-0's shard 8 (same rows/groups, different size features). Fixed
   (manifest included + guard); local check: position 70590, all 5 behaviours, first 28 inputs and targets identical to R15-0's rows (max diff 0.0).
   All r1 shards are rebuilt; the wrong ones are overwritten on the same branches.
+- N4 runners restarted as fresh sessions on branches r14-x1-n4b-* (old r14-x1-n4-* branches hold the invalid nominal-size banks; not used).

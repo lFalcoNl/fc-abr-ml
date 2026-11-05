@@ -5,7 +5,7 @@ import numpy as np
 rnd, n = sys.argv[1], int(sys.argv[2])
 g = lambda *a: subprocess.run(["git", *a], capture_output=True, check=False)
 for k in range(n):
-    b = f"r14-x1-n4-{rnd}-k{k}"
+    b = f"r14-x1-n4b-{rnd}-k{k}"
     if g("fetch", "-q", "origin", b).returncode:
         print(k, "no branch"); continue
     fs = [f for f in g("ls-tree", "-r", "--name-only", f"origin/{b}").stdout.decode().split() if f"/x1/n4/bank/r150n4_{rnd}_k{k:02d}_c" in f]
