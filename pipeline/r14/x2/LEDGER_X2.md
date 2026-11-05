@@ -146,3 +146,29 @@ Code (sha256[:12]): c5172b24f841 x2/gate/cell_sel.py; aa321ed801bf x2/gate/assem
 Reading: smoothing trades directly against Fugu's other secondary leads (delivered bitrate, vmaf_p5, ssim_db_mean). Those already fail for the pick and get worse with every smoothing cell.
 A switch cost large enough to reach Fugu's smoothness breaks the Yin primaries. No cell has gate_holds, so there is no merge note.
 hys5 is the only cell that keeps the primaries (min z 3.50) and closes the RobustMPC smoothness cell, but it does not hold the gate.
+
+## N5: on-policy iterative forecaster training ("learn from own mistakes in a loop"; coordinator 19:41Z). Pre-registered 2026-11-05 ~20:05Z, before any N5 data
+- Base ML M0: the R14 pick (srch_abm + rq bins1 + never-abandon + j2, lam 40) at K=76 with the f100 forecaster (5 instances) and its rq map, as W3 serves it (R15_FC_DIR / R15_RQ_MAP).
+  If R15-0 is published before round 1 starts, the loop runs on R15-0 instead, with the same design.
+- Data:
+  - Play set: W3's R15 training positions (progF/lc/lists/subsets_r15.json r150: f100 clean pool + train15x, minus the rq calibration-fold recordings).
+  - Held-out fold H: r150 recordings with sha256(recording) % 5 == 0. Never used for N5 training or weights; used only for the held-out regret pre-filter.
+  - Loop recordings: the other 80%.
+  - Round r plays 4000 loop windows (one per recording, random.Random(15500 + r), fresh draw each round), ML instance = position % 5.
+  - Held-out regret set: 1000 H windows (one per recording, seed 15599), fixed for all rounds.
+  - No SEL/CONF/protected data (r150 excludes them by construction; asserted against the protected list).
+- Round r (r = 1, 2, 3), starting from M_{r−1}:
+  1. Play M_{r−1} on the round's play windows. At every decision record the forecaster input (features6 with context, exactly what the net sees), the 64-s future capacity / lvl (the g8c bank convention, from the decision time), and the one-step clairvoyant values Jt (X2 harness: the ML's own search on the true future). Regret c = max Jt − Jt[chosen].
+  2. Regret model g: a covariate-only MLP (64-64, MSE on c/s), input = features6 + buffer + last rung + k. Fitted on the states of rounds 1..r, 2-fold cross-fit by recording.
+     Training weight of a state: w = clip(g(z) / mean g, 0.25, 4), renormalised to mean 1. A function of covariates only, so the pinball loss stays proper (audit R2 C5). Realised regret is never a weight.
+  3. Forecaster: each instance k is warm-started from M_{r−1}'s seed-k net. Fine-tuned on the union of the rounds' banks with weighted pinball (capacity6 net, TAUS6, g8c grid).
+     Adam 3e-4, cosine, 4 epochs, batch 1024, seed 1550 + 10r + k. Best epoch by weighted pinball on 10% of the loop recordings (grouped by recording).
+  4. rq: the bins map refit out of fold, with W3's procedure unchanged: recal15 collect.py (anchor c0.4_gnone_q0) + fit_bins.py --x 1, on cal_r150.json (the calibration-fold recordings; out of fold for every N5 training state).
+- Pre-filters per round (both reported):
+  - (a) eval_E: slow and pooled pinball and P05/P20/P50 coverage, via W3's lc_eval.py, M_r vs M_{r−1}.
+  - (b) Held-out regret: M_r and M_{r−1} each play the 1000 H windows (labelled). Mean one-step clairvoyant regret per decision, pooled 0.5 slow + 0.5 normal (W4b stratum, reporting only).
+    Paired by window, recording-clustered bootstrap B = 2000. A round IMPROVES iff the upper 95% bound of Δregret (M_r − M_{r−1}) < 0.
+- Stop: at the first round that does not improve; the survivor is the last improving M_r. If round 1 does not improve, N5 stops with no survivor.
+- Survivor: D300 Stage 1 via W3's screen tooling. Kill rule = W3's Stage 1 rule (LEDGER 18:45Z): paired deltas vs the R15-0 base (and vs the R14 pick) on the binding metrics; dies if any regresses with CI excluding 0, or none improves. Then the R15 pipeline.
+  W6 gets the final model + rq map (tagged).
+- Compute: this machine (4 cores), about 1–1.5 h per round.
