@@ -81,3 +81,35 @@ def test_boot_preflight_stages_and_resume(tmp_path):
     assert not stage_done(plan, tmp_path, plan.stages[0], 1, 3)  # an output that changed means not done
     bad = dataclasses.replace(plan, files_sha256={"in.txt": "0" * 64}, imports=("no_such_module",))
     assert len(preflight(bad, tmp_path)) == 2
+
+
+def test_row_cache(tmp_path):
+    from fcabr.pipeline.cache import RowCache, row_key, trace_sha256
+
+    inp = tmp_path / "list.json"
+    inp.write_text("[]")
+    a = identity("screen", CFG, [inp], seeds="imod", shard=(0, 4))
+    a2 = identity("screen", CFG, [inp], seeds="imod", shard=(3, 4))  # another shard: same rows
+    b = identity("screen", CFG, [inp], seeds="imod", shard=(0, 4), params={"srch_traj": 16})
+    w = {"set": "rp13", "pos": 217, "name": "x#0.1"}
+    ts = trace_sha256([1000.0, 2000.0], [50.0, 50.0])
+    k = row_key(a, w, ts, 2, "d300")
+    assert k == row_key(a2, w, ts, 2, "d300")
+    assert (
+        len(
+            {
+                k,
+                row_key(b, w, ts, 2, "d300"),
+                row_key(a, w, ts, 3, "d300"),
+                row_key(a, w, trace_sha256([1.0, 2.0], [50.0, 50.0]), 2, "d300"),
+            }
+        )
+        == 4
+    )
+    c = RowCache(tmp_path / "cache")
+    assert c.get(k) is None
+    c.put(k, {"i": 2, "m": {"vmaf_mean": 80.0}})
+    assert c.get(k) == {"i": 2, "m": {"vmaf_mean": 80.0}}
+    c.put(k, {"i": 2, "m": {"vmaf_mean": 80.0}})  # same row: fine
+    with pytest.raises(RuntimeError, match="different row"):
+        c.put(k, {"i": 2, "m": {"vmaf_mean": 81.0}})
