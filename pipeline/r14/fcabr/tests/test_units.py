@@ -438,3 +438,62 @@ def test_single_scorer_is_mains_analysis14():
     assert hashlib.sha256(SCORER.read_bytes()).hexdigest() == pinned_sha256()
     mod = scorer()
     assert hasattr(mod, "__file__") and Path(mod.__file__) == SCORER
+
+
+# ---- R15 N3 / N3c -------------------------------------------------------------------------------------------------
+N3C = "srch_abm_rqbins1_never_j2_k76_f100_fs_swk5.15"
+
+
+def test_rollout_fastswitch_off_requests_only_the_new_segment(cfg, media):
+    m = model(cfg, media, 50_000.0)
+    s = decision_state(50, 6, 10.0, True, 1, [1] * 6, 0.0)
+    s2, _ = m.advance(s, 5, fast_switch=False)
+    assert s2.nmax == 6 and s2.last_dl[6] == 5 and s2.last_dl[:6] == (1,) * 6
+
+
+def test_choose_fast_switch_and_switch_cost():
+    from fcabr.planner import choose
+
+    on, off = np.array([1.0, 3.0, 2.0]), np.array([1.0, 3.0, 2.5])
+    assert choose(on)[:2] == (1, True)
+    assert choose(on, on.copy())[:2] == (1, True)  # ties: fastSwitch on
+    r, fs, final = choose(on, off, np.array([0.0, 1.0, 0.0]))
+    assert (r, fs) == (2, False) and final.tolist() == [1.0, 2.0, 2.5]
+
+
+def test_switch_table(cfg):
+    from fcabr.config import PACKAGE
+    from fcabr.planner import SwitchTable
+
+    t = SwitchTable(PACKAGE / "data" / "ssim_table.json")
+    d = t.switch_db(3, 5)
+    assert d[3] == 0.0 and d.shape == (8,) and (d >= 0).all()
+    assert d[0] == abs(t.db[0, 5] - t.db[3, 4])
+    assert t.switch_db(3, 5 + t.db.shape[1]).tolist() == d.tolist()  # index modulo the table
+
+
+def test_off_levers_keep_the_config_hash(cfg):
+    d = cfg.to_dict()
+    assert "fast_switch_action" not in d["planner"] and from_dict(d).sha256 == cfg.sha256
+    n3c = load_config(Path(DEFAULT_CONFIG).with_name(f"{N3C}.json"))
+    p = n3c.to_dict()["planner"]
+    assert p["fast_switch_action"] and p["switch_cost_per_db"] == 5.15 and p["switch_table"] == "ssim_table.json"
+    assert "data/ssim_table.json" in n3c.files_sha256
+    with pytest.raises(ValueError):
+        from_dict({**n3c.to_dict(), "planner": {**p, "switch_table": ""}})
+    with pytest.raises(ValueError):
+        from_dict({**n3c.to_dict(), "planner": {**p, "engine": "batch"}})
+
+
+def test_n3c_controller_and_browser_fast_switch():
+    from fcabr.adapters import DeciderSession
+
+    n3c = load_config(Path(DEFAULT_CONFIG).with_name(f"{N3C}.json"))
+    ctl = Controller(n3c, 0)
+    sess = DeciderSession(ctl)
+    assert sess.fast_switch  # segment 0
+    rungs, _, _ = run_decider(sess, 40_000.0, 30)
+    assert max(rungs) == 7 and sess.fast_switch == ctl.last_fast_switch == ctl.log[-1].fast_switch
+    for e in ctl.log:  # no replacement recorded for a request with fastSwitch off
+        assert e.fast_switch or e.n_replaced == 0
+    assert SimPolicy(ctl).last_fast_switch == ctl.last_fast_switch

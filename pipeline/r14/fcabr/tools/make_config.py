@@ -11,6 +11,8 @@ srch_abm_rqbins1_never_j2_k76 = never_j2 planning to the end of the 76-segment v
 srch_abm_rqbins1_never_j2_k76_f100 = k76 with the clean forecaster f100 and its own level-bin map (once exported).
 srch_abm_rqbins1_never_j2_k76_f100_traj16 = the f100 pick with R15 N1' (16 empirical rank-trajectory paths, equal
 weights; W3 srch_traj 16), searched by the vectorised engine.
+srch_abm_rqbins1_never_j2_k76_f100_fs_swk5.15 = the f100 pick with R15 N3 (fastSwitch on/off per decision; W3 srch_fs 1)
+and N3c (switch cost 5.15 VMAF points per dB of |dSSIM|, table data/ssim_table.json; W3 srch_swk 5.15).
 
     PYTHONPATH=. python3 tools/make_config.py [NAME ...]        (all configurations, or only the named ones)
 """
@@ -141,7 +143,17 @@ def main() -> None:
         traj = dataclasses.replace(
             traj, files_sha256={**traj.files_sha256, "data/traj_pool_n1p.npz": sha("data/traj_pool_n1p.npz")}
         )
-        out += [pick, traj]
+        n3c = dataclasses.replace(
+            pick,
+            name="srch_abm_rqbins1_never_j2_k76_f100_fs_swk5.15",
+            planner=dataclasses.replace(
+                pick.planner, fast_switch_action=True, switch_cost_per_db=5.15, switch_table="ssim_table.json"
+            ),
+        )
+        n3c = dataclasses.replace(
+            n3c, files_sha256={**n3c.files_sha256, "data/ssim_table.json": sha("data/ssim_table.json")}
+        )
+        out += [pick, traj, n3c]
     only = set(sys.argv[1:])
     for c in out:
         if only and c.name not in only:

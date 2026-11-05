@@ -148,14 +148,15 @@ class PlayerModel:
         """Sum of the VMAF shown for segments lo..nmax."""
         return sum(self.vmaf[i][s.final[i]] for i in range(lo, s.nmax + 1))
 
-    def advance(self, s: ModelState, rung: int) -> tuple[ModelState, Step]:
-        """Decide ``rung`` for new segment ``s.nmax + 1``; run the requests until that segment is delivered."""
+    def advance(self, s: ModelState, rung: int, fast_switch: bool = True) -> tuple[ModelState, Step]:
+        """Decide ``rung`` for new segment ``s.nmax + 1``; run the requests until that segment is delivered.
+        ``fast_switch=False``: dash.js fastSwitch is off for this decision (no replacement requests; R15 N3)."""
         while True:
-            s, step, is_new = self._request(s, rung)
+            s, step, is_new = self._request(s, rung, fast_switch)
             if is_new:
                 return s, step
 
-    def _request(self, s: ModelState, choice: int) -> tuple[ModelState, Step, bool]:
+    def _request(self, s: ModelState, choice: int, fast_switch: bool = True) -> tuple[ModelState, Step, bool]:
         p, seg = self.player, self.seg
         t, buf, playing, last = s.t, s.buf, s.playing, s.last
         rung = max(0, min(self.n - 1, choice))
@@ -167,7 +168,7 @@ class PlayerModel:
         if rung > last and t < s.abandon_until:  # ABANDON_LOAD refuses an increase
             rung = last
         idx = s.ptr
-        if rung > last and playing:  # fastSwitch
+        if fast_switch and rung > last and playing:  # fastSwitch
             pos = seg * (s.nmax + 1) - buf
             safe = p.safe_factor * seg
             cov = int((pos + safe) // seg)

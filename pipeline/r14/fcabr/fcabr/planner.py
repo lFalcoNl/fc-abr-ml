@@ -8,14 +8,24 @@ the not yet played segments (index >= the playhead's segment at the decision).
 
 The risk model combines the scenario values into one value per first rung; the first rung with the highest value is
 played (ties to the lower rung).
+
+Two optional decision levers (R15; off in every configuration before N3c):
+
+* ``fast_switch_action`` (N3): during playback, the same search with dash.js fastSwitch off for the first request;
+  per first rung the better combined value of the two settings (ties: on). The chosen rung's setting is played.
+* ``switch_cost_per_db`` (N3c): the combined value of every first rung ``r != last`` is lowered by
+  kappa * |ssim_db[r][k] - ssim_db[last][k - 1]| (dB, :class:`SwitchTable`) before the pick.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
+from numpy.typing import NDArray
 
 from fcabr.config import PlannerConfig
 from fcabr.objective import Objective
@@ -44,8 +54,9 @@ class _Node:
 class Search:
     """The search on one scenario (one player model), memoising the model's transitions."""
 
-    def __init__(self, model: PlayerModel, cfg: PlannerConfig, objective: Objective) -> None:
+    def __init__(self, model: PlayerModel, cfg: PlannerConfig, objective: Objective, fast_switch: bool = True) -> None:
         self.model, self.cfg, self.objective = model, cfg, objective
+        self.fast_switch = fast_switch  # dash.js fastSwitch for the first request (continuations: always on)
         self._memo: dict[tuple[object, ...], tuple[ModelState, Step]] = {}
 
     def _advance(self, s: ModelState, r: int) -> tuple[ModelState, Step]:
@@ -64,7 +75,7 @@ class Search:
         lo = max(0, int((m.seg * (s.nmax + 1) - s.buf) // m.seg)) if s.playing else 0
         out = []
         for r in range(m.n):
-            s1, st1 = self._advance(s, r)
+            s1, st1 = self._advance(s, r) if self.fast_switch else m.advance(s, r, fast_switch=False)
             cost1 = st1.stall_s + st1.startup_s
             nodes = [_Node(obj.path_value(m, s1, lo, cost1), s1, cost1)]
             for _ in range(cfg.horizon):
@@ -89,19 +100,63 @@ class Search:
         return out
 
 
+class SwitchTable:
+    """Per-rung, per-segment SSIM in dB (``{"ssim_db": {"0": [...], ...}}``); segment index modulo the table length."""
+
+    def __init__(self, path: Path) -> None:
+        d = json.loads(path.read_text())["ssim_db"]
+        self.db = np.array([d[str(r)] for r in range(len(d))], float)
+
+    def switch_db(self, last: int, k: int) -> NDArray[np.float64]:
+        """|ssim_db[r][k] - ssim_db[last][k - 1]| per rung r; 0 for r == last."""
+        n = self.db.shape[1]
+        out: NDArray[np.float64] = np.abs(self.db[:, k % n] - self.db[last, (k - 1) % n])
+        out[last] = 0.0
+        return out
+
+
 @dataclass(frozen=True)
 class Plan:
     """The planner's output: the rung and the values it was chosen from."""
 
     rung: int
-    values: list[list[float]]  # per scenario, per first rung
-    combined: list[float]
+    values: list[list[float]]  # per scenario, per first rung (fastSwitch on)
+    combined: list[float]  # per first rung, after the decision levers
+    fast_switch: bool = True  # dash.js fastSwitch for this request
+
+
+def choose(
+    comb: NDArray[np.float64],
+    comb_off: NDArray[np.float64] | None = None,
+    switch_cost: NDArray[np.float64] | None = None,
+) -> tuple[int, bool, NDArray[np.float64]]:
+    """The rung, its fastSwitch setting and the final values, from the combined values with fastSwitch on, off
+    (``None``: not searched) and the per-rung switch cost (``None``: none)."""
+    off_better = None
+    if comb_off is not None:
+        off_better = comb_off > comb + TIE_EPS
+        comb = np.where(off_better, comb_off, comb)
+    if switch_cost is not None:
+        comb = comb - switch_cost
+    r = pick(comb)
+    return r, off_better is None or not bool(off_better[r]), comb
 
 
 def plan(
-    models: Sequence[PlayerModel], s: ModelState, cfg: PlannerConfig, objective: Objective, risk: RiskModel
+    models: Sequence[PlayerModel],
+    s: ModelState,
+    cfg: PlannerConfig,
+    objective: Objective,
+    risk: RiskModel,
+    switch_cost: NDArray[np.float64] | None = None,
 ) -> Plan:
-    """Search every scenario's player model from ``s``; the risk model aggregates; pick the first rung."""
+    """Search every scenario's player model from ``s``; the risk model aggregates; pick the first rung (and, with
+    ``cfg.fast_switch_action`` during playback, its fastSwitch setting)."""
     j = np.asarray([Search(m, cfg, objective).values(s) for m in models], float)
     comb = risk.combine(j)
-    return Plan(pick(comb), j.tolist(), comb.tolist())
+    comb_off = None
+    if cfg.fast_switch_action and s.playing:
+        j_off = np.asarray([Search(m, cfg, objective, fast_switch=False).values(s) for m in models], float)
+        comb_off = risk.combine(j_off)
+    r, fs, final = choose(comb, comb_off, switch_cost)
+    return Plan(r, j.tolist(), final.tolist(), fs)

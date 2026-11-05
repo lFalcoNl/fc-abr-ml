@@ -12,7 +12,7 @@ import json
 import math
 from dataclasses import asdict, dataclass, field, fields
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 
@@ -100,6 +100,15 @@ class PlannerConfig:
     beam: int
     jump: int  # continuation choices per step: hold and every change of at most ``jump`` rungs
     engine: str  # "scalar" (fcabr.planner.Search) or "batch" (fcabr.batch_search: vectorised over paths and rungs)
+    # R15 N3: also search every first rung with dash.js fastSwitch off for that request (during playback); per rung the
+    # better of the two (ties: on). The decision carries the chosen setting (Controller.last_fast_switch).
+    fast_switch_action: bool = False
+    # R15 N3c: switch cost, VMAF points per dB of |ssim_db[r][k] - ssim_db[last][k - 1]| (``switch_table``), r != last
+    switch_cost_per_db: float = 0.0
+    switch_table: str = ""  # data file with the per-rung, per-segment SSIM (dB) table; "" = none
+
+    # levers that may be absent from a configuration (= off)
+    OPTIONAL: ClassVar[dict[str, Any]] = {"fast_switch_action": False, "switch_cost_per_db": 0.0, "switch_table": ""}
 
 
 @dataclass(frozen=True)
@@ -122,6 +131,9 @@ class Config:
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["abandon"]["guard_s"] = None if math.isinf(self.abandon.guard_s) else self.abandon.guard_s
+        for k, off in PlannerConfig.OPTIONAL.items():  # off levers are left out: earlier configurations keep their hash
+            if d["planner"][k] == off:
+                del d["planner"][k]
         return d
 
     def model_path(self, kind: str, seed: int) -> Path:
@@ -135,7 +147,8 @@ def canonical(obj: Any) -> str:
 
 def _build[T](cls: type[T], d: dict[str, Any]) -> T:
     names = {f.name for f in fields(cls)}  # type: ignore[arg-type]
-    if set(d) != names:
+    optional = set(getattr(cls, "OPTIONAL", {}))
+    if not names - optional <= set(d) <= names:
         raise ValueError(f"{cls.__name__}: expected keys {sorted(names)}, got {sorted(d)}")
     kw = {k: tuple(v) if isinstance(v, list) else v for k, v in d.items()}
     return cls(**kw)
@@ -168,6 +181,10 @@ def validate(cfg: Config) -> None:
         raise ValueError(f"planner.engine {pl.engine!r}")
     if pl.engine == "batch" and (pl.beam != 1 or cfg.abandon.rule != "never" or cfg.objective.model != "vmaf_stall"):
         raise ValueError("planner.engine batch supports beam 1, abandon.rule never and objective vmaf_stall")
+    if pl.fast_switch_action and pl.engine != "scalar":
+        raise ValueError("planner.fast_switch_action needs planner.engine scalar")
+    if (pl.switch_cost_per_db != 0.0) != bool(pl.switch_table) or pl.switch_cost_per_db < 0:
+        raise ValueError("planner.switch_cost_per_db > 0 goes with a switch_table (and 0 with none)")
     if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or cfg.objective.stall_price <= 0:
         raise ValueError("planner horizon >= 0, beam >= 1, jump >= 1; objective stall_price > 0")
     if cfg.abandon.rule not in ("learned", "never"):
