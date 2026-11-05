@@ -67,7 +67,7 @@ class TestAnalysis(unittest.TestCase):
         self.assertIn("| fugu | rebuffer_ratio |", prim)
         self.assertEqual(excl.count("| n/a | n/a |"), 2)
         self.assertIn("Holm across 10,", md)
-        self.assertIn("\n10 Holm-rejected primaries;", md)
+        self.assertIn("\ngate_holds = primary_all_rejected (10 Holm-rejected primaries) AND secondary_ok", md)
         self.assertNotIn("12 Holm-rejected", md)
 
     def test_ml_seed_imod(self):
@@ -144,6 +144,34 @@ class TestAnalysis(unittest.TestCase):
             w["arms"]["ml"]["startup_time_s"] = 1.0
         g2 = A.analyse(rows, b=999)["gate"]
         self.assertFalse(any(v["where"] == "tail" for v in g2["violations"]), g2["violations"])
+
+    def test_gate_excluded_cell_regime_invariant(self):
+        """Audit R3 A1: the same rows with and without regime labels give the same gate decision when only an
+        excluded cell (fugu:vmaf_mean) differs; the excluded cell is reported descriptively, never a violation."""
+        rows = A.synthetic(800, {m: 0.6 for m in A.PRIMARY}, 31)
+        for w in rows:
+            if w["i"] % 2:          # fugu far better on mean VMAF in the slow regime only (an excluded cell)
+                w["arms"]["fugu"]["primary"]["vmaf_mean"] = w["arms"]["ml"]["primary"]["vmaf_mean"] + 3.0
+        g0 = A.analyse(rows, b=999)["gate"]
+        for w in rows:
+            w["regime"] = "slow" if w["i"] % 2 else "fast"
+        g1 = A.analyse(rows, b=999)["gate"]
+        for k in ("gate_holds", "primary_all_rejected", "secondary_ok", "pass"):
+            self.assertEqual(g0[k], g1[k], k)
+        self.assertTrue(g1["gate_holds"], g1["violations"])
+        self.assertEqual(g1["pass"], g1["gate_holds"])
+        self.assertFalse(any((v["comparator"], v["metric"]) in A.EXCLUDED_CELLS for v in g1["violations"]))
+        ex = [x for x in g1["excluded_cells_descriptive"]
+              if x["where"] == "regime:slow" and x["comparator"] == "fugu" and x["metric"] == "vmaf_mean"]
+        self.assertEqual(len(ex), 1)
+        self.assertLess(ex[0]["p"], 0.001)
+
+    def test_primary_rows_carry_z(self):
+        """Audit R3 A3: boot_sd and z = advantage / boot_sd on every primary and excluded-cell row."""
+        r = A.analyse(A.synthetic(200, {m: 0.6 for m in A.PRIMARY}, 5), b=999, secondary=False)
+        for t in r["primary"] + r["excluded_cells"]["tests"]:
+            self.assertGreater(t["boot_sd"], 0)
+            self.assertAlmostEqual(t["z"], t["advantage"] / t["boot_sd"])
 
     def test_gate_holm_family_null(self):
         """DECISIONS 02:50Z: an ML equal to the comparators on every secondary passes the Holm-corrected family
