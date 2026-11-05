@@ -1,7 +1,7 @@
 """Audit-1 multi-seed rows -> one row per window and ML cell: the mean over the 5 ML seeds of every numeric metric (m, alt, st scalars), so that score_screen.py /
 analysis14 (one paired row per window and arm, recording-clustered bootstrap) run unchanged.  Comparator rows (seed-free) are copied from runs/<list>_v2.
 Rows must be rescored with main's metrics first (rescore_main.py runs/<list>_v2ms).  A cell is merged only when every window has every seed.
-  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4] [--bola-fix] [--out=DIR]   ->  runs/<DIR or list_v2msavg>/<key>.jsonl (+ comparator files)
+  python3 -I merge_seeds.py LIST [SEEDS=0,1,2,3,4] [--bola-fix] [--out=DIR] [--heldout]   ->  runs/<DIR or list_v2msavg>/<key>.jsonl (+ comparator files)
 --bola-fix: dashjs_bola rows from runs/<list>_v2bf (audit-1 V1 fixed port) instead of runs/<list>_v2."""
 import glob
 import json
@@ -36,7 +36,10 @@ def main():
     out = next((x.split("=", 1)[1] for x in sys.argv if x.startswith("--out=")), f"{lst}_v2msavg")     # re-check on fresh seeds: own dir
     dst = HERE / "runs" / out
     dst.mkdir(exist_ok=True)
-    wins = {w["i"] for w in json.loads((HERE / "lists" / f"{lst}.json").read_text())["windows"]}
+    W = json.loads((HERE / "lists" / f"{lst}.json").read_text())["windows"]
+    wins = {w["i"] for w in W}
+    ho = "--heldout" in sys.argv          # amendment c6dc66ca+: per window drop its selection instance (1-seed screens use w["seed"]): 4 held-out instances
+    sel_seed = {w["i"]: int(w["seed"]) for w in W}
     by = defaultdict(lambda: defaultdict(dict))                      # key -> i -> seed -> row
     for f in sorted(glob.glob(str(src / "*.jsonl"))):
         for l in open(f):
@@ -45,14 +48,16 @@ def main():
             if r["seed"] in seeds:                                   # only the requested seeds (seeds 0-4 and 5-9 share runs/<list>_v2ms)
                 by[r["key"]][r["i"]][r["seed"]] = r
     for key, d in sorted(by.items()):
-        if set(d) != wins or any(set(d[i]) != set(seeds) for i in d):
+        want = (lambda i: set(seeds) - {sel_seed[i]}) if ho else (lambda i: set(seeds))
+        if set(d) != wins or any(not want(i) <= set(d[i]) for i in d):
             print("incomplete", key, len(d), "windows")
             continue
         rows = []
         for i in sorted(d):
-            rs = [d[i][s] for s in seeds]
+            ss = sorted(want(i))
+            rs = [d[i][s] for s in ss]
             r0 = rs[0]
-            rows.append({"i": i, "name": r0["name"], "stratum": r0["stratum"], "key": key, "v": 2, "metrics": MAIN, "seeds": seeds,
+            rows.append({"i": i, "name": r0["name"], "stratum": r0["stratum"], "key": key, "v": 2, "metrics": MAIN, "seeds": ss,
                          "m": mean_dict([r["m"] for r in rs]), "m_mode": "onscreen_primary",
                          "alt": {md: mean_dict([{**r["m"], **r["alt"].get(md, {})} for r in rs]) for md in ("onscreen_tw", "last_download", "strict_in_time")},
                          "st": mean_dict([r["st"] for r in rs])})
