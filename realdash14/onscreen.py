@@ -8,10 +8,17 @@ first_frame_t   : time the playhead starts (media time 0).
 stall_intervals : [(start, end), ...] playhead frozen (native waiting -> playing); an open stall ends at session end.
 session_end_mt  : media time (s) at session end.  D: segment duration (s).  ticks_per_s: clock ticks per second (browser events: ms = 1000; sim in s: 1).
 
-Rule: segment i is on screen for media [iD, (i+1)D) if iD < session_end_mt. Its copies, by arrival: copy 1 shows from iD (it must exist before the playhead gets there)
+V4 FINDING (frame-level probe, 16 burned windows x 5 arms, 593 contested segments): the decoded frame size changes ONLY at segment boundaries (0 of 561
+size changes fell inside a segment), never mid-segment, and a replacement copy is shown iff it had landed at least ~0.3 s before the playhead reached the
+segment start (decoder look-ahead): lead < 0.2 s never shown, > 0.5 s always shown, best margin 0.30-0.35 s (98 % segment-level agreement; margin 0 = 91 %).
+PRIMARY rule slices["primary"] therefore credits per segment the latest copy that landed >= LEAD_S before the playhead reached the segment start (whole segment).
+The earlier time-weighted rule ("tw", mid-segment credit) is kept as a sensitivity: it over-credits replacements.
+
+Rule (old time-weighted, now slices["tw"]): segment i is on screen for media [iD, (i+1)D) if iD < session_end_mt. Its copies, by arrival: copy 1 shows from iD (it must exist before the playhead gets there)
 until the next copy lands; copy n starts at clip(media(arrival_n), iD, (i+1)D), arrival media time capped at session_end_mt (a copy landing after playback
 stopped gets no share); the last copy shows until (i+1)D. Full segment weights (n = number of segments), as the legacy rule.
-slices["tw"]     PRIMARY: [(copy, share_s), ...] in segment order, time-weighted.
+slices["primary"] PRIMARY (V4): per segment the latest copy landed >= LEAD_S before the playhead reached the segment, whole segment.
+slices["tw"]     sensitivity: [(copy, share_s), ...] time-weighted (mid-segment credit; V4 shows replacements are never swapped mid-segment).
 slices["strict"] sensitivity: the copy that existed when the playhead reached iD, whole segment.
 slices["lastdl"] sensitivity = legacy rule: the last download of the index, whole segment.
 dominant[i]      the copy shown longest (whole-segment features: P.1203, switches, Yin smoothness).
@@ -38,9 +45,12 @@ def playhead(first_frame_t, stall_intervals, ticks_per_s=1000.0):
     return media, wall
 
 
-def onscreen(copies_by_index, first_frame_t, stall_intervals, session_end_mt, D, ticks_per_s=1000.0):
+LEAD_S = 0.33          # seconds a replacement copy must have landed before the playhead reaches its segment (V4 probe fit, 0.30-0.35 s)
+
+
+def onscreen(copies_by_index, first_frame_t, stall_intervals, session_end_mt, D, ticks_per_s=1000.0, lead_s=LEAD_S):
     media, wall = playhead(first_frame_t, stall_intervals, ticks_per_s)
-    slices = {"tw": [], "strict": [], "lastdl": []}
+    slices = {"primary": [], "tw": [], "strict": [], "lastdl": []}
     dominant = {}
     for i in sorted(copies_by_index):
         lo, hi = i * D, (i + 1) * D
@@ -59,7 +69,9 @@ def onscreen(copies_by_index, first_frame_t, stall_intervals, session_end_mt, D,
         have = [c for c in cs if c["t"] <= wall(lo) + 1e-6] or cs[:1]
         slices["strict"].append((have[-1], hi - lo))
         slices["lastdl"].append((cs[-1], hi - lo))
-        dominant[i] = max(sl, key=lambda x: x[1])[0]
+        lead = [c for c in cs if c["t"] <= wall(lo) - lead_s * ticks_per_s + 1e-6] or cs[:1]
+        slices["primary"].append((lead[-1], hi - lo))
+        dominant[i] = lead[-1]
     return {"slices": slices, "dominant": dominant}
 
 
@@ -74,7 +86,13 @@ def _selftest():
     assert tw == [(2, 2.0), (1, 1.0), (5, 1.0), (1, 0.5), (6, 1.5), (3, 2.0)], tw
     assert [x["rung"] for x, _ in r["slices"]["lastdl"]] == [2, 5, 6, 7]
     assert [x["rung"] for x, _ in r["slices"]["strict"]] == [2, 1, 1, 3]
-    assert {i: x["rung"] for i, x in r["dominant"].items()} == {0: 2, 1: 1, 2: 6, 3: 3}      # tie in segment 1 -> the first copy (max keeps the first)
+    # primary: replacement must land >= 0.33 s before the playhead reaches the segment: segment 1 (starts at t=2000): copy at 3000 is too late; all too late -> first copies
+    assert [x["rung"] for x, _ in r["slices"]["primary"]] == [2, 1, 1, 3]
+    early = onscreen({1: [c(500, 1), c(1600, 5)]}, 0.0, [], 8.0, 2.0)               # lands 400 ms before the playhead reaches segment 1 -> shown (whole segment)
+    assert [(x["rung"], round(s, 6)) for x, s in early["slices"]["primary"]] == [(5, 2.0)]
+    late = onscreen({1: [c(500, 1), c(1800, 5)]}, 0.0, [], 8.0, 2.0)                # lands 200 ms before -> not shown
+    assert [x["rung"] for x, _ in late["slices"]["primary"]] == [1]
+    assert {i: x["rung"] for i, x in r["dominant"].items()} == {0: 2, 1: 1, 2: 1, 3: 3}
     # a 1 s stall at t=1000..2000 delays the playhead: replacement at t=3000 is now media 2.0 s -> segment 1 is fully the new copy
     r2 = onscreen({1: [c(500, 1), c(3000, 5)]}, 0.0, [(1000.0, 2000.0)], 8.0, 2.0)
     assert [(x["rung"], round(s, 6)) for x, s in r2["slices"]["tw"]] == [(5, 2.0)], r2["slices"]["tw"]

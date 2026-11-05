@@ -5,7 +5,7 @@
 
 Rungs 2/3 and 5/6 share a resolution, so a replacement inside such a pair is invisible to this probe; every replacement that crosses a resolution class
 (0, 1, {2,3}, 4, {5,6}, 7) is observable. Per session and contested segment (copies of different resolution) the observed size at each 24-fps media instant is
-compared with the size each rule predicts: tw (copy = latest arrived by the playhead's wall time), strict (copy present when the playhead reached the segment),
+compared with the size each rule predicts: primary (V4 rule: latest copy landed >= LEAD_S before the segment), tw (copy = latest arrived by the playhead's wall time), strict (copy present when the playhead reached the segment),
 lastdl (legacy: last download), plus 'idr' = the replacement shows from the NEXT segment boundary only (alias of strict for a segment already started).
 Also reported: where observed size changes fall relative to segment boundaries, and the observed delay between a replacement's arrival and its first frame.
 """
@@ -82,7 +82,7 @@ def analyse_session(ev, frames, R):
                 break
             o = observed_at(frames, m)
             out["samples"] += 1
-            for name in ("tw", "strict", "lastdl"):
+            for name in ("primary", "tw", "strict", "lastdl"):
                 acc, p = 0.0, None
                 for c, share in pred[name][i]:
                     if m < lo + acc + share + 1e-9:
@@ -136,7 +136,7 @@ def main() -> None:
         d = [x for x in delays[slot] if x is not None]
         res[slot] = {"sessions": n_sessions[slot], **{k: c[k] for k in ("segments", "contested", "samples", "replacements", "replacements_resolution_changing",
                                                                         "changes_at_boundary", "changes_mid_segment")},
-                     "frame_agreement": {r: (c["agree_" + r] / c["samples"] if c["samples"] else None) for r in ("tw", "strict", "lastdl")},
+                     "frame_agreement": {r: (c["agree_" + r] / c["samples"] if c["samples"] else None) for r in ("primary", "tw", "strict", "lastdl")},
                      "replacement_never_visible_or_after_segment": sum(1 for x in delays[slot] if x is None), "replacement_visible": len(d),
                      "delay_s_median": sorted(d)[len(d) // 2] if d else None, "delay_s_p90": sorted(d)[int(0.9 * (len(d) - 1))] if d else None}
     Path(a.out).write_text(json.dumps(res, indent=1) + "\n")
