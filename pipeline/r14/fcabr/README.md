@@ -6,7 +6,8 @@ the r11c networks via `abr_v2/src`. Configurations shipped:
 
 | config | W3 variant | status |
 |---|---|---|
-| `srch_abm_rqbins1_never_j2` (**default**) | `..._abm_rqbins1_abrnever_j2` (W3 round-1 pick: V3 + E1 never + E2 jump 2; `7fcbb652`) | current candidate |
+| `srch_abm_rqbins1_never_j2_k76` (**default**) | the round-1 pick, planning to the end of the 76-segment video (W3 `R15_PLAN_K=76`, DECISIONS 10:35Z) | current candidate; required in the browser (sessions longer than 50 segments) |
+| `srch_abm_rqbins1_never_j2` | `..._abm_rqbins1_abrnever_j2` (W3 round-1 pick: V3 + E1 never + E2 jump 2; `7fcbb652`) | fix 2 (planning horizon 50 segments) |
 | `srch_abm_rqbins1` | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1` (W3 accepted V3, `d4c60121`) | fix 1 |
 | `srch_abm` | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm` (`fc07509a`) | previous base (W4b-copied regime flag) |
 | `srch_abm_rqall` | `..._abm_rqall` | V3 alternative, not accepted (sample-checked only) |

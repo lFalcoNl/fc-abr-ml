@@ -124,14 +124,15 @@ class BrowserSession:
 
 class DeciderSession:
     """:class:`BrowserSession` with the surface of W1's decision service (``realplayer13/decider.answer``):
-    ``record(Download)``, ``decide``, ``checking``, ``check``, ``rule`` and ``abandon.refetch``."""
+    ``record(Download)``, ``decide``, ``checking``, ``check``, ``rule``, ``policy``, ``meta`` and ``abandon`` (the rule:
+    ``abandon.refetch``, ``abandon.net.prob`` for the decider's probability log)."""
 
     rule = "ml"  # the page asks /progress every second; dash.js's own AbandonRequestsRule never runs
 
     def __init__(self, ctl: Controller) -> None:
         self.session = BrowserSession(ctl)
-        self.abandon = self
-        self.refetch = self.session.refetch_rung
+        self.policy = ctl
+        self.abandon = ctl.abandon
         self.meta = {"fcabr_config": ctl.cfg.name, "config_sha256": ctl.cfg.sha256, "seed": ctl.seed}
 
     def record(self, d: Any) -> None:

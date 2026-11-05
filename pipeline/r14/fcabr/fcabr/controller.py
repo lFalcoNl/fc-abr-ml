@@ -109,6 +109,8 @@ class Controller:
             raise ValueError(f"k={k} but {len(self.rungs)} segments recorded")
         if obs.last is None:
             raise ValueError("a decision k >= 1 needs the measurements of segment k - 1")
+        if k >= self.cfg.player.n_segments:
+            raise ValueError(f"k={k}: the configuration's video has {self.cfg.player.n_segments} segments")
         self.k = k
         del self.rungs[k:]
         while len(self.rungs) < k:
