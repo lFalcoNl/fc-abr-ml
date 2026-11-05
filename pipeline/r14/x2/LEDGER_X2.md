@@ -105,3 +105,14 @@ Code/maps (sha256[:12]): 0d1e7cfb0c41 x2/harness.py; 040b7c5169f6 x2/rqfix/rq_co
 - Continue: the best surviving cell (S > 0) goes to SEL 1200 imod on f100. First rq_collect with the f100 pick, refit, re-check held-out calibration. Then sharded SEL.
   Paired vs W3's f100 pick rows; accept only if it beats the frontier (r2_frontier, raw AND sym; f100 frontier = W3's f100 lam80/160 rows, variants15_f100.json) and the latency p99 < 50 ms.
 - Merge note to W3 per accepted fix. Hard stop 22:00Z.
+
+### RQ screen result (results/rq_screen_g8c.json; D300, instance i mod 2, paired vs the pick): BOTH KILLED (S < 0)
+- x2rq_op: S −0.148 [−0.455, +0.188]. dVMAF +0.056 [+0.006, +0.110] (slow +0.096); dReb +0.00033 [−0.00021, +0.00083] (slow +0.00048).
+- x2rq_ope: S −0.294 [−0.714, +0.049]. dVMAF +0.002 [−0.059, +0.064]; dReb +0.00048 [−0.00006, +0.00115] (slow +0.00107).
+- Reading: better held-out calibration (0.0323 -> 0.0157) does not help the decisions. It moves the pick along or below the frontier and adds slow stall.
+  This is consistent with MISTAKES.md section 5: the binding error is forecast information, not calibration. No f100 refit, no SEL.
+
+## HYS: MISTAKES.md fix 4 (switch hysteresis). Pre-registered before any row (coordinator: only if 2+3 were screened by 18:00Z; they were)
+- Cell x2hys_mu<m>: rung = argmax_r (comb[r] − m · 1[r != last]). comb is the pick's combined search value; the first step only; ties lower. Implemented as a harness decider
+  (rqfix/hys_screen.py); a candidate15 lever only if accepted. m = 10 and 30 J (J units = VMAF points summed over segments).
+- Screen D300, as for RQ; kill S < 0. A survivor must also beat the frontier on SEL (f100) before any merge note. Merge-note deadline 19:15Z.
