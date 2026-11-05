@@ -9,6 +9,10 @@ srch_abm_rqbins1_never_j2 = rqbins1 + no abandonment (W3 ab_rule never: world, r
 jumps of up to 2 rungs (W3 srch_jump 2); accepted E1+E2.
 srch_abm_rqbins1_never_j2_k76 = never_j2 planning to the end of the 76-segment video (W3 R15_PLAN_K=76).
 srch_abm_rqbins1_never_j2_k76_f100 = k76 with the clean forecaster f100 and its own level-bin map (once exported).
+srch_abm_rqbins1_never_j2_k76_f100_traj16 = the f100 pick with R15 N1' (16 empirical rank-trajectory paths, equal
+weights; W3 srch_traj 16), searched by the vectorised engine.
+
+    PYTHONPATH=. python3 tools/make_config.py [NAME ...]        (all configurations, or only the named ones)
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from __future__ import annotations
 import dataclasses
 import hashlib
 import math
+import sys
 from pathlib import Path
 
 from fcabr.config import (
@@ -94,9 +99,12 @@ def main() -> None:
             weights=(0.5, 0.3, 0.2),
             scenario_s=128,
             min_scenario_kbps=1.0,
+            n_paths=0,
+            pool="",
+            pool_horizons_s=(),
         ),
         objective=ObjectiveConfig(model="vmaf_stall", stall_price=40.0, terminal_value_per_s=2.0, terminal_cap_s=20.0),
-        planner=PlannerConfig(horizon=6, beam=1, jump=1),
+        planner=PlannerConfig(horizon=6, beam=1, jump=1, engine="scalar"),
     )
     cfg = pin(cfg)
     rqall = pin(
@@ -117,8 +125,27 @@ def main() -> None:
     )
     out = [cfg, rqall, rqbins, never_j2, never_j2_k76]
     if (PKG / "data" / "calibration_f100_bins.json").exists():  # the clean forecaster with its own map (AUDIT_ML_R3 D3)
-        out.append(forecaster(never_j2_k76, "srch_abm_rqbins1_never_j2_k76_f100", "f100", "calibration_f100_bins.json"))
+        pick = forecaster(never_j2_k76, "srch_abm_rqbins1_never_j2_k76_f100", "f100", "calibration_f100_bins.json")
+        traj = dataclasses.replace(
+            pick,
+            name="srch_abm_rqbins1_never_j2_k76_f100_traj16",
+            risk=dataclasses.replace(
+                pick.risk,
+                model="trajectory_paths",
+                n_paths=16,
+                pool="traj_pool_n1p.npz",
+                pool_horizons_s=(2.0, 3.0, 4.0, 6.0, 8.0, 12.0, 16.0),
+            ),
+            planner=dataclasses.replace(pick.planner, engine="batch"),
+        )
+        traj = dataclasses.replace(
+            traj, files_sha256={**traj.files_sha256, "data/traj_pool_n1p.npz": sha("data/traj_pool_n1p.npz")}
+        )
+        out += [pick, traj]
+    only = set(sys.argv[1:])
     for c in out:
+        if only and c.name not in only:
+            continue
         dump_config(c, PKG / "configs" / f"{c.name}.json")
         print(c.name, c.sha256)
 

@@ -72,11 +72,14 @@ class AbandonConfig:
 class RiskConfig:
     """Scenarios from the calibrated forecast and the aggregation of their values (``fcabr.risk``)."""
 
-    model: str  # a key of fcabr.risk.RISK_MODELS ("quantile_paths")
-    quantiles: tuple[float, ...]  # scenario quantile paths, lowest first
-    weights: tuple[float, ...]  # scenario weights, same order
+    model: str  # a key of fcabr.risk.RISK_MODELS ("quantile_paths", "trajectory_paths")
+    quantiles: tuple[float, ...]  # quantile_paths: scenario quantile paths, lowest first
+    weights: tuple[float, ...]  # quantile_paths: scenario weights, same order
     scenario_s: int  # length of a scenario path (s)
     min_scenario_kbps: float  # floor of a scenario path's per-second capacity
+    n_paths: int  # trajectory_paths: paths drawn per decision (0 = unused)
+    pool: str  # trajectory_paths: rank-trajectory pool, relative to fcabr/data ("" = unused)
+    pool_horizons_s: tuple[float, ...]  # trajectory_paths: horizons of the pool's rank vectors
 
 
 @dataclass(frozen=True)
@@ -96,6 +99,7 @@ class PlannerConfig:
     horizon: int  # continuation segments after the first one
     beam: int
     jump: int  # continuation choices per step: hold and every change of at most ``jump`` rungs
+    engine: str  # "scalar" (fcabr.planner.Search) or "batch" (fcabr.batch_search: vectorised over paths and rungs)
 
 
 @dataclass(frozen=True)
@@ -160,6 +164,10 @@ def validate(cfg: Config) -> None:
         raise ValueError(f"calibration_mode {cfg.forecast.calibration_mode!r}")
     if len(rk.quantiles) != len(rk.weights) or not rk.quantiles:
         raise ValueError("risk.quantiles and risk.weights must have the same nonzero length")
+    if pl.engine not in ("scalar", "batch"):
+        raise ValueError(f"planner.engine {pl.engine!r}")
+    if pl.engine == "batch" and (pl.beam != 1 or cfg.abandon.rule != "never" or cfg.objective.model != "vmaf_stall"):
+        raise ValueError("planner.engine batch supports beam 1, abandon.rule never and objective vmaf_stall")
     if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or cfg.objective.stall_price <= 0:
         raise ValueError("planner horizon >= 0, beam >= 1, jump >= 1; objective stall_price > 0")
     if cfg.abandon.rule not in ("learned", "never"):

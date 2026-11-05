@@ -24,6 +24,7 @@ CAND15 = W3 / "cand15"
 VARIANT = os.environ.get("FCABR_VARIANT", "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm")  # W3 variant name
 VARIANTS_FILE = os.environ.get("FCABR_VARIANTS_FILE", "variants15_abm.json")  # W3 file that defines it (cand15/)
 CONFIG = os.environ.get("FCABR_CONFIG", "srch_abm")  # fcabr/configs/<name>.json
+EXTRA_LEVERS = json.loads(os.environ.get("FCABR_EXTRA_LEVERS", "{}"))  # levers added to the W3 variant (e.g. srch_traj)
 PKG_ROOT = Path(__file__).resolve().parents[2]
 
 _ctx: dict[str, Any] = {}
@@ -41,6 +42,7 @@ def setup() -> dict[str, Any]:
     screen.set_list("sel")
     run15.init()
     levers = {v["name"]: v["levers"] for v in json.loads((CAND15 / VARIANTS_FILE).read_text())["variants"]}[VARIANT]
+    levers = {**levers, **EXTRA_LEVERS}
     screen.VARIANTS[VARIANT] = levers
     _ctx.update(
         run15=run15,
