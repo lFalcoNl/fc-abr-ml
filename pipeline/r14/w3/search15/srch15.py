@@ -132,6 +132,7 @@ class RungValues(SB.Searcher):
     tv = tvr = 0.0
     tv_cap, tv_ref = 20.0, 8.0
     jump = 1
+    first_fs = True                     # R15 N3: False = the FIRST step is requested with fastSwitch off (no replacement chain); continuations unchanged
 
     def tvf(self, S: B.St) -> float:
         if self.tv == 0.0 and self.tvr == 0.0:
@@ -146,7 +147,7 @@ class RungValues(SB.Searcher):
         lo = max(0, int((seg * (S.nmax + 1) - S.buf) // seg)) if S.playing else 0
         out = []
         for r in range(E.n):
-            S1, i1 = self.adv(S, r)
+            S1, i1 = self.adv(S, r) if self.first_fs else B.advance(E, S, r, fs=False)
             nodes = [(self.vsum(S1, lo) - lam * (i1.rebuf + i1.startup_inc), S1, i1.rebuf + i1.startup_inc)]
             for _ in range(self.H):
                 if nodes[0][1].nmax >= E.K - 1:
@@ -201,6 +202,7 @@ class Srch:
         self.rw_rate = 0.0
         self.rw_alpha, self.rw_bmax = 0.0, float("inf")   # rw-soft (coordinator 13:34Z): overrun must exceed alpha * buffer; check only below rw_bmax s
         self.hys = 0.0                           # X2 fix 4 (switch hysteresis) as a lever, srch_hys = mu: rung = argmax(comb - mu * [r != last]); 0 = off
+        self.fs_action = False                   # R15 N3 (LEDGER 18:45Z): search (rung, fastSwitch on/off) pairs; False = fs on only = unchanged
         self.traj_pool: Any = None               # R15 N1' (LEDGER 19:40Z): (M, 7) empirical PIT trajectories at TRAJ_H s; None = off
         self.traj_n = 16
         self.tv_spread = 0.0                     # audit-1 E5 lever srch_tvs = s_ref: tv scaled by min(2, spread / s_ref), spread = log(P50 / lowest) mean rate over 8 s
@@ -256,6 +258,7 @@ class Srch:
             sr = RungValues(env, self.H, self.beam)
             sr.tv, sr.tvr, sr.tv_cap, sr.tv_ref = self.tv, self.tvr, self.tv_cap, self.tv_ref
             sr.jump = self.jump
+            sr.first_fs = getattr(self, "_first_fs", True)
             J.append(sr.values(S, self.lam))
         return np.asarray(J, float)
 
@@ -335,10 +338,23 @@ class Srch:
         comb = self._comb(J)
         if self.rw and S.playing and 3.0 <= S.buf < self.rw_bmax and not (S.abandon_until > S.t):
             comb = self._rw_mask(comb, traces, S)
+        fs = True
+        if self.fs_action and S.playing and not self.shared:         # N3: same search with the first step's fastSwitch off; per rung the better of the two (ties: on)
+            self._first_fs = False
+            try:
+                c_off = self._comb(self.values_on(traces, S))
+            finally:
+                self._first_fs = True
+            if self.rw and 3.0 <= S.buf < self.rw_bmax and not (S.abandon_until > S.t):
+                c_off = self._rw_mask(c_off, traces, S)
+            off_better = c_off > comb + 1e-12
+            comb = np.where(off_better, c_off, comb)
         if self.hys:                                                 # srch_hys (X2 hys_screen.py: comb - mu * 1[r != last], first-max)
             comb = comb - self.hys * (np.arange(len(comb)) != int(S.last))
         r = pick(comb)
-        self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r}
+        if self.fs_action and S.playing and not self.shared:
+            fs = not bool(off_better[r])
+        self.last = {"J": J.tolist(), "comb": comb.tolist(), "rung": r, "fs": fs}
         return r
 
 
