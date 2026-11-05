@@ -81,7 +81,7 @@ class Env:
         return St(final=(-1,) * self.K, last_dl=(-1,) * self.K)
 
 
-def _iterate(E: Env, S: St, cached: int, first: bool) -> tuple[St, dict[str, Any]]:
+def _iterate(E: Env, S: St, cached: int, first: bool, fs: bool = True) -> tuple[St, dict[str, Any]]:
     from abr.eval.simulator import _download, _sample_at
     seg, n, K = E.seg, E.n, E.K
     t, buf, playing, last = S.t, S.buf, S.playing, S.last
@@ -95,7 +95,7 @@ def _iterate(E: Env, S: St, cached: int, first: bool) -> tuple[St, dict[str, Any
     if not first and rung > last and t < S.abandon_until:         # ABANDON_LOAD refuses an increase
         rung = last
     idx = S.ptr
-    if not first and rung > last and playing:                      # StreamProcessor._prepareForFastQualitySwitch
+    if fs and not first and rung > last and playing:               # StreamProcessor._prepareForFastQualitySwitch (fs False: R15 N3, ML-set fastSwitchEnabled off)
         pos = seg * (S.nmax + 1) - buf
         safe = SAFE_FACTOR * seg
         cov = int((pos + safe) // seg)
@@ -172,12 +172,12 @@ def _iterate(E: Env, S: St, cached: int, first: bool) -> tuple[St, dict[str, Any
     return S2, info
 
 
-def advance(E: Env, S: St, choice: int) -> tuple[St, Info]:
+def advance(E: Env, S: St, choice: int, fs: bool = True) -> tuple[St, Info]:
     """One decision (rung ``choice`` for new segment S.nmax+1) and everything dash.js does until that segment is delivered."""
     first = S.nmax < 0
     nreq, redo, tot = 0, 0.0, 0.0
     while True:
-        S, inf = _iterate(E, S, choice, first)
+        S, inf = _iterate(E, S, choice, first, fs)
         nreq += 1
         tot += inf["size_kbit"]
         if inf["is_new"]:
