@@ -116,3 +116,9 @@ Code/maps (sha256[:12]): 0d1e7cfb0c41 x2/harness.py; 040b7c5169f6 x2/rqfix/rq_co
 - Cell x2hys_mu<m>: rung = argmax_r (comb[r] − m · 1[r != last]). comb is the pick's combined search value; the first step only; ties lower. Implemented as a harness decider
   (rqfix/hys_screen.py); a candidate15 lever only if accepted. m = 10 and 30 J (J units = VMAF points summed over segments).
 - Screen D300, as for RQ; kill S < 0. A survivor must also beat the frontier on SEL (f100) before any merge note. Merge-note deadline 19:15Z.
+
+### HYS screen result (results/hys_screen_g8c.json; D300, paired vs the pick): BOTH KILLED (S < 0)
+- mu10: S −0.090 [−0.592, +0.420]. dVMAF −0.444 [−0.569, −0.333] (slow −0.646); dReb −0.00057 [−0.00138, +0.00020]; 6.9 deviations per session.
+- mu30: S −1.944 [−2.549, −1.337]. dVMAF −2.167; dReb −0.00036; 17.5 deviations per session.
+- Reading: hysteresis mostly suppresses up-switches and slides down the frontier.
+Summary of the X2 fix round: fixes 2, 3 and 4 are all killed on the D300 screen, so there is no merge note for W3. Fix 1 (chain feasibility, rw/rw-soft) stays with W3 and is the only fix that beats the frontier.
