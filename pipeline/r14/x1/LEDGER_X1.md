@@ -77,3 +77,11 @@ in_flight rule: disclosed, it was seen before this registration.)
   and the delivery_rate/goodput distribution (KS vs browser) is closer. Otherwise ORIG stays, reported.
 - If adopted: released_fugu re-run on SEL 1200 with R1 (Fugu rows only, K=50 and K=76), the pick (imod rows unchanged) re-scored: 12 z raw + sym,
   VMAF vs Fugu with clustered CI, reported next to the ORIG numbers.
+
+## Amendment 3 (2026-11-05 13:35Z, before any B0 run; coordinator decisions 13:30Z)
+- R1 is a fidelity fix only: adopted iff the Fugu sim-vs-browser rung agreement improves (rule of amendment 2); both reported.
+- B0 gate, train/serve match: the ML's extra input is the TCP_INFO delivery_rate as the browser reports it. On the clean calibration windows
+  (progF/lc/lists/cal_100.json, clean pool only) the field is generated as R1's rate (sim bytes over the last RTT of the previous transfer) times
+  exp(e), e drawn i.i.d. from the empirical browser distribution of log(delivery_rate / end-of-download capacity) (x1/tcp_browser.py, 35460 burned
+  requests; median -0.031, q10 -0.37, q90 +0.02), stratified by previous-transfer duration bin [0,0.5) / [0.5,2) / >=2 s, seed 15. RTT fields = R1's.
+  The X1 inputs of the B0 gate are these (log(rate/lvl), rtt/100, min_rtt/100); X0, model, folds and pass rule unchanged.
