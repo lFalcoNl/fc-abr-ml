@@ -134,3 +134,15 @@ Code (sha256[:12]): c5172b24f841 x2/gate/cell_sel.py; aa321ed801bf x2/gate/assem
 - Report per cell: gate_holds; the ssim_db_abs_change cells vs Fugu/RobustMPC (advantage, CI); min z over the 10 primaries; the other secondary violations.
   score_gate14 --standin B=1000, as in W3's preview.
 - Merge note to W3 only for a cell with gate_holds = True (then rerun on f100 by W3).
+
+### GATE result (SEL 1200 imod, K76, g8c, mode-c Fugu; score_gate14 stand-in B=1000; analysis14 90f7ccbe = origin/main 48258a57, every cell and the pick control re-scored with it)
+| cell | gate_holds | primary Holm | min z | ssim_db_abs_change vs Fugu | vs RobustMPC | other Fugu/RMPC losses (W3 informational list) |
+|---|---|---|---|---|---|---|
+| pick (control) | False | 10/10 | 3.60 | −0.056 [−0.064, −0.048] | −0.014 [−0.021, −0.006] | bitrate −195, vmaf_p5 −0.70, ssim_db_mean −0.138 (Fugu) |
+| hys5 | False | 10/10 | 3.50 | −0.041 [−0.049, −0.032] | +0.001 [−0.006, +0.010] | bitrate −234, vmaf_p5 −0.72, ssim_db_mean −0.172 (Fugu) |
+| hys10 | False | 10/10 | 2.26 | −0.031 [−0.039, −0.022] | +0.011 [+0.003, +0.019] | bitrate −420 (Fugu), −60 (RMPC); vmaf_p5 −1.28; ssim_db_mean −0.316 |
+| sc1 | False | 6/10 | −1.79 | +0.033 [+0.025, +0.043] | +0.076 | Yin vs Throughput/BOLA/Fugu fail; redownload bytes, switch_count; vmaf_p5 −1.37; ssim_db_mean −0.324 |
+| sc3 | False | 5/10 | −20.29 | +0.076 | +0.119 | 24 losses (bitrate, bytes, stalls vs dash.js, ssim_db_mean) |
+Reading: smoothing trades directly against Fugu's other secondary leads (delivered bitrate, vmaf_p5, ssim_db_mean). Those already fail for the pick and get worse with every smoothing cell.
+A switch cost large enough to reach Fugu's smoothness breaks the Yin primaries. No cell has gate_holds, so there is no merge note.
+hys5 is the only cell that keeps the primaries (min z 3.50) and closes the RobustMPC smoothness cell, but it does not hold the gate.
