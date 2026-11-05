@@ -35,12 +35,9 @@ if [ "$mode" = bank ]; then
   files=$(cd $ROOT && ls pipeline/r14/x1/n4/bank/r150n4_${RND}_k$(printf %02d $K)_c*.npz)
 else
   SEED=$1; WHAT=$2; B=r14-x1-n4-t$WHAT-s$SEED
-  RS="r1"; [ "$WHAT" = final ] && RS="r1 r2"
-  for r in $RS; do for k in $(seq 0 15); do
-    git fetch -q origin r14-x1-n4-$r-k$k
-    git checkout origin/r14-x1-n4-$r-k$k -- $(git ls-tree -r --name-only origin/r14-x1-n4-$r-k$k | grep -E "x1/n4/bank/r150n4_${r}_k[0-9]+_c[0-9]+\.npz$")
-  done; done
-  (cd /home/user/fc-abr-fable/abr_v2 && TORCH_THREADS=$(nproc) python3 -I $X/n4_shard.py train r150n4 $SEED $WHAT)
+  SRCS=$(for k in $(seq 0 15); do printf "r14-x1-n4-r1-k%d," $k; done)
+  [ "$WHAT" = final ] && SRCS=$SRCS$(for k in $(seq 0 7); do printf "r14-x1-n4-r2-k%d," $k; done)
+  (cd /home/user/fc-abr-fable/abr_v2 && TORCH_THREADS=$(nproc) python3 -I $X/n4_shard.py train r150n4 $SEED $WHAT ${SRCS%,})
   rm -f $X/bank/_r150n4_*
   if [ "$WHAT" = r1 ]; then files="pipeline/r14/x1/n4/models/r150n4/rc8_r150n4r1_s$SEED.pt pipeline/r14/x1/n4/models/r150n4/train_r150n4r1_s$SEED.json"
   else files="pipeline/r14/x1/n4/models/r150n4/rc8_r150n4_s$SEED.pt pipeline/r14/x1/n4/models/r150n4/rc8_lc_s$SEED.pt pipeline/r14/x1/n4/models/r150n4/train_r150n4_s$SEED.json"; fi
