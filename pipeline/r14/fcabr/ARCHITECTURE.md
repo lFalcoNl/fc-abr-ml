@@ -21,9 +21,10 @@ value; with the lever off, decisions are bit-identical to the R14 pick.
 | `config.py` | one frozen `Config` (player, forecast, abandon, risk, objective, planner), JSON with content sha256 and pinned file hashes; refuses mismatched forecaster/calibration pairings | `load_config`, `forecaster_tag` | the config file |
 | `state.py` | what the player observes | `Observation`, `Download`, `History` | (none) |
 | `forecaster.py` | session features, quantile network, calibration map | `Forecaster.forecast(History) -> Forecast`; `build_forecaster(cfg, seed)` | `forecast.model` (tagged weights), `forecast.calibration`, `forecast.calibration_mode` |
-| `risk.py` | scenarios from the forecast and aggregation of their values | `RiskModel.scenarios(Forecast)`, `RiskModel.combine(values)`; `RISK_MODELS`, `build_risk` | `risk.model` (`quantile_paths`) |
+| `risk.py` | scenarios from the forecast and aggregation of their values | `RiskModel.scenarios(Forecast)`, `RiskModel.combine(values)`; `RISK_MODELS`, `build_risk` | `risk.model` (`quantile_paths`; R15 N1' `trajectory_paths`) |
 | `player_model.py` | dash.js 4.7.4 on a capacity path (buffer targets, ABANDON_LOAD, fastSwitch, 0.36-s dead time, abandonment cost) | `PlayerModel.advance(ModelState, rung)`, `decision_state` | `player.*` |
 | `objective.py` | the value of a rollout (shown VMAF, stall price, terminal value) | `Objective.path_value`, `Objective.score`; `OBJECTIVES`, `build_objective` | `objective.model` (`vmaf_stall`) |
+| `batch_search.py` | the same search vectorised over paths x first rungs (bit-identical; beam 1, never-abandon, vmaf_stall) | `BatchSearch.values(paths, rtt, state)` | `planner.engine = batch` |
 | `planner.py` | receding-horizon search (beam, jumps), pick | `Search.values(state)`, `plan(models, state, cfg, objective, risk) -> Plan` | `planner.*` |
 | `abandon.py` | abandonment rule (trigger network + guards; or never) in whole-download and stepwise forms | `AbandonRule.fetch / start / check`; `build_abandon` | `abandon.rule` |
 | `ttp.py` | transfer time along a capacity path | `CapacityPath`, `deliver`, `transfer_time` | (none) |
@@ -53,3 +54,15 @@ value; with the lever off, decisions are bit-identical to the R14 pick.
 - Weights and calibration maps carry the tag of the forecaster they belong to. A mismatched pairing is refused, and
   so is freezing a retired forecaster.
 - The simulator and the browser call the same `Controller`. The adapters only translate inputs.
+
+## Latency
+
+`tests/equivalence/latency.py` measures one decision as sim15 does (`decide_s`). It uses W3's 20 held-out windows
+(`eval_E`, train6), one core and one thread, with the CPU idle:
+
+| config | engine | p99 | median | max |
+|---|---|---|---|---|
+| `srch_abm_rqbins1_never_j2_k76_f100` (R14 pick, 3 paths) | scalar | 14.9 ms | 7.6 ms | 20.4 ms |
+| `..._traj16` (N1', 16 paths) | batch | 20.3 ms | 8.3 ms | 32.4 ms |
+
+W3's experimental `srch_traj` 16 on the same windows: p99 113 ms.

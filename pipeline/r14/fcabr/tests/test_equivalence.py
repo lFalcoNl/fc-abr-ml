@@ -85,3 +85,20 @@ def test_recorded_fast_sel_run_is_identical(sub: str) -> None:
     assert (
         s["sessions"] == s["committed_sessions"] >= 1200 and s["identical"] == s["sessions"] and not s["not_identical"]
     )
+
+
+def test_recorded_traj_check() -> None:
+    """R15 N1': fcabr trajectory_paths + batch engine against W3's srch_traj on the fixed SEL set."""
+    f = RESULTS / "srch_abm_rqbins1_never_j2_k76_f100_traj16" / "TRAJ_CHECK.json"
+    if not f.exists():
+        pytest.skip("no recorded traj check")
+    s = json.loads(f.read_text())
+    assert s["sessions"] >= 20 and s["identical"] == s["sessions"] and not s["not_identical"]
+
+
+def test_recorded_latency() -> None:
+    f = RESULTS / "LATENCY.json"
+    if not f.exists():
+        pytest.skip("no recorded latency run")
+    s = json.loads(f.read_text())
+    assert s["srch_abm_rqbins1_never_j2_k76_f100_traj16"]["p99_ms"] < 50.0

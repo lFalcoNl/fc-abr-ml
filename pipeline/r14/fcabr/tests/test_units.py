@@ -406,7 +406,7 @@ def test_freeze_refuses_the_retired_forecaster():
 
 
 def test_risk_registry(cfg):
-    assert set(RISK_MODELS) == {"quantile_paths"}
+    assert set(RISK_MODELS) == {"quantile_paths", "trajectory_paths"}
     risk = build_risk(cfg.risk)
     with pytest.raises(ValueError, match=r"risk\.model"):
         build_risk(dataclasses.replace(cfg.risk, model="nope"))
