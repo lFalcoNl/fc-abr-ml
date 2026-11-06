@@ -1,10 +1,10 @@
 {
  "rule": [
   "Profiles = sim15 Opts R16 fields built from knob groups; each knob value = measured_A.json value x a grid multiplier {0.5, 1, 1.5}.",
-  "Groups: floor (stall_floor_s), transfer (dl_scale - 1 and overhead_s scaled together), start (start_delay_s), gaps (per-arm gap1/gap2/gap per measured_A).",
-  "Loss on half A slow windows = sum over the 5 arms of log(sim mean rebuffer_ratio / browser mean)^2.  Forward selection: start from none; each step adds the"
+  "Groups: floor (stall_floor_s), transfer (dl_scale - 1 and overhead_s scaled together), overhead (constant per-request overhead_s = req_overhead_s; never",
+  "together with transfer: two models of the same delay), start (start_delay_s), gaps (per-arm gap1/gap2/gap per measured_A)."
  ],
- "measured_A_sha256": "74607a6dc5a60fa2c917cfd5560c09b9446cc23812dab6d5de89e7c6eaa15fcf",
+ "measured_A_sha256": "57b5211c3189a8d9c9e54fcef61b1238bf75938c4db86e5e9e1e3fc3860b95b7",
  "evals": [
   {
    "profile": "p_none",
@@ -39,45 +39,6 @@
      "browser": 0.07354601499464575,
      "sim": 0.07387018927151305,
      "r": 0.9956115683462542,
-     "n": 100
-    }
-   }
-  },
-  {
-   "profile": "p_floor0.5",
-   "sel": {
-    "floor": 0.5
-   },
-   "loss": 0.4138657000698029,
-   "per_arm": {
-    "ml": {
-     "browser": 0.005191637074872655,
-     "sim": 0.0031241653744915176,
-     "r": 1.6617676891440596,
-     "n": 101
-    },
-    "dashjs_throughput": {
-     "browser": 0.010836392993670901,
-     "sim": 0.00746332924773926,
-     "r": 1.4519516202441942,
-     "n": 101
-    },
-    "dashjs_bola": {
-     "browser": 0.00610800696670249,
-     "sim": 0.006789021472095792,
-     "r": 0.8996888567531558,
-     "n": 101
-    },
-    "robustmpc": {
-     "browser": 0.042826679716536295,
-     "sim": 0.0455602341662311,
-     "r": 0.9400013081644585,
-     "n": 101
-    },
-    "fugu": {
-     "browser": 0.07354601499464575,
-     "sim": 0.07678606077273947,
-     "r": 0.9578042453866313,
      "n": 100
     }
    }
