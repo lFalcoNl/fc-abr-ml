@@ -151,3 +151,10 @@ T2 FINAL: SIGN-OFF for 75187ae4 as the verdict kit, with O1/O2 recommended as co
   - O1: the main analysis drops ML-mismatch windows (≤ 2%) while the print says "windows kept unless > 2%". The keep version now exists as a sensitivity, so only the wording is wrong.
   - O2: `harness_failures_persisting` counts "HARNESS_FAIL". It should count "HARNESS_PERSIST", so the number printed is always 0. The per-arm counts in provenance (failures_per_arm) are correct, so the information is still available.
 T2: SIGN-OFF CONFIRMED for a444bddf. O1 and O2 cannot change any pass/fail; fixing them is recommended but not required.
+
+## §T2e Delta check: a444bddf..931be120 (W1's FINAL verdict kit)
+- One file changed (screen_verdict.py), 2 lines:
+  - O2: harness_failures_persisting now counts HARNESS_PERSIST, plus the legacy HARNESS_FINAL and HARNESS_FAIL. HARNESS_FAIL rows cannot reach the verdict, because provenance refuses them as PENDING.
+  - O1: the print now states that the MAIN analysis excludes ML first-rung-mismatch windows (≤ 2%) and that the keep-mismatches sensitivity keeps them.
+- Nothing else changed: no edit to screen_report.py and no change to any rule. 9/9 tests pass.
+T2 FINAL: SIGN-OFF on claude/r14-w1 931be120 as the verdict kit. No open items.
