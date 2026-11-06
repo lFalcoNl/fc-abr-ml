@@ -594,3 +594,4 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - interleaved, blind runs on fresh containers without sealed paths.
 - Pre-registration: pipeline/r17/R17_PREREG.md (this commit), written before any R17 variant, sim or browser result exists. Completion commits (variant identities, kit, sanity list, draw script) must each land before the data they govern.
 - R15 is not re-tested separately (A12 default stands); it is the reference arm in R17's screen. The disclosed count of browser confirmatory looks across releases will include R17's.
+- 19:05Z R17 pre-registration Amendment 1 (pipeline/r17/R17_PREREG.md §8), closing R16-V2's review items G1–G13 before any R17 data exists. G1 discloses the 2,000 cap as outcome-informed.
