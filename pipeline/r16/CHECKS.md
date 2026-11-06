@@ -375,6 +375,20 @@ Pairing and metrics (plan):
   - The `cand15/lists/dev4.json` positions and names equal W1's 392 windows4_dev windows.
   - The twin npz (r16-w3-dev4data, sha 1080344584f14ed9) has the same 392 names, and its cap and rtt traces are identical to `windows4_dev.npz` at those positions.
 
+## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
+- Each draw file's actual picks:
+  - draw9: confirm9 2023-05, test9 2024-06.
+  - draw_rp9: 2024-07.
+  - draw_rp10: 2024-04.
+  - draw_s11: 2024-08 (2024-12 skipped as incomplete).
+  - draw_r13: confirm13 2023-11, test13 2023-02, rp13 2023-12.
+  - draw_devweek14: 2024-05.
+  - All of these are on W3's 'already used' list.
+- draw_r13's `never_read` (17 months) minus the r13 picks and devweek14 leaves exactly the 13 Option A months: 2022-05, 08, 10, 12; 2023-04, 06, 07; 2024-02, 03, 09, 10, 11, 12.
+- The only other mention of an Option A month in R14+ code is a dummy draw in `gate_r14_selftest.py` (a self-test fixture written to a temp file), not a real draw.
+- Not checked: whether any older pre-R9 study (p4-p8, PREREG3-6) used a first week of these months. W3's list attributes 2022-02/03/04/06/07/09/11 and 2023-01/03 to those, and draw9's never_read (22) is the earliest consolidated list I can see.
+- Option B (2025-01..2026-10) is outside every draw universe in the repo. Its caveat about newer Puffer software is fair.
+
 ## 3. Data hygiene
 - R16-V minor note (15:55Z): a `git grep` over W1's `realdash14` tree, searching for the analysis14 hash, printed one line of `results/stage/reserve_fresh/gate.json`: its `analysis_sha256` field, a hash only. No outcome or row was shown, and the reserve_fresh aggregates are already public (R15_RESULT). Future greps exclude `results/stage/`.
 - R16-V self-disclosure (15:35-15:45Z).
