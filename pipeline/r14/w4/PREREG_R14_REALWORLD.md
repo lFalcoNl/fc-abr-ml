@@ -189,8 +189,8 @@ slow share (window weight = natural share / sample share of its stratum), with 9
 implementation, mode 0, O46), stall count, stall time, startup time (CTA-2066), delivered bitrate, quality switches
 (count, magnitude), Yin QoE with VMAF as the quality term, worst stall, worst-segment VMAF, VMAF p5, worst segment
 bitrate, worst switch step, re-downloaded bytes (fastSwitch, `redownload_bytes`), total downloaded bytes
-(`total_bytes`), SSIM dB mean (`ssim_db_mean`, Puffer's SSIM dB of `pipeline/r14/media/ssim_table.json`), mean
-|dSSIM dB| between consecutive played segments (`ssim_db_abs_change`, descriptive since DECISIONS 2026-11-05 18:12Z) and
+(`total_bytes`, descriptive since DECISIONS 2026-11-06 02:01Z), SSIM dB mean (`ssim_db_mean`, Puffer's SSIM dB of
+`pipeline/r14/media/ssim_table.json`), mean |dSSIM dB| between consecutive played segments (`ssim_db_abs_change`, descriptive since DECISIONS 2026-11-05 18:12Z) and
 its switching part (`ssim_db_switch_part`, section 7), and Puffer's own objective (`puffer_objective`:
 (sum SSIM dB - 1 * sum |dSSIM dB| - 20 * stall_s) / n, coefficients SSIM_DIFF_COEFF = 1 and REBUFFER_LENGTH_COEFF = 20
 as released, StanfordSNR/puffer@7694567 `src/abr/puffer.hh:22-23` and `src/abr/mpc.hh:21-22`; startup is not in
@@ -309,6 +309,12 @@ consecutive played pairs whose rung differs (`score_session.ssim_db_split`, the 
 138f64b5; switch part + rung-mix part = `ssim_db_abs_change` exactly). switch_count and switch_magnitude_rungs stay gate
 cells. `ssim_db_abs_change` (mostly which rungs are played: the ML - Fugu gap on SEL is entirely its rung-mix part) is
 reported against every comparator but is outside the gate (`DESCRIPTIVE_SECONDARY`).
+
+**Data use (DECISIONS 2026-11-06 02:01Z, owner, "picture quality over data use"; decided on development data only,
+before any confirmatory data, disclosed; reverses the 01:08Z choice to price total data):** `total_bytes` against every
+comparator is reported descriptively (pooled and per regime) and is outside the gate in every scan
+(`DESCRIPTIVE_SECONDARY`, listed in `excluded_cells_descriptive`); it is the cost of playing higher quality.
+`redownload_bytes` (avoidable waste) stays a gate cell against every comparator. All other gate cells are unchanged.
 
 None of the rows of steps 1-5 is test data. The dev week (DECISIONS 02:40Z): 2024-05-01..07, drawn by
 `draw_devweek14.py` (seed committed first, LEDGER, added to the excluded months; commits d65d623, 7629790), holds the
