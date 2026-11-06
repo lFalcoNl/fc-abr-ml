@@ -78,6 +78,10 @@ better): per session, mean |dSSIM dB| between consecutive played segments minus 
 W3 stage0.py split(); switch + rung-mix part = ssim_db_abs_change exactly). switch_count and switch_magnitude_rungs
 were already gate cells. ssim_db_abs_change stays in SECONDARY (reported vs every comparator, pooled and per regime)
 but is outside the gate (DESCRIPTIVE_SECONDARY: its cells are listed in gate["excluded_cells_descriptive"]).
+AMENDED by DECISIONS 2026-11-06 02:01Z (owner, "picture quality over data use"; decided on development data only, before
+any confirmatory data, disclosed; reverses the 01:08Z choice to price total data): total_bytes vs every comparator is
+DESCRIPTIVE_SECONDARY too (reported pooled and per regime, outside the gate in every scan; it is the cost of playing
+higher quality). redownload_bytes (avoidable waste) stays a gate cell vs every comparator.
 
 Worst-case sensitivity (descriptive): the primary tests again with, per window and metric, the ML's worst seed and each
 comparator's best replicate (only differs from the main analysis when seeds / replicates are present).
@@ -123,7 +127,9 @@ SECONDARY = ("p1203_o46", "stall_count", "stall_duration_s", "startup_time_s", "
              # DECISIONS 2026-11-05 18:12Z (owner): the gate's smoothness cell (switching part of |dSSIM dB|)
              "ssim_db_switch_part")
 # DECISIONS 2026-11-05 18:12Z (owner): reported vs every comparator, never a gate cell (mostly rung mix, not switching).
-DESCRIPTIVE_SECONDARY = ("ssim_db_abs_change",)
+# DECISIONS 2026-11-06 02:01Z (owner, "picture quality over data use"): total_bytes likewise (the cost of playing higher
+# quality); redownload_bytes (avoidable waste) stays a gate cell vs every comparator.
+DESCRIPTIVE_SECONDARY = ("ssim_db_abs_change", "total_bytes")
 # DECISIONS 17:20Z item 6: registered Yin-weight sensitivity (score_session keys; Yin et al. 2015 Sec. 7 presets).
 YIN_SENSITIVITY = {"yin_qoe_bitrate": "balanced (lambda 1, mu = mu_s = 3000; the primary)",
                    "yin_qoe_bitrate_avoid_instability": "avoid instability (lambda 3, mu = mu_s = 3000)",
@@ -152,6 +158,7 @@ EXCLUDED_SECONDARY = frozenset(
                                     "stall_duration_s_p99", "stall_duration_s_max")})
 # DECISIONS 2026-11-05 18:12Z (owner): ssim_db_abs_change leaves the gate vs every comparator (descriptive only); the
 # gate's smoothness cell is ssim_db_switch_part.
+# DECISIONS 2026-11-06 02:01Z (owner): total_bytes leaves the gate vs every comparator too (descriptive only).
 EXCLUDED_DESCRIPTIVE = frozenset((c, m) for c in COMPARATORS for m in DESCRIPTIVE_SECONDARY)
 GATE_EXCLUDED = EXCLUDED_CELLS | EXCLUDED_SECONDARY | EXCLUDED_DESCRIPTIVE
 # DECISIONS 17:20Z item 7: smallest effects of interest, interpretive labels only (never change a test).
@@ -754,7 +761,8 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
     The EXCLUDED_CELLS (comparator, metric) pairs are skipped in every scan (pooled, regime x metric, tails) and listed
     in excluded_cells_descriptive; so are the EXCLUDED_SECONDARY cells (same dimension as the excluded primaries;
     DECISIONS 2026-11-05 14:54Z), and the DESCRIPTIVE_SECONDARY cells (ssim_db_abs_change vs every comparator;
-    DECISIONS 2026-11-05 18:12Z: the smoothness cell is ssim_db_switch_part). Output: primary_all_rejected, secondary_ok, gate_holds = both ("pass" = gate_holds)."""
+    DECISIONS 2026-11-05 18:12Z: the smoothness cell is ssim_db_switch_part; and total_bytes vs every comparator,
+    DECISIONS 2026-11-06 02:01Z; redownload_bytes stays in the gate). Output: primary_all_rejected, secondary_ok, gate_holds = both ("pass" = gate_holds)."""
     sec = res["secondary"]
     cells: list[dict[str, Any]] = []
     excluded: list[dict[str, Any]] = []      # audit R3 A1: EXCLUDED_CELLS are skipped in every scan, reported only
@@ -794,7 +802,7 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
                     f"(no comparator significantly better after Holm, one-sided, family-wise {alpha_secondary}, across "
                     f"{len(cells)} cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the "
                     f"{len(excluded)} cells of EXCLUDED_CELLS / EXCLUDED_SECONDARY / DESCRIPTIVE_SECONDARY are outside the "
-                    f"family, descriptive only; audit R3 A1, DECISIONS 2026-11-05 14:54Z, 18:12Z)"}
+                    f"family, descriptive only; audit R3 A1, DECISIONS 2026-11-05 14:54Z, 18:12Z, 2026-11-06 02:01Z)"}
 
 
 def natural_mix(ws: list[dict[str, Any]], boot: Boot, shares: dict[str, float]) -> dict[str, Any]:
