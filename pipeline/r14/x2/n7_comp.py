@@ -39,7 +39,7 @@ def main():
     d, keys = sys.argv[1], sys.argv[2].split(",")
     wins = json.loads((CAND / "lists" / "d300.json").read_text())["windows"]
     I = [w["i"] for w in wins]; st = np.array([w["stratum"] == "slow" for w in wins]); rec = np.array([w["name"].split("#")[0] for w in wins])
-    cells = {"N3c": rows(f"m/d300_r15c_r150k76/{N3C}")} | {k[len(N3C):] or k: rows(f"m/{d}/{k}") for k in keys}
+    cells = {"N3c": rows(f"m/d300_r15c_r150k76/{N3C}")} | {k.split("abrnever_j2")[-1] or k: rows(f"m/{d}/{k}") for k in keys}
     comps = {c: rows(p) for c, p in COMP.items()}
     print("| cell | " + " | ".join(f"bytes vs {c} (MB)" for c in COMP) + " | " + " | ".join(f"redownload vs {c} (MB)" for c in COMP) + " | rebuffer vs Thr (+ = ML better) |")
     print("|" + "---|" * (2 * len(COMP) + 2))

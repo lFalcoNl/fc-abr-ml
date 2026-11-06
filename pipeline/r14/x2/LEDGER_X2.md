@@ -243,3 +243,14 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
   Reported: bytes and redownload vs all 4 comparators, rebuffer vs Thr CI (n7_comp.py). A survivor's flag goes to W6.
 - κ fixed (before any N7a′ cell row): the unchanged formula on the R15-0 N3 rows vs the pick gives VMAF-sum gain 38.492 / switch-dB-sum increase 7.895, so κ1 = 4.88 and κ2 = 9.76.
   Cells: cand15/variants15_n7p.json (…_fs_swk4.88_swr, …_fs_swk9.76_swr); rows runs/m/d300_n7p_r150k76.
+
+### N7a′ result (D300, paired vs N3c κ5.59 @R15-0; results/S1_R150_D300_N7P*.md): BOTH DIE
+- κ1 4.88 + swr: Yin +15 [−8, +37]; rebuffer n.s.; switch part −0.016 [−0.023, −0.009] (regression); VMAF +0.237 [+0.189, +0.288].
+  Bytes −2.6 MB, redownload −2.9 MB. vs Thr/BOLA/RMPC/Fugu: bytes +1.24/+2.13/−0.04/−2.74 MB; redownload below all four. Rebuffer vs Thr +0.0022 [+0.0013, +0.0033].
+- κ2 9.76 + swr: Yin −70 [−97, −44] (regression); rebuffer n.s.; switch part +0.016 [+0.010, +0.022]; VMAF −0.025 (n.s.). Bytes −0.95 MB, redownload ≈ 0.
+- Reading: under consistent charging, κ trades VMAF/Yin directly against the switch part. Measured points vs N3c:
+  - κ 4.88: VMAF +0.24, switch part −0.016;
+  - κ 5.59 (N7a): VMAF +0.20, switch part −0.010;
+  - κ 9.76: VMAF −0.02, switch part +0.016, Yin −70.
+  The switch-part-neutral point (≈ κ 7, interpolated) would leave about +0.1 VMAF and a Yin loss near −30, which is again on the frontier.
+  Only the byte saving (about 2–3 MB per session, redownload below every comparator) is a clear gain without a regression. No flag goes to W6.
