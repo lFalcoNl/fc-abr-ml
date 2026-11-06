@@ -23,3 +23,8 @@ Per arm-session ~32 worker-seconds (4 lanes, measured: 161 s per window per 5-ar
 
 ## Job lines (final names after the kit commit)
 `SCREEN_LIST=screen_primary SCREEN_CFGS="r15=B c1a=B_bm0.3 c1b=B_bm0.6 c2a=B_bro0.0188 c4=B_rfB4_m0.2" sh pipeline/realdash14/screen_run.sh K N` on N workers, K=0..N-1, each pushing claude/r14-w1-screen-K. Report: `python realdash14/screen_report.py --workers N --labels r15,c1a,c1b,c2a,c4 --list screen_primary --out DIR`.
+
+## Update (coordinator decisions 14:33Z, W3 overlap file claude/r14-w3 cae3c248)
+- PRIMARY after dropping the 14 windows on CONF recordings: **218 windows (rp13 149, rp9 69): 24 strict slow + 194 near-slow, 176 recordings**; reported strict-slow, near-slow and pooled.
+- SECONDARY = calib300's 200 slow windows (`screen200_*`), played too, reported separately: half B (W3 `calib300_split.json`, sha e223cef5; 99 of its 150 ids are among the 200 slow, `calib300_halfB_slow_ids.json`) is the less contaminated subset; it also gives the R15-vs-R15 noise floor.
+- Total arm-sessions: (218 + 200) x 7 = 2926 = ~1560 worker-minutes (~35 min on 45 workers).
