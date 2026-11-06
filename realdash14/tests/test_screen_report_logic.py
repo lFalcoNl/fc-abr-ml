@@ -7,14 +7,13 @@ import screen_report as R  # noqa: E402
 ML = {"r15", "c1a", "c1b", "c2a", "c4"}
 
 
-def test_classify_harness_only_on_positive_evidence():
-    assert R.classify("player error in w1-fugu: session w1 did not finish in 1100.0 s", False) == "ARM"          # timeout of a started/hung session
+def test_classify_harness_only_exact_messages_or_zero_media_log():
+    assert R.classify("player error in w1-fugu: session w1 did not finish in 1100.0 s", False) == "ARM"          # timeout
+    assert R.classify("player error in w2-ml: produced no result", False) == "ARM"                                # "player error" / "produced no result" are ARM ...
+    assert R.classify("player error in w2-ml: produced no result", False, zero_media=True) == "HARNESS"           # ... unless the log proves zero media requests
     assert R.classify("whatever", True) == "ARM"                                                                 # playback started (segments loaded)
-    assert R.classify("unscorable log", False, zero_media=True) == "HARNESS"                                     # a log with zero media requests
-    assert R.classify("no result from lane 3", False) == "HARNESS" and R.classify("late start", False) == "HARNESS"
-    assert R.classify("port 8800 busy", False) == "UNCLASSIFIED"                                                 # the old loose substrings no longer count
-    assert R.classify("mm-link failed", False) == "UNCLASSIFIED"
-    assert R.classify(None, False) == "UNCLASSIFIED"
+    for m in ("late start", "did not start", "Address already in use", "init.mp4 is not available"): assert R.classify("RuntimeError: " + m, False) == "HARNESS"
+    assert R.classify("port 8800 busy", False) == "UNCLASSIFIED" and R.classify("mm-link failed", False) == "UNCLASSIFIED" and R.classify(None, False) == "UNCLASSIFIED"
 
 
 def test_first_rung_mismatch_looks_at_ml_arms_only():
@@ -44,3 +43,19 @@ def test_verdict_refuses_many_ml_first_rung_mismatches(tmp_path):
     (tmp_path / "p" / "windows.json").write_text(json.dumps(W)); T.groups(tmp_path, W)
     r = T.run(tmp_path, sec=False)
     assert r.returncode != 0 and "first-rung mismatch" in (r.stdout + r.stderr)
+
+
+def test_verdict_subset_arm_failures_c_imputed_and_incomplete_secondary(tmp_path):
+    sys.path.insert(0, str(ROOT / "realdash14" / "tests"))
+    import test_screen_verdict as T
+    fails = [("c2a", q) for q in range(40)]
+    Wp = T.make(tmp_path / "p", 610, ["rp13", "rp9", "dev4"], {"c2a": -0.004}, arm_fail=fails, reassigned_frac=0.5)
+    T.make(tmp_path / "s", 200, ["rp13", "rp9"], {"c2a": -0.004}, seed=2)
+    Ws = json.loads((tmp_path / "s" / "windows.json").read_text()); T.groups(tmp_path, Wp); (tmp_path / "gs.json").write_text(json.dumps({"halfB": [w["i"] for w in Ws][:99], "halfA_rest": [w["i"] for w in Ws][99:]}))
+    r = T.run(tmp_path); assert r.returncode == 0, r.stderr[-300:]
+    o = json.loads((tmp_path / "o.json").read_text())
+    assert "c_point_nonimputed_sensitivity" in o["main_imputed"]["c2a"] and o["main_imputed"]["c2a"]["c_triple_n"] >= 570            # (c) on the imputed data (failed windows stay in)
+    assert o["main_imputed"]["c2a"]["rules"]["arm_fail_le_r15"] is False
+    ex = o["sensitivities"]["excluding_reassigned_slices"]; assert ex["c2a"] is True and "c2a" in o["fragile_flag_candidates"]      # failures sit in reassigned slices: recounted on the subset (0 <= R15) -> flips -> fragile
+    assert o["verdict_commit"] and o["input_hashes"]["primary/windows.json"]
+    r2 = T.run(tmp_path, sec=False); assert "VERDICT INCOMPLETE" in r2.stdout and json.loads((tmp_path / "o.json").read_text())["winner"] is None
