@@ -615,3 +615,4 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - s2: if both arms of a replay fail with ARM, that pair is dropped and counted in the output.
   - s4: the intended set is the 10 calib300 slow windows with the largest R15 browser-minus-sim stall seconds (STALL_DIAG), i.e. where R15's browser-specific excess concentrates. The Step 0 statistic is R15−Thr on those windows, as in §2.
   - R16-V2's Step 0 tolerance is registered (§R17-7).
+- 19:17Z R17 draw d1 amendment (W3 claude/r14-w3 6dc372e0, pre-draw; the draw is NOT run): W1's index-only list files are resolved through their parent npz. Each parent is asserted to be an exclusion source and every resolved window is asserted excluded. `--check`: 22 of 23 W1 files resolve, the 23rd is metadata only, and the exclusion set is unchanged at 28,202 recordings.
