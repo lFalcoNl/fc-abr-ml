@@ -189,3 +189,43 @@ VERDICT (evaluator = final):
 - c16 is KILLED by part (ii): −0.1091.
 - Note: under none, c16 is −0.10018, which IS within rounding of −0.1. none is not the evaluator, so this does not affect the verdict.
 - Consequence (A5): C4's screen rows are descriptive only, and the verdict runs with DESC = {c1b, c4}.
+
+## §T3 Independent screen verdict, recomputed from the raw logs (committed BEFORE I saw any W1 output)
+Unblocked by the coordinator at 18:24Z (DECISIONS 18:25Z, main 270667fb). DESC = {c1b, c4}; live candidates are c1a and c2a.
+
+Code: pipeline/r16/v2/t3/
+- extract3.py copies only the own-slice files screen_<L>_<week>_<k>.jsonl and their .logs.jsonl.gz from each of the 75 branches (screen 0–28 and 43; screenR 29–42 and 44; screen2 0–29). Tips are in tips_read.json. There are no screenH branches.
+- v2_screen.py is my own calculator. It does not import W1's report or verdict scripts, nor score_rows, onscreen or score_session.
+  - rebuffer_ratio and the PRIMARY on-screen vmaf_mean (LEAD 0.33 s) are re-implemented from the registered definitions.
+  - The bootstrap is recording-clustered (B 4000, seed 16, sorted recordings, rng.integers(0, n, n)), implemented as count vectors over the same draws.
+  - A2 classification and imputation, A3 single source, A8 identity against A8_IDENTITY_51de5ef0, the ML first-rung rule with the 2% refusal, and the 17:59Z/18:06Z clarifications are all applied.
+- Separate cross-check (xcheck.py): on all 5670 sessions, my scores against the registered score_rows.score_window at 931be120 give max |Δrebuffer| 1.1e-16 and max |ΔVMAF| 0.
+
+Input checks:
+- PRIMARY: 610 windows, 4270/4270 sessions ok. Sources: 427 original, 183 reassigned (screenR).
+- SECONDARY: 200 windows, 1400/1400 ok.
+- Zero across both sets: ARM failures, HARNESS failures, unclassified sessions, identity failures, ML first-rung mismatches, "no result" rows, torn gzip members, duplicate sessions, and row_sha256 disagreements.
+
+Rules (point estimates; (a) uses the 95% CI; imputation is moot because there are no failures). Columns (a) and (c) are candidate−R15 rebuffer; (d) is candidate−R15 rebuffer on half B (n 99); ARM fails are shown as candidate vs R15.
+| cand | (a) mean [95% CI], n 610 | (b) ΔVMAF | (c) | (d) | ARM fails | (a) | (b) | (c) | (d) | result |
+|---|---|---|---|---|---|---|---|---|---|---|
+| c1a | +0.000417 [−0.000316, +0.001132] | −0.0752 | +0.000417 | +0.000512 | 0 vs 0 | F | T | F | F | FAIL |
+| c2a | +0.0000472 [−0.000563, +0.000745] | −0.0294 | +0.0000472 | +0.000301 | 0 vs 0 | F | T | F | F | FAIL |
+| c1b (desc) | +0.000729 [−0.000308, +0.001747] | −0.1618 | +0.000729 | +0.004078 | 0 vs 0 | F | F | F | F | (fail) |
+| c4 (desc) | −0.000619 [−0.001494, +0.000186] | −0.2077 | −0.000619 | −0.000936 | 0 vs 0 | F | F | T | T | (fail) |
+
+- Sensitivities: complete-case, excluding the reassigned slices, and keep-mismatches all give the same result (no pass). fragile = [].
+- By source (candidate−R15 rebuffer):
+  - rp_218: c1a +0.000235, c2a −0.000124.
+  - w4dev_392: c1a +0.000518, c2a +0.000143.
+- A4 strict-slow ML−Thr (n 416; descriptive, since there is no winner):
+| arm | mean | z | ub80 | N_req (binding: SE_boot) | N_req (per-window SD, descriptive) |
+|---|---|---|---|---|---|
+| r15 | −0.003006 | −2.91 | −0.002099 | 1444 | 1307 |
+| c1a | −0.002553 | −2.49 | −0.001684 | 2209 | 1972 |
+| c2a | −0.002923 | −2.64 | −0.001980 | 1862 | 1709 |
+| c1b | −0.002080 | −2.03 | −0.001191 | 4401 | 4238 |
+| c4 | −0.003876 | −4.23 | −0.003088 | 525 | 508 |
+
+VERDICT (R16-V2, independent): no live candidate passes the screen. WINNER = none; ADVANCE = no. By A10, R16 closes as a negative result.
+Next: compare against W1's verdict.json within the tolerance registered in §T3 (8afc18b6).
