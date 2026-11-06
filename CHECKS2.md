@@ -364,3 +364,41 @@ I recompute Step 0 independently: my own parser and scorer (as in §T3), my own 
 - per-window replay-mean differences and the pooled mean within 1e-6;
 - with the same draw order, bootstrap p20 within 1e-9; otherwise within 10% of the bootstrap SD;
 - an identical REPRODUCES decision. If |p20| < 0.1 × SD_boot, the decision is flagged BORDERLINE.
+
+## §R17-8 Review of W1's R17 kit, claude/r17-kit 0696442f (materialize_r17.sh delta pending)
+I read every file the kit changed relative to 931be120. The screen, Step 0 and confirmation tests pass (7). test_ml_slots needs modules that are not in my sparse tree, so I did not run it.
+
+### SCREEN: SIGN-OFF (subject to the materialize delta and the screenH note K1)
+- Identity: the F1/F2 code blobs and named.py are byte-identical to claude/r17-variants eeb959f4, and the identity table file is byte-identical to my registered R17_IDENTITY.json (sha256 a16fe610…).
+- Lists: r17_screen_rp13 (24) plus dev4 (392) equal R16 strict_slow_all (416).
+- r17_screen_run.sh:
+  - RD14_BLIND=1; sealed_guard runs at start-up and inside play14 and decider14.
+  - Every name's frozen base is verified before play.
+  - R15 = ml (base), F1/F2 = ml_f1/ml_f2 via RD14_ML_CONFIGS, plus Thr, all in ONE play14 invocation per window. The arm order is a permutation seeded with sha256("17:" + list id + week offset), as in G7.
+  - The ML seed is i%5 and shared by all three ML arms, so they are paired.
+  - Identity is logged per slot (config, tree_sha256, frozen_verified).
+- G12: env_identity (Chrome version and sha256, torch version, git and build) is in every row. The report refuses unless there is a single value.
+- r17_report.py: R16 A1–A3/A8 unchanged (per-branch fetch, own-slice files, one source per window, 18:06Z classify, HARNESS_PERSIST, identity per label, ML-only first rung, row_sha256, A6 incl. cpu_busy).
+- r17_verdict.py implements §4/G3/G7:
+  - (a) CI < 0;
+  - (b) the sim kill read from a JSON input (refuses if a label is missing; hash recorded);
+  - (c) N_req = N_obs × ((2.5 + 1.2816) × SE_boot / |ub80|)² ≤ 2000, only if mean < 0 and ub80 < 0, computed on all 416 windows with imputation;
+  - the ARM-fail rule (≤ R15);
+  - worst-of-4 imputation; the 2% first-rung refusal; B 4000 and seed 17 (via the boot defaults);
+  - VMAF report-only; sensitivities complete-case, keep-mismatches and excluding-reassigned (fragile flag); per source; commit and hashes.
+- K1 (not blocking): when a slice is re-played on claude/r17H-K, screen_run.sh replays the WHOLE slice, and the source rule takes r17H first wherever it is complete. Windows that were already complete on the original branch would therefore be replaced by their re-play.
+  This is outcome-blind and keeps one source per window, but it is unnecessary re-rolling. Suggest re-playing only the listed windows (a --windows file of the replay list), or making the rule "original if complete, else r17H". Decide before any re-play happens.
+- K2 (disclosure): stagedata, results/stage, runs/stage and windows4_test are removed from the TREE, but their blobs stay in the branch HISTORY (552eb357's parent). A full clone carries them as objects; a blob-filtered clone only fetches them on demand.
+  The sealed_guard tree check holds. Disclose "removed from tree, not from history". Before confirmation, check that materialize_r17.sh (git cat-file version) can only extract its pinned list plus the named tier files.
+- Minor: HASHES14.json is not in sparse_paths.txt. This matters only if a worker runs scoring; the verdict runs on W1's box.
+
+### CONFIRMATION (r17_confirm_run.sh / _retry.sh / r17_confirm_verdict.py): NOT YET SIGNED OFF
+- C1 (major, G10 "A2 imputation and the ARM rule apply"): the confirmation verdict does not classify HARNESS vs ARM and does no worst-of-arms imputation.
+  - Any missing session without 3 attempts makes verify fail, and a session that failed after 3 attempts drops the WHOLE window (allow_incomplete) for every arm.
+  - r17_confirm_retry.sh re-plays any failed (window, arm), for every arm including the winner. Under A2, ARM failures are imputed, not re-played; only HARNESS failures are re-played (≤ 3), and Fugu has its own registered R15 3-attempt rule.
+  - Fix: apply the 18:06Z classification. HARNESS → re-play, at most 3 attempts. ARM → impute with the worst arm in that window for the metric (per Tier S/G arm set). Fugu keeps the 3-attempt rule with complete-case for the Fugu primaries. Also state what the "ARM rule" means in confirmation (e.g. winner ARM fails ≤ Thr's?), or register that only imputation applies.
+- C2 (major, interface): draw17.py writes tierG.json, tierG_windows.npz (keys set/pos/names/cap/rtt) and the sha256 file. The runner expects PREFIX.npz, PREFIX.json and PREFIX_ids.json (selwin contract), and the verdict reads `ids` and `stratum` from `<g-npz>.npz`; neither key exists in draw17's npz.
+  Register a converter, or align the formats before the draw, so the unseal step cannot abort.
+- C3: no guard stops `--mode unseal` from running twice ("ONCE"). Refuse if out/confirm_verdict.json exists, or if a marker committed at unseal exists.
+- C4 (cosmetic): the Tier S comment says B = 10000, while the code uses B = a.B = 4000 (correct per G10). Fix the comment.
+- OK as implemented: analysis14 is loaded through fcabr.analysis.scorer, which is sha-checked against HASHES14 (19fbb188), with seed 17 and B 4000. Tier S primary 1 = Thr − ML rebuffer (positive = ML better), recording-clustered. The bar requires all 10 z ≥ 2.5 with Thr rebuffer removed from Tier G. Identity equals the winner. ML first-rung deviation is limited to 2%. Env is single-valued. Blind-row checks are in place. The sim CONF enters as gate_holds and secondary_ok (I verify W3 separately).
