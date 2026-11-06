@@ -165,8 +165,8 @@ def main():
                         rec["arms"][key] = {k_: e[k_] for k_ in ("status", "rebuffer_ratio", "vmaf_mean", "first_rung", "ts", "wait_ms", "dec_ms_med", "dec_ms_p95", "cpu_busy")}
                     else:
                         cl = classify(e.get("error"), e.get("started"), e.get("zero_media", False)); final = cl == "HARNESS" and (e.get("attempts") or 0) >= 3
-                        rec["arms"][key] = {"status": ("HARNESS_FINAL" if final else cl + "_FAIL") if cl != "UNCLASSIFIED" else "UNCLASSIFIED", "error": str(e.get("error"))[:200], "attempts": e.get("attempts")}
-                        classes["HARNESS_FINAL" if final else cl] += 1; per_arm_fail[key]["HARNESS_FINAL" if final else cl] += 1
+                        rec["arms"][key] = {"status": ("HARNESS_PERSIST" if final else cl + "_FAIL") if cl != "UNCLASSIFIED" else "UNCLASSIFIED", "error": str(e.get("error"))[:200], "attempts": e.get("attempts")}
+                        classes["HARNESS_PERSIST" if final else cl] += 1; per_arm_fail[key]["HARNESS_PERSIST" if final else cl] += 1
                         if cl == "HARNESS" and not final: replay.append({"slice": k, "arm": key, "window": i + OFF[w], "week": w, "branch": branches[src]["branch"], "attempts": e.get("attempts")})   # re-play the WHOLE window (7 arms, one host) on screenH-<slice>
                         if cl == "UNCLASSIFIED": unclass.append((w, i, key))
             rec["first_rung_mismatch"] = ml_first_rung_mismatch(rec["arms"], set(labels))              # MAIN: ML arms only
@@ -174,6 +174,11 @@ def main():
             windows.append(rec)
     prov["failure_classes"] = dict(classes); prov["failures_per_arm"] = {k_: dict(v) for k_, v in per_arm_fail.items()}; prov["replay_list_harness"] = replay
     prov["unclassified"] = [list(x) for x in unclass]; prov["identity_failures"] = [list(x) for x in ident_bad]
+    nores = {"per_arm": collections.Counter(), "per_source_kind": collections.Counter()}
+    for r in windows:
+        for key, v in r["arms"].items():
+            if "produced no result" in str(v.get("error", "")): nores["per_arm"][key] += 1; nores["per_source_kind"][r["source_kind"]] += 1
+    prov["no_result_rows"] = {k_: dict(v_) for k_, v_ in nores.items()}
     fr_arm = collections.Counter()
     for r in windows:
         base_r = r["arms"].get("r15", {}).get("first_rung")

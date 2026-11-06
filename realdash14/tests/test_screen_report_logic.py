@@ -57,7 +57,7 @@ def test_verdict_subset_arm_failures_c_imputed_and_incomplete_secondary(tmp_path
     assert "c_point_nonimputed_sensitivity" in o["main_imputed"]["c2a"] and o["main_imputed"]["c2a"]["c_triple_n"] >= 570            # (c) on the imputed data (failed windows stay in)
     assert o["main_imputed"]["c2a"]["rules"]["arm_fail_le_r15"] is False
     ex = o["sensitivities"]["excluding_reassigned_slices"]; assert ex["c2a"] is True and "c2a" in o["fragile_flag_candidates"]      # failures sit in reassigned slices: recounted on the subset (0 <= R15) -> flips -> fragile
-    assert o["verdict_commit"] and o["input_hashes"]["primary/windows.json"]
+    assert o["verdict_commit"] and o["input_hashes"]["primary/windows.json"] and o["input_hashes"]["primary/provenance.json"] and "keep_ml_first_rung_mismatch_windows" in o["sensitivities"]
     r2 = T.run(tmp_path, sec=False); assert "VERDICT INCOMPLETE" in r2.stdout and json.loads((tmp_path / "o.json").read_text())["winner"] is None
 
 
