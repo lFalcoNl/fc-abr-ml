@@ -461,6 +461,12 @@ Follow-up W1 e190b61f: CONFIRMED.
 - The A7 restatement (no protected-set stage ancestor; smoke20-retry9 via the kit; smoke-0 and test-0 excluded) and the tip pinning match my A7 review.
 - The A1 line reconciliation counts presence only.
 Open at e190b61f: defects 1-4 above (first-rung whole-window drop; HARNESS classification; scorer/media hashes; missing tests).
+- The coordinator adopted defects 1-3 as binding clarifications in DECISIONS 18:02Z, before any outcome was read: first-rung check on the ML arms only, with the all-arm drop as a sensitivity; HARNESS only on positive evidence of zero media requests; scorer and media-table hashes in provenance.
+- W1 85a027ec (DECISIONS 17:59Z binding required-N): mechanically CONFIRMED.
+  - N_req = N_obs x ((2.5 + 1.2816) x SE_boot / |ub80|)^2, with SE_boot the SD of the recording-clustered bootstrap distribution of the strict-slow ML-Thr mean, and ub80 its one-sided 80th percentile; no advance if ub80 >= 0.
+  - N_obs x SE_boot^2 equals the per-window variance times the clustering design effect, so this is the per-window formula corrected for clustering.
+  - The per-window-SD N is kept as descriptive.
+- Still to re-check when W1 pushes them: the fixes for defects 1-4.
 
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
