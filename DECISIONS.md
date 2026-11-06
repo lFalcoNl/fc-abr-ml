@@ -710,3 +710,17 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - pipeline/r18/candA/README.md has the details and input sha256s.
 - **B (F1)** = claude/r17-variants 7a0b510a, tree 423c7f63… (as registered).
 - Sim gate runs: B on workers S0/S1 (runner16f.sh, profiles final_j0/none_j0 and final_j2/none_j2); A on S2/S3. Rows go to r16-w3-sel-r18{F1,A}-<profile>.
+
+## 2026-11-06 22:08Z (commit time binding): R18 screen, sim gate result for B (F1); owner asks for R18-vs-R15 simulator comparisons
+- **B (F1) PASSES the registered sim gate.** claude/r18-simgate 542ab1d6, r18s/SIMGATE18.md; rows r16-w3-sel-r18F1-*. Final evaluator, SEL 1200, members 0+2, B 10000:
+  - ΔVMAF −0.017 (≥ −0.05);
+  - min over the 10 primaries of z(F1) − z(R15) = −0.03 (≥ −0.5);
+  - slow rebuffer Δ −0.00022 (≤ 0);
+  - gate_holds.
+  - Plain "none" (descriptive) agrees: −0.013 / −0.04 / −0.00023.
+- **Sanity check.** R15's final-profile Thr-rebuffer z here is 9.40, equal to W3's SEL_REPORT16 / R16-V2's corrected value. The scorer reproduces the known R15 reference.
+- **Next.** A's sim gate (S2/S3) is still running. B advances to the browser gate.
+- **Owner (22:08Z, verbatim): "when you will be doing simulaton compare r18 with r15".** Registered now, before any R18 data exists:
+  - Every R18 simulator run includes frozen R15 as an arm and reports the paired R18-arm − R15 differences (ΔVMAF, ΔYin, Δrebuffer pooled and slow, with recording-clustered 95% CIs) next to the 10 primaries.
+  - If the R18 arm is R15 itself, the comparison is empty and is reported as such.
+  - In the simulator CONF on the never-read draw, frozen R15 is a sixth, descriptive arm. It is outside the bar.
