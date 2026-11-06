@@ -21,7 +21,11 @@ if git sparse-checkout list >/dev/null 2>&1; then
   fi
   git sparse-checkout reapply 2>/dev/null || true
 fi
-git checkout HEAD -- $FILES "$@" 2>/dev/null || true
+# fresh session clones are NOT sparse: big files just carry the skip-worktree bit in the index (git ls-files -t shows S) and `git checkout HEAD -- f` fails until it is cleared
+for f in $FILES "$@"; do
+  if git ls-files -t -- "$f" 2>/dev/null | grep -q '^S'; then git update-index --no-skip-worktree -- "$f" 2>/dev/null || true; fi
+  [ -f "$f" ] || git checkout HEAD -- "$f" 2>/dev/null || true
+done
 bad=0
 echo "$PINNED" | while read -r sum f; do
   [ -f "$f" ] || { echo "MATERIALIZE FAILED: $f is missing (git checkout HEAD -- $f failed: is the blob reachable?)"; exit 1; }

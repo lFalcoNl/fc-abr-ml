@@ -39,7 +39,8 @@ apt-get install -y -qq protobuf-compiler libprotobuf-dev autotools-dev dh-autore
 MM_PIN=f1346c38c415abfc98626dd82450f49a57033603
 if [ "$(cat /usr/local/share/mahimahi.pin 2>/dev/null)" != "$MM_PIN" ] || ! command -v mm-link > /dev/null; then      # only the pinned source build counts (an apt or other mm-link is rebuilt)
   src=$(mktemp -d)
-  git clone -q https://github.com/ravinet/mahimahi "$src/mahimahi"
+  for d in 0 20 40 80; do sleep $d; rm -rf "$src/mahimahi"; git clone -q https://github.com/ravinet/mahimahi "$src/mahimahi" && break; done
+  [ -d "$src/mahimahi/.git" ] || { echo "mahimahi clone FAILED: FATAL"; exit 1; }
   git -C "$src/mahimahi" checkout -q $MM_PIN
   (cd "$src/mahimahi" && ./autogen.sh > /dev/null 2>&1 && ./configure -q && make -j"$(nproc)" -s && make install -s) > /dev/null || { echo "mahimahi pinned build FAILED"; exit 1; }
   echo "$MM_PIN" > /usr/local/share/mahimahi.pin
@@ -52,8 +53,18 @@ sysctl -w net.ipv4.tcp_congestion_control=bbr > /dev/null 2>&1 || true
 sysctl -w net.ipv4.ip_forward=1 > /dev/null
 id rp > /dev/null 2>&1 || useradd -M -s /usr/sbin/nologin rp
 pip install -q torch==2.14.1 numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 pyyaml pytest
-if [ ! -f "$OUT/vmaf_table.json" ]; then
-  OUT=$OUT sh -c 'git clone -q --no-checkout https://github.com/lFalcoNl/fc-abr-ml.git "$OUT.tmp" && git -C "$OUT.tmp" checkout -q 75084ad75319703b4bb8a512a2f824f8b0f5bfde && mv "$OUT.tmp/media" "$OUT" && rm -rf "$OUT.tmp"'
+if [ ! -f "$OUT/vmaf_table.json" ]; then      # media: ONLY the pinned commit, shallow + sparse (45 concurrent full clones were too heavy), 4 tries with backoff 0/20/40/80 s; sha256 verified below
+  ok=0
+  for d in 0 20 40 80; do
+    sleep $d; rm -rf "$OUT.tmp"
+    if git init -q "$OUT.tmp" && git -C "$OUT.tmp" remote add origin https://github.com/lFalcoNl/fc-abr-ml.git \
+       && git -C "$OUT.tmp" fetch -q --depth 1 --filter=blob:none origin 75084ad75319703b4bb8a512a2f824f8b0f5bfde \
+       && git -C "$OUT.tmp" sparse-checkout set --no-cone /media/ && git -C "$OUT.tmp" checkout -q FETCH_HEAD && [ -d "$OUT.tmp/media" ]; then
+      mv "$OUT.tmp/media" "$OUT" && rm -rf "$OUT.tmp"; ok=1; break
+    fi
+    echo "media fetch attempt failed (sleep before the next try)"
+  done
+  [ $ok = 1 ] || { echo "media fetch FAILED after 4 attempts: FATAL"; exit 1; }
 fi
 [ "$(sha256sum "$OUT/vmaf_table.json" | cut -d' ' -f1)" = "$(sha256sum pipeline/r14/media/vmaf_table.json | cut -d' ' -f1)" ] || { echo "vmaf_table.json differs from the repo's pipeline/r14/media/vmaf_table.json: FATAL"; exit 1; }     # media pinned to commit 75084ad7 (branch r14-media)
 python3 -I -c "
