@@ -158,7 +158,14 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
         decider.close()
 
 
-def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14, order_hash17: int | None = None, order_hash_prefix: str = "17:",
+def hash_order(arms: tuple[str, ...] | list[str], wid: int, prefix: str = "17:", suffix: str = "") -> list[str]:
+    """Seeded permutation of the sorted arms, seed = sha256(prefix + str(window id) + suffix) (R18 screen: suffix \":<rep>\"; default suffix reproduces the R17 string)."""
+    order = sorted(arms)
+    random.Random(int(hashlib.sha256(f"{prefix}{wid}{suffix}".encode()).hexdigest(), 16)).shuffle(order)
+    return order
+
+
+def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14, order_hash17: int | None = None, order_hash_prefix: str = "17:", order_hash_suffix: str = "",
          n_segments: int | None = None, slice_: tuple[int, int] | None = None, push_branch: str = "", play_s: float = 0.0,
          arm_orders: dict[int, list[str]] | None = None) -> None:
     import harness14 as h
@@ -180,7 +187,7 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
         order = list(arms)
         random.Random(order_seed * 1_000_003 + idx[j]).shuffle(order)
         if order_hash17 is not None:                             # R17 G7: a seeded permutation of the sorted arms, seed = sha256("17:" + window_id), window_id = list id + week offset
-            order = sorted(arms); random.Random(int(hashlib.sha256(f"{order_hash_prefix}{idx[j] + order_hash17}".encode()).hexdigest(), 16)).shuffle(order)
+            order = hash_order(arms, idx[j] + order_hash17, order_hash_prefix, order_hash_suffix)
         if arm_orders and idx[j] in arm_orders:                  # per-machine arm_order from the freeze (mKK.json) wins over the seeded shuffle
             order = list(arm_orders[idx[j]])
             extra = [x for x in arms if x not in order]               # arms beyond the frozen order (descriptive dashjs_dynamic): inserted at seeded positions,
@@ -277,6 +284,7 @@ def main() -> None:
     ap.add_argument("--slice", default="")
     ap.add_argument("--order-hash17", action="store_true", help="R17 G7: per-window arm order = seeded permutation with seed sha256(\"17:\" + window id)")
     ap.add_argument("--order-hash-prefix", default="17:", help="prefix of the sha256 seed string of --order-hash17 (R17 \"17:\", R18 \"18:\")")
+    ap.add_argument("--order-hash-suffix", default="", help="suffix of the --order-hash17 seed string (R18 screen \":<rep>\"); default \"\" = unchanged")
     ap.add_argument("--id-offset", type=int, default=0, help="week offset added to the list id for --order-hash17 (rp13 0, rp9 100000, dev4 200000)")
     ap.add_argument("--order-seed", type=int, default=14, help="seed of the per-window random arm order (R17: 17 + replay); every arm of a window plays in ONE invocation on one lane (interleaved)")
     ap.add_argument("--play-s", type=float, default=0.0, help="end every session when the media time reaches this many seconds (K=50: 100)")
@@ -295,7 +303,7 @@ def main() -> None:
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None
     t0 = time.time()
     try:
-        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s, order_seed=a.order_seed, order_hash17=(a.id_offset if a.order_hash17 else None), order_hash_prefix=a.order_hash_prefix,
+        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s, order_seed=a.order_seed, order_hash17=(a.id_offset if a.order_hash17 else None), order_hash_prefix=a.order_hash_prefix, order_hash_suffix=a.order_hash_suffix,
              arm_orders={int(k): v for k, v in json.loads(Path(a.arm_order_file).read_text()).items()} if a.arm_order_file else None)  # type: ignore[arg-type]
     except RuntimeError as e:
         print(f"lane failure: {e}", flush=True)
