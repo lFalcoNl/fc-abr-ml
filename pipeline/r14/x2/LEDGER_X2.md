@@ -267,3 +267,20 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
 - A survivor's flag goes to W6.
 - κ fixed (before any N8 cell row): A (N3 + rdk v1, κ 0) vs the pick on R15-0 d300 gives VMAF-sum gain 38.782 / switch-dB-sum increase 7.991, so κ1 = 4.85 and κ2 = 9.7.
   Cells: cand15/variants15_n8.json; rows runs/m/d300_n8_r150k76.
+
+### N8 result (D300, imod, K76, R15-0; w3/cand15/results/S1_R150_D300_N8*.md): BOTH SURVIVE vs the pick
+- Paired vs the pick (Stage-1 rule):
+  - N3c-B v1 (reference, same rows): Yin +196, rebuffer +0.0010 n.s., switch part +0.024, VMAF +0.46; total +2.55 MB, redownload ≈ 0.
+  - N8 κ4.85: Yin +214 [+171, +261]; rebuffer +0.0006 [−0.0005, +0.0019]; switch part +0.0003 [−0.011, +0.011]; VMAF +0.707 [+0.585, +0.847]. SURVIVES. Total +2.39 MB, redownload −0.68 MB.
+  - N8 κ9.7: Yin +157 [+117, +201]; rebuffer +0.0014 [+0.0003, +0.0027]; switch part +0.049 [+0.036, +0.062]; VMAF +0.432 [+0.310, +0.572]. SURVIVES. Total +1.52 MB, redownload −0.41 MB.
+- vs N3c-B v1 (descriptive):
+  - κ4.85: VMAF +0.24, switch part −0.024 (sig.), bytes −0.16 MB.
+  - κ9.7: switch part +0.025, bytes −1.03 MB, Yin −38 (sig.), VMAF −0.03 n.s.
+- Bytes vs Thr/BOLA/RMPC/Fugu (MB):
+  - κ4.85: +0.88 / +1.77 / −0.40 / −3.10;
+  - κ9.7: +0.01 [−0.74, +1.05] / +0.90 [+0.14, +1.91] / −1.27 / −3.97;
+  - N3c-B v1: +1.04 / +1.93 / −0.24 / −2.94.
+  - Redownload below all 4 comparators for both cells.
+  - Rebuffer vs Thr: κ4.85 +0.0017 [+0.0008, +0.0027]; κ9.7 +0.0025 [+0.0017, +0.0035].
+- Goal (total bytes ≤ BOLA's): NOT met. κ9.7 is closest (+0.90 MB vs BOLA, CI excludes 0; tied with Thr).
+- Descriptive tie-break (W3's rule, min over binding metrics of estimate / CI half-width): κ4.85 0.03 (switch part ≈ 0); κ9.7 1.17. κ9.7 ranks first. The coordinator/W3 decide any next stage.
