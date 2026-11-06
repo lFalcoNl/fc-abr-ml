@@ -280,6 +280,17 @@ Still to do: the SEL re-rank and the candidate cells (C2 c11/c12, C4 c15/c16) un
   - `buffer_margin.py` is a port of W3's `srch_bm`. In the sim the lever is `rebuild_state(K, k, max(0, buf - bm), ...)`, where ptr = k and nmax = k - 1 do not depend on buf. fcabr's `BatchSearch.values` derives the unplayed range from s.buf. So replacing state.buf while playing is equivalent. Only the planner's state changes; the record, fastSwitch, ABANDON mirror and log keep the measured buffer.
 - Note: C4's earlier port concern (P20 at grid point vs mean over 2 s) applies to W3's sim port, not to this fcabr variant. The browser kit uses the fcabr variant, which is the registered definition.
 
+- W3's C1 parity check (LEDGER 14:26:00Z): fcabr bm vs the W3 sim c09 on 8 SEL windows is 8/8 identical, and the margin changes 6/8 rows against plain. This is consistent with the equivalence argument above.
+
+### Browser screen of the candidates (DECISIONS 14:20Z, ff363cb6): advice before W1's plan
+- In-sample risk.
+  - C2a's o and C4's m were fitted on calib300 half A. C4's B and its starving-window set came from all of calib300. C1 has no calib fit.
+  - A screen on calib300 windows is therefore optimistic for C2 and C4. Their gain would be measured on the windows they were tuned to; C4's kill rule (i) even counts stall on its own pre-selected windows.
+- Recommendation:
+  - The primary screen windows should be burned rp13/rp9 windows NOT in calib300, and not in the 67-window CONF overlap.
+  - Report calib300, if played, separately, with half B as the less-contaminated subset.
+  - Use the R15 control's run-to-run spread, against its calib300 run, as the browser noise floor.
+
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
