@@ -34,6 +34,7 @@ def main():
     (out / "slow_ids.json").write_text(json.dumps(slow))
     subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{a.prefix}-{k}:refs/remotes/origin/claude/r14-w1-{a.prefix}-{k}" for k in range(a.workers)], cwd=ROOT, capture_output=True)
     scored, nrows, branches_missing = {}, collections.Counter(), []
+    ml_meta = collections.Counter()      # ML sessions per (config, frozen_verified, tree hash prefix): anything but the frozen fcabr config would be a fallback
     tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
     for k in range(a.workers):
         ref = f"origin/claude/r14-w1-{a.prefix}-{k}"
@@ -49,6 +50,9 @@ def main():
                 arms, bad = SR.score_window(win, vmaf, ssim)
                 for slot in arms:
                     nrows[slot] += 1
+                cand = ((((win["logs"].get("ml") or {}).get("extra") or {}).get("meta") or {}).get("candidate") or {})
+                if "ml" in win["logs"]:
+                    ml_meta[(cand.get("config"), cand.get("frozen_verified"), str(cand.get("tree_sha256"))[:8])] += 1
                 if win["i"] in want[w] and arms:
                     i = win["i"] + OFF[w]
                     r = scored.setdefault(i, {"i": i, "name": names.get(win["i"], str(win["i"])), "arms": {}})
@@ -70,11 +74,11 @@ def main():
                     r = json.loads(l); r["i"] = r["i"] + OFF[w]; merged.append(r)
         p = out / f"sim_{slot}.jsonl"; p.write_text("".join(json.dumps(r) + "\n" for r in merged)); sim[slot] = p
     missing = sorted(i for w in want for i in (x + OFF[w] for x in want[w]) if i not in scored or set(scored[i]["arms"]) != set(ARMS))
-    subprocess.run([sys.executable, str(ROOT / "realdash14/fcabr_slice_report.py"), str(browser), "--sim-ml", str(sim["ml"]), "--sim-bola", str(sim["dashjs_bola"]), "--sim-thr", str(sim["dashjs_throughput"]),
+    subprocess.run([sys.executable, str(ROOT / "realdash14/fcabr_slice_report.py"), str(browser), "--sim-ml", str(sim["ml"]), "--sim-bola", str(sim["dashjs_bola"]), "--sim-thr", str(sim["dashjs_throughput"]), "--sim-rmpc", str(sim["robustmpc"]), "--sim-fugu", str(sim["fugu"]),
                     "--slow", str(out / "slow_ids.json"), "--B", str(a.B), "--out", str(out / "ratios.json")], cwd=ROOT, check=True, capture_output=True)
     ratios = json.loads((out / "ratios.json").read_text())
     summary = {"workers": a.workers, "branches_without_rows": branches_missing, "windows_scored": len(scored), "windows_expected": sum(len(v) for v in want.values()),
-               "rows_per_arm": dict(nrows), "windows_missing_or_incomplete": len(missing), "missing_example": missing[:10], "ratios": ratios["strata"]}
+               "rows_per_arm": dict(nrows), "ml_sessions_by_config_frozen_tree": {str(k): v for k, v in ml_meta.items()}, "ml_fallback_sessions": sum(v for k, v in ml_meta.items() if not (k[0] or "").startswith("srch_abm") or k[1] is not True), "windows_missing_or_incomplete": len(missing), "missing_example": missing[:10], "ratios": ratios["strata"]}
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     an = subprocess.run([sys.executable, str(ROOT / "pipeline/r14/w4/analysis14.py"), str(browser), "--allow-incomplete", "--out", str(out / "analysis.json"), "--md", str(out / "analysis.md")], cwd=ROOT, capture_output=True, text=True)
     summary["analysis14_rc"] = an.returncode
