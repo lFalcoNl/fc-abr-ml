@@ -348,6 +348,7 @@ Pairing and metrics (plan):
 - VERDICT on C1 bm0.6 (c10): KILLED by W3's own registered rule ('R16 SEL re-rank' 11:18:34Z: c09/c10 killed if pooled VMAF is lower than c01's by more than 0.1). The VMAF loss is over 0.1 under both profiles. W3's LEDGER calls this a 'recommendation for delta 0.3'; it should be recorded as a kill.
   - In the browser screen, c1b (bm0.6) is also expected to fail screen rule (b), VMAF loss <= 0.1, unless the browser VMAF cost differs.
 - Note: neither margin lowers sim stalls. A stall benefit, if any, must come from the browser.
+- W3 bc0f2511 (15:48:18Z): c10 is recorded as KILLED under the registered rule, correcting the 15:3xZ entry. CONFIRMED. c09's other-9-primaries part is pending the comparator rows.
 
 ## 3. Data hygiene
 - R16-V self-disclosure (15:35-15:45Z).
