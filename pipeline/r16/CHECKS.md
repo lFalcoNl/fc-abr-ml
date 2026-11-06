@@ -326,6 +326,10 @@ Pairing and metrics (plan):
     - I recomputed it: the union is 1,496 recordings, exactly r15 ∪ confirm14b.
     - The final 218 windows sit on 0 union recordings (0 on confirm14b). CONFIRMED: the screen is clear to run from the checker's side.
     - The '67' of DECISIONS 05:50Z is reproduced by no W3 list (conf.json vs calib300 = 28 windows, 36 calib300 windows on CONF recordings; confirm14b vs calib300 = 0). It should be corrected as a disclosure figure; it does not affect the screen.
+- W3 sim twin rows for the screen (4fa4a30c, LEDGER 14:42:20Z), registered before any twin row: the lists are CONFIRMED.
+  - `w1scr.json` (218) equals W1's final primary names. `calib_slow.json` (200) equals calib300 A+B slow.
+  - Arms: 4 comparators and 5 ML configs from kit d8a4cde7. Profiles: none_j0..4 and final_j0..4.
+  - runner16w has the fail-safe preflight.
 
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
