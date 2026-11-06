@@ -22,7 +22,7 @@ def show(ref, rel):
     r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True); return r.stdout if r.returncode == 0 else None
 
 
-def collect(name, slices, expect_n, tmpdir, score):
+def collect(name, slices, expect_n, tmpdir, score, retries=()):
     import score_rows as SR
     fails, rows, trees, metas, wins = [], {}, set(), set(), {}
     subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-stage-{name}-{k}:refs/remotes/origin/claude/r14-w1-stage-{name}-{k}" for k in range(slices)], cwd=ROOT, capture_output=True)
@@ -40,11 +40,30 @@ def collect(name, slices, expect_n, tmpdir, score):
             r = rows.get(w["i"])
             if r is None: fails.append(f"window {w['i']}: log without row"); continue
             if r.get("row_sha256") != hashlib.sha256(json.dumps(w).encode()).hexdigest(): fails.append(f"window {w['i']}: row_sha256 mismatch")
-            if set(w["logs"]) != ARMS: fails.append(f"window {w['i']}: arms {sorted(w['logs'])}")
             if "ml" in w["logs"]:
                 cand = (((w["logs"]["ml"].get("extra") or {}).get("meta") or {}).get("candidate")) or {}
                 trees.add(cand.get("tree_sha256")); metas.add((cand.get("config"), cand.get("frozen_verified")))
             wins[w["i"]] = w
+    for att in retries:                               # registered retry of failed (window, arm) sessions: fill ONLY arms that failed/are missing in the main run
+        ref = f"origin/claude/r14-w1-stage-{name}-retry{att}"
+        subprocess.run(["git", "fetch", "-q", "origin", f"+claude/r14-w1-stage-{name}-retry{att}:refs/remotes/{ref}"], cwd=ROOT, capture_output=True)
+        rb, lb = show(ref, f"realdash14/runs/stage/{name}_retry{att}.jsonl"), show(ref, f"realdash14/runs/stage/{name}_retry{att}.jsonl.logs.jsonl.gz")
+        if rb is None or lb is None:
+            fails.append(f"retry {att}: branch/files missing"); continue
+        rr = {json.loads(l)["i"]: json.loads(l) for l in rb.decode().splitlines() if l.strip()}
+        lp = tmpdir / f"{name}_retry{att}.logs.jsonl.gz"; lp.write_bytes(lb)
+        for w in SR.iter_windows(lp):
+            r = rr.get(w["i"])
+            if r is None or r.get("row_sha256") != hashlib.sha256(json.dumps(w).encode()).hexdigest(): fails.append(f"retry {att} window {w['i']}: row/row_sha256 mismatch"); continue
+            if w["i"] not in wins: fails.append(f"retry {att} window {w['i']}: not in the main run"); continue
+            for slot, L in w["logs"].items():
+                if slot in wins[w["i"]]["logs"] and "error" not in rows[w["i"]]["arms"].get(slot, {}):
+                    continue                                  # an arm that already ran fine is never overwritten
+                if "error" in r["arms"].get(slot, {}):
+                    print(f"retry {att}: window {w['i']} {slot} failed again"); continue
+                wins[w["i"]]["logs"][slot] = L; rows[w["i"]]["arms"][slot] = r["arms"][slot]; print(f"retry {att}: window {w['i']} {slot} filled")
+    for i, w in sorted(wins.items()):
+        if set(w["logs"]) != ARMS: fails.append(f"window {i}: arms {sorted(w['logs'])}")
     for i, r in rows.items():
         for s, a in r["arms"].items():
             if "error" in a: fails.append(f"window {i} {s}: error")
@@ -58,10 +77,10 @@ def collect(name, slices, expect_n, tmpdir, score):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("name"); ap.add_argument("slices", type=int); ap.add_argument("--expect-n", type=int, required=True)
-    ap.add_argument("--mode", choices=("verify", "unseal"), required=True); ap.add_argument("--out"); ap.add_argument("--prefix"); ap.add_argument("--B", type=int, default=10000)
+    ap.add_argument("--mode", choices=("verify", "unseal"), required=True); ap.add_argument("--out"); ap.add_argument("--prefix"); ap.add_argument("--B", type=int, default=10000); ap.add_argument("--retries", default="", help="comma list of retry attempts (branches claude/r14-w1-stage-NAME-retryA) that fill failed arms")
     a = ap.parse_args()
     tmp = Path("/tmp/claude-0/stage_unseal") / a.name
-    fails, rows, wins, trees = collect(a.name, a.slices, a.expect_n, tmp, a.mode == "unseal")
+    fails, rows, wins, trees = collect(a.name, a.slices, a.expect_n, tmp, a.mode == "unseal", [x for x in a.retries.split(",") if x])
     print(f"{a.name}: {len(wins)}/{a.expect_n} windows x {len(ARMS)} arms, ML tree {sorted(map(str, trees))}")
     if fails:
         print("VERIFY FAIL: " + " | ".join(fails[:10])); sys.exit(1)
