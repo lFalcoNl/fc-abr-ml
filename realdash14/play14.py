@@ -259,6 +259,7 @@ def main() -> None:
     ap.add_argument("--no-fast-switch", action="store_true", help="replicate mode: dash.js fastSwitchEnabled=false for all arms (descriptive, outside the Holm family)")
     ap.add_argument("--arms", default=",".join(DEFAULT_ARMS))
     ap.add_argument("--slice", default="")
+    ap.add_argument("--order-seed", type=int, default=14, help="seed of the per-window random arm order (R17: 17 + replay); every arm of a window plays in ONE invocation on one lane (interleaved)")
     ap.add_argument("--play-s", type=float, default=0.0, help="end every session when the media time reaches this many seconds (K=50: 100)")
     ap.add_argument("--push-branch", default="", help="restore rows from / push rows to this branch every 4 windows (durable across container restarts)")
     ap.add_argument("--arm-order-file", default="", help='JSON {"<window index>": [arm slots in play order]}; windows not listed use the seeded shuffle')
@@ -275,7 +276,7 @@ def main() -> None:
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None
     t0 = time.time()
     try:
-        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s,
+        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s, order_seed=a.order_seed,
              arm_orders={int(k): v for k, v in json.loads(Path(a.arm_order_file).read_text()).items()} if a.arm_order_file else None)  # type: ignore[arg-type]
     except RuntimeError as e:
         print(f"lane failure: {e}", flush=True)
