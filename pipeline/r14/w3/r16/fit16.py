@@ -90,7 +90,7 @@ def _prof(sel: dict, j: int) -> Path:
 
 
 def _nrows(d: Path, key: str) -> int:
-    return sum(sum(1 for _ in open(f)) for f in d.glob(f"{key}.s*of4.jsonl"))
+    return sum(sum(1 for _ in open(f)) for f in d.glob(f"{key}.s*of*.jsonl"))
 
 
 def prepare(items: list, listf: Path, tag: str, n: int) -> None:
@@ -159,7 +159,7 @@ def sim_means(d: Path, ids: list) -> dict:
     out = {}
     for a, key in ARMS.items():
         rs = {}
-        for f in d.glob(f"{key}.s*of4.jsonl"):
+        for f in d.glob(f"{key}.s*of*.jsonl"):
             for line in open(f):
                 r = json.loads(line)
                 rs[r["i"]] = r["m"]["rebuffer_ratio"]
