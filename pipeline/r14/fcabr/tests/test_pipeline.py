@@ -9,7 +9,8 @@ import pytest
 
 from fcabr.pipeline.manifest import close_run, done_keys, identity, manifest_path, open_run, refuse_stray_env
 
-CFG = "srch_abm_rqbins1_never_j2_k76_f100"
+CFG = "srch_abm_rqbins1_never_j2_k76_r150"
+OTHER = "srch_abm_rqbins1_never_j2_k76_r150_fs_rdk0.000529"
 
 
 def test_refuses_stray_env(monkeypatch):
@@ -24,7 +25,7 @@ def test_run_key_and_resume(tmp_path):
     inp = tmp_path / "list.json"
     inp.write_text("[1, 2]")
     a = identity("screen", CFG, [inp], seeds="imod", shard=(0, 4))
-    b = identity("screen", "srch_abm_rqbins1_never_j2_k76", [inp], seeds="imod", shard=(0, 4))
+    b = identity("screen", OTHER, [inp], seeds="imod", shard=(0, 4))
     assert a.key() == identity("screen", CFG, [inp], seeds="imod", shard=(0, 4)).key() and a.key() != b.key()
     out = tmp_path / "rows.jsonl"
     m = open_run(out, a)
@@ -34,7 +35,7 @@ def test_run_key_and_resume(tmp_path):
     assert open_run(out, a)["run_key"] == a.key()  # resume of the same run
     assert done_keys(out, a.key()) == {(0, 0)}  # rows without this run key are not done
     with pytest.raises(RuntimeError, match="belongs to run"):
-        open_run(out, b)  # a g8c run can never append to f100 rows
+        open_run(out, b)  # a run of another configuration can never append to these rows
     fin = close_run(out)
     assert fin["status"] == "done" and fin["outputs"][str(out)]
     assert json.loads(manifest_path(out).read_text())["env"]["torch_version"]

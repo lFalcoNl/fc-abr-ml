@@ -1,7 +1,7 @@
 [project]
 name = "fcabr"
 version = "1.0.0"
-description = "Forecast-calibrated, abandonment-aware ABR control for dash.js 4.7.4 (R14 candidate srch_abm)"
+description = "Forecast-calibrated, abandonment-aware ABR control for dash.js 4.7.4 (frozen R15 candidate: srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch)"
 requires-python = ">=3.13"
 dependencies = ["numpy>=2.0", "scipy>=1.13", "torch>=2.4"]
 
@@ -33,3 +33,8 @@ markers = ["experimental: needs the W3 experimental stack (FCABR_W3, LADDER14_BA
 strict = true
 ignore_missing_imports = true
 files = ["fcabr"]
+
+[tool.fcabr]
+# the frozen R15 candidate (fcabr/frozen/<config>.json; tools/freeze.py <config> --check)
+frozen = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
+frozen_tree_sha256 = "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1"

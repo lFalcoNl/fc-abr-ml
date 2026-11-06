@@ -24,11 +24,12 @@ from fcabr.player_model import NO_LOCK, PlayerModel, decision_state, link_queue_
 from fcabr.risk import RISK_MODELS, build_risk, scenario_kbps, scenario_rows, weighted_mean
 from fcabr.state import Download, History, Observation
 from fcabr.ttp import CapacityPath, deliver, median_kbps, transfer_time
+from tests.conftest import TEST_CONFIG, config_param, needs_config
 
 
 @pytest.fixture(scope="module")
 def cfg():
-    return load_config()
+    return load_config(TEST_CONFIG)
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +59,7 @@ def test_config_hash_and_roundtrip(cfg):
 
 
 def test_config_refuses_tampering(tmp_path):
-    d = json.loads(DEFAULT_CONFIG.read_text())
+    d = json.loads(TEST_CONFIG.read_text())
     d["objective"]["stall_price"] = 41.0
     p = tmp_path / "c.json"
     p.write_text(json.dumps(d))
@@ -298,7 +299,9 @@ def test_level_bins_key():
         Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_g8c_cond.json").level_key(1000.0)
 
 
-@pytest.mark.parametrize("name", ["srch_abm", "srch_abm_rqall", "srch_abm_rqbins1"])
+@pytest.mark.parametrize(
+    "name", [config_param(n) for n in sorted(p.stem for p in DEFAULT_CONFIG.parent.glob("*.json"))]
+)
 def test_every_shipped_config_loads(name):
     c = load_config(DEFAULT_CONFIG.parent / f"{name}.json")
     ctl = Controller(c, 0)
@@ -399,6 +402,7 @@ def test_forecaster_and_calibration_must_belong_together(cfg, tmp_path, monkeypa
         C.forecaster_tag(cfg)
 
 
+@needs_config("srch_abm_rqbins1_never_j2_k76")
 def test_freeze_refuses_the_retired_forecaster():
     from fcabr.frozen import RETIRED_FORECASTERS, write
 
@@ -472,6 +476,7 @@ def test_switch_table(cfg):
     assert t.switch_db(3, 5 + t.db.shape[1]).tolist() == d.tolist()  # index modulo the table
 
 
+@needs_config(N3C)
 def test_off_levers_keep_the_config_hash(cfg):
     d = cfg.to_dict()
     assert "fast_switch_action" not in d["planner"] and from_dict(d).sha256 == cfg.sha256
@@ -483,6 +488,7 @@ def test_off_levers_keep_the_config_hash(cfg):
         from_dict({**n3c.to_dict(), "planner": {**p, "switch_table": ""}})
 
 
+@needs_config(N3C)
 def test_n3c_controller_and_browser_fast_switch():
     from fcabr.adapters import DeciderSession
 

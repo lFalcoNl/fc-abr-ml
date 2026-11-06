@@ -1,12 +1,38 @@
 # fcabr: forecast-calibrated, abandonment-aware ABR for dash.js
 
-`fcabr` is the clean implementation of the R14 ML candidate. The experimental source is W3's stack on
-`claude/r14-w3`: `cand15/candidate15.py` + `search15/srch15.py` + `oracle15/sim_b.py` + `recal15/rq.py`, running on
-the r11c networks via `abr_v2/src`. Configurations shipped:
+`fcabr` is the clean implementation of the ML candidate. The experimental source is W3's stack on `claude/r14-w3`:
+`cand15/candidate15.py` + `search15/srch15.py` + `oracle15/sim_b.py` + `recal15/rq.py`.
+
+## The frozen R15 candidate
+
+**`srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch`** (N3c-B3), frozen on
+`claude/r14-w6` b183fbfd (manifest `fcabr/frozen/<config>.json`, tree_sha256 `b92fedba...`; freeze line main 3bf9ee73;
+weights published ba7aae4c). It is the R14 pick (scenario search over the calibrated P05/P20/P50 forecast, never
+abandon, continuation jumps of 2, planning to segment 76) with:
+
+- the R15-0 forecaster `r150` and its own out-of-fold level-bin map;
+- N3: per decision, fastSwitch on or off for the request (`planner.fast_switch_action`; the browser applies
+  `DeciderSession.fast_switch`);
+- N3c/N8: a switch cost of 9.7 VMAF points per dB of |dSSIM| on the first step and on every continuation switch
+  (`planner.switch_cost_per_db`, `switch_cost_in_rollout`);
+- N3c-B/B2: prices per re-downloaded kbit (0.000529) and per downloaded kbit (0.000126) along each rollout
+  (`objective.redownload_price_per_kbit`, `total_kbit_price`);
+- the vectorised search engine (`planner.engine = batch`; same decisions as the scalar engine).
+
+Evidence: SEL Stage 2-D 1200/1200 sessions identical to W3's rows; browser parity 0 mismatches (3420 decisions);
+latency p99 25.3 ms idle, 29.5 ms with 4 lanes on 4 cores. `python3 -I tools/freeze.py <config> --check` verifies a
+checkout; `tools/fresh_clone_check.sh` runs the freeze check, lint and tests on a fresh clone. Do not change the
+frozen tree without a DECISIONS entry.
+
+Only the frozen configuration's weights are in git. The other configurations below (g8c and f100 forecasters, the
+N1' trajectory pool) need `tools/export_models.py` from the experimental stack; their tests skip without them.
+
+## Earlier configurations
 
 | config | W3 variant | status |
 |---|---|---|
-| `srch_abm_rqbins1_never_j2_k76` (**default**) | the round-1 pick, planning to the end of the 76-segment video (W3 `R15_PLAN_K=76`, DECISIONS 10:35Z) | current candidate; required in the browser (sessions longer than 50 segments) |
+| `srch_abm_rqbins1_never_j2_k76_f100` (`DEFAULT_CONFIG`) | the R14 pick with the clean forecaster f100 | R14 pick (code default) |
+| `srch_abm_rqbins1_never_j2_k76` | the round-1 pick, planning to the end of the 76-segment video (W3 `R15_PLAN_K=76`, DECISIONS 10:35Z) | superseded (g8c, retired) |
 | `srch_abm_rqbins1_never_j2` | `..._abm_rqbins1_abrnever_j2` (W3 round-1 pick: V3 + E1 never + E2 jump 2; `7fcbb652`) | fix 2 (planning horizon 50 segments) |
 | `srch_abm_rqbins1` | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1` (W3 accepted V3, `d4c60121`) | fix 1 |
 | `srch_abm` | `srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm` (`fc07509a`) | previous base (W4b-copied regime flag) |

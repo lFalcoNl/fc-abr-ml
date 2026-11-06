@@ -17,8 +17,12 @@ from fcabr.planner import Search
 from fcabr.player_model import PlayerModel, decision_state, with_abandon_cost
 from fcabr.state import History
 from fcabr.ttp import CapacityPath, deliver, transfer_time
+from tests.conftest import needs_config
 
 TRAJ = CONFIGS / "srch_abm_rqbins1_never_j2_k76_f100_traj16.json"
+
+
+needs_traj = needs_config(TRAJ.stem)  # f100 weights and the N1' trajectory pool are not published
 
 
 @pytest.fixture(scope="module")
@@ -38,6 +42,7 @@ def scalar_values(cfg, media, paths, rtt, s, fast_switch=True, table=None):
     return np.asarray([Search(m, cfg.planner, obj, fast_switch, table).values(s) for m in models], float)
 
 
+@needs_traj
 @pytest.mark.parametrize("seed", range(6))
 def test_batch_equals_scalar(cfg, seed):
     media, rng = load_media(), np.random.default_rng(seed)
@@ -99,6 +104,7 @@ def test_batch_engine_r15_candidate_inside_the_controller():
     ]
 
 
+@needs_traj
 def test_batch_engine_is_bit_identical_inside_the_controller(cfg):
     """Same decisions and values with planner.engine batch and scalar (trajectory paths, 16 per decision)."""
     from tests.test_units import run_browser
@@ -125,6 +131,7 @@ def test_transfer_matches_ttp():
         assert d_rep[i] == transfer_time(path, t0[i], size[i], 0.08)[0]
 
 
+@needs_traj
 def test_batch_engine_refuses_unsupported_configs(cfg):
     from fcabr.config import from_dict
 
