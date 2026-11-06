@@ -25,13 +25,7 @@ done
 MR=$W3/progF/lc/models/r150
 COMMON="--plan-k 76 --fc-dir $MR --rq-map $MR/rq_map.json"
 if [ "$ARM" = comps ]; then
-  TT=/home/user/fc-abr-fable/third_party/puffer-models/puffer-ttp
-  if [ ! -f $TT/bbr-20220115-1/py-4.pt ]; then
-    mkdir -p $TT && curl -sSf --retry 4 -o $TT/bbr-20220115-1.tar.gz https://storage.googleapis.com/puffer-models/puffer-ttp/bbr-20220115-1.tar.gz
-    [ "$(sha256sum $TT/bbr-20220115-1.tar.gz | cut -d' ' -f1)" = a21361291a2586356357bab3cfffc8dd83c7a88c339f57c8038f2215c7a953b4 ] || { echo "puffer model sha mismatch"; exit 1; }
-    tar xzf $TT/bbr-20220115-1.tar.gz -C $TT
-  fi
-  (cd /home/user/fc-abr-fable && python3 pipeline/r14/vendor14.py verify) | tail -1 | grep -q "OK" || { echo "SETUP FAILED (vendor14 verify)"; exit 1; }
+  python3 -I "$W3/r16/puffer_models16.py" /home/user/fc-abr-fable | tail -1 | grep -q PUFFER_MODELS_OK || { echo "SETUP FAILED (puffer models)"; exit 1; }   # official GCS tarball + members, sha256 = manifest14
 else
   if [ ! -d /home/user/fc-abr-kit/pipeline/r14/fcabr ]; then
     git fetch -q origin claude/r16-browser-kit
