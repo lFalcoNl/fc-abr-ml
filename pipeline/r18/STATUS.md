@@ -8,7 +8,9 @@
 | 2026-11-06 21:24 | W3 PRE-FREEZE draw18.py / conf_r18.py pushed (claude/r14-w3 30da1848) | code only, never run |
 | 2026-11-06 21:28 | W1 PRE-FREEZE kit WIP pushed (claude/r18-kit-wip 593da638; TODOs in README_R18_WIP.md) | code only, not end-to-end tested |
 | 2026-11-06 21:30 | Handoff to a fresh coordinator (START_HERE_FRESH.md, PROMPT_FRESH_PRO.md) | done |
-| next | Capacity check + 1-window smoke (START_HERE_FRESH §4) | pending |
+| 2026-11-06 21:47 | New coordinator (session_01HMsBgYuswjLukds4YzJnZA); do-no-harm screen registered (DECISIONS 49f5561e) | done |
+| 2026-11-06 21:50 | Owner candidate policy (21:50Z): candidates A (browser-calibrated map) + B (buffer floor F1) | A being built; B sim gate running (S0, S1) |
+| now | Capacity check: coordinator setup OK (9 min), 4-window x 5-arm burned smoke; 10 worker sessions setting up | running |
 | next | Revise prereg, independent review, FREEZE | pending |
 | next | Kit, draw (seed 18), launch, blind verdict, R18_RESULT.md | pending |
 | next | Final report + paper (Ukrainian first) | pending |
