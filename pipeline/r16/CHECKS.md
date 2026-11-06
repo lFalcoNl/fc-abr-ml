@@ -142,7 +142,10 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - The run identity (manifest run_key and every row's run_key) now carries `fidelity_sha256`, the profile and the patched SCREEN_OPTS_V2.
   - `--cache` is refused under a profile (the RowCache is content-keyed without the profile).
   - Output dirs are per profile, and the preflight is 8/8 identical after the change.
-  - Still open (suggestion): a per-runner abort if a non-empty profile leaves the preflight rows unchanged.
+  - Closed by 22754289 (13:33:19Z), `runner16f.sh` preflight: CONFIRMED.
+    - An empty profile must give 8/8 rows identical to sel_s2d.
+    - A fixed probe profile, and each fetched non-empty profile (one with common or ML-arm fields), must change at least 1 of the 8 rows.
+    - The manifest must carry exactly one non-null fidelity_sha256. Any failure aborts the run.
 
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
