@@ -399,3 +399,8 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 - Owner: no need to make picture quality worse to get smaller data. This reverses the 01:08Z choice to price total data.
 - Rule (decided on development data only, before any confirmatory data; disclosed in the paper): total_bytes vs the comparators is reported descriptively, outside the gate; it is the cost of playing higher quality. redownload_bytes (avoidable waste) stays in the gate. All other gate cells unchanged.
 - Candidate: N8 kappa 9.7 @ R15-0 (SEL Stage 2-C: 10/10 primaries, min raw z 4.94, redownload below all 4 comparators; its only blocker was total bytes vs BOLA). It proceeds to the held-out-instance re-check under the amended gate. N3c-B3 (data price) is kept as a descriptive reference only.
+
+## 2026-11-06 02:09Z: R15 candidate = N3c-B3; total-bytes amendment withdrawn (owner)
+- W3 SEL Stage 2-D: N3c-B3 (N8 kappa 9.7 + total-kbit price 0.000126, calibrated on calA by bytes only, verified on verB) holds the gate under the ORIGINAL analysis14 rules: 10/10 primaries, min raw z 4.35, Thr rebuffer z 7.41, bytes vs BOLA not significant, redownload below all 4.
+- Owner chose N3c-B3 over N8 because it passes without any rule change. The 02:00Z amendment (total_bytes descriptive) is therefore withdrawn and reverted (revert of 0d613d86); the gate is the pre-existing one. N8 is reported descriptively.
+- Next: held-out-instance re-check of N3c-B3 (registered), release comparison R9..R14 vs R15, CONF, freeze.
