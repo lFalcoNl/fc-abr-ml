@@ -98,6 +98,11 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - Change (a), no floor in the tail: a pre-fix row differs only if `_pre` logged a floor stall phase in the tail. Tail rebuffer is charged 0, so such a phase is a logged-but-uncharged stall, and InlineScorer refuses the row. That is the window 684 crash, and Fugu runs through the same run_screen2 InlineScorer. If no phase was logged with the floor, none is logged without it (dt <= buffer - f <= buffer), and the buffer updates match.
   - So pre-fix floor ML and Fugu rows that passed the scorer are identical under the fix. The argument is sound.
   - Suggestion (cheap, empirical): re-run one pre-fix profile (p_floor1_Aslow ML, 101 windows) under 6a7db1db and diff the rows, or delete the 2d501114 floor rows and let fit16 recompute them.
+- Follow-up from W3 (dec8ecf9, LEDGER 13:01:20Z):
+  - p_floor1_Aslow ML was re-run under the fixed sim15, and 101/101 rows are identical to the reused pre-fix rows. CONFIRMED, which closes the floor-fix question.
+  - fit16's row glob now matches `.s*of*.jsonl`, where it used to match only `.s*of4.jsonl`. Its risk is double counting if one directory held the same arm both sharded and unsharded.
+  - I checked every arm directory under runs/m/r16fit: claude/r14-w3 has 289 and r16-fitq-0 has 110, and none has mixed shardings. There is no double-count risk in the committed rows.
+  - Suggestion: fit16 should assert a single sharding per arm directory.
 
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
