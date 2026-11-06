@@ -19,9 +19,9 @@ FC=$(python3 -c "import json;print([c['fc'] for c in json.load(open('$W3/r16/cel
 M=$W3/progF/lc/models/$FC
 # preflight: bit identity with the committed R15 SEL rows (no fidelity)
 python3 -c "
-import json;d=json.load(open('lists/sel.json'));d['windows']=[w for w in d['windows'] if w['i']<8];json.dump(d,open('/tmp/sel8.json','w'))"
+import json;d=json.load(open('lists/sel.json'));d['windows']=[w for w in d['windows'] if w['i']<8];import os;os.makedirs('/tmp/pf8',exist_ok=True);json.dump(d,open('/tmp/pf8/sel.json','w'))"     # stem 'sel': runner mode checks lists/sel_windows.sha256
 MR=$W3/progF/lc/models/r150
-python3 -I run_screen2.py --list /tmp/sel8.json --variants variants16_cells/c01_R15_n3cb3.json --out _r16_preflight --plan-k 76 --fc-dir $MR --rq-map $MR/rq_map.json > /tmp/preflight.log 2>&1
+python3 -I run_screen2.py --list /tmp/pf8/sel.json --variants variants16_cells/c01_R15_n3cb3.json --out _r16_preflight --plan-k 76 --fc-dir $MR --rq-map $MR/rq_map.json > /tmp/preflight.log 2>&1
 python3 -c "
 import json,glob
 ref={}
