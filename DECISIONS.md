@@ -632,3 +632,4 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - C3: a once-only guard on --mode unseal.
   - C4: the comment is fixed (B = 4000 in code, as registered).
 - 19:35Z Step 0 replays 0 and 1 are complete (STEP0_DONE; 10 windows each; branches claude/r17-step0-0/1). Replay 2 is running. Replays 3–4 wait for the cat-file materialize. No Step 0 outcome has been read.
+- 19:37Z Step 0 replays 3–4 run on kit 336e3e00. Its materialize writes the pinned blobs to /home/user/r17data via git cat-file, with a sha256 assert, and touches no index or working tree. Replays 0–2 ran on 60484f52 with the same input file materialized by hand; the bytes are identical (sha-pinned). The play logic is unchanged between the two kits; only the data path differs.
