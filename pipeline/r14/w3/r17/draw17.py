@@ -14,7 +14,8 @@ Procedure (SEED = 17, fixed here):
     pipeline/r14/w4/draw14.py and checked against HASHES14.json (426a8a1d...). No ABR is run, nothing else is read.
  4. Disjointness (G11): every Option A month is outside the used-month list of CONF_SOURCES16 (USED_MONTHS, asserted), so by date no
     recording can be in train6, train15x, SEL, D300, conf, confirm14b, holdout14b, holdout500, stageB14, stageB500, reserve_fresh,
-    calib300, smoke20, rp13/rp9, dev14/dev14x, windows4_dev/test or the R16 screen lists. Verified again by recording like dev4:
+    calib300, smoke20, rp13/rp9, dev14/dev14x, windows4_dev/test or the R16 screen lists. Verified again by recording like dev4
+    (W1's index-only lists resolved through their parent npz and asserted excluded: d1, index_lists_check):
     recording = window name before '#'; the set of recordings of every windows*.npz on the dev box, every list JSON in
     cand15/devweek14/browser14 lists, r16/conf_union_recordings.json, W1's realdash14/lists/*.json (git origin/claude/r14-w1) and
     any list given with --also FILE (the R17 Step 0 list) is excluded; then one window per recording (first in month order, hash
@@ -102,12 +103,79 @@ def exclude_recordings(also: list[str]) -> tuple[set[str], dict]:
     u = W3 / "r16" / "conf_union_recordings.json"
     add(u.name, json.loads(u.read_text())["recordings"])
     git("fetch", "-q", "origin", "claude/r14-w1")
+    idx_only = []
     for f in git("ls-tree", "--name-only", "origin/claude/r14-w1", "realdash14/lists/").split():
         if f.endswith(".json"):
-            add("w1:" + f, NAME_RE.findall(git("show", f"origin/claude/r14-w1:{f}")))
+            txt = git("show", f"origin/claude/r14-w1:{f}")
+            names = NAME_RE.findall(txt)
+            add("w1:" + f, names)
+            if not names:
+                idx_only.append((f, json.loads(txt)))
+    d1 = index_lists_check(idx_only, out, src)                       # R16-V2 d1 (CHECKS2 §R17-5)
     for f in also:
         add("also:" + f, NAME_RE.findall(Path(f).read_text()))
+    src["_d1_index_lists"] = d1
     return out, src
+
+
+def _pairs(x):
+    """[set, pos] pairs anywhere in a JSON value."""
+    if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], int):
+        return [(x[0], x[1])]
+    if isinstance(x, list):
+        return [p for y in x for p in _pairs(y)]
+    if isinstance(x, dict):
+        return [p for y in x.values() for p in _pairs(y)]
+    return []
+
+
+def _ints(x):
+    if isinstance(x, list) and x and all(isinstance(v, int) for v in x):
+        return list(x)
+    if isinstance(x, dict):
+        return [v for y in x.values() for v in _ints(y)]
+    return []
+
+
+PARENT = {"rp13": "windows6_rp13.npz", "rp9": "windows6_rp9.npz", "dev4": "windows4_dev.npz"}
+
+
+def index_lists_check(idx_only, excl, src) -> dict:
+    """d1 (R16-V2, CHECKS2 §R17-5): W1's index-only list files (no window names) resolved through their parent windows*.npz.
+    Conventions (W1's realdash14 lists): a file named *_rp13 / *_rp9 / *_dev4 holds plain positions of that parent (dev4 = windows4_dev);
+    any other index file holds W1 global ids (rp13 = pos, rp9 = 100000 + pos, dev4 = 200000 + pos; checked: calib300_halfB / screen200 /
+    screen_primary groups are subsets of their per-parent lists); [set, pos] pairs in metadata files and parity40 'positions' (week rp13)
+    are resolved directly.  Asserted: every parent is an exclusion source and every resolved window's recording is excluded."""
+    P = Path(MAIN) / "datasets" / "puffer"
+    names, rep = {}, {}
+
+    def nm(parent, pos):
+        f = PARENT[parent]
+        assert f in src, f"d1: parent {f} is not an exclusion source"
+        if f not in names:
+            names[f] = np.load(P / f)["names"]
+        assert 0 <= pos < len(names[f]), f"d1: position {pos} outside {f}"
+        return str(names[f][pos])
+    for f, j in idx_only:
+        stem = f.rsplit("/", 1)[1]
+        lab = next((k for k in PARENT if stem.endswith(f"_{k}.json")), None)
+        win = []
+        if isinstance(j, list) and lab:
+            win = [(lab, i) for i in j]
+        elif isinstance(j, list) or stem.endswith("_groups.json"):
+            win = [("rp13", i) if i < 100000 else ("rp9", i - 100000) if i < 200000 else ("dev4", i - 200000) for i in _ints(j)]
+        else:
+            win = [(a, b) for a, b in _pairs(j) if a in PARENT]
+            if isinstance(j, dict) and "positions" in j and "rp13" in str(j.get("week", "")):
+                win += [("rp13", i) for i in j["positions"]]
+        if not win:
+            rep[stem] = "metadata (no window reference)"
+            continue
+        bad = [w for w in set(win) if rec_of(nm(*w)) not in excl]
+        assert not bad, f"d1: {stem}: {len(bad)} windows resolve outside the exclusion set"
+        rep[stem] = {"windows": len(set(win)), "parents": sorted({PARENT[a] for a, _ in win}), "all_excluded": True}
+    print("[draw17 d1] index-only W1 lists:", json.dumps(rep), flush=True)
+    return rep
 
 
 def days_of(month: str, ext: bool) -> list[str]:
