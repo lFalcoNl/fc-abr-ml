@@ -121,6 +121,15 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - FIT16 then had 5 of 16 step-1 evaluations and no step, so the amendment comes before the step-1 decision: CONFIRMED.
   - It was made after part of step 1 had been seen, but it can only make entry stricter. Accepted.
 
+### 1i. Step 1 decision (1a23307b, 13:08Z): gaps x1 enters: CONFIRMED (re-derived from FIT16 member losses)
+- I recomputed all 16 step-1 candidates against p_none_ENS3 (0.504) under the tightened rule. Candidates passing both noise scales and the 0.8 cut: floor x0.5 / 1 / 1.5, transfer x1.5, overhead x0.5, gaps x0.5 / 1 / 1.5. The lowest loss is gaps x1.5 (.144).
+- Measured-x1 preference: gaps x1 (.222) minus gaps x1.5 is .069. The unpaired sd of gaps x1.5 is .090 and the paired sd between x1 and x1.5 is .074, so x1 is within noise on both scales and x1 is taken. Gaps x1 itself: gain .298, above unpaired .047 and paired .200, and loss .222 <= .403. Enters.
+- Notes:
+  - The measured overhead x1, the knob added after STALL_DIAG, fails the paired test (gain .144 < .237).
+  - The 'start' group makes the loss worse at x1 and x1.5.
+  - Gaps x1 (per-arm request dead time; dash.js 0.19-0.23 s at k = 1, 2) raises the ML's relative penalty on A, rho = r_ml / r_thr, from 0.97 to 1.10. For the Thr gate this moves the evaluator in the right direction (toward the browser), as far as half A shows.
+  - BOLA's r falls to 0.79: the sim now over-predicts BOLA stalls by about 20% on A.
+
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
