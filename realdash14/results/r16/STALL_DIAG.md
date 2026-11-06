@@ -26,7 +26,7 @@ The sim has no per-cause breakdown, so a share is only meaningful for causes the
 
 - (b) Chrome floor: 28.8 s = **42%** (sim has no 0.1 s early trigger or resume lag; ML's floor per stall is 0.121 s vs 0.095/0.094 for Thr/BOLA, and ML has +79 stalls over the sim vs +26 Thr, +9 BOLA).
 - (a) replacement burst: 0.5 s = **0.7%** (Thr: 27.9 s, BOLA 11.4 s; the ML arm hardly replaces).
-- (c) decision latency: **0.0 s = 0%%**; only 29 of 10892 ML decisions exceed 100 ms (9 at k=1 in startup, 20 later), none overlaps a starvation interval after startup. The ~680 ms first decision falls inside (d) startup.
+- (c) decision latency: **0.0 s = 0%**; only 29 of 10892 ML decisions exceed 100 ms (9 at k=1 in startup, 20 later), none overlaps a starvation interval after startup. The ~680 ms first decision falls inside (d) startup.
 - (d) startup: 30.7 s of ML stall, but Thr/BOLA have 39.4/35.8 s too and the sim models startup; not an ML-specific excess.
 - (e)+(f) capacity: 158.6 s of ML stall at starvation. Browser stalls in windows where the sim has **no** stall at all: **26.7 s = 39% of the excess** (19 windows; Thr 43.3 s in 25 windows, BOLA 31.0 s in 37).
 - Concentration: the ML excess is one-sided (43 windows with browser>sim, 12 below; Thr 74/71, BOLA 72/72) and the 10 worst windows hold 57.5 of 68.7 s (84%); window 4704 alone is 13.7 s.
