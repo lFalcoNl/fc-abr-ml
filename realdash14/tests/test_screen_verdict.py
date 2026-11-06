@@ -59,3 +59,14 @@ def test_arm_failures_are_imputed_and_counted(tmp_path):
     assert o["main_imputed"]["c2a"]["rules"]["arm_fail_le_r15"] is False and o["main_imputed"]["c2a"]["pass"] is False      # more ARM failures than R15 fails the screen
     assert o["main_imputed"]["c2a"]["a_cand_minus_r15_rebuffer"]["n"] == 610                                             # imputed windows stay in
     assert o["sensitivities"]["complete_case"]["c2a"] is False
+
+
+def test_required_n_uses_bootstrap_se_and_keeps_descriptive(tmp_path):
+    Wp = make(tmp_path / "p", 610, ["rp13", "rp9", "dev4"], {"c2a": -0.004})
+    make(tmp_path / "s", 200, ["rp13", "rp9"], {"c2a": -0.004}, seed=2)
+    Ws = json.loads((tmp_path / "s" / "windows.json").read_text()); groups(tmp_path, Wp); (tmp_path / "gs.json").write_text(json.dumps({"halfB": [w["i"] for w in Ws][:99], "halfA_rest": [w["i"] for w in Ws][99:]}))
+    r = run(tmp_path, True, "--desc", "c4"); assert r.returncode == 0, r.stderr[-300:]
+    o = json.loads((tmp_path / "o.json").read_text()); a = o["strict_slow_ML_minus_Thr_and_required_N"]["c2a"]; e = a["ml_minus_thr"]
+    assert a["required_N_90pct_power_z2.5"] is not None and a["required_N_per_window_sd_DESCRIPTIVE"] is not None
+    expect = e["n"] * ((2.5 + 1.2816) * e["se_boot"] / abs(e["ub80"])) ** 2
+    assert abs(a["required_N_90pct_power_z2.5"] - expect) < 1e-6
