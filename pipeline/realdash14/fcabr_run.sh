@@ -3,7 +3,7 @@
 #   sh pipeline/realdash14/fcabr_run.sh K N   -> realdash14/runs/fcabr/fcabr_{rp13,rp9}_K.jsonl (+ .logs.jsonl.gz), pushed to claude/r14-w1-fcabr-K
 set -u
 K=${1:-0}; N=${2:-1}
-export RD14_ML=fcabr RD14_MEDIA=${RD14_MEDIA:-/home/user/rd14m} PYTHONDONTWRITEBYTECODE=1
+export RD14_ML=fcabr RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media} PYTHONDONTWRITEBYTECODE=1
 . "$(dirname "$0")/ml_env.sh"
 cd "$(dirname "$0")/../../abr_v2"
 export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
