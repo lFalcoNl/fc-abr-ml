@@ -284,3 +284,8 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
   - Rebuffer vs Thr: κ4.85 +0.0017 [+0.0008, +0.0027]; κ9.7 +0.0025 [+0.0017, +0.0035].
 - Goal (total bytes ≤ BOLA's): NOT met. κ9.7 is closest (+0.90 MB vs BOLA, CI excludes 0; tied with Thr).
 - Descriptive tie-break (W3's rule, min over binding metrics of estimate / CI half-width): κ4.85 0.03 (switch part ≈ 0); κ9.7 1.17. κ9.7 ranks first. The coordinator/W3 decide any next stage.
+- Hand-off (01:49Z):
+  - W3 merged N8 into claude/r14-w3 (2802c042); off = identical on W3's side, 40/40.
+  - W6 ported it to fcabr (claude/r14-w6 39e05f1d: planner.switch_cost_in_rollout, objective redownload/total-kbit prices). With the flags off, every config hash is unchanged.
+    fast_sel reproduces d300_n8_r150k76 at 300/300 for the pick, _fs_rdk, swk5.59_rdk, swk4.85_rdk_swr and swk9.7_rdk_swr.
+  - Latency, one idle core, scalar engine: N8 κ9.7 p99 40.8 ms (median 23.8 ms), within the 50 ms budget; r150 pick p99 16.1 ms.
