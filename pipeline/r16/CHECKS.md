@@ -4,6 +4,29 @@ Checker: R16-V. Read-only towards other branches. Data read: calib300 browser lo
 
 Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest entry is at the bottom.
 
+## 0. Summary (R16-V, 2026-11-06 ~18:45Z)
+Scope after the coordinator's 17:50Z decision: outcome-independent items only. The screen verdict, the C4 kill check and the screen recompute are R16-V2's.
+
+| item | verdict |
+|---|---|
+| W3 calib300 split (by recording, seeded) | CONFIRMED (byte-identical re-run) |
+| W3 knobs fitted on half A only | CONFIRMED in code; minor provenance CONCERN (overhead knob prompted by the A+B STALL_DIAG) |
+| W3 fit procedure | CONCERNs (single-run noise; noise-rule scale) -> adopted (3-member screen; paired + unpaired entry); step 1 (gaps x1) and FINAL re-derived exactly |
+| W3 half-B look | FAIL CONFIRMED (independent recomputation): the ML keeps about +29% excess; rho moves away from 1, so the sim is untrusted for ranking |
+| Evaluator vs the R15 reserve_fresh tie | CONCERN: a ratio-corrected evaluator predicts z of about 3, not a tie; gate-scale CONCERN (SEL z ~ sqrt(N)) -> adopted (projected z at look size) |
+| W3 SEL descriptive report | CONFIRMED (after fixing my own averaging bug); spot checks c01, c09, c11, c02 match to 2 decimals |
+| C1 (planner margin) | bm0.6 KILLED (VMAF -0.107/-0.112); bm0.3 survives C1_kill (10/10 other primaries, VMAF -0.059) |
+| C2 (browser risk) | registration, off-path and bit-identity CONFIRMED (real torch); coverage claims 1-3 REPRODUCED exactly; claim 2 alignment-sensitive (CONCERN); circularity moot (overhead never entered) |
+| C3 (startup cap) | registration CONFIRMED; stop-early arithmetic CONFIRMED (ceiling at or below the noise floor) |
+| C4 (refill rule) | registration and package CONFIRMED; premise 'P20 is a median in the browser' NOT REPRODUCED (an RTT-definition artifact) -> withdrawn by C4; sim-port faithfulness CONCERN |
+| Browser kit d8a4cde7 | CONFIRMED (frozen tree b92fedba; 17 tests; names -> registered params; C1 port equivalence) |
+| Screen windows (218 rp + 392 windows4_dev) | CONFIRMED burned and disjoint from CONF union / reserve_fresh / holdout500 / stageB500 / calib300 / SEL / D300 / windows4_test (14 CONF-recording windows found and dropped first) |
+| Confirmation sources, Option A (13 months) | CONFIRMED never-read against the draw files |
+| A8 identity table | registered (51de5ef0); enforcement tested on the smoke branch |
+| A7 inventory | reviewed: no protected-set stage ancestor; stale tips -> fixed by tip pinning; inherited sealed INPUT files on worker disks -> exclude them for A11 |
+| W1 report/verdict kit (A1-A9) | mechanical review done: 4 defects -> fixed in 1835cc6f (adopted as DECISIONS 18:02Z); the 2% ML first-rung refusal still to register |
+| Data hygiene | no protected-row access seen in W3/C2/C3/C4/W1 commits. R16-V's own incidents disclosed: (1) a scratch copy of a SEL branch tree included CONF rows (not read, deleted); (2) a grep printed one hash line of a reserve_fresh gate.json; (3) interim screen outcome values read at ~17:31Z and ~17:35Z before the 17:50Z blinding entry (preserved, recorded, role narrowed) |
+
 ## 1. Evaluator (W3 browser-faithful sim15)
 
 ### 1a. calib300 split by recording, seeded: CONFIRMED
