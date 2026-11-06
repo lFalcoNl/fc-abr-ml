@@ -413,3 +413,8 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 
 ## 2026-11-06 03:00Z: frozen R15 artifacts published (no model change)
 - W1 found the manifest-pinned forecaster/trigger weights were gitignored, so the frozen tree could not be verified from git. W6 force-added exactly the 10 pinned files (forecaster_r150_s0-4.npz, trigger_s0-4.npz) in claude/r14-w6 ba7aae4c; every sha256 equals the manifest; tree_sha256 b92fedba unchanged; fresh clone: freeze.py --check FROZEN OK. Publication only; R15 is unchanged.
+
+## 2026-11-06 03:19Z: R15 CONF single look PASSES
+- W3 claude/r14-w3 5fe91af5 (rows c05c5ef8; gate14/results/R15_CONF/GATE.md), 600 CONF windows, analysis14 19fbb188 (main 6f48192f), all 5 arms run blind and scored once: gate_holds True, 10/10 Holm, 0/80 secondary violations, min z 7.93 (Thr rebuffer). z: Thr Yin 12.19, Thr reb 7.93, Thr VMAF 14.02, BOLA Yin 12.80, BOLA VMAF 16.83, RMPC Yin 22.79, RMPC reb 14.24, RMPC VMAF 14.26, Fugu Yin 12.47, Fugu reb 16.04. Excluded cells (descriptive): BOLA rebuffer z 5.74 (ML better), Fugu VMAF z 0.00 (tie). Bytes below all 4 comparators (total -0.7 to -5.2 MB, redownload -2.1 to -4.1 MB).
+- Disclosed: one pre-scoring tooling refusal (descriptive bba/mpc row check) fixed in 6d17d4af before the single scoring run; no result was read before the fix.
+- Next (registered order): browser phase on the frozen R15 — reserve_fresh re-check (300), dev-week holdout (first 500 of holdout14b) and stage B (500) run concurrently on workers, blind, unsealed in registered order (reserve_fresh -> holdout -> stage B), browser bar z >= 2.5; then time-fit N, draw, build week, final run.
