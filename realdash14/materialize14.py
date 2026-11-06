@@ -33,11 +33,13 @@ def items(spec: dict):
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--spec", required=True); ap.add_argument("--out", required=True); ap.add_argument("--npz-dir", default="datasets/puffer")
+    ap.add_argument("--spec", required=True); ap.add_argument("--out", required=True); ap.add_argument("--npz-dir", default="datasets/puffer"); ap.add_argument("--limit", type=int, default=0, help="only the first LIMIT windows of the spec, in spec order (e.g. holdout14b: 500)")
     a = ap.parse_args()
     spec = json.loads(Path(a.spec).read_text())
     cache, rows = {}, {"names": [], "cap": [], "rtt": [], "rtt_filled_s": [], "hash_pos": [], "stratum": []}
-    for s, pos, name, stratum in items(spec):
+    for n_it, (s, pos, name, stratum) in enumerate(items(spec)):
+        if a.limit and n_it >= a.limit:
+            break
         if s not in cache:
             z = np.load(Path(a.npz_dir) / f"windows6_{s}.npz")
             cache[s] = {k: z[k] for k in ("names", "cap", "rtt", "rtt_filled_s")}
