@@ -16,7 +16,7 @@ import score_rows as SR  # noqa: E402
 OFF = {"rp13": 0, "rp9": 100000, "dev4": 200000}
 SETS = {"primary": dict(prefixes=["screen", "screenR"], n=45, lists="screen_primary", weeks=["rp13", "rp9", "dev4"], expect=610),
         "secondary": dict(prefixes=["screen2"], n=30, lists="screen200", weeks=["rp13", "rp9"], expect=200)}
-HARNESS_PAT = ("no result", "late start", "lane start", "decider", "setup", "launch", "chromium", "connection refused", "mm-", "port ", "not start")
+HARNESS_PHRASES = ("no result", "late start", "lane start-up")      # play14 harness errors (before any playback); nothing looser counts as positive evidence
 BASE = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
 LABEL_CFG = {"r15": BASE, "c1a": BASE + "_bm0.3", "c1b": BASE + "_bm0.6", "c2a": BASE + "_bro0.0188", "c4": BASE + "_rfB4_m0.2"}
 
@@ -33,11 +33,24 @@ def sha(p):
     return hashlib.sha256(Path(p).read_bytes()).hexdigest() if Path(p).exists() else None
 
 
-def classify(err, started):
+def classify(err, started, zero_media=False):
+    """HARNESS only on positive evidence that no media request was made (a log with zero requests, or one of play14's explicit harness-error phrases); ARM when playback started
+    (segments loaded, incl. the 1100 s 'did not finish' timeout and torn logs of a started session); anything else is UNCLASSIFIED (the report refuses verdict input)."""
     e = (err or "").lower()
     if started or "did not finish" in e: return "ARM"
-    if any(p in e for p in HARNESS_PAT): return "HARNESS"
+    if zero_media or any(p in e for p in HARNESS_PHRASES): return "HARNESS"
     return "UNCLASSIFIED"
+
+
+def ml_first_rung_mismatch(arms, ml_keys):
+    """Segment-0 identity over the ML arms only (r15 vs candidates). Comparators legitimately start lower on ultra-slow links, so they never decide this."""
+    return len({v.get("first_rung") for k, v in arms.items() if k in ml_keys and v.get("status") == "ok" and v.get("first_rung") is not None}) > 1
+
+
+def choose_source(cands, is_complete):
+    """A3: all arms of a window come from ONE branch: the first candidate (screen-K before screenR-K) on which every arm is complete, else the first one that exists."""
+    full = [c for c in cands if is_complete(c)]
+    return full[0] if full else (cands[0] if cands else None)
 
 
 def main():
@@ -53,7 +66,7 @@ def main():
     assert len(exp_windows) == S["expect"], f"expected {S['expect']} windows, lists give {len(exp_windows)}"
     if a.smoke: S["expect"] = len(exp_windows)
     prov = {"set": a.set, "report_commit": git("rev-parse", "HEAD").stdout.decode().strip(), "command": " ".join(sys.argv), "n_expected_windows": len(exp_windows),
-            "input_hashes": {str(p): sha(ROOT / p) for p in [f"realdash14/lists/{S['lists']}_{w}.json" for w in lists] + ["realdash14/screen_report.py", "realdash14/screen_verdict.py"]}}
+            "input_hashes": {str(p): sha(ROOT / p) for p in [f"realdash14/lists/{S['lists']}_{w}.json" for w in lists] + ["realdash14/screen_report.py", "realdash14/screen_verdict.py", "realdash14/score_rows.py", "pipeline/r14/metrics/score_session.py", "realdash14/onscreen.py", "pipeline/r14/media/vmaf_table.json", "pipeline/r14/media/ssim_table.json"]}}
     if a.earlier_r15: prov["input_hashes"][a.earlier_r15] = sha(a.earlier_r15)
     # identity table (A8)
     if a.identity_table:
@@ -113,7 +126,7 @@ def main():
                                 d[(L, w, win["i"], slot)] = {**base, "status": "ok", "rebuffer_ratio": sc["rebuffer_ratio"], "vmaf_mean": sc["vmaf_mean"], "first_rung": sc.get("first_rung"),
                                                              "identity": (cand.get("config"), cand.get("tree_sha256"), cand.get("frozen_verified")) if slot == "ml" else None}
                             else:
-                                d[(L, w, win["i"], slot)] = {**base, "status": "FAIL", "error": "unscorable log", "started": started}
+                                d[(L, w, win["i"], slot)] = {**base, "status": "FAIL", "error": "unscorable log", "started": started, "zero_media": (not started and not reqs)}
         sess[(pf, k)] = d
     prov["row_sha256"] = {"checked": rowsha_checked, "mismatch": rowsha_bad, "note": "rows of non-blind runs carry no row_sha256" if not rowsha_checked else ""}
     # per window: single source (A3), classification (A2), identity (A8)
@@ -133,10 +146,8 @@ def main():
                         if not e or e["status"] != "ok": return False
                         if sl == "ml" and not (e["identity"] and e["identity"][0] == ident[L]["config"] and e["identity"][1] == ident[L]["tree_sha256"] and e["identity"][2] is True): return False
                 return True
-            full = [c for c in cands if complete(c)]
-            src = full[0] if full else (cands[0] if cands else None)
+            src = choose_source(cands, complete)
             rec = {"week": w, "i": i + OFF[w], "pos": pos, "name": names.get((w, i)), "recording": str(names.get((w, i))).split("#")[0], "slice": k, "source": branches[src]["branch"] if src else None, "source_tip": branches[src]["tip"] if src else None, "reassigned": bool(src and src[0] == "screenR"), "arms": {}}
-            first = set()
             for L in labels:
                 for sl in slots(L):
                     key = armkey(L, sl); e = sess[src].get((L, w, i, sl)) if src else None
@@ -145,17 +156,18 @@ def main():
                     if e["status"] == "ok":
                         if sl == "ml" and not (e["identity"] and e["identity"][0] == ident[L]["config"] and e["identity"][1] == ident[L]["tree_sha256"] and e["identity"][2] is True):
                             rec["arms"][key] = {"status": "IDENTITY_FAIL", "identity": e["identity"]}; ident_bad.append((w, i, key)); classes["IDENTITY_FAIL"] += 1; per_arm_fail[key]["IDENTITY_FAIL"] += 1; continue
-                        rec["arms"][key] = {k_: e[k_] for k_ in ("status", "rebuffer_ratio", "vmaf_mean", "first_rung", "ts", "wait_ms", "dec_ms_med", "dec_ms_p95")}; first.add(e["first_rung"])
+                        rec["arms"][key] = {k_: e[k_] for k_ in ("status", "rebuffer_ratio", "vmaf_mean", "first_rung", "ts", "wait_ms", "dec_ms_med", "dec_ms_p95")}
                     else:
-                        cl = classify(e.get("error"), e.get("started")); rec["arms"][key] = {"status": cl + "_FAIL" if cl != "UNCLASSIFIED" else "UNCLASSIFIED", "error": str(e.get("error"))[:200]}
+                        cl = classify(e.get("error"), e.get("started"), e.get("zero_media", False)); rec["arms"][key] = {"status": cl + "_FAIL" if cl != "UNCLASSIFIED" else "UNCLASSIFIED", "error": str(e.get("error"))[:200]}
                         classes[cl] += 1; per_arm_fail[key][cl] += 1
                         if cl == "HARNESS": replay.append({"slice": k, "arm": key, "window": i + OFF[w], "week": w, "branch": branches[src]["branch"]})
                         if cl == "UNCLASSIFIED": unclass.append((w, i, key))
-            rec["first_rung_mismatch"] = len({x for x in first if x is not None}) > 1
+            rec["first_rung_mismatch"] = ml_first_rung_mismatch(rec["arms"], set(labels))              # MAIN: ML arms only
+            rec["first_rung_mismatch_all_arms"] = len({v.get("first_rung") for v in rec["arms"].values() if v.get("status") == "ok" and v.get("first_rung") is not None}) > 1   # sensitivity only
             windows.append(rec)
     prov["failure_classes"] = dict(classes); prov["failures_per_arm"] = {k_: dict(v) for k_, v in per_arm_fail.items()}; prov["replay_list_harness"] = replay
     prov["unclassified"] = [list(x) for x in unclass]; prov["identity_failures"] = [list(x) for x in ident_bad]
-    prov["first_rung_mismatch_windows"] = [r["i"] for r in windows if r["first_rung_mismatch"]]
+    prov["first_rung_mismatch_windows"] = [r["i"] for r in windows if r["first_rung_mismatch"]]; prov["first_rung_mismatch_all_arms_windows_sensitivity"] = len([r for r in windows if r["first_rung_mismatch_all_arms"]])
     prov["windows_by_source"] = dict(collections.Counter(r["source"] for r in windows)); prov["mixed_source_windows"] = 0
     prov["verdict_input"] = "REFUSED" if (unclass or rowsha_bad or ident_bad or len(windows) != S["expect"]) else ("PENDING_HARNESS_REPLAY" if replay else "OK")
     prov["refusal_reasons"] = [x for x, c in (("unclassified missing sessions", unclass), ("row_sha256 mismatch", rowsha_bad), ("identity failures present (sessions refused)", ident_bad), ("harness failures await re-play (up to 3 attempts)", replay)) if c]
