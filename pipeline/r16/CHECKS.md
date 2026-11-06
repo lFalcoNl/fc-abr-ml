@@ -138,6 +138,11 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - This removes the fail-safe-by-construction property above. A future change that moves sessions into workers would run them unpatched, silently.
   - W3's preflight is the guard now: with an empty profile, 8/8 SEL rows are identical to sel_s2d; with a non-empty profile, 8/8 rows change. That shows the patch reaches the code that plays the sessions. CONFIRMED for the current code.
   - Suggestion: every fcabr-cell runner's preflight should repeat the "non-empty profile changes rows" check, with the profile hash in the manifest, and abort otherwise.
+- Guard (29eb59cb, 13:32:02Z): CONFIRMED.
+  - The run identity (manifest run_key and every row's run_key) now carries `fidelity_sha256`, the profile and the patched SCREEN_OPTS_V2.
+  - `--cache` is refused under a profile (the RowCache is content-keyed without the profile).
+  - Output dirs are per profile, and the preflight is 8/8 identical after the change.
+  - Still open (suggestion): a per-runner abort if a non-empty profile leaves the preflight rows unchanged.
 
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
