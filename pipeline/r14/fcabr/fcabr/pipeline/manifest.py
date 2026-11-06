@@ -102,9 +102,9 @@ def identity(
     """Build an identity, hashing the given files (and the fcabr tree of ``config``)."""
     tree = ""
     if config:
-        from fcabr.frozen import manifest
+        from fcabr.variants.named import tree_sha256  # = frozen manifest tree for plain names, browser_risk hash for its variants
 
-        tree = str(manifest(config)["tree_sha256"])
+        tree = tree_sha256(config)
     return Identity(
         task=task,
         config=config,

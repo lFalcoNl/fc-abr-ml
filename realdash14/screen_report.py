@@ -26,11 +26,11 @@ def boot(vals, rec, B=4000, seed=14050):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--workers", type=int, required=True); ap.add_argument("--labels", required=True); ap.add_argument("--out", required=True)
-    ap.add_argument("--prefix", default="screen"); ap.add_argument("--sim", nargs="*", default=[]); ap.add_argument("--B", type=int, default=4000)
+    ap.add_argument("--prefix", default="screen"); ap.add_argument("--list", default="screen_primary"); ap.add_argument("--sim", nargs="*", default=[]); ap.add_argument("--B", type=int, default=4000)
     a = ap.parse_args(); labels = a.labels.split(","); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
     subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{a.prefix}-{k}:refs/remotes/origin/claude/r14-w1-{a.prefix}-{k}" for k in range(a.workers)], cwd=ROOT, capture_output=True)
-    want = {w: set(json.loads((ROOT / f"realdash14/lists/screen200_{w}.json").read_text())) for w in OFF}
+    want = {w: set(json.loads((ROOT / f"realdash14/lists/{a.list}_{w}.json").read_text())) for w in OFF}
     S = collections.defaultdict(dict); name = {}; meta = collections.defaultdict(collections.Counter); tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
     for k in range(a.workers):
         ref = f"origin/claude/r14-w1-{a.prefix}-{k}"

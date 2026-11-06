@@ -20,7 +20,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from fcabr.config import CONFIGS
 from fcabr.pipeline.cache import RowCache, row_key, trace_sha256
 from fcabr.pipeline.manifest import close_run, done_keys, identity, open_run, refuse_stray_env
 from fcabr.pipeline.scoring import InlineScorer
@@ -81,11 +80,12 @@ class Stack:
 
     def session(self, config: str, window: dict[str, Any]) -> tuple[Any, str]:
         from fcabr.adapters import SimPolicy
-        from fcabr.controller import Controller
 
         trace = self.load(window["set"], window["pos"])
         ts = trace_sha256([s.bandwidth_kbps for s in trace.samples], [s.rtt_ms for s in trace.samples])
-        ctl = Controller.build(window["i"] % 5, CONFIGS / f"{config}.json")
+        from fcabr.variants.named import build_named  # any variant family; plain names build Controller.build unchanged
+
+        ctl = build_named(window["i"] % 5, config)
         pol = SimPolicy(ctl)
         sim15 = self.run15.sim15
         s = sim15.run_session15(pol, pol.fetch_rule, trace, ctl.first_rung(), False, self.run15.SCREEN_OPTS_V2)

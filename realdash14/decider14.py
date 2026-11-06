@@ -181,17 +181,20 @@ def fcabr_session(name: str) -> Any:
     tools/freeze.py), and puts the frozen tree hash into the session meta (-> logs, rows). RD14_FCABR_ALLOW_UNFROZEN=1 is for dev/selfcheck only (no manifest yet)."""
     sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
     from fcabr.adapters import DeciderSession
-    from fcabr.controller import Controller
     from fcabr.frozen import manifest, verify
-    cfg = Path(os.environ["RD14_FCABR_CONFIG"])
-    cname = cfg.stem
+    from fcabr.variants import named
+    cfg = Path(os.environ["RD14_FCABR_CONFIG"])            # a config file path OR a bare config / variant name (R16 variants resolve through fcabr/variants/named.py)
+    cname = cfg.stem if cfg.suffix == ".json" else cfg.name
     unfrozen_ok = os.environ.get("RD14_FCABR_ALLOW_UNFROZEN") == "1"
+    r = named.resolve(cname)
+    base = cname if r is None else r[0].load_variant(r[1]).base      # a variant is an overlay on a frozen base: the BASE must verify; the variant's own identity hash is logged
     if not unfrozen_ok:
-        bad = verify(cname)
+        bad = verify(base)
         if bad:
-            raise RuntimeError(f"fcabr tree differs from the frozen manifest of {cname}: {bad[:5]}")
-    ds = DeciderSession(Controller.build(int(name.rsplit("_s", 1)[1]), cfg))
-    ds.meta = {**dict(getattr(ds, "meta", None) or {}), "config": cname, "tree_sha256": manifest(cname)["tree_sha256"], "frozen_verified": not unfrozen_ok}
+            raise RuntimeError(f"fcabr tree differs from the frozen manifest of {base}: {bad[:5]}")
+    ds = DeciderSession(named.build_named(int(name.rsplit("_s", 1)[1]), cname))
+    ds.meta = {**dict(getattr(ds, "meta", None) or {}), "config": cname, "tree_sha256": named.tree_sha256(cname) if r is not None else manifest(cname)["tree_sha256"],
+               "frozen_verified": not unfrozen_ok, "base": base, "variant": r is not None}
     return ds
 
 
