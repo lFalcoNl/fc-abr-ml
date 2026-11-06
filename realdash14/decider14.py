@@ -259,6 +259,8 @@ def handle(conn: socket.socket) -> None:
 
 
 def main() -> None:
+    import sealed_guard
+    sealed_guard.assert_absent()
     global LOG
     ap = argparse.ArgumentParser()
     ap.add_argument("--socket", required=True)

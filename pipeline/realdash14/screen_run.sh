@@ -13,6 +13,7 @@ LIST=${SCREEN_LIST:-screen_primary}
 BR=${SCREEN_BR:-screen}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
+python3 -I realdash14/sealed_guard.py || exit 1          # R17: sealed stage paths must be absent
 for pair in $CFGS; do
   L=${pair%%=*}; C=${pair#*=}
   python3 -I -c "import sys; sys.path.insert(0,'pipeline/r14/fcabr'); from fcabr.frozen import verify; from fcabr.variants import named; n=sys.argv[1]; r=named.resolve(n); b=n if r is None else r[0].load_variant(r[1]).base; bad=verify(b); print('FROZEN OK' if not bad else 'FROZEN MISMATCH %s' % bad[:3], n, named.tree_sha256(n)[:12])" "$C" | tee /tmp/screen_check_$L.txt | grep -q "FROZEN OK" || { echo "SCREEN_FAILED config $C ($L): frozen base does not verify / name unknown"; exit 1; }
