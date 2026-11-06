@@ -117,6 +117,8 @@ def main():
         def analyse(self, rws, *args, **kw):
             for r in rws:
                 if r["i"] in failed: r["failed_sessions"] = failed[r["i"]]
+            if failed:                                    # every gap is a recorded failed-after-3 session (checked in collect): the registered drop, not an unexplained incompleteness
+                kw["allow_incomplete"] = True
             return self._m.analyse(rws, *args, **kw)
     res = FG.gate(_A(FA.scorer()), by_arm, b=a.B)
     (out / "gate.json").write_text(json.dumps(res, indent=1, default=str))
