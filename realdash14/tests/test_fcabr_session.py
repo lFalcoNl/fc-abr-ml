@@ -157,3 +157,19 @@ def test_meta_on_first_decide_even_when_k0_never_comes():
                         "last": {"rung": r1["rung"], "bytes": 90000, "fetch_s": 0.5, "final_s": 0.4, "ttfb_s": 0.06, "abandoned": False}}) + "\n"); f.flush()
     assert "meta" not in json.loads(f.readline())
     a.close(); th.join(timeout=5)
+
+
+def test_variant_names_resolve_with_identity_hash(monkeypatch):
+    """R16 screen: a bare variant name builds the variant controller, verifies the frozen BASE, and logs the variant's identity hash (not the base tree hash)."""
+    import sys
+    sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
+    from fcabr.variants import named
+    base = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
+    for nm in (base, base + "_bm0.3", base + "_bro0.0188", base + "_rfB4_m0.2"):
+        monkeypatch.setenv("RD14_FCABR_CONFIG", nm)
+        monkeypatch.delenv("RD14_FCABR_ALLOW_UNFROZEN", raising=False)
+        ds = D.fcabr_session("ml_s0")
+        assert ds.meta["config"] == nm and ds.meta["frozen_verified"] is True and ds.meta["base"] == base
+        assert ds.meta["tree_sha256"] == named.tree_sha256(nm)
+        assert ds.meta["variant"] == (nm != base)
+    assert named.tree_sha256(base + "_bm0.3") != named.tree_sha256(base)
