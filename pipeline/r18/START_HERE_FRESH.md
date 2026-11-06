@@ -64,6 +64,12 @@ everyone" · "test must be long and full". That is **R18**: R15's second registe
 against all four comparators, all 10 primaries, plus the simulator CONF on the same windows. Then the final report and
 the paper, which report R15's failed look 1 next to R18 whatever R18 shows.
 
+## 2b. Owner amendment (21:50Z): inherit the best design + only-improving fixes
+
+Read `pipeline/r18/R18_CANDIDATE_POLICY.md`. R18's arm = frozen R15 plus at most 2 small off-by-default fixes that
+pass a registered do-no-harm screen on burned data; if none passes, R18 tests frozen R15 unchanged. This step comes
+after the capacity check and BEFORE the freeze (the frozen identity table names the chosen arm).
+
 ## 3. Status at handoff
 
 - Draft pre-registration committed (ef454716) and reviewed by an independent checker (R16-V2: CHECKS2 §R18-0/1/2) and a
