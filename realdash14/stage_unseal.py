@@ -62,16 +62,22 @@ def collect(name, slices, expect_n, tmpdir, score, retries=()):
                 if "error" in r["arms"].get(slot, {}):
                     print(f"retry {att}: window {w['i']} {slot} failed again"); continue
                 wins[w["i"]]["logs"][slot] = L; rows[w["i"]]["arms"][slot] = r["arms"][slot]; print(f"retry {att}: window {w['i']} {slot} filled")
+    failed = {}                                       # registered rule: a (window, arm) session may be absent only if recorded failed after 3 attempts (main run + 2 retries)
     for i, w in sorted(wins.items()):
-        if set(w["logs"]) != ARMS: fails.append(f"window {i}: arms {sorted(w['logs'])}")
+        for slot in sorted(ARMS - set(w["logs"])):
+            err = (rows[i]["arms"].get(slot) or {}).get("error")
+            if len(retries) >= 2 and err:
+                failed.setdefault(i, {})[slot] = {"attempts": 3, "cause": str(err)[:300]}
+            else:
+                fails.append(f"window {i}: arm {slot} missing (retries given: {list(retries)})")
     for i, r in rows.items():
         for s, a in r["arms"].items():
-            if "error" in a: fails.append(f"window {i} {s}: error")
+            if "error" in a and s in wins.get(i, {}).get("logs", {}): fails.append(f"window {i} {s}: error")
             if "summary" in a: fails.append(f"window {i} {s}: summary text in a blind row")
     if len(wins) != expect_n or set(rows) != set(wins): fails.append(f"windows with logs {len(wins)}, rows {len(rows)}, expected {expect_n}")
     if len(trees) != 1 or None in trees: fails.append(f"ML tree_sha256 values {sorted(map(str, trees))}")
     if len(metas) != 1 or any(not c or not c.startswith("srch_abm") or v is not True for c, v in metas): fails.append(f"ML meta {sorted(map(str, metas))} (fallback / unverified)")
-    return fails, rows, wins, trees
+    return fails, rows, wins, trees, failed
 
 
 def main():
@@ -80,8 +86,8 @@ def main():
     ap.add_argument("--mode", choices=("verify", "unseal"), required=True); ap.add_argument("--out"); ap.add_argument("--prefix"); ap.add_argument("--B", type=int, default=10000); ap.add_argument("--retries", default="", help="comma list of retry attempts (branches claude/r14-w1-stage-NAME-retryA) that fill failed arms")
     a = ap.parse_args()
     tmp = Path("/tmp/claude-0/stage_unseal") / a.name
-    fails, rows, wins, trees = collect(a.name, a.slices, a.expect_n, tmp, a.mode == "unseal", [x for x in a.retries.split(",") if x])
-    print(f"{a.name}: {len(wins)}/{a.expect_n} windows x {len(ARMS)} arms, ML tree {sorted(map(str, trees))}")
+    fails, rows, wins, trees, failed = collect(a.name, a.slices, a.expect_n, tmp, a.mode == "unseal", [x for x in a.retries.split(",") if x])
+    print(f"{a.name}: {len(wins)}/{a.expect_n} windows x {len(ARMS)} arms, ML tree {sorted(map(str, trees))}, failed-after-3 sessions {failed or 'none'}")
     if fails:
         print("VERIFY FAIL: " + " | ".join(fails[:10])); sys.exit(1)
     if a.mode == "verify":
@@ -99,20 +105,27 @@ def main():
     by_arm = {GN.get(s, s): [] for s in ARMS}; flat = []
     for i in sorted(wins):
         arms, bad = SR.score_window(wins[i], vmaf, ssim)
-        if bad or set(arms) != ARMS: print(f"UNSEAL ABORT: window {i} did not score ({bad} bad)"); sys.exit(1)
+        if bad or set(arms) != (ARMS - set(failed.get(i, {}))): print(f"UNSEAL ABORT: window {i} did not score ({bad} bad)"); sys.exit(1)
         if i not in strat: print(f"UNSEAL ABORT: window {i} not in {prefix}.npz"); sys.exit(1)
         name = rows[i]["name"]
         flat.append({"i": i, "name": name, "recording": str(name).split("#")[0], "stratum": strat[i], "arms": arms})
-        for s in ARMS: by_arm[GN.get(s, s)].append({"i": i, "name": name, "m": arms[s], "stratum": strat[i]})
+        for s in arms: by_arm[GN.get(s, s)].append({"i": i, "name": name, "m": arms[s], "stratum": strat[i]})
     (out / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in flat))
-    res = FG.gate(FA.scorer(), by_arm, b=a.B)
+    class _A:                                         # proxy: analysis14 unchanged; rows get the registered failed_sessions record (the fcabr gate wrapper does not pass it)
+        def __init__(self, m): self._m = m
+        def __getattr__(self, k): return getattr(self._m, k)
+        def analyse(self, rws, *args, **kw):
+            for r in rws:
+                if r["i"] in failed: r["failed_sessions"] = failed[r["i"]]
+            return self._m.analyse(rws, *args, **kw)
+    res = FG.gate(_A(FA.scorer()), by_arm, b=a.B)
     (out / "gate.json").write_text(json.dumps(res, indent=1, default=str))
     zs = res["primary_z"]; ok = bool(res["gate_holds"]) and len(zs) == 10 and all(v >= Z_MIN for v in zs.values())
     verdict = {"look": a.name, "n_windows": res["n_windows"], "gate_holds": res["gate_holds"], "primary_passed": res["primary_passed"], "primary_of": res["primary_of"],
-               "min_z": res["primary_min_z"], "z_min_rule": Z_MIN, "primary_z": zs, "ml_tree_sha256": sorted(trees)[0], "decision": "PASS" if ok else "FAIL"}
+               "min_z": res["primary_min_z"], "z_min_rule": Z_MIN, "primary_z": zs, "ml_tree_sha256": sorted(trees)[0], "failed_sessions": {str(k): v for k, v in failed.items()}, "decision": "PASS" if ok else "FAIL"}
     (out / "verdict.json").write_text(json.dumps(verdict, indent=1))
     md = [f"# GATE {a.name}: {verdict['decision']}", "", f"N={res['n_windows']} windows x 5 arms, ML tree_sha256 `{verdict['ml_tree_sha256']}`", "",
-          f"analysis14 gate_holds: {res['gate_holds']}; primaries rejected {res['primary_passed']}/{res['primary_of']}; min z {res['primary_min_z']:.2f} (rule z >= {Z_MIN} on all 10)", "",
+          f"failed-after-3 sessions (windows dropped by analysis14): {failed or 'none'}", "", f"analysis14 gate_holds: {res['gate_holds']}; primaries rejected {res['primary_passed']}/{res['primary_of']}; min z {res['primary_min_z']:.2f} (rule z >= {Z_MIN} on all 10)", "",
           "| primary test | z |", "|---|---|"] + [f"| {k} | {v:.2f} |" for k, v in zs.items()]
     (out / "GATE.md").write_text("\n".join(md) + "\n")
     print(f"GATE {verdict['decision']}: gate_holds={res['gate_holds']} primaries {res['primary_passed']}/{res['primary_of']} min_z={res['primary_min_z']:.2f}")
