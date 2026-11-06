@@ -6,6 +6,7 @@ Families and where their overlays live:
   its names, controllers and identity hashes are exactly browser_risk's.
 * ``refill`` (R16 C4): ``configs/refill/*.json``, looked up by the overlay's ``name`` field.
 * ``buffer_margin`` (R16 C1): ``configs/margin/*.json``, looked up by the overlay's ``name`` field.
+* ``buffer_floor`` (R17 F1/F2): ``configs/floor/*.json``, looked up by the overlay's ``name`` field.
 
 A plain configuration name (no overlay) builds ``Controller.build`` and keeps the frozen manifest tree hash.
 Variant names are unique across families (checked).
@@ -21,10 +22,11 @@ from types import ModuleType
 from fcabr.config import CONFIGS
 from fcabr.controller import Controller
 from fcabr.variants import browser_risk as BR
+from fcabr.variants import buffer_floor as BF
 from fcabr.variants import buffer_margin as BM
 from fcabr.variants import refill as RF
 
-_BY_FIELD: tuple[ModuleType, ...] = (RF, BM)
+_BY_FIELD: tuple[ModuleType, ...] = (RF, BM, BF)
 
 
 def _index() -> dict[str, tuple[ModuleType, Path]]:
