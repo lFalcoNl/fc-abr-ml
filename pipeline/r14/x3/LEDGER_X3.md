@@ -98,3 +98,14 @@ used only as SEL, as in every W3 screen). Protected-list files are read for reco
   W3's R15 Stage 1 (LEDGER 20:45Z): Yin (+), rebuffer_ratio (-), ssim_db_switch_part (-), vmaf_mean (+); DIES if any binding metric
   regresses with CI excluding 0, or if none improves with CI excluding 0. Survivor -> model + map to W6 (and W3) with the table.
 - Disk: the stopped sweep's f100 banks are deleted to make room (models and logs kept); disclosed.
+
+## N6 result (2026-11-06 02:23Z): both variants KILLED at the pre-filter (no screen, as registered)
+| net (seeds 0,1) | E slow pinball (own OOF map) | vs R15-0 | E pooled pinball | slow cov P05/P20/P50 | val pinball s0 / s1 (unweighted, same split) |
+|---|---|---|---|---|---|
+| R15-0 (W3) | 0.06800 | - | 0.06090 | 0.065/0.229/0.547 | 0.04637 / 0.04658 |
+| N6A1 (bottom-10% level x3) | 0.07087 | +4.2% | 0.06128 | 0.070/0.236/0.548 | 0.04649 / 0.04674 |
+| N6A2 (density^-0.5) | 0.07210 | +6.0% | 0.06150 | 0.068/0.232/0.549 | 0.04654 / 0.04676 |
+- Rule: >= 2% LOWER slow pinball needed; both are worse. Trainer check: same 4M rows / validation split as R15-0 (n_bank 4e6 of 28.19M); the
+  unweighted validation pinball is 0.2-0.4% worse, the expected cost of re-weighting, so the held-out slow loss is not a trainer artefact.
+- Reading: up-weighting low-level decisions over-fits the training slow states and generalises worse to held-out slow windows (42 windows,
+  low power). The N6+N3c follow-up is not run (it was conditional on N6 surviving). No model to W6.
