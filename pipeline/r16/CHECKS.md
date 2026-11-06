@@ -130,6 +130,11 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - Gaps x1 (per-arm request dead time; dash.js 0.19-0.23 s at k = 1, 2) raises the ML's relative penalty on A, rho = r_ml / r_thr, from 0.97 to 1.10. For the Thr gate this moves the evaluator in the right direction (toward the browser), as far as half A shows.
   - BOLA's r falls to 0.79: the sim now over-predicts BOLA stalls by about 20% on A.
 
+### 1j. run_fcabr_fid fix (88b63a98, 13:27:45Z), the evaluator wrapper for fcabr cells (C2/C4): CONFIRMED to fail safe
+- Before the fix, spawn workers re-imported the wrapper without argv and crashed on `sys.argv.index("--fidelity")`. After it, they read the profile path from `R16_FIDELITY` and crash with a KeyError if it is missing. Neither version can produce rows from the plain sim without the profile.
+- No fcabr cell rows exist yet: no `r16-w3-sel-*` branches as of 13:30Z.
+- Suggestion: C2 and C4 are to be scored both with and without the fidelity profile (W3 V4; C4's correction), so each fcabr-cell row manifest should record the profile hash (or the patched SCREEN_OPTS_V2). That keeps the two scorings from being confused.
+
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
