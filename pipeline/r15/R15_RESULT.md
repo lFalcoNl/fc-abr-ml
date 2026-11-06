@@ -29,7 +29,7 @@ reserve_fresh primary z (analysis14 19fbb188, B=10000): Thr Yin 6.92, Thr rebuff
 - Fugu sessions on ultra-slow windows (~100 kbps) hang deterministically in the browser (1100 s harness timeout; decider idle, page stops requesting): calib300 3/300, reserve_fresh 3/300, stage B 2/500. Handled by the registered 3-attempt rule; reserve_fresh analysed N = 297 (1.0% dropped).
 - Kit fix before the protected looks (logging only): ML meta / tree hash was sent at k=0, which dash.js never requests. It now rides on the first /decide (dff65713). The unseal tool passes recorded failed-after-3 gaps to analysis14 (9c6f88a7); the first unseal attempt was refused before any statistic was computed.
 - The full e2e rehearsal had stalled on a container restart. For the protected looks it was replaced by a 20-window blind smoke test on burned windows (PASS); the full e2e later passed too (ALL PASS, dff65713).
-- The calibration slice reused 118 already-played slow windows; 67 of its windows overlap the already-read CONF lists.
+- The calibration slice reused 118 already-played slow windows; 28 of its windows (36 on CONF recordings) overlap the already-read R15 conf.json; none overlap R14 confirm14b (corrected 14:40Z).
 - About 20 candidates were screened on SEL during R15; CONF is the window-level guard.
 - Workers: the auto-mode safety check blocked some workers from running the kit script. A narrow allow rule (owner-approved) did not take effect. Retries were stopped after the safety-monitor flags, and 45 workers ran the looks.
 
