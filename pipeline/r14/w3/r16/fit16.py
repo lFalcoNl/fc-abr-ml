@@ -110,8 +110,11 @@ def prepare(items: list, listf: Path, tag: str, n: int) -> None:
         pf = _prof(sel, j)
         common = ["--list", str(listf), "--out", out, "--plan-k", "76", "--fc-dir", str(M), "--rq-map", str(M / "rq_map.json")] + (["--fidelity", str(pf)] if (sel or j) else [])
         for cmd in COMPS:
-            key = "released_fugu" if "fugu" in cmd[-1] else ("dashjs_bola" if "bola" in cmd[2] else "released_robustmpc")
-            if _nrows(d, key) < n:
+            keys = ["released_fugu"] if "fugu" in cmd[-1] else (["dashjs_bola"] if "bola" in cmd[2] else ["dashjs_throughput", "released_robustmpc"])
+            if any(_nrows(d, k) < n for k in keys):
+                for k in keys:                       # an incomplete output (e.g. an interrupted run under older code) is redone from scratch
+                    for f in list(d.glob(f"{k}.s*of*.jsonl")) + list(d.glob(f"{k}.s*of*.jsonl.manifest.json")):
+                        f.unlink()
                 procs.append([sys.executable, "-I", *cmd, *common])
     if jobs:
         subprocess.run(["git", "-C", str(ROOT), "add", *jobs], check=True)
