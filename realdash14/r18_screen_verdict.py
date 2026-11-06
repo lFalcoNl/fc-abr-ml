@@ -163,6 +163,7 @@ def main():
     sessions, seen, lp = load_sessions(a.nslices, labels, tmp)
     recs, prov, reasons = assemble(sessions, seen, windows, a.nslices, labels)
     if lp["row_sha256"]["mismatch"]: reasons.append("row_sha256 mismatch")
+    if len(lp["env_values"]) != 1 or "null" in lp["env_values"]: reasons.append("Chrome/torch environment identity not a single value (G12)")
     prov.update(lp); prov["report_commit"] = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(); prov["command"] = " ".join(sys.argv); prov["refusal_reasons"] = reasons
     prov["list_sha256"] = hashlib.sha256((ROOT / "realdash14/lists/r18_screen200.json").read_bytes()).hexdigest()
     (out / "provenance.json").write_text(json.dumps(prov, indent=1, default=list))
