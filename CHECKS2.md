@@ -312,3 +312,16 @@ All 13 items are addressed. Three minor notes remain. They are not blocking, but
 - n2 (G9): the windows4_dev part of the R16 screen used the dev4 list's strict-slow flag. Confirm that the Option A stratification applies the same m8/median thresholds as screen_primary_meta.json, given as numbers in the draw script.
 - n3 (G7/G12): state that the identity table, frozen_verified and the ML first-rung check are also enforced in Tier S and Tier G of the confirmation (the confirmation runner), not only in the screen.
 I will register the F1/F2 identity table from W6's identity commit (G7).
+
+## §R17-4 F1/F2 identities (W6, claude/r17-variants 7a0b510a / eeb959f4): VERIFIED; R17 identity table registered
+- I recomputed tree_sha256 from the git blobs with the named.tree_sha256 formula: sha256 over sha256(base tree hex), sha256(overlay JSON) and sha256(buffer_floor.py). Results: F1 `…_batch_bf0.15_g1.5` = 423c7f63… and F2 `…_batch_bf0.3_g2.0` = a6d971d5…, the same at 7a0b510a and at eeb959f4. eeb959f4 adds only IDENTITY_R17.md, which is not hashed.
+  Sanity check: the same recomputation gives R16 c4 = 4f1c1a39… at d8a4cde7, which equals A8.
+- Base: the frozen tree b92fedba. The diff d8a4cde7..eeb959f4 touches only the variants/buffer_floor family, named.py (registration) and tests, so the frozen base files are unchanged.
+- Code vs Amendment 1 G5:
+  - The quantile is TAUS == 0.2 at the grid horizon nearest 2 s.
+  - The threshold is gain × ladder_kbps[1] = 365 kb/s, giving 547.5 kb/s for F1 and 730 kb/s for F2.
+  - The stall terms use max(0, buf − b_f), and only when the condition holds; otherwise the base search runs.
+  - No action-set change is needed, because the base already searches every first rung.
+  - Segment 0 is unchanged.
+  - Overlay params match §3. The variant is off when floor_s ≤ 0. This is consistent.
+- Registered table: pipeline/r17/v2/R17_IDENTITY.json, with labels r15, f1 and f2.
