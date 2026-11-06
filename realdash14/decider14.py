@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import os
 import socket
 import sys
@@ -176,15 +177,29 @@ def _decide_with_first(self, buffer_s: float, playing: bool) -> int:
 CandidateSession.decide = _decide_with_first
 
 
+ML_POLICY = re.compile(r"^ml(?:_([A-Za-z0-9]+))?_s(\d+)$")        # ml_s<k> (the default config) or ml_<label>_s<k> (R17: one ML config per slot, RD14_ML_CONFIGS)
+
+
+def fcabr_config_for(name: str) -> tuple[str, int]:
+    """(config / variant name, seed) of an ML policy name. ml_s<k> -> RD14_FCABR_CONFIG; ml_<label>_s<k> -> RD14_ML_CONFIGS[label] (JSON label -> config name); an unknown label is an error."""
+    m = ML_POLICY.match(name)
+    if not m: raise RuntimeError(f"not an ML policy name: {name}")
+    label, k = m.group(1), int(m.group(2))
+    if label is None:
+        return Path(os.environ["RD14_FCABR_CONFIG"]).name.removesuffix(".json") if os.environ["RD14_FCABR_CONFIG"].endswith(".json") else os.environ["RD14_FCABR_CONFIG"], k
+    table = json.loads(os.environ.get("RD14_ML_CONFIGS", "{}"))
+    if label not in table: raise RuntimeError(f"ML slot label {label!r} has no config in RD14_ML_CONFIGS {sorted(table)}")
+    return table[label], k
+
+
 def fcabr_session(name: str) -> Any:
-    """The ML arm = W6's fcabr (DeciderSession) at the EXPLICIT frozen config RD14_FCABR_CONFIG; refuses to start unless fcabr.frozen.verify() == [] (the manifest written by
-    tools/freeze.py), and puts the frozen tree hash into the session meta (-> logs, rows). RD14_FCABR_ALLOW_UNFROZEN=1 is for dev/selfcheck only (no manifest yet)."""
+    """The ML arm = W6's fcabr (DeciderSession) at an EXPLICIT config (RD14_FCABR_CONFIG for ml_s<k>, RD14_ML_CONFIGS[label] for ml_<label>_s<k>); refuses to start unless the frozen BASE verifies
+    (fcabr.frozen.verify() == []), and puts the identity tree hash into the session meta (-> logs, rows). RD14_FCABR_ALLOW_UNFROZEN=1 is for dev/selfcheck only."""
     sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
     from fcabr.adapters import DeciderSession
     from fcabr.frozen import manifest, verify
     from fcabr.variants import named
-    cfg = Path(os.environ["RD14_FCABR_CONFIG"])            # a config file path OR a bare config / variant name (R16 variants resolve through fcabr/variants/named.py)
-    cname = cfg.stem if cfg.suffix == ".json" else cfg.name
+    cname, seed = fcabr_config_for(name)                    # a bare config / variant name (variants resolve through fcabr/variants/named.py)
     unfrozen_ok = os.environ.get("RD14_FCABR_ALLOW_UNFROZEN") == "1"
     r = named.resolve(cname)
     base = cname if r is None else r[0].load_variant(r[1]).base      # a variant is an overlay on a frozen base: the BASE must verify; the variant's own identity hash is logged
@@ -192,15 +207,15 @@ def fcabr_session(name: str) -> Any:
         bad = verify(base)
         if bad:
             raise RuntimeError(f"fcabr tree differs from the frozen manifest of {base}: {bad[:5]}")
-    ds = DeciderSession(named.build_named(int(name.rsplit("_s", 1)[1]), cname))
+    ds = DeciderSession(named.build_named(seed, cname))
     ds.meta = {**dict(getattr(ds, "meta", None) or {}), "config": cname, "tree_sha256": named.tree_sha256(cname) if r is not None else manifest(cname)["tree_sha256"],
                "frozen_verified": not unfrozen_ok, "base": base, "variant": r is not None}
     return ds
 
 
 def make_session(policy: str, sid: str) -> MeasuredSession:
-    if policy.startswith("ml_s"):
-        if os.environ.get("RD14_ML") != "fcabr" or not os.environ.get("RD14_FCABR_CONFIG"):
+    if ML_POLICY.match(policy):
+        if os.environ.get("RD14_ML") != "fcabr" or not (os.environ.get("RD14_FCABR_CONFIG") or os.environ.get("RD14_ML_CONFIGS")):
             raise RuntimeError("ml_s*: RD14_ML=fcabr and an explicit RD14_FCABR_CONFIG are required (source pipeline/realdash14/ml_env.sh); there is no fallback candidate")
         return fcabr_session(policy)                               # W6 fcabr, frozen-verified, same wire protocol
     if policy in RELEASED:

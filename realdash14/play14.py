@@ -105,6 +105,8 @@ def arm_name(slot: str, i: int) -> str:
         return slot
     if slot == "ml":
         return f"svc:ml_s{i % 5}"
+    if slot.startswith("ml_"):                                     # R17: one ML config per slot (ml_f1, ml_f2); config from RD14_ML_CONFIGS
+        return f"svc:{slot}_s{i % 5}"
     return f"svc:{slot}"
 
 
@@ -135,7 +137,7 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
                 ev = res["events"]
                 first = next((e["rung"] for e in ev if e["type"] == "segment_loaded" and e["index"] == 0), None)   # rung of the first download of segment 0
                 out["arms"][slot] = {"arm": res["arm"], "summary": h.summary(res), "cpu_busy": res["cpu_busy"], "dropped": res.get("dropped"), "first_rung": first}
-                if slot == "ml":                                           # frozen-tree hash of the ML arm in every row (gate14 refuses rows without it)
+                if slot == "ml" or slot.startswith("ml_"):                 # frozen-tree hash of the ML arm in every row (gate14 refuses rows without it)
                     out["arms"][slot]["tree_sha256"] = (((res.get("extra") or {}).get("meta") or {}).get("candidate") or {}).get("tree_sha256")
                 out["logs"][slot] = {k: res[k] for k in ("events", "extra", "server", "link", "played_s")}
             fr = {slot: a.get("first_rung") for slot, a in out["arms"].items() if "first_rung" in a}
