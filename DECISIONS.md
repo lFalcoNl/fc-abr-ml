@@ -462,3 +462,7 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
   projected z = SEL ML−comparator slow difference × browser relative penalty (pessimistic end of the r_ml/r_comp CI from the fitted profile) / browser window-level SE at N_look (from calib300).
 - Report it at N_look = 300 and 600. A candidate advances only with projected z >= 3 at the planned N. Gains below 2 × the timing-noise sd (~0.0011) count as no gain.
 - Consequence for the confirmatory design (owner decision later): the browser looks must be sized from browser variance (power at the projected effect), not from simulator z.
+
+## 2026-11-06 12:25Z: R16 hygiene disclosure (sealed stage files in a scratch copy)
+- R16-V reported: R16-C4's scratch archive of W1's realdash14/ tree contained the sealed stage files (holdout500/stageB500 rows), because realdash14/ was copied whole. They were deleted at 12:24Z. R16-V found no sign of access: C4's committed tools open only calib --logs/*.logs.jsonl.gz, the calib300 split, their own output dir and W1's stall_diag/score_rows modules, and every window id in the committed outputs is a calib300 id (200 slow). Limit: the checker cannot inspect C4's disk. Disclosed in the R16 report.
+- Rule from now on: sessions copy only the W1 paths they need (realdash14/*.py, pipeline/r14/media, named calib branches), never the whole realdash14/ tree. The sealed rows stay sealed.
