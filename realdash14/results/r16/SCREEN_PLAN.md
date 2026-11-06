@@ -1,0 +1,25 @@
+# R16 browser candidate screen: plan (written before any run)
+
+**Purpose.** Screen R16 candidates directly in the browser (sim twin failed its held-out check). Burned data only, observe-only (non-blind). Nothing here touches reserve_fresh, holdout500, stageB500 or CONF rows.
+
+## Arms (same windows, same run, paired)
+ML configs (W3 branch claude/r16-browser-kit d8a4cde7; base B = `srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch`, frozen tree b92fedba unchanged): `r15`=B (fresh control), `c1a`=B_bm0.3, `c1b`=B_bm0.6 (dropped first if capacity is short), `c2a`=B_bro0.0188, `c4`=B_rfB4_m0.2. Comparators ThroughputRule and BOLA play once per window (in the r15 run). 7 arms per window.
+Verification: base `fcabr.frozen.verify(B)==[]` and each variant's identity hash (`variants/named.py tree_sha256`) logged per arm in `extra.meta.candidate` (config, tree_sha256, frozen_verified). The report refuses a run whose logs lack it.
+
+## Windows
+Universe: rp13 + rp9 windows6 (burned). Slow rule = W4 `draw14.is_slow` (m8 < 1500 kbps or median < 6000 kbps). **Only 419 slow windows exist in the burned weeks; 243 after excluding reserve_fresh recordings; calib300 already holds 200 of them.** So strict-slow windows outside calib300: **43** (29 with a recording also absent from calib300). The target >=150 is not reachable with the strict slow rule.
+Proposed PRIMARY set (`realdash14/lists/screen_primary_{rp13,rp9}.json`, classes in `screen_primary_meta.json`): windows of rp13/rp9 that are slow or **near-slow** (m8 < 2250 or median < 9000, i.e. within 1.5x of the slow thresholds), NOT in calib300, recording NOT in calib300, reserve_fresh recordings excluded: **232 windows (rp13 160, rp9 72; 29 strict slow + 203 near-slow; 188 recordings)**. Near-slow windows are a relaxation of the registered stratum and are reported separately from the 29 strict-slow ones.
+**CONF overlap:** I cannot compute the 67-window CONF overlap (CONF windows are protected, I do not read them). Please send the overlapping window names/recordings or intersect with `screen_primary_meta.json` (name, recording per window); I drop them before the run (expected primary n ~ 232 - overlap).
+SECONDARY (only with spare capacity, reported separately): calib300's 200 slow windows (`screen200_{rp13,rp9}.json`). The "half B" subset needs W3's split (not known to me): send the id list or I report both halves by id parity if you prefer.
+
+## Noise floor (R15 control)
+The R15 control is replayed on the same windows in the same run. Earlier R15 browser runs on the same windows exist only for the calib300 windows (calib300 R15 run, tree hash not logged there); so the noise floor (run-to-run spread, R15 vs R15) is measured on the SECONDARY set when it is played, and for the primary set only against the r15 arm's own paired bootstrap. If the secondary is not played the floor cannot be stated for the primary windows.
+
+## Reported per candidate
+ML-Thr and ML-BOLA rebuffer (slow, recording-clustered paired bootstrap B=4000, 95% CI, z), candidate-minus-R15 (rebuffer, VMAF), VMAF, browser rho (browser/sim rebuffer, needs W3's sim twin rows for those windows). Strict-slow and near-slow reported separately. Rows per arm, missing windows (3-attempt failure rule NOT applied: burned, missing windows are listed).
+
+## Cost (estimate)
+Per arm-session ~32 worker-seconds (4 lanes, measured: 161 s per window per 5-arm machine); near-slow sessions end ~120-130 s, strict slow up to ~190 s. Primary 232 windows x 7 arms = 1624 sessions = **~870 worker-minutes** (~20 min on 45 workers; 6 arms without c1b: ~750). Secondary 200 x 7 = 1400 sessions = ~750 worker-minutes. Known risk: Fugu is not in this screen (the 1100 s stall does not affect it).
+
+## Job lines (final names after the kit commit)
+`SCREEN_LIST=screen_primary SCREEN_CFGS="r15=B c1a=B_bm0.3 c1b=B_bm0.6 c2a=B_bro0.0188 c4=B_rfB4_m0.2" sh pipeline/realdash14/screen_run.sh K N` on N workers, K=0..N-1, each pushing claude/r14-w1-screen-K. Report: `python realdash14/screen_report.py --workers N --labels r15,c1a,c1b,c2a,c4 --list screen_primary --out DIR`.
