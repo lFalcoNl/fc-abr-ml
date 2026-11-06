@@ -9,6 +9,14 @@ W3=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$W3/../../.." && pwd); C=$W3/ca
 MEMBERS=$1
 cd "$ROOT"
 bash "$W3/r16/setup16.sh" > /tmp/setup16.log 2>&1; tail -3 /tmp/setup16.log; grep -q SETUP16_OK /tmp/setup16.log || { echo "SETUP FAILED (see /tmp/setup16.log)"; exit 1; }
+# Fugu needs Puffer's released TTP models (gitignored, vendored by pipeline/r14/vendor14.py): official GCS tarball, sha256 = manifest14, then verify
+TT=/home/user/fc-abr-fable/third_party/puffer-models/puffer-ttp
+if [ ! -f $TT/bbr-20220115-1/py-4.pt ]; then
+  mkdir -p $TT && curl -sSf --retry 4 -o $TT/bbr-20220115-1.tar.gz https://storage.googleapis.com/puffer-models/puffer-ttp/bbr-20220115-1.tar.gz
+  [ "$(sha256sum $TT/bbr-20220115-1.tar.gz | cut -d' ' -f1)" = a21361291a2586356357bab3cfffc8dd83c7a88c339f57c8038f2215c7a953b4 ] || { echo "puffer model sha mismatch"; exit 1; }
+  tar xzf $TT/bbr-20220115-1.tar.gz -C $TT
+fi
+(cd /home/user/fc-abr-fable && python3 pipeline/r14/vendor14.py verify) | tail -1 | grep -q "OK" || { echo "SETUP FAILED (vendor14 verify)"; exit 1; }
 NPZ=/home/user/sel_windows.npz
 [ -f $NPZ ] || { git fetch -q origin r14-w3-data2 && git show FETCH_HEAD:sel_windows.npz > $NPZ; }
 [ "$(sha256sum $NPZ | cut -c1-16)" = adbffa00cd9f9e8a ] || { echo "SEL npz sha mismatch"; exit 1; }
