@@ -603,3 +603,10 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
     - d1: most W1 list files are index-only. Their recording-level exclusion rests on their parent windows*.npz (which are exclusion sources) and on month disjointness. W3 asserts and prints each parent npz as an exclusion source before the draw.
     - d2: the SHORTFALL "full-month" extension means the first 6,000 windows of days 08..end, in hash order.
     - d3: Tier G membership depends on whether an extension ran, i.e. on N_S. It is fixed at freeze, before any draw.
+- 19:15Z R17 G10/n1 power projection (W1, from the already-unsealed R15 reserve_fresh browser look, n = 297, scaled ×√(500/297)), before the winner shift:
+  - Thr: Yin 8.98, VMAF 12.28
+  - BOLA: Yin 9.51, VMAF 13.65
+  - RMPC: Yin 20.89, rebuffer 13.67, VMAF 11.68
+  - Fugu: Yin 15.03, rebuffer 14.95
+
+  The minimum is 8.98 ≥ 3.0, so Tier G stays at 500 unless the winner's screen shift removes about 2/3 of the weakest z (Thr Yin). The shift is applied at freeze per n1.
