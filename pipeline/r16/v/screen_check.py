@@ -31,6 +31,9 @@ for ref in refs:
         L, w = parts[-3], parts[-2]
         if L not in LABELS or w not in OFF: continue
         lp = tmp / (br.replace('/', '_') + '_' + base + '.gz'); lp.write_bytes(git('show', f'origin/{br}:{f}'))
+        for l in git('show', f'origin/{br}:' + f.removesuffix('.logs.jsonl.gz')).decode().splitlines():   # companion rows file: window names (recording = name before '#')
+            if l.strip():
+                r = json.loads(l); name.setdefault(r['i'] + OFF[w], r['name'])
         for win in SR.iter_windows(lp):
             i = win['i'] + OFF[w]
             for k in LISTS:
@@ -45,8 +48,10 @@ for ref in refs:
                     if i in S[k][key]:
                         dups[(k, key)] += 1
                         if ts >= T[k][key][i]: continue
-                    S[k][key][i] = sc; T[k][key][i] = ts; name[i] = win.get('name') or name.get(i)
-rec = lambda i: str(name.get(i, i)).split('#')[0]
+                    S[k][key][i] = sc; T[k][key][i] = ts
+def rec(i):
+    assert i in name, ('no window name for', i)
+    return str(name[i]).split('#')[0]
 def boot(d, ids, B=4000, seed=16):
     recs = sorted({rec(i) for i in ids}); by = {r: [n for n, i in enumerate(ids) if rec(i) == r] for r in recs}
     rng = np.random.default_rng(seed); v = np.asarray(d, float)

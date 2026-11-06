@@ -375,6 +375,16 @@ Pairing and metrics (plan):
   - The `cand15/lists/dev4.json` positions and names equal W1's 392 windows4_dev windows.
   - The twin npz (r16-w3-dev4data, sha 1080344584f14ed9) has the same 392 names, and its cap and rtt traces are identical to `windows4_dev.npz` at those positions.
 
+### Browser screen verdict: independent calculator ready (`v/screen_check.py`)
+- It scores with W1's `score_rows.score_window` (the shared scorer); everything else is independent:
+  - all `claude/r14-w1-screen*` refs, with identical log blobs counted once;
+  - window names from the companion rows files;
+  - dedupe by first start time per (arm, window);
+  - complete-case pairs;
+  - a recording-clustered bootstrap, B 4000, seed 16;
+  - rules (a)-(d) of DECISIONS 55a781c9; c1b descriptive.
+- It was validated end to end on the partial screen data, 17:40-18:00Z. Interim numbers are deliberately not reported while the run is incomplete; the verdict follows W1's report.
+
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
   - draw9: confirm9 2023-05, test9 2024-06.
