@@ -20,12 +20,12 @@ def rows(src):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("browser"); ap.add_argument("--sim-ml", required=True); ap.add_argument("--sim-bola"); ap.add_argument("--slow", required=True)
+    ap.add_argument("browser"); ap.add_argument("--sim-ml", required=True); ap.add_argument("--sim-bola"); ap.add_argument("--sim-thr"); ap.add_argument("--slow", required=True)
     ap.add_argument("--metric", default="rebuffer_ratio"); ap.add_argument("--B", type=int, default=4000); ap.add_argument("--out", required=True)
     a = ap.parse_args()
     slow = set(json.load(open(a.slow)))
     br = {json.loads(l)["i"]: json.loads(l) for l in open(a.browser) if l.strip()}
-    sml = rows(a.sim_ml); sbo = rows(a.sim_bola) if a.sim_bola else {}
+    sml = rows(a.sim_ml); sbo = rows(a.sim_bola) if a.sim_bola else {}; sth = rows(a.sim_thr) if a.sim_thr else {}
     res = {"metric": a.metric, "B": a.B, "strata": {}}
     rng = random.Random(14)
     for name, keep in (("slow", lambda i: i in slow), ("normal", lambda i: i not in slow), ("all", lambda i: True)):
@@ -48,6 +48,11 @@ def main():
                 bb = sum(br[i]["arms"]["dashjs_bola"][a.metric] for i in idb) / len(idb); sb = sum(sbo[i]["m"][a.metric] for i in idb) / len(idb)
                 o["browser_bola"], o["sim_bola"], o["n_bola"] = bb, sb, len(idb)
                 o["r_bola"] = bb / sb if sb > 0 else None
+            idt = [i for i in ids_ if i in sth and "dashjs_throughput" in br[i]["arms"]]
+            if idt:
+                bt = sum(br[i]["arms"]["dashjs_throughput"][a.metric] for i in idt) / len(idt); st_ = sum(sth[i]["m"][a.metric] for i in idt) / len(idt)
+                o["browser_thr"], o["sim_thr"], o["n_thr"] = bt, st_, len(idt)
+                o["r_thr"] = bt / st_ if st_ > 0 else None
             for slot in ("dashjs_throughput", "robustmpc", "fugu"):
                 v = [br[i]["arms"][slot][a.metric] for i in ids_ if slot in br[i]["arms"]]
                 if v: o["browser_" + slot] = sum(v) / len(v)
@@ -55,7 +60,7 @@ def main():
         if not ids:
             res["strata"][name] = {"n": 0}; continue
         pt = est(ids)
-        boots = {k: [] for k in ("r_ml", "r_bola")}
+        boots = {k: [] for k in ("r_ml", "r_bola", "r_thr")}
         for _ in range(a.B):
             samp = [i for b in rng.choices(blocks, k=len(blocks)) for i in b]
             e = est(samp)
@@ -63,7 +68,7 @@ def main():
                 if e.get(k) is not None: boots[k].append(e[k])
         def ci(v):
             v = sorted(v); return None if len(v) < 50 else [v[int(0.025 * (len(v) - 1))], v[int(0.975 * (len(v) - 1))]]
-        res["strata"][name] = {"n": len(ids), "n_recordings": len(blocks), **pt, "r_ml_ci95": ci(boots["r_ml"]), "r_bola_ci95": ci(boots["r_bola"])}
+        res["strata"][name] = {"n": len(ids), "n_recordings": len(blocks), **pt, "r_ml_ci95": ci(boots["r_ml"]), "r_bola_ci95": ci(boots["r_bola"]), "r_thr_ci95": ci(boots["r_thr"])}
     # decision latency of the ML (client-measured, includes IPC)
     Path(a.out).write_text(json.dumps(res, indent=1) + "\n"); print(json.dumps(res, indent=1))
 
