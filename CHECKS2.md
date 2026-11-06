@@ -20,3 +20,19 @@ Agreement with W1's screen_report/screen_verdict output requires ALL of:
 5. Decisions: identical pass/fail on each of (a)–(d), the A2 arm-failure rule, A4 ADVANCE (sign + required N), and the winner.
    Required N (A4): |Δ| ≤ 1% (or ≤ 5 windows). If a rule's statistic sits within the MC tolerance of its threshold, it is flagged
    BORDERLINE and reported, not silently resolved.
+
+## §Q Coordinator answers (17:57Z), recorded
+- A4: the lower 80% bound is ONE-sided, the 80th percentile of the recording-clustered bootstrap distribution of ML−Thr.
+  Required N = N_obs × ((2.5 + 1.2816) × SE_boot / |bound|)². A bound ≥ 0 means no advance. The per-window-SD formula is a descriptive cross-check.
+- A2: the worst-arm imputation is taken over all 7 arms, c1b included.
+- A3: from screenR-k, read only the files tagged _k. Copies of other slices on that branch are non-source. Do not open the other_runs_files.
+
+## §T1-pre LEDGER_C4 vs W3 registration (bf8a8847) and c4_kill16.py (de11f0aa). Wording check only, no results
+- Source: claude/r16-c4 pipeline/r16/c4/LEDGER_C4.jsonl line 1 (commit d1ddf3a8, 11:57:42Z).
+- Kill part (ii) in LEDGER_C4: "pooled SEL vmaf_mean lower than c01's by > 0.1 VMAF" (STRICT, the same as C1_kill).
+  W3's bf8a8847 text says "lower by >= 0.1", and c4_kill16.py implements `dvmaf <= -0.1`.
+  DISCREPANCY: this differs only at exactly −0.1, but the registered wording is ">". The coordinator's 17:57Z message also says "≥ 0.1", which does not match LEDGER_C4.
+- Part (iii) matches: the other 9 primaries must be Holm-rejected and secondary_ok must hold.
+- Part (i) is moot by A5. LEDGER_C4 says "same members as c01", and W3 uses members 0+2 (the same as c01). OK.
+- LEDGER_C4's 12:25Z correction says W3 scores c15/c16 with and without the fidelity profile. W3 reports none alongside final; the evaluator is final. OK.
+- c4_kill16 checks "other9" by excluding the key dashjs_throughput:rebuffer_ratio. In T1 I will check that the primary list has exactly 10 keys.
