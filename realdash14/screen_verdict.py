@@ -57,18 +57,30 @@ def pair(V, rec, ids, a, b, metric=0, B=4000, need_ok=False):
     return boot([V[i][a][metric] - V[i][b][metric] for i in sel], [rec[i] for i in sel], B)
 
 
-def rules(Wp, ids, groups, Vi, Vc, rec, arm_fail, sec, B):
-    res = {}
+def rules(Wp, ids, groups, Vi, Vc, rec, arm_fail_unused, sec, B):
+    res = {}; arm_fail = arm_fail_counts(Wp, ids)
     for L in CANDS:
         a = pair(Vi, rec, ids, L, "r15", 0, B); b = pair(Vi, rec, ids, L, "r15", 1, B)
-        tri = [i for i in ids if i in Vc and all(Vc[i].get(k) for k in (L, "r15", THR))]
-        c = float(np.mean([(Vc[i][L][0] - Vc[i][THR][0]) - (Vc[i]["r15"][0] - Vc[i][THR][0]) for i in tri])) if tri else None
+        tri = [i for i in ids if i in Vi and all(Vi[i].get(k) for k in (L, "r15", THR))]                       # A4(c): the same A2-imputed data as (a)/(b), on windows where all three have a value
+        c = float(np.mean([(Vi[i][L][0] - Vi[i][THR][0]) - (Vi[i]["r15"][0] - Vi[i][THR][0]) for i in tri])) if tri else None
+        tri_c = [i for i in ids if i in Vc and all(Vc[i].get(k) for k in (L, "r15", THR))]
+        c_nonimp = float(np.mean([Vc[i][L][0] - Vc[i]["r15"][0] for i in tri_c])) if tri_c else None             # sensitivity only
         d = None if sec is None else sec.get(L)
         ok = {"a": bool(a.get("ci95") and a["ci95"][1] < 0), "b": bool(b.get("mean") is not None and b["mean"] >= -0.1), "c": bool(c is not None and c <= 0),
               "d": None if d is None else bool(d <= 0), "arm_fail_le_r15": arm_fail[L] <= arm_fail["r15"]}
-        res[L] = {"a_cand_minus_r15_rebuffer": a, "b_vmaf_cand_minus_r15": b, "c_triple_n": len(tri), "c_point": c, "d_secondary_halfB_point": d, "rules": ok,
+        res[L] = {"a_cand_minus_r15_rebuffer": a, "b_vmaf_cand_minus_r15": b, "c_triple_n": len(tri), "c_point": c, "c_point_nonimputed_sensitivity": c_nonimp, "d_secondary_halfB_point": d, "rules": ok,
                   "pass": all(v is not False for v in ok.values()) and ok["d"] is not None}
     return res
+
+
+def arm_fail_counts(W, ids):
+    S = set(ids)
+    return {k: sum(1 for r in W if r["i"] in S and r["arms"][k]["status"] == "ARM_FAIL") for k in LABELS + [THR, BOLA]}
+
+
+def sha(p):
+    import hashlib
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest() if p and Path(p).exists() else None
 
 
 def main():
@@ -96,7 +108,14 @@ def main():
     sens = {"drop_all_arm_first_rung_mismatch": {L: al_r[L]["pass"] for L in CANDS}, "n_after_all_arm_drop": len(allarm_ids), "complete_case": {L: cc_r[L]["pass"] for L in CANDS}, "excluding_reassigned_slices": {L: ex_r[L]["pass"] for L in CANDS}, "n_after_exclusion": len(ex_ids)}
     fragile = [L for L in CANDS if main_r[L]["pass"] != ex_r[L]["pass"]]
     tips = {"primary": pprov.get("tips"), "secondary": (sprov.get("tips") if a.secondary else None)}
-    pos = sorted(Wp, key=lambda r: r["pos"]); terc = [pos[:len(pos) // 3], pos[len(pos) // 3: 2 * len(pos) // 3], pos[2 * len(pos) // 3:]]
+    import collections
+    t_first = {r["i"]: min([v["ts"] for v in r["arms"].values() if v.get("ts")] or [float("inf")]) for r in Wp}              # play position from session timestamps (earliest arm start of the window)
+    by_slice = collections.defaultdict(list)
+    for r in Wp: by_slice[(r["slice"], r["source"])].append(r["i"])
+    frac = {}
+    for key_, lst in by_slice.items():
+        for rank, i in enumerate(sorted(lst, key=lambda i: t_first[i])): frac[i] = rank / max(1, len(lst))
+    terc = [[r for r in Wp if frac.get(r["i"], 0) < 1 / 3], [r for r in Wp if 1 / 3 <= frac.get(r["i"], 0) < 2 / 3], [r for r in Wp if frac.get(r["i"], 0) >= 2 / 3]]
     by_pos = {f"pos_t{t + 1}": {L: pair(Vi, rec, [r["i"] for r in rs], L, "r15", 0, B) for L in CANDS} for t, rs in enumerate(terc)}
     srcs = {"rp_218": [r["i"] for r in Wp if r["week"] in ("rp13", "rp9")], "w4dev_392": [r["i"] for r in Wp if r["week"] == "dev4"]}
     by_src = {g: {L: pair(Vi, rec, s, L, "r15", 0, B) for L in CANDS} for g, s in srcs.items()}
@@ -116,8 +135,8 @@ def main():
         simd = json.loads(Path(a.sim).read_text())["rows"]
         for L in LABELS:
             rows_ = {}
-            for k_, d_ in simd.items():
-                if k_.startswith(L + "|"): rows_.update({int(i): v for i, v in d_.items()})
+            for k_, d_ in simd.items():                      # key on (source list, window id): primary = w1scr (rp13/rp9 ids) + dev4; calib_slow ids collide with w1scr and are never merged in
+                if k_ in (f"{L}|w1scr", f"{L}|dev4"): rows_.update({int(i): v for i, v in d_.items()})
             sel = [i for i in strict if Vi.get(i, {}).get(L) and Vi[i][L][2] == "ok" and i in rows_]
             if len(sel) >= 3:
                 x = np.array([Vi[i][L][0] for i in sel]); y = np.array([rows_[i] for i in sel]); rc = [rec[i] for i in sel]; recs_ = sorted(set(rc)); ix = {r_: [k for k, z in enumerate(rc) if z == r_] for r_ in recs_}
@@ -134,10 +153,11 @@ def main():
     passers = [L for L in CANDS if main_r[L]["pass"] and L not in DESC]
     winner = min(passers, key=lambda L: main_r[L]["a_cand_minus_r15_rebuffer"]["mean"]) if passers else None
     out = {"primary_provenance_commit": pprov["report_commit"], "tip_map": tips, "desc_only": sorted(DESC), "arm_failures_primary": arm_fail, **hz, "secondary": sec_info, "main_imputed": main_r, "sensitivities": sens, "fragile_flag_candidates": fragile,
-           "by_play_position": by_pos, "by_source": by_src, "heterogeneity_rp218_vs_w4dev": het, "strict_slow_ML_minus_Thr_and_required_N": adv, "winner": winner, "rho_descriptive_strict_slow": rho, "r15_replay_spread_descriptive": floor,
-           "advance": bool(winner and adv[winner]["advance_ok"]), "secondary_incomplete": sec_pt is None}
+           "by_play_position": by_pos, "by_source": by_src, "heterogeneity_rp218_vs_w4dev": het, "strict_slow_ML_minus_Thr_and_required_N": adv, "winner": winner if sec_pt is not None else None, "verdict_commit": __import__("subprocess").run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(), "command": " ".join(sys.argv), "input_hashes": {k_: sha(v_) for k_, v_ in {"primary/windows.json": str(Path(a.primary) / "windows.json"), "primary/provenance.json": str(Path(a.primary) / "provenance.json"), "secondary/windows.json": str(Path(a.secondary) / "windows.json") if a.secondary else None, "secondary/provenance.json": str(Path(a.secondary) / "provenance.json") if a.secondary else None, "groups_primary": a.groups_primary, "groups_secondary": a.groups_secondary, "sim": a.sim or None, "earlier_r15": a.earlier_r15 or None, "screen_verdict.py": str(ROOT / "realdash14/screen_verdict.py")}.items() if v_}, "rho_descriptive_strict_slow": rho, "r15_replay_spread_descriptive": floor,
+           "advance": bool(sec_pt is not None and winner and adv[winner]["advance_ok"]), "secondary_incomplete": sec_pt is None}
     if a.out: Path(a.out).write_text(json.dumps(out, indent=1, default=float))
     print("tip map (primary branches read):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["primary"] or {}).items()}); print("tip map (secondary):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["secondary"] or {}).items()})
+    print("ML first-rung mismatches per arm vs r15 (counted, windows kept unless > 2%):", pprov.get("ml_first_rung_mismatch_per_arm_vs_r15"), "| all-arm mismatch windows (sensitivity):", pprov.get("first_rung_mismatch_all_arms_windows_sensitivity"))
     print("ARM failures (primary):", arm_fail, hz)
     for L in CANDS:
         r = main_r[L]; tag = "DESCRIPTIVE ONLY" if L in DESC else ("PASS" if r["pass"] else ("INCOMPLETE(d)" if r["rules"]["d"] is None else "FAIL"))
@@ -145,7 +165,8 @@ def main():
     print("sensitivities (pass):", sens, "| fragile:", fragile or "no")
     for L in LABELS: print("strict-slow ML-Thr", L, {k: (round(v, 5) if isinstance(v, float) else v) for k, v in adv[L]["ml_minus_thr"].items() if k in ("n", "mean", "z", "ub80")}, "required N (binding, SE_boot)", adv[L]["required_N_90pct_power_z2.5"], "(descriptive per-window-sd N:", adv[L]["required_N_per_window_sd_DESCRIPTIVE"], ")", "advance_ok", adv[L]["advance_ok"])
     print("rho (descriptive, strict-slow):", {k: (v["n"], round(v["rho"], 2), [round(x, 2) for x in v["ci95"]]) for k, v in rho.items()}, "| R15 replay spread:", None if floor is None else (floor["n"], round(floor["mean"], 5), [round(x, 5) for x in floor["ci95"]]))
-    print("WINNER:", winner, "| ADVANCE:", out["advance"], "| secondary incomplete:", out["secondary_incomplete"])
+    if sec_pt is None: print("VERDICT INCOMPLETE: the SECONDARY is missing or incomplete (no winner is declared)")
+    else: print("WINNER:", winner, "| ADVANCE:", out["advance"])
 
 
 if __name__ == "__main__":
