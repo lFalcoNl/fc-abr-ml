@@ -20,20 +20,33 @@ BASE=srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_ba
 mkdir -p /tmp/pf8 && python3 -c "import json;d=json.load(open('$C/lists/sel.json'));d['windows']=[w for w in d['windows'] if w['i']<8];json.dump(d,open('$C/lists/_pf8.json','w'))"
 cp "$C/lists/sel_windows.sha256" "$C/lists/_pf8_windows.sha256"
 echo '{"common": {}, "arms": {}}' > /tmp/pf8/none.json
+echo '{"common": {"stall_floor_s": 0.111, "start_delay_s": 0.3735}, "arms": {"ml": {"gap_s": 0.033}}}' > /tmp/pf8/probe.json
 cd "$W3"
-python3 -I r16/run_fcabr_fid.py --fidelity /tmp/pf8/none.json screen --w3 "$ROOT" --list _pf8 --config $BASE --out /tmp/pf8/rows > /tmp/pf8/log 2>&1
-python3 -c "
+# pf PROFILE TAG EXPECT: 8 SEL rows (i<8) of the plain R15 config under PROFILE vs the committed R15 SEL rows.
+#   EXPECT=same: 8/8 identical (empty profile = unchanged sim);  EXPECT=diff: >= 1 of 8 differ (the patch reached the session process).
+pf() {
+  rm -rf /tmp/pf8/rows_$2
+  python3 -I r16/run_fcabr_fid.py --fidelity "$1" screen --w3 "$ROOT" --list _pf8 --config $BASE --out /tmp/pf8/rows_$2 > /tmp/pf8/log_$2 2>&1
+  python3 -c "
 import json,glob
 ref={json.loads(l)['i']:json.loads(l) for g in glob.glob('$C/runs/m/sel_s2d_r150k76/*tbk0.000126.s*of4.jsonl') for l in open(g)}
-n=bad=0
-for f in glob.glob('/tmp/pf8/rows/**/*.jsonl', recursive=True):
+n=bad=0; hs=set()
+for f in glob.glob('/tmp/pf8/rows_$2/*.jsonl'):
+    hs.add(json.load(open(f+'.manifest.json'))['identity']['params'].get('fidelity_sha256'))
     for l in open(f):
         r=json.loads(l); q=ref[r['i']]; n+=1; bad+=(r['m'],r['st'],r['alt'])!=(q['m'],q['st'],q['alt'])
-print('PREFLIGHT',n,'rows',bad,'differ'); assert n==8 and bad==0"
+print('PREFLIGHT $2',n,'rows',bad,'differ, manifest profile sha',[h and h[:16] for h in hs])
+assert n==8, 'PREFLIGHT ABORT: rows'
+assert len(hs)==1 and None not in hs, 'PREFLIGHT ABORT: profile hash not in manifest'
+assert ('$3'=='same' and bad==0) or ('$3'=='diff' and bad>=1), 'PREFLIGHT ABORT: $2 expected $3 (patch did not reach the session process?)'"
+}
+pf /tmp/pf8/none.json none same
+pf /tmp/pf8/probe.json probe diff
 for P in $PROFS; do
   PF=/tmp/$P.json
   until (cd "$ROOT" && git fetch -q origin +claude/r14-w3:refs/r16/src && git show refs/r16/src:pipeline/r14/w3/r16/profiles/$P.json > $PF 2>/dev/null); do sleep 30; done
   echo "PROFILE $P $(sha256sum $PF | cut -c1-16)"
+  python3 -c "import json,sys;d=json.load(open('$PF'));sys.exit(0 if d.get('common') or d.get('arms',{}).get('ml') else 1)" && pf $PF $P diff
   OUT=$C/runs/m/r16sel_${CELL}_$P
   for k in 0 1 2 3; do
     nice python3 -I r16/run_fcabr_fid.py --fidelity $PF screen --w3 "$ROOT" --list sel --config $CONFIG --shard $k/4 --out $OUT > /tmp/${CELL}_${P}_$k.log 2>&1 &
