@@ -140,3 +140,14 @@ Remaining items (NOT blocking; they cannot change any pass/fail):
 - O2: `harness_failures_persisting` counts status "HARNESS_FAIL", which is always 0 after the OK gate. It should count "HARNESS_FINAL", so that the number of complete-case exclusions is printed.
 
 T2 FINAL: SIGN-OFF for 75187ae4 as the verdict kit, with O1/O2 recommended as cosmetic follow-ups.
+
+## §T2d Confirmation on W1's kit claude/r14-w1 a444bddf (on top of 75187ae4)
+- The diff is small, and I read all of it. 9/9 tests pass in test_screen_verdict.py and test_screen_report_logic.py.
+- HARNESS_PERSIST rename: the verdict's values() maps any status other than ok or ARM_FAIL to None, so these rows drop out of the pairs (complete-case). They are not re-played and do not block. OK.
+- "produced no result" counts per arm and per source kind (pass) are in provenance and printed. OK.
+- The keep-ML-first-rung-mismatch sensitivity has been added (values(..., keep_mm=True)). OK.
+- The verdict prints the hashes of windows.json and provenance.json, and its out JSON already records commit, command and input hashes. OK.
+- Still cosmetic, unchanged since §T2c:
+  - O1: the main analysis drops ML-mismatch windows (≤ 2%) while the print says "windows kept unless > 2%". The keep version now exists as a sensitivity, so only the wording is wrong.
+  - O2: `harness_failures_persisting` counts "HARNESS_FAIL". It should count "HARNESS_PERSIST", so the number printed is always 0. The per-arm counts in provenance (failures_per_arm) are correct, so the information is still available.
+T2: SIGN-OFF CONFIRMED for a444bddf. O1 and O2 cannot change any pass/fail; fixing them is recommended but not required.
