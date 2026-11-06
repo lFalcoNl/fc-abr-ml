@@ -19,6 +19,22 @@ SETS = {"primary": dict(prefixes=["screenH", "screen", "screenR"], n=45, lists="
 HARNESS_EXACT = ("late start", "did not start", "Address already in use", "init.mp4 is not available")      # play14 pre-playback harness errors, verbatim (DECISIONS 18:06Z)
 
 
+BASE = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
+LABEL_CFG = {"r15": BASE, "c1a": BASE + "_bm0.3", "c1b": BASE + "_bm0.6", "c2a": BASE + "_bro0.0188", "c4": BASE + "_rfB4_m0.2"}
+
+
+def git(*a, cwd=ROOT):
+    return subprocess.run(["git", *a], cwd=cwd, capture_output=True)
+
+
+def show(ref, rel):
+    r = git("show", f"{ref}:{rel}"); return r.stdout if r.returncode == 0 else None
+
+
+def sha(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest() if Path(p).exists() else None
+
+
 def classify(err, started, zero_media=False):
     """HARNESS only for the exact pre-playback messages of play14 or a log proving zero media requests. "player error ..." and "produced no result" are ARM unless the log proves zero media
     requests; playback started (segments loaded) is ARM; anything else is UNCLASSIFIED (the report refuses verdict input)."""
