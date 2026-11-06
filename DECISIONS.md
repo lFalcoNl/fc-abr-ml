@@ -696,3 +696,4 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - **Choice.** If both pass, take the larger rebuffer gain; ties go to the simpler fix (B, then A). If none passes, R18 confirms frozen R15 unchanged.
   - **Power.** The screen catches harm. It detects only large stall improvements (200 strict-slow windows, 2 replays).
   - **Scope.** The screen result never changes the R18 bar, size, data, seed or failure rules. The screen's outcomes are read only after all its rows are complete. Every screened candidate is reported in the paper.
+- 21:48Z correction: the header above says 21:52Z, but that entry was committed at 21:47:20Z (49f5561e). The commit time is the binding time.
