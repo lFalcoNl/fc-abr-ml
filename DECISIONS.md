@@ -596,3 +596,10 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - R15 is not re-tested separately (A12 default stands); it is the reference arm in R17's screen. The disclosed count of browser confirmatory looks across releases will include R17's.
 - 19:05Z R17 pre-registration Amendment 1 (pipeline/r17/R17_PREREG.md §8), closing R16-V2's review items G1–G13 before any R17 data exists. G1 discloses the 2,000 cap as outcome-informed.
 - 19:12Z R17 pre-registration Amendment 2 (pipeline/r17/R17_PREREG.md §9): completion commits for the F1/F2 identities (W6 7a0b510a/eeb959f4), the Step 0 list (W1 3781ef26) and the draw script (W3 219c4166, not run). Closes the checker's notes n1–n3. All are pre-data.
+- 19:14Z R17 checker (R16-V2), pre-data:
+  - The F1/F2 identities were VERIFIED from git blobs (423c7f63… / a6d971d5…; base b92fedba unchanged; the code matches G5).
+  - R17 identity table: claude/r16-v2 839f791f, pipeline/r17/v2/R17_IDENTITY.json (sha256 a16fe610…).
+  - W3's draw17.py 219c4166 is SIGNED OFF (CHECKS2 §R17-5, 7dd0f595), with three disclosures:
+    - d1: most W1 list files are index-only. Their recording-level exclusion rests on their parent windows*.npz (which are exclusion sources) and on month disjointness. W3 asserts and prints each parent npz as an exclusion source before the draw.
+    - d2: the SHORTFALL "full-month" extension means the first 6,000 windows of days 08..end, in hash order.
+    - d3: Tier G membership depends on whether an extension ran, i.e. on N_S. It is fixed at freeze, before any draw.
