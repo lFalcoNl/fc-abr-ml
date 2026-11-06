@@ -545,3 +545,9 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - No holdout500/stageB500 OUTCOME rows are reachable from any screen tip. Every screen worker had stagedata traces (holdout500, stageB500, reserve_fresh, smoke20 inputs) and the already-unsealed results/stage/reserve_fresh/rows.jsonl on disk via the /realdash14/ sparse path (disclosed).
   - A11 amendment: the confirmation kit's sparse paths must exclude /realdash14/stagedata/, /realdash14/results/stage/ and /realdash14/runs/stage/.
   - The inventory is re-taken after the SECONDARY completes, and the report pins the tips it reads.
+- 17:59Z clarifications (asked by R16-V2, answered before any outcome was read by coordinator, W1, W3 or R16-V2):
+  - A4: "lower 80% bound" is ONE-sided: with negative = good, it is the 80th percentile of the recording-clustered bootstrap distribution of the strict-slow ML−Thr rebuffer difference. Required N = N_obs × ((2.5 + 1.2816) × SE_boot / |bound|)², where SE_boot = the SD of the bootstrap distribution (this includes clustering) and N_obs = the strict-slow windows used. bound ≥ 0 → no advance. The plain per-window-SD formula is reported as a descriptive cross-check.
+  - A2: "worst across all 7 arms" includes c1b.
+  - A3: from screenR-k only files tagged slice k are source; inherited copies of other slices are not.
+  - Kill thresholds follow each rule's own registered wording: C4 "loss ≥ 0.1" (LEDGER_C4, claude/r16-c4), C1_kill "> 0.1".
+  - R16-V2's T3 tolerance is registered in CHECKS2.md (claude/r16-v2 8afc18b6).
