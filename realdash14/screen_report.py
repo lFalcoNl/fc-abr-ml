@@ -9,7 +9,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "realdash14"))
 import score_rows as SR  # noqa: E402
-OFF = {"rp13": 0, "rp9": 100000}
+OFF = {"rp13": 0, "rp9": 100000, "dev4": 200000}
 
 
 def show(ref, rel):
@@ -30,12 +30,12 @@ def main():
     a = ap.parse_args(); labels = a.labels.split(","); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
     subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{a.prefix}-{k}:refs/remotes/origin/claude/r14-w1-{a.prefix}-{k}" for k in range(a.workers)], cwd=ROOT, capture_output=True)
-    want = {w: set(json.loads((ROOT / f"realdash14/lists/{a.list}_{w}.json").read_text())) for w in OFF}
+    want = {w: set(json.loads((ROOT / f"realdash14/lists/{a.list}_{w}.json").read_text())) for w in OFF if (ROOT / f"realdash14/lists/{a.list}_{w}.json").exists()}
     S = collections.defaultdict(dict); name = {}; meta = collections.defaultdict(collections.Counter); tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
     for k in range(a.workers):
         ref = f"origin/claude/r14-w1-{a.prefix}-{k}"
         for L in labels:
-            for w in OFF:
+            for w in want:
                 rel = f"realdash14/runs/screen/screen_{L}_{w}_{k}.jsonl"; rb, lb = show(ref, rel), show(ref, rel + ".logs.jsonl.gz")
                 if rb is None or lb is None: continue
                 nm = {json.loads(l)["i"]: json.loads(l)["name"] for l in rb.decode().splitlines() if l.strip()}
