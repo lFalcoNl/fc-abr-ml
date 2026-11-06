@@ -158,3 +158,34 @@ T2: SIGN-OFF CONFIRMED for a444bddf. O1 and O2 cannot change any pass/fail; fixi
   - O1: the print now states that the MAIN analysis excludes ML first-rung-mismatch windows (≤ 2%) and that the keep-mismatches sensitivity keeps them.
 - Nothing else changed: no edit to screen_report.py and no change to any rule. 9/9 tests pass.
 T2 FINAL: SIGN-OFF on claude/r14-w1 931be120 as the verdict kit. No open items.
+
+## §T1 C4 kill check (DECISIONS A5; LEDGER_C4 line 1, strict ΔVMAF < −0.1 per 18:00Z). Verifies W3 claude/r14-w3 5879c7b4 (C4_KILL16)
+Method (own code: pipeline/r16/v2/extract.py and c4kill_v2.py; output c4kill_v2.json):
+- Data was copied only from the named row directories:
+  - r16sel_<cell>_<member> on the 8 r16-w3-sel-{c01,c15,c16}-* refs;
+  - r16sel_comps_j0/j2, sel_s2d_r150k76 (tbk0.000126 files), sel_v2k76imod and sel_v2_x1ck76 (fugu) on claude/r14-w3.
+  - No tree globbing.
+- Each copy of a member directory that appears on several branches is byte-identical (same sha), and every set has 1200 rows.
+- Member averaging is my own recursive mean of the whole `m` dict. It asserts identical key sets, so it cannot silently drop or shallow-copy a key. ML and each comparator use members 0+2 under final, and the single plain run under none.
+- ΔVMAF is pooled 50/50 over slow/normal (600/600), the same pooling as C1_kill.
+- Holm and secondary_ok come from the registered scorer score_gate14.py with analysis14 from origin/main: the scorer verified sha 19fbb188… against HASHES14.json. B 10000, seed 14050.
+
+Run identity (manifests, every shard):
+- c15 is the fcabr variant `…_batch_rfB4_m0.2`, tree_sha256 4f1c1a39… = the A8 table "c4", kit commit d8a4cde7.
+- c16 is `…_rfB4_m0`, tree c2785395… (ablation, not in A8).
+- fidelity_sha256: final_j0 559c39de… and final_j2 5d01b2e1… equal the sha256 of the committed r16/profiles/final_j0.json / final_j2.json, the same profile hashes as the c01 and comparator inputs. none_j0 = 0618f1ea….
+- Parity: no port exists, because c15/c16 are the fcabr variants themselves. The baseline c01 is W3's own R15 runner; fcabr-base = W3-R15 rests on runner16f preflight (a), 8/8 identical (LEDGER 13:30:50Z/13:33:19Z). That is outside this check.
+
+Results (match W3 exactly: ΔVMAF and Δrebuffer to 1e-15, all 10 z values to 2 decimals):
+| cell | profile | ΔVMAF vs c01 [95% window boot, 2000] | slow / normal | other-9 Holm | secondary_ok | min z (other 9) |
+|---|---|---|---|---|---|---|
+| c15 rfB4_m0.2 | final | −0.1655 [−0.196, −0.136] | −0.328 / −0.004 | 9/9 | True | 4.81 (Fugu Yin) |
+| c16 rfB4_m0 | final | −0.1091 [−0.135, −0.084] | −0.217 / −0.001 | 9/9 | True | 4.84 |
+| c15 | none | −0.1489 | −0.295 / −0.002 | 9/9 | True | 4.28 |
+| c16 | none | −0.1002 | −0.198 / −0.003 | 9/9 | True | 4.31 |
+
+VERDICT (evaluator = final):
+- c15 (the screened C4) is KILLED by part (ii): −0.1655 < −0.1, not within rounding of the threshold. Part (iii) passes. Part (i) is moot.
+- c16 is KILLED by part (ii): −0.1091.
+- Note: under none, c16 is −0.10018, which IS within rounding of −0.1. none is not the evaluator, so this does not affect the verdict.
+- Consequence (A5): C4's screen rows are descriptive only, and the verdict runs with DESC = {c1b, c4}.
