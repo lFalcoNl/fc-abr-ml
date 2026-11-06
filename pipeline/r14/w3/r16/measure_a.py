@@ -1,6 +1,6 @@
 """R16: browser timing constants measured on calib300 half A only (LEDGER 'R16 browser-fidelity sim').  Input: extract_browser.py pickle (W1 score_rows at
 dff65713 over claude/r14-w1-calib-* logs).  -> r16/measured_A.json: stall floor (buffer at 'waiting'), play request -> first request, transfer time vs
-sim15 _download on the same trace (dl_scale = sum ratio of k >= 2, overhead = median excess latency first_byte - start - rtt), per-arm request dead
+sim15 _download on the same trace (dl_scale = sum ratio of k >= 2, overhead = median excess latency first_byte - start - rtt), req_overhead_s = mean (browser start->end minus sim15 _download incl. RTT) per request k >= 2 (a constant per-request cost: the excess is ~flat in link rate, 20-44 ms), per-arm request dead
 time (median gap previous end -> next start while buffer < 6 s, k >= 3; and at k = 1, 2).
   python3 -I r16/measure_a.py BROWSER_PKL"""
 import json
@@ -27,7 +27,7 @@ def main():
     from abr.eval.simulator import _download, _sample_at
     S.set_list(str(HERE.parent / "cand15" / "lists" / "calib300_rp13.json"))
     mk = S.loader()
-    floor, start, ratio_b, ratio_s, lat = [], [], [], [], []
+    floor, start, ratio_b, ratio_s, lat, tot = [], [], [], [], [], []
     gaps = {a: {"k1": [], "k2": [], "k": []} for a in ARMS}
     for (i, slot), v in sorted(B.items()):
         if i not in A or not v["requests"]:
@@ -48,8 +48,10 @@ def main():
             ratio_b.append((r["end"] - r["first_byte"]) / 1000)
             ratio_s.append(_download(tr, ts, r["bytes"] * 8 / 1000, 0.0)[0])
             lat.append((r["first_byte"] - r["start"]) / 1000 - rtt)
+            tot.append((r["end"] - r["start"]) / 1000 - _download(tr, ts, r["bytes"] * 8 / 1000, rtt)[0])
     out = {"source": "calib300 half A (r16/calib300_split.json), all arms", "stall_floor_s": float(np.median(floor)), "start_delay_s": float(np.median(start)),
            "dl_scale": float(np.sum(ratio_b) / np.sum(ratio_s)), "overhead_s": float(np.median(lat)),
+           "req_overhead_s": float(np.mean(tot)),
            "gaps": {COMP[a]: {"gap1_s": float(np.median(g["k1"])), "gap2_s": float(np.median(g["k2"])), "gap_s": float(np.median(g["k"]))} for a, g in gaps.items()},
            "n": {"waiting": len(floor), "requests": len(lat)}}
     (HERE / "measured_A.json").write_text(json.dumps(out, indent=1) + "\n")

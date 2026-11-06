@@ -1,6 +1,7 @@
 """R16 browser-fidelity fit (LEDGER 'R16 browser-fidelity sim', prereg 10:35:56Z).
 Profiles = sim15 Opts R16 fields built from knob groups; each knob value = measured_A.json value x a grid multiplier {0.5, 1, 1.5}.
-Groups: floor (stall_floor_s), transfer (dl_scale - 1 and overhead_s scaled together), start (start_delay_s), gaps (per-arm gap1/gap2/gap per measured_A).
+Groups: floor (stall_floor_s), transfer (dl_scale - 1 and overhead_s scaled together), overhead (constant per-request overhead_s = req_overhead_s; never
+together with transfer: two models of the same delay), start (start_delay_s), gaps (per-arm gap1/gap2/gap per measured_A).
 Loss on half A slow windows = sum over the 5 arms of log(sim mean rebuffer_ratio / browser mean)^2.  Forward selection: start from none; each step adds the
 (group, multiplier) with the lowest loss; it enters only if it cuts the current loss by >= 20%; stop otherwise.  -> r16/FIT16.json (+ every evaluated profile).
   python3 -I r16/fit16.py BROWSER_PKL          (resumable: rows under cand15/runs/m/r16fit/<profile>)"""
@@ -20,7 +21,7 @@ M = HERE.parent / "progF" / "lc" / "models" / "r150"
 ARMS = {"ml": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126", "dashjs_throughput": "dashjs_throughput",
         "dashjs_bola": "dashjs_bola", "robustmpc": "released_robustmpc", "fugu": "released_fugu"}
 MULT = (0.5, 1.0, 1.5)
-GROUPS = ("floor", "transfer", "start", "gaps")
+GROUPS = ("floor", "transfer", "overhead", "start", "gaps")
 
 
 def profile(sel: dict) -> dict:
@@ -31,6 +32,8 @@ def profile(sel: dict) -> dict:
     if "transfer" in sel:
         common["dl_scale"] = round(1 + (ms["dl_scale"] - 1) * sel["transfer"], 4)
         common["overhead_s"] = round(ms["overhead_s"] * sel["transfer"], 4)
+    if "overhead" in sel:                         # constant per-request cost (added after the 10:47Z diagnosis, LEDGER prereg_detail 2); exclusive with transfer
+        common["overhead_s"] = round(ms["req_overhead_s"] * sel["overhead"], 4)
     if "start" in sel:
         common["start_delay_s"] = round(ms["start_delay_s"] * sel["start"], 4)
     if "gaps" in sel:
@@ -102,7 +105,7 @@ def main():
         return L
     cur, curL = {}, ev({})
     while True:
-        cands = [(ev({**cur, g: m}), g, m) for g in GROUPS if g not in cur for m in MULT]
+        cands = [(ev({**cur, g: m}), g, m) for g in GROUPS if g not in cur and not ({g} | set(cur)) >= {"transfer", "overhead"} for m in MULT]
         if not cands:
             break
         L, g, m = min(cands)
