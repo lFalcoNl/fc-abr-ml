@@ -472,3 +472,16 @@ Defensible wording if it passes (from the panel): "Within unmodified dash.js 4.7
 - Consequence (registered now, before any candidate result): the SEL re-rank continues, but only as a descriptive report flagged sim-untrusted. It is used only to check the other 9 tests and VMAF cost, never to rank stall margins. The candidates are then screened directly in the real browser on burned windows: R15 (fresh control), C1 (planner safety margin, best δ from W3's registration), C2a (19 ms browser overhead), C4 (refill rule m=0.20), plus ThroughputRule and BOLA. All arms play the same burned windows in the same run (paired). Primary screen metric: ML−Thr slow rebuffer per candidate vs R15's, with paired bootstrap CI. Kill: no gain over R15 beyond the noise, or VMAF loss > 0.1. A survivor's own browser rho comes from this run.
 - Data: burned windows only (calib300 and other burned rp13/rp9 lists). Never holdout500/stageB500/reserve_fresh/CONF.
 - 14:30Z addendum (R16-V, before any window list was fixed): calib300 is in-sample for C2a (o fitted on half A) and C4 (m on half A; B and the starving set from all 200 slow windows). So the browser screen's PRIMARY windows are burned slow rp13/rp9 windows NOT in calib300 and not in the 67-window CONF overlap (target >= 150). calib300 is optional, secondary and reported separately. The paired R15 control's replay spread vs earlier R15 browser runs on the same windows sets the browser noise floor.
+
+## 2026-11-06 14:40Z: R16 browser candidate screen: analysis registered before any run
+- Arms (same windows, same run, paired): R15 (fresh control, frozen B), C1 B_bm0.3, C1 B_bm0.6, C2a B_bro0.0188, C4 B_rfB4_m0.2, ThroughputRule, BOLA. Kit claude/r16-browser-kit d8a4cde7 + W1's screen kit; burned, observe-only.
+- Windows. PRIMARY: W1's burned rp13/rp9 strict-slow + near-slow windows (within 1.5× of the slow thresholds), recordings disjoint from calib300 and reserve_fresh, minus every recording in any CONF-type list: ~218 windows (24 strict-slow, 194 near-slow). SECONDARY: calib300's 200 slow windows (in-sample for C2a/C4; half B is the less contaminated subset).
+- Primary metric: rebuffer ratio, candidate − R15, paired per window, recording-clustered bootstrap (B = 4000, seed 16), pooled over all primary windows; strict-slow and near-slow reported separately. Complete cases per (candidate, R15) pair; missingness per arm reported.
+- A candidate PASSES the screen only if all of these hold:
+  (a) the pooled primary candidate−R15 rebuffer 95% CI lies entirely below 0;
+  (b) VMAF loss vs R15 (pooled primary) ≤ 0.1;
+  (c) its browser ML−Thr rebuffer advantage on the primary is not worse than R15's;
+  (d) its secondary-set (calib300 half B) candidate−R15 point estimate is not positive.
+- Selection among passers: largest pooled primary gain. The screen tests 5 configs, so the winner is biased upward; the gain is development evidence only, and confirmation needs new never-read data (owner decision). If no candidate passes, the R16 levers are reported as not improving browser stalls.
+- Browser rho per candidate = browser/sim (W3 sim twin rows, final and none profiles) on the same windows; descriptive.
+- Disclosure: conf.json overlaps calib300 by 28 windows / 31 recordings (R16-V); the "67" in the 05:50Z entry is under check (W3 to name the source list).
