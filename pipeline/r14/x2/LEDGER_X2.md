@@ -254,3 +254,14 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
   - κ 9.76: VMAF −0.02, switch part +0.016, Yin −70.
   The switch-part-neutral point (≈ κ 7, interpolated) would leave about +0.1 VMAF and a Yin loss near −30, which is again on the frontier.
   Only the byte saving (about 2–3 MB per session, redownload below every comparator) is a clear gain without a regression. No flag goes to W6.
+
+## N8 (coordinator 01:21Z): N3c-B v1 (κ5.59 + rdk 0.000529) with N7a's consistent-κ charging. Pre-registered 2026-11-06 ~01:35Z, before any N8 row
+- Merge: W3's rdk/tbk byte prices are now also charged inside srch15 RungValues._values_swr (the consistent-κ path), the same as in values(). Bit-identity re-checked on 8 d300 windows:
+  N3c-B v1 rows (runs/m/d300_r15c_r150k76) 8/8 and N7a′ κ4.88 rows 8/8.
+- κ by the unchanged n3c_kappa formula on the combined planner (x2/n8_kappa.py: the same computation, keys as arguments):
+  A = the combined planner at κ 0 = N3 + rdk 0.000529 (cand15/variants15_n8_k0.json), run now on d300 imod K76 R15-0 -> runs/m/d300_n8_r150k76; the pick rows are W3's d300_r15c_r150k76.
+  κ1 = A's pooled VMAF-sum gain / its switch-dB-sum increase vs the pick; κ2 = 2·κ1. Both are fixed before any N8 cell row.
+- Cells: N3 + rdk 0.000529 + srch_swk κ + srch_swr 1, for κ ∈ {κ1, κ2}.
+- Stage 1: d300, imod, K76, R15-0, W3's s1_score.py paired vs the PICK (standard rule). Deltas vs N3c-B v1 are descriptive.
+  Reported: total and redownload bytes vs all 4 comparators and the Thr-rebuffer CI (x2/n7_comp.py). Goal (descriptive): total bytes ≤ BOLA's with no Stage-1 regression.
+- A survivor's flag goes to W6.
