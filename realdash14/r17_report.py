@@ -27,7 +27,7 @@ def main():
     prov = {"report_commit": git("rev-parse", "HEAD").stdout.decode().strip(), "command": " ".join(sys.argv), "n_expected_windows": len(exp_windows), "identity_table": a.identity_table, "identity_expected": ident,
             "input_hashes": {p: sha(ROOT / p) for p in [f"realdash14/lists/{a.list_prefix}_{w}.json" for w in lists] + ["realdash14/r17_report.py", "realdash14/r17_verdict.py", "realdash14/score_rows.py", "pipeline/r14/metrics/score_session.py", "realdash14/onscreen.py", "pipeline/r14/media/vmaf_table.json", "pipeline/r14/media/ssim_table.json"]}}
     prov["input_hashes"][a.identity_table] = sha(a.identity_table)
-    prefixes = ["r17H", a.branch_prefix, a.branch_prefix + "R"]            # G7: re-play branch r17H-<slice>; branches = {}
+    prefixes = [a.branch_prefix, a.branch_prefix + "R", "r17H"]; branches = {}            # K1: original branch if the window is complete there, else r17H (re-play only the listed HARNESS windows)
     for pf in prefixes:
         for k in range(a.n):
             b = f"claude/{pf}-{k}"; r = git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
@@ -105,6 +105,9 @@ def main():
             for m, val in (("cpu_busy", v.get("cpu_busy")), ("wait_ms", v.get("wait_ms")), ("decision_ms_med", v.get("dec_ms_med")), ("start_offset_min", (v["ts"] - smin[r["slice"]]) / 60000.0 if v.get("ts") else None)):
                 if val is not None: diag[(key, r["source_kind"])][m].append(val)
     prov["A6_diagnostic"] = {f"{k_[0]}|{k_[1]}": {m: {"n": len(v), "median": float(np.median(v)), "p95": float(np.percentile(v, 95))} for m, v in d.items()} for k_, d in diag.items()}
+    rp = collections.defaultdict(set)
+    for x in replay: rp[x["week"]].add(x["window"] - OFF[x["week"]])
+    (out / "replay_windows.json").write_text(json.dumps({w: sorted(v) for w, v in rp.items()}))        # K1: the re-play covers ONLY these windows (raw list ids per week)
     (out / "windows.json").write_text(json.dumps(windows)); (out / "provenance.json").write_text(json.dumps(prov, indent=1))
     print(json.dumps({k_: prov[k_] for k_ in ("report_commit", "verdict_input", "refusal_reasons", "failure_classes", "windows_by_source_kind", "row_sha256")}, indent=1)); print("branches found", len(prov["branches_found"]), "| replays", len(replay), "| ML first-rung mismatch windows", len(prov["ml_first_rung_mismatch_windows"]))
 

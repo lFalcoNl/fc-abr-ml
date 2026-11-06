@@ -12,11 +12,23 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "realdash14")); sys.path.insert(0, str(ROOT / "pipeline" / "r14")); sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
 ARMS = {"S": {"ml", "dashjs_throughput"}, "G": {"ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"}}
 ZBAR = 2.5
+from screen_report import classify  # noqa: E402
 GN = {"robustmpc": "released_robustmpc", "fugu": "released_fugu"}
 
 
 def show(ref, rel):
     r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True); return r.stdout if r.returncode == 0 else None
+
+
+LOWER = {"rebuffer_ratio"}                                   # primary metrics: lower is better (the others, yin_qoe_bitrate and vmaf_mean, higher is better)
+
+
+def impute(arms):
+    """C1: an ARM-failed arm gets, on each primary metric, the WORST value among the arms that played that window (all other metrics: the score dict of the worst-rebuffer arm)."""
+    worst_arm = max(arms.values(), key=lambda m: m["rebuffer_ratio"]); fake = dict(worst_arm)
+    for k in ("rebuffer_ratio", "yin_qoe_bitrate", "vmaf_mean"):
+        vals = [m[k] for m in arms.values()]; fake[k] = max(vals) if k in LOWER else min(vals)
+    return fake
 
 
 def collect(tier, n, expect, retries, wcfg, wtree, tmp):
@@ -47,14 +59,17 @@ def collect(tier, n, expect, retries, wcfg, wtree, tmp):
                 if slot in wins[i]["logs"] and "error" not in rows[i]["arms"].get(slot, {}): continue          # an arm that ran fine is never overwritten
                 if "error" in rr[i]["arms"].get(slot, {}): continue
                 wins[i]["logs"][slot] = L; rows[i]["arms"][slot] = rr[i]["arms"][slot]
-    failed = {}
-    for i, w in sorted(wins.items()):
+    failed, imputed, replay = {}, {}, []                      # C1 (DECISIONS 18:06Z rules): HARNESS -> re-play up to 3 attempts; ARM -> impute the window's worst arm on each primary metric;
+    for i, w in sorted(wins.items()):                         # Fugu keeps R15's 3-attempt complete-case rule (failed_sessions); no separate ARM-count rule
         for slot in sorted(arms_exp - set(w["logs"])):
-            err = (rows[i]["arms"].get(slot) or {}).get("error")
-            if len(retries) >= 2 and err: failed.setdefault(i, {})[slot] = {"attempts": 3, "cause": str(err)[:300]}
-            else: fails.append(f"tier {tier} window {i}: arm {slot} missing (retries given: {list(retries)})")
-        if "ml" in w["logs"]:
-            c = (((w["logs"]["ml"].get("extra") or {}).get("meta") or {}).get("candidate")) or {}; ident.add((c.get("config"), c.get("tree_sha256"), c.get("frozen_verified")))
+            err = (rows[i]["arms"].get(slot) or {}).get("error"); att = (rows[i]["arms"].get(slot) or {}).get("attempts")
+            if not err: fails.append(f"tier {tier} window {i}: arm {slot} missing without a recorded error"); continue
+            cl = classify(err, False, False)
+            if cl == "UNCLASSIFIED": fails.append(f"tier {tier} window {i} {slot}: UNCLASSIFIED failure ({str(err)[:80]})")
+            elif cl == "HARNESS" and len(retries) < 2 and (att or 0) < 3: replay.append({"tier": tier, "window": i, "arm": slot})       # re-play (HARNESS only), up to 3 attempts in all
+            elif cl == "HARNESS" or slot == "fugu": failed.setdefault(i, {})[slot] = {"attempts": 3, "cause": str(err)[:300], "class": "HARNESS_PERSIST" if cl == "HARNESS" else "ARM(fugu)"}
+            else: imputed.setdefault(i, {})[slot] = {"cause": str(err)[:300]}                                                          # ARM, not Fugu: imputed (worst arm per primary metric)
+    if replay: fails.append(f"tier {tier}: HARNESS failures await a re-play (<= 3 attempts): {replay[:6]}{'...' if len(replay) > 6 else ''}")
     for i, r in rows.items():
         for s, a in r["arms"].items():
             if "error" in a and s in wins.get(i, {}).get("logs", {}): fails.append(f"tier {tier} window {i} {s}: error")
@@ -66,7 +81,7 @@ def collect(tier, n, expect, retries, wcfg, wtree, tmp):
     if len(envs) != 1 or "null" in envs: fails.append(f"tier {tier}: Chrome/torch identity is not a single value ({len(envs)} values)")             # G12
     if len(wins) != expect: fails.append(f"tier {tier}: {len(wins)} windows, expected {expect}")
     if ident != {(wcfg, wtree, True)}: fails.append(f"tier {tier}: ML identity {sorted(map(str, ident))} != the registered winner ({wcfg}, {wtree[:12]}, True)")
-    return fails, rows, wins, failed
+    return fails, rows, wins, failed, imputed
 
 
 def main():
@@ -75,12 +90,22 @@ def main():
     ap.add_argument("--s-slices", type=int, required=True); ap.add_argument("--s-expect", type=int, required=True); ap.add_argument("--g-slices", type=int, required=True); ap.add_argument("--g-expect", type=int, default=500)
     ap.add_argument("--retries-s", default=""); ap.add_argument("--retries-g", default=""); ap.add_argument("--g-npz", default=""); ap.add_argument("--sim-conf", default=""); ap.add_argument("--out", default=""); ap.add_argument("--B", type=int, default=4000)
     a = ap.parse_args(); tmp = Path("/tmp/claude-0/r17_confirm")
-    fs, rs, ws, fl_s = collect("S", a.s_slices, a.s_expect, [x for x in a.retries_s.split(",") if x], a.winner_config, a.winner_tree, tmp / "S")
-    fg, rg, wg, fl_g = collect("G", a.g_slices, a.g_expect, [x for x in a.retries_g.split(",") if x], a.winner_config, a.winner_tree, tmp / "G")
-    print(f"tier S {len(ws)}/{a.s_expect} windows, failed-after-3 {fl_s or 'none'}; tier G {len(wg)}/{a.g_expect} windows, failed-after-3 {fl_g or 'none'}")
+    if a.mode == "unseal":                                       # C3: early read-only check (a failed verify does not consume the look); the marker is written after verify passes
+        for m_ in (Path(a.out) / "UNSEAL_ONCE_MARKER.json", Path.home() / ".r17_confirm_unsealed"):
+            if m_.exists(): print(f"UNSEAL REFUSED: {m_} exists (the confirmation is a single look; no re-run)"); sys.exit(3)
+    fs, rs, ws, fl_s, im_s = collect("S", a.s_slices, a.s_expect, [x for x in a.retries_s.split(",") if x], a.winner_config, a.winner_tree, tmp / "S")
+    fg, rg, wg, fl_g, im_g = collect("G", a.g_slices, a.g_expect, [x for x in a.retries_g.split(",") if x], a.winner_config, a.winner_tree, tmp / "G")
+    print(f"tier S {len(ws)}/{a.s_expect} windows, failed-after-3 {fl_s or 'none'}, imputed {im_s or 'none'}; tier G {len(wg)}/{a.g_expect} windows, failed-after-3 {fl_g or 'none'}, imputed {im_g or 'none'}")
     if fs or fg: print("VERIFY FAIL: " + " | ".join((fs + fg)[:10])); sys.exit(1)
     dropped_pct = 100.0 * len(fl_g) / max(1, len(wg)); print(f"tier G windows with a failed-after-3 session: {len(fl_g)} ({dropped_pct:.1f}%){' -> REPORTED DEVIATION (> 2%)' if dropped_pct > 2 else ''}")
     if a.mode == "verify": print("VERIFY PASS (nothing scored)"); return
+    # C3: --mode unseal runs ONCE: refuse if a marker exists (in --out and in the home directory); the marker is written before any statistic is computed
+    out_marker = Path(a.out) / "UNSEAL_ONCE_MARKER.json"; home_marker = Path.home() / ".r17_confirm_unsealed"
+    for m_ in (out_marker, home_marker):
+        if m_.exists(): print(f"UNSEAL REFUSED: {m_} exists (the confirmation is a single look; no re-run)"); sys.exit(3)
+    Path(a.out).mkdir(parents=True, exist_ok=True)
+    marker = json.dumps({"utc": __import__("time").strftime("%Y-%m-%dT%H:%M:%SZ", __import__("time").gmtime()), "command": " ".join(sys.argv), "winner": a.winner_config})
+    out_marker.write_text(marker); home_marker.write_text(marker)
     import numpy as np
     import score_rows as SR
     import fcabr.analysis as FA
@@ -89,17 +114,21 @@ def main():
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
     z = np.load(a.g_npz + ".npz", allow_pickle=True); strat = {int(i): str(s) for i, s in zip(z["ids"], z["stratum"])}
-    # tier S: primary 1 = winner - Thr rebuffer (advantage = Thr - ML, positive = ML better), recording-clustered bootstrap, B = 10000, seed 17
+    # tier S: primary 1 = winner - Thr rebuffer (advantage = Thr - ML, positive = ML better), recording-clustered bootstrap, B = 4000 (--B, as registered), seed 17
     sx, rec = [], []
     for i in sorted(ws):
         arms, bad = SR.score_window(ws[i], vmaf, ssim)
+        if i in fl_s: continue                                     # HARNESS_PERSIST on a tier S arm: complete-case, the window is left out (reported)
+        for slot in im_s.get(i, {}): arms[slot] = impute(arms)     # ARM failure: worst-arm imputation
         if bad or set(arms) != ARMS["S"]: print(f"UNSEAL ABORT: tier S window {i} did not score"); sys.exit(1)
         sx.append(arms["dashjs_throughput"]["rebuffer_ratio"] - arms["ml"]["rebuffer_ratio"]); rec.append(str(rs[i]["name"]).split("#")[0])
     SV.boot.__defaults__ = (a.B, 17, None); p1 = SV.boot(sx, rec, a.B); p1z = p1["z"]
     # tier G: analysis14 via the fcabr gate; primaries 2-10 = the nine tests other than thr:rebuffer_ratio
     by_arm = {s: [] for s in ("ml", "dashjs_throughput", "dashjs_bola", "released_robustmpc", "released_fugu")}; frows = []
     for i in sorted(wg):
-        arms, bad = SR.score_window(wg[i], vmaf, ssim); miss = ARMS["G"] - set(arms) - set(fl_g.get(i, {}))
+        arms, bad = SR.score_window(wg[i], vmaf, ssim)
+        for slot in im_g.get(i, {}): arms[slot] = impute(arms)     # ARM failure (not Fugu): worst-arm imputation on each primary metric
+        miss = ARMS["G"] - set(arms) - set(fl_g.get(i, {}))
         if bad or miss or set(arms) != ARMS["G"] - set(fl_g.get(i, {})): print(f"UNSEAL ABORT: tier G window {i} did not score"); sys.exit(1)
         if i not in strat: print(f"UNSEAL ABORT: window {i} not in {a.g_npz}.npz"); sys.exit(1)
         for s in arms: by_arm[GN.get(s, s)].append({"i": i, "name": rg[i]["name"], "m": arms[s], "stratum": strat[i]})
