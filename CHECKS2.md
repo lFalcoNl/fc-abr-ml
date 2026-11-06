@@ -418,3 +418,36 @@ I will next compare this with W1's registered-script output under the §R17-7 to
 - Per-window replay-mean difference: max |Δ| 5.6e-17 (tolerance 1e-6). Pooled mean: Δ 5e-18. Bootstrap p20: Δ 1.1e-17 (same draws, tolerance 1e-9). B 4000, seed 17, 9 recording clusters.
 - Decision: REPRODUCES = False in both. Not borderline.
 FINAL: AGREE. Step 0 does not reproduce, and per §2 R17 STOPS.
+
+# R18 (blind checker R16-V2). Review of the DRAFT pipeline/r18/R18_PREREG.md at main ef454716
+## §R18-0 Blindness
+- I know R15's and Thr's browser values on burned windows: R16's 416 strict-slow windows and the R17 Step 0 windows.
+- I have read no R15 CONF, reserve_fresh, holdout500 or stageB500 rows. No R18 window exists yet.
+
+## §R18-1 Review
+BLOCKING
+- B1 (§4, failure rule: the M2 false-pass path is back). §4 re-plays "any other ARM failure" up to 3 attempts, then DROPS the window from analysis14, with worst-arm imputation only as a sensitivity.
+  - This undoes R16 A2 (ARM failures are never re-played; they are imputed as worst-of-arms) and 18:06Z.
+  - Re-playing R15's own arm-caused failures (hangs, player errors) re-rolls its worst sessions. Dropping windows where R15 failed removes exactly its hard windows.
+  - Fix: (i) re-play only HARNESS failures (the exact pre-playback messages or a zero-request log), at most 3 attempts. (ii) For arm-caused failures, apply the window's worst value over the 5 arms per metric BEFORE analysis14 (pre-processing; analysis14 is unchanged). Keep complete-case as the sensitivity.
+    (iii) Fugu keeps R15's registered 3-attempt "did not finish" rule if that is what R15's looks used, but state it for Fugu only.
+    (iv) Add a symmetric guard: if R15's ARM-failure count exceeds that of any comparator by more than the noise, R15 does not QUALIFY. Or simply impute, so that no guard is needed.
+- B2 (§5 vs §2, simulator procedure contradiction). §5 says "exactly the R15 CONF procedure (gate14/conf_r15.py as registered, evaluator final, members 0+2 …)".
+  - R15's CONF (03:19Z, 06 Nov) ran on the PLAIN sim. The "final" fidelity profile and members 0+2 were created in R16 (fit 13:58Z) and are not part of R15's CONF procedure.
+  - Choose one: plain sim exactly as conf_r15.py (the R15 procedure; z ≥ 4 was registered for it), or final members 0+2 (a new procedure). Then register that choice, with the other reported as descriptive.
+- B3 (§3, selection rule ambiguity). "draw14.enrich_select, first n/2 slow and first n/2 normal in hash order" (R15's rule) conflicts with "a parameterised copy of draw17.py", which keeps KEEP_M = 6000 per month and then applies a Random(seed) shuffle.
+  - Name ONE rule, precisely: per month, which windows (hash order within the first week? which KEEP?); which 200 slow and 200 normal; whether there is one window per recording; and the shortfall order.
+  - The population must match "the same population as R15's earlier looks", as §3 claims.
+
+SHOULD-FIX
+- S1 (§2, wording): the claim that FWER ≤ 0.05 over two looks is not exact. Look 1 used z ≥ 2.5 per primary (p 0.0062) with all 10 required; look 2 uses 2.81 (0.0025). Under the intersection-union logic the error of "passes on some look" is ≤ 0.0062 + 0.0025. That is conservative, so fine; state it that way.
+- S2 (§3, power): give the expected P2 power under BOTH estimates now. Under the burned estimate (N_req 1,690) it is about 90%. Under the fresh estimate (reserve_fresh, −0.00058) it is likely < 10%. The report then cannot be read as a surprise. Disclose that the P2 bar is likely to fail on fresh data.
+- S3 (§4, reassignment and single source): carry over R16 A3. Each window is sourced from one branch (original, else a reassigned branch, else r18H). The r18H re-play covers only the listed windows (my R17 K1). Provenance is recorded per window.
+- S4 (§4, Fugu and arms): give the exact Fugu mode, the released adapter commit, the BOLA variant (bola-fix?) and the RobustMPC build, all as used in R15's looks. Hashes belong in the kit.
+- S5 (§6, verdict parameters): give analysis14's seed (14050?) and B 10,000; that clustering is by recording; the drop/imputation accounting per arm; and that the verdict refuses on a missing session, an identity failure, a non-single env value, or more than 2% ML first-rung deviations.
+- S6 (§4 kit base): claude/r18-kit is built from r17-kit ba8ff586, whose confirmation runner and verdict were NOT signed off (my R17-8 C1–C4: retry-all policy, the draw→runner npz/ids/stratum interface, no once-only unseal guard).
+  These must be fixed in r18-kit. The r17-kit history still contains the sealed-path blobs: disclose this, and the cat-file materialize may extract only its pinned list.
+- S7 (§3, draw17 never ran): assert that r17/draw/DRAW17.json does not exist, so that R17 drew nothing from Option A and R18 is the first draw. The disjointness list should also name the R17 screen lists (unplayed, same windows as R16's) for completeness.
+- S8 (§4, workers): R17 workers have run R17 Step 0. Confirm that their trees have no R17/R16 outcome rows beyond the burned ones and that sealed_guard passes. They are idle workers, so they hold no outcomes of R18 windows by construction.
+
+## §R18-2 (after the freeze) my tolerance will be registered here before unblinding, as in §R17-2: per-window ≤ 1e-6 (relative, all metrics), same-draw bootstrap ≤ 1e-9, identical decisions, sim z to 2 decimals.
