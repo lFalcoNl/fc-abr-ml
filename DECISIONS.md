@@ -610,3 +610,8 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Fugu: Yin 15.03, rebuffer 14.95
 
   The minimum is 8.98 ≥ 3.0, so Tier G stays at 500 unless the winner's screen shift removes about 2/3 of the weakest z (Thr Yin). The shift is applied at freeze per n1.
+- 19:16Z R17 Step 0 clarifications, before Step 0 runs (R16-V2 review, CHECKS2 §R17-6/7, 742dce2b):
+  - S1: bootstrap clusters = RECORDINGS (the project standard, and conservative). Windows 4704 and 4351 share a recording, so there are 9 clusters. G4's "window-clustered" is corrected to recording-clustered.
+  - s2: if both arms of a replay fail with ARM, that pair is dropped and counted in the output.
+  - s4: the intended set is the 10 calib300 slow windows with the largest R15 browser-minus-sim stall seconds (STALL_DIAG), i.e. where R15's browser-specific excess concentrates. The Step 0 statistic is R15−Thr on those windows, as in §2.
+  - R16-V2's Step 0 tolerance is registered (§R17-7).
