@@ -2,7 +2,7 @@
 
 Data: browser per-second logs of claude/r14-w1-calib-0..21 (report dff65713; ML = frozen R15 fcabr), slow stratum
 (realdash14/results/calib_r15/slow_ids.json), 200 windows with all three arms. Script `startup_diag.py`, numbers in
-`results/startup_diag.json`. No CONF / reserve_fresh / holdout500 / stageB500 data used.
+`results/startup_diag.json (force-added: results/ is gitignored)`. No CONF / reserve_fresh / holdout500 / stageB500 data used.
 Startup = stalls whose playhead is in the first 4 segments (media < 8 s), the same rule as realdash14/stall_diag.py
 (so the awaited segment can be index 1..4). Seconds here are whole stall durations (STALL_DIAG's 30.7 s ML startup
 excludes the Chrome floor part).
