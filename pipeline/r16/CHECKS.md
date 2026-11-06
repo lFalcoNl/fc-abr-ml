@@ -394,10 +394,23 @@ Pairing and metrics (plan):
   - c4 (rfB4_m0.2): 4f1c1a39...
 - Identical when computed on W1's fcabr tree. The table depends only on config identities, not on any screen outcome.
 
-### R16-V disclosure (17:5xZ): screen outcome values seen before the 17:50Z 'nobody has read' entry
-- My calculator validation runs (about 17:45-17:55Z, on partial screen logs) printed per-candidate PRIMARY/SECONDARY aggregates, and I read them.
-- None was shared, committed or sent.
-- I disclosed this to the coordinator before taking the A-tasks. The coordinator decides whether R16-V's sign-off of part A remains acceptable.
+### R16-V disclosure: screen outcome values seen before the 17:50Z 'nobody has read' entry (preserved, not opened again; coordinator 17:50Z)
+- What I read, timed from the file mtimes (my first message to the coordinator estimated ~17:45-17:55Z, which was too late; these are the correct times):
+  - ~17:31-17:32Z: the output of the validation run that ended 17:31:09Z (per-candidate aggregates on partial PRIMARY/SECONDARY, with degenerate CIs).
+  - ~17:35Z: the output of the bug-fixed re-run that ended 17:34:53Z. That output was printed into my session, not into a separate file; its JSON is screen_trial.json. It held per-candidate aggregates with real CIs and rule (a)-(d) flags.
+  - Both reads are before the 17:48:21Z DECISIONS commit and before the coordinator's 17:48:53Z message reached me.
+- Preserved files, untouched from now on. Content kind only, no values given:
+
+| path (scratchpad = /tmp/claude-0/-home-user-fc-abr-ml/c52bd36f-2cf4-529b-8b0c-2da526e6aaac) | sha256 | bytes | mtime (UTC) | content kind |
+|---|---|---|---|---|
+| scratchpad/screen_trial.json | 308038e9606d5d36d93deae943d2df39295849d95dd4abcadf17db8bb9045ea3 | 3795 | 2026-11-06 17:34:53 | per-candidate aggregate screen outcomes (partial data), fixed-run JSON |
+| tasks/bcjm0rbak.output | e245ee7df589873c73e01a6b0763a48cba557cabe7b2f01a517cd0b6af01f12b | 3417 | 2026-11-06 17:31:09 | stdout of the first value-producing run: per-candidate aggregates, degenerate CIs |
+| tasks/bnobmyfk1.output | 5fea0ca5bb14816fd5af4ac58cf10d2f81d2e835aa28f1f71636ac66af85a32c | 501 | 2026-11-06 17:27:13 | import-error traceback only (no outcome values) |
+| scratchpad/screen_trial.tmp/ (842 files) | (directory) | 41157961 | newest 2026-11-06 17:34:33 | raw copies of screen event-log files (scorer inputs) |
+
+- None of this was shared, committed (beyond this metadata) or sent.
+- R16-V's role from here (coordinator 17:50Z): outcome-INDEPENDENT items only (the A8 table; mechanical review of W1's kit fixes). The verdict sign-off, the C4 kill check and the screen recompute move to a fresh blind checker, R16-V2. R16-V gives no screen-derived impression to anyone.
+- My calculator `pipeline/r16/v/screen_check.py` was committed in d8f64e1c (17:27:05Z) and last changed in 02cf5c8a (17:35:06Z). R16-V2 should not use it.
 
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
