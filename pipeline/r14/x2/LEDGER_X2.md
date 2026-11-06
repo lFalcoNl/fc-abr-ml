@@ -187,3 +187,23 @@ hys5 is the only cell that keeps the primaries (min z 3.50) and closes the Robus
 - Reading: on-policy, regret-weighted data improves the forecaster's own loss but not the decisions on held-out recordings (slow −1.3%, CI includes 0).
   This agrees with MISTAKES.md: the binding error is information that the observation features do not carry, not a fitting or weighting problem.
 - Files: x2/n5/results/r1/ (models, rq map, eval_E, held-out). Nothing goes to D300; nothing goes to W6.
+
+## DIAG R15 (coordinator 00:19Z): descriptive diagnostic package, NO selection. Pre-registered 2026-11-06 ~00:30Z
+Subject: N3c κ5.59 at R15-0 (W3 1d49def2; rows runs/m/d300_r15c_r150k76; cand15/lists/d300.json = 200 slow + 100 normal SEL windows; instance i mod 5; K76).
+Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + switch/rung-mix split).
+- D1, where we still lose:
+  - Per-window ML advantage vs RobustMPC and vs Fugu on Yin (bitrate), VMAF, rebuffer ratio and the ssim_db switch part. Oriented so + = ML better.
+  - Regimes are fixed bins from the window's true capacity over its first 100 s:
+    - mean capacity: < 2 / 2–6 / 6–20 / ≥ 20 Mb/s;
+    - variability: CV of the per-second capacity < 0.5 / ≥ 0.5;
+    - outages: number of maximal runs of seconds below 360.5 kb/s, 0 / ≥ 1.
+  - Contribution of regime g = pooled weight (0.5/n_slow or 0.5/n_normal per window) × the sum of its windows' advantages. The loss share is a regime's negative contribution over the sum of all negative regime contributions.
+  - Reported: the top 3 losing regimes per metric × comparator, each with the 3 worst windows.
+- D2, headroom with the new action:
+  - Clairvoyant N3c = the same cell (N3c levers, R15-0, K76, rung-2 start, never-abandon fetch rule, same J incl. κ) with every scenario replaced by the true future (progF blend:1 world, as the D1 ladder w = 1).
+  - Also the clairvoyant pick (no N3/κ), to separate the action's own headroom.
+  - Paired vs N3c on d300: Yin, VMAF, rebuffer, switch part, by regime and pooled (recording-clustered CI).
+- D3, startup:
+  - Regret is computed with the harness on N3c's own decisions, extended to the N3 action: the oracle value of rung r is max over fastSwitch on/off of the search on the truth, minus κ·switch_dB(r). Regret = oracle max − the oracle value of the chosen (rung, fs).
+  - Reported: the share of total regret in the first 4 decisions (k ≤ 4, slow/normal), and the clairvoyant's first-4 rungs, fs choices and new-segment arrival times vs N3c's.
+- Checks: N3c through the harness must reproduce W3's rows (copies) on every d300 window. All outputs are descriptive and select nothing.
