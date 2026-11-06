@@ -177,7 +177,26 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - C2's sensitivity scoring is skipped because overhead never entered the fit, so 'final minus overhead' is the final profile. My C2 circularity concern (the evaluator adds the overhead C2 corrects for) is therefore moot.
   - C4's c15/c16 are registered (12:00:58Z) under the final profile AND the plain sim15. They run through the fcabr runner, which is why `cells16.json` lists only c01-c10.
 
-Still to do: the B look result with the final profile; the SEL margin vs Thr against the ensemble spread.
+### 1m. Half-B single look (92dc6734, 14:15:27Z): FAIL: CONFIRMED (independent recomputation, `v/blook_check.py`)
+- I recomputed with my own code from the committed B rows (20 dirs: none and gaps1, 5 members, slow and normal), using a recording-clustered bootstrap with 4000 draws and a different seed (2026). The conclusions are the same as W3's.
+
+| slow, final (gaps x1) | browser | sim (5-member mean) | r | browser - sim, 95% CI |
+|---|---|---|---|---|
+| ML | .01217 | .00944 | 1.29 | +.0027 [+.0005, +.0057] (excludes 0) |
+| Thr | .01523 | .01390 | 1.10 | +.0013 [-.0009, +.0038] |
+| BOLA | .01336 | .01285 | 1.04 | +.0005 [-.0018, +.0029] |
+| RMPC | .05177 | .04681 | 1.11 | +.0050 [-.0009, +.0105] |
+| Fugu | .07024 | .06801 | 1.03 | +.0022 [-.0049, +.0091] |
+
+- rho (slow) = r_ml / r_thr: none 1.119 [0.85, 2.14]; final 1.176 [0.92, 2.09]. The final profile moves rho AWAY from 1. Under the registered rule the fitted sim is NOT trusted for ranking.
+- Cross-check: member 0 of W3's 'none' B rows equals my 1c plain-sim values exactly (ML .00858, Thr .01272, BOLA .01075, RMPC .04273, Fugu .06239).
+- Normal stratum: browser ML rebuffer is 0 on all 51 B normal windows, so rho is undefined there.
+- CONCERN (bias in the ML's favour on the other tests): under the final profile, the sim over-stalls the comparators on normal windows. BOLA r .03, RMPC .38 and Fugu .08 all have CIs excluding 0, with sim above browser.
+  - The per-arm request gaps (dash.js 0.19-0.23 s, RMPC 0.40 s, Fugu 0.50 s at k = 1, 2) add startup stalls in the sim that the browser does not show on fast links.
+  - The SEL re-rank under this profile will overstate the ML's margins on the RMPC and Fugu rebuffer tests (and Yin) in the normal stratum. Those 9 'other' tests should be read under the 'none' profile too.
+- Reading: the measured gaps close the comparators' gap on B (Thr 1.23 -> 1.10, BOLA 1.26 -> 1.04) but leave about 29% of the ML's excess, which they also leave on A (1c, 1k). The ML's browser stall excess is not reproduced by any physically measured knob tried. It looks ML-specific and window-specific (STALL_DIAG: concentrated in about 10 windows).
+
+Still to do: the SEL re-rank and the candidate cells (C2 c11/c12, C4 c15/c16) under the flagged evaluator with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
 
