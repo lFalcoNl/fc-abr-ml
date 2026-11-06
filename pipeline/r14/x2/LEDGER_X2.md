@@ -231,3 +231,13 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
   - redownload: N7a and N7b below every comparator.
   - Rebuffer vs Thr stays positive: N3c +0.0021, N7a +0.0023, N7b +0.0018 (all CIs exclude 0).
 - Reading: both removals of the procrastination bias buy VMAF (and Yin for N7b) and cut bytes, but they spend switch part, which κ was buying. Under the registered rule both die. No flag goes to W6.
+
+## N7a′ (coordinator 00:41Z approved): consistent κ (srch_swr) with κ re-derived by the UNCHANGED N3c formula. Pre-registered before any N7a′ row
+- κ1 = W3's cand15/n3c_kappa.py formula, unchanged: the pooled per-session VMAF-sum gain of N3 (srch_fs, κ 0) vs the pick, over the pooled per-session switch-part-sum increase (dB). κ2 = 2·κ1.
+  Computed on R15-0 rows, the forecaster of this screen:
+  - N3 rows: run now on d300 imod K76 r150 (run_screen2, out d300_n7p_r150k76, variants15_n7p_n3.json);
+  - pick rows: W3's runs/m/d300_r15c_r150k76.
+  κ values are fixed by that computation before any N7a′ cell row exists.
+- Disclosure: the formula is planner-agnostic (it prices N3's extra switching, not the charging scheme). If κ1 ≈ 5.59, the κ1 cell is close to the killed N7a and only κ2 is a materially new point.
+- Cells: N3c levers + srch_swr 1 at κ1 and at κ2. Screen D300 vs N3c κ5.59 @R15-0, W3's Stage-1 rule (s1_score.py).
+  Reported: bytes and redownload vs all 4 comparators, rebuffer vs Thr CI (n7_comp.py). A survivor's flag goes to W6.
