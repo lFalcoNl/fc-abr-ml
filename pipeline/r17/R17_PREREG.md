@@ -126,3 +126,19 @@ The simulator's stall change is reported but never used (the sim is untrusted fo
   - The confirmation runner and verdict script are part of claude/r17-kit and are signed off by R16-V2 before the confirmation launches.
   - The F1/F2 identity table: see G7.
 - **G13.** Neither the browser confirmation result nor the sim CONF result is read by anyone until BOTH runs are complete and the coordinator unblocks the verdict.
+
+## 9. Amendment 2 (pre-data completion commits and checker notes n1–n3; no R17 outcome exists yet)
+- §7 completion commits, each committed before the data it governs:
+  - **F1/F2 identities (W6):** claude/r17-variants 7a0b510a, identity note eeb959f4 (fcabr/variants/configs/floor/IDENTITY_R17.md).
+    - F1 = `…_batch_bf0.15_g1.5`, tree 423c7f63…
+    - F2 = `…_batch_bf0.3_g2.0`, tree a6d971d5…
+    - Base verifies (b92fedba).
+    - Mapping to G5: P20 of the 2-s horizon capacity forecast < g × ladder_kbps[1] (365 kb/s), i.e. 547.5 kb/s for F1 and 730 kb/s for F2. While it holds, stall terms use max(0, buf − b_f). Rung 0 is already in the action set; segment 0 keeps first_rung = 2. Inert (bit-identical to the base) when the condition is false.
+  - **Step 0 list (W1):** claude/r17-kit 3781ef26 (realdash14/lists/r17_step0.json). It holds the 10 calib300 slow windows with the largest R15 browser-minus-sim stall seconds; rp13 ids are 4704, 3153, 3864, 4563, 1826, 5105, 523, 3208, 4351, 2998. Runner step0_run.sh REP (REP = 0..4, order seed 17 + REP).
+  - **Draw script (W3):** claude/r14-w3 219c4166 (pipeline/r14/w3/r17/draw17.py; supersedes f57252c5; NOT run).
+    - Strict-slow = draw14.is_slow, sha-checked against HASHES14 (426a8a1d). It agrees with the w4b flag on all 3,000 windows4_dev windows.
+    - The draw refuses without --go and r17/FROZEN, and allows only one draw.
+- **n1 (Tier G power rule).** The projected z for each of the 9 Tier G primaries = the R15 reserve_fresh z, scaled by √(n/297), and SHIFTED by the frozen winner's winner−R15 difference in Yin and VMAF measured on the screen (strict-slow windows, vs R15; this is disclosed as a slow-window estimate). If a projected z is still < 3.0 at the 1,000 cap, Tier G proceeds at 1,000 and the shortfall is reported.
+- **n2.** The draw uses draw14.is_slow, as above.
+- **n3.** The identity table, frozen_verified and the ML first-rung check are enforced in the confirmation runner (Tier S and Tier G) as well as in the screen.
+- **Step 0 and the screen run only on the fresh claude/r17-kit containers (§6).** W3's dev-box cleanup to free disk for the draw may delete only W3-generated files that are already pushed or re-downloadable; W3 lists them in its LEDGER.
