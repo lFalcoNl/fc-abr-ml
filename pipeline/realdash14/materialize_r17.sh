@@ -10,6 +10,17 @@ b770f70e28cbc2d0f2ba5c02344dc600ce7a98bf3c6868ff879a014861ea43b3  datasets/puffe
 ec18663fe224ebd0ecb51e9dba29c811421b7a933f4002510dd7ae9303934f75  datasets/puffer/windows4_dev.npz
 7b5815eff723aea70a8e8329376dc6c6ccf153c83d8909a6b8caa03fc70546fb  datasets/puffer/windows4_dev.json'
 FILES=$(echo "$PINNED" | awk '{print $2}')
+# the session clone may be SPARSE (skip-worktree for big files): add the exact inputs to the sparse set first (non-destructive), then check them out
+if git sparse-checkout list >/dev/null 2>&1; then
+  if [ "$(git config --get core.sparseCheckoutCone)" = "true" ]; then
+    DIRS=$(for f in $FILES "$@"; do dirname "$f"; done | sort -u)
+    git sparse-checkout add $DIRS 2>/dev/null || true
+  else
+    PATS=$(for f in $FILES "$@"; do echo "/$f"; done)
+    git sparse-checkout add $PATS 2>/dev/null || { printf '%s\n' $PATS | git sparse-checkout add --stdin 2>/dev/null || true; }
+  fi
+  git sparse-checkout reapply 2>/dev/null || true
+fi
 git checkout HEAD -- $FILES "$@" 2>/dev/null || true
 bad=0
 echo "$PINNED" | while read -r sum f; do
