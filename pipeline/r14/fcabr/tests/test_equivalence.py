@@ -148,3 +148,24 @@ def test_recorded_n3c_check() -> None:
         pytest.skip("no recorded N3c check")
     s = json.loads(f.read_text())["fix"]
     assert s["sessions"] == s["identical"] == 1200 and not s["not_identical"]
+
+
+@pytest.mark.parametrize(
+    "sub",
+    [
+        "srch_abm_rqbins1_never_j2_k76_f100",
+        "srch_abm_rqbins1_never_j2_k76_f100_fs",
+        "srch_abm_rqbins1_never_j2_k76_r150",
+        "srch_abm_rqbins1_never_j2_k76_r150_fs_rdk0.000529",
+        "srch_abm_rqbins1_never_j2_k76_r150_fs_swk5.59_rdk0.000529",
+        "srch_abm_rqbins1_never_j2_k76_r150_fs_swk4.85_rdk0.000529_swr",
+        "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr",
+    ],
+)
+def test_recorded_fast_d300_run_is_identical(sub: str) -> None:
+    """fcabr against the stack's committed D300 rows (W3 d300_s1fix_f100k76; X2 d300_n8_r150k76): all 300 identical."""
+    f = RESULTS / sub / "FAST_D300_SUMMARY.json"
+    if not f.exists():
+        pytest.skip("no recorded D300 run")
+    s = json.loads(f.read_text())
+    assert s["sessions"] == s["committed_sessions"] == s["identical"] == 300 and not s["not_identical"]
