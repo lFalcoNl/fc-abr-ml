@@ -338,6 +338,7 @@ Pairing and metrics (plan):
   - windows4_test was checked with its `names` array only; no traces were read.
   - train6: its names are not in git (windows6_train6.npz is a local cache). It is disjoint by construction: train6 is Puffer 2022-01-01..14, windows4_dev is 2022-03-01..07, and a Puffer recording is one session. Not checked by name.
   - Note: the pooled primary of 610 is now 64% windows4_dev, which is Puffer 2022 rather than the 2023 rp13 week. The registered per-source reporting matters. A candidate whose gain comes from one source only should be read with that in mind.
+- W1 e575f4ec (15:07Z, run launch): the dev4 loader pins windows4_dev.npz to the verified sha256 (ec18663f...) and refuses any other file. The sparse checkout adds only `datasets/puffer/windows4_dev.*`; windows4_test is never fetched by workers. CONFIRMED. At 15:25Z the screen is running (29 `claude/r14-w1-screen-*` branches).
 
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
