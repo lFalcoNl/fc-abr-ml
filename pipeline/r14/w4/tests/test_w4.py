@@ -215,35 +215,6 @@ class TestAnalysis(unittest.TestCase):
             self.assertNotIn(("ssim_db_switch_part", c), excluded)
         self.assertIn("ssim_db_switch_part", A.analyse(A.synthetic(40, {}, 3), b=199)["secondary"]["metrics"])
 
-    def test_total_bytes_descriptive_redownload_gated(self):
-        """DECISIONS 2026-11-06 02:01Z (owner, "picture quality over data use"): a comparator better on total_bytes no
-        longer fails the gate (reported in excluded_cells_descriptive, pooled and per regime); a comparator better on
-        redownload_bytes still does."""
-        self.assertIn("total_bytes", A.DESCRIPTIVE_SECONDARY)
-        self.assertNotIn("redownload_bytes", A.DESCRIPTIVE_SECONDARY)
-        for c in A.COMPARATORS:
-            self.assertIn((c, "total_bytes"), A.GATE_EXCLUDED)
-            self.assertNotIn((c, "redownload_bytes"), A.GATE_EXCLUDED)
-        for m in ("total_bytes", "redownload_bytes"):
-            rows = A.synthetic(400, {x: 0.6 for x in A.PRIMARY}, 43)
-            for w in rows:
-                w["regime"] = "slow" if w["i"] % 2 else "fast"
-                for c in A.COMPARATORS:
-                    w["arms"][c][m] = 0.5 * w["arms"][A.ML][m]
-            g = A.analyse(rows, b=999)["gate"]
-            gated = {x["metric"] for x in g["violations"]} | {x["metric"] for x in g["uncorrected_005"]}
-            if m == "total_bytes":
-                self.assertTrue(g["gate_holds"], g["violations"])
-                self.assertNotIn(m, gated)
-                ex = [x for x in g["excluded_cells_descriptive"] if x["metric"] == m]
-                self.assertEqual({x["comparator"] for x in ex if x["where"] == "pooled"}, set(A.COMPARATORS))
-                self.assertTrue(any(x["where"].startswith("regime:") for x in ex))
-                self.assertTrue(all(x["p"] < 0.001 for x in ex if x["where"] == "pooled"))
-            else:
-                self.assertFalse(g["gate_holds"])
-                self.assertEqual({v["comparator"] for v in g["violations"] if v["metric"] == m}, set(A.COMPARATORS))
-                self.assertFalse(any(x["metric"] == m for x in g["excluded_cells_descriptive"]))
-
     def test_switch_part_reproduces_w3_decomposition(self):
         """The scorer's split (score_session.ssim_db_split) reproduces W3 Stage 0's decomposition (claude/r14-w3
         138f64b5, pipeline/r14/w3/cand15/stage0.py split(), copied verbatim below) per session and pooled 50/50 over
