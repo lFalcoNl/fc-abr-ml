@@ -352,7 +352,12 @@ Pairing and metrics (plan):
   - Pipeline check: R15 c01 on plain SEL (sel_s2d + committed plain comparators) reproduces DECISIONS 02:55Z exactly: 10/10, min z 4.35 (Fugu Yin), Thr rebuffer z 7.41.
   - Under 'none' (plain sim15; c09 none_j0 + committed plain comparators): 10/10 Holm-rejected, gate_holds, secondary_ok.
     - z: Thr Yin 17.59, Thr reb 7.81, Thr VMAF 18.34; BOLA Yin 18.79, VMAF 23.73; RMPC Yin 34.57, reb 20.53, VMAF 19.90; Fugu Yin 4.29, reb 21.27.
-  - Under 'final' (the registered evaluator, members 0 and 2): pending W3's comparator rows (runs/m/r16sel_comps_j0/j2).
+  - Under 'final' (the registered evaluator; W3 31781476 comparator rows runs/m/r16sel_comps_j0/j2; members 0 and 2 averaged per window):
+    - Sanity: the final comparator rows differ from the plain ones on about 55% of windows, and j0 vs j2 differ on all 1200.
+    - C1a: 10/10 Holm-rejected, gate_holds, secondary_ok. z: Thr Yin 17.75, Thr reb 8.96, Thr VMAF 18.37; BOLA Yin 19.36, VMAF 23.62; RMPC Yin 34.89, reb 21.02, VMAF 19.96; Fugu Yin 4.80, reb 21.13.
+    - R15 c01 reference, same rows: 10/10, min z 4.90 (Fugu Yin), Thr reb 8.78.
+  - VERDICT C1a (bm0.3): survives the registered C1_kill. The other 9 primaries are all Holm-rejected under the evaluator (and under the plain sim), and the VMAF loss of 0.059 is within 0.1.
+    - Caveat: under 'final' the comparators are over-stalled on normal windows (1m). The pass does not depend on that, because it also holds under 'none'.
 - W3 bc0f2511 (15:48:18Z): c10 is recorded as KILLED under the registered rule, correcting the 15:3xZ entry. CONFIRMED. c09's other-9-primaries part is pending the comparator rows.
 
 ## 3. Data hygiene
