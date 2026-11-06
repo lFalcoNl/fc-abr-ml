@@ -262,6 +262,24 @@ Still to do: the SEL re-rank and the candidate cells (C2 c11/c12, C4 c15/c16) un
   - The committed outputs reference only calib300 window ids: 14 starving and top ids, n_slow_complete 200, all inside the split.
   - No sign of access. CONFIRMED as far as the committed code and outputs show; I cannot inspect C4's machine.
 
+### R16 browser kit (claude/r16-browser-kit d8a4cde7): C1 + C2 + C4 as fcabr variants with one resolver: CONFIRMED
+- Frozen tree unchanged.
+  - `frozen.verify(R15) == []`, tree b92fedba.
+  - `named.tree_sha256(<plain R15 name>)` returns the same frozen hash.
+  - The only edits outside `fcabr/variants/` and the tests are 1-line changes in `fcabr/pipeline/{screen,manifest}.py` (resolver import), which the manifest does not hash.
+- Tests with real torch 2.15.0: 17 passed (test_browser_risk 5, test_refill 6, test_buffer_margin 6). They include the bit-identity of the off path and of the wrapped path with neutral values.
+- Each name resolves to exactly its registered parameters, all on the R15 base:
+  - C1 `_bm0.3` / `_bm0.6`: margin_s 0.3 / 0.6, as registered in W3's LEDGER ('R16 SEL re-rank', c09/c10).
+  - C2a `_bro0.0188`: overhead_s 0.0188, lower_rate_scale 1.0 (o only).
+  - C2b `_bro0.0188_lrs0.96`: overhead_s 0.0188, lower_rate_scale 0.96. It is also shipped; it is registered, but the coordinator's list named only C2a.
+  - C4 `_rfB4_m0.2`: buffer 4.0 s, margin 0.20, quantile 0.2, horizon 2 s. `_rfB4_m0` is the registered ablation.
+  - Variant names are unique across families (checked by the resolver).
+- Identity with the source sessions:
+  - `refill.py` = C4 b381c3b2 except the configs path (configs/refill/).
+  - `browser_risk.py` = C2 02e9d350.
+  - `buffer_margin.py` is a port of W3's `srch_bm`. In the sim the lever is `rebuild_state(K, k, max(0, buf - bm), ...)`, where ptr = k and nmax = k - 1 do not depend on buf. fcabr's `BatchSearch.values` derives the unplayed range from s.buf. So replacing state.buf while playing is equivalent. Only the planner's state changes; the record, fastSwitch, ABANDON mirror and log keep the measured buffer.
+- Note: C4's earlier port concern (P20 at grid point vs mean over 2 s) applies to W3's sim port, not to this fcabr variant. The browser kit uses the fcabr variant, which is the registered definition.
+
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
