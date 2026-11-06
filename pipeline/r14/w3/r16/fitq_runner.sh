@@ -7,13 +7,7 @@ set -uo pipefail
 K=$1; N=$2
 W3=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$W3/../../.." && pwd); C=$W3/cand15
 cd "$ROOT"
-git fetch -q origin c505f86f 87099187 ba7aae4c 2>/dev/null || git fetch -q origin
-[ -d /home/user/fc-abr ] || git worktree add -q --detach /home/user/fc-abr c505f86f
-[ -d /home/user/fc-abr-fable ] || git worktree add -q --detach /home/user/fc-abr-fable 87099187
-[ -d /home/user/fc-abr-w6 ] || git worktree add -q --detach /home/user/fc-abr-w6 ba7aae4c
-python3 -c "import torch, numpy, scipy, itu_p1203" 2>/dev/null || { pip install -q torch==2.15.0 numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 pyyaml \
-  && pip install -q "git+https://github.com/itu-p1203/itu-p1203.git@124b07dc4ffdcb11ea45f995476ddcf92e4dc28a"; pip cache purge > /dev/null 2>&1 || true; }   # = dev box versions
-python3 -c "import torch, numpy, scipy; print('versions', torch.__version__, numpy.__version__, scipy.__version__)"
+bash "$W3/r16/setup16.sh" > /tmp/setup16.log 2>&1; tail -3 /tmp/setup16.log; grep -q SETUP16_OK /tmp/setup16.log || { echo "SETUP FAILED (see /tmp/setup16.log)"; exit 1; }
 NPZ=/home/user/calib300_windows.npz
 if [ ! -f $NPZ ]; then git fetch -q origin r16-w3-calibdata && git show FETCH_HEAD:calib300_windows.npz > $NPZ; fi
 [ "$(sha256sum $NPZ | cut -c1-16)" = 3373666176edb35d ] || { echo "calib npz sha mismatch"; exit 1; }
