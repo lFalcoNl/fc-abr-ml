@@ -8,6 +8,7 @@ export PYTHONDONTWRITEBYTECODE=1 RD14_BLIND=1 RD14_MEDIA=${RD14_MEDIA:-/home/use
 . "$(dirname "$0")/ml_env.sh"
 cd "$(dirname "$0")/../.."
 python3 -I realdash14/sealed_guard.py || exit 1
+sh pipeline/realdash14/materialize_r17.sh || exit 1           # fresh containers: fetch + verify the large tracked inputs
 cd abr_v2
 export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
 python3 ../realdash14/play14.py --week rp13 --windows ../realdash14/lists/r17_step0_rp13.json --arms ml,dashjs_throughput --lanes 4 --play-s 100 --order-seed $((17+REP)) \
