@@ -1,33 +1,50 @@
-"""R17 §5 confirmation draw (pipeline/r17/R17_PREREG.md, main 9d5265d0). Committed BEFORE any draw; RUNS ONLY AFTER A WINNER IS FROZEN.
+"""R17 §5 confirmation draw (pipeline/r17/R17_PREREG.md, main 9d5265d0: §5, G9, G10, G11). Committed BEFORE any draw; RUNS ONLY
+AFTER A WINNER IS FROZEN.
 
 Source: W3's Option A never-read months (r16/CONF_SOURCES16.md a3fa477c, R16-V verified), the 10 with complete first weeks:
     2022-05 2022-08 2022-10 2022-12 2023-04 2023-06 2024-02 2024-03 2024-09 2024-11
-Procedure (seed SEED = 17, fixed here):
- 1. Month order = random.Random(SEED).shuffle(sorted(MONTHS)); written to r17/DRAW17.json BEFORE anything is downloaded.
- 2. Take months in that order; each month contributes its first week (days 01..07, the unit of every earlier draw), streamed with the
-    locked PREREG4 trace rule (puffer4.session_windows4 via the puffer6 stream path) and, exactly like puffer6.build, keeps the
-    first KEEP_M = 20000 windows of the week in hash order (puffer._order_key). Every day of the week must have data, else the month
-    is skipped (recorded).
- 3. Each window is classified from trace METADATA ONLY: strict-slow = recal15.calpool.w4b(capacity trace) (R16's strict-slow rule:
-    8-s mean < 1500 kbps or median < 6000 kbps over the first 100 s; it reproduces W1's 392 dev4 strict-slow windows). No ABR is run.
- 4. Recordings (window name before '#') that appear in ANY used or protected list are dropped (EXCLUDE below; checked like dev4).
-    One window per recording (the first in hash order).
- 5. Tier G FIRST: 500 windows, seeded (Random(SEED + 1)) stratified random sample of the eligible draw, 250 strict-slow + 250 not
-    strict-slow (the R15 browser looks' 50/50 strata), distinct recordings.
- 6. Tier S pool: every other eligible strict-slow window, recording-disjoint from Tier G, in hash order. Months are added in the
-    drawn order until the pool holds >= POOL_MIN = 2000 (the R17 cap). At freeze, Tier S = the first N_S of the pool,
-    N_S = min(2000, max(1000, N_req of the frozen winner)) (R17 §5) — chosen by the freeze, not by this script.
- 7. Outputs (all under r17/draw/): DRAW17.json (order, months used, counts, sha256s), tierG.json, tierS_pool.json (lists in the
-    cand15/lists format: i, set, pos, name, stratum, seed = pos % 5) and tierG/tierS_pool window npz (set, pos, names, cap, rtt) for
-    runner mode, plus their *_windows.sha256. Lists are committed before any confirmation session runs.
---check prints only the exclusion-set size (no download, no draw). Guards: refuses unless --go is given AND pipeline/r14/w3/r17/FROZEN exists (written only when the coordinator reports the freeze),
-and refuses if r17/draw/DRAW17.json already exists (single draw). Nothing in this file reads an outcome.
-  python3 -I pipeline/r14/w3/r17/draw17.py --go          (W3 dev box; R15_MAIN = /home/user/fc-abr for the puffer modules)"""
+Procedure (SEED = 17, fixed here):
+ 1. Month order = random.Random(SEED).shuffle(sorted(MONTHS)); written to r17/draw/DRAW17.json BEFORE anything is downloaded.
+ 2. Every month contributes its first week (days 01..07, the unit of every earlier draw), streamed with the locked PREREG4 trace
+    rule (puffer4.session_windows4 via the puffer6 stream path). Exactly like puffer6.build (windows6_dev14 etc.), each month keeps
+    the first KEEP_M = 6000 windows of the week in hash order (puffer._order_key), a fixed pseudo-random subsample. All 7 days must
+    have data (all 10 months were checked complete from bucket metadata), else the draw stops.
+ 3. Classification from trace METADATA ONLY (G9): strict-slow = draw14.is_slow(capacity trace) (m8 < 1500 kbps or median < 6000
+    kbps over the first 100 s; the rule of W1's realdash14/lists/screen_primary_meta.json), loaded from git origin/main
+    pipeline/r14/w4/draw14.py and checked against HASHES14.json (426a8a1d...). No ABR is run, nothing else is read.
+ 4. Disjointness (G11): every Option A month is outside the used-month list of CONF_SOURCES16 (USED_MONTHS, asserted), so by date no
+    recording can be in train6, train15x, SEL, D300, conf, confirm14b, holdout14b, holdout500, stageB14, stageB500, reserve_fresh,
+    calib300, smoke20, rp13/rp9, dev14/dev14x, windows4_dev/test or the R16 screen lists. Verified again by recording like dev4:
+    recording = window name before '#'; the set of recordings of every windows*.npz on the dev box, every list JSON in
+    cand15/devweek14/browser14 lists, r16/conf_union_recordings.json, W1's realdash14/lists/*.json (git origin/claude/r14-w1) and
+    any list given with --also FILE (the R17 Step 0 list) is excluded; then one window per recording (first in month order, hash
+    order). The script asserts zero overlap of Tier G / Tier S with that set and with each other.
+ 5. Order: eligible strict-slow windows and eligible other windows are each put in Random(SEED) shuffled order (after sorting by
+    (month order, hash position)).
+    Tier G FIRST (G10): the first G/2 strict-slow + the first G/2 other windows, G = --tier-g (default 500; W1's POWER RULE may
+    raise it before freeze, cap 1000).
+    Tier S pool: the remaining strict-slow windows in that shuffled order. Tier S = the first N_S of the pool, N_S = min(2000,
+    max(1000, N_req of the frozen winner)), fixed by the freeze (--n-s), recording-disjoint from Tier G by construction.
+ 6. SHORTFALL (G9): if the first weeks give fewer than N_S strict-slow windows for the pool, the months are extended in the drawn
+    order to their full months (days 08..end, never-read; the same KEEP_M hash-order rule per extension), until the pool holds N_S.
+    If still short, N_S = what is available; below 1000 -> NO confirmation (exit 3, reported as a deviation).
+ 7. Outputs (r17/draw/): DRAW17.json (order, per-month counts, exclusion size, sha256s), tierG.json, tierS.json, tierS_pool.json
+    (lists in the cand15/lists format: i, set, pos, name, stratum, seed = pos % 5) and *_windows.npz (set, pos, names, cap, rtt) with
+    *_windows.sha256 for runner mode. Lists are committed before any confirmation session runs.
+--check prints only the exclusion-set size and the used-month assertion (no download, no order, no draw).
+Guards: refuses unless --go AND pipeline/r14/w3/r17/FROZEN exists (written only when the coordinator reports the freeze), and
+refuses if r17/draw/DRAW17.json already exists (single draw). Nothing in this file reads an outcome.
+  python3 -I pipeline/r14/w3/r17/draw17.py --go --n-s N_S [--tier-g 500] [--also STEP0_LIST.json]   (R15_MAIN=/home/user/fc-abr)"""
+import calendar
 import datetime as dt
 import hashlib
+import heapq
+import importlib.util
 import json
 import os
 import random
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -35,57 +52,87 @@ import numpy as np
 
 SEED = 17
 MONTHS = ["2022-05", "2022-08", "2022-10", "2022-12", "2023-04", "2023-06", "2024-02", "2024-03", "2024-09", "2024-11"]
-POOL_MIN = 2000
-KEEP_M = 20000                         # per month, first in hash order (puffer6.build's heap rule)
-G_SLOW, G_NORM = 250, 250
+USED_MONTHS = (["2021-07", "2021-08", "2021-09", "2021-10", "2021-11", "2021-12", "2022-01", "2022-02", "2022-03", "2022-04", "2022-06",
+                "2022-07", "2022-09", "2022-11", "2023-01", "2023-02", "2023-03", "2023-05", "2023-08", "2023-10", "2023-11", "2023-12",
+                "2024-01", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08"])               # CONF_SOURCES16.md "Already used"
+KEEP_M = 6000
+NS_MAX, NS_MIN = 2000, 1000
 HERE = Path(__file__).resolve().parent
 W3 = HERE.parent
+ROOT = W3.parents[2]
 OUT = HERE / "draw"
-ID0 = 300000                           # window ids i = ID0 + month_index * 100000 + pos, pos < KEEP_M  (disjoint from SEL/calib/w1scr/dev4 ids)
+MAIN = os.environ.get("R15_MAIN", "/home/user/fc-abr")
+ID0 = 300000                  # window id i = ID0 + month_index * 100000 + extension * 10000 + hash position (< KEEP_M)
+NAME_RE = re.compile(r"puffer/[A-Za-z0-9+/=]+(?:#[0-9.]+)?")
+rec_of = lambda n: str(n).split("#")[0]  # noqa: E731
 
 
-def exclude_recordings() -> set[str]:
-    """Recordings of every used or protected list available on the dev box (names only; recording = name before '#')."""
-    rec = lambda n: str(n).split("#")[0]  # noqa: E731
+def git(*a) -> str:
+    return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, check=True).stdout
+
+
+def is_slow_fn():
+    """draw14.is_slow from origin/main, sha256 checked against HASHES14.json (the registered strict-slow rule, G9)."""
+    src = git("show", "origin/main:pipeline/r14/w4/draw14.py")
+    want = json.loads(git("show", "origin/main:pipeline/r14/w4/HASHES14.json"))["draw14.py"]
+    got = hashlib.sha256(src.encode()).hexdigest()
+    if got != want:
+        raise SystemExit(f"draw14.py sha256 {got} != HASHES14 {want}")
+    p = OUT / "draw14_from_git.py"
+    p.write_text(src)
+    spec = importlib.util.spec_from_file_location("draw14_r17", p)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.is_slow, got
+
+
+def exclude_recordings(also: list[str]) -> tuple[set[str], dict]:
     out: set[str] = set()
-    P = Path(os.environ.get("R15_MAIN", "/home/user/fc-abr")) / "datasets" / "puffer"
-    for f in sorted(P.glob("windows*.npz")):                       # train6, rp13, rp9, dev14, dev14x, windows4 dev/test ...
-        out |= {rec(n) for n in np.load(f)["names"]}
+    src: dict[str, int] = {}
+
+    def add(tag, names):
+        s = {rec_of(n) for n in names}
+        src[tag] = len(s)
+        out.update(s)
+    for f in sorted((Path(MAIN) / "datasets" / "puffer").glob("windows*.npz")):
+        add(f.name, np.load(f)["names"])
     for d in (W3 / "cand15" / "lists", W3 / "devweek14" / "lists", W3 / "browser14" / "lists"):
         for f in sorted(d.glob("*.json")):
-            try:
-                j = json.loads(f.read_text())
-            except Exception:
-                continue
-            s = json.dumps(j)
-            out |= {rec(t) for t in __import__("re").findall(r"puffer/[A-Za-z0-9+/=]+(?:#[0-9.]+)?", s)}
+            add(f"{d.parent.name}/{f.name}", NAME_RE.findall(f.read_text()))
     u = W3 / "r16" / "conf_union_recordings.json"
-    if u.is_file():
-        out |= set(json.loads(u.read_text())["recordings"])
-    return out
+    add(u.name, json.loads(u.read_text())["recordings"])
+    git("fetch", "-q", "origin", "claude/r14-w1")
+    for f in git("ls-tree", "--name-only", "origin/claude/r14-w1", "realdash14/lists/").split():
+        if f.endswith(".json"):
+            add("w1:" + f, NAME_RE.findall(git("show", f"origin/claude/r14-w1:{f}")))
+    for f in also:
+        add("also:" + f, NAME_RE.findall(Path(f).read_text()))
+    return out, src
 
 
-def week_days(month: str) -> list[str]:
-    d0 = dt.date.fromisoformat(month + "-01")
-    return [f"{d0 + dt.timedelta(days=k):%Y-%m-%d}T11_{d0 + dt.timedelta(days=k + 1):%Y-%m-%d}T11" for k in range(7)]
+def days_of(month: str, ext: bool) -> list[str]:
+    y, m = map(int, month.split("-"))
+    ks = range(7, calendar.monthrange(y, m)[1]) if ext else range(7)
+    d0 = dt.date(y, m, 1)
+    return [f"{d0 + dt.timedelta(days=k):%Y-%m-%d}T11_{d0 + dt.timedelta(days=k + 1):%Y-%m-%d}T11" for k in ks]
 
 
-def stream_week(month: str):
-    """The first KEEP_M windows (name, cap, rtt) of the month's first week in hash order (locked PREREG4 rule, puffer6 heap)."""
-    import heapq
-    sys.path[:0] = [os.environ.get("R15_MAIN", "/home/user/fc-abr") + "/pipeline"]
+def stream(days: list[str]) -> tuple[list, int]:
+    """First KEEP_M windows (name, cap, rtt) of these days in hash order (locked PREREG4 rule, puffer6.build's heap), + windows seen."""
+    sys.path[:0] = [MAIN + "/pipeline"]
     from puffer import _order_key, chunks_of_day
     from puffer4 import BUCKET, CACHE, _stream_rows, session_windows4
     tmp = CACHE / "_stream17"
     tmp.mkdir(parents=True, exist_ok=True)
-    heap = []
-    for day in week_days(month):
+    heap, total = [], 0
+    for day in days:
         ts, ta = tmp / "sent", tmp / "acked"
         ch = chunks_of_day(_stream_rows(f"{BUCKET}/{day}/video_sent_{day}.csv", ts), _stream_rows(f"{BUCKET}/{day}/video_acked_{day}.csv", ta))
         if not ch:
-            raise RuntimeError(f"{day}: empty day")
+            raise RuntimeError(f"{day}: no chunks")
         for sid, c in ch.items():
             for nm, cap, rtt, _filled in session_windows4(sid, c):
+                total += 1
                 item = (tuple(-ord(x) for x in _order_key(nm)), nm, cap.astype(np.float32), rtt.astype(np.float32))
                 if len(heap) < KEEP_M:
                     heapq.heappush(heap, item)
@@ -94,69 +141,96 @@ def stream_week(month: str):
         del ch
         for p in (ts, ta):
             p.unlink(missing_ok=True)
-    return [it[1:] for it in sorted(heap, key=lambda it: _order_key(it[1]))]
+        print(f"[draw17] {day}: {total} windows seen, keeping {len(heap)}", flush=True)
+    return [it[1:] for it in sorted(heap, key=lambda it: _order_key(it[1]))], total
+
+
+def arg(k, d=None):
+    return sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
 
 
 def main():
-    if "--check" in sys.argv:                      # no download, no order: only the exclusion set size (pre-draw sanity check)
-        print(json.dumps({"excluded_recordings_n": len(exclude_recordings())}))
+    assert not set(MONTHS) & set(USED_MONTHS), "an Option A month is a used month"
+    also = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--also"]
+    if "--check" in sys.argv:
+        ex, src = exclude_recordings(also)
+        print(json.dumps({"excluded_recordings_n": len(ex), "sources": len(src), "months_disjoint_from_used": True}))
         return
-    if "--go" not in sys.argv or not (HERE / "FROZEN").is_file():
-        raise SystemExit("draw17: refuses (needs --go and r17/FROZEN, written only after the coordinator reports a frozen winner)")
+    if "--go" not in sys.argv or not (HERE / "FROZEN").is_file() or arg("--n-s") is None:
+        raise SystemExit("draw17: refuses (needs --go, --n-s and r17/FROZEN, written only after the coordinator reports a frozen winner)")
+    n_s, n_g = int(arg("--n-s")), int(arg("--tier-g", "500"))
+    assert NS_MIN <= n_s <= NS_MAX and 500 <= n_g <= 1000 and n_g % 2 == 0, (n_s, n_g)
     OUT.mkdir(exist_ok=True)
     if (OUT / "DRAW17.json").exists():
         raise SystemExit("draw17: DRAW17.json exists: single draw only")
-    sys.path.insert(0, str(W3 / "recal15"))
-    from calpool import w4b
     order = sorted(MONTHS)
     random.Random(SEED).shuffle(order)
-    rec = {"seed": SEED, "months": MONTHS, "order": order, "utc_order_written": dt.datetime.now(dt.timezone.utc).isoformat(), "used": [],
-           "skipped": [], "rule": __doc__.split("Procedure")[1].split("Guards")[0]}
-    (OUT / "DRAW17.json").write_text(json.dumps(rec, indent=1) + "\n")          # the order exists before any download
-    excl = exclude_recordings()
-    rec["excluded_recordings_n"] = len(excl)
-    slow, norm, seen_rec = [], [], set()
-    for mi, month in enumerate(order):
-        try:
-            items = stream_week(month)
-        except RuntimeError as e:
-            rec["skipped"].append({"month": month, "why": str(e)})
-            continue
-        n0 = len(items)
+    rec = {"seed": SEED, "order": order, "n_s_requested": n_s, "tier_g": n_g, "keep_per_month": KEEP_M,
+           "utc_order_written": dt.datetime.now(dt.timezone.utc).isoformat(), "months": [], "deviations": []}
+    (OUT / "DRAW17.json").write_text(json.dumps(rec, indent=1) + "\n")           # the order exists before any download
+    is_slow, d14 = is_slow_fn()
+    rec["draw14_sha256"] = d14
+    excl, src = exclude_recordings(also)
+    rec["excluded_recordings_n"], rec["exclusion_sources"] = len(excl), src
+    slow, other, seen = [], [], set()
+
+    def take(mi, month, ext):
+        items, total = stream(days_of(month, ext))
+        n_slow = n_other = dropped = 0
         for pos, (nm, cap, rtt) in enumerate(items):
-            r = nm.split("#")[0]
-            if r in excl or r in seen_rec:
+            r = rec_of(nm)
+            if r in excl or r in seen:
+                dropped += 1
                 continue
-            seen_rec.add(r)
-            w = {"i": ID0 + mi * 100000 + pos, "set": f"r17_{month}", "pos": pos, "name": nm, "seed": pos % 5, "_cap": cap, "_rtt": rtt}
-            (slow if w4b(cap[:100]) else norm).append(w)
-        rec["used"].append({"month": month, "windows_seen": n0, "eligible_slow_cum": len(slow), "eligible_norm_cum": len(norm)})
+            seen.add(r)
+            w = {"i": ID0 + mi * 100000 + ext * 10000 + pos, "set": f"r17_{month}" + ("x" if ext else ""), "pos": pos, "name": nm,
+                 "seed": pos % 5, "_cap": cap, "_rtt": rtt}
+            if is_slow(cap):
+                slow.append(w)
+                n_slow += 1
+            else:
+                other.append(w)
+                n_other += 1
+        rec["months"].append({"month": month, "extension": bool(ext), "windows_seen": total, "kept": len(items), "slow": n_slow,
+                              "other": n_other, "dropped_recording": dropped})
         (OUT / "DRAW17.json").write_text(json.dumps(rec, indent=1) + "\n")
-        if len(slow) >= POOL_MIN + G_SLOW and len(norm) >= G_NORM:
+    for mi, month in enumerate(order):
+        take(mi, month, 0)
+    for mi, month in enumerate(order):                                             # SHORTFALL rule (G9)
+        if len(slow) - n_g // 2 >= n_s:
             break
-    if len(slow) < POOL_MIN + G_SLOW or len(norm) < G_NORM:
-        raise SystemExit(f"draw17: not enough eligible windows over all 10 months ({len(slow)} slow, {len(norm)} normal)")
-    rg = random.Random(SEED + 1)
-    g = [dict(w, stratum="slow") for w in rg.sample(slow, G_SLOW)] + [dict(w, stratum="normal") for w in rg.sample(norm, G_NORM)]
-    g_ids = {w["i"] for w in g}
-    pool = [dict(w, stratum="slow") for w in slow if w["i"] not in g_ids]          # recording-disjoint by construction (one per rec)
-    rg_, rp_ = {w["name"].split("#")[0] for w in g}, {w["name"].split("#")[0] for w in pool}
-    assert len(rg_) == len(g) and len(rp_) == len(pool) and not (rg_ & rp_) and not ((rg_ | rp_) & excl), "disjointness check failed"
-    rec["disjointness"] = {"vs_used_protected": 0, "tierG_vs_pool": 0, "excluded_recordings_n": len(excl)}
+        take(mi, month, 1)
+    if len(other) < n_g // 2 or len(slow) < n_g // 2:
+        raise SystemExit("draw17: Tier G cannot be filled")
+    for lst in (slow, other):
+        random.Random(SEED).shuffle(lst)
+    g = [dict(w, stratum="slow") for w in slow[:n_g // 2]] + [dict(w, stratum="normal") for w in other[:n_g // 2]]
+    pool = [dict(w, stratum="slow") for w in slow[n_g // 2:]]
+    if len(pool) < n_s:
+        rec["deviations"].append(f"SHORTFALL: {len(pool)} strict-slow available < N_S {n_s}; N_S = {len(pool)}")
+        n_s = len(pool)
+    rec["n_s"] = n_s
+    rg_, rp_ = {rec_of(w["name"]) for w in g}, {rec_of(w["name"]) for w in pool}
+    assert len(rg_) == len(g) and len(rp_) == len(pool) and not rg_ & rp_ and not (rg_ | rp_) & excl, "disjointness check failed"
+    rec["disjointness"] = {"tierG_vs_excluded": 0, "pool_vs_excluded": 0, "tierG_vs_pool": 0}
 
     def save(name, ws):
-        meta = [{k: v for k, v in w.items() if not k.startswith("_")} for w in ws]
         np.savez(OUT / f"{name}_windows.npz", set=np.array([w["set"] for w in ws]), pos=np.array([w["pos"] for w in ws]),
                  names=np.array([w["name"] for w in ws]), cap=np.array([w["_cap"] for w in ws], dtype=np.float64),
                  rtt=np.array([w["_rtt"] for w in ws], dtype=np.float64))
         sha = hashlib.sha256((OUT / f"{name}_windows.npz").read_bytes()).hexdigest()
+        meta = [{k: v for k, v in w.items() if not k.startswith("_")} for w in ws]
         (OUT / f"{name}.json").write_text(json.dumps({"source": f"R17 draw (draw17.py, seed {SEED})", "windows": meta}, indent=0) + "\n")
         (OUT / f"{name}_windows.sha256").write_text(f"{sha}  {name}_windows.npz\n")
-        return sha
-    rec["tierG"] = {"n": len(g), "slow": G_SLOW, "normal": G_NORM, "npz_sha256": save("tierG", g)}
-    rec["tierS_pool"] = {"n": len(pool), "npz_sha256": save("tierS_pool", pool), "note": "Tier S = first N_S of this pool (hash order), N_S fixed at freeze"}
+        return {"n": len(ws), "npz_sha256": sha}
+    rec["tierG"] = save("tierG", g)
+    rec["tierS_pool"] = save("tierS_pool", pool)
+    rec["tierS"] = save("tierS", pool[:n_s])
     (OUT / "DRAW17.json").write_text(json.dumps(rec, indent=1) + "\n")
-    print(json.dumps({k: v for k, v in rec.items() if k != "rule"}, indent=1))
+    print(json.dumps({k: v for k, v in rec.items() if k != "exclusion_sources"}, indent=1))
+    if n_s < NS_MIN:
+        print(f"draw17: N_S = {n_s} < {NS_MIN}: NO confirmation (G9)")
+        sys.exit(3)
 
 
 if __name__ == "__main__":
