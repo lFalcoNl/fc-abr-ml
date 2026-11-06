@@ -168,3 +168,8 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   (x1/n4/run_screen2_n4.py); rows cand15/runs/m/d300_n4k76 (300/300). Registered comparison = vs R15-0's pick rows (pending W3).
   Descriptive only, vs the f100 pick (Stage-1 rows d300_v2imod_s1f100k76; differs in forecaster AND training data), s1_score: Yin +14 [-11, +39],
   rebuffer +0.0013 [+0.0004, +0.0023], switch part -0.0047 [-0.0154, +0.0054], VMAF +0.004 [-0.096, +0.095] (+ = better); stall -0.14 s/session.
+- N4 RESULT (00:25Z, registered comparison): D300 K76 imod, N4 vs R15-0 pick (W3 rows runs/m/d300_r15c_r150k76, d6ee432b models), s1_score
+  (+ = better): Yin -5.4 [-31.9, +21.8], rebuffer +0.0007 [-0.0003, +0.0018], switch part -0.0051 [-0.0151, +0.0045], VMAF -0.036 [-0.118, +0.043];
+  stall -0.08 s/session, redownload +83 kB/session. Verdict: DIES (no binding metric improves with CI excluding 0). eval_E vs R15-0 (same E):
+  calibrated pinball slow 0.0698 vs 0.0710 (-1.7%), pooled 0.0607 vs 0.0610. N4+N3c (coordinator step 2) not run: conditional on N4 surviving.
+  Note: the offline pre-filter's -2.95% slow pinball (matched MLPs) shrank to -1.7% in the full recipe and did not reach the decision level.

@@ -68,7 +68,13 @@ def train_stream(tag, seed, what, srcs):
     root = HERE.parents[4]
     loc = {}
     for b in srcs:
-        subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", b], check=True)
+        for _try in range(5):                                       # transient network resets (r15m-s2 23:29Z): retry with backoff
+            if subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", b]).returncode == 0:
+                break
+            import time
+            time.sleep(2 ** (_try + 1))
+        else:
+            raise RuntimeError(f"git fetch {b} failed 5 times")
         for f in subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--name-only", f"origin/{b}"], check=True, capture_output=True, text=True).stdout.split():
             n = Path(f).name
             if f"/lc/bank/{tag}_" in f and n.endswith(".npz") and n.split("_")[1] in rounds:

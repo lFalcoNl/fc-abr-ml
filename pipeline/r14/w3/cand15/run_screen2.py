@@ -44,6 +44,7 @@ def main():
     ap.add_argument("--plan-k", type=int, default=None)
     ap.add_argument("--fc-dir", default=None)
     ap.add_argument("--rq-map", default=None)
+    ap.add_argument("--heldout", action="store_true", help="held-out-instance re-check: per window the 4 ML instances other than i mod 5 (rows carry 'seed')")
     a = ap.parse_args()
     MF.refuse_stray_env(allowed=ALLOWED)
     sys.path.insert(0, str(W3 / "sim15"))
@@ -78,23 +79,26 @@ def main():
     outs = {}
     for name, lv in vs.items():
         S.play_one_v2(tr0, name, wins[0]["i"] % 5)                    # warm-up: loads every module this variant's session uses (row discarded)
-        ident = MF.identity("screen", "", inputs, code=loaded_sources(), seeds="imod", shard=(k, n),
+        ident = MF.identity("screen", "", inputs, code=loaded_sources(), seeds="heldout(not i%5)" if a.heldout else "imod", shard=(k, n),
                             params={"variant": name, "levers": lv, "list": S.LIST_NAME, "v2": True, "settings": cfg, "scoring": "fcabr InlineScorer (A10)"})
-        f = rows_dir / f"{name}.s{k}of{n}.jsonl"
+        f = rows_dir / f"{name}{'.ho' if a.heldout else ''}.s{k}of{n}.jsonl"
         m = MF.open_run(f, ident)
-        outs[name] = (f, m["run_key"], MF.done_keys(f, m["run_key"], key_fields=("i",)))
+        outs[name] = (f, m["run_key"], MF.done_keys(f, m["run_key"], key_fields=("i", "seed") if a.heldout else ("i",)))
     for w in wins:
-        need = [x for x in vs if (w["i"],) not in outs[x][2]]
+        seeds = [sd for sd in range(5) if sd != w["i"] % 5] if a.heldout else [w["i"] % 5]
+        need = [(x, sd) for x in vs for sd in seeds if ((w["i"], sd) if a.heldout else (w["i"],)) not in outs[x][2]]
         if not need:
             continue
         tr = mk(w["set"], w["pos"])
         assert tr.name == w["name"], (tr.name, w["name"])
         t0 = time.perf_counter()
-        for x in need:
+        for x, sd in need:
             t1 = time.perf_counter()
-            m, alt, st = S.play_one_v2(tr, x, w["i"] % 5)
+            m, alt, st = S.play_one_v2(tr, x, sd)
             row = {"i": w["i"], "name": w["name"], "stratum": w["stratum"], "key": x, "v": 2, "m": m, "alt": alt, "st": st,
                    "secs": round(time.perf_counter() - t1, 3)}
+            if a.heldout:
+                row["seed"] = sd
             row = sc.finalize(row)
             row["run_key"] = outs[x][1]
             with outs[x][0].open("a") as fh:

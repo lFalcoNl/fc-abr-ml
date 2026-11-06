@@ -76,6 +76,8 @@ def key_of(lv: dict[str, Any]) -> str:
             k += f"_traj{n['srch_traj']}"
         if "srch_hys" in n:
             k += f"_hys{n['srch_hys']:g}"
+        if "srch_tvl" in n:
+            k += "_tvl" + Path(n["srch_tvl"]).stem
         if "srch_swk" in n:
             k += f"_swk{n['srch_swk']:g}"
         if "fc_f1" in n:
