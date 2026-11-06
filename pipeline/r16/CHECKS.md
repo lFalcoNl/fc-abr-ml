@@ -385,6 +385,20 @@ Pairing and metrics (plan):
   - rules (a)-(d) of DECISIONS 55a781c9; c1b descriptive.
 - It was validated end to end on the partial screen data, 17:40-18:00Z. Interim numbers are deliberately not reported while the run is incomplete; the verdict follows W1's report.
 
+### A8 identity table (DECISIONS 17:50Z): registered by R16-V in `pipeline/r16/A8_IDENTITY.json`
+- From kit d8a4cde7, with base tree b92fedba. tree_sha256 per label:
+  - r15: b92fedba... (frozen manifest)
+  - c1a (bm0.3): ec974277...
+  - c1b (bm0.6): a54f53f1...
+  - c2a (bro0.0188): 7b9b87bb...
+  - c4 (rfB4_m0.2): 4f1c1a39...
+- Identical when computed on W1's fcabr tree. The table depends only on config identities, not on any screen outcome.
+
+### R16-V disclosure (17:5xZ): screen outcome values seen before the 17:50Z 'nobody has read' entry
+- My calculator validation runs (about 17:45-17:55Z, on partial screen logs) printed per-candidate PRIMARY/SECONDARY aggregates, and I read them.
+- None was shared, committed or sent.
+- I disclosed this to the coordinator before taking the A-tasks. The coordinator decides whether R16-V's sign-off of part A remains acceptable.
+
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
   - draw9: confirm9 2023-05, test9 2024-06.
