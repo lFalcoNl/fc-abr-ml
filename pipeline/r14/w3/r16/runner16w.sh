@@ -26,6 +26,7 @@ MR=$W3/progF/lc/models/r150
 COMMON="--plan-k 76 --fc-dir $MR --rq-map $MR/rq_map.json"
 if [ "$ARM" = comps ]; then
   python3 -I "$W3/r16/puffer_models16.py" /home/user/fc-abr-fable | tail -1 | grep -q PUFFER_MODELS_OK || { echo "SETUP FAILED (puffer models)"; exit 1; }   # official GCS tarball + members, sha256 = manifest14
+  (cd /home/user/fc-abr-fable && { python3 -c "import sys;sys.path.insert(0,'pipeline/r14');import released14 as R;R.check_build()" 2>/dev/null || nice python3 pipeline/r14/released14.py build > /tmp/adapter_build.log 2>&1; } && python3 -c "import sys;sys.path.insert(0,'pipeline/r14');import released14 as R;R.check_build();print('ADAPTER_OK')") | grep -q ADAPTER_OK || { tail -5 /tmp/adapter_build.log; echo "SETUP FAILED (puffer adapter build)"; exit 1; }   # released Fugu/RobustMPC adapter (cmake, from the vendored sources)
 else
   if [ ! -d /home/user/fc-abr-kit/pipeline/r14/fcabr ]; then
     git fetch -q origin claude/r16-browser-kit

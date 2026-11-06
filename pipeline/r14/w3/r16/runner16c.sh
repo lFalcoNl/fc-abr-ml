@@ -11,6 +11,7 @@ cd "$ROOT"
 bash "$W3/r16/setup16.sh" > /tmp/setup16.log 2>&1; tail -3 /tmp/setup16.log; grep -q SETUP16_OK /tmp/setup16.log || { echo "SETUP FAILED (see /tmp/setup16.log)"; exit 1; }
 # Fugu needs Puffer's released TTP models (gitignored, vendored by pipeline/r14/vendor14.py): official GCS tarball, sha256 = manifest14, then verify
 python3 -I "$W3/r16/puffer_models16.py" /home/user/fc-abr-fable | tail -1 | grep -q PUFFER_MODELS_OK || { echo "SETUP FAILED (puffer models)"; exit 1; }   # official GCS tarball + members, sha256 = manifest14
+(cd /home/user/fc-abr-fable && { python3 -c "import sys;sys.path.insert(0,'pipeline/r14');import released14 as R;R.check_build()" 2>/dev/null || nice python3 pipeline/r14/released14.py build > /tmp/adapter_build.log 2>&1; } && python3 -c "import sys;sys.path.insert(0,'pipeline/r14');import released14 as R;R.check_build();print('ADAPTER_OK')") | grep -q ADAPTER_OK || { tail -5 /tmp/adapter_build.log; echo "SETUP FAILED (puffer adapter build)"; exit 1; }   # released Fugu/RobustMPC adapter (cmake, from the vendored sources)
 NPZ=/home/user/sel_windows.npz
 [ -f $NPZ ] || { git fetch -q origin r14-w3-data2 && git show FETCH_HEAD:sel_windows.npz > $NPZ; }
 [ "$(sha256sum $NPZ | cut -c1-16)" = adbffa00cd9f9e8a ] || { echo "SEL npz sha mismatch"; exit 1; }
