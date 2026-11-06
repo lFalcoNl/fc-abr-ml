@@ -36,10 +36,11 @@ print('PREFLIGHT',n,'rows',bad,'differ'); assert n==8 and bad==0
 "
 rm -rf runs/m/_r16_preflight
 for J in $MEMBERS; do
-  OUT=r16sel_${CELL}_j$J
-  PF=/tmp/final_j$J.json
-  until (cd "$ROOT" && git fetch -q origin +claude/r14-w3:refs/r16/src && git show refs/r16/src:pipeline/r14/w3/r16/profiles/final_j$J.json > $PF 2>/dev/null); do sleep 30; done   # waits for the fitted profile
-  echo "PROFILE final_j$J $(sha256sum $PF | cut -c1-16)"
+  # a member is a jitter index (profile final_j<J>, out ..._j<J>) or a profile name (e.g. none_j0, out ..._none_j0)
+  if [[ $J =~ ^[0-9]+$ ]]; then PN=final_j$J; OUT=r16sel_${CELL}_j$J; else PN=$J; OUT=r16sel_${CELL}_$J; fi
+  PF=/tmp/$PN.json
+  until (cd "$ROOT" && git fetch -q origin +claude/r14-w3:refs/r16/src && git show refs/r16/src:pipeline/r14/w3/r16/profiles/$PN.json > $PF 2>/dev/null); do sleep 30; done   # waits for the profile
+  echo "PROFILE $PN $(sha256sum $PF | cut -c1-16)"
   for k in 0 1 2 3; do
     nice python3 -I run_screen2.py --list lists/sel.json --variants variants16_cells/$CELL.json --out $OUT --shard $k/4 --plan-k 76 --fc-dir $M --rq-map $M/rq_map.json \
       --fidelity $PF > /tmp/${OUT}_$k.log 2>&1 &
@@ -47,10 +48,10 @@ for J in $MEMBERS; do
   wait
   for k in 0 1 2 3; do grep -q "^DONE" /tmp/${OUT}_$k.log || { tail -5 /tmp/${OUT}_$k.log; exit 1; }; done
   cd "$ROOT"
-  B=r16-w3-sel-${CELL}-j$J
+  B=r16-w3-sel-${CELL}-${OUT##r16sel_${CELL}_}
   git checkout -q -B $B
   git add -f pipeline/r14/w3/cand15/runs/m/$OUT
-  git commit -q -m "R16 SEL re-rank rows: $CELL member $J (fitted fidelity profile final_j$J)" || true
+  git commit -q -m "R16 SEL re-rank rows: $CELL profile $PN" || true
   for i in 1 2 3 4; do git push -q -u origin $B && break; sleep $((2**i)); done
   git log --oneline -1
   cd "$C"
