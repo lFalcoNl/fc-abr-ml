@@ -35,6 +35,41 @@
    "min_dz": -0.02834531239993865,
    "gate_holds": true
   },
+  "r18s_final_r18A": {
+   "cell": "r18A",
+   "profile": "final",
+   "n": 1200,
+   "dvmaf": -0.1300193666666673,
+   "dyin": -92.52769094999998,
+   "dreb_pooled": -0.000136443786415198,
+   "dreb_slow": -0.00026128251643553875,
+   "z": {
+    "dashjs_throughput:yin_qoe_bitrate": 14.822649839283452,
+    "dashjs_throughput:rebuffer_ratio": 9.43983931482463,
+    "dashjs_throughput:vmaf_mean": 18.01237747703869,
+    "dashjs_bola:yin_qoe_bitrate": 17.077189751403445,
+    "dashjs_bola:vmaf_mean": 23.796920129205656,
+    "robustmpc:yin_qoe_bitrate": 31.49484621355884,
+    "robustmpc:rebuffer_ratio": 22.59710489960158,
+    "robustmpc:vmaf_mean": 19.564586404044856,
+    "fugu:yin_qoe_bitrate": 4.124916629229838,
+    "fugu:rebuffer_ratio": 21.385741548332557
+   },
+   "z_R15": {
+    "dashjs_throughput:yin_qoe_bitrate": 18.746304671566268,
+    "dashjs_throughput:rebuffer_ratio": 9.39743763320608,
+    "dashjs_throughput:vmaf_mean": 18.87032070027953,
+    "dashjs_bola:yin_qoe_bitrate": 20.216415049372003,
+    "dashjs_bola:vmaf_mean": 24.411828825563596,
+    "robustmpc:yin_qoe_bitrate": 34.56602360508149,
+    "robustmpc:rebuffer_ratio": 22.469949454576273,
+    "robustmpc:vmaf_mean": 21.048966678996887,
+    "fugu:yin_qoe_bitrate": 4.869818140336613,
+    "fugu:rebuffer_ratio": 21.350635967902562
+   },
+   "min_dz": -3.923654832282816,
+   "gate_holds": true
+  },
   "r18s_none_r18F1": {
    "cell": "r18F1",
    "profile": "none",
@@ -69,6 +104,41 @@
    },
    "min_dz": -0.04410653057618674,
    "gate_holds": true
+  },
+  "r18s_none_r18A": {
+   "cell": "r18A",
+   "profile": "none",
+   "n": 1200,
+   "dvmaf": -0.12655441666666725,
+   "dyin": -89.53007251666665,
+   "dreb_pooled": 2.8140802577612603e-05,
+   "dreb_slow": 7.002329024211061e-05,
+   "z": {
+    "dashjs_throughput:yin_qoe_bitrate": 14.164170037871532,
+    "dashjs_throughput:rebuffer_ratio": 7.587468526102783,
+    "dashjs_throughput:vmaf_mean": 17.77305631574108,
+    "dashjs_bola:yin_qoe_bitrate": 16.11917899375441,
+    "dashjs_bola:vmaf_mean": 23.33768127645984,
+    "robustmpc:yin_qoe_bitrate": 31.053687823012442,
+    "robustmpc:rebuffer_ratio": 20.10774891140225,
+    "robustmpc:vmaf_mean": 18.871069629558544,
+    "fugu:yin_qoe_bitrate": 3.6805701319954935,
+    "fugu:rebuffer_ratio": 21.378666108903353
+   },
+   "z_R15": {
+    "dashjs_throughput:yin_qoe_bitrate": 17.868505432608327,
+    "dashjs_throughput:rebuffer_ratio": 7.414228651733933,
+    "dashjs_throughput:vmaf_mean": 18.59134370933352,
+    "dashjs_bola:yin_qoe_bitrate": 19.01226146626213,
+    "dashjs_bola:vmaf_mean": 23.861366381807304,
+    "robustmpc:yin_qoe_bitrate": 34.134225020984125,
+    "robustmpc:rebuffer_ratio": 20.25134284778509,
+    "robustmpc:vmaf_mean": 20.185445734538742,
+    "fugu:yin_qoe_bitrate": 4.352874234861259,
+    "fugu:rebuffer_ratio": 21.27142192626377
+   },
+   "min_dz": -3.7043353947367947,
+   "gate_holds": true
   }
  },
  "verdict": {
@@ -77,10 +147,17 @@
    "z_ok": true,
    "slow_reb_ok": true,
    "PASS": true
+  },
+  "r18A": {
+   "vmaf_ok": false,
+   "z_ok": false,
+   "slow_reb_ok": true,
+   "PASS": false
   }
  },
  "B": "10000",
  "cells": [
-  "r18F1"
+  "r18F1",
+  "r18A"
  ]
 }
