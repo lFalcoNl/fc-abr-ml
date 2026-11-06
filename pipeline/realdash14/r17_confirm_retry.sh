@@ -9,6 +9,8 @@ REPO=$PWD
 python3 -I realdash14/sealed_guard.py || exit 1
 PREFIX=$(cd "$(dirname "$PREFIX")" && pwd)/$(basename "$PREFIX")
 sh pipeline/realdash14/materialize_r17.sh "${PREFIX#$REPO/}.npz" "${PREFIX#$REPO/}.json" "${PREFIX#$REPO/}_ids.json" || exit 1
+export RD17_DATA=${RD17_DATA:-/home/user/r17data}
+PREFIX=$RD17_DATA/$(basename "$PREFIX")                         # tier list files were copied there by basename
 IDS=/tmp/r17conf_retry_${TIER}_${ATT}_ids.json
 python3 -c "import json,sys; print(json.dumps([int(x) for x in sys.argv[1:]]))" "$@" > "$IDS"
 cd "$REPO/abr_v2"; export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14

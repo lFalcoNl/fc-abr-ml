@@ -233,6 +233,8 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
 
 def load_windows(week: str, idx: list[int]) -> list[Any]:
     import puffer6
+    if os.environ.get("RD17_DATA"):                                   # R17: large window files are written outside the repo by materialize_r17.sh
+        puffer6.CACHE = Path(os.environ["RD17_DATA"])
     if week == "rp9":
         import gate_rp9 as g
         puffer6.FIRST_DAY["rp9"], puffer6.KEEP6["rp9"] = g.first_day(), g.WINDOWS      # burned since R11-start
