@@ -84,6 +84,10 @@ def key_of(lv: dict[str, Any]) -> str:
             k += "_tvl" + Path(n["srch_tvl"]).stem
         if "srch_swk" in n:
             k += f"_swk{n['srch_swk']:g}"
+            if "srch_swr" in n:
+                k += "_swr"
+            if "srch_swk0" in n:
+                k += f"_swk0{n['srch_swk0']}"
         if "fc_f1" in n:
             k += "_f1" + n["fc_f1"].replace("/", "-")
     if "ab_rule" in n:
@@ -120,6 +124,8 @@ def suffix_f3(n: dict[str, Any]) -> str:
             k += "all"
         elif n.get("rq_mode") == "bins":
             k += f"bins{n['rq_bins_x']:g}"
+        if "rq_map" in n:
+            k += f"_rqm{Path(n['rq_map']).stem}" + (f"e{n['rq_early']}" if "rq_early" in n else "")
     if "nr0" in n:
         k += f"_nr0{int(n['nr0'])}"
     for key in ("mu", "md", "dd"):

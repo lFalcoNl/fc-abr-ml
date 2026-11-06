@@ -143,7 +143,50 @@ class RungValues(SB.Searcher):
             return 0.0
         return self.tv * min(max(S.buf, 0.0), self.tv_cap) - self.tvr * max(0.0, self.tv_ref - S.buf)
 
+    swr = 0.0                           # R15 N7a (X2): kappa charged on every CONTINUATION switch too (0 = off = unchanged); sst = the ssim_db table (rungs x index)
+    sst = None
+
+    def _values_swr(self, S: B.St, lam: float) -> list[float]:
+        """values() with kappa * |ssim_db[r][i] - ssim_db[last][i-1]| charged on every continuation switch (r != last, i = the requested index), so a
+        switch deferred into the rollout is not free; the first step's own switch cost stays with Srch._choose (N3c)."""
+        E, T, kap = self.E, self.sst, self.swr
+        n_idx = T.shape[1]
+        seg = E.seg
+        lo = max(0, int((seg * (S.nmax + 1) - S.buf) // seg)) if S.playing else 0
+        out = []
+        for r in range(E.n):
+            S1, i1 = self.adv(S, r) if self.first_fs else B.advance(E, S, r, fs=False)
+            rk, tk = self.rdk, self.tbk                                   # N8 (X2): N3c-B / N3c-B2 byte prices combined with the consistent kappa; 0 = off
+            rd1, tb1 = i1.redo_kbit, i1.total_kbit
+            nodes = [(self.vsum(S1, lo) - lam * (i1.rebuf + i1.startup_inc) - (rk * rd1 if rk else 0.0) - (tk * tb1 if tk else 0.0), S1,
+                      i1.rebuf + i1.startup_inc, 0.0, rd1, tb1)]
+            for _ in range(self.H):
+                if nodes[0][1].nmax >= E.K - 1:
+                    break
+                cand = []
+                seen = set()
+                for _, Sx, stx, px, rdx, tbx in nodes:
+                    kids = (Sx.last, max(0, Sx.last - 1), min(E.n - 1, Sx.last + 1)) if self.jump == 1 else \
+                        tuple([Sx.last] + [min(E.n - 1, max(0, Sx.last + d)) for a in range(1, self.jump + 1) for d in (-a, a)])
+                    for rr in dict.fromkeys(kids):
+                        S2, i2 = self.adv(Sx, rr)
+                        kk = S2.key()
+                        if kk in seen:
+                            continue
+                        seen.add(kk)
+                        st2 = stx + i2.rebuf + i2.startup_inc
+                        i = int(Sx.ptr)
+                        p2 = px + (kap * abs(T[rr, i % n_idx] - T[int(Sx.last), (i - 1) % n_idx]) if rr != Sx.last else 0.0)
+                        rd2, tb2 = rdx + i2.redo_kbit, tbx + i2.total_kbit
+                        cand.append((self.vsum(S2, lo) - lam * st2 - p2 - (rk * rd2 if rk else 0.0) - (tk * tb2 if tk else 0.0), S2, st2, p2, rd2, tb2))
+                cand.sort(key=(lambda x: -x[0]) if not (self.tv or self.tvr) else (lambda x: -(x[0] + self.tvf(x[1]))))
+                nodes = cand[: self.beam]
+            out.append(nodes[0][0] + (self.tvf(nodes[0][1]) if (self.tv or self.tvr) else 0.0))
+        return out
+
     def values(self, S: B.St, lam: float) -> list[float]:
+        if self.swr:
+            return self._values_swr(S, lam)
         E = self.E
         seg = E.seg
         lo = max(0, int((seg * (S.nmax + 1) - S.buf) // seg)) if S.playing else 0
@@ -214,6 +257,8 @@ class Srch:
         self.rdk = 0.0                           # R15 N3c-B: re-download price (VMAF points per kbit), passed to every RungValues; 0 = off
         self.swk = 0.0                           # R15 N3c (coordinator 19:57Z): per-switch cost kappa (VMAF points per dB): comb[r] -= kappa * |ssim_db[r][i] - ssim_db[last][i-1]|, r != last
         self._ssim: Any = None
+        self.swr = False                         # R15 N7a (X2): kappa also on the continuation switches (needs swk)
+        self.swk0 = 0                            # R15 N7b (X2): kappa waived while S.ptr <= swk0 (startup decisions)
         self.traj_pool: Any = None               # R15 N1' (LEDGER 19:40Z): (M, 7) empirical PIT trajectories at TRAJ_H s; None = off
         self.traj_n = 16
         self.tv_spread = 0.0                     # audit-1 E5 lever srch_tvs = s_ref: tv scaled by min(2, spread / s_ref), spread = log(P50 / lowest) mean rate over 8 s
@@ -270,6 +315,10 @@ class Srch:
             sr.tv, sr.tvr, sr.tv_cap, sr.tv_ref = self.tv, self.tvr, self.tv_cap, self.tv_ref
             sr.jump = self.jump
             sr.first_fs = getattr(self, "_first_fs", True)
+            if getattr(self, "swr", False) and self.swk:                 # N7a: kappa on the continuation switches too
+                if self._ssim is None:
+                    self.switch_db(S)
+                sr.swr, sr.sst = self.swk, self._ssim
             sr.rdk = self.rdk
             sr.tbk = self.tbk
             if self.tvl is not None:                                 # N2': V(buffer, last rung, c, rem) on this scenario's trace (same features as the pre-filter)
@@ -391,7 +440,7 @@ class Srch:
                 c_off = self._rw_mask(c_off, traces, S)
             off_better = c_off > comb + 1e-12
             comb = np.where(off_better, c_off, comb)
-        if self.swk and S.ptr > 0:                                   # N3c: the candidate switch's expected switch-part |dSSIM| (dB) at the requested index, x kappa
+        if self.swk and S.ptr > 0 and S.ptr > getattr(self, "swk0", 0):   # N3c (N7b: waived for the first swk0 decisions, S.ptr <= swk0): the candidate switch's expected switch-part |dSSIM| (dB) at the requested index, x kappa
             comb = comb - self.swk * self.switch_db(S)
         if self.hys:                                                 # srch_hys (X2 hys_screen.py: comb - mu * 1[r != last], first-max)
             comb = comb - self.hys * (np.arange(len(comb)) != int(S.last))

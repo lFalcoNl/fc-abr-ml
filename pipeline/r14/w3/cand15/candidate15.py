@@ -76,10 +76,10 @@ RQ_PY = W3 / "recal15" / "rq.py"
 F1_CONFIG = HERE / "f1_config.json"        # calibrated tau_cal (calib_f1.py); pinned by sha256 in the frozen shared config
 LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwell_s", "step_scope", "chance_eps",
               "f1", "credit", "floor_s", "tau", "switch_weight", "f1_price", "f1_scale",
-              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
+              "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x", "rq_map", "rq_early",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs", "srch_swk", "srch_tvl", "srch_rdk", "srch_tbk",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs", "srch_swk", "srch_swr", "srch_swk0", "srch_tvl", "srch_rdk", "srch_tbk",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -203,6 +203,14 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
             out["rq_bins_x"] = float(lv.get("rq_bins_x") or 1.0)
     elif lv.get("rq_bins_x") not in off_:
         raise ValueError("rq_bins_x needs rq_mode bins")
+    if lv.get("rq_map") not in off_:                                   # X2 fixes 2/3: on-policy bins map file (relative to w3/), optional early maps for k <= rq_early
+        if out.get("rq_mode") != "bins" or out.get("rq_bins_x") != 1.0:
+            raise ValueError("rq_map needs rq_mode bins at rq_bins_x 1")
+        out["rq_map"] = str(lv["rq_map"])
+        if lv.get("rq_early") not in off_:
+            out["rq_early"] = int(lv["rq_early"])
+    elif lv.get("rq_early") not in off_:
+        raise ValueError("rq_early needs rq_map")
 
     # R14 W3 L3/L4 levers: present only when on.  up_f = F_up (s of post-burst buffer on the P10eff path), up_w = weight of the upgraded segments' VMAF credit.
     # ab_ts > 0 (!= 1) divides the learned abandon threshold (ts > 1 = earlier), ab_g = buffer guard (s): fire only if buffer_left < g + remaining expected download.
@@ -300,6 +308,11 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         if not out.get("srch") or float(lv["srch_swk"]) <= 0:
             raise ValueError("srch_swk needs srch and kappa > 0")
         out["srch_swk"] = float(lv["srch_swk"])
+    for key_ in ("srch_swr", "srch_swk0"):                               # R15 N7a / N7b (X2): need srch_swk
+        if lv.get(key_) not in (None, 0, 0.0, False, "none", "None"):
+            if "srch_swk" not in out:
+                raise ValueError(f"{key_} needs srch_swk")
+            out[key_] = int(lv[key_])
     if lv.get("srch_hys") not in (None, 0, 0.0, False, "none", "None"):  # X2 fix 4 hysteresis mu (J units); present only when on
         if not out.get("srch") or float(lv["srch_hys"]) <= 0:
             raise ValueError("srch_hys needs srch and mu > 0")
@@ -507,6 +520,8 @@ class ReplAwarePolicy:
                 self._srch.tvl = N2.VNet(str(W3 / self.lv["srch_tvl"]))
             if "srch_swk" in self.lv:                                          # N3c
                 self._srch.swk = self.lv["srch_swk"]
+                self._srch.swr = bool(self.lv.get("srch_swr"))              # N7a
+                self._srch.swk0 = int(self.lv.get("srch_swk0", 0))         # N7b
             if "srch_hys" in self.lv:                                          # X2 fix 4 (reported cell only, coordinator 15:22Z)
                 self._srch.hys = self.lv["srch_hys"]
             if "srch_rw" in self.lv:                                           # audit-2 step 1
@@ -527,7 +542,12 @@ class ReplAwarePolicy:
         if "rq" in self.lv:
             rqm = load_rq_module()
             md = self.lv.get("rq_mode")
-            if md == "bins":
+            if md == "bins" and "rq_map" in self.lv:                       # X2 fixes 2/3: an on-policy refitted bins map (+ early-decision maps with rq_early)
+                import importlib.util as _ilu
+                _sp = _ilu.spec_from_file_location("rq_x2", W3 / "recal15" / "rq_x2.py")
+                _m = _ilu.module_from_spec(_sp); _sp.loader.exec_module(_m)
+                self._rq = _m.make(rqm, inner._fc, rqm.load_map(W3 / self.lv["rq_map"]), self.lv.get("rq_early"))
+            elif md == "bins":
                 bm = rqm.load_map(rq_bins_file(self.lv["rq_bins_x"]))
                 self._rq = rqm.RQForecaster(inner._fc, bm["h"], "bins", bm["bins"])
             else:
@@ -876,6 +896,8 @@ class ReplAwarePolicy:
             feats, lvl = features6(sizes, dls, rtts, context=True)
             if self._rq is not None and self._rq.mode == "bins":
                 self._rq.lvl = float(lvl)                                   # rq_mode bins: the bin of the forecaster's own level
+                if "rq_early" in self.lv:
+                    self._rq.k = int(k)                                     # X2 fix 2: early-decision maps for k <= rq_early
             if getattr(self, "_f1s", None) is not None:                      # fc_f1: the learned F1 forecaster's table (same layout and level)
                 table = self._f1s.table(state, feats)
             else:
@@ -1207,10 +1229,13 @@ def freeze15(levers: dict[str, Any], name: str, out_dir: str | Path | None = Non
                        "w": lv.get("imit_w"), "decide_latency_budget_ms": 50}
         cfg["code_sha256"]["imit15/feat.py"] = _sha((IMIT_DIR / "feat.py").read_bytes())
     if "rq" in lv:                                                  # L2: recalibration map + its code pinned (only when the lever is on: other frozen configs unchanged)
-        mf = rq_bins_file(lv["rq_bins_x"]) if lv.get("rq_mode") == "bins" else RQ_MAP
+        mf = (W3 / lv["rq_map"]) if "rq_map" in lv else (rq_bins_file(lv["rq_bins_x"]) if lv.get("rq_mode") == "bins" else RQ_MAP)
         cfg["rq"] = {"map_file": str(mf.relative_to(W3)), "map_file_sha256": _sha(mf.read_bytes()),
                      "mode": lv.get("rq_mode") or ("slowonly" if "rq_slowonly" in lv else "cond")}
         cfg["code_sha256"]["recal15/rq.py"] = _sha(RQ_PY.read_bytes())
+        if "rq_map" in lv:
+            cfg["rq"]["early_k"] = lv.get("rq_early")
+            cfg["code_sha256"]["recal15/rq_x2.py"] = _sha((W3 / "recal15" / "rq_x2.py").read_bytes())
     if any(x in lv for x in ("ab_hm", "ab_nottp", "ab_nostall")):
         cfg["code_sha256"]["cand15/ablate15.py"] = _sha((HERE / "ablate15.py").read_bytes())
     cfg["sha256"] = CAND14.config_sha(cfg)
