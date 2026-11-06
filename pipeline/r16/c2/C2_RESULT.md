@@ -70,3 +70,8 @@ Registered first: `LEDGER_C2.jsonl` at 9b6d3bf8, before any measurement. Data: b
   - For plain names, rows and identity are unchanged: same tree hash, and `Controller.build` as before. This is tested.
 - The only edits to existing files are in `fcabr/pipeline/screen.py` and `fcabr/pipeline/manifest.py`. The frozen manifest does not hash that subpackage.
 - `tests/test_units.py` has failures and errors, the same as on the unmodified W1 tree: missing gitignored f100/g8c npz (AUDIT_R15 must-fix 4).
+
+## Real-torch check (after torch became installable)
+- `tests/test_browser_risk.py` passes 5/5 with real torch 2.15.
+- The numpy stand-in used for the coverage analysis differs from torch in the forecaster outputs by at most 7.6e-6 (log-capacity units), over 2000 random feature vectors.
+- That difference is negligible for the exceedance rates. It may account for part of the 116/17275 non-identical replays (W3's torch replay had 47/8623 on half A).
