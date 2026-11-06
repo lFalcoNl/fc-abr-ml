@@ -697,3 +697,16 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - **Power.** The screen catches harm. It detects only large stall improvements (200 strict-slow windows, 2 replays).
   - **Scope.** The screen result never changes the R18 bar, size, data, seed or failure rules. The screen's outcomes are read only after all its rows are complete. Every screened candidate is reported in the paper.
 - 21:48Z correction: the header above says 21:52Z, but that entry was committed at 21:47:20Z (49f5561e). The commit time is the binding time.
+
+## 2026-11-06 22:03Z (approx.; commit time binding): R18 screen candidate identities fixed before their sim gate
+- **A (brcal)** = claude/r18-candidates 157bff56 (built on 77c546fe), variant `srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch_brcal`, named.tree_sha256 f57854845bff8ca46b4a071bd0a06a4e26fa7f318847a2f7a6620d49cd327678.
+  - The base still verifies (FROZEN OK, b92fedba).
+  - Fit set: the calib300 R15 ML arm, 300 windows / 17,008 decisions.
+  - The target is the browser goodput, Σkbit / Σ transfer time (max(end−first_byte, 0.5·dl, 1 ms)), of the requests started in [t0, t0+G).
+  - The History reconstruction is exact: the frozen controller replayed the logged rungs 2298/2298.
+  - Deviations from the 21:47Z wording, made before any outcome was seen:
+    - transfer-time denominator, the same definition as the feature goodput;
+    - all logged decisions with k ≥ 1 are used, where the original sim fit used playing decisions only.
+  - pipeline/r18/candA/README.md has the details and input sha256s.
+- **B (F1)** = claude/r17-variants 7a0b510a, tree 423c7f63… (as registered).
+- Sim gate runs: B on workers S0/S1 (runner16f.sh, profiles final_j0/none_j0 and final_j2/none_j2); A on S2/S3. Rows go to r16-w3-sel-r18{F1,A}-<profile>.
