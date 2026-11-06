@@ -74,7 +74,7 @@ def main():
     for a in args:
         name, pat = a.split("=", 1)
         rows = assemble(name, pat)
-        extra[name] = {k: pooled_delta(rows["ml"], rows["dashjs_bola"], k) for k in ("total_bytes", "redownload_bytes")}
+        extra[name] = {(c, k): pooled_delta(rows["ml"], rows[c], k) for c in COMP for k in ("total_bytes", "redownload_bytes")}
         cells.append(name)
         log = open(HERE / "results_standin" / f"{name}.log", "w")
         procs.append(subprocess.Popen([sys.executable, "-I", str(HERE / "score_gate14.py"), "--cand", name, "--standin", "--b", B], cwd=HERE, stdout=log, stderr=log))
@@ -85,16 +85,22 @@ def main():
         g = json.loads((HERE / "results_standin" / name / "gate.json").read_text())
         G = g["analysis"]["gate"]
         z = g["primary_z"]
-        rows.append({"cell": name, "gate_holds": G["gate_holds"], "prim": G["primary_all_rejected"], "sec": G["secondary_ok"], "zmin": g["primary_min_z"],
+        thr = [t for t in g["analysis"]["primary"] if t["comparator"] == "dashjs_throughput" and t["metric"] == "rebuffer_ratio"][0]
+        rows.append({"thr_reb": (thr["advantage"], thr["ci95"], thr["z"]), "cell": name, "gate_holds": G["gate_holds"], "prim": G["primary_all_rejected"], "sec": G["secondary_ok"], "zmin": g["primary_min_z"],
                      "zmin_at": min(z, key=z.get), "z": z, "viol": [f"{v['where']}:{v['metric']} vs {v['comparator']} ({v['ml_advantage']:+.4g})" for v in G["violations"]]})
     win = [r for r in rows if r["gate_holds"]]
     win = max(win, key=lambda r: r["zmin"]) if win else None
     L = [f"# R15 SEL Stage 2 gate (SEL 1200 imod, K76, mode-c Fugu; analysis14 origin/main, B {B})", "",
-         "| cell | gate_holds | 10/10 Holm | secondary_ok | min raw z | at | blocking | total bytes vs BOLA (MB/session) | redownload vs BOLA (MB) |", "|---|---|---|---|---|---|---|---|---|"]
+         "| cell | gate_holds | 10/10 Holm | secondary_ok | min raw z | at | Thr rebuffer advantage [95% CI] (z) | blocking |", "|---|---|---|---|---|---|---|---|"]
+    for r in rows:
+        a_, ci, zt = r["thr_reb"]
+        L.append(f"| {r['cell']} | {r['gate_holds']} | {r['prim']} | {r['sec']} | {r['zmin']:.2f} | {r['zmin_at']} | {a_:+.5f} [{ci[0]:+.5f}, {ci[1]:+.5f}] ({zt:.2f}) | "
+                 f"{'; '.join(r['viol']) or '-'} |")
+    L += ["", "ML minus comparator, pooled 50/50, MB per session (+ = ML downloads more):", "", "| cell | " + " | ".join(f"{c} total | {c} redownload" for c in COMP) + " |",
+          "|---|" + "---|" * (2 * len(COMP))]
     for r in rows:
         e = extra[r["cell"]]
-        L.append(f"| {r['cell']} | {r['gate_holds']} | {r['prim']} | {r['sec']} | {r['zmin']:.2f} | {r['zmin_at']} | {'; '.join(r['viol']) or '-'} | "
-                 f"{e['total_bytes'] / 1e6:+.2f} | {e['redownload_bytes'] / 1e6:+.2f} |")
+        L.append(f"| {r['cell']} | " + " | ".join(f"{e[(c, 'total_bytes')] / 1e6:+.2f} | {e[(c, 'redownload_bytes')] / 1e6:+.2f}" for c in COMP) + " |")
     order = list(rows[0]["z"])
     L += ["", "| cell | " + " | ".join(order) + " |", "|---|" + "---|" * len(order)]
     for r in rows:
