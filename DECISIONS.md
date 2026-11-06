@@ -745,3 +745,12 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Writer.** Session session_01HMsBgVB3dwtBsnAg1TEqLJ.
 - **Sources.** Committed reports only: no sealed data and no R18 outcomes.
 - **Reporting rule.** It reports R15's failed first browser look and the R16/R17 negative results, with R18 placeholders until the R18 verdict exists.
+
+## 2026-11-06 22:20Z (commit time binding): R18 screen, sim gate for A: KILLED. The browser gate runs R15, B (F1), Thr
+- **Result.** claude/r18-simgate 70338350, r18s/SIMGATE18.md. A (brcal), final evaluator, against the registered limits:
+  - ΔVMAF −0.130 (limit ≥ −0.05): FAIL;
+  - min z − z_R15 = −3.92 (Thr Yin 14.82 vs 18.75; limit −0.5): FAIL;
+  - ΔYin −92.5;
+  - slow rebuffer −0.00026.
+- **A is KILLED by its registered sim rule.** The browser-calibrated map makes R15 far more conservative and costs QoE and VMAF. A plays no browser rows.
+- **Browser gate.** Arms: R15, B (ml_f1), Thr (R18S_ARMS=ml,ml_f1,dashjs_throughput). Size: 200 windows × 3 arms × 2 replays = 1,200 sessions.
