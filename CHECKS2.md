@@ -402,3 +402,13 @@ I read every file the kit changed relative to 931be120. The screen, Step 0 and c
 - C3: no guard stops `--mode unseal` from running twice ("ONCE"). Refuse if out/confirm_verdict.json exists, or if a marker committed at unseal exists.
 - C4 (cosmetic): the Tier S comment says B = 10000, while the code uses B = a.B = 4000 (correct per G10). Fix the comment.
 - OK as implemented: analysis14 is loaded through fcabr.analysis.scorer, which is sha-checked against HASHES14 (19fbb188), with seed 17 and B 4000. Tier S primary 1 = Thr − ML rebuffer (positive = ML better), recording-clustered. The bar requires all 10 z ≥ 2.5 with Thr rebuffer removed from Tier G. Identity equals the winner. ML first-rung deviation is limited to 2%. Env is single-valued. Blind-row checks are in place. The sim CONF enters as gate_holds and secondary_ok (I verify W3 separately).
+
+## §R17-9 Step 0, independent recompute (unblocked by the coordinator at 20:24Z; committed BEFORE seeing W1's output)
+Inputs: claude/r17-step0-0..4 (tips 23c858af, 8c57b04b, 204ed58c, 58a5a69a, 388956ba), rows plus logs of r17step0_rep<k>. The list is r17_step0.json from claude/r17-kit.
+Code: pipeline/r17/v2/step0/v2_step0.py, my own; it reuses my R16 T3 scorer, which matched the registered scorer exactly on 5670 sessions.
+- Input checks: 100/100 sessions ok (10 windows × 5 replays × 2 arms). 0 failures, 0 row_sha256 mismatches, 0 R15 identity failures (base b92fedba, frozen_verified), 0 torn gzip members.
+- Statistic (G4 + 19:16Z S1): per window, the replay mean of R15 rebuffer minus the replay mean of Thr; pooled mean over 10 windows. The bootstrap is clustered by recording (9 clusters), B 4000, seed 17.
+- Per window (R15−Thr): 4704 +0.0855 | 3153 +0.0107 | 3864 +0.0596 | 4563 −0.0740 | 1826 +0.0059 | 5105 +0.0081 | 523 −0.0193 | 3208 −0.0300 | 4351 +0.0064 | 2998 +0.0464.
+- Pooled mean: +0.009924. Bootstrap 20th percentile: −0.002610 (SD_boot 0.013551). Not borderline: |p20| > 0.1 × SD.
+RESULT (R16-V2): Step 0 does NOT REPRODUCE (p20 ≤ 0). Per §2, R17 STOPS: the excess on these windows is not distinguishable from replay noise at the registered one-sided 80% level.
+I will next compare this with W1's registered-script output under the §R17-7 tolerance.
