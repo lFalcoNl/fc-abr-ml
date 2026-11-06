@@ -474,6 +474,10 @@ Open at e190b61f: defects 1-4 above (first-rung whole-window drop; HARNESS class
   3. Input hashes now include score_rows.py, score_session.py, onscreen.py and the vmaf/ssim tables; the tip map is echoed in the verdict output.
   4. Tests: classify, ML-only first rung, single-source choice never mixes, refusal on more than 2% ML mismatch, the SE_boot required-N formula (checked to 1e-6 against N_obs x ((2.5 + 1.2816) x SE_boot / |ub80|)^2, with the descriptive N kept), and an incomplete secondary giving secondary_incomplete = True with no winner.
 - Mechanical review complete: no open defects at 1835cc6f except registering the 2% refusal threshold. This is not a verdict sign-off (R16-V2).
+- Follow-up: W1 085d9b6e (R16-V2's T2 clarifications; R16-V2's scope) dropped the `git`/`show`/`sha` helpers from screen_report.py, which would have crashed the report at run time. W1 75187ae4 restored them and added an end-to-end report test on the kit smoke branch.
+  - 1835cc6f itself had the helpers, so my confirmation stands.
+  - My review of 1835cc6f had run only the unit tests, not the full report. That gap is now covered by W1's end-to-end test.
+  - At 75187ae4 the 9 tests pass (including the end-to-end smoke run).
 
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
