@@ -7,7 +7,7 @@ HARNESS failure or a first-rung mismatch are left out; the complete-case result 
 PASS needs (a) pooled primary candidate-R15 rebuffer 95% CI < 0, (b) VMAF loss vs R15 <= 0.1 (point), (c) candidate-Thr not worse than R15-Thr on the triple-complete set (point), (d) secondary half-B
 candidate-R15 rebuffer point <= 0 (secondary missing/incomplete = incomplete, not a fail), AND ARM-failure count on PRIMARY <= R15's. Selection: largest pooled primary gain among passers outside DESC
 (DESC = {c1b} plus the override, default c4 until the coordinator clears W3's C4 kill check). ADVANCE also needs, on strict-slow primary windows (416): the selected candidate's ML-Thr point < 0 and
-required N <= 1200, N = ((2.5 + 1.2816) * sd / |ub80|)^2 with ub80 the upper 80% bootstrap bound of its ML-Thr effect (ML-Thr < 0 = better); ub80 >= 0 means no advance. Sensitivities: complete-case,
+required N <= 1200, BINDING N_req = N_obs x ((2.5 + 1.2816) x SE_boot / |ub80|)^2 (DECISIONS 17:59Z), SE_boot = SD of the recording-clustered bootstrap distribution of the strict-slow ML-Thr difference, N_obs = strict-slow windows used, ub80 = one-sided 80th percentile (less favourable end; ML-Thr < 0 = better); ub80 >= 0 means no advance. The per-window-SD formula is kept as a DESCRIPTIVE number only. Sensitivities: complete-case,
 excluding the reassigned (screenR) slices (any flip of pass/fail flags the verdict 'fragile'), by play position tercile, by source (rp_218 / w4dev_392) with a heterogeneity line."""
 import argparse, json, sys
 from pathlib import Path
@@ -46,7 +46,7 @@ def boot(x, rec, B=4000, seed=16, q=None):
     for b in range(B):
         sel = [k for p in rng.integers(0, n, n) for k in ix[recs[p]]]; bs[b] = x[sel].mean()
     sd = bs.std(); m = float(x.mean())
-    return {"n": len(x), "mean": m, "ci95": [float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))], "z": float(m / sd) if sd > 0 else None, "ub80": float(np.percentile(bs, 80)), "sd_window": float(x.std(ddof=1)) if len(x) > 1 else None}
+    return {"n": len(x), "se_boot": float(sd), "mean": m, "ci95": [float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))], "z": float(m / sd) if sd > 0 else None, "ub80": float(np.percentile(bs, 80)), "sd_window": float(x.std(ddof=1)) if len(x) > 1 else None}
 
 
 def pair(V, rec, ids, a, b, metric=0, B=4000, need_ok=False):
@@ -101,9 +101,11 @@ def main():
     adv = {}
     for L in LABELS:
         e = pair(Vi, rec, strict, L, THR, 0, B)
-        n_req = None
-        if e.get("mean") is not None and e["mean"] < 0 and e["ub80"] < 0 and e.get("sd_window"): n_req = float(((ZA + ZB) * e["sd_window"] / abs(e["ub80"])) ** 2)
-        adv[L] = {"ml_minus_thr": e, "required_N_90pct_power_z2.5": n_req, "advance_ok": bool(n_req is not None and n_req <= 1200)}
+        n_req = n_desc = None
+        if e.get("mean") is not None and e["mean"] < 0 and e["ub80"] < 0 and e.get("se_boot"):
+            n_req = float(e["n"] * ((ZA + ZB) * e["se_boot"] / abs(e["ub80"])) ** 2)             # BINDING (DECISIONS 17:59Z): N_obs x ((2.5+1.2816) x SE_boot / |ub80|)^2
+            if e.get("sd_window"): n_desc = float(((ZA + ZB) * e["sd_window"] / abs(e["ub80"])) ** 2)   # descriptive only: per-window-SD formula
+        adv[L] = {"ml_minus_thr": e, "required_N_90pct_power_z2.5": n_req, "required_N_per_window_sd_DESCRIPTIVE": n_desc, "advance_ok": bool(n_req is not None and n_req <= 1200)}
     # descriptive: rho = browser / sim mean rebuffer on strict-slow primary windows, with a recording-clustered bootstrap CI (never a rule)
     rho = {}
     if a.sim:
@@ -136,7 +138,7 @@ def main():
         r = main_r[L]; tag = "DESCRIPTIVE ONLY" if L in DESC else ("PASS" if r["pass"] else ("INCOMPLETE(d)" if r["rules"]["d"] is None else "FAIL"))
         print(L, tag, "a: %s" % ({k: (round(v, 5) if isinstance(v, float) else v) for k, v in r["a_cand_minus_r15_rebuffer"].items() if k in ("n", "mean", "ci95", "z")}), "b vmaf %s" % r["b_vmaf_cand_minus_r15"].get("mean"), "c %s (n %d)" % (r["c_point"], r["c_triple_n"]), "d %s" % r["d_secondary_halfB_point"], r["rules"])
     print("sensitivities (pass):", sens, "| fragile:", fragile or "no")
-    for L in LABELS: print("strict-slow ML-Thr", L, {k: (round(v, 5) if isinstance(v, float) else v) for k, v in adv[L]["ml_minus_thr"].items() if k in ("n", "mean", "z", "ub80")}, "required N", adv[L]["required_N_90pct_power_z2.5"], "advance_ok", adv[L]["advance_ok"])
+    for L in LABELS: print("strict-slow ML-Thr", L, {k: (round(v, 5) if isinstance(v, float) else v) for k, v in adv[L]["ml_minus_thr"].items() if k in ("n", "mean", "z", "ub80")}, "required N (binding, SE_boot)", adv[L]["required_N_90pct_power_z2.5"], "(descriptive per-window-sd N:", adv[L]["required_N_per_window_sd_DESCRIPTIVE"], ")", "advance_ok", adv[L]["advance_ok"])
     print("rho (descriptive, strict-slow):", {k: (v["n"], round(v["rho"], 2), [round(x, 2) for x in v["ci95"]]) for k, v in rho.items()}, "| R15 replay spread:", None if floor is None else (floor["n"], round(floor["mean"], 5), [round(x, 5) for x in floor["ci95"]]))
     print("WINNER:", winner, "| ADVANCE:", out["advance"], "| secondary incomplete:", out["secondary_incomplete"])
 
