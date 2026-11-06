@@ -26,14 +26,17 @@ def boot(vals, rec, B=4000, seed=16):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--workers", type=int, required=True); ap.add_argument("--labels", required=True); ap.add_argument("--out", required=True)
-    ap.add_argument("--prefix", default="screen"); ap.add_argument("--list", default="screen_primary"); ap.add_argument("--groups", default=""); ap.add_argument("--earlier-r15", default="", help="scored rows of an earlier R15 browser run (calib300 browser.scored.jsonl): noise floor = new r15 minus old r15 on the same windows"); ap.add_argument("--sim", nargs="*", default=[]); ap.add_argument("--B", type=int, default=4000)
+    ap.add_argument("--prefix", default="screen"); ap.add_argument("--extra-prefixes", default="", help="comma list of reassignment branch prefixes (screenR): same slice numbers, rows deduped by (arm, window), first complete session by start time kept"); ap.add_argument("--list", default="screen_primary"); ap.add_argument("--groups", default=""); ap.add_argument("--earlier-r15", default="", help="scored rows of an earlier R15 browser run (calib300 browser.scored.jsonl): noise floor = new r15 minus old r15 on the same windows"); ap.add_argument("--sim", nargs="*", default=[]); ap.add_argument("--B", type=int, default=4000)
     a = ap.parse_args(); labels = a.labels.split(","); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
     subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{a.prefix}-{k}:refs/remotes/origin/claude/r14-w1-{a.prefix}-{k}" for k in range(a.workers)], cwd=ROOT, capture_output=True)
     want = {w: set(json.loads((ROOT / f"realdash14/lists/{a.list}_{w}.json").read_text())) for w in OFF if (ROOT / f"realdash14/lists/{a.list}_{w}.json").exists()}
     S = collections.defaultdict(dict); name = {}; meta = collections.defaultdict(collections.Counter); tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
-    for k in range(a.workers):
-        ref = f"origin/claude/r14-w1-{a.prefix}-{k}"
+    prefixes = [a.prefix] + [x for x in a.extra_prefixes.split(",") if x]
+    subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{pf}-{k}:refs/remotes/origin/claude/r14-w1-{pf}-{k}" for pf in prefixes[1:] for k in range(a.workers)], cwd=ROOT, capture_output=True)
+    T = collections.defaultdict(dict); dups = collections.Counter()
+    for k, pf in [(k, pf) for pf in prefixes for k in range(a.workers)]:
+        ref = f"origin/claude/r14-w1-{pf}-{k}"
         for L in labels:
             for w in want:
                 rel = f"realdash14/runs/screen/screen_{L}_{w}_{k}.jsonl"; rb, lb = show(ref, rel), show(ref, rel + ".logs.jsonl.gz")
@@ -47,7 +50,12 @@ def main():
                     for slot, sc in arms.items():
                         key = L if slot == "ml" else slot
                         if slot != "ml" and L != "r15": continue
-                        S[key][i] = sc
+                        reqs = ((win["logs"][slot].get("extra") or {}).get("requests")) or []
+                        ts = reqs[0]["start"] if reqs and reqs[0].get("start") else float("inf")
+                        if i in S[key]:
+                            dups[key] += 1                                    # duplicate (arm, window): keep the first complete session by start time
+                            if ts >= T[key][i]: continue
+                        S[key][i] = sc; T[key][i] = ts
                     c = ((((win["logs"].get("ml") or {}).get("extra") or {}).get("meta") or {}).get("candidate") or {})
                     if "ml" in win["logs"]: meta[L][(c.get("config"), c.get("frozen_verified"), str(c.get("tree_sha256"))[:10])] += 1
     sim = {}
@@ -58,7 +66,7 @@ def main():
         for k, v in json.loads(Path(a.groups).read_text()).items():
             groups[k] = set(v)
     R = {"windows_expected": sum(len(v) for v in want.values()), "rows": {k: len(S[k]) for k in S}, "meta": {L: {str(k): v for k, v in c.items()} for L, c in meta.items()},
-         "missing_per_arm": {k: sorted(i for w in want for i in (x + OFF[w] for x in want[w]) if i not in S.get(k, {})) for k in labels + ["dashjs_throughput", "dashjs_bola"]}, "groups": {}}
+         "missing_per_arm": {k: sorted(i for w in want for i in (x + OFF[w] for x in want[w]) if i not in S.get(k, {})) for k in labels + ["dashjs_throughput", "dashjs_bola"]}, "duplicates_dropped": dict(dups), "groups": {}}
     for gname, gids in groups.items():
         G = {}
         for L in labels:
