@@ -322,7 +322,10 @@ Pairing and metrics (plan):
   - decider14: a variant's frozen BASE must pass verify. It builds via `named.build_named` and logs config, tree_sha256 (the variant identity hash), base and the variant flag. The report refuses logs without them (plan).
   - Arms: r15 with ML + Thr + BOLA in one session set; c1a, c1b, c2a and c4 are ML-only. That is 7 arms on the same windows.
   - The analysis registered in DECISIONS 55a781c9 before any run covers my points: pooled primary, recording-clustered B=4000 seed 16, complete-case pairs, the pass rule (a)-(d), winner bias disclosed.
-  - Still open: the source of the '67' CONF overlap. If another CONF-type list exists (R14?), the 218 must also be checked against it. W3 has listed only R15's conf.json so far.
+  - CONF-type union (W3 48e223fd, LEDGER 14:37:34Z): R15 `cand15/lists/conf.json` (600 recordings) + R14 `devweek14/lists/confirm14b.json` (1061 windows / 896 recordings).
+    - I recomputed it: the union is 1,496 recordings, exactly r15 ∪ confirm14b.
+    - The final 218 windows sit on 0 union recordings (0 on confirm14b). CONFIRMED: the screen is clear to run from the checker's side.
+    - The '67' of DECISIONS 05:50Z is reproduced by no W3 list (conf.json vs calib300 = 28 windows, 36 calib300 windows on CONF recordings; confirm14b vs calib300 = 0). It should be corrected as a disclosure figure; it does not affect the screen.
 
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
