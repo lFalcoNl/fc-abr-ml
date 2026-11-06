@@ -103,7 +103,31 @@ def test_ssim_puffer_objective_and_bytes():
     sd = [10.0, 16.0, 16.0]
     assert m["ssim_db_mean"] == pytest.approx(14.0)
     assert m["ssim_db_abs_change"] == pytest.approx(6.0 / 2)
+    assert m["ssim_db_switch_part"] == pytest.approx(6.0 / 2) and m["ssim_db_rungmix_part"] == 0.0   # rungs 0, 2, 2
+    assert m["ssim_db_switch_part"] + m["ssim_db_rungmix_part"] == pytest.approx(m["ssim_db_abs_change"])
     assert m["puffer_objective"] == pytest.approx((sum(sd) - 1 * 6.0 - 20 * 2.0) / 3)   # stall 2 s; startup not in it
     assert m["total_bytes"] == 100000 * 2 + 400000 * 3 and m["redownload_bytes"] == 100000
     assert yin_qoe.PUFFER_SSIM_DIFF_COEFF == 1.0 and yin_qoe.PUFFER_REBUFFER_LENGTH_COEFF == 20.0
     assert score_session.score(make())["ssim_db_mean"] is None
+    assert score_session.score(make())["ssim_db_switch_part"] is None
+
+
+def test_ssim_switch_part_matches_w3_split():
+    """R15 owner decision: switch part = W3 Stage 0 split() (claude/r14-w3 138f64b5 stage0.py, copied below as the
+    reference); switch + rung-mix == ssim_db_abs_change on a session with same-rung content variation and switches."""
+    def w3_split(rungs, ss):     # verbatim from pipeline/r14/w3/cand15/stage0.py (ss = ssim_table["ssim_db"])
+        sd = [ss[str(r)][i] for i, r in enumerate(rungs)]
+        n = len(sd) - 1
+        mix = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 == r1) / n
+        sw = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 != r1) / n
+        return mix, sw
+    ss = {"0": [10.0, 11.0, 9.5, 10.0, 12.0], "2": [16.0, 15.0, 17.5, 16.0, 15.5]}
+    rungs = [0, 0, 2, 2, 0]
+    log = [{"t": 0, "type": "play_request"}, {"t": 1000, "type": "first_frame"}, {"t": 1000, "type": "playing"}]
+    log += [seg(i, r, 100000, 900 + 1000 * i) for i, r in enumerate(rungs)]
+    log += [{"t": 30000, "type": "session_end", "media_time_s": 20.0}]
+    m = score_session.score(log, ssim={"ssim_db": ss})
+    mix, sw = w3_split(rungs, ss)
+    assert (m["ssim_db_rungmix_part"], m["ssim_db_switch_part"]) == pytest.approx((mix, sw))
+    assert sw == pytest.approx((6.5 + 4.0) / 4) and mix == pytest.approx((1.0 + 1.5) / 4)
+    assert m["ssim_db_switch_part"] + m["ssim_db_rungmix_part"] == pytest.approx(m["ssim_db_abs_change"])

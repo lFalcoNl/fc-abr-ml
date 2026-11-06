@@ -37,7 +37,7 @@ class TestAnalysis(unittest.TestCase):
 
     def test_known_effect_and_null_selftest(self):
         out = A.selftest(sims=2000 if os.environ.get("FREEZE14_FULL") else 300, n=200)
-        self.assertEqual(out["known_effect_passed"], 12)
+        self.assertEqual(out["known_effect_passed"], 10)
 
     def test_direction_rebuffer(self):
         rows = A.synthetic(300, {"rebuffer_ratio": 0.8}, 2)
@@ -57,7 +57,18 @@ class TestAnalysis(unittest.TestCase):
         r1, r2 = A.analyse(rows, b=500), A.analyse(arm_rows, b=500)
         self.assertEqual(json.dumps(r1["primary"]), json.dumps(r2["primary"]))
         self.assertEqual(json.dumps(r1), json.dumps(A.analyse(rows, b=500)))
-        self.assertIn("| fugu | vmaf_mean |", A.markdown(r1))
+        md = A.markdown(r1)
+        prim, _, rest = md.partition("## Excluded cells (descriptive, outside Holm)")
+        self.assertTrue(rest, md)
+        excl = rest.split("\n## ", 1)[0]
+        self.assertNotIn("| fugu | vmaf_mean |", prim)          # DECISIONS 2026-11-05 14:10Z: outside Holm
+        self.assertIn("| fugu | vmaf_mean | superiority |", excl)
+        self.assertIn("| dashjs_bola | rebuffer_ratio | superiority |", excl)
+        self.assertIn("| fugu | rebuffer_ratio |", prim)
+        self.assertEqual(excl.count("| n/a | n/a |"), 2)
+        self.assertIn("Holm across 10,", md)
+        self.assertIn("\ngate_holds = primary_all_rejected (10 Holm-rejected primaries) AND secondary_ok", md)
+        self.assertNotIn("12 Holm-rejected", md)
 
     def test_ml_seed_imod(self):
         rows = A.synthetic(40, {}, 6)
@@ -134,6 +145,116 @@ class TestAnalysis(unittest.TestCase):
         g2 = A.analyse(rows, b=999)["gate"]
         self.assertFalse(any(v["where"] == "tail" for v in g2["violations"]), g2["violations"])
 
+    def test_gate_excluded_cell_regime_invariant(self):
+        """Audit R3 A1: the same rows with and without regime labels give the same gate decision when only an
+        excluded cell (fugu:vmaf_mean) differs; the excluded cell is reported descriptively, never a violation."""
+        rows = A.synthetic(800, {m: 0.6 for m in A.PRIMARY}, 31)
+        for w in rows:
+            if w["i"] % 2:          # fugu far better on mean VMAF in the slow regime only (an excluded cell)
+                w["arms"]["fugu"]["primary"]["vmaf_mean"] = w["arms"]["ml"]["primary"]["vmaf_mean"] + 3.0
+        g0 = A.analyse(rows, b=999)["gate"]
+        for w in rows:
+            w["regime"] = "slow" if w["i"] % 2 else "fast"
+        g1 = A.analyse(rows, b=999)["gate"]
+        for k in ("gate_holds", "primary_all_rejected", "secondary_ok", "pass"):
+            self.assertEqual(g0[k], g1[k], k)
+        self.assertTrue(g1["gate_holds"], g1["violations"])
+        self.assertEqual(g1["pass"], g1["gate_holds"])
+        self.assertFalse(any((v["comparator"], v["metric"]) in A.EXCLUDED_CELLS for v in g1["violations"]))
+        ex = [x for x in g1["excluded_cells_descriptive"]
+              if x["where"] == "regime:slow" and x["comparator"] == "fugu" and x["metric"] == "vmaf_mean"]
+        self.assertEqual(len(ex), 1)
+        self.assertLess(ex[0]["p"], 0.001)
+
+    def test_gate_excluded_secondary(self):
+        """DECISIONS 2026-11-05 14:54Z: a Fugu-better vmaf_p5 (same dimension as the excluded fugu:vmaf_mean) no longer
+        fails the gate and is listed descriptively. DECISIONS 2026-11-05 18:12Z (owner): a Fugu-better ssim_db_abs_change
+        is descriptive only; a Fugu-better ssim_db_switch_part (real switching) fails the gate."""
+        self.assertIn(("fugu", "vmaf_p5"), A.EXCLUDED_SECONDARY)
+        self.assertIn(("dashjs_bola", "stall_duration_s_p90"), A.EXCLUDED_SECONDARY)
+        self.assertFalse(any(m == "ssim_db_abs_change" for _, m in A.EXCLUDED_SECONDARY))
+        for c, m in A.EXCLUDED_SECONDARY:
+            self.assertTrue(m in A.SECONDARY or m in {A._tail_key(t, q) for t, q in A.TAILS}, m)
+        rows = A.synthetic(400, {m: 0.6 for m in A.PRIMARY}, 41)
+        for w in rows:
+            w["arms"]["fugu"]["vmaf_p5"] = w["arms"][A.ML]["vmaf_p5"] + 2.0
+        g = A.analyse(rows, b=999)["gate"]
+        self.assertTrue(g["gate_holds"], g["violations"])
+        ex = [x for x in g["excluded_cells_descriptive"] if x["comparator"] == "fugu" and x["metric"] == "vmaf_p5"]
+        self.assertEqual(len(ex), 1)
+        self.assertLess(ex[0]["p"], 0.001)
+        for m in ("ssim_db_abs_change", "ssim_db_switch_part"):
+            rows = A.synthetic(400, {x: 0.6 for x in A.PRIMARY}, 41)
+            for w in rows:
+                w["arms"]["fugu"][m] = max(0.0, w["arms"][A.ML][m] - 1.0)
+                w["arms"][A.ML][m] += 1.0
+            g = A.analyse(rows, b=999)["gate"]
+            if m == "ssim_db_abs_change":
+                self.assertTrue(g["gate_holds"], g["violations"])
+                ex = [x for x in g["excluded_cells_descriptive"] if x["comparator"] == "fugu" and x["metric"] == m]
+                self.assertEqual(len(ex), 1)
+                self.assertLess(ex[0]["p"], 0.001)
+            else:
+                self.assertFalse(g["gate_holds"])
+                self.assertTrue(any(v["comparator"] == "fugu" and v["metric"] == m for v in g["violations"]))
+
+    def test_smoothness_cell_is_switch_part(self):
+        """DECISIONS 2026-11-05 18:12Z (owner): ssim_db_switch_part is a lower-better gate cell vs every comparator;
+        ssim_db_abs_change is reported (SECONDARY) but outside the gate; switch_count / switch_magnitude_rungs gate."""
+        self.assertIn("ssim_db_switch_part", A.SECONDARY)
+        self.assertIn("ssim_db_switch_part", A.LOWER_BETTER)
+        self.assertIn("ssim_db_abs_change", A.SECONDARY)
+        for c in A.COMPARATORS:
+            self.assertIn((c, "ssim_db_abs_change"), A.GATE_EXCLUDED)
+            for m in ("ssim_db_switch_part", "switch_count", "switch_magnitude_rungs"):
+                self.assertNotIn((c, m), A.GATE_EXCLUDED)
+        g = A.analyse(A.synthetic(200, {m: 0.6 for m in A.PRIMARY}, 3), b=499)["gate"]
+        excluded = {(x["metric"], x["comparator"]) for x in g["excluded_cells_descriptive"]}
+        for c in A.COMPARATORS:
+            self.assertIn(("ssim_db_abs_change", c), excluded)
+            self.assertNotIn(("ssim_db_switch_part", c), excluded)
+        self.assertIn("ssim_db_switch_part", A.analyse(A.synthetic(40, {}, 3), b=199)["secondary"]["metrics"])
+
+    def test_switch_part_reproduces_w3_decomposition(self):
+        """The scorer's split (score_session.ssim_db_split) reproduces W3 Stage 0's decomposition (claude/r14-w3
+        138f64b5, pipeline/r14/w3/cand15/stage0.py split(), copied verbatim below) per session and pooled 50/50 over
+        slow / normal, for an ML-, Fugu- and RobustMPC-like arm on a tiny synthetic example; switch + rung-mix =
+        ssim_db_abs_change exactly."""
+        sys.path.insert(0, str(W4.parent / "metrics"))
+        import score_session as S
+
+        def w3_split(rungs, ss):
+            sd = [ss[str(r)][i] for i, r in enumerate(rungs)]
+            n = len(sd) - 1
+            mix = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 == r1) / n
+            sw = sum(abs(b - a) for (a, b), r0, r1 in zip(zip(sd, sd[1:]), rungs, rungs[1:]) if r0 != r1) / n
+            return mix, sw
+
+        rng = np.random.default_rng(15)
+        ss = {str(r): list(8.0 + 2.0 * r + rng.normal(0, 0.6, 12)) for r in range(6)}
+        arms = {"ml": [[2] * 6 + [3] * 6, [1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 1, 1]],          # few switches, rung-mix heavy
+                "fugu": [[3, 4, 3, 4, 3, 3, 4, 3, 4, 4, 3, 4], [2, 3, 2, 2, 3, 2, 3, 3, 2, 3, 2, 2]],
+                "robustmpc": [[2, 3, 4, 3, 2, 3, 4, 4, 3, 2, 3, 4], [1, 2, 1, 2, 3, 2, 1, 2, 2, 1, 2, 3]]}
+        for arm, (slow, normal) in arms.items():
+            pooled = {}
+            for k, rungs in (("slow", slow), ("normal", normal)):
+                sd = [ss[str(r)][i] for i, r in enumerate(rungs)]
+                mix, sw = S.ssim_db_split(rungs, sd)
+                self.assertEqual((mix, sw), w3_split(rungs, ss), arm)
+                absc = sum(abs(b - a) for a, b in zip(sd, sd[1:])) / (len(sd) - 1)   # score_session's abs_change
+                self.assertAlmostEqual(mix + sw, absc, places=12)
+                pooled[k] = (mix, sw, absc)
+            p = [0.5 * a + 0.5 * b for a, b in zip(pooled["slow"], pooled["normal"])]
+            self.assertAlmostEqual(p[0] + p[1], p[2], places=12)
+        self.assertEqual(S.ssim_db_split([3], [10.0]), (0.0, 0.0))
+
+    def test_primary_rows_carry_z(self):
+        """Audit R3 A3: boot_sd and z = advantage / boot_sd on every primary and excluded-cell row."""
+        r = A.analyse(A.synthetic(200, {m: 0.6 for m in A.PRIMARY}, 5), b=999, secondary=False)
+        for t in r["primary"] + r["excluded_cells"]["tests"]:
+            self.assertGreater(t["boot_sd"], 0)
+            self.assertAlmostEqual(t["z"], t["advantage"] / t["boot_sd"])
+
     def test_gate_holm_family_null(self):
         """DECISIONS 02:50Z: an ML equal to the comparators on every secondary passes the Holm-corrected family
         (the uncorrected list still shows chance cells); the family covers pooled, regime and tail cells."""
@@ -156,8 +277,8 @@ class TestAnalysis(unittest.TestCase):
         nm = r["natural_mix"]
         self.assertEqual(r["strata_counts"], {"normal": 400, "slow": 400})
         self.assertAlmostEqual(nm["sample_shares"]["slow"], 0.5)
-        full = [t for t in r["primary"] if t["metric"] == "vmaf_mean" and t["comparator"] == "fugu"][0]["advantage"]
-        nat = nm["metrics"]["vmaf_mean"]["fugu"]["mean"]
+        full = [t for t in r["primary"] if t["metric"] == "vmaf_mean" and t["comparator"] == "robustmpc"][0]["advantage"]
+        nat = nm["metrics"]["vmaf_mean"]["robustmpc"]["mean"]
         self.assertAlmostEqual(full, 0.3, delta=0.15)
         self.assertAlmostEqual(nat, 0.03, delta=0.15)
         self.assertIn("## Natural mix", A.markdown(r))
@@ -199,9 +320,11 @@ class TestPanelFixes(unittest.TestCase):
             self.assertIn(m, A.LOWER_BETTER)
         self.assertNotIn("puffer_objective", A.LOWER_BETTER)
         r = A.analyse(A.synthetic(40, {}, 1), b=200, secondary=False)
-        self.assertTrue(r["family"].startswith("DECISIONS 2026-11-04 14:50Z: 12 one-sided SUPERIORITY"))
+        self.assertTrue(r["family"].startswith("DECISIONS 2026-11-05 14:10Z: 10 one-sided SUPERIORITY"))
         self.assertNotIn("04:50Z", r["family"])
-        self.assertTrue(all(t["type"] == "sup" for t in r["primary"]) and len(r["primary"]) == 12)
+        self.assertTrue(all(t["type"] == "sup" for t in r["primary"]) and len(r["primary"]) == 10)
+        self.assertEqual({(t["comparator"], t["metric"]) for t in r["excluded_cells"]["tests"]}, set(A.EXCLUDED_CELLS))
+        self.assertNotIn("fugu:vmaf_mean", [A.test_key(t) for t in A.default_tests()])
         r2 = A.analyse(A.synthetic(40, {}, 1), b=200, secondary=False, tests=A.ni_family())
         self.assertIn("NON-DEFAULT", r2["family"])
 
@@ -226,8 +349,8 @@ class TestPanelFixes(unittest.TestCase):
             w["stratum"] = "slow" if w["i"] % 2 else "normal"
         r = A.analyse(rows, b=300, natural_slow_share=0.05)
         mt = {x["test"]: x for x in r["main_table"]}
-        self.assertEqual(len(mt), 12)
-        v = mt["fugu:vmaf_mean"]
+        self.assertEqual(len(mt), 10)
+        v = mt["dashjs_bola:vmaf_mean"]
         self.assertEqual(set(v["strata"]), {"slow", "normal"})
         self.assertIsNotNone(v["natural_mix"])
         self.assertEqual(v["sesoi_label"]["sesoi"], 2.0)
@@ -305,9 +428,13 @@ class TestNonInferiority(unittest.TestCase):
         return rows
 
     def test_default_family(self):
-        d = A.default_tests()                 # DECISIONS 14:50Z: 12 superiority tests
-        self.assertEqual(len(d), 12)
+        d = A.default_tests()                 # DECISIONS 2026-11-05 14:10Z: 10 superiority tests (14:50Z: 12)
+        self.assertEqual(len(d), 10)
         self.assertTrue(all(t["type"] == "sup" and t["margin"] == 0.0 for t in d))
+        self.assertEqual({(t["comparator"], t["metric"]) for t in d} | set(A.EXCLUDED_CELLS),
+                         {(t["comparator"], t["metric"]) for t in A.full_family()})
+        self.assertEqual(A.EXCLUDED_CELLS, {("fugu", "vmaf_mean"), ("dashjs_bola", "rebuffer_ratio")})
+        self.assertEqual(len(A.full_family()), 12)
         spec = A.ni_family()                  # superseded 14:35Z family, kept for the NI machinery
         self.assertEqual(len(spec), 12)
         ni = {(t["comparator"], t["metric"]) for t in spec if t["type"] == "ni"}
@@ -384,7 +511,7 @@ class TestNonInferiority(unittest.TestCase):
             w["stratum"] = "slow" if w["i"] % 8 < 4 else "normal"
         r = A.analyse(rows, b=500, secondary=False)
         self.assertEqual(set(r["strata_primary"]), {"slow", "normal"})
-        self.assertEqual(len(r["strata_primary"]["slow"]["tests"]), 12)
+        self.assertEqual(len(r["strata_primary"]["slow"]["tests"]), 10)
         self.assertIn("non-inferiority", A.markdown({**A.analyse(rows, b=300, tests=A.ni_family()), "secondary": None}))
 
 
@@ -407,10 +534,10 @@ class TestNIPower(unittest.TestCase):
         self.assertAlmostEqual(sup, 0.05, delta=0.02)
 
     def test_joint_power_family(self):
-        # 12 independent-ish tests (one window per recording), 10 sup + 2 NI at the family's own keys
+        # 12 independent-ish tests (one window per recording), 9 sup + 3 NI at the NI family's own keys
         rng = np.random.default_rng(9)
         n = 6000
-        keys = [A.test_key(t) for t in A.default_tests()]
+        keys = [A.test_key(t) for t in A.ni_family()]
         tests = {}
         for k in keys:
             x = rng.normal(0, 1, n)
@@ -459,9 +586,11 @@ class TestPower(unittest.TestCase):
     def test_joint_default_and_source(self):
         c, t = P.dev_diffs(A.synthetic(800, {m: 0.3 for m in A.PRIMARY}, 11))
         r = P.plan(c, t, sims=300, source="browser")
-        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 3000, 12000, "browser", 0.99))
+        self.assertEqual((r["criterion"], r["step"], r["cap"], r["source"], r["target"]), ("joint", 500, 3000, "browser", 0.99))
+        self.assertEqual(r["n_tests"], 10)
         self.assertEqual(r["N"], r["N_joint"])
-        self.assertGreaterEqual(r["all_12_joint_power_at_N"], 0.99)
+        self.assertGreaterEqual(r["joint_power_at_N"], 0.99)
+        self.assertEqual(r["joint_power_at_cap"], r["curve"]["3000"]["all"])
 
 
 @unittest.skipUnless((W4.parents[2] / "pipeline" / "TEST_LOOKS.jsonl").exists(), "not in the full repository")
@@ -583,7 +712,15 @@ class TestDraw(unittest.TestCase):
         self.assertEqual(D.arm_order(123, 7), D.arm_order(123, 7))
         self.assertEqual(D.arm_order6(123, 7), D.arm_order6(123, 7))
         with self.assertRaises(ValueError):
-            D.segment(0, 4500)
+            D.segment(0, 4250)
+        for n in (500, 1500, 2500, 3500):               # DECISIONS 2026-11-05 14:09Z: N a multiple of 500
+            wl = D.window_lists(n, 123)
+            self.assertEqual(sorted(x["i"] for d in wl.values() for s in d["segments"] for x in s), list(range(n)))
+            own = n // 50
+            self.assertEqual({tuple(len(s) for s in d["segments"]) for d in wl.values()},
+                             {tuple([60] * (own // 60) + ([own % 60] if own % 60 else []))})
+        with self.assertRaises(ValueError):
+            D.window_lists(1250, 123)
         lr = D.list_record(6000, "2023-04-01")
         self.assertEqual(lr["windows"], list(range(6000)))
         self.assertEqual(lr["replicate"]["windows"], list(range(6000, 6500)))
@@ -711,9 +848,12 @@ class TestFreezeEndToEnd(unittest.TestCase):
         (r / "cand.json").write_text('{"cand": 1}\n')
         (r / "pin.py").write_text("# pinned\n")
         for f in ("realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
-                  "pipeline/r14/metrics/score_session.py", "third_party/itu_p1203/itu_p1203/__init__.py"):
+                  "third_party/itu_p1203/itu_p1203/__init__.py"):
             (r / f).parent.mkdir(parents=True, exist_ok=True)
             (r / f).write_text(f"# {f}\n")
+        (r / "pipeline" / "r14" / "metrics").mkdir()
+        for f in ("score_session.py", "cta2066.py", "p1203_inputs.py", "yin_qoe.py"):   # the real scorer: the W4
+            shutil.copy(W4.parent / "metrics" / f, r / "pipeline" / "r14" / "metrics" / f)  # tests import it
         self.pins = ["pin.py", "realdash14/harness14.py", "realdash14/player.html", "realplayer13/harness.py",
                      "pipeline/r14/metrics/score_session.py"]
         c, t = P.dev_diffs(A.synthetic(1200, {m: 0.3 for m in A.PRIMARY}, 5))
@@ -738,7 +878,10 @@ class TestFreezeEndToEnd(unittest.TestCase):
         rd = randomness or __import__("hashlib").sha256(bytes.fromhex(sig)).hexdigest()
         self.beacon.write_text(json.dumps({"round": rnd, "randomness": rd, "signature": sig}))
 
-    def write_conf(self, cand_sha=None, drop_pin=None, env=None, drand=None):
+    TIME_CAP = {"n": 11500, "windows_per_hour": 1000, "measured_utc": "2026-11-05T12:00:00Z",
+                "deadline_utc": "2026-11-05T23:30:00Z", "reserved_windows": 0, "basis": "test"}
+
+    def write_conf(self, cand_sha=None, drop_pin=None, env=None, drand=None, time_cap=None):
         import platform
         r = self.repo
         sha = lambda p: __import__("hashlib").sha256((r / p).read_bytes()).hexdigest()  # noqa: E731
@@ -748,6 +891,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
                           "vmaf_table": "pipeline/r14/media/vmaf_table.json",
                           "vmaf_table_sha256": sha("pipeline/r14/media/vmaf_table.json")},
                 "power": {"path": "power.json", "sha256": sha("power.json")}, "N": self.N,
+                "time_cap": time_cap or self.TIME_CAP,
                 "environment": {"chrome_for_testing_version": "141.0.7390.37",
                                 "chrome_binary_sha256": "128b0505afab" + "0" * 49 + "669",
                                 "mahimahi_commit": "f1346c3", "torch_wheel": "torch-2.4.1+cpu-cp312-linux_x86_64",
@@ -789,7 +933,7 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertEqual(len(list((fz / "windows").glob("m*.json"))), 50)
         n = sum(len(s) for f in (fz / "windows").glob("m*.json") for s in json.loads(f.read_text())["segments"])
         self.assertEqual(n, self.N)
-        self.assertEqual(self.N % 3000, 0)
+        self.assertEqual(self.N % 500, 0)
         lst = json.loads((fz / "list14.json").read_text())
         self.assertEqual(lst["windows"], list(range(self.N)))
         self.assertEqual(len(lst["replicate"]["windows"]), 500)
@@ -888,6 +1032,37 @@ class TestFreezeEndToEnd(unittest.TestCase):
         self.assertIn("not sha256(signature)", p.stdout + p.stderr)
         self.assertTrue((self.repo / "pipeline" / "PREREG_R14.md").exists())        # prereg committed first
         self.assertFalse((self.repo / "pipeline" / "r14" / "w4" / "freeze" / "seed14.json").exists())
+
+    def test_n_rule_min_cap_power_time(self):
+        # DECISIONS 2026-11-05 14:09Z: N = min(3000, P, T); P ignored when no grid N reaches 0.99; no refusal on power
+        self.write_power(source="browser", effect_scale=0.02)
+        pj = json.loads((self.repo / "power.json").read_text())
+        self.assertEqual((pj["N"], pj["step"], pj["cap"], pj["power_below_target"], pj["N_joint"]),
+                         (3000, 500, 3000, True, None))
+        self.assertLess(pj["joint_power_at_N"], 0.99)
+        tc = {**self.TIME_CAP, "reserved_windows": 10000, "n": 1500}          # 1000/h x 11.5 h - 10000 -> T = 1500
+        self.assertEqual(F.frozen_n({"time_cap": tc}, pj), (1500, []))
+        self.assertEqual(F.frozen_n({"time_cap": self.TIME_CAP}, pj), (3000, []))   # T 11500, P none -> cap
+        self.assertEqual(F.frozen_n({"time_cap": self.TIME_CAP}, {**pj, "N_joint": 1000}), (1000, []))   # P binds
+        self.assertIn("time_cap: n", F.frozen_n({"time_cap": {**tc, "n": 2000}}, pj)[1][0])            # T recomputed
+        self.assertTrue(F.frozen_n({"time_cap": {**tc, "deadline_utc": "2026-11-06T23:30:00Z"}}, pj)[1])
+        self.assertTrue(F.frozen_n({"time_cap": {**tc, "reserved_windows": 11400, "n": 0}}, pj)[1])     # T < 500
+        self.assertTrue(F.frozen_n({"time_cap": tc}, {**pj, "step": 3000})[1])                          # grid 500
+        self.assertTrue(F.check_power({"N": 3000, "time_cap": tc}, pj))                                  # N != rule
+        self.assertTrue(F.check_power({"N": 1500, "time_cap": tc}, {**pj, "power_below_target": False}))
+        self.N = 1500
+        self.write_conf(time_cap=tc)
+        p = self.run_freeze()
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        fz = self.repo / "pipeline" / "r14" / "w4" / "freeze"
+        sd = json.loads((fz / "seed14.json").read_text())
+        self.assertEqual((sd["N"], sd["P_power_N_joint"], sd["T_time_cap"]["n"]), (1500, None, 1500))
+        self.assertEqual(sd["joint_power_at_N"], pj["curve"]["1500"]["all"])
+        self.assertEqual(json.loads((fz / "list14.json").read_text())["windows"], list(range(1500)))
+        n = sum(len(s) for f in (fz / "windows").glob("m*.json") for s in json.loads(f.read_text())["segments"])
+        self.assertEqual(n, 1500)
+        pre = (self.repo / "pipeline" / "PREREG_R14.md").read_text()
+        self.assertIn(f"min(3000, P = None, T = 1500): {pj['curve']['1500']['all']}", pre)
 
     def test_refuses_non_joint_power(self):
         self.write_power(source="browser", criterion="per_test")
