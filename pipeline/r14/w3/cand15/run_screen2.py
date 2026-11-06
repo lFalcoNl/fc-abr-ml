@@ -45,6 +45,7 @@ def main():
     ap.add_argument("--fc-dir", default=None)
     ap.add_argument("--rq-map", default=None)
     ap.add_argument("--bola-fix", action="store_true", help="audit-1 V1 BOLA port fix (sim15 Opts bola_fix), as the gate's dashjs_bola comparator rows (run_screen --bola-fix)")
+    ap.add_argument("--fidelity", default=None, help="R16 browser-fidelity profile json (screen.set_fidelity); default none = unchanged")
     ap.add_argument("--heldout", action="store_true", help="held-out-instance re-check: per window the 4 ML instances other than i mod 5 (rows carry 'seed')")
     a = ap.parse_args()
     MF.refuse_stray_env(allowed=ALLOWED)
@@ -66,6 +67,9 @@ def main():
         import dataclasses
         R.SCREEN_OPTS_V2 = dataclasses.replace(R.SCREEN_OPTS_V2, bola_fix=True)
         cfg["bola_fix"] = True
+    if a.fidelity:
+        S.set_fidelity(a.fidelity)
+        cfg["fidelity"] = str(Path(a.fidelity).resolve())
     R.init()
     mk = S.loader()
     wins = [w for w in json.loads(S.LIST.read_text())["windows"] if w["i"] % n == k]
@@ -74,6 +78,8 @@ def main():
         inputs += [str(p) for p in sorted(Path(a.fc_dir).glob("rc8_lc_s*.pt"))]
     if a.rq_map:
         inputs.append(a.rq_map)
+    if a.fidelity:
+        inputs.append(str(Path(a.fidelity).resolve()))
     import puffer4
     sets = {w["set"] for w in json.loads(S.LIST.read_text())["windows"]}
     inputs += [str(puffer4.CACHE / f"windows6_{s}.npz") for s in sorted(sets - {"train6"})]

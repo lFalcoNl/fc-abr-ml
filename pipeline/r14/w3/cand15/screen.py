@@ -106,12 +106,30 @@ def play_one(w, key: str, seed: int):
 _REFUSED = False
 
 
+FIDELITY = None          # R16 browser-fidelity profile (set_fidelity): {"common": {Opts field: value}, "arms": {"ml" | comparator: {Opts field: value}}}
+
+
+def set_fidelity(path: str) -> dict:
+    """R16: load a browser-fidelity profile (sim15 Opts fields, see sim15.Opts 'R16'); None / never called = unchanged behaviour."""
+    global FIDELITY
+    FIDELITY = json.loads(Path(path).read_text())
+    return FIDELITY
+
+
+def _fid(o, key: str):
+    if not FIDELITY:
+        return o
+    import dataclasses
+    return dataclasses.replace(o, **FIDELITY.get("common", {}), **FIDELITY.get("arms", {}).get(key if key in COMPARATORS else "ml", {}))
+
+
 def play_one_v2(w, key: str, seed: int, start0: bool = False):
     """v2 row payload: (m, alt, st).  m = metrics under the PRIMARY rule (onscreen_tw); alt = {mode: {field: value}} only the fields of the other two modes that differ
     from m (stall/startup fields are identical in all modes), so that all three metric sets are stored: {**m, **alt[mode]}.  st also holds the per-index copies
     [[rung, arrival_t], ...] and the playhead breakpoints [[wall_t, media_pos], ...] (sim15/onscreen.py inputs).  Released arms start at rung 2 (R.SCREEN_OPTS_V2)."""
     sim15 = R.sim15
     o = R.SCREEN_OPTS_V2 if not start0 else __import__('dataclasses').replace(R.SCREEN_OPTS_V2, puffer_first_rung=0)   # start0: released arms start at rung 0 (the old rule), for the start-rung decomposition
+    o = _fid(o, key)                                                     # R16 browser-fidelity profile (default: none)
     if key in VARIANTS:
         s = R.ml_session(w, seed, VARIANTS[key], o)
     else:

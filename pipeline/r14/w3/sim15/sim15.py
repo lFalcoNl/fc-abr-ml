@@ -47,6 +47,13 @@ class Opts:
                                    # uses 2 (dash.js's default start rung, as the ML and the dash.js arms; panel item 1): flag, default unchanged
     log: bool = False              # record the per-index copies (rung, arrival wall time) and the playhead breakpoints in session.sim15 (for sim15/onscreen.py); default off
     bola_fix: bool = False         # V1 fix of the dashjs14 BOLA under replacement (port="dashjs14" only; default off = bit-identical): see sim14/dashjs14.py
+    # R16 browser fidelity (LEDGER 'R16 browser-fidelity sim'; measured on calib300 half A; all default off = bit-identical):
+    stall_floor_s: float = 0.0     # Chrome stalls ('waiting') with ~0.11 s still buffered; playback resumes when the next segment is appended
+    dl_scale: float = 1.0          # transfer time of a request = time to move dl_scale x its bytes (HTTP/TCP goodput loss; bytes accounting unchanged)
+    start_delay_s: float = 0.0     # wall time from play request to the first media request (page / MSE set-up); trace clock runs, counted in startup
+    gap_s: float = 0.0             # dead time before every request k >= 3 (decision + IPC latency of the arm), drains the buffer
+    gap1_s: float = 0.0            # ... before request k = 1
+    gap2_s: float = 0.0            # ... before request k = 2
     port: str = "ladder14"         # native arms: "ladder14" (ladder14/dashjs.py, sim14 default) or "dashjs14" (sim14/dashjs14.py, 4.7.4 port;
                                    # as round8/gate14 run it: BOLA pause + 500 ms polling hook, applied here per request)
 
@@ -129,13 +136,17 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         """Before the wall clock advances by dt: mark the position now and, if the buffer empties inside dt, where the stall starts."""
         if o.log and ps.playing:
             ph.append((ps.t_s, _bend() - ps.buffer_s))
-            if dt > ps.buffer_s + 1e-12:
-                ph.append((ps.t_s + ps.buffer_s, _bend()))
+            if dt > ps.buffer_s - o.stall_floor_s + 1e-12:
+                ph.append((ps.t_s + ps.buffer_s - o.stall_floor_s, _bend() - o.stall_floor_s))
 
     st = dict(requests=0, redo_requests=0, redo_kbit=0.0, total_kbit=0.0, episodes=0, applied=0, wasted_redo=0, blocked=0,
               fast_switch_checks=0, redo_abandons=0)
     t_last_new = 0.0
     seq: list[tuple[int, int]] = []
+    fl = o.stall_floor_s
+    if o.start_delay_s > 0:                                            # R16: play request -> first media request
+        ps.t_s += o.start_delay_s
+        startup_s += o.start_delay_s
     guard = 0
     while True:
         guard += 1
@@ -213,13 +224,21 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         qc_dead = 0.0
         if o.qc_delay_s > 0 and not first and rung != ps.last_rung:
             qc_dead = o.qc_delay_s
-            _pre(o.qc_delay_s)
-            ps.t_s += o.qc_delay_s
-            ps.time_since_switch_s += o.qc_delay_s
-            ps.time_since_stall_s += o.qc_delay_s
+        nreq = st["requests"]                                          # R16 per-request dead time (decision + IPC), k = index of this request
+        gap = 0.0 if first else (o.gap1_s if nreq == 1 else o.gap2_s if nreq == 2 else o.gap_s)
+        dead = qc_dead + gap
+        if dead > 0:
+            _pre(dead)
+            ps.t_s += dead
+            ps.time_since_switch_s += dead
+            ps.time_since_stall_s += dead
             if ps.playing:
-                qc_stall = max(0.0, o.qc_delay_s - ps.buffer_s)
-                ps.buffer_s = max(0.0, ps.buffer_s - o.qc_delay_s)
+                if fl > 0:
+                    qc_stall = max(0.0, dead - max(0.0, ps.buffer_s - fl))
+                    ps.buffer_s = ps.buffer_s - dead if qc_stall == 0.0 else min(ps.buffer_s, fl)
+                else:
+                    qc_stall = max(0.0, dead - ps.buffer_s)
+                    ps.buffer_s = max(0.0, ps.buffer_s - dead)
             _mark()
         # ---- the request
         sample = _sample_at(trace, ps.t_s)
@@ -230,7 +249,8 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         f_rung = rung
         t_req = ps.t_s
         if is_new or native:
-            f = abandon.fetch_a1(trace, ps.t_s, rung, row_sizes, rtt_s, seg_s, ps.buffer_s, ps.playing, REAL_TIME_PLAYBACK)
+            fsz = row_sizes if o.dl_scale == 1.0 else [x * o.dl_scale for x in row_sizes]     # R16: goodput loss (timing only)
+            f = abandon.fetch_a1(trace, ps.t_s, rung, fsz, rtt_s, seg_s, ps.buffer_s, ps.playing, REAL_TIME_PLAYBACK)
             f_rung, abandoned, capped, dl_s = f.rung, f.abandoned, f.capped, f.time_s
             size_kbit = row_sizes[f_rung]
             measured_tp = size_kbit / f.final_dl_s if f.final_dl_s > 1e-9 else sample.bandwidth_kbps
@@ -238,7 +258,7 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
                 ps.abandons += 1
                 abandon_until = t_req + f.wasted_s + ABANDON_LOAD_S
         else:                                                            # svc replacement: never abandoned (arms.js completed[] guard)
-            dl_s, capped = _download(trace, ps.t_s, size_kbit, rtt_s)
+            dl_s, capped = _download(trace, ps.t_s, size_kbit * o.dl_scale, rtt_s)
             measured_tp = size_kbit / dl_s if dl_s > 1e-9 else sample.bandwidth_kbps
         rung = f_rung
         seq.append((idx, rung))
@@ -266,6 +286,9 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
                     play_t0[0] = ps.t_s
                     if o.log:
                         ph.append((ps.t_s, 0.0))
+            elif fl > 0:                                                 # R16 stall floor: the last fl seconds are not played until the next append
+                rebuffer = max(0.0, dl_s - max(0.0, ps.buffer_s - fl)) + qc_stall
+                ps.buffer_s = min(cap, (ps.buffer_s - dl_s if dl_s <= ps.buffer_s - fl else min(ps.buffer_s, fl)) + seg_s)
             else:
                 rebuffer = max(0.0, dl_s - ps.buffer_s) + qc_stall
                 ps.buffer_s = min(cap, max(0.0, ps.buffer_s - dl_s) + seg_s)
@@ -279,8 +302,12 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
             st["redo_kbit"] += size_kbit
             if abandoned:
                 st["redo_abandons"] += 1
-            rebuffer = 0.0 if tail else max(0.0, dl_s - ps.buffer_s) + qc_stall
-            ps.buffer_s = max(0.0, ps.buffer_s - dl_s)
+            if fl > 0:
+                rebuffer = 0.0 if tail else max(0.0, dl_s - max(0.0, ps.buffer_s - fl)) + qc_stall
+                ps.buffer_s = ps.buffer_s - dl_s if dl_s <= ps.buffer_s - fl else min(ps.buffer_s, fl)
+            else:
+                rebuffer = 0.0 if tail else max(0.0, dl_s - ps.buffer_s) + qc_stall
+                ps.buffer_s = max(0.0, ps.buffer_s - dl_s)
             pos_end = seg_s * (nmax + 1) - ps.buffer_s
             last_dl[idx] = rung
             if pos_end <= seg_s * idx + 1e-9:                            # completed before playback reached the segment
