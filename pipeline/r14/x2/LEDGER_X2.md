@@ -265,3 +265,5 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
 - Stage 1: d300, imod, K76, R15-0, W3's s1_score.py paired vs the PICK (standard rule). Deltas vs N3c-B v1 are descriptive.
   Reported: total and redownload bytes vs all 4 comparators and the Thr-rebuffer CI (x2/n7_comp.py). Goal (descriptive): total bytes ≤ BOLA's with no Stage-1 regression.
 - A survivor's flag goes to W6.
+- κ fixed (before any N8 cell row): A (N3 + rdk v1, κ 0) vs the pick on R15-0 d300 gives VMAF-sum gain 38.782 / switch-dB-sum increase 7.991, so κ1 = 4.85 and κ2 = 9.7.
+  Cells: cand15/variants15_n8.json; rows runs/m/d300_n8_r150k76.
