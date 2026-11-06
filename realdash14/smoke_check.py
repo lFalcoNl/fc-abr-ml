@@ -12,7 +12,10 @@ import score_rows as SR  # noqa: E402
 
 name, n = sys.argv[1], int(sys.argv[2])
 ARMS = {"ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"}
-ids = set(json.loads((ROOT / f"realdash14/stagedata/{name}_ids.json").read_text()))
+_idf = ROOT / f"realdash14/stagedata/{name}_ids.json"
+if not _idf.exists():                       # smoke20b etc. replay the list of smoke20
+    _idf = ROOT / f"realdash14/stagedata/{name.rstrip('abcdefgh')}_ids.json"
+ids = set(json.loads(_idf.read_text()))
 vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
 tmp = Path("/tmp/claude-0/smoke_check"); tmp.mkdir(parents=True, exist_ok=True)
 fails, rows, trees, metas = [], {}, set(), set()
