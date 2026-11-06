@@ -70,3 +70,17 @@ def test_shipped_variants_load_and_frozen_tree_unchanged() -> None:
     for p in sorted(BR.VARIANTS.glob("*.json")):
         v = BR.load_variant(p)
         assert v.base == BASE and not v.off
+
+
+def test_screen_resolver() -> None:
+    from fcabr.frozen import manifest
+
+    assert BR.variant_file(BASE) is None
+    assert BR.tree_sha256(BASE) == manifest(BASE)["tree_sha256"]  # plain names: identity unchanged
+    names = [p.stem for p in sorted(BR.VARIANTS.glob("*.json"))]
+    assert len(names) == 2
+    for n in names:
+        assert BR.load_variant(BR.variant_file(n)).name == n  # file name = variant name (the screen's --config)
+        assert BR.tree_sha256(n) != BR.tree_sha256(BASE)
+        assert isinstance(BR.build_named(0, n).batch, BR.OverheadBatch)
+    assert BR.build_named(0, BASE).batch.__class__.__name__ == "BatchSearch"

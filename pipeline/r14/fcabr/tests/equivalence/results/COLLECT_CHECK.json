@@ -1,0 +1,13 @@
+{
+ "command": "python -m fcabr.pipeline collect <4 D300 screen shard outputs> --out d300.jsonl --expect 300",
+ "rows": 300,
+ "identical_to_w3_committed_d300": 300,
+ "sorted_by_window": true,
+ "refuses": [
+  "a shard changed after its run finished",
+  "shards not covering 0..N-1",
+  "shards of different runs",
+  "rows of another run",
+  "duplicate windows"
+ ]
+}

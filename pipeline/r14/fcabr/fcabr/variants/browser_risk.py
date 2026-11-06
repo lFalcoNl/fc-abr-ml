@@ -111,3 +111,32 @@ def build_controller(seed: int, variant: Path | str) -> Controller:
     v = load_variant(variant)
     ctl = Controller.build(seed, CONFIGS / f"{v.base}.json")
     return apply(ctl, v)
+
+
+def variant_file(name: str) -> Path | None:
+    """The overlay of variant ``name`` (``fcabr/variants/configs/<name>.json``), or None for a plain configuration."""
+    p = VARIANTS / f"{name}.json"
+    return p if p.is_file() else None
+
+
+def build_named(seed: int, name: str) -> Controller:
+    """Controller of a configuration name or a variant name (the screen's ``--config``)."""
+    p = variant_file(name)
+    return build_controller(seed, p) if p is not None else Controller.build(seed, CONFIGS / f"{name}.json")
+
+
+def tree_sha256(name: str) -> str:
+    """Identity tree hash: the base's frozen-manifest tree for a plain name; for a variant, sha256 of the base tree,
+    the overlay file and this module."""
+    import hashlib
+
+    from fcabr.frozen import manifest
+
+    p = variant_file(name)
+    if p is None:
+        return str(manifest(name)["tree_sha256"])
+    v = load_variant(p)
+    h = hashlib.sha256()
+    for part in (str(manifest(v.base)["tree_sha256"]).encode(), p.read_bytes(), Path(__file__).read_bytes()):
+        h.update(hashlib.sha256(part).digest())
+    return h.hexdigest()

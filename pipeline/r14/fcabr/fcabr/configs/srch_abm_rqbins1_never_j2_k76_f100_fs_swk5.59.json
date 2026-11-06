@@ -1,0 +1,93 @@
+{
+ "abandon": {
+  "cost_fill": 0.5,
+  "guard_s": null,
+  "margin_s": 0.0,
+  "min_k_s": 1.0,
+  "model": "trigger_s{seed}.npz",
+  "persist": 1,
+  "queue_fill": 0.5,
+  "queue_max_kbit": 32000.0,
+  "queue_min_kbit": 512.0,
+  "queue_s": 0.5,
+  "refetch_rung": 0,
+  "rule": "never",
+  "steady_min_k_s": 1.0,
+  "threshold_scale": 1.5,
+  "thresholds": [
+   0.24,
+   0.2,
+   0.19,
+   0.22,
+   0.19
+  ]
+ },
+ "files_sha256": {
+  "data/calibration_f100_bins.json": "6935b56a44ac60615d1fe4cbd5a7711cc704eace96769258d1801dcbee54392d",
+  "data/media.json": "c6f41c3ba249f9f054ccd70a34e47390563410710136c59522f1b6ea5364567e",
+  "data/ssim_table.json": "fe90b2f6f4d7f29eb1199c5a01408694f6201d09771e01f48333a2c02e317494",
+  "models/forecaster_f100_s0.npz": "37c31b52e273998885078d6445de8fc23f5eff25cb78ac2200f60725d134a501",
+  "models/forecaster_f100_s1.npz": "3db9ba2c1e5a18877bbd40f17bc91be0329b940723bdf932c0ffe15b25982f53",
+  "models/forecaster_f100_s2.npz": "517d24dbd5b7fb5717b46eddb74e80cf0a2097274e2206beae4e8ee2d92cb27c",
+  "models/forecaster_f100_s3.npz": "ffcfac559d344c3bc6b35a9c13cc366afe337b67bbd2b4343aa12504ec75de29",
+  "models/forecaster_f100_s4.npz": "b6331a2a41578826727167f6fa2b9ff796c5c298f1baaea8afcf06a4ed0b2f45",
+  "models/trigger_s0.npz": "eb4227bfcb37432a03c1869c4e09c444aaccd03c424f66e81620e613b380bfda",
+  "models/trigger_s1.npz": "a8e77410b775bddde8790df58280c787133c9144df20d1cda892fc3a9e1b3d92",
+  "models/trigger_s2.npz": "1944eae05d5991acdfed0c949eba994fd6a6caaaa02aac23b62bbc0ca9cf9d97",
+  "models/trigger_s3.npz": "0d22e624d143cdb517fab1256156917d8a60e6e43ed5778d181d3de145e4b1aa",
+  "models/trigger_s4.npz": "4a53dd8d769b70d06e54f2efcb55a87353fd094a70c6f07a888c75d4fa983f3b"
+ },
+ "forecast": {
+  "calibration": "calibration_f100_bins.json",
+  "calibration_mode": "level_bins",
+  "model": "forecaster_f100_s{seed}.npz",
+  "regime_slow_mean4_kbps": 1500.0,
+  "regime_slow_median_kbps": 6000.0
+ },
+ "name": "srch_abm_rqbins1_never_j2_k76_f100_fs_swk5.59",
+ "objective": {
+  "model": "vmaf_stall",
+  "stall_price": 40.0,
+  "terminal_cap_s": 20.0,
+  "terminal_value_per_s": 2.0
+ },
+ "planner": {
+  "beam": 1,
+  "engine": "scalar",
+  "fast_switch_action": true,
+  "horizon": 6,
+  "jump": 2,
+  "switch_cost_per_db": 5.59,
+  "switch_table": "ssim_table.json"
+ },
+ "player": {
+  "abandon_lock_frac": 0.9,
+  "abandon_lock_s": 10.0,
+  "buffer_target_s": 12.0,
+  "first_rung": 2,
+  "n_segments": 76,
+  "quality_change_s": 0.36,
+  "safe_factor": 1.5,
+  "startup_buffer_s": 2.0,
+  "top_buffer_target_s": 30.0
+ },
+ "risk": {
+  "min_scenario_kbps": 1.0,
+  "model": "quantile_paths",
+  "n_paths": 0,
+  "pool": "",
+  "pool_horizons_s": [],
+  "quantiles": [
+   0.05,
+   0.2,
+   0.5
+  ],
+  "scenario_s": 128,
+  "weights": [
+   0.5,
+   0.3,
+   0.2
+  ]
+ },
+ "sha256": "b98a42069b12b589df931c8c175a47f62bd006d37a76756d336d4c2c9f0b4174"
+}
