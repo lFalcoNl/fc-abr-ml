@@ -136,14 +136,16 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         """Before the wall clock advances by dt: mark the position now and, if the buffer empties inside dt, where the stall starts."""
         if o.log and ps.playing:
             ph.append((ps.t_s, _bend() - ps.buffer_s))
-            if dt > ps.buffer_s - o.stall_floor_s + 1e-12:
-                ph.append((ps.t_s + ps.buffer_s - o.stall_floor_s, _bend() - o.stall_floor_s))
+            f_ = flc[0]
+            if dt > ps.buffer_s - f_ + 1e-12:
+                ph.append((ps.t_s + ps.buffer_s - f_, _bend() - f_))
 
     st = dict(requests=0, redo_requests=0, redo_kbit=0.0, total_kbit=0.0, episodes=0, applied=0, wasted_redo=0, blocked=0,
               fast_switch_checks=0, redo_abandons=0)
     t_last_new = 0.0
     seq: list[tuple[int, int]] = []
-    fl = o.stall_floor_s
+    fl0 = o.stall_floor_s
+    flc = [fl0]                                                        # the floor in force (0 once the last segment is appended: end of stream, plays out)
     if o.start_delay_s > 0:                                            # R16: play request -> first media request
         ps.t_s += o.start_delay_s
         startup_s += o.start_delay_s
@@ -153,7 +155,9 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         if guard > 5000:
             raise RuntimeError("sim15 loop guard")
         first = nmax < 0
-        tail = nmax >= K - 1                       # every new segment requested: only a last ABR check remains
+        tail = nmax >= K - 1
+        fl = 0.0 if tail else fl0                                      # R16 stall floor: none after the last new segment (MSE end of stream)
+        flc[0] = fl                       # every new segment requested: only a last ABR check remains
         if tail and ptr >= K and (not o.replace or not native):
             break                                  # svc arms: no decision past the last segment (arms.js k >= n_segments)
         sample = _sample_at(trace, ps.t_s)
@@ -175,6 +179,7 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         rung = max(0, min(n_rungs - 1, rung))
         if first and first_rung:
             rung = first_rung
+        hook_stall = 0.0
         if hook is not None and not first:             # dashjs14.install_sim player_step hook: 500 ms polling excess + BOLA pause
             extra, hook["extra"] = hook["extra"], 0.0
             if extra > 1e-9:
@@ -184,6 +189,16 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
                     waits.append(ps.buffer_s - tgt)
                 waits.append(extra)
                 for d_ in waits:
+                    if fl > 0 and ps.playing:                    # R16 stall floor: the wait can stall below the floor (logged, charged to this request)
+                        _pre(d_)
+                        s_ = max(0.0, d_ - max(0.0, ps.buffer_s - fl))
+                        hook_stall += s_
+                        ps.buffer_s = ps.buffer_s - d_ if s_ == 0.0 else min(ps.buffer_s, fl)
+                        ps.t_s += d_
+                        ps.time_since_switch_s += d_
+                        ps.time_since_stall_s += d_
+                        _mark()
+                        continue
                     ps.t_s += d_
                     if ps.playing:
                         ps.buffer_s = max(0.0, ps.buffer_s - d_)
@@ -220,7 +235,7 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
         if is_new:
             buffers.append(pre_buffer)
         # ---- dead time of a quality change (flag; browser logs: median 0.36 s between the previous completion and the next request)
-        qc_stall = 0.0
+        qc_stall = hook_stall                                           # R16: 0.0 unless the stall floor is on
         qc_dead = 0.0
         if o.qc_delay_s > 0 and not first and rung != ps.last_rung:
             qc_dead = o.qc_delay_s
@@ -234,8 +249,9 @@ def _simulate15(policy: Any, trace: Any, ladder: Any, cfg: Any, first_rung: int,
             ps.time_since_stall_s += dead
             if ps.playing:
                 if fl > 0:
-                    qc_stall = max(0.0, dead - max(0.0, ps.buffer_s - fl))
-                    ps.buffer_s = ps.buffer_s - dead if qc_stall == 0.0 else min(ps.buffer_s, fl)
+                    s_ = max(0.0, dead - max(0.0, ps.buffer_s - fl))
+                    qc_stall += s_
+                    ps.buffer_s = ps.buffer_s - dead if s_ == 0.0 else min(ps.buffer_s, fl)
                 else:
                     qc_stall = max(0.0, dead - ps.buffer_s)
                     ps.buffer_s = max(0.0, ps.buffer_s - dead)
