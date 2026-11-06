@@ -739,3 +739,9 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - A window-replay with an ML first-rung mismatch is left out for all arms. A share above 2% still refuses.
   - A pending HARNESS failure with fewer than 3 attempts refuses until it is re-played.
   - A non-single Chrome/torch identity refuses.
+
+## 2026-11-06 22:14Z (commit time binding): Ukrainian R15 paper started in a separate session (owner)
+- **Owner request.** A new Ukrainian paper "with as much data as possible about r15 vs others comparison", in a separate session, imitating the owner's two earlier papers (now on branch claude/r15-paper-uk, paper_uk/r15/inputs/, commit 84d41426) and already-published Ukrainian papers.
+- **Writer.** Session session_01HMsBgVB3dwtBsnAg1TEqLJ.
+- **Sources.** Committed reports only: no sealed data and no R18 outcomes.
+- **Reporting rule.** It reports R15's failed first browser look and the R16/R17 negative results, with R18 placeholders until the R18 verdict exists.
