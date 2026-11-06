@@ -315,6 +315,15 @@ Pairing and metrics (plan):
 - Selection: 4 candidates with best-of picking means the winner's estimate is biased upward. This screen only selects; confirmation needs new data (DECISIONS 09:00Z).
 - Browser rho per candidate needs W3's sim twin rows for the screen windows; they must be produced (plain sim15) before rho can be reported.
 
+- Final lists and kit, before the run (W1 973366ab + f7ad50e5; W3 cae3c248; DECISIONS 55a781c9): CONFIRMED.
+  - PRIMARY is 218 windows (rp13 149, rp9 69), 24 strict-slow + 194 near-slow, 176 recordings. It shares 0 windows and 0 recordings with R15 CONF (conf.json), reserve_fresh and calib300. The list files equal the meta.
+  - `calib300_halfB_slow_ids.json` (99 ids) equals W3 split B ∩ slow exactly.
+  - W1's fcabr variants and tests equal claude/r16-browser-kit d8a4cde7 byte for byte, apart from 5 committed `__pycache__/*.pyc` files. Those are harmless, because Python recompiles a stale pyc, but should be removed. The top-level `fcabr/*.py`, `fcabr/pipeline` and `fcabr/configs` are identical to the kit.
+  - decider14: a variant's frozen BASE must pass verify. It builds via `named.build_named` and logs config, tree_sha256 (the variant identity hash), base and the variant flag. The report refuses logs without them (plan).
+  - Arms: r15 with ML + Thr + BOLA in one session set; c1a, c1b, c2a and c4 are ML-only. That is 7 arms on the same windows.
+  - The analysis registered in DECISIONS 55a781c9 before any run covers my points: pooled primary, recording-clustered B=4000 seed 16, complete-case pairs, the pass rule (a)-(d), winner bias disclosed.
+  - Still open: the source of the '67' CONF overlap. If another CONF-type list exists (R14?), the 218 must also be checked against it. W3 has listed only R15's conf.json so far.
+
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
