@@ -3,7 +3,7 @@
 #   bash pipeline/r14/w3/r16/runner16.sh CELL "MEMBERS"        e.g.  runner16.sh c01_R15_n3cb3 "0 2"
 # Steps: worktrees at pinned commits (main c505f86f, fable 87099187, fcabr ba7aae4c) + pip deps; SEL windows npz (r14-w3-data2, sha256 checked); PREFLIGHT:
 # c01 without fidelity on 8 SEL windows must equal the committed R15 SEL rows (runs/m/sel_s2d_r150k76) bit for bit, else abort; then per member 4 shards of
-# run_screen2 --fidelity r16/profiles/final_j<m>.json; rows pushed to branch r16-w3-sel-<cell>-j<m> (rows + manifests only).  Resumable (manifests).
+# run_screen2 --fidelity r16/profiles/final_j<m>.json (polled from origin/claude/r14-w3 until it exists; written only once the fit has finished); rows pushed to branch r16-w3-sel-<cell>-j<m> (rows + manifests only).  Resumable (manifests).
 set -euo pipefail
 W3=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$W3/../../.." && pwd); C=$W3/cand15
 CELL=$1; MEMBERS=$2
@@ -41,9 +41,12 @@ print('PREFLIGHT',n,'rows',bad,'differ'); assert n==8 and bad==0
 rm -rf runs/m/_r16_preflight
 for J in $MEMBERS; do
   OUT=r16sel_${CELL}_j$J
+  PF=/tmp/final_j$J.json
+  until (cd "$ROOT" && git fetch -q origin claude/r14-w3 && git show FETCH_HEAD:pipeline/r14/w3/r16/profiles/final_j$J.json > $PF 2>/dev/null); do sleep 30; done   # waits for the fitted profile
+  echo "PROFILE final_j$J $(sha256sum $PF | cut -c1-16)"
   for k in 0 1 2 3; do
     nice python3 -I run_screen2.py --list lists/sel.json --variants variants16_cells/$CELL.json --out $OUT --shard $k/4 --plan-k 76 --fc-dir $M --rq-map $M/rq_map.json \
-      --fidelity $W3/r16/profiles/final_j$J.json > /tmp/${OUT}_$k.log 2>&1 &
+      --fidelity $PF > /tmp/${OUT}_$k.log 2>&1 &
   done
   wait
   for k in 0 1 2 3; do grep -q "^DONE" /tmp/${OUT}_$k.log || { tail -5 /tmp/${OUT}_$k.log; exit 1; }; done
