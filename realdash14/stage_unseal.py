@@ -122,10 +122,10 @@ def main():
     (out / "gate.json").write_text(json.dumps(res, indent=1, default=str))
     zs = res["primary_z"]; ok = bool(res["gate_holds"]) and len(zs) == 10 and all(v >= Z_MIN for v in zs.values())
     verdict = {"look": a.name, "n_windows": res["n_windows"], "gate_holds": res["gate_holds"], "primary_passed": res["primary_passed"], "primary_of": res["primary_of"],
-               "min_z": res["primary_min_z"], "z_min_rule": Z_MIN, "primary_z": zs, "ml_tree_sha256": sorted(trees)[0], "failed_sessions": {str(k): v for k, v in failed.items()}, "decision": "PASS" if ok else "FAIL"}
+               "min_z": res["primary_min_z"], "z_min_rule": Z_MIN, "primary_z": zs, "ml_tree_sha256": sorted(trees)[0], "failed_sessions": {str(k): v for k, v in failed.items()}, "drops": res["analysis"].get("drops"), "n_windows_analysed": res["n_windows"], "drop_deviation_over_2pct": res["analysis"].get("drop_deviation_over_2pct"), "drop_rule": "PREREG s7 / DECISIONS 17:20Z item 10: a (window, arm) may be absent only if recorded failed after 3 attempts with cause; analysis14 drops that window; >2% dropped = deviation", "decision": "PASS" if ok else "FAIL"}
     (out / "verdict.json").write_text(json.dumps(verdict, indent=1))
     md = [f"# GATE {a.name}: {verdict['decision']}", "", f"N={res['n_windows']} windows x 5 arms, ML tree_sha256 `{verdict['ml_tree_sha256']}`", "",
-          f"failed-after-3 sessions (windows dropped by analysis14): {failed or 'none'}", "", f"analysis14 gate_holds: {res['gate_holds']}; primaries rejected {res['primary_passed']}/{res['primary_of']}; min z {res['primary_min_z']:.2f} (rule z >= {Z_MIN} on all 10)", "",
+          f"Drop rule (PREREG s7 / DECISIONS 17:20Z item 10): a (window, arm) session may be absent only if recorded failed after 3 attempts with its cause; analysis14 drops that window. Failed-after-3 sessions: {failed or 'none'}; analysis14 drops: {res['analysis'].get('drops')}; windows analysed: {res['n_windows']}; drop deviation >2%: {res['analysis'].get('drop_deviation_over_2pct')}", "", f"analysis14 gate_holds: {res['gate_holds']}; primaries rejected {res['primary_passed']}/{res['primary_of']}; min z {res['primary_min_z']:.2f} (rule z >= {Z_MIN} on all 10)", "",
           "| primary test | z |", "|---|---|"] + [f"| {k} | {v:.2f} |" for k, v in zs.items()]
     (out / "GATE.md").write_text("\n".join(md) + "\n")
     print(f"GATE {verdict['decision']}: gate_holds={res['gate_holds']} primaries {res['primary_passed']}/{res['primary_of']} min_z={res['primary_min_z']:.2f}")
