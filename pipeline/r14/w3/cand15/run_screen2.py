@@ -82,7 +82,10 @@ def main():
         inputs.append(str(Path(a.fidelity).resolve()))
     import puffer4
     sets = {w["set"] for w in json.loads(S.LIST.read_text())["windows"]}
-    inputs += [str(puffer4.CACHE / f"windows6_{s}.npz") for s in sorted(sets - {"train6"})]
+    if os.environ.get("R15_SELNPZ"):                                # runner mode: the windows come from this npz only (sha-checked against lists/<list>_windows.sha256)
+        inputs.append(os.environ["R15_SELNPZ"])
+    else:
+        inputs += [str(puffer4.CACHE / f"windows6_{s}.npz") for s in sorted(sets - {"train6"})]
     if "train6" in sets:
         inputs.append(os.environ.get("R15_TRAIN6") or str(Path(os.environ.get("R15_MAIN", "/home/user/fc-abr")) / "datasets" / "puffer" / "windows6_train6.npz"))
     from fcabr.pipeline.scoring import InlineScorer

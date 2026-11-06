@@ -14,6 +14,7 @@ import math
 import pickle
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -71,6 +72,83 @@ def run(sel: dict, listf: Path, tag: str, j: int = 0) -> Path:
     return C / "runs" / "m" / out
 
 
+REMOTE = int(__import__("os").environ.get("FIT_REMOTE", "0"))     # > 0: the ML arm runs on fitq runners (r16/fitq_runner.sh), comparators here
+ROOT = HERE.parents[3]
+COMPS = [([str(C / "run_screen2.py"), "--variants", str(C / "comparators_thr_rmpc.json")]), ([str(C / "run_screen2.py"), "--variants", str(C / "comparators_bola.json"), "--bola-fix"]),
+         ([str(HERE / "run_fugu_c.py"), "--variants", str(HERE / "comparators_fugu.json")])]
+
+
+def _prof(sel: dict, j: int) -> Path:
+    pf = C / "runs" / "m" / "r16fit" / f"{pname(sel, j)}.json"
+    pf.parent.mkdir(parents=True, exist_ok=True)
+    if not pf.exists():
+        pf.write_text(json.dumps(profile(sel, j), indent=1) + "\n")
+    return pf
+
+
+def _nrows(d: Path, key: str) -> int:
+    return sum(sum(1 for _ in open(f)) for f in d.glob(f"{key}.s*of4.jsonl"))
+
+
+def prepare(items: list, listf: Path, tag: str, n: int) -> None:
+    """Remote mode: submit the ML jobs of all (sel, j) items in one commit, run their comparators here (4 at a time)."""
+    import os
+    jobs, procs = [], []
+    for sel, j in items:
+        out = f"r16fit/{pname(sel, j)}_{tag}"
+        d = C / "runs" / "m" / out
+        if _nrows(d, ARMS["ml"]) < n:
+            jf = HERE / "fitq" / f"{pname(sel, j)}_{tag}.json"
+            if not jf.exists():
+                jf.parent.mkdir(exist_ok=True)
+                jf.write_text(json.dumps({"name": jf.stem, "list": listf.stem, "variant": "variants16_cells/c01_R15_n3cb3.json", "fc": "r150", "out": out,
+                                          "profile": profile(sel, j)}, indent=1) + "\n")
+                jobs.append(str(jf))
+        pf = _prof(sel, j)
+        common = ["--list", str(listf), "--out", out, "--plan-k", "76", "--fc-dir", str(M), "--rq-map", str(M / "rq_map.json")] + (["--fidelity", str(pf)] if (sel or j) else [])
+        for cmd in COMPS:
+            key = "released_fugu" if "fugu" in cmd[-1] else ("dashjs_bola" if "bola" in cmd[2] else "released_robustmpc")
+            if _nrows(d, key) < n:
+                procs.append([sys.executable, "-I", *cmd, *common])
+    if jobs:
+        subprocess.run(["git", "-C", str(ROOT), "add", *jobs], check=True)
+        subprocess.run(["git", "-C", str(ROOT), "commit", "-q", "-m", f"R16 fitq: {len(jobs)} jobs", "--", str(HERE / "fitq")], check=True)
+        for i in range(5):
+            if subprocess.run(["git", "-C", str(ROOT), "push", "-q", "origin", "claude/r14-w3"]).returncode == 0:
+                break
+            time.sleep(2 ** (i + 1))
+        print(f"submitted {len(jobs)} fitq jobs", flush=True)
+    running = []
+    while procs or running:
+        while procs and len(running) < 4:
+            running.append(subprocess.Popen(procs.pop(0), cwd=C, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE))
+        p0 = running.pop(0)
+        err = p0.communicate()[1]
+        assert p0.returncode == 0, err.decode()[-1500:]
+
+
+def collect(sel: dict, j: int, tag: str, n: int) -> Path:
+    """Remote mode: wait until the ML rows of (sel, j) are on a fitq runner branch, copy them into the local rows dir."""
+    out = f"r16fit/{pname(sel, j)}_{tag}"
+    d = C / "runs" / "m" / out
+    rel = f"pipeline/r14/w3/cand15/runs/m/{out}"
+    while _nrows(d, ARMS["ml"]) < n:
+        subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin", "+refs/heads/r16-fitq-*:refs/remotes/origin/r16-fitq-*"])
+        for k in range(REMOTE):
+            ref = f"origin/r16-fitq-{k}"
+            ls = subprocess.run(["git", "-C", str(ROOT), "ls-tree", "--name-only", f"{ref}:{rel}"], capture_output=True, text=True)
+            if ls.returncode != 0:
+                continue
+            d.mkdir(parents=True, exist_ok=True)
+            for f in ls.stdout.split():
+                if f.startswith(ARMS["ml"]):
+                    (d / f).write_bytes(subprocess.run(["git", "-C", str(ROOT), "show", f"{ref}:{rel}/{f}"], capture_output=True, check=True).stdout)
+            break
+        if _nrows(d, ARMS["ml"]) < n:
+            time.sleep(20)
+    return d
+
+
 def sim_means(d: Path, ids: list) -> dict:
     out = {}
     for a, key in ARMS.items():
@@ -107,27 +185,38 @@ def main():
     lf = HERE / "lists" / "calibA_slow.json"
     ids = [w["i"] for w in json.loads(lf.read_text())["windows"]]
     log = {"rule": __doc__.split("\n")[1:4], "measured_A_sha256": hashlib.sha256((HERE / "measured_A.json").read_bytes()).hexdigest(), "evals": [], "steps": []}
+    n = len(ids)
+
     def ev(sel):
-        d = run(sel, lf, "Aslow")
+        d = collect(sel, 0, "Aslow", n) if REMOTE else run(sel, lf, "Aslow")
         L, per = loss(br, sim_means(d, ids), ids)
         log["evals"].append({"profile": pname(sel), "sel": sel, "loss": L, "per_arm": per})
         (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
         print(pname(sel), round(L, 4), {a: round(v["r"], 3) if v["r"] else None for a, v in per.items()}, flush=True)
         return L
     def ens(sel):
-        mem = [sim_means(run(sel, lf, "Aslow", j), ids) for j in range(len(JIT))]
+        if REMOTE:
+            prepare([(sel, j) for j in range(len(JIT))], lf, "Aslow", n)
+        mem = [sim_means(collect(sel, j, "Aslow", n) if REMOTE else run(sel, lf, "Aslow", j), ids) for j in range(len(JIT))]
         L, per = loss(br, None, ids, mem)
         log["evals"].append({"profile": pname(sel) + "_ENS", "sel": sel, "ensemble": list(JIT), "loss": L, "per_arm": per})
         (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
         print(pname(sel) + "_ENS", round(L, 4), {a: (round(v["r"], 3), round(float(np.std([x for x in v["r_members"] if x])), 3)) for a, v in per.items()}, flush=True)
         return L
+    if REMOTE:
+        prepare([({}, 0)], lf, "Aslow", n)
     ev({})
     cur, curL = {}, ens({})
     while True:
-        cands = [(ev({**cur, g: m}), g, m) for g in GROUPS if g not in cur and not ({g} | set(cur)) >= {"transfer", "overhead"} for m in MULT]
-        if not cands:
+        gm = [(g, m) for g in GROUPS if g not in cur and not ({g} | set(cur)) >= {"transfer", "overhead"} for m in MULT]
+        if not gm:
             break
-        cands = sorted((ens({**cur, g: m}), g, m) for _, g, m in sorted(cands)[:TOP])
+        if REMOTE:
+            prepare([({**cur, g: m}, 0) for g, m in gm], lf, "Aslow", n)
+        cands = sorted((ev({**cur, g: m}), g, m) for g, m in gm)[:TOP]
+        if REMOTE:
+            prepare([({**cur, g: m}, j) for _, g, m in cands for j in range(len(JIT))], lf, "Aslow", n)
+        cands = sorted((ens({**cur, g: m}), g, m) for _, g, m in cands)
         L, g, m = cands[0]
         step = {"from": pname(cur), "best": pname({**cur, g: m}), "loss_before": curL, "loss_after": L, "cut": 1 - L / curL if curL > 0 else 0.0}
         step["enters"] = bool(curL > 0 and L <= 0.8 * curL)
