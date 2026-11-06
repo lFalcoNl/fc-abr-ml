@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import time
 import sys
 from pathlib import Path
 
@@ -36,7 +37,12 @@ def shard_files(branch):
     tmp.mkdir(parents=True)
     try:
         subprocess.run(["git", "init", "-q"], cwd=tmp, check=True)
-        subprocess.run(["git", "fetch", "-q", "--depth", "1", url, branch], cwd=tmp, check=True)
+        for i in range(6):                                      # network retries (2, 4, 8, 16, 32 s)
+            if subprocess.run(["git", "fetch", "-q", "--depth", "1", url, branch], cwd=tmp).returncode == 0:
+                break
+            if i == 5:
+                raise RuntimeError(f"git fetch {branch} failed 6 times")
+            time.sleep(2 ** (i + 1))
         names = subprocess.run(["git", "ls-tree", "-r", "--name-only", "FETCH_HEAD", "pipeline/r14/w3/progF/lc/bank/"], cwd=tmp, capture_output=True,
                                text=True, check=True).stdout.split()
         for n in sorted(names):
