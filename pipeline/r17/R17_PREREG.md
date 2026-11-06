@@ -72,3 +72,57 @@ The simulator's stall change is reported but never used (the sim is untrusted fo
 - **W1:** the claude/r17-kit commit (interleave, blind, lists, verdict script with the §4/§5 rules), signed off by the blind checker before §4 launches.
 - **W1:** the Step 0 window list (the ~10 windows named from STALL_DIAG) before Step 0 runs.
 - **W3:** the Option A draw script and its seed before any draw. The Tier S/G lists are committed before any confirmation session runs.
+
+## 8. Amendment 1 (pre-data, from R16-V2's review CHECKS2 §R17-0..2, f64109ee). No R17 variant, sim or browser result exists yet.
+- **G1.** The 2,000 N_req/N_S cap is OUTCOME-INFORMED: it was set after R16 showed N_req for R15 = 1444, c2a = 1862 and c1a = 2209 on these windows. Disclosed. Justification: budget (Tier S 2,000 × 2 arms ≈ 4,000 sessions ≈ 1.2 h on 45 workers) and the browser per-window variance seen in R16. R15 is only a reference arm in R17, never a candidate, so the cap cannot advance R15.
+- **G2.** The browser VMAF result in the screen is REPORT-ONLY. Picture quality is protected by the §3 sim kill (pooled ΔVMAF ≥ −0.1) and by the confirmation's VMAF primaries in Tier G (z ≥ 2.5 vs Thr, BOLA and RMPC).
+- **G3.** N_req is defined only if the ML−Thr mean < 0 AND ub80 < 0. Both are computed on all 416 windows with A2 imputation. Otherwise (c) fails.
+- **G4 (Step 0).**
+  - Statistic: for each window, the mean over replays of R15 rebuffer minus the mean over replays of Thr rebuffer, then pooled over windows.
+  - REPRODUCES iff the 20th percentile of the window-clustered bootstrap (B = 4000, seed 17) is > 0.
+  - Interleaved and blind.
+  - A HARNESS failure is re-run up to 3 attempts. An ARM failure is imputed as the worst of the 2 arms on that window.
+  - W1 commits the analysis code before Step 0 runs.
+- **G5 (§3 precise).**
+  - The "low quantile" is the forecaster's P20.
+  - The condition is P20 < g × (bitrate of ladder rung index 1, 0-based, i.e. the second-lowest rung).
+  - The drop: while the condition holds, rung 0 is in the action set with no downswitch limit or hold, for every decision after segment 0. Segment 0 stays the frozen base's fixed rung.
+  - W6 confirms this maps onto the fcabr code, or states the exact equivalent, in the identity commit before any run.
+- **G6 (§3 sim kill).** Pooled 50/50 slow/normal; evaluator = final, with none reported alongside. Run on the committed SEL comparator rows. Members 0+2, averaged recursively. Scorer score_gate14 as pinned in HASHES14 (analysis14 19fbb188).
+- **G7 (§4 carried rules).**
+  - ML-only first-rung check, with the 2% refusal.
+  - A2 imputation = worst of the 4 screen arms.
+  - HARNESS_PERSIST at attempts ≥ 3 (complete case).
+  - Re-play branch r17H-<slice>.
+  - Per-window arm order = a seeded permutation, seed = sha256("17:" + window_id).
+  - The F1/F2 identity table is registered by R16-V2 from W6's identity commit, and enforced like A8.
+- **G8 (§5 sim CONF).** Profile final, members 0+2 averaged recursively, analysis14 19fbb188 / score_gate14 per HASHES14. Holm over 10, gate_holds, secondary_ok. Plain (none) is reported as descriptive.
+- **G9 (§5 data).**
+  - The strict-slow definition is the one used for the R16 screen lists (W1's rule, as committed in realdash14/lists/screen_primary_meta.json).
+  - Trace-bandwidth metadata may be read for stratification only.
+  - SHORTFALL rule: if the complete first weeks of the 10 Option A months yield fewer than N_S strict-slow windows, extend in seeded order to the full months (still never-read). If still short, N_S = what is available. If that is below 1,000, there is NO confirmation and R17 stops (reported as a deviation).
+- **G10 (Tier G).**
+  - Strata: 50% strict-slow and 50% other windows, seeded.
+  - The 9 primaries:
+    - Thr: Yin, VMAF
+    - BOLA: Yin, VMAF
+    - RMPC: Yin, rebuffer, VMAF
+    - Fugu: Yin, rebuffer
+  - Thr rebuffer is Tier S only.
+  - Both tiers: B = 4000, seed 17, recording-clustered.
+  - A2 imputation and the ARM rule apply. Fugu windows dropped under R15's 3-attempt rule are complete-case for the Fugu primaries; > 2% dropped is a reported deviation.
+  - POWER RULE, decided before freeze: W1 projects each of the 9 z values to n = 500 from the already-unsealed R15 reserve_fresh browser look (z × √(500/297)). If any projected z < 3.0, Tier G is enlarged to the smallest n giving all projected z ≥ 3.0, capped at 1,000.
+- **G11 (§5 disjointness).** Recordings must be disjoint from:
+  - train6, train15x, SEL, D300
+  - conf.json, confirm14b, holdout14b, holdout500, stageB14, stageB500, reserve_fresh
+  - calib300, smoke20, rp13/rp9 lists, dev14/dev14x
+  - windows4_dev, windows4_test
+  - the R16 screen lists (screen_primary_*, screen200_*)
+  - the R17 Step 0 list
+
+  W3 verifies this by recording, as for dev4. R16-V2 re-checks.
+- **G12.**
+  - The kit logs Chrome version/binary sha256 and torch version/build per session, and asserts a single value of each per run.
+  - The confirmation runner and verdict script are part of claude/r17-kit and are signed off by R16-V2 before the confirmation launches.
+  - The F1/F2 identity table: see G7.
+- **G13.** Neither the browser confirmation result nor the sim CONF result is read by anyone until BOTH runs are complete and the coordinator unblocks the verdict.
