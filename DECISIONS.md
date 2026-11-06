@@ -574,3 +574,14 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - A5 result: W3 claude/r14-w3 5879c7b4 (r16/C4_KILL16.md/.json), verified independently by R16-V2 (claude/r16-v2 e3141ae2, CHECKS2.md §T1, matching W3 to 1e-15). Under the registered evaluator (final, members 0+2, SEL 1200), c15 = C4 (B_rfB4_m0.2, tree 4f1c1a39…, = A8 "c4") has ΔVMAF −0.1655 [−0.196, −0.136] vs R15 (slow −0.328). It is KILLED by LEDGER_C4 part (ii) (strict, < −0.1). Part (iii) passes (9/9 Holm, secondary_ok, min z 4.81). The ablation c16 (m0) is also KILLED, at −0.1091. C4's browser screen rows are DESCRIPTIVE ONLY.
 - The live screen candidates are C1a (B_bm0.3) and C2a (B_bro0.0188). DESC = {c1b, c4}. Selection among passers and the A4 advancement rule apply to C1a and C2a only.
 - All gates are met: the kit is frozen at claude/r14-w1 931be120 (R16-V2 blind sign-off; R16-V mechanical review); the A8 identity table is 51de5ef0; A7 is final; PRIMARY is 4270/4270 and SECONDARY 1400/1400 (0 missing/errors). The verdict is UNBLOCKED at 18:25Z. W1 runs the report and verdict exactly as registered. R16-V2 independently recomputes from raw logs with its own code (T3) within its pre-registered tolerance (CHECKS2.md 8afc18b6). The result is recorded as it comes out: no rule may change from here on.
+
+## 2026-11-06 18:33Z: R16 SCREEN VERDICT: no candidate passes → R16 closes NEGATIVE (A10)
+- W1 ran the frozen kit 931be120 exactly as registered: claude/r14-w1 ff0c5b94, realdash14/results/r16/screen_verdict/. R16-V2 computed it independently from raw logs with its own code (claude/r16-v2 c39a04dc, committed before seeing W1's output). The formal comparison AGREES: 78/78 checks within the pre-registered tolerance (8447807e). Nothing borderline.
+- Inputs: PRIMARY 610 windows, 4270/4270 sessions; SECONDARY 200 windows, 1400/1400. 0 missing, 0 errors, 0 ARM failures, 0 duplicates, 0 ML first-rung mismatches. row_sha256 verified.
+- Candidate − R15 rebuffer, PRIMARY:
+  - C1a: +0.00042 [−0.00032, +0.00113], ΔVMAF −0.075. (a) F, (b) T, (c) F, (d) F → FAIL.
+  - C2a: +0.00005 [−0.00056, +0.00074], ΔVMAF −0.029. (a) F, (b) T, (c) F, (d) F → FAIL.
+  - Descriptive: C1b +0.00073 (ΔVMAF −0.162); C4 −0.00062 [−0.00149, +0.00019] (ΔVMAF −0.208).
+- WINNER: none. ADVANCE: no. All sensitivities agree, and none is fragile: complete-case, excluding the 15 reassigned slices, keep/drop first-rung mismatch windows, per source.
+- Descriptive, strict-slow ML−Thr (n 416): R15 −0.00301 (z −2.91, N_req 1444); C1a −0.00255 (N 2209); C2a −0.00292 (N 1862); C4 (killed) −0.00388 (N 525).
+- Outcome per A10: R16 closes as a NEGATIVE result. R15 (frozen N3c-B3) remains the final controller. No confirmation is drawn. Option A months stay never-read. The next lever is the diagnosed buffer-floor failure (chance constraint / buffer-target term), in a future release. Report: pipeline/r16/R16_RESULT.md.
