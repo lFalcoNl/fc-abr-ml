@@ -89,7 +89,7 @@ def drive(trace_kbps: list[float], rtt_ms: list[float], seed: int) -> dict[str, 
     rtt_at = lambda t: rtt_ms[max(0, int(t)) % len(rtt_ms)] / 1000.0  # noqa: E731
     t, buf, playing = 0.0, 0.0, False
     last: dict[str, Any] | None = None
-    calls = {"decide": 0, "progress": 0, "abandon": 0}
+    calls = {"decide": 0, "progress": 0, "abandon": 0, "fast_switch_off": 0}
     bad: list[tuple[Any, ...]] = []
     for idx in range(new.session.ctl.cfg.player.n_segments):  # the whole video the configuration plans for
         body = {"path": "/decide", "k": idx, "buffer_s": buf, "playing": playing, "last": last}
@@ -97,6 +97,11 @@ def drive(trace_kbps: list[float], rtt_ms: list[float], seed: int) -> dict[str, 
         calls["decide"] += 1
         if a_ref != a_new:
             bad.append(("decide", idx, a_ref, a_new))
+        # R15 N3: the fastSwitch setting the page applies to this request (W3: Candidate15.last_fast_switch)
+        fs_ref = True if idx == 0 else bool(getattr(ref.policy, "last_fast_switch", True))
+        if fs_ref != new.fast_switch:
+            bad.append(("fast_switch", idx, fs_ref, new.fast_switch))
+        calls["fast_switch_off"] += not fs_ref
         rung = a_ref["rung"]
         target = 30.0 if rung == 7 else 12.0
         if playing and buf + SEG_S > target + SEG_S:
@@ -156,12 +161,12 @@ def traces(n_sel: int) -> list[tuple[str, list[float], list[float], list[int]]]:
 
 def main() -> int:
     n_sel = int(sys.argv[1]) if len(sys.argv) > 1 else 10
-    tot = {"sessions": 0, "decide": 0, "progress": 0, "abandon": 0, "mismatches": 0}
+    tot = {"sessions": 0, "decide": 0, "progress": 0, "abandon": 0, "fast_switch_off": 0, "mismatches": 0}
     for name, kbps, rtt, seeds in traces(n_sel):
         for s in seeds:
             r = drive(kbps, rtt, s)
             tot["sessions"] += 1
-            for k in ("decide", "progress", "abandon"):
+            for k in ("decide", "progress", "abandon", "fast_switch_off"):
                 tot[k] += r["calls"][k]
             tot["mismatches"] += len(r["mismatches"])
             print(name, s, r["calls"], "mismatches", r["mismatches"][:3], flush=True)

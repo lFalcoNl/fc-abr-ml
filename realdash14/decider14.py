@@ -241,6 +241,8 @@ def handle(conn: socket.socket) -> None:
                 reply_tcp = None
             if body["path"] == "/decide" and body.get("k") == 0 and hasattr(ms, "meta"):
                 reply["meta"] = ms.meta
+            if body["path"] == "/decide" and hasattr(ms, "fast_switch"):         # R15 N3 (fcabr): this decision's dash.js fastSwitch setting (HANDOFF_W1); ML arm only
+                reply["fast_switch"] = bool(ms.fast_switch)
             if body["path"] == "/progress":
                 reply["prob"] = probs[-1] if len(probs) > n0 else None
             if LOG is not None:

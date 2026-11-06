@@ -24,16 +24,19 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from fcabr.abandon import AbandonRule, TriggerNet
-from fcabr.config import DEFAULT_CONFIG, Config, load_config
-from fcabr.forecaster import Calibration, Forecaster, QuantileNet
+import numpy as np
+
+from fcabr.abandon import build_abandon
+from fcabr.batch_search import BatchSearch
+from fcabr.config import DEFAULT_CONFIG, PACKAGE, Config, load_config
+from fcabr.forecaster import build_forecaster
 from fcabr.media import Media, load_media
-from fcabr.planner import plan, scenario_paths_kbps
-from fcabr.rollout import PlayerModel, decision_state, with_abandon_cost
+from fcabr.objective import build_objective
+from fcabr.planner import Plan, SwitchTable, choose, plan
+from fcabr.player_model import PlayerModel, decision_state, with_abandon_cost
+from fcabr.risk import build_risk
 from fcabr.state import History, Observation
 from fcabr.ttp import CapacityPath
-
-DATA = Path(__file__).resolve().parent / "data"
 
 
 @dataclass
@@ -54,25 +57,26 @@ class DecisionLog:
     in_lock: bool
     values: list[list[float]] = field(default_factory=list)
     combined: list[float] = field(default_factory=list)
+    fast_switch: bool = True
 
 
 class Controller:
-    """Forecast -> scenarios -> search, with the player-state record and the learned abandonment rule."""
+    """Forecast -> risk (scenarios) -> search on the player model, with the player-state record and the abandonment
+    rule. The components are built from the configuration by ``build_forecaster``, ``build_risk``,
+    ``build_objective`` and ``build_abandon``; the controller only wires them and keeps the session record."""
 
     def __init__(self, cfg: Config, seed: int, media: Media | None = None) -> None:
         self.cfg, self.seed = cfg, seed
         self.media = media or load_media()
-        fc = cfg.forecast
-        self.forecaster = Forecaster(
-            QuantileNet(cfg.model_path("forecaster", seed)),
-            Calibration(DATA / fc.calibration),
-            fc.calibration_mode,
-            fc.regime_slow_mean4_kbps,
-            fc.regime_slow_median_kbps,
+        self.forecaster = build_forecaster(cfg, seed)
+        self.risk = build_risk(cfg.risk)
+        self.objective = build_objective(cfg.objective)
+        pl = cfg.planner
+        self.switch_table = SwitchTable(PACKAGE / "data" / pl.switch_table) if pl.switch_cost_per_db else None
+        self.batch = (
+            BatchSearch(self.media, cfg.player, pl, cfg.objective, self.switch_table) if pl.engine == "batch" else None
         )
-        self.abandon = AbandonRule(
-            cfg.abandon, TriggerNet(cfg.model_path("trigger", seed)), cfg.abandon.thresholds[seed], lambda: self.history
-        )
+        self.abandon = build_abandon(cfg, seed, lambda: self.history)
         self.log: list[DecisionLog] = []
         self.reset()
 
@@ -92,6 +96,7 @@ class Controller:
         self._clock = 0.0
         self._lock_until = -1e18
         self._prev: _LastDecision | None = None
+        self.last_fast_switch = True  # dash.js fastSwitch for the latest decision's request (N3; the player reads it)
         self.log = []
 
     def first_rung(self) -> int:
@@ -126,18 +131,34 @@ class Controller:
         self.history.add(obs.last)
         forecast = self.forecaster.forecast(self.history)
         state = decision_state(self.cfg.player.n_segments, k, buf, playing, last, self.rungs, lock_left)
-        models = self._scenario_models(forecast, float(obs.last.rtt_ms))
-        p = plan(models, state, self.cfg.planner)
+        rtt_ms = float(obs.last.rtt_ms)
+        cost = None
+        if self.switch_table is not None:
+            cost = self.cfg.planner.switch_cost_per_db * self.switch_table.switch_db(last, k)
+        if self.batch is not None:
+            paths = np.asarray(self.risk.scenarios(forecast))
+            j = self.batch.values(paths, rtt_ms, state)
+            comb_off = None
+            if self.cfg.planner.fast_switch_action and state.playing:
+                comb_off = self.risk.combine(self.batch.values(paths, rtt_ms, state, fast_switch=False))
+            r, fs, comb = choose(self.risk.combine(j), comb_off, cost)
+            p = Plan(r, j.tolist(), comb.tolist(), fs)
+        else:
+            models = self._scenario_models(forecast, rtt_ms)
+            p = plan(models, state, self.cfg.planner, self.objective, self.risk, cost, self.switch_table)
         rung = max(0, min(self.media.n_rungs - 1, p.rung))
+        self.last_fast_switch = p.fast_switch
 
-        # fastSwitch: the decision re-requests segments cov..k-1 at the new rung
+        # fastSwitch (when on for this request): the decision re-requests segments cov..k-1 at the new rung
         cov = int((playhead + safe) // seg)
         n_rep = 0
-        if rung > last and playing and not in_lock and buf >= safe and 0 <= cov <= k - 1 and self.rungs[cov] < rung:
+        fs = p.fast_switch
+        up = fs and rung > last and playing and not in_lock
+        if up and buf >= safe and 0 <= cov <= k - 1 and self.rungs[cov] < rung:
             n_rep = k - cov
             self.rungs[cov:k] = [rung] * n_rep
         self._prev = _LastDecision(rung, last, in_lock and rung > last, playhead)
-        self.log.append(DecisionLog(k, buf, last, rung, n_rep, in_lock, p.values, p.combined))
+        self.log.append(DecisionLog(k, buf, last, rung, n_rep, in_lock, p.values, p.combined, fs))
         self.k = k + 1
         return rung
 
@@ -151,7 +172,7 @@ class Controller:
             return rule.fetch(path, t0, rung, sizes, rtt_s, seg_s, buf, playing, ctx)
 
         out = []
-        for kbps in scenario_paths_kbps(forecast, self.cfg.planner):
+        for kbps in self.risk.scenarios(forecast):
             path = CapacityPath(tuple(float(b) for b in kbps), rtt_ms)
             out.append(PlayerModel(path, media, player, with_abandon_cost(fetch, ab)))
         return out

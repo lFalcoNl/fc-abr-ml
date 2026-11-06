@@ -1,10 +1,10 @@
 #!/bin/sh
-# After runner_setup.sh: materialise W6's fcabr network weights (npz are not in git) from the training checkpoints and verify they are the pinned bytes.
+# After runner_setup.sh: the ML arm (W6 fcabr, frozen R15 config) must verify against its committed manifest. The weights (npz) are NOT regenerated here: W6 commits them (hash-pinned);
+# a worker whose tree differs stops here.
 set -e
 export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/../.."
-cp pipeline/r14/fcabr/fcabr/models/PROVENANCE.json /tmp/fcabr_PROV.json
-LADDER14_BASE=$PWD python3 -I pipeline/r14/fcabr/tools/export_models.py > /tmp/fcabr_export.log 2>&1
-cmp pipeline/r14/fcabr/fcabr/models/PROVENANCE.json /tmp/fcabr_PROV.json || { echo "fcabr weights differ from PROVENANCE: FATAL"; exit 1; }
-git diff --quiet -- pipeline/r14/fcabr/fcabr/models/PROVENANCE.json
-echo "fcabr weights OK"
+. pipeline/realdash14/ml_env.sh
+NAME=$(basename "$RD14_FCABR_CONFIG" .json)
+python3 -I pipeline/r14/fcabr/tools/freeze.py "$NAME" --check | grep -q "FROZEN OK" || { echo "fcabr tree differs from the frozen manifest of $NAME: FATAL"; exit 1; }
+echo "fcabr weights OK ($NAME)"

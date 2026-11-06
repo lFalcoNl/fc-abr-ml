@@ -31,6 +31,11 @@ class SimPolicy:
     def name(self) -> str:
         return self.ctl.name
 
+    @property
+    def last_fast_switch(self) -> bool:
+        """dash.js fastSwitch for the latest decision's request (sim15 reads it; R15 N3)."""
+        return self.ctl.last_fast_switch
+
     def reset(self) -> None:
         self.ctl.reset()
         self._k = 1
@@ -104,6 +109,12 @@ class BrowserSession:
         return rung
 
     @property
+    def fast_switch(self) -> bool:
+        """dash.js fastSwitch for the request just decided (the player sets streaming.buffer.fastSwitchEnabled to it
+        before the quality change is prepared; True for segment 0 and for every configuration without N3)."""
+        return self._index == 0 or self.ctl.last_fast_switch
+
+    @property
     def checking(self) -> bool:
         """Whether the download just decided is under the abandonment rule (above the lowest rung, while playing)."""
         return self._request is not None and self._request[0] > 0 and self._request[2]
@@ -148,3 +159,8 @@ class DeciderSession:
 
     def check(self, sec: float, got_kbit: float, ttfb_s: float | None, buffer_s: float) -> bool:
         return self.session.check(sec, got_kbit, ttfb_s, buffer_s)
+
+    @property
+    def fast_switch(self) -> bool:
+        """dash.js fastSwitch for the request just decided (R15 N3): the /decide reply carries it."""
+        return self.session.fast_switch

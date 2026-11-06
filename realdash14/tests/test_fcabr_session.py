@@ -44,7 +44,7 @@ def drive(session_like, wire):
 
 def test_wire_equals_browsersession_and_latency():
     a = drive(D.make_session("ml_s2", "t"), True)
-    ctl = Controller.build(seed=2)
+    ctl = Controller.build(seed=2, config=os.environ["RD14_FCABR_CONFIG"])
     b = drive(BrowserSession(ctl), False)
     assert a == b
     ms = D.make_session("ml_s2", "t")
@@ -117,3 +117,27 @@ def test_gate_refuses_rows_without_tree_hash(tmp_path):
     f.write_text(json.dumps(good) + "\n" + json.dumps({"i": 3, "arms": {"ml": {"tree_sha256": "b" * 64}}}) + "\n")
     with pytest.raises(G.Refuse):
         G.check_rows_tree(f)
+
+
+def test_fast_switch_in_decide_reply(monkeypatch):
+    """handle() adds this decision's fastSwitch setting to the /decide reply when the session has one (fcabr N3), and nothing otherwise."""
+    import json, socket, threading
+    from types import SimpleNamespace
+
+    class Stub:
+        rule = "ml"; checking = False
+        def __init__(self, fs):
+            self.ps = SimpleNamespace(segment_index=0); self.policy = SimpleNamespace(k=None); self.abandon = None; self.meta = {}
+            if fs is not None:
+                self.fast_switch = fs
+        def record(self, d): pass
+        def decide(self, b, p): return 3
+    for fs, expect in ((False, False), (True, True), (None, "absent")):
+        monkeypatch.setattr(D, "make_session", lambda policy, sid, _fs=fs: Stub(_fs))
+        a, b = socket.socketpair()
+        th = threading.Thread(target=D.handle, args=(b,), daemon=True); th.start()
+        f = a.makefile("rw"); f.write(json.dumps({"policy": "ml_s0", "sid": "t"}) + "\n"); f.flush(); f.readline()
+        f.write(json.dumps({"path": "/decide", "k": 1, "buffer_s": 2.0, "playing": True, "last": None}) + "\n"); f.flush()
+        r = json.loads(f.readline())
+        assert (r.get("fast_switch", "absent")) == expect, (fs, r)
+        a.close(); th.join(timeout=5)

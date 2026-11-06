@@ -27,8 +27,8 @@ cd "$T/repo" || fail cd
 FROZEN=$(git rev-parse HEAD)
 . pipeline/realdash14/ml_env.sh                    # RD14_ML=fcabr + explicit config (no fallback); the scratch clone gets its OWN fcabr manifest below (as the real freeze will)
 sh pipeline/realdash14/fcabr_setup.sh > "$T/fcabr_setup.log" 2>&1 || { tail -n 5 "$T/fcabr_setup.log"; fail "fcabr weights"; }
-python3 -I pipeline/r14/fcabr/tools/freeze.py "$(basename "$RD14_FCABR_CONFIG" .json)" > "$T/fcabr_freeze.log" 2>&1 && python3 -I pipeline/r14/fcabr/tools/freeze.py "$(basename "$RD14_FCABR_CONFIG" .json)" --check | grep -q "FROZEN OK" || fail "fcabr freeze/verify"
-ok "fcabr frozen manifest written and verified (the deciders refuse to start otherwise)"
+python3 -I pipeline/r14/fcabr/tools/freeze.py "$(basename "$RD14_FCABR_CONFIG" .json)" --check > "$T/fcabr_freeze.log" 2>&1 && grep -q "FROZEN OK" "$T/fcabr_freeze.log" || { tail -n 3 "$T/fcabr_freeze.log"; fail "fcabr frozen manifest (committed by W6) does not verify"; }
+ok "fcabr committed frozen manifest verifies (the deciders refuse to start otherwise)"
 python3 - "$T" "$FROZEN" <<'EOF' || fail "scratch files"
 import json, sys
 sys.path.insert(0, "pipeline/r14/w4")

@@ -7,9 +7,10 @@ import json
 from pathlib import Path
 from typing import Any
 
-from fcabr.config import CONFIGS, PACKAGE, load_config
+from fcabr.config import CONFIGS, PACKAGE, forecaster_tag, load_config
 
 FROZEN = PACKAGE / "frozen"
+RETIRED_FORECASTERS = frozenset({"g8c"})  # retired for CONF (AUDIT_ML_R3 B1): never frozen
 
 
 def _sha(p: Path) -> str:
@@ -24,10 +25,20 @@ def manifest(name: str) -> dict[str, Any]:
     files = {rel: _sha(PACKAGE / rel) for rel in sorted(cfg.files_sha256)}
     files[f"configs/{name}.json"] = _sha(cfg_file)
     tree = hashlib.sha256("".join(f"{k} {v}\n" for k, v in sorted({**code, **files}.items())).encode()).hexdigest()
-    return {"config": name, "config_sha256": cfg.sha256, "code": code, "files": files, "tree_sha256": tree}
+    return {
+        "config": name,
+        "config_sha256": cfg.sha256,
+        "forecaster_tag": forecaster_tag(cfg),
+        "code": code,
+        "files": files,
+        "tree_sha256": tree,
+    }
 
 
 def write(name: str) -> Path:
+    tag = forecaster_tag(load_config(CONFIGS / f"{name}.json"))
+    if tag in RETIRED_FORECASTERS:
+        raise ValueError(f"{name}: forecaster {tag!r} is retired and cannot be frozen")
     FROZEN.mkdir(exist_ok=True)
     out = FROZEN / f"{name}.json"
     out.write_text(json.dumps(manifest(name), indent=1, sort_keys=True) + "\n")
