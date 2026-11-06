@@ -10,7 +10,8 @@ git fetch -q origin c505f86f 87099187 ba7aae4c 2>/dev/null || git fetch -q origi
 df -h / | tail -1
 python3 --version
 if ! python3 -c "import torch, numpy, scipy, pandas, yaml" 2>/dev/null; then
-  pip install --progress-bar off torch==2.15.0 numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 pyyaml || { echo "SETUP16_FAIL pip core"; exit 1; }
+  pip install --no-cache-dir --progress-bar off torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu || { echo "SETUP16_FAIL pip torch cpu"; exit 1; }   # CPU wheel (owner 12:49Z); identity checked by data (identity50.sh)
+  pip install --no-cache-dir --progress-bar off numpy==2.5.3 scipy==1.18.1 pandas==3.0.5 pyyaml || { echo "SETUP16_FAIL pip core"; exit 1; }
 fi
 if ! python3 -c "import itu_p1203" 2>/dev/null; then
   pip install --progress-bar off "git+https://github.com/itu-p1203/itu-p1203.git@124b07dc4ffdcb11ea45f995476ddcf92e4dc28a" || { echo "SETUP16_FAIL pip itu"; exit 1; }
