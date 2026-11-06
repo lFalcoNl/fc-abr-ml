@@ -1,0 +1,11 @@
+{
+ "source": "claude/r17-variants eeb959f4 (code 7a0b510a; tree hashes identical at both commits)",
+ "base": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch",
+ "base_tree_sha256": "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1",
+ "rule": "R17_PREREG Amendment 1 G7 (enforced like R16 A8): refuse any ML session whose logged extra.meta.candidate (config, tree_sha256) differs from labels[label], whose frozen_verified is not True, or (ML-only first-rung check, 2% refusal). Registered by R16-V2 from W6's identity commit, recomputed independently: tree_sha256 = sha256(sha256(base tree hex) || sha256(overlay json bytes) || sha256(family module bytes)) per fcabr.variants.named.tree_sha256 (the same recomputation reproduces R16 c4 = 4f1c1a39 at d8a4cde7).",
+ "labels": {
+  "r15": {"config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch", "tree_sha256": "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1", "variant": false, "frozen_verified_required": true},
+  "f1": {"config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch_bf0.15_g1.5", "tree_sha256": "423c7f6315ac77e396ed1fc51c0d3bc164a5781b0389141cb34a53f99edf5e2e", "variant": true, "overlay": "pipeline/r14/fcabr/fcabr/variants/configs/floor/r17_f1.json", "params": {"floor_s": 0.15, "gain": 1.5, "quantile": 0.2, "horizon_s": 2.0}, "frozen_verified_required": true},
+  "f2": {"config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch_bf0.3_g2.0", "tree_sha256": "a6d971d5ab82aafc4324598d692bd707b80e3f2a7518da4edd6feb02e87c2e98", "variant": true, "overlay": "pipeline/r14/fcabr/fcabr/variants/configs/floor/r17_f2.json", "params": {"floor_s": 0.3, "gain": 2.0, "quantile": 0.2, "horizon_s": 2.0}, "frozen_verified_required": true}
+ }
+}

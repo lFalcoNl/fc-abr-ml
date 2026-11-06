@@ -93,5 +93,7 @@ def test_named_resolves_every_family() -> None:
             assert isinstance(ctl.batch, BR.OverheadBatch) and NM.tree_sha256(n) == BR.tree_sha256(n)
         elif f == "refill":
             assert isinstance(ctl.risk, RF.RefillMask)
+        elif f == "buffer_floor":  # R17
+            assert ctl.batch.__class__.__name__ == "FloorSwitch"
         else:
             assert isinstance(ctl.batch, BM.MarginBatch)

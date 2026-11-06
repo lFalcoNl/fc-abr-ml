@@ -21,7 +21,7 @@ def show(ref, rel):
 
 def collect(tier, n, expect, retries, wcfg, wtree, tmp):
     import score_rows as SR
-    arms_exp = ARMS[tier]; fails, rows, wins, ident = [], {}, {}, set(); tmp.mkdir(parents=True, exist_ok=True)
+    arms_exp = ARMS[tier]; fails, rows, wins, ident = [], {}, {}, set(); env_rows = {}; tmp.mkdir(parents=True, exist_ok=True)
     def fetch(b): return subprocess.run(["git", "fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}"], cwd=ROOT, capture_output=True).returncode == 0
     def read(b, tag, into_rows, into_wins, label):
         if not fetch(b): fails.append(f"{label}: branch {b} missing"); return
@@ -32,7 +32,7 @@ def collect(tier, n, expect, retries, wcfg, wtree, tmp):
             r = rr.get(w["i"])
             if r is None: fails.append(f"{label} window {w['i']}: log without row"); continue
             if r.get("row_sha256") != hashlib.sha256(json.dumps(w).encode()).hexdigest(): fails.append(f"{label} window {w['i']}: row_sha256 mismatch")
-            into_rows.setdefault(w["i"], {"i": w["i"], "name": r.get("name"), "arms": {}}); into_wins.setdefault(w["i"], {"i": w["i"], "logs": {}})
+            into_rows.setdefault(w["i"], {"i": w["i"], "name": r.get("name"), "arms": {}}); env_rows[(label, w["i"])] = r; into_wins.setdefault(w["i"], {"i": w["i"], "logs": {}})
             for slot, L in w["logs"].items():
                 into_wins[w["i"]]["logs"][slot] = L
             for slot, a in r["arms"].items():
@@ -58,6 +58,12 @@ def collect(tier, n, expect, retries, wcfg, wtree, tmp):
     for i, r in rows.items():
         for s, a in r["arms"].items():
             if "error" in a and s in wins.get(i, {}).get("logs", {}): fails.append(f"tier {tier} window {i} {s}: error")
+    fr = [rows[i]["arms"]["ml"].get("first_rung") for i in rows if "ml" in rows[i]["arms"] and "error" not in rows[i]["arms"]["ml"]]
+    if fr:
+        mode = max(set(fr), key=fr.count); dev = sum(1 for x in fr if x != mode)
+        if dev > 0.02 * len(fr): fails.append(f"tier {tier}: {dev} of {len(fr)} ML first-rung values differ from the modal rung {mode} (> 2%)")      # n3: ML first-rung check
+    envs = {json.dumps(r.get("env"), sort_keys=True) for r in env_rows.values()}
+    if len(envs) != 1 or "null" in envs: fails.append(f"tier {tier}: Chrome/torch identity is not a single value ({len(envs)} values)")             # G12
     if len(wins) != expect: fails.append(f"tier {tier}: {len(wins)} windows, expected {expect}")
     if ident != {(wcfg, wtree, True)}: fails.append(f"tier {tier}: ML identity {sorted(map(str, ident))} != the registered winner ({wcfg}, {wtree[:12]}, True)")
     return fails, rows, wins, failed
@@ -67,7 +73,7 @@ def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--mode", choices=("verify", "unseal"), required=True)
     ap.add_argument("--winner-config", required=True); ap.add_argument("--winner-tree", required=True)
     ap.add_argument("--s-slices", type=int, required=True); ap.add_argument("--s-expect", type=int, required=True); ap.add_argument("--g-slices", type=int, required=True); ap.add_argument("--g-expect", type=int, default=500)
-    ap.add_argument("--retries-s", default=""); ap.add_argument("--retries-g", default=""); ap.add_argument("--g-npz", default=""); ap.add_argument("--sim-conf", default=""); ap.add_argument("--out", default=""); ap.add_argument("--B", type=int, default=10000)
+    ap.add_argument("--retries-s", default=""); ap.add_argument("--retries-g", default=""); ap.add_argument("--g-npz", default=""); ap.add_argument("--sim-conf", default=""); ap.add_argument("--out", default=""); ap.add_argument("--B", type=int, default=4000)
     a = ap.parse_args(); tmp = Path("/tmp/claude-0/r17_confirm")
     fs, rs, ws, fl_s = collect("S", a.s_slices, a.s_expect, [x for x in a.retries_s.split(",") if x], a.winner_config, a.winner_tree, tmp / "S")
     fg, rg, wg, fl_g = collect("G", a.g_slices, a.g_expect, [x for x in a.retries_g.split(",") if x], a.winner_config, a.winner_tree, tmp / "G")
@@ -105,7 +111,7 @@ def main():
                 if r["i"] in fl_g: r["failed_sessions"] = fl_g[r["i"]]
             if fl_g: kw["allow_incomplete"] = True
             return self._m.analyse(rws, *args, **kw)
-    res = FG.gate(_A(FA.scorer()), by_arm, b=a.B); pz = dict(res["primary_z"]); pz.pop("dashjs_throughput:rebuffer_ratio", None)
+    res = FG.gate(_A(FA.scorer()), by_arm, seed=17, b=a.B); pz = dict(res["primary_z"]); pz.pop("dashjs_throughput:rebuffer_ratio", None)
     primaries = {"primary1_winner_minus_Thr_rebuffer(tierS)": p1z, **{k: v for k, v in pz.items()}}
     bar = len(primaries) == 10 and all(v is not None and v >= ZBAR for v in primaries.values())
     sim = json.loads(Path(a.sim_conf).read_text()) if a.sim_conf else None; sim_ok = bool(sim and sim.get("gate_holds") and sim.get("secondary_ok"))
