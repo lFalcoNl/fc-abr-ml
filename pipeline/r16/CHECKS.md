@@ -430,6 +430,30 @@ Pairing and metrics (plan):
   - For A11 ('fresh containers with the sealed inputs absent'): the confirmation kit must exclude `/realdash14/stagedata/` and `/realdash14/results/stage/` (and `/realdash14/runs/stage/`) from its sparse paths, or build from a tree without them. CONCERN for the confirmation, a disclosure for the screen.
 - A7 m9: none of the 118 non-screen `claude/r14-w1*` branches (claude/r14-w1 and every stage, calib and other branch) carries any `realdash14/runs/screen` path. CONFIRMED. Branches of other sessions were not scanned.
 
+### W1 kit fixes for A1-A9 (43960e16): code review (outcome-independent; R16-V does NOT sign off the verdict)
+Read: `screen_report.py`, `screen_verdict.py`, `tests/test_screen_verdict.py`. Ran: the synthetic tests (2 passed). No screen data was read.
+Conforms:
+- A1: per-branch fetch with return codes; tips, report commit, command and list/script hashes recorded; refuses on unclassified missing (arm, window), identity failures or a wrong window count.
+- A3: one source branch per window (screen-K if complete, else screenR-K), and the source and tip are recorded.
+- A2: worst-of-7 imputation of ARM failures for rebuffer and VMAF; persisting HARNESS failures excluded pairwise; the candidate fails if its ARM failures exceed R15's; complete-case result as a sensitivity.
+- A4: (a) on the CI; (b), (c), (d) on points; (c) on the triple-complete set; a missing or incomplete SECONDARY counts as INCOMPLETE, not a fail; the advancement N = ((2.5 + 1.2816) x sd / |ub80|)^2 on strict-slow windows, with no advance if ub80 >= 0 or N > 1200.
+- A5/A9: DESC = {c1b} plus the default c4 until the C4 kill clears; asserts 610 / 200 / half-B 99; rp_218 / w4dev_392 groups with a heterogeneity line.
+- A6: start offset, wait_ms and decision latency per label x host (cpu_busy is not logged, which is disclosed).
+- A8: the identity must equal the registered table, which is passed via --identity-table (use pipeline/r16/A8_IDENTITY.json at 51de5ef0).
+- The slice mapping k = j % N equals play14's `--slice` (j % N over the week list).
+DEFECTS (to fix before the verdict):
+1. MAJOR: first_rung_mismatch drops WHOLE windows from every analysis (`values()`), and the mismatch is computed over all 7 arms, Thr and BOLA included.
+   - In analysis14 an all-arm first-rung drop is only a registered sensitivity (`drop_first_rung_mismatch`, default off; DECISIONS 20:35Z).
+   - The comparators legitimately start below the ML's fixed rung 2 on ultra-slow links (STARTUP_DIAG, burned calib300 data). So the default exclusion removes the slowest, most stall-relevant windows from the primary.
+   - Fix: run the identity/integrity check on the ML arms only (r15 vs candidates must share segment 0). Keep the all-arm drop as a reported sensitivity only. Report the count.
+2. classify(): error-only rows are always marked started=False, and HARNESS is matched by substrings including 'port ' and 'mm-'. 'port ' also matches 'import', 'report', 'support', 'transport'.
+   - An arm failure with no log and such an error text would be classed HARNESS and re-played, which gives it a second chance and works against A2's intent.
+   - Fix: HARNESS only on positive evidence that no media request was made (the session log is present with zero requests, or an explicit pre-playback error code). Otherwise ARM, or UNCLASSIFIED and refused. Tighten the patterns.
+3. Provenance input hashes omit the scorer and its data: score_rows.py, score_session.py and the onscreen module, and pipeline/r14/media/{vmaf,ssim}_table.json. Add them (A1).
+4. Tests do not cover classify(), the first-rung handling, single-source selection (complete screen-K vs screenR-K), the advancement-N computation, or an incomplete SECONDARY. Add synthetic tests for each.
+5. Minor: the inventory/tip pinning defect from my A7 review is resolved by recording tips at report time (A1). The verdict output should echo the tip map.
+6. Minor: `row_sha256` hashes json.dumps(win), which will not match a blind-run row_sha256 computed elsewhere. It is moot here (non-blind, 0 checked) but should not be reused for the confirmation kit unchanged.
+
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
   - draw9: confirm9 2023-05, test9 2024-06.
