@@ -180,3 +180,4 @@ Clairvoyant search (true capacity path) that includes N3's replace/no-replace ac
 Reported: Yin QoE and VMAF headroom = clairvoyant(N3 action) - N3c kappa 5.59 on R15-0 (W3 rows runs/m/d300_r15c_r150k76, *_fs_swk5.59), and
 - pick, per window, pooled 50/50, by stratum (slow/normal) and by X2's regime clusters; recording-clustered 95% CI (B 2000, seed 14); also rebuffer
 and switch part, descriptive. Sharded over runners with W6's fcabr.pipeline.boot (plan JSON, DONE markers), shard count from plan_shards.
+- D2 CANCELLED (coordinator 00:32Z): X2 had already finished it (7a5b6ddf, DIAG_R15.md). Nothing run; no runners started.
