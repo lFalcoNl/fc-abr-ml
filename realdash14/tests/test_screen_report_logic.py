@@ -70,3 +70,13 @@ def test_report_runs_end_to_end_on_the_kit_smoke_branch(tmp_path):
     assert r.returncode == 0, r.stderr[-400:]
     prov = json.loads((tmp_path / "provenance.json").read_text()); W = json.loads((tmp_path / "windows.json").read_text())
     assert prov["branches_found"] and len(W) == 610 and prov["input_hashes"] and "tips" in prov
+
+
+def test_r17_report_runs_on_the_r17_smoke_branch(tmp_path):
+    """Plumbing check of r17_report.py (catches a broken main()); skipped when the r17 smoke branch is not fetched in this clone."""
+    import pytest
+    if subprocess.run(["git", "rev-parse", "-q", "--verify", "refs/remotes/origin/claude/r17-smoke3-0"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("r17 smoke branch not fetched")
+    r = subprocess.run([sys.executable, str(ROOT / "realdash14/r17_report.py"), "--out", str(tmp_path), "--identity-table", str(ROOT / "realdash14/lists/R17_IDENTITY_839f791f.json"), "--branch-prefix", "r17-smoke3", "--n", "1"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-400:]
+    prov = json.loads((tmp_path / "provenance.json").read_text()); assert prov["row_sha256"]["mismatch"] == 0 and len(prov["env_values"]) == 1 and prov["tips"]
