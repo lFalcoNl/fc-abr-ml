@@ -75,7 +75,14 @@ def test_recorded_browser_parity(sub: str) -> None:
     assert (s["abandon"] == 0) == ("never" in sub)  # the never rule is consulted but never fires
 
 
-@pytest.mark.parametrize("sub", ["srch_abm_rqbins1_never_j2_k76", "srch_abm_rqbins1_never_j2_k76_f100"])
+@pytest.mark.parametrize(
+    "sub",
+    [
+        "srch_abm_rqbins1_never_j2_k76",
+        "srch_abm_rqbins1_never_j2_k76_f100",
+        "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126",  # R15 N3c-B3: W3 SEL Stage 2-D
+    ],
+)
 def test_recorded_fast_sel_run_is_identical(sub: str) -> None:
     """fcabr against W3's committed rows of the same variant (fast_sel.py): every committed session identical."""
     f = RESULTS / sub / "FAST_SUMMARY.json"
