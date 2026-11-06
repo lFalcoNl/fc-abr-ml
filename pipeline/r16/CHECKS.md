@@ -172,6 +172,10 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - The browser paired ML - Thr variance on all 300 windows is reported for the z_proj SEs.
 - Disclosure: the half-B plain-sim numbers from member 0 (my 1c, 11:50Z) were public before the fit. They shaped the reporting (rho, 12:00:58Z), not the knob choice, which used A only. The final-profile B numbers were never computed by anyone before this look.
 - Cross-check to come: my 1c plain-sim B values (member 0) must equal member 0 of W3's 'none' B rows.
+- Final profiles (1bbb3c93, 14:00:14Z): CONFIRMED.
+  - `profiles/final_j0..4.json` equal fit16.profile({gaps: 1}, j). The members carry start offsets 0 / .05 / .10 / .15 / .20 s, with the measured per-arm gaps.
+  - C2's sensitivity scoring is skipped because overhead never entered the fit, so 'final minus overhead' is the final profile. My C2 circularity concern (the evaluator adds the overhead C2 corrects for) is therefore moot.
+  - C4's c15/c16 are registered (12:00:58Z) under the final profile AND the plain sim15. They run through the fcabr runner, which is why `cells16.json` lists only c01-c10.
 
 Still to do: the B look result with the final profile; the SEL margin vs Thr against the ensemble spread.
 
