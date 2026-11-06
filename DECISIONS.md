@@ -639,3 +639,8 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Step 0: R15 + Thr on the 10 STALL_DIAG windows, 5 interleaved, blind replays, 100/100 sessions, recording clusters (9), B 4000, seed 17. Pooled R15−Thr rebuffer +0.00992, bootstrap p20 −0.00261 < 0, so REPRODUCES = False. W1's registered script (claude/r17-kit 66af6293) and R16-V2's independent code (claude/r16-v2 7fd30833) agree exactly. R16-V2's formal §R17-7 comparison is requested.
 - Per §2, R17 stops: no screen, no draw, no confirmation. The Option A months stay never-read and r17/FROZEN is never written. W3's F1/F2 sim kill runners are cancelled.
 - Result report: pipeline/r17/R17_RESULT.md. R15 remains the final controller.
+
+## 2026-11-06 20:34Z: R17 close-out confirmations
+- R16-V2's formal Step 0 comparison AGREES with W1 66af6293 (claude/r16-v2 10d8004d, CHECKS2 §R17-10). Max per-window |Δ| is 5.6e-17; pooled Δ is 5e-18; p20 Δ is 1.1e-17. REPRODUCES = False in both runs and is not borderline.
+- W3 (LEDGER b106d67e, claude/r14-w3): c17_F1 and c18_F2 were interrupted and archived before producing any rows, so no kill verdict exists. The draw was not run and r17/FROZEN is absent. The Option A months remain never-read.
+- Open owner decisions: (1) a powered blind R15 re-test on never-read data, versus the final report and paper; (2) deleting the W3 worktrees; (3) the R16-V interim files; (4) archiving idle workers.
