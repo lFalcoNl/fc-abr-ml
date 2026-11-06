@@ -42,3 +42,8 @@ than its paired SE -> kill. Please report A too (C3 fits nothing on A).
 | B slow | 0.8 | 50 / 297 | 34 / 99 | 10.64 / 22.98 |
 | A normal | 1.0 / 0.8 | 3 / 147, 5 / 147 | 2, 3 / 49 | 0 |
 | B normal | both | 0 / 153 | 0 / 51 | 0 |
+
+## UPDATE: stopped early, cells 13-14 withdrawn (LEDGER_C3 'stop_early')
+The coordinator / R16-V note (half B is not clean; noise floor ~0.0011 in the ML-Thr rebuffer margin) led to a
+ceiling check: removing ALL startup stall in the windows where the cap binds would gain 0.0006-0.0012 in slow
+rebuffer ratio (sessions ~101 s), which is at or below the floor at its 100% bound. Not run. The code stays off by default.
