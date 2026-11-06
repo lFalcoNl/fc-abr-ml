@@ -412,6 +412,24 @@ Pairing and metrics (plan):
 - R16-V's role from here (coordinator 17:50Z): outcome-INDEPENDENT items only (the A8 table; mechanical review of W1's kit fixes). The verdict sign-off, the C4 kill check and the screen recompute move to a fresh blind checker, R16-V2. R16-V gives no screen-derived impression to anyone.
 - My calculator `pipeline/r16/v/screen_check.py` was committed in d8f64e1c (17:27:05Z) and last changed in 02cf5c8a (17:35:06Z). R16-V2 should not use it.
 
+### A7 branch inventory (W1 b024a02d): mechanical review (outcome-independent: git plumbing, file names and sizes only)
+- Coverage: all 75 verdict branches are listed (screen 0-28 and 43; screen2 0-29; screenR 29-42 and 44). Not listed: screen-smoke-0 and screen-test-0. They are not verdict inputs and should be named as excluded.
+- Tips: 60 of 75 match `git ls-remote` at 18:10Z. Screen2-15..29 have moved on since the inventory (the SECONDARY was still finishing). DEFECT, to fix before the verdict: re-take the inventory after the SECONDARY is complete, or have the report pin and record the tips it reads (A1 requires the tip SHAs).
+- Kit ancestry: e575f4ec (launch kit) is an ancestor of all 75 verdict tips (f7ad50e5 too). Only screen-smoke-0 and screen-test-0 lack it.
+- Stage ancestry:
+  - The only stage branch in any verdict tip's ancestry is `claude/r14-w1-stage-smoke20-retry9` (75/75). It is an ancestor of the kit e575f4ec itself, so it is inherited by construction, not introduced by any screen worker. smoke20 is burned (R15 blind smoke test on burned windows).
+  - No reserve_fresh, holdout500 or stageB500 stage branch is an ancestor of any screen tip.
+  - A7's literal 'no stage-branch ancestor' therefore fails for every tip, but only through the kit. Recommend restating it as 'no protected-set stage branch in the ancestry', which holds.
+- Inherited files (in every screen tree, from W1's main line before the kit; names and sizes only):
+  - `realdash14/stagedata/{holdout500,stageB500,reserve_fresh,smoke20}{.json,.npz,_ids.json}`: trace INPUTS and id lists, not outcome rows.
+  - `realdash14/results/stage/reserve_fresh/rows.jsonl` (2.2 MB, already unsealed at R15) plus gate/verdict files.
+  - `realdash14/runs/stage/smoke20_retry9.*`.
+  - No holdout500 or stageB500 outcome rows are reachable from any screen tip.
+- Worker exposure: the launch sparse paths (`pipeline/realdash14/launch/sparse_paths.txt` at e575f4ec) include `/realdash14/`, so every screen worker's checkout held those stagedata traces and the reserve_fresh rows on disk.
+  - The screen code reads only `runs/screen` and the lists; there is no sign of access.
+  - For A11 ('fresh containers with the sealed inputs absent'): the confirmation kit must exclude `/realdash14/stagedata/` and `/realdash14/results/stage/` (and `/realdash14/runs/stage/`) from its sparse paths, or build from a tree without them. CONCERN for the confirmation, a disclosure for the screen.
+- Not checked yet (A7 m9): whether any non-screen branch carries `realdash14/runs/screen` paths. This is pending; outcome-independent.
+
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
   - draw9: confirm9 2023-05, test9 2024-06.
