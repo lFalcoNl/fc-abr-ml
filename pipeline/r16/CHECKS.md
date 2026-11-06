@@ -5,7 +5,7 @@ Checker: R16-V. Read-only towards other branches. Data read: calib300 browser lo
 Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest entry is at the bottom.
 
 ## 0. Summary (R16-V, 2026-11-06 ~18:45Z)
-Scope after the coordinator's 17:50Z decision: outcome-independent items only. The screen verdict, the C4 kill check and the screen recompute are R16-V2's.
+R16-V's outcome-independent scope is complete (coordinator 18:11Z). R16-V is standing by idle; the preserved interim files stay untouched until the owner decides. Scope after the coordinator's 17:50Z decision: outcome-independent items only. The screen verdict, the C4 kill check and the screen recompute are R16-V2's.
 
 | item | verdict |
 |---|---|
@@ -24,7 +24,7 @@ Scope after the coordinator's 17:50Z decision: outcome-independent items only. T
 | Confirmation sources, Option A (13 months) | CONFIRMED never-read against the draw files |
 | A8 identity table | registered (51de5ef0); enforcement tested on the smoke branch |
 | A7 inventory | reviewed: no protected-set stage ancestor; stale tips -> fixed by tip pinning; inherited sealed INPUT files on worker disks -> exclude them for A11 |
-| W1 report/verdict kit (A1-A9) | mechanical review done: 4 defects -> fixed in 1835cc6f (adopted as DECISIONS 18:02Z); the 2% ML first-rung refusal still to register |
+| W1 report/verdict kit (A1-A9) | mechanical review done: 4 defects -> fixed in 1835cc6f (adopted as DECISIONS 18:02Z); 2% ML first-rung refusal registered (DECISIONS 18:03Z, d715c0c7); kit frozen at 931be120 |
 | Data hygiene | no protected-row access seen in W3/C2/C3/C4/W1 commits. R16-V's own incidents disclosed: (1) a scratch copy of a SEL branch tree included CONF rows (not read, deleted); (2) a grep printed one hash line of a reserve_fresh gate.json; (3) interim screen outcome values read at ~17:31Z and ~17:35Z before the 17:50Z blinding entry (preserved, recorded, role narrowed) |
 
 ## 1. Evaluator (W3 browser-faithful sim15)
