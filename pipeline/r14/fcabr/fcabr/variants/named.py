@@ -21,12 +21,13 @@ from types import ModuleType
 
 from fcabr.config import CONFIGS
 from fcabr.controller import Controller
+from fcabr.variants import brcal as BC
 from fcabr.variants import browser_risk as BR
 from fcabr.variants import buffer_floor as BF
 from fcabr.variants import buffer_margin as BM
 from fcabr.variants import refill as RF
 
-_BY_FIELD: tuple[ModuleType, ...] = (RF, BM, BF)
+_BY_FIELD: tuple[ModuleType, ...] = (RF, BM, BF, BC)
 
 
 def _index() -> dict[str, tuple[ModuleType, Path]]:
