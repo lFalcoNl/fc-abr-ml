@@ -552,3 +552,7 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Kill thresholds follow each rule's own registered wording: C4 "loss ≥ 0.1" (LEDGER_C4, claude/r16-c4), C1_kill "> 0.1".
   - R16-V2's T3 tolerance is registered in CHECKS2.md (claude/r16-v2 8afc18b6).
 - 18:00Z correction (R16-V2, CHECKS2.md 8b44c905): LEDGER_C4 line 1 (claude/r16-c4 d1ddf3a8, 11:57:42Z), part (ii), reads "pooled SEL vmaf_mean lower than c01's by > 0.1 VMAF". That is STRICT, the same as C1_kill. The 17:59Z line ("C4 loss ≥ 0.1"), W3's bf8a8847 and c4_kill16.py (`dvmaf <= -0.1`) are wrong on this point. Binding: kill if ΔVMAF < −0.1. A result within rounding of −0.1 is flagged.
+- 18:02Z A8/A2 clarifications from R16-V's mechanical review of W1's 43960e16, before any outcome was read:
+  - A8's first_rung_mismatch check applies to the ML arms only (segment-0 identity across r15 and the candidates). Comparators may legitimately start lower on ultra-slow links. The all-arm drop is a reported sensitivity, as in analysis14.
+  - A2: a failure is HARNESS only on positive evidence of zero media requests; otherwise it is ARM, or UNCLASSIFIED (the report refuses).
+  - A1's input hashes include score_rows.py, score_session.py, onscreen.py and the vmaf/ssim tables.
