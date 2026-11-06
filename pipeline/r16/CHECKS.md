@@ -147,6 +147,21 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
     - A fixed probe profile, and each fetched non-empty profile (one with common or ML-arm fields), must change at least 1 of the 8 rows.
     - The manifest must carry exactly one non-null fidelity_sha256. Any failure aborts the run.
 
+### 1k. Fit result (0246eed5, 13:58:49Z): FINAL = gaps x1 only: CONFIRMED (re-derived)
+- Step 2 (current gaps x1, 0.222):
+  - The best candidate was floor x0.5 (.163). The registered measured-x1 preference took floor x1 (.193; .030 is within floor x0.5's sd of .042). Floor x1 misses the 0.8 cut (.178), so no knob entered and the fit stopped.
+  - W3 disclosed that floor x0.5 itself would have entered: it passes both noise tests (gain .058 > unpaired .042 and > paired .031) and the cut.
+  - The rule was applied as registered, and it errs on the conservative side.
+- From the committed rows (all half-A rows were committed before the B look, as V1 required; `v/ens_loss.py`):
+  - The 5-member A loss is 0.219, member losses .269 / .170 / .177 / .288 / .240 (sd .053).
+  - r for ML / Thr / BOLA / RMPC / Fugu is 1.41 / 1.29 / 0.82 / 1.04 / 1.02.
+  - Both match FIT16 and the LEDGER exactly.
+- Reading:
+  - Even on its own fit half, the final sim under-predicts browser stalls by x1.41 for the ML and x1.29 for Thr, and over-predicts BOLA by about 18%. It closes about 40% of the ML's log-excess (ln 1.62 -> ln 1.41).
+  - rho_A = 1.41 / 1.29 = 1.09.
+  - The evaluator is a partial correction. Its rankings should be read with the rho stress band (1f), and each survivor still needs its own burned-window browser check.
+- Side observation: knobs that slow the ML's measured throughput (overhead, transfer) raise ML r. For example, overhead x1 with gaps x1 gives ML r 1.75. The ML adapts by choosing lower rungs, so its sim stalls fall. This is closed-loop behaviour, not noise, and it is why "add delay" knobs do not raise the ML's sim stall the way they do for Thr.
+
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
