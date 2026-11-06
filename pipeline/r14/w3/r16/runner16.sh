@@ -38,7 +38,7 @@ rm -rf runs/m/_r16_preflight
 for J in $MEMBERS; do
   OUT=r16sel_${CELL}_j$J
   PF=/tmp/final_j$J.json
-  until (cd "$ROOT" && git fetch -q origin claude/r14-w3 && git show FETCH_HEAD:pipeline/r14/w3/r16/profiles/final_j$J.json > $PF 2>/dev/null); do sleep 30; done   # waits for the fitted profile
+  until (cd "$ROOT" && git fetch -q origin +claude/r14-w3:refs/r16/src && git show refs/r16/src:pipeline/r14/w3/r16/profiles/final_j$J.json > $PF 2>/dev/null); do sleep 30; done   # waits for the fitted profile
   echo "PROFILE final_j$J $(sha256sum $PF | cut -c1-16)"
   for k in 0 1 2 3; do
     nice python3 -I run_screen2.py --list lists/sel.json --variants variants16_cells/$CELL.json --out $OUT --shard $k/4 --plan-k 76 --fc-dir $M --rq-map $M/rq_map.json \

@@ -32,8 +32,8 @@ cd "$ROOT"
 PARENT=$(git ls-remote origin refs/heads/$B | cut -f1)
 declare -A DONE
 while true; do
-  git fetch -q origin claude/r14-w3 || { sleep 10; continue; }
-  REF=FETCH_HEAD
+  git fetch -q origin +claude/r14-w3:refs/fitq/src || { sleep 10; continue; }      # a private ref: FETCH_HEAD is shared with other git users of this clone
+  REF=refs/fitq/src
   git cat-file -e $REF:pipeline/r14/w3/r16/fitq/STOP 2>/dev/null && { echo FITQ_STOP; break; }
   JOBS=$(git ls-tree --name-only $REF pipeline/r14/w3/r16/fitq/ 2>/dev/null | grep '\.json$' || true)
   ran=0
