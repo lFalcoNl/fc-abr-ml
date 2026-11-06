@@ -724,3 +724,18 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Every R18 simulator run includes frozen R15 as an arm and reports the paired R18-arm − R15 differences (ΔVMAF, ΔYin, Δrebuffer pooled and slow, with recording-clustered 95% CIs) next to the 10 primaries.
   - If the R18 arm is R15 itself, the comparison is empty and is reported as such.
   - In the simulator CONF on the never-read draw, frozen R15 is a sixth, descriptive arm. It is outside the bar.
+
+## 2026-11-06 22:12Z (commit time binding): R18 browser-screen kit and clarifications (before any screen session is played)
+- Kit: claude/r18-screen 46d8919a. It contains the fcabr package of r18-candidates (base FROZEN OK; A f5785484, B 423c7f63), play14 --order-hash-suffix (the default is unchanged; tested), pipeline/realdash14/r18_screen_run.sh SLICE N REP and realdash14/r18_screen_verdict.py (verify/unseal, once-only). Synthetic tests pass.
+- Window list realdash14/lists/r18_screen200.json (sha256 b29c835b393a6b97…).
+  - It is Random(18).sample(…, 200) from the 416 strict-slow windows in R16's order (strict_slow_all of screen_primary_groups.json). The 21:47Z text named screen_primary_meta.json, but that file holds only the rp13 part; the 392 dev4 windows are in screen_primary_w4dev.json.
+  - Result: rp13 6 + dev4 194 windows. All 200 are strict-slow and unique; they share 0 recordings with calib300 (263 calib recordings vs 173 screen recordings).
+- Arm-order seed string: "18s:<week>:<id+offset>:<rep>" (offset rp13 0, dev4 200000), as play14 hashes it.
+- Clarifications of the 21:47Z rule:
+  - The Yin margin is 0.005 × |mean Yin of R15|.
+  - Yin = score_rows yin_qoe_bitrate.
+  - HARNESS_PERSIST is complete case for that arm and that window-replay.
+  - ARM imputation uses the arms that played OK in the same window-replay.
+  - A window-replay with an ML first-rung mismatch is left out for all arms. A share above 2% still refuses.
+  - A pending HARNESS failure with fewer than 3 attempts refuses until it is re-played.
+  - A non-single Chrome/torch identity refuses.
