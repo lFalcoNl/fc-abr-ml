@@ -1,6 +1,6 @@
 """R16: C4's registered kill rule (LEDGER_C4 line 1, 11:58Z) applied to c15 (B_rfB4_m0.2) and c16 (B_rfB4_m0, ablation) on SEL, as C1_kill was
 applied to c09/c10 (coordinator 17:48Z, DECISIONS A5).  fcabr variants (browser kit d8a4cde7) via runner16f.sh, members 0+2 under final and none_j0.
-Parts: (i) starving-window stall MOOT (sim untrusted for stalls); (ii) pooled vmaf_mean vs c01 lower by >= 0.1 -> kill; (iii) any of the other 9
+Parts: (i) starving-window stall MOOT (sim untrusted for stalls); (ii) pooled vmaf_mean vs c01 lower by > 0.1 -> kill (strict, LEDGER_C4 line 1); (iii) any of the other 9
 primaries not Holm-rejected, or secondary_ok False -> kill.  Evaluator = final; 'none' reported alongside.
   python3 -I r16/c4_kill16.py [--b 10000]   -> r16/C4_KILL16.md / .json"""
 import json
@@ -48,8 +48,9 @@ def main():
     verdict = {}
     for c in CELLS:
         r = out[f"r16_final_{c}"]
-        ii, iii = r["dvmaf_vs_c01"] <= -0.1, not (r["other9_all_rejected"] and r["secondary_ok"])
-        verdict[c] = {"i": "moot", "ii_vmaf_kill": ii, "iii_primaries_secondary_kill": iii, "killed": ii or iii}
+        ii, iii = r["dvmaf_vs_c01"] < -0.1, not (r["other9_all_rejected"] and r["secondary_ok"])
+        verdict[c] = {"i": "moot", "ii_vmaf_kill": ii, "iii_primaries_secondary_kill": iii, "killed": ii or iii,
+                      "flag_within_rounding_of_-0.1": abs(r["dvmaf_vs_c01"] + 0.1) < 0.005}
     L += ["", "## Verdict (final)", ""] + [f"- {c}: {v}" for c, v in verdict.items()]
     L += ["", "secondary violations (final):"] + [f"- {r['cell']}: " + "; ".join(f"{v['where']}:{v['metric']} vs {v['comparator']} ({v['ml_advantage']:+.4g})" for v in r["violations"])
                                                    for r in out.values() if r["profile"] == "final" and r["violations"]]
