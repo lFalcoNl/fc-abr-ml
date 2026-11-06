@@ -33,7 +33,7 @@ def pooled_bytes(name):
     ids = sorted(rows)
     slow = np.array([rows[i]["stratum"] == "slow" for i in ids])
     x = np.array([rows[i]["m"]["total_bytes"] for i in ids], float)
-    return 0.5 * x[slow].mean() + 0.5 * x[~slow].mean()
+    return float(0.5 * x[slow].mean() + 0.5 * x[~slow].mean())
 
 
 def ml_bytes(p):
@@ -54,7 +54,7 @@ def main():
     lo, hi = 1e-5, 3.39e-4
     for p in (lo, hi):
         q, b = ml_bytes(p)
-        log["evals"].append({"price": q, "pooled_total_bytes": b, "meets": b <= target})
+        log["evals"].append({"price": q, "pooled_total_bytes": b, "meets": bool(b <= target)})
         print(json.dumps(log["evals"][-1]), flush=True)
     meets = {e["price"]: e["meets"] for e in log["evals"]}
     if not meets[float(f"{hi:.3g}")]:
@@ -67,7 +67,7 @@ def main():
             mid = math.sqrt(lo * hi)
             q, b = ml_bytes(mid)
             ok = b <= target
-            log["evals"].append({"price": q, "pooled_total_bytes": b, "meets": ok})
+            log["evals"].append({"price": q, "pooled_total_bytes": b, "meets": bool(ok)})
             print(json.dumps(log["evals"][-1]), flush=True)
             if ok:
                 hi = mid
