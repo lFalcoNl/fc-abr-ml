@@ -116,6 +116,10 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
 
 - Transfer x0.5 passes the unpaired rule by a wide margin but fails the paired one. The floor candidates pass both.
 - The floor lowers the loss mainly through Thr and BOLA. Thr r is 1.44 / 1.39 / 1.20 (monotone); ML r is 1.53 / 1.57 / 1.49 (not monotone). The floor does not explain the ML's browser excess.
+- Coordinator decision (13:03Z): tighten, do not swap. A knob enters only if its gain beats BOTH the unpaired sd (as registered) AND the paired sd.
+  - W3 registered it at 13:03:55Z (b7bfe9f5), together with the one-sharding guard and the requested disclosure that the floor does not explain the ML's own excess.
+  - FIT16 then had 5 of 16 step-1 evaluations and no step, so the amendment comes before the step-1 decision: CONFIRMED.
+  - It was made after part of step 1 had been seen, but it can only make entry stricter. Accepted.
 
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
