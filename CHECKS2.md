@@ -303,3 +303,12 @@ I will recompute the Step 0, screen and confirmation verdicts, and the sim kill 
 5. Decisions identical: Step 0 REPRODUCES/STOP; each of (a), (b), (c) and the ARM rule; winner; N_S; each of the 10 browser primaries' z ≥ 2.5 flags; sim Holm, gate_holds and secondary_ok; QUALIFIES.
    N_req within 1% or 5 windows. Any statistic within MC tolerance of its threshold is flagged BORDERLINE, not resolved silently.
 6. Sim kill and sim CONF: my averaging plus the registered scorer must reproduce W3's ΔVMAF to 1e-9 and every z to 2 decimals.
+
+## §R17-3 Amendment 1 (main c972d630, committed 19:02:00Z) checked against G1–G13: CONFIRMED
+All 13 items are addressed. Three minor notes remain. They are not blocking, but should be settled before the frozen points they affect:
+- n1 (G10 power rule): the projection uses R15's reserve_fresh look. A winner with a larger VMAF/Yin cost than R15 will have lower Tier-G z on Thr/BOLA/RMPC VMAF and Yin.
+  Suggestion: shift each projected z by the winner−R15 Yin/VMAF difference measured on the screen (vs Thr), before the n is frozen.
+  Also state what happens if the projected z is still < 3.0 at the 1,000 cap. I assume Tier G proceeds at 1,000, and that this is reported.
+- n2 (G9): the windows4_dev part of the R16 screen used the dev4 list's strict-slow flag. Confirm that the Option A stratification applies the same m8/median thresholds as screen_primary_meta.json, given as numbers in the draw script.
+- n3 (G7/G12): state that the identity table, frozen_verified and the ML first-rung check are also enforced in Tier S and Tier G of the confirmation (the confirmation runner), not only in the screen.
+I will register the F1/F2 identity table from W6's identity commit (G7).
