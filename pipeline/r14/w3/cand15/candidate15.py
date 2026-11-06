@@ -79,7 +79,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x", "rq_map", "rq_early",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs", "srch_swk", "srch_swr", "srch_swk0", "srch_tvl", "srch_rdk", "srch_tbk",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs", "srch_swk", "srch_swr", "srch_swk0", "srch_tvl", "srch_rdk", "srch_tbk", "srch_bm",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -292,6 +292,10 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         if not out.get("srch"):
             raise ValueError("srch_traj needs srch")
         out["srch_traj"] = int(lv["srch_traj"])
+    if lv.get("srch_bm") not in (None, 0, 0.0, False, "none", "None"):   # R16 C1 (LEDGER 'R16 SEL re-rank'): planner buffer margin (s)
+        if not out.get("srch") or float(lv["srch_bm"]) <= 0:
+            raise ValueError("srch_bm needs srch and a margin > 0")
+        out["srch_bm"] = float(lv["srch_bm"])
     if lv.get("srch_tbk") not in (None, 0, 0.0, False, "none", "None"):  # R15 N3c-B2: total-kbit price (VMAF points per kbit)
         if not out.get("srch") or float(lv["srch_tbk"]) <= 0:
             raise ValueError("srch_tbk needs srch and a price > 0")
@@ -908,7 +912,8 @@ class ReplAwarePolicy:
                 if len(gp) >= 2 and (all(g < 0.5 * lvl for g in gp[-2:]) or all(g > 2.0 * lvl for g in gp[-2:])):
                     lvl = float(np.mean(gp[-2:]))
             traces = self._srch.scenario_traces(np.exp(table) * lvl, inner._grid, TAUS6, float(state.rtt_ms), lvl)
-            S = SR.rebuild_state(K, k, buf, playing, last, self.rungs, ab_rem)
+            bm = float(self.lv.get("srch_bm", 0.0))                          # R16 C1: the rollout starts from the playing buffer minus the margin
+            S = SR.rebuild_state(K, k, max(0.0, buf - bm) if (bm > 0 and playing) else buf, playing, last, self.rungs, ab_rem)
             if self._s16:
                 self._srch.begin(inner, state, k, table, lvl, abandoned, self._first)
             if D is not None:                                               # Program F0 (progF/f0_blend.py, dev only): paths mixed with the true trace
