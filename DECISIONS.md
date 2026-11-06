@@ -585,3 +585,12 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - WINNER: none. ADVANCE: no. All sensitivities agree, and none is fragile: complete-case, excluding the 15 reassigned slices, keep/drop first-rung mismatch windows, per source.
 - Descriptive, strict-slow ML−Thr (n 416): R15 −0.00301 (z −2.91, N_req 1444); C1a −0.00255 (N 2209); C2a −0.00292 (N 1862); C4 (killed) −0.00388 (N 525).
 - Outcome per A10: R16 closes as a NEGATIVE result. R15 (frozen N3c-B3) remains the final controller. No confirmation is drawn. Option A months stay never-read. The next lever is the diagnosed buffer-floor failure (chance constraint / buffer-target term), in a future release. Report: pipeline/r16/R16_RESULT.md.
+
+## 2026-11-06 19:00Z (commit time follows): R17 START (owner approved): targeted buffer-floor fix, fast-and-clean plan
+- The owner approved in chat ("start", after the fast-and-clean plan): R17 targets R15's diagnosed browser failure (thin buffer in Chrome, ~0.11 s at stall, low-rung starvation). Approved:
+  - Option A never-read months for the confirmation;
+  - confirmation cap of ~2,000 strict-slow windows (replaces A11's 1,200);
+  - two-tier confirmation: Tier S for the stall test vs Thr, Tier G with 500 windows for the other 9 primaries;
+  - interleaved, blind runs on fresh containers without sealed paths.
+- Pre-registration: pipeline/r17/R17_PREREG.md (this commit), written before any R17 variant, sim or browser result exists. Completion commits (variant identities, kit, sanity list, draw script) must each land before the data they govern.
+- R15 is not re-tested separately (A12 default stands); it is the reference arm in R17's screen. The disclosed count of browser confirmatory looks across releases will include R17's.
