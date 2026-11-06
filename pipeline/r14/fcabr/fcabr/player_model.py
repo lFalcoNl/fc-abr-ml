@@ -69,10 +69,13 @@ class ModelState:
 
 @dataclass(frozen=True)
 class Step:
-    """Cost of one decision: stall charged to the new segment, startup delay added."""
+    """Cost of one decision: stall charged to the new segment, startup delay added, and the kbit requested (the
+    replacement requests, and all requests; the delivered rung's size for a new segment)."""
 
     stall_s: float
     startup_s: float
+    redo_kbit: float = 0.0
+    total_kbit: float = 0.0
 
 
 def decision_state(
@@ -151,10 +154,13 @@ class PlayerModel:
     def advance(self, s: ModelState, rung: int, fast_switch: bool = True) -> tuple[ModelState, Step]:
         """Decide ``rung`` for new segment ``s.nmax + 1``; run the requests until that segment is delivered.
         ``fast_switch=False``: dash.js fastSwitch is off for this decision (no replacement requests; R15 N3)."""
+        redo = total = 0.0
         while True:
             s, step, is_new = self._request(s, rung, fast_switch)
+            total += step.total_kbit
             if is_new:
-                return s, step
+                return s, Step(step.stall_s, step.startup_s, redo, total)
+            redo += step.total_kbit
 
     def _request(self, s: ModelState, choice: int, fast_switch: bool = True) -> tuple[ModelState, Step, bool]:
         p, seg = self.player, self.seg
@@ -209,7 +215,7 @@ class PlayerModel:
             final[idx] = rung
             last_dl[idx] = rung
             nmax = idx
-            step = Step(rebuffer + pending, 0.0 if was_playing else dl_s)
+            step = Step(rebuffer + pending, 0.0 if was_playing else dl_s, 0.0, sizes[rung])
             pending = 0.0
         else:
             rebuffer = max(0.0, dl_s - buf) + qc_stall
@@ -218,7 +224,7 @@ class PlayerModel:
             if seg * (nmax + 1) - buf <= seg * idx + 1e-9:  # landed before the playhead reached it
                 final[idx] = rung
             pending += rebuffer
-            step = Step(0.0, 0.0)
+            step = Step(0.0, 0.0, 0.0, sizes[rung])
         s2 = ModelState(
             t=t,
             buf=buf,

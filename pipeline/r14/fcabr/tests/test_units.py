@@ -497,3 +497,32 @@ def test_n3c_controller_and_browser_fast_switch():
     for e in ctl.log:  # no replacement recorded for a request with fastSwitch off
         assert e.fast_switch or e.n_replaced == 0
     assert SimPolicy(ctl).last_fast_switch == ctl.last_fast_switch
+
+
+def test_step_counts_replacement_and_total_kbit(cfg, media):
+    m = model(cfg, media, 50_000.0)
+    s = decision_state(50, 6, 10.0, True, 1, [1] * 6, 0.0)
+    s2, st = m.advance(s, 5)
+    n_rep = sum(s2.last_dl[i] == 5 for i in range(6))
+    assert n_rep >= 1 and st.redo_kbit > 0 and st.total_kbit == st.redo_kbit + media.size_row(6)[5]
+    _, st_off = m.advance(s, 5, fast_switch=False)
+    assert st_off.redo_kbit == 0.0 and st_off.total_kbit == media.size_row(6)[5]
+
+
+def test_n8_config_and_browser_session(cfg):
+    from fcabr.adapters import DeciderSession
+    from fcabr.config import PlannerConfig
+
+    n8 = load_config(
+        Path(DEFAULT_CONFIG).with_name("srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr.json")
+    )
+    assert n8.planner.switch_cost_in_rollout and n8.objective.redownload_price_per_kbit == 0.000529
+    assert (
+        set(PlannerConfig.OPTIONAL) <= set(n8.to_dict()["planner"])
+        and "total_kbit_price" not in n8.to_dict()["objective"]
+    )
+    with pytest.raises(ValueError):  # the rollout switch cost needs a kappa
+        p = {**n8.to_dict()["planner"], "switch_cost_per_db": 0.0, "switch_table": ""}
+        from_dict({**n8.to_dict(), "planner": p})
+    rungs, _, _ = run_decider(DeciderSession(Controller(n8, 0)), 8_000.0, 30)
+    assert len(rungs) == 30

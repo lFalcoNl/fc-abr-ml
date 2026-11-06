@@ -14,6 +14,9 @@ weights; W3 srch_traj 16), searched by the vectorised engine.
 srch_abm_rqbins1_never_j2_k76_f100_fs = the f100 pick with R15 N3 (fastSwitch on/off per decision; W3 srch_fs 1).
 srch_abm_rqbins1_never_j2_k76_f100_fs_swk{5.15,5.59,11.18} = N3 + N3c (switch cost kappa VMAF points per dB of |dSSIM|,
 table data/ssim_table.json; W3 srch_swk; 5.15 = the first kappa, 5.59 / 11.18 = W3's redo after the fs_replay fix).
+srch_abm_rqbins1_never_j2_k76_r150 = the k76 pick with the R15-0 forecaster r150 and its own map; _fs_rdk0.000529 adds
+N3 and the N3c-B re-download price (W3 srch_rdk), _fs_swk5.59_rdk0.000529 is N3c-B v1, and
+_fs_swk{4.85,9.7}_rdk0.000529_swr are the N8 cells (X2 srch_swr: the switch cost on every continuation switch too).
 
     PYTHONPATH=. python3 tools/make_config.py [NAME ...]        (all configurations, or only the named ones)
 """
@@ -63,6 +66,12 @@ def switch_cost(cfg: Config, kappa: float) -> Config:
     pl = dataclasses.replace(cfg.planner, switch_cost_per_db=kappa, switch_table="ssim_table.json")
     files = {**cfg.files_sha256, "data/ssim_table.json": sha("data/ssim_table.json")}
     return dataclasses.replace(cfg, name=f"{cfg.name}_swk{kappa:g}", planner=pl, files_sha256=files)
+
+
+def kbit_price(cfg: Config, rdk: float) -> Config:
+    """``cfg`` with the N3c-B re-download price ``rdk`` (VMAF points per re-downloaded kbit)."""
+    ob = dataclasses.replace(cfg.objective, redownload_price_per_kbit=rdk)
+    return dataclasses.replace(cfg, name=f"{cfg.name}_rdk{rdk:g}", objective=ob)
 
 
 def main() -> None:
@@ -158,6 +167,19 @@ def main() -> None:
         )
         n3c = [switch_cost(n3, kappa) for kappa in (5.15, 5.59, 11.18)]
         out += [pick, traj, n3, *n3c]
+    if (PKG / "data" / "calibration_r150_bins.json").exists():  # R15-0: the r150 forecaster with its own map
+        r150 = forecaster(never_j2_k76, "srch_abm_rqbins1_never_j2_k76_r150", "r150", "calibration_r150_bins.json")
+        r150_fs = dataclasses.replace(
+            r150, name=f"{r150.name}_fs", planner=dataclasses.replace(r150.planner, fast_switch_action=True)
+        )
+        out += [r150, kbit_price(r150_fs, 0.000529), kbit_price(switch_cost(r150_fs, 5.59), 0.000529)]
+        for kappa in (4.85, 9.7):  # N8: consistent switch cost (X2)
+            c = kbit_price(switch_cost(r150_fs, kappa), 0.000529)
+            out.append(
+                dataclasses.replace(
+                    c, name=f"{c.name}_swr", planner=dataclasses.replace(c.planner, switch_cost_in_rollout=True)
+                )
+            )
     only = set(sys.argv[1:])
     for c in out:
         if only and c.name not in only:

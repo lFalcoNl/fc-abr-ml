@@ -90,6 +90,12 @@ class ObjectiveConfig:
     stall_price: float  # VMAF points per second of stall or startup delay
     terminal_value_per_s: float  # VMAF points per second of buffer left at the end of a rollout
     terminal_cap_s: float  # buffer above this earns no terminal value
+    # R15 N3c-B / N3c-B2: prices (VMAF points per kbit) of the replacement re-download kbit and of all downloaded kbit
+    # along a rollout
+    redownload_price_per_kbit: float = 0.0
+    total_kbit_price: float = 0.0
+
+    OPTIONAL: ClassVar[dict[str, Any]] = {"redownload_price_per_kbit": 0.0, "total_kbit_price": 0.0}
 
 
 @dataclass(frozen=True)
@@ -106,9 +112,17 @@ class PlannerConfig:
     # R15 N3c: switch cost, VMAF points per dB of |ssim_db[r][k] - ssim_db[last][k - 1]| (``switch_table``), r != last
     switch_cost_per_db: float = 0.0
     switch_table: str = ""  # data file with the per-rung, per-segment SSIM (dB) table; "" = none
+    # R15 N8: the switch cost is also charged on every continuation switch of every rollout (a deferred switch is
+    # not free); the first step's cost stays on the combined values
+    switch_cost_in_rollout: bool = False
 
     # levers that may be absent from a configuration (= off)
-    OPTIONAL: ClassVar[dict[str, Any]] = {"fast_switch_action": False, "switch_cost_per_db": 0.0, "switch_table": ""}
+    OPTIONAL: ClassVar[dict[str, Any]] = {
+        "fast_switch_action": False,
+        "switch_cost_per_db": 0.0,
+        "switch_table": "",
+        "switch_cost_in_rollout": False,
+    }
 
 
 @dataclass(frozen=True)
@@ -131,9 +145,10 @@ class Config:
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["abandon"]["guard_s"] = None if math.isinf(self.abandon.guard_s) else self.abandon.guard_s
-        for k, off in PlannerConfig.OPTIONAL.items():  # off levers are left out: earlier configurations keep their hash
-            if d["planner"][k] == off:
-                del d["planner"][k]
+        for sec, cls in (("planner", PlannerConfig), ("objective", ObjectiveConfig)):
+            for k, off in cls.OPTIONAL.items():  # off levers are left out: earlier configurations keep their hash
+                if d[sec][k] == off:
+                    del d[sec][k]
         return d
 
     def model_path(self, kind: str, seed: int) -> Path:
@@ -185,6 +200,13 @@ def validate(cfg: Config) -> None:
         raise ValueError("planner.fast_switch_action needs planner.engine scalar")
     if (pl.switch_cost_per_db != 0.0) != bool(pl.switch_table) or pl.switch_cost_per_db < 0:
         raise ValueError("planner.switch_cost_per_db > 0 goes with a switch_table (and 0 with none)")
+    if pl.switch_cost_in_rollout and not pl.switch_cost_per_db:
+        raise ValueError("planner.switch_cost_in_rollout needs switch_cost_per_db > 0")
+    ob = cfg.objective
+    if (pl.switch_cost_in_rollout or ob.redownload_price_per_kbit or ob.total_kbit_price) and pl.engine != "scalar":
+        raise ValueError("switch_cost_in_rollout and the kbit prices need planner.engine scalar")
+    if ob.redownload_price_per_kbit < 0 or ob.total_kbit_price < 0:
+        raise ValueError("objective kbit prices >= 0")
     if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or cfg.objective.stall_price <= 0:
         raise ValueError("planner horizon >= 0, beam >= 1, jump >= 1; objective stall_price > 0")
     if cfg.abandon.rule not in ("learned", "never"):

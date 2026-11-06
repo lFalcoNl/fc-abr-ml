@@ -141,7 +141,7 @@ class Controller:
             p = Plan(r, j.tolist(), comb.tolist())
         else:
             models = self._scenario_models(forecast, rtt_ms)
-            p = plan(models, state, self.cfg.planner, self.objective, self.risk, cost)
+            p = plan(models, state, self.cfg.planner, self.objective, self.risk, cost, self.switch_table)
         rung = max(0, min(self.media.n_rungs - 1, p.rung))
         self.last_fast_switch = p.fast_switch
 
