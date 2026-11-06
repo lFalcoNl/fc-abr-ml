@@ -248,6 +248,8 @@ def indices(spec: str, n_max: int) -> list[int]:
 
 
 def main() -> None:
+    import sealed_guard
+    sealed_guard.assert_absent()                               # R17: stage data/results/runs must not exist in a worker tree
     ap = argparse.ArgumentParser()
     ap.add_argument("--week", required=True, help="rp9 / rp13 (development weeks) or the drawn week's label when --windows-npz is given")
     ap.add_argument("--windows", required=True)
