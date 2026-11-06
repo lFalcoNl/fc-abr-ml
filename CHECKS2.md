@@ -85,3 +85,35 @@ VERIFIED OK
 - A5: c4 is in DESC by default.
 - A9: DESC = {c1b} ∪ override; asserts 610/200 windows and half-B 99; rp_218/w4dev_392 groups with a heterogeneity line.
 - Bootstrap = registered spec (recording-clustered, B 4000, seed 16, sorted recordings, percentile).
+
+## §T2b Re-review of W1's final kit claude/r14-w1 1835cc6f (supersedes 43960e16), against DECISIONS up to 18:03Z (main d715c0c7)
+I did not read R16-V's CHECKS.md review (a68f7846), to keep this review independent.
+Runs: 7/7 W1 tests pass. The smoke-branch run with the registered A8 table (A8_IDENTITY_51de5ef0.json) gives 0 identity failures on the 2 smoke windows, and row_sha256 matches 10/10. No real screen branch was fetched.
+
+Status of the earlier findings:
+- D1 HARNESS classification: FIXED in substance.
+  - HARNESS_PHRASES are now "no result", "late start" and "lane start-up", or a zero-request log.
+  - **"late start" (checked specifically, as asked).** The only source is player.html:88, `throw new Error("late start: ...")`. It fires when START_AT has already passed. That throw comes BEFORE `player.initialize(...)`/`play()`, so before the manifest request and any ABR decision. The decider handshake before it is a policy hello only, with no decision. The phrase is not produced anywhere else in realdash14 (git grep).
+  - It therefore cannot hide an arm-caused playback failure: a late start is positive evidence of zero media requests. A late start can depend on host load, which is higher in the 4-ML-lane candidate passes. That is a harness/load effect handled by re-play and A6, not an arm-caused stall.
+  - **"no result"** comes from harness14.py:156, when session.py exits without writing result.json. session.py catches every exception and always writes a result, including the 1100 s timeout. "no result" therefore means session.py or the mahimahi/runuser wrapper died, or the session was killed. That is host-side and not arm-caused: the decider is a separate lane process, and a decider crash surfaces as a "player error". But it is NOT positive evidence of zero media requests, because a kill mid-playback is possible.
+    Required: report the count of "no result" HARNESS rows per arm and per pass. If any persists, list it.
+    Minor: "lane start-up" is never emitted (dead phrase, harmless). "did not start", "Address already in use" and "init.mp4 is not available" now give UNCLASSIFIED, so the verdict refuses. That is conservative.
+- D2 HARNESS attempts: OPEN (conditional).
+  - The report still puts every HARNESS row on the re-play list (verdict_input PENDING_HARNESS_REPLAY). The rows' `attempts` field is stored and never read.
+  - play14 already retries "produced no result"/"late start" up to 3 times in-run, so a row with attempts == 3 has used up A2's "up to 3 attempts total". A2 sends such windows to complete-case.
+  - The way through is: attempts ≥ 3 → HARNESS_PERSIST, counted, complete-case. A re-play of attempts < 3 rows needs a registered target branch and merge rule under A3, and does not apply if every HARNESS row already has attempts = 3.
+  - This cannot produce a false PASS. It can only block the verdict or force an ad-hoc override.
+- D3 first rung: FIXED.
+  - The check is now ML-only (18:02Z), with the all-arm drop kept as a sensitivity, and the verdict refuses above 2% (18:03Z).
+  - Residual minor: below 2%, mismatched windows are still dropped from every pair. If a candidate's own segment-0 choice differs, that drop could select on outcome.
+  - Add the count per candidate to the verdict output, plus a "keep mismatches" sensitivity.
+- D4 required N: FIXED. n_req = n × ((2.5 + 1.2816) × se_boot / |ub80|)², with ub80 = the 80th percentile, mean < 0 and ub80 < 0. The per-window-SD N is descriptive. This matches 17:59Z.
+- D5 cpu_busy: OPEN (A6 registers cpu_busy). The report still says "not logged", although play14 rows carry arms[slot].cpu_busy. This is diagnostic only, not verdict-critical, but A6 names it.
+- D6 A7: RESOLVED for ancestry and m9 (DECISIONS 17:55Z/17:57Z and A1_completeness_and_A7_notes.md). The K10/K29 scratch-copy identification is not in this kit. Coordinator item.
+- d7 (rho twin-id join), d8 ("WINNER: None" with a missing secondary), d10 (pos = list index) and d11 (arm-fail counts in the excluding-reassigned sensitivity) are unchanged and minor.
+- d9 is FIXED on the report side (scorer and media hashes, tip map). The verdict output still lacks the hashes of windows.json and provenance.json.
+
+VERDICT ON T2: CONDITIONAL SIGN-OFF.
+The rule logic for A1, A3, A4, A5, A8 and A9, and A2's classification and imputation, is correct as written.
+Before the verdict is computed: (1) handle D2 (attempts ≥ 3 → persisting, complete-case), or confirm that the real data have 0 HARNESS rows; (2) add cpu_busy to A6 (D5); (3) print the counts of "no result" rows and of ML first-rung mismatches per arm.
+d7, d8, d10 and d11 may be fixed later; they do not affect pass/fail.
