@@ -1,0 +1,43 @@
+{
+ "name": "p_gaps0.5_j2_Aslow",
+ "list": "calibA_slow",
+ "variant": "variants16_cells/c01_R15_n3cb3.json",
+ "fc": "r150",
+ "out": "r16fit/p_gaps0.5_j2_Aslow",
+ "profile": {
+  "sel": {
+   "gaps": 0.5
+  },
+  "jitter_member": 2,
+  "common": {
+   "start_delay_s": 0.1
+  },
+  "arms": {
+   "ml": {
+    "gap1_s": 0.0165,
+    "gap2_s": 0.0135,
+    "gap_s": 0.0165
+   },
+   "dashjs_throughput": {
+    "gap1_s": 0.1148,
+    "gap2_s": 0.0943,
+    "gap_s": 0.0015
+   },
+   "dashjs_bola": {
+    "gap1_s": 0.116,
+    "gap2_s": 0.0945,
+    "gap_s": 0.0013
+   },
+   "released_robustmpc": {
+    "gap1_s": 0.201,
+    "gap2_s": 0.1005,
+    "gap_s": 0.0045
+   },
+   "released_fugu": {
+    "gap1_s": 0.2475,
+    "gap2_s": 0.0515,
+    "gap_s": 0.0065
+   }
+  }
+ }
+}
