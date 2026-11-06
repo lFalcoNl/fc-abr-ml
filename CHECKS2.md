@@ -341,3 +341,26 @@ Minor notes:
   Suggestion: resolve the index lists to names through their npz, or assert that each parent npz is an exclusion source, and print it.
 - d2 (G9 wording): the extension keeps the first KEEP_M = 6000 windows of days 08..end in hash order, not the "full month". This is consistent with the docstring and the earlier draw rule, but it should be named as such in DECISIONS.
 - d3: the shuffle runs after any extension, so Tier G membership depends on whether an extension happened, which depends on N_S. That is fixed at freeze, before the draw, so nothing leaks. Disclose it.
+
+## §R17-6 Step 0 analysis review (claude/r17-kit 60484f52 r17_step0_analysis.py + tests; step0_run.sh from 3781ef26): OK with one item to settle before launch
+Matches §2/G4:
+- Per window, the replay mean of R15 minus the replay mean of Thr; pooled mean over windows. REPRODUCES iff the 20th percentile of the bootstrap distribution (B 4000, seed 17) is > 0.
+- HARNESS failures are classified by the kit's classify (exact phrases, 18:06Z). attempts ≥ 3 is HARNESS_PERSIST (that replay pair is complete-case). Fewer attempts are listed and the input is refused until the re-run.
+- ARM failures are imputed as the worst of the 2 arms on that window and replay.
+- The input is refused on missing branches, missing sessions, unclassified failures, R15 identity failures (config + b92fedba + frozen_verified) or a row_sha256 mismatch.
+- step0_run.sh: RD14_BLIND=1, sealed_guard asserted, arms ml and dashjs_throughput interleaved per window inside one play14 call (seeded order, order-seed 17+REP), one replay per worker (REP 0..4), R15 config via ml_env.sh.
+- The 2 tests pass.
+ITEM S1 (settle before launch: code ≠ registered text): G4 says "window-clustered", but boot_means clusters by RECORDING. In the committed list, windows 4704 (#4.8) and 4351 (#4.1) are the SAME recording (puffer/kbkswi4dn…r3/oEVX+o=), so there are 9 clusters, not 10.
+  Recording clustering is the more conservative choice and is the project standard. Recommendation: log a one-line DECISIONS clarification before Step 0 runs ("clusters = recordings, 9 clusters"), or change the code to window clusters. Either is acceptable, but code and registration must agree.
+Minor:
+- s2: if BOTH arms of a replay fail with ARM, no worst-of-2 value exists and the pair is dropped. Document this and count it in the output.
+- s3: the tests cover only boot_means. main() (classification, imputation, refusals) has no synthetic end-to-end test.
+- s4: the list rule is "ten largest ML browser-minus-sim stall seconds among the 200 calib300 slow windows (STALL_DIAG)", whereas §1/§2 speak of the R15−Thr excess. Confirm this is the STALL_DIAG set §2 intends.
+
+## §R17-7 Step 0 recompute tolerance (registered before any Step 0 session exists)
+I recompute Step 0 independently: my own parser and scorer (as in §T3), my own bootstrap, and the same cluster unit as the one finally registered. Agreement requires:
+- identical session presence, classes and imputed pairs;
+- per session |Δrebuffer| ≤ 1e-6;
+- per-window replay-mean differences and the pooled mean within 1e-6;
+- with the same draw order, bootstrap p20 within 1e-9; otherwise within 10% of the bootstrap SD;
+- an identical REPRODUCES decision. If |p20| < 0.1 × SD_boot, the decision is flagged BORDERLINE.
