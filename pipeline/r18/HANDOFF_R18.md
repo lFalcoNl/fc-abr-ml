@@ -48,7 +48,7 @@ Board (task manager): https://claude.ai/artifact/4c8Qz8jvh9SYkaQUCU1coV — db d
 Sources: R16-V2 CHECKS2 §R18-0/1 (claude/r16-v2 6c4fe69b) and a 41-agent adversarial review (4 lenses + skeptics),
 verified findings in pipeline/r18/REVIEW_R18_DRAFT_workflow.txt. Outgoing coordinator's resolutions:
 
-- **B1 failure rules (blocking).** Carry the 18:06Z classification exactly: HARNESS only on exact pre-playback
+- **B1 failure rules (blocking; the asymmetric imputation below is CONFIRMED by R16-V2, CHECKS2 §R18-2, claude/r16-v2 1f190676).** Carry the 18:06Z classification exactly: HARNESS only on exact pre-playback
   messages or a zero-media-request log; "player error"/"produced no result" = ARM unless the log proves zero
   requests; anything else UNCLASSIFIED → report refuses. play14 already retries HARNESS in-lane (3 attempts);
   attempts==3 → HARNESS_PERSIST, final, complete case, counted, >2% = deviation. ARM failures are **never
