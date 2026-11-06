@@ -453,6 +453,14 @@ DEFECTS (to fix before the verdict):
 4. Tests do not cover classify(), the first-rung handling, single-source selection (complete screen-K vs screenR-K), the advancement-N computation, or an incomplete SECONDARY. Add synthetic tests for each.
 5. Minor: the inventory/tip pinning defect from my A7 review is resolved by recording tips at report time (A1). The verdict output should echo the tip map.
 6. Minor: `row_sha256` hashes json.dumps(win), which will not match a blind-run row_sha256 computed elsewhere. It is moot here (non-blind, 0 checked) but should not be reused for the confirmation kit unchanged.
+Live mechanical test (coordinator 17:57Z: burned smoke branch only; provenance fields read, no outcome values; the smoke windows.json files were deleted unread):
+- `screen_report.py --set primary --smoke` on claude/r14-w1-screen-smoke-0 (tip d343dd8c) runs. Fetch rc OK, 1 branch found, 0 missing, tip recorded, row_sha256 checked 10 / mismatch 0. Unplayed (arm, window) pairs are UNCLASSIFIED and cause REFUSED.
+- Identity enforcement (A8): with R16-V's table there are 0 identity failures. With the c2a tree_sha256 tampered, exactly the c2a sessions become IDENTITY_FAIL and the report adds 'identity failures present' to its refusal reasons. WORKS.
+Follow-up W1 e190b61f: CONFIRMED.
+- `realdash14/lists/A8_IDENTITY_51de5ef0.json` is byte-identical to R16-V's registered file (sha256 cd2e8bcc...), and the report accepts the `labels` wrapper.
+- The A7 restatement (no protected-set stage ancestor; smoke20-retry9 via the kit; smoke-0 and test-0 excluded) and the tip pinning match my A7 review.
+- The A1 line reconciliation counts presence only.
+Open at e190b61f: defects 1-4 above (first-rung whole-window drop; HARNESS classification; scorer/media hashes; missing tests).
 
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
