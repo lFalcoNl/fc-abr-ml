@@ -1,4 +1,6 @@
-"""Add ssim_db_switch_part / ssim_db_rungmix_part (score_main.ssim_split on the V4 primary copy, stage0.v4_rungs) to V4-scored rows in place (idempotent).
+"""RETIRED for new screens (PIPELINE_SPEED A10, coordinator 20:17Z): run_screen2.py scores rows inline (fcabr InlineScorer, identical: 300/300 on the D300 pick
+cell, results/A7A10_CHECK.md).  Kept only for legacy run_screen.py rows (runners already in flight).
+Add ssim_db_switch_part / ssim_db_rungmix_part (score_main.ssim_split on the V4 primary copy, stage0.v4_rungs) to V4-scored rows in place (idempotent).
 Checks switch + rungmix == ssim_db_abs_change per row.   python3 -I add_split.py runs/<dir> [GLOB=*.jsonl]"""
 import glob
 import json

@@ -58,6 +58,8 @@ sys.path.insert(0, str(W3 / "sim14"))
 import candidate14 as CAND14  # noqa: E402
 import ladder14 as L  # noqa: E402
 sys.path.insert(0, str(HERE))
+sys.path.append(str(W3 / "sim15"))          # settings15 only (appended: import order of everything else unchanged)
+import settings15 as SET  # noqa: E402  (run settings: adapter CLI or legacy env)
 import rcabr15 as F1  # noqa: E402
 import rcabr15_f3 as F3  # noqa: E402
 import rcabr15_up as UP  # noqa: E402
@@ -77,7 +79,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x", "rq_map", "rq_early",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs", "srch_swk", "srch_tvl",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -98,10 +100,10 @@ AB_FRAC = 0.9      # F1 ABANDON_LOAD mirror: the abandonment is taken at T0 + AB
 def rq_bins_file(x: float) -> Path:
     """audit-1 V3: the level-bin recalibration map (recal15/fit_bins.py) at threshold scale x.  Env R15_RQ_MAP (learning curve, owner task 13:00Z):
     a map re-fitted for a retrained forecaster replaces it (x must be 1)."""
-    if os.environ.get("R15_RQ_MAP"):
+    if SET.get("R15_RQ_MAP"):
         if x != 1.0:
             raise ValueError("R15_RQ_MAP replaces the x=1 bins map only")
-        return Path(os.environ["R15_RQ_MAP"])
+        return Path(SET.get("R15_RQ_MAP"))
     return W3 / "recal15" / f"rq_map_bins_x{x:g}.json"
 
 
@@ -290,6 +292,14 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         if not out.get("srch"):
             raise ValueError("srch_traj needs srch")
         out["srch_traj"] = int(lv["srch_traj"])
+    if lv.get("srch_tvl") not in (None, 0, False, "none", "None"):     # R15 N2': learned terminal value (path of a progF/n2 V net, relative to W3)
+        if not out.get("srch"):
+            raise ValueError("srch_tvl needs srch")
+        out["srch_tvl"] = str(lv["srch_tvl"])
+    if lv.get("srch_swk") not in (None, 0, 0.0, False, "none", "None"):  # R15 N3c (coordinator 19:57Z): per-switch cost kappa (VMAF points per dB)
+        if not out.get("srch") or float(lv["srch_swk"]) <= 0:
+            raise ValueError("srch_swk needs srch and kappa > 0")
+        out["srch_swk"] = float(lv["srch_swk"])
     if lv.get("srch_hys") not in (None, 0, 0.0, False, "none", "None"):  # X2 fix 4 hysteresis mu (J units); present only when on
         if not out.get("srch") or float(lv["srch_hys"]) <= 0:
             raise ValueError("srch_hys needs srch and mu > 0")
@@ -457,7 +467,7 @@ class ReplAwarePolicy:
             import srch15 as SRCH
             self._SRCH = SRCH
             self._srch = SRCH.Srch(self.lv["srch_lam"], self.lv["srch_H"], self.lv["srch_beam"], self.lv["srch_q"], self.lv["srch_risk"],
-                                    n_segments=int(os.environ.get("R15_PLAN_K", "50")),        # DECISIONS 10:35Z: the planner's video length (76 = all arms bound to the video)
+                                    n_segments=int(SET.get("R15_PLAN_K", "50")),        # DECISIONS 10:35Z: the planner's video length (76 = all arms bound to the video)
                                     tv=self.lv.get("srch_tv", 0.0), tvr=self.lv.get("srch_tvr", 0.0),
                                     tv_cap=self.lv.get("srch_tv_cap", 20.0), tv_ref=self.lv.get("srch_tv_ref", 8.0))
             if any(x in self.lv for x in S16_KEYS):                           # strat16: subclass of Srch; all s16 levers off never gets here
@@ -486,6 +496,13 @@ class ReplAwarePolicy:
             if "srch_traj" in self.lv:                                         # N1': pool = progF/n1p_pool.npz (cal_100 clean-pool training trajectories)
                 self._srch.traj_pool = np.load(W3 / "progF" / "n1p_pool.npz")["u"]
                 self._srch.traj_n = self.lv["srch_traj"]
+            if "srch_tvl" in self.lv:                                          # N2': V replaces tv at the rollout end
+                sys.path.insert(0, str(W3 / "progF" / "n2"))
+                import n2_tv as N2
+                self._srch._n2 = N2
+                self._srch.tvl = N2.VNet(str(W3 / self.lv["srch_tvl"]))
+            if "srch_swk" in self.lv:                                          # N3c
+                self._srch.swk = self.lv["srch_swk"]
             if "srch_hys" in self.lv:                                          # X2 fix 4 (reported cell only, coordinator 15:22Z)
                 self._srch.hys = self.lv["srch_hys"]
             if "srch_rw" in self.lv:                                           # audit-2 step 1
@@ -909,6 +926,8 @@ class ReplAwarePolicy:
         if self._s16:
             self._srch.commit(rung)
         n_rep, cov, ecov = F1.fs_replay(self.rungs, k, buf, last, rung, tgt, in_ab, playing)
+        if not getattr(self, "last_fast_switch", True):                   # N3 fs off: no replacement chain (sim15 does none; W6 23:12Z bookkeeping fix)
+            n_rep = 0
         if n_rep:
             for i in range(cov, k):
                 self.rungs[i] = rung
@@ -1042,10 +1061,10 @@ class Candidate15:
 
     def __init__(self, base: Any, levers: dict[str, Any]) -> None:
         self.base, self.levers = base, norm_levers(levers)
-        if os.environ.get("R15_FC_DIR"):                          # learning curve (owner task 13:00Z): the instance's forecaster retrained on a data subset
+        if SET.get("R15_FC_DIR"):                          # learning curve (owner task 13:00Z): the instance's forecaster retrained on a data subset
             from abr.training.capacity6 import as_forecaster, load
             k = int(str(base.key).rsplit("_s", 1)[1])
-            net, _ = load(str(Path(os.environ["R15_FC_DIR"]) / f"rc8_lc_s{k}.pt"))
+            net, _ = load(str(Path(SET.get("R15_FC_DIR")) / f"rc8_lc_s{k}.pt"))
             if list(net.grid) != list(base.policy._grid):
                 raise ValueError("R15_FC_DIR: forecaster grid differs from the policy's")
             base.policy._fc = as_forecaster(net)

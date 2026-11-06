@@ -34,17 +34,33 @@ def main(tag, branches):
     prot = LL.protected_recs()
     assert not any(names[p].split("#")[0] in prot for p in pos), "f100 position list itself hits a protected recording"
     res, bad = {}, 0
+    import os
+    import shutil
+    tmp = os.environ.get("LC_CHECK_TMPREPO")                     # disk-lean mode: each branch fetched (depth 1) into a throwaway bare repo, deleted after
+    url = subprocess.run(["git", "-C", str(ROOT), "remote", "get-url", "origin"], check=True, capture_output=True, text=True).stdout.strip()
     for b in branches:
-        subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin", b], check=True)
-        files = [f for f in subprocess.run(["git", "-C", str(ROOT), "ls-tree", "-r", "--name-only", f"origin/{b}"], check=True, capture_output=True,
+        repo, ref = str(ROOT), f"origin/{b}"
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+            subprocess.run(["git", "init", "-q", "--bare", tmp], check=True)
+            subprocess.run(["git", "-C", tmp, "config", "remote.origin.promisor", "true"], check=True)   # partial clone: only the bank blobs are downloaded (git show)
+            subprocess.run(["git", "-C", tmp, "config", "remote.origin.url", url], check=True)
+            subprocess.run(["git", "-C", tmp, "config", "remote.origin.partialclonefilter", "blob:none"], check=True)
+            subprocess.run(["git", "-C", tmp, "fetch", "-q", "--depth=1", "--filter=blob:none", "origin", f"{b}:refs/heads/{b}"], check=True)
+            repo, ref = tmp, b
+        else:
+            subprocess.run(["git", "-C", repo, "fetch", "-q", "origin", b], check=True)
+        files = [f for f in subprocess.run(["git", "-C", repo, "ls-tree", "-r", "--name-only", ref], check=True, capture_output=True,
                                            text=True).stdout.split() if f"progF/lc/bank/{tag}_r" in f and f.endswith(".npz")]
         for f in files:
-            raw = subprocess.run(["git", "-C", str(ROOT), "show", f"origin/{b}:{f}"], check=True, capture_output=True).stdout
+            raw = subprocess.run(["git", "-C", repo, "show", f"{ref}:{f}"], check=True, capture_output=True).stdout
             g = np.unique(np.load(io.BytesIO(raw))["group"])
             out = [int(p) for p in g if int(p) not in pset]
             hit = [int(p) for p in g if names[int(p)].split("#")[0] in prot]
             res[Path(f).name] = {"branch": b, "groups": len(g), "not_in_subset": len(out), "protected_hits": len(hit)}
             bad += bool(out or hit)
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
     summ = {"position_list_sha256": sha, "positions": len(pos), "chunks_checked": len(res), "violations": bad, "chunks": res}
     out = HERE / "models" / tag
     out.mkdir(parents=True, exist_ok=True)

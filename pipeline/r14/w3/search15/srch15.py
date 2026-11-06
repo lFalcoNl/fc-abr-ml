@@ -203,6 +203,9 @@ class Srch:
         self.rw_alpha, self.rw_bmax = 0.0, float("inf")   # rw-soft (coordinator 13:34Z): overrun must exceed alpha * buffer; check only below rw_bmax s
         self.hys = 0.0                           # X2 fix 4 (switch hysteresis) as a lever, srch_hys = mu: rung = argmax(comb - mu * [r != last]); 0 = off
         self.fs_action = False                   # R15 N3 (LEDGER 18:45Z): search (rung, fastSwitch on/off) pairs; False = fs on only = unchanged
+        self.tvl: Any = None                     # R15 N2' (LEDGER N2'): learned terminal value V (progF/n2 VNet) replacing tv at the rollout end; None = off
+        self.swk = 0.0                           # R15 N3c (coordinator 19:57Z): per-switch cost kappa (VMAF points per dB): comb[r] -= kappa * |ssim_db[r][i] - ssim_db[last][i-1]|, r != last
+        self._ssim: Any = None
         self.traj_pool: Any = None               # R15 N1' (LEDGER 19:40Z): (M, 7) empirical PIT trajectories at TRAJ_H s; None = off
         self.traj_n = 16
         self.tv_spread = 0.0                     # audit-1 E5 lever srch_tvs = s_ref: tv scaled by min(2, spread / s_ref), spread = log(P50 / lowest) mean rate over 8 s
@@ -259,6 +262,9 @@ class Srch:
             sr.tv, sr.tvr, sr.tv_cap, sr.tv_ref = self.tv, self.tvr, self.tv_cap, self.tv_ref
             sr.jump = self.jump
             sr.first_fs = getattr(self, "_first_fs", True)
+            if self.tvl is not None:                                 # N2': V(buffer, last rung, c, rem) on this scenario's trace (same features as the pre-filter)
+                sr.tv = 1.0
+                sr.tvf = self._tvl_fn(env, tr)
             J.append(sr.values(S, self.lam))
         return np.asarray(J, float)
 
@@ -269,6 +275,32 @@ class Srch:
         for r in range(S.last + 1, len(out)):
             if rw_infeasible(S, r, self.rw_rate, rtt_ms, self.K, self.rw_alpha):
                 out[r] = -np.inf
+        return out
+
+    def _tvl_fn(self, env: Any, tr: Any) -> Any:
+        """N2': terminal value V on scenario trace tr (progF/n2/n2_tv.feats; c from the trace's mean rate over the next 16 s at the end state's time)."""
+        N2 = self._n2
+        bw = np.array([x.bandwidth_kbps for x in tr.samples], float)
+        n, tick = len(bw), float(tr.tick_s)
+        V = self.tvl
+
+        def f(Sx: B.St) -> float:
+            if Sx.nmax >= env.K - 1:
+                return 0.0
+            r16 = float(np.mean(bw[((Sx.t + np.arange(16) * tick) / tick).astype(int) % n]))
+            return float(V([N2.feats(env, Sx, rate16=r16)])[0])
+        return f
+
+    def switch_db(self, S: B.St) -> np.ndarray:
+        """N3c: per first rung r, |ssim_db[r][i] - ssim_db[last][i-1]| (dB) for r != last, 0 for r == last; i = S.ptr (the requested index); media table
+        sim15/metrics_main/ssim_table.json (the gate's own ssim_db, index mod its length as ladder14's VMAF)."""
+        if self._ssim is None:
+            d = json.loads((HERE.parent / "sim15" / "metrics_main" / "ssim_table.json").read_text())["ssim_db"]
+            self._ssim = np.array([d[str(r)] for r in range(len(d))], float)
+        T = self._ssim
+        i, n = int(S.ptr), T.shape[1]
+        out = np.abs(T[:, i % n] - T[int(S.last), (i - 1) % n])
+        out[int(S.last)] = 0.0
         return out
 
     def _comb(self, J: np.ndarray) -> np.ndarray:
@@ -349,6 +381,8 @@ class Srch:
                 c_off = self._rw_mask(c_off, traces, S)
             off_better = c_off > comb + 1e-12
             comb = np.where(off_better, c_off, comb)
+        if self.swk and S.ptr > 0:                                   # N3c: the candidate switch's expected switch-part |dSSIM| (dB) at the requested index, x kappa
+            comb = comb - self.swk * self.switch_db(S)
         if self.hys:                                                 # srch_hys (X2 hys_screen.py: comb - mu * 1[r != last], first-max)
             comb = comb - self.hys * (np.arange(len(comb)) != int(S.last))
         r = pick(comb)

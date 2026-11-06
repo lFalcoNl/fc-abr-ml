@@ -1,4 +1,6 @@
-"""rescore_main.py restricted to the files of the given keys (runs/<dir>/<key>.jsonl or <key>.s*.jsonl).   python3 -I rescore_main_keys.py runs/<dir> KEY[,KEY...]"""
+"""RETIRED for new screens (PIPELINE_SPEED A10, coordinator 20:17Z): run_screen2.py scores rows inline (fcabr InlineScorer, identical: 300/300 on the D300 pick
+cell, results/A7A10_CHECK.md).  Kept only for legacy run_screen.py rows (runners already in flight).
+rescore_main.py restricted to the files of the given keys (runs/<dir>/<key>.jsonl or <key>.s*.jsonl).   python3 -I rescore_main_keys.py runs/<dir> KEY[,KEY...]"""
 import runpy
 import shutil
 import sys
