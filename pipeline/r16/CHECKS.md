@@ -74,6 +74,10 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - With rho_pess around 2.9 and R15's SEL-slow sim rates (ML .00705, Thr .01247), d_slow = r_thr x (.01247 - 2.9 x .00705) < 0. Every R15-like cell would project as losing to Thr.
   - The ranking then reduces to "lowest ML sim stall", scaled by one noisy number.
   - Suggestion: report the projection at the rho point estimate and at rho_pess. Treat rho_pess as a stress test, not a ranking key. Note that rho is measured on R15's own behaviour, so it may not carry over to cells that change the stall mechanism (C2, C4).
+- W3's 12:02:00Z amendment ranks by the rho point estimate and keeps rho_pess as a stress test: accepted.
+  - CONCERN: the clause "advances only if the projected ML - Thr difference does not flip sign at rho_pess" is still a hard gate at rho_pess.
+  - For R15 on SEL the sign flips once rho exceeds sim_thr / sim_ml, about 1.77. The plain-sim rho_pess on B is 2.88.
+  - Suggestion: report rho_pess under the final profile before the screen. If it is above about 1.8, make the clause report-only.
 
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
