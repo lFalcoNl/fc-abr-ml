@@ -81,6 +81,24 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
 - W3's 12:02:38Z amendment: accepted. The sign-flip clause only reports, and does not gate, when rho_pess > sim_thr/sim_ml. The binding gate stays the survivor's own browser rho on burned windows.
   - Minor note: the stress band uses the A+B rho under the FINAL profile. The fit pulls each arm's A-half ratio toward 1, so A's share of that band is narrowed by construction. The B-only CI is the honest one; report it alongside.
 
+### 1g. W3's three crash-fix restarts and the rows reused in selection (coordinator request, 12:56Z)
+- 0e53ee9f, runners read jobs and profiles from a private ref instead of the shared FETCH_HEAD: no effect on rows.
+  - Job files are written once (`if not jf.exists()`) and carry their own profile, so a stale ref could only skip a job, not change one.
+  - The rows' manifests record the code hashes they ran with (see below).
+- 8a7d5957, an incomplete comparator output is deleted and redone: no effect on complete rows.
+  - Before it, a complete RMPC output masked an incomplete Thr output from the same job. That would have hit the `sim_means` assert (all ids present) and crashed. It could not have been mis-scored silently.
+- 5041b297, sim15 stall-floor fix: CONFIRMED that it does not affect rows already used or reusable.
+  - Default and every non-floor profile: with `stall_floor_s` = 0, `hook_stall` = 0 and the dead-time block takes the old `else` branch, one assignment per request. The code path is identical, so all no-floor, gaps, overhead, transfer, start and jitter rows from before the fix are valid.
+  - The only selection quantity computed so far is p_none_ENS3 (no floor), which is unaffected.
+  - Floor profiles, rows made with the pre-fix sim15 (manifest sim15 sha 2d501114 vs post-fix 6a7db1db):
+    - committed on claude/r14-w3: ML and Fugu of p_floor{0.5,1,1.5}_Aslow (member 0); ML of p_floor0.5_overhead1.5_Aslow (old step 2);
+    - on r16-fitq-0: Fugu of p_floor0.5_j2.
+    - Member 0 is reused by the 3-member screen (members 0, 2, 4).
+  - Change (b), the hook waits, touches dash.js arms only, and W3 recomputed those.
+  - Change (a), no floor in the tail: a pre-fix row differs only if `_pre` logged a floor stall phase in the tail. Tail rebuffer is charged 0, so such a phase is a logged-but-uncharged stall, and InlineScorer refuses the row. That is the window 684 crash, and Fugu runs through the same run_screen2 InlineScorer. If no phase was logged with the floor, none is logged without it (dt <= buffer - f <= buffer), and the buffer updates match.
+  - So pre-fix floor ML and Fugu rows that passed the scorer are identical under the fix. The argument is sound.
+  - Suggestion (cheap, empirical): re-run one pre-fix profile (p_floor1_Aslow ML, 101 windows) under 6a7db1db and diff the rows, or delete the 2d501114 floor rows and let fit16 recompute them.
+
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
