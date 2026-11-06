@@ -240,3 +240,66 @@ I ran compare.py and wrote compare_w1.json, both in pipeline/r16/v2/t3/. All 78 
 - Required N: agrees within 3e-12 of 1444/2209/4401/1862/525, and advance_ok is identical. Winner = none, ADVANCE = no.
 - Borderline: none. The nearest statistic to a threshold is c2a's (a) upper CI at +0.000745, far from 0 relative to its half-width of 0.000654. Both (b) values are far from −0.1.
 FINAL (R16-V2): AGREE. No live candidate (C1a, C2a) passes the R16 browser screen. No winner, no advance. Per A10, R16 closes as a negative result.
+
+# R17 (blind checker R16-V2, owner-approved 18:59Z). Reviewing pipeline/r17/R17_PREREG.md at main 9d5265d0
+## §R17-0 Blindness record
+At this point I have read no R17 variant, simulator or browser result. Everything I know of R16's screen outcomes I know as R16's checker (CHECKS2 §T3). R17's screen reuses R16's 416 strict-slow windows, so I am NOT blind to R15 or Thr on those windows. The R17 candidates F1 and F2 are new.
+
+## §R17-1 Pre-registration review: gaps and ambiguities (sent to the coordinator)
+G1 (§4c, outcome-informed cap): the 2,000 N_req cap was set after R16's screen showed, on these same 416 windows, R15 N_req 1444, c2a 1862 and c1a 2209.
+- Under the old 1,200 cap R15 would not advance; under 2,000 it would, and so would c2a.
+- Disclose this as outcome-informed, or justify the cap from browser variance and the confirmation budget, not from the R16 values.
+G2 (§4, no browser VMAF rule): R16 rule (b), VMAF loss ≤ 0.1 vs R15 in the browser, is gone. The only VMAF check left is the sim kill.
+- R16 C4 showed the browser loss can exceed the sim loss (−0.208 vs −0.166).
+- Either restore (b) on the screen, or state that browser VMAF is reported but not gating.
+G3 (§4c, A4 completeness): spell out that N_req requires ML−Thr mean < 0 and ub80 < 0 (else no pass), that it is computed on all 416 strict-slow windows with imputation, and that N_obs is the windows used.
+G4 (§2, Step 0 underspecified):
+- "one-sided 80% bound > 0" should read "20th percentile of the window-clustered bootstrap of the R15−Thr difference > 0".
+- Unspecified: B and seed; how the 5 replays pair (mean per window per arm, then the difference); interleaving and blindness; the treatment of failures (A2?).
+- R15's identity check and Step 0's exact analysis code must be committed before Step 0 runs.
+G5 (§3, rule text):
+- Which forecaster quantile is the "low quantile" (P05? P20?)?
+- Is "rung 1" 0-based, i.e. 365 kbps, the second rung? Or the lowest rung (145)?
+- What is the exact "may drop to the lowest rung" mechanism?
+- W6's code fixes all of these, but the prose should name them before any run.
+G6 (§3 sim kill, details):
+- "Pooled" = 50/50 slow/normal, as in C1/C4.
+- Evaluator = final, with none reported alongside.
+- Comparators = the committed SEL comparator rows. Members are averaged recursively.
+- Holm is the registered score_gate14 at HASHES14.
+- State all of these.
+G7 (§4, carried-over rules): state explicitly:
+- the ML-only first-rung rule and the 2% refusal (18:02Z/18:03Z);
+- worst-of-arms imputation now over 4 arms (R15, F1, F2, Thr);
+- HARNESS_PERSIST at attempts ≥ 3;
+- the re-play branch name;
+- the per-window order seed formula (17);
+- a registered A8-type identity table for F1/F2 (who computes it?);
+- that R15's identity is b92fedba.
+G8 (§5, sim CONF profile unspecified): name the profile (final? none?) and the members (0+2?) for the simulator CONF, and whether "final" means the R16 fitted profile. Also the scorer ref (analysis14 19fbb188, B 10000, seed 14050).
+G9 (§5, feasibility and shortfall rule):
+- CONF_SOURCES16 expects 120–370 slow windows per 3,000-window draw. N_S = 1,000–2,000 strict-slow windows therefore needs a draw of roughly 8k–50k windows across the Option A months.
+- Register: the strict-slow definition (the same m8/median rule as R16 screen_primary_meta); that trace-bandwidth metadata may be read for stratification; and what happens if fewer than N_S windows exist (cap at available? fail? stop?).
+G10 (§5, Tier G):
+- Strata mix: 50/50 slow/normal as in R15?
+- Exactly which 9 primaries? Does Thr rebuffer appear ONLY in Tier S, and is it excluded from Tier G?
+- B and seed for the browser bootstrap (Tier S and Tier G).
+- Whether A2 imputation and the ARM-fail rule apply in confirmation.
+- How the Fugu 3-attempt drop enters the Fugu tests (complete-case).
+- A power projection for the 9 Tier-G primaries at n = 500 before freeze, from already-read R15 browser looks. An underpowered Tier G can fail a real winner.
+G11 (§5, disjointness): list the lists the draw must be disjoint from, as in the 14:50Z amendment: train6, train15x, SEL, D300, calib300, rp13/rp9, windows4_dev/test, conf.json, confirm14b, holdout14b/500, stageB, reserve_fresh, dev14/dev14x, the R16 screen lists and the R17 Step-0 list. The check is done by recording.
+G12 (§6/A11, missing items):
+- Chrome/torch identity logging with a single-value assert (m10/A11) is not in §6.
+- The confirmation verdict script, and my sign-off of the confirmation kit, are not in §7.
+- §7 does not say who registers the F1/F2 identity table.
+G13 (§5, read order): register that neither the browser nor the sim CONF result is read before both runs are complete. Otherwise one could shape the reading of the other.
+
+## §R17-2 Pre-registered recompute tolerance (before any R17 data exists)
+I will recompute the Step 0, screen and confirmation verdicts, and the sim kill and sim CONF, with my own code. Agreement requires ALL of:
+1. Identical (arm, window) presence, source branch, failure class, per-arm counts and first-rung flags.
+2. Per window: |Δrebuffer| ≤ 1e-6 and |ΔVMAF| ≤ 1e-4. The other R15 primaries (Yin bitrate QoE etc.) must agree to |Δ| ≤ 1e-6 relative to scale (|Δ| ≤ 1e-6 · max(1, |value|)).
+3. Pooled point estimates: within the same per-metric bounds.
+4. Bootstrap: with the same draw order, CI endpoints, SE_boot and ub80 within 1e-9. Otherwise within 0.10 × CI half-width (z within 0.05).
+5. Decisions identical: Step 0 REPRODUCES/STOP; each of (a), (b), (c) and the ARM rule; winner; N_S; each of the 10 browser primaries' z ≥ 2.5 flags; sim Holm, gate_holds and secondary_ok; QUALIFIES.
+   N_req within 1% or 5 windows. Any statistic within MC tolerance of its threshold is flagged BORDERLINE, not resolved silently.
+6. Sim kill and sim CONF: my averaging plus the registered scorer must reproduce W3's ΔVMAF to 1e-9 and every z to 2 decimals.
