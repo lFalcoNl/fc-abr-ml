@@ -653,3 +653,10 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **What R18 is:** R15's second registered browser confirmation look. The first look (reserve_fresh, 9/10) stands as FAILED and is reported alongside R18.
 - **Sealed data:** holdout500 and stageB500 stay sealed.
 - **Draft pre-registration:** pipeline/r18/R18_PREREG.md, under review. It is registered only at its freeze commit. No R18 window has been drawn, downloaded or played.
+
+## 2026-11-06 21:50Z: R18 candidate policy (owner, pre-data; R18 is still a draft and nothing has been drawn or played)
+- **Owner, verbatim:** "r18 should inherint the best design with small fixer that will only imrive it".
+- **Base:** frozen R15 (tree b92fedba) is the base design. At most 2 off-by-default fixes may be added. Each must pass a do-no-harm screen that is registered before it runs and uses burned data only. The fixes are the browser-calibrated stall refit, F1/F2 buffer floor, and capacity-dependent byte price.
+- **If no fix passes,** R18 confirms frozen R15 unchanged.
+- **Unchanged:** the R18 bar, data, seed and failure rules.
+- **Details:** pipeline/r18/R18_CANDIDATE_POLICY.md.
