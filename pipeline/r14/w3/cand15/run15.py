@@ -80,6 +80,10 @@ def key_of(lv: dict[str, Any]) -> str:
             k += "_tvl" + Path(n["srch_tvl"]).stem
         if "srch_swk" in n:
             k += f"_swk{n['srch_swk']:g}"
+            if "srch_swr" in n:
+                k += "_swr"
+            if "srch_swk0" in n:
+                k += f"_swk0{n['srch_swk0']}"
         if "fc_f1" in n:
             k += "_f1" + n["fc_f1"].replace("/", "-")
     if "ab_rule" in n:

@@ -207,3 +207,17 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
   - Regret is computed with the harness on N3c's own decisions, extended to the N3 action: the oracle value of rung r is max over fastSwitch on/off of the search on the truth, minus κ·switch_dB(r). Regret = oracle max − the oracle value of the chosen (rung, fs).
   - Reported: the share of total regret in the first 4 decisions (k ≤ 4, slow/normal), and the clairvoyant's first-4 rungs, fs choices and new-segment arrival times vs N3c's.
 - Checks: N3c through the harness must reproduce W3's rows (copies) on every d300 window. All outputs are descriptive and select nothing.
+
+## N7: first-step-only switch cost (coordinator approved lever b at 00:31Z; X2 revised the design at 00:45Z on the root cause; awaiting the coordinator's OK on the revision). Pre-registered before any screen row
+- Root cause, from the diag data:
+  - Every arm keeps segment 0 at rung 2 (fair start). The ≥20 Mb/s −0.68 VMAF is N3c's ramp: seg1 at rung 2, seg2–3 at rungs 2–3 (later replaced to 5), against Fugu/RMPC 2→7 at seg1.
+  - N3c charges κ·switch_dB only on the first step (Srch._choose), never inside the rollouts, so a deferred switch is free in the model.
+    Example: SEL 614 k1, rung 7 pays κ·8.13 dB = 45 J; V = [731, 754, 773, 757, 749, 746, 740, 732], so it holds rung 2.
+  - The clairvoyant N3c reproduces the staircase and the clairvoyant pick (no κ) does not, so this is planner logic (L), not forecast information.
+- Cells (levers in search15/srch15.py and candidate15.py; off = bit-identical: N3c through the harness = W3's rows, 6/6):
+  - N7a srch_swr: the same κ 5.59 charged on every continuation switch inside every rollout (|ssim_db[r][i] − ssim_db[last][i−1]|, r != last; the same table and index rule as switch_db). The first step's κ is unchanged.
+  - N7b srch_swk0 4: N3c with κ waived for the decisions k <= 4.
+  Both are causal and use no new signal.
+- Screen: cand15/lists/d300.json, imod, K76, R15-0 r150 + OOF rq map, W3's run_screen2 (manifests, inline V4 + split). Paired vs N3c κ5.59 @R15-0 (runs/m/d300_r15c_r150k76).
+  Stage-1 rule: dies if any binding metric (Yin, rebuffer, switch part, VMAF) regresses with the CI excluding 0, or none improves. total_bytes and redownload_bytes reported.
+- A survivor's flag goes to W6.
