@@ -95,5 +95,7 @@ def test_named_resolves_every_family() -> None:
             assert isinstance(ctl.risk, RF.RefillMask)
         elif f == "buffer_floor":  # R17
             assert ctl.batch.__class__.__name__ == "FloorSwitch"
+        elif f == "brcal":  # R18 candidate A: only the forecaster map differs; batch/risk are the base's
+            assert ctl.batch.__class__.__name__ == "BatchSearch"
         else:
             assert isinstance(ctl.batch, BM.MarginBatch)

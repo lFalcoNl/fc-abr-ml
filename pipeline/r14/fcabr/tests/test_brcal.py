@@ -16,7 +16,7 @@ from fcabr.config import CONFIGS, PACKAGE, load_config
 from fcabr.controller import Controller
 from fcabr.state import Download, Observation
 from fcabr.variants import brcal as BC  # noqa: N812
-from fcabr.variants import named_r18 as named
+from fcabr.variants import named
 
 BASE = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
 CAND = f"{BASE}_brcal"
