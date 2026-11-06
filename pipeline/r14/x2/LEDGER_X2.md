@@ -221,3 +221,13 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
 - Screen: cand15/lists/d300.json, imod, K76, R15-0 r150 + OOF rq map, W3's run_screen2 (manifests, inline V4 + split). Paired vs N3c κ5.59 @R15-0 (runs/m/d300_r15c_r150k76).
   Stage-1 rule: dies if any binding metric (Yin, rebuffer, switch part, VMAF) regresses with the CI excluding 0, or none improves. total_bytes and redownload_bytes reported.
 - A survivor's flag goes to W6.
+
+### N7 result (D300, imod, K76, R15-0; paired vs N3c κ5.59; W3 s1_score.py; w3/cand15/results/S1_R150_D300_N7*.md): BOTH DIE (switch-part regression, CI excludes 0)
+- N7a swr: Yin +6 [−17, +29]; rebuffer +0.0002 (n.s.); switch part −0.010 [−0.017, −0.003]; VMAF +0.196 [+0.151, +0.242].
+  Bytes −2.1 MB, redownload −2.3 MB per session. The deferred-replacement effect is real: redownload vs Fugu goes from +1.09 to −1.18 MB.
+- N7b swk0 4: Yin +90 [+74, +108]; rebuffer −0.0003 (n.s.); switch part −0.040 [−0.048, −0.032]; VMAF +0.356 [+0.311, +0.403]; bytes −2.1 MB, redownload −3.4 MB.
+- vs the 4 comparators (MB, ML − comparator):
+  - total bytes: N3c +3.8/+4.7/+2.5/−0.2; N7a +1.7/+2.6/+0.4/−2.3; N7b +1.7/+2.6/+0.4/−2.3 (Thr/BOLA/RMPC/Fugu);
+  - redownload: N7a and N7b below every comparator.
+  - Rebuffer vs Thr stays positive: N3c +0.0021, N7a +0.0023, N7b +0.0018 (all CIs exclude 0).
+- Reading: both removals of the procrastination bias buy VMAF (and Yin for N7b) and cut bytes, but they spend switch part, which κ was buying. Under the registered rule both die. No flag goes to W6.
