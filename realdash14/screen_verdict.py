@@ -26,11 +26,11 @@ def load(d, expect):
     return prov, W
 
 
-def values(W, imputed):
+def values(W, imputed, keep_mm=False):
     """per window: {arm: (rebuffer, vmaf, kind)} kind in ok / imputed / None (excluded for this pair)."""
     out = {}
     for r in W:
-        if r["first_rung_mismatch"]: continue
+        if r["first_rung_mismatch"] and not keep_mm: continue
         ok = {k: v for k, v in r["arms"].items() if v["status"] == "ok"}
         worst_r = max(v["rebuffer_ratio"] for v in ok.values()) if ok else None; worst_v = min(v["vmaf_mean"] for v in ok.values()) if ok else None
         e = {}
@@ -105,7 +105,8 @@ def main():
     cc_r = rules(Wp, ids, G, Vc, Vc, rec, arm_fail, sec_pt, B)
     ex_ids = [r["i"] for r in Wp if not r["reassigned"]]; ex_r = rules(Wp, ex_ids, G, Vi, Vc, rec, arm_fail, sec_pt, B)
     allarm_ids = [r["i"] for r in Wp if not r.get("first_rung_mismatch_all_arms")]; al_r = rules(Wp, allarm_ids, G, Vi, Vc, rec, arm_fail, sec_pt, B)
-    sens = {"drop_all_arm_first_rung_mismatch": {L: al_r[L]["pass"] for L in CANDS}, "n_after_all_arm_drop": len(allarm_ids), "complete_case": {L: cc_r[L]["pass"] for L in CANDS}, "excluding_reassigned_slices": {L: ex_r[L]["pass"] for L in CANDS}, "n_after_exclusion": len(ex_ids)}
+    Vik, Vck = values(Wp, True, True), values(Wp, False, True); km_r = rules(Wp, ids, G, Vik, Vck, rec, arm_fail, sec_pt, B)
+    sens = {"keep_ml_first_rung_mismatch_windows": {L: km_r[L]["pass"] for L in CANDS}, "drop_all_arm_first_rung_mismatch": {L: al_r[L]["pass"] for L in CANDS}, "n_after_all_arm_drop": len(allarm_ids), "complete_case": {L: cc_r[L]["pass"] for L in CANDS}, "excluding_reassigned_slices": {L: ex_r[L]["pass"] for L in CANDS}, "n_after_exclusion": len(ex_ids)}
     fragile = [L for L in CANDS if main_r[L]["pass"] != ex_r[L]["pass"]]
     tips = {"primary": pprov.get("tips"), "secondary": (sprov.get("tips") if a.secondary else None)}
     import collections
@@ -157,6 +158,7 @@ def main():
            "advance": bool(sec_pt is not None and winner and adv[winner]["advance_ok"]), "secondary_incomplete": sec_pt is None}
     if a.out: Path(a.out).write_text(json.dumps(out, indent=1, default=float))
     print("tip map (primary branches read):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["primary"] or {}).items()}); print("tip map (secondary):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["secondary"] or {}).items()})
+    print("rows with 'produced no result' (per arm / per pass=source kind):", pprov.get("no_result_rows")); print("input hashes: primary windows.json", sha(str(Path(a.primary) / "windows.json"))[:16], "provenance.json", sha(str(Path(a.primary) / "provenance.json"))[:16])
     print("ML first-rung mismatches per arm vs r15 (counted, windows kept unless > 2%):", pprov.get("ml_first_rung_mismatch_per_arm_vs_r15"), "| all-arm mismatch windows (sensitivity):", pprov.get("first_rung_mismatch_all_arms_windows_sensitivity"))
     print("ARM failures (primary):", arm_fail, hz)
     for L in CANDS:
