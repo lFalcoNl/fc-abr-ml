@@ -86,7 +86,7 @@ def main():
         inputs.append(os.environ["R15_SELNPZ"])
     else:
         inputs += [str(puffer4.CACHE / f"windows6_{s}.npz") for s in sorted(sets - {"train6"})]
-    if "train6" in sets:
+    if "train6" in sets and not os.environ.get("R15_SELNPZ"):     # runner mode: train6 windows are inside the sha-checked npz above
         inputs.append(os.environ.get("R15_TRAIN6") or str(Path(os.environ.get("R15_MAIN", "/home/user/fc-abr")) / "datasets" / "puffer" / "windows6_train6.npz"))
     from fcabr.pipeline.scoring import InlineScorer
     sc = InlineScorer(W3)
