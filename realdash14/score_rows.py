@@ -108,6 +108,7 @@ def rule_metrics(rules, vmaf, ssim, reb, st):
             out["ssim_db_mean"] = sum(q * d for q, d in sd) / sum(d for _, d in sd)
             q = seq(sd)
             out["ssim_db_abs_change"] = sum(abs(b - a) for a, b in zip(q, q[1:])) / (len(q) - 1) if len(q) > 1 else 0.0
+            out["ssim_db_rungmix_part"], out["ssim_db_switch_part"] = S.ssim_db_split([int(sl[k][0]["rung"]) for k in order], q)   # R15: smoothness in the gate = real switching
             out["puffer_objective"] = _linear(sd, reb, 0.0, Y.PUFFER_SSIM_DIFF_COEFF, Y.PUFFER_REBUFFER_LENGTH_COEFF, 0.0, q)
     return out
 

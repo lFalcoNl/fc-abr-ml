@@ -8,20 +8,30 @@ the development record (DECISIONS 2026-11-03 21:30Z to 2026-11-04 17:20Z; the 17
 reviewer panel `pipeline/r14/REVIEW_PANEL_R14.md`); where they differ from it, it wins, and it is
 changed only by a written amendment committed before the change takes effect.
 
-## 1. Hypotheses (primary; DECISIONS 22:20Z, all-superiority family of 14:50Z)
+## 1. Hypotheses (primary; DECISIONS 22:20Z, all-superiority family of 14:50Z, narrowed to 10 tests 2026-11-05 14:10Z)
 
 For each comparator C in {dash.js ThroughputRule, dash.js BOLA, RobustMPC, Fugu}, the ML candidate is better than C on:
 - **H1(C)** composite QoE: Yin et al. linear QoE (bitrate form), higher is better;
 - **H2(C)** rebuffer ratio, lower is better;
 - **H3(C)** mean VMAF of the played segments, higher is better.
 
-12 one-sided superiority tests (4 comparators x 3 metrics), no margins, Holm over the 12 at family-wise 0.05 (DECISIONS
-14:50Z; the earlier non-inferiority families of 04:50Z and 14:35Z are withdrawn). **The claim is these 12 tests only**
-(DECISIONS 17:20Z item 4): the "no comparator significantly better on any secondary / regime / tail" rule is the ML's
-pre-freeze acceptance gate, not a registered claim; the full secondary table is reported, losses included. Each rejected
-test is also reported on its own (Holm controls the family-wise error rate at 0.05 over the 12).
+**Registered primary family (AMENDED by DECISIONS 2026-11-05 14:10Z, owner, before any confirmatory data was read):**
+10 one-sided superiority tests, no margins, Holm over the 10 at family-wise 0.05:
+- H1(C) Yin QoE vs all 4 comparators (dash.js ThroughputRule, dash.js BOLA, RobustMPC, Fugu);
+- H2(C) rebuffer ratio vs dash.js ThroughputRule, RobustMPC and Fugu;
+- H3(C) mean VMAF vs dash.js ThroughputRule, dash.js BOLA and RobustMPC.
 
-**Claim population (DECISIONS 17:20Z item 7):** the 12 tests are about the **enriched 50/50 sample** of section 4 (50%
+The two cells the ML does not win on development data, **mean VMAF vs Fugu** and **rebuffer ratio vs dash.js BOLA**,
+are not in the family: they are reported descriptively with the same estimator (advantage, 95% CI, unadjusted one-sided
+p), outside Holm, never part of the claim (`analysis14` `excluded_cells`). The freeze bar of section 7 (z >= 4 on SEL
+and CONF, z >= 2.5 in the reserve_fresh browser re-check) applies to the 10. This narrows the 14:50Z family of 12
+superiority tests (4 comparators x 3 metrics; DECISIONS 14:50Z withdrew the non-inferiority families of 04:50Z and
+14:35Z). **The claim is these 10 tests only** (DECISIONS 17:20Z item 4): the "no comparator significantly better on any
+secondary / regime / tail" rule is the ML's pre-freeze acceptance gate, not a registered claim; the full secondary
+table is reported, losses included. Each rejected test is also reported on its own (Holm controls the family-wise error
+rate at 0.05 over the 10).
+
+**Claim population (DECISIONS 17:20Z item 7):** the 10 tests are about the **enriched 50/50 sample** of section 4 (50%
 constrained ("slow") windows; natural share about 5%), not about the natural mix of Puffer sessions. The main results
 table and the abstract give, for every primary test, the pooled estimate (the tested one), the slow and normal strata,
 and the natural-mix estimate (section 5), each with its 95% CI.
@@ -32,14 +42,15 @@ hour of session (advantage x 3600); Yin QoE: reported as % of the comparator's m
 with these; only VMAF has a numeric threshold ("clears / below 2 points").
 
 **Claim wording rules (fixed now; DECISIONS 17:20Z):**
-- If all 12 are rejected, the result is stated in this wording and no stronger one (the panel's defensible wording):
+- If all 10 are rejected, the result is stated in this wording and no stronger one (the panel's defensible wording):
   "Within unmodified dash.js 4.7.4 at its default settings, on recorded Puffer throughput replayed with mahimahi and
   enriched to 50% constrained windows (natural share ~5%), a frozen player-aware model-predictive controller with
   learned predictors was significantly better than dash.js's ThroughputRule and BOLA rules and Puffer's released
-  RobustMPC and Fugu (through a once-per-segment bridge) on Yin QoE, rebuffer ratio and mean VMAF; pre-registered single
-  look, 12 one-sided Holm-corrected tests." It is reported together with the natural-mix effects, which effects clear
+  RobustMPC and Fugu (through a once-per-segment bridge) on Yin QoE, on rebuffer ratio except against BOLA, and on mean
+  VMAF except against Fugu; pre-registered single look, 10 one-sided Holm-corrected tests." It is reported together
+  with the two excluded cells (descriptive, outside Holm), the natural-mix effects, which effects clear
   the smallest effect of interest, the fastSwitch-off replicate and the `dashjs_dynamic` arm (section 3).
-- If fewer than 12 are rejected, the claim is not made; each rejected test is reported on its own, with the same
+- If fewer than 10 are rejected, the claim is not made; each rejected test is reported on its own, with the same
   population and setting qualifiers, and the result is called a failure of the registered claim.
 - Never "dash.js" alone: always "dash.js's ThroughputRule" / "dash.js's BOLA rule" (the player default is the Dynamic
   rule, run only as the descriptive `dashjs_dynamic` arm). Never "real-world networks": "recorded Puffer throughput
@@ -96,7 +107,7 @@ window i (one seed per window, in the gate and in this analysis; the mean over s
   default initial rung (rung 2 of 0..7 on this ladder, from dash.js's initial bitrate default); no per-arm initialBitrate
   override exists. The first-segment rung of every session is checked (any session whose segment 0 is not rung 2 fails
   the harness self-check and is reported). Playback starts once 1 segment is buffered (dash.js behaviour, measured), for
-  every arm. No arm is given a warm-up or prior throughput estimate. Registered sensitivity: the 12 tests on segments
+  every arm. No arm is given a warm-up or prior throughput estimate. Registered sensitivity: the 10 primary tests on segments
   1..49 only (segment 0 left out of VMAF and the Yin bitrate terms), descriptive.
 - **Pinned files** (vendored comparator code, upstream-diff test, every tracked file of `realdash14/`,
   `realplayer13/harness.py`, decision services, metrics code; sha256):
@@ -161,14 +172,14 @@ dict), on segment indices 0..49:
   time-weighted mean over its copies. The same rule is used by the browser scorer and by sim15. **Registered
   sensitivities** that bracket it: *last-download* (each index once, at the rung of its last download, whenever it
   arrived: the pre-17:20Z rule) and *strict in-time* (each index at the rung of the latest copy completed before its
-  playback started). The 12 tests are re-run under each, descriptive. Burned rows are re-scored under the rule and the
+  playback started). The 10 primary tests are re-run under each, descriptive. Burned rows are re-scored under the rule and the
   change per arm is reported.
 
 - **Stall (CTA-2066):** a stall starts with a `waiting` event after the first frame has been rendered and ends at the
   next `playing` event; stall time is the sum of these intervals within the session. The wait before the first frame is
   startup time (CTA-2066), never a stall. A stall still open when the session ends is counted up to the session end.
 
-**Primary population:** the 12 tests run on the enriched 50/50 sample as played (unweighted window means); this is
+**Primary population:** the 10 primary tests run on the enriched 50/50 sample as played (unweighted window means); this is
 the claim population (section 1).
 **Natural mix (secondary, descriptive):** every primary and secondary ML advantage reweighted to the week's natural
 slow share (window weight = natural share / sample share of its stratum), with 95% CIs from the same resamples
@@ -179,7 +190,8 @@ implementation, mode 0, O46), stall count, stall time, startup time (CTA-2066), 
 (count, magnitude), Yin QoE with VMAF as the quality term, worst stall, worst-segment VMAF, VMAF p5, worst segment
 bitrate, worst switch step, re-downloaded bytes (fastSwitch, `redownload_bytes`), total downloaded bytes
 (`total_bytes`), SSIM dB mean (`ssim_db_mean`, Puffer's SSIM dB of `pipeline/r14/media/ssim_table.json`), mean
-|dSSIM dB| between consecutive played segments (`ssim_db_abs_change`), and Puffer's own objective (`puffer_objective`:
+|dSSIM dB| between consecutive played segments (`ssim_db_abs_change`, descriptive since DECISIONS 2026-11-05 18:12Z) and
+its switching part (`ssim_db_switch_part`, section 7), and Puffer's own objective (`puffer_objective`:
 (sum SSIM dB - 1 * sum |dSSIM dB| - 20 * stall_s) / n, coefficients SSIM_DIFF_COEFF = 1 and REBUFFER_LENGTH_COEFF = 20
 as released, StanfordSNR/puffer@7694567 `src/abr/puffer.hh:22-23` and `src/abr/mpc.hh:21-22`; startup is not in
 Puffer's per-chunk objective) (DECISIONS 17:20Z items 5, 6); tails across windows: p90 / p99 / max of stall time and of
@@ -201,11 +213,12 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 - per-window advantage, positive = ML better (rebuffer ratio: comparator minus ML);
 - statistic: mean advantage; recording-clustered paired bootstrap (recordings resampled with replacement),
   B = 10000, seed 14050; p = (1 + #{bootstrap means <= 0}) / (B + 1);
-- Holm step-down over the 12 tests, family-wise alpha 0.05, one-sided;
+- Holm step-down over the 10 primary tests, family-wise alpha 0.05, one-sided (DECISIONS 2026-11-05 14:10Z); the 2
+  excluded cells (mean VMAF vs Fugu, rebuffer ratio vs dash.js BOLA) with the same estimator, unadjusted, outside Holm;
 - secondary: means and differences with two-sided 95% percentile CIs from the same resamples (tails: 2000);
   a secondary metric missing for every window and arm stops the analysis (scorer fault), except P.1203 if and only if an
   amendment written before the look says it cannot be computed;
-- worst-case sensitivity (descriptive): the 12 tests again with each comparator's best replicate where a window was
+- worst-case sensitivity (descriptive): the 10 primary tests again with each comparator's best replicate where a window was
   replayed (section 7) and the ML's worst seed where more than one seed was played;
 - **run integrity (DECISIONS 17:20Z item 10):** the analysis runs with `--freeze-seed-file
   pipeline/r14/w4/freeze/seed14.json` and refuses any input other than exactly windows 0..{N}-1; a window may lack an
@@ -219,16 +232,22 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 
 ## 6. Sample size, power and data
 
-- **N = {N} windows** ({N}/2 slow, {N}/2 normal), from `pipeline/r14/w4/power14.py` with the **joint criterion**
-  (DECISIONS 02:45Z) on the **50/50 slow/normal mix** (stratified resampling, `--mix slow=0.5,normal=0.5`): the
-  smallest multiple of 3000 (50 machines x 60-window segments of the launch kit; owner blocks of 5), **cap 12000**, at
-  which the simulated probability that ALL 12 primary tests are rejected after Holm is **>= 0.99** and stays >= 0.99 at
-  every larger multiple of 3000
-  (DECISIONS 15:00Z rule 1; was 0.9 / 6000). **Power source:** scored browser rows only (stage B + the reserve_fresh
+- **N = {N} windows** ({N}/2 slow, {N}/2 normal). **N rule (DECISIONS 2026-11-05 14:09Z; owner deadline: R14 done by
+  00:05Z on 2026-11-06): N = min(3000, P, T).** P = the smallest multiple of 500 up to 3000 at which
+  `pipeline/r14/w4/power14.py` (**joint criterion**, DECISIONS 02:45Z; **50/50 slow/normal mix**, stratified
+  resampling, `--mix slow=0.5,normal=0.5`; grid `--step 500 --cap 3000`) gives a simulated probability that ALL 10
+  primary tests are rejected after Holm of **>= 0.99** that stays >= 0.99 at every larger grid N up to 3000 (DECISIONS
+  15:00Z rule 1 target; the 14:10Z cap of 3000 replaces the 12000 cap); if no grid N reaches 0.99, P is ignored. T = the
+  largest multiple of 500 that fits the measured worker throughput times the time remaining before the run deadline
+  2026-11-05 23:30Z (`freeze14.json` "time_cap": windows per hour over the whole fleet, the time of the measurement,
+  windows reserved for the same deadline such as the replicate block; `freeze14.py check` recomputes T and refuses
+  any other value). The achieved joint power over the 10 at N is recorded in the power summary below and in
+  `freeze/seed14.json`, and reported with the result; **there is no refusal on achieved power** (a result below the 0.99
+  target is reported as such). `freeze14.py` refuses N other than min(3000, P, T), N not a multiple of 500, and N > 3000.
+  **Power source:** scored browser rows only (stage B + the reserve_fresh
   browser re-check, section 7), with each test's mean advantage multiplied by the RP13-style browser shrinkage (effect
   scale < 1). `freeze14.py` refuses simulator power rows at any effect scale and refuses an effect scale >= 1 (or none)
-  for any source (DECISIONS 17:20Z item 5). If N would exceed 12000, the family is not narrowed after any result: the
-  owner decides before the look, by amendment, and the result is reported as underpowered. ML row = seed i mod 5. Power
+  for any source (DECISIONS 17:20Z item 5). The family is not narrowed after any result. ML row = seed i mod 5. Power
   result: {POWER_SUMMARY}
 - **Week:** {WEEK}. Draw rule (`pipeline/r14/w4/draw14.py`): every month of 2022-2024 except those read, reserved,
   drawn or burned by any earlier study here (a test checks that this list contains every week of every `draw*.json`
@@ -256,23 +275,41 @@ and unadjusted one-sided p per comparator, outside the Holm family, reported wha
 
 **The path, in this order (DECISIONS 15:00Z, 17:20Z item 5; replaces the 02:45Z description):**
 1. **SEL** (simulator, sim15, copy-on-screen scorer, start rule of section 3): the candidate is picked by the best minimum
-   one-sided z across the 12 tests (calibrated comparators, plateau preference); every one of the 12 must have z >= 4.
+   one-sided z across the 10 primary tests (calibrated comparators, plateau preference); every one of the 10 must have
+   z >= 4 (DECISIONS 2026-11-05 14:10Z: the bar applies to the 10; the 2 excluded cells are reported).
    Selection uses SEL only; the ablation table (DECISIONS 17:20Z item 8) is computed on SEL only.
-2. **CONF** (simulator, the confirm set, scored exactly once on the picked candidate only): every one of the 12 must have
+2. **CONF** (simulator, the confirm set, scored exactly once on the picked candidate only): every one of the 10 must have
    z >= 4. **If CONF fails, the study stops and the result is reported; there is no re-pick** (DECISIONS 17:20Z item 5,
    settling the conflict between the 14:50Z brief and DECISIONS 15:00Z rule 2 in favour of stopping).
 3. **reserve_fresh browser check:** a fresh 150 slow + 150 normal browser re-check on never-used reserve windows of the
-   dev week, in this harness; every one of the 12 point estimates must favour the ML with z >= 2.5. A failure stops and is
+   dev week, in this harness; every one of the 10 point estimates must favour the ML with z >= 2.5. A failure stops and is
    reported; no re-pick.
-4. **Dev-week holdout look:** the gate (section 5) on the dev holdout (holdout hygiene: windows whose recording was read
-   in any dev round are dropped and refilled, the list hash committed before the first holdout look). A failure stops
+4. **Dev-week holdout look:** the gate (section 5) on the dev holdout must hold (holdout hygiene: windows whose recording
+   was read in any dev round are dropped and refilled, the list hash committed before the first holdout look). A failure stops
    and is reported; no re-pick.
 5. **Stage B:** a browser pilot of the same candidate on 300-500 dev-holdout windows in this harness; passes only if all
-   12 point estimates favour the ML and the gate holds. Its rows (with the reserve_fresh rows) are the power source of
+   10 point estimates favour the ML and the gate holds. Its rows (with the reserve_fresh rows) are the power source of
    section 6. A failure stops and is reported; no re-pick.
 6. **Freeze** (`freeze_draw14.sh`): prereg + lock, then the drand seed, then the draw (section 6).
 7. **Final look:** every window of the drawn sample by all 5 arms + `dashjs_dynamic`, plus the fastSwitch-off
    replicate (section 3); analysed once (section 5).
+
+**"The gate holds"** (steps 4 and 5; audit R3 A1, DECISIONS 2026-11-05 14:34Z) means `gate_holds` of
+`analysis14.gate()`: `primary_all_rejected` (all 10 registered primaries Holm-rejected) AND `secondary_ok` (no comparator
+significantly better after Holm on the secondary / regime x metric / p90-p99 tail family of section 5). The 2 excluded
+cells (fugu:vmaf_mean, dashjs_bola:rebuffer_ratio) are skipped in every scan of the gate and reported descriptively only.
+So are the secondary / regime / tail cells that measure the same dimension as those two (`EXCLUDED_SECONDARY`, DECISIONS
+2026-11-05 14:54Z, fixed before any confirmatory data): vs fugu vmaf_p5, worst_segment_vmaf, delivered_bitrate_kbps,
+worst_segment_bitrate_kbps, ssim_db_mean, p1203_o46, yin_qoe_vmaf (picture-quality level); vs dashjs_bola stall_count,
+stall_duration_s, worst_stall_s and the stall_duration_s p90/p99 tails (stalling). The gate's smoothness cell
+(DECISIONS 2026-11-05 18:12Z, owner, "smoothness in the gate = real switching"; decided before any confirmatory data,
+disclosed) is `ssim_db_switch_part` (lower better) against every comparator: per session, the mean |dSSIM dB| between
+consecutive played segments minus the same-rung content variation, i.e. (1/(n-1)) times the sum of |dSSIM dB| over the
+consecutive played pairs whose rung differs (`score_session.ssim_db_split`, the split of W3 Stage 0, claude/r14-w3
+138f64b5; switch part + rung-mix part = `ssim_db_abs_change` exactly). switch_count and switch_magnitude_rungs stay gate
+cells. `ssim_db_abs_change` (mostly which rungs are played: the ML - Fugu gap on SEL is entirely its rung-mix part) is
+reported against every comparator but is outside the gate (`DESCRIPTIVE_SECONDARY`).
+
 None of the rows of steps 1-5 is test data. The dev week (DECISIONS 02:40Z): 2024-05-01..07, drawn by
 `draw_devweek14.py` (seed committed first, LEDGER, added to the excluded months; commits d65d623, 7629790), holds the
 dev holdout, the confirm set, the reserve and the stage-B windows as disjoint sets, each read only under its rule, with
@@ -280,8 +317,8 @@ the same 50/50 composition and slow rule as the test. The test week is drawn lat
 never-read.
 
 - **Machines:** 50 (coordinator + 49 runners). Window i (list position i of `freeze/list14.json`) is played by machine
-  (i // 5) % 50; a machine's own positions, in list order, form N/3000 segments of 60 (segment s = own positions
-  [60 s, 60 s + 60)); then segment "r" (its 10 replicate windows). Arm orders: `freeze/windows/mKK.json`. During the run each machine pushes **only metric-free rows** (window, arm, attempt, completion
+  (i // 5) % 50; a machine's own positions (N/50 of them), in list order, form ceil(N/3000) segments of 60 (segment s =
+  own positions [60 s, 60 s + 60); the last one shorter when N is not a multiple of 3000); then segment "r" (its 10 replicate windows). Arm orders: `freeze/windows/mKK.json`. During the run each machine pushes **only metric-free rows** (window, arm, attempt, completion
   flag, sha256 of the event log) after each segment (`pipeline/r14/w4/freeze/windows/mNN.json`); the event logs are
   pushed and scored only when every window is complete. Every window is played; no early stopping; no interim look.
 - **Run integrity (DECISIONS 17:20Z item 10):** the media are fetched by the pinned `r14-media` commit and every segment

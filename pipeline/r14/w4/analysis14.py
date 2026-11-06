@@ -59,6 +59,25 @@ registered family (10 since 14:10Z; see above) are rejected AND no comparator is
 p_comp = (1 + #{bootstrap mean advantage >= 0}) / (B + 1) <= 0.05) on any secondary metric, on any metric within any
 network regime, or on the p90/p99 tails of stall time and startup (CI-based: the one-sided 95% upper bound, i.e. the
 95th percentile of the bootstrap distribution of the paired tail advantage comparator_q - ML_q, is below 0).
+AMENDED by audit R3 A1 (DECISIONS 2026-11-05 14:34Z): the EXCLUDED_CELLS are skipped in every scan of the gate (pooled,
+regime x metric, tails) and reported descriptively (gate["excluded_cells_descriptive"]); the output is split into
+primary_all_rejected (all 10 Holm-rejected) and secondary_ok (no comparator significantly better after Holm on the
+secondary / regime / tail family); gate_holds = both (gate["pass"] is kept and equals gate_holds). PREREG section 7
+"the gate holds" means gate_holds. A3: every primary and excluded-cell row carries boot_sd (SD of the bootstrap means)
+and z = advantage / boot_sd.
+AMENDED by DECISIONS 2026-11-05 14:54Z (coordinator, consistent with the owner 14:10Z narrowing): EXCLUDED_SECONDARY,
+the secondary / regime / tail cells measuring the same dimension as the excluded primaries (vs fugu: vmaf_p5,
+worst_segment_vmaf, delivered_bitrate_kbps, worst_segment_bitrate_kbps, ssim_db_mean, p1203_o46, yin_qoe_vmaf; vs
+dashjs_bola: stall_count, stall_duration_s, worst_stall_s, stall_duration_s p90/p99), are skipped by gate() the same way
+and listed in gate["excluded_cells_descriptive"]; ssim_db_abs_change stays in the gate vs every comparator.
+AMENDED by DECISIONS 2026-11-05 18:12Z (owner, "smoothness in the gate = real switching"; decided before any
+confirmatory data, disclosed): ssim_db_abs_change mostly measures which rungs are played (W3 Stage 0, claude/r14-w3
+138f64b5: the ML - Fugu gap is entirely the rung-mix part). The gate's smoothness cell is ssim_db_switch_part (lower
+better): per session, mean |dSSIM dB| between consecutive played segments minus the same-rung content variation, i.e.
+(1/(n-1)) * sum of |s_i - s_(i-1)| over consecutive played pairs whose rung differs (score_session.ssim_db_split, the
+W3 stage0.py split(); switch + rung-mix part = ssim_db_abs_change exactly). switch_count and switch_magnitude_rungs
+were already gate cells. ssim_db_abs_change stays in SECONDARY (reported vs every comparator, pooled and per regime)
+but is outside the gate (DESCRIPTIVE_SECONDARY: its cells are listed in gate["excluded_cells_descriptive"]).
 
 Worst-case sensitivity (descriptive): the primary tests again with, per window and metric, the ML's worst seed and each
 comparator's best replicate (only differs from the main analysis when seeds / replicates are present).
@@ -100,7 +119,11 @@ SECONDARY = ("p1203_o46", "stall_count", "stall_duration_s", "startup_time_s", "
              "switch_count", "switch_magnitude_rungs", "switch_magnitude_kbps", "yin_qoe_vmaf", "worst_stall_s",
              "worst_segment_vmaf", "vmaf_p5", "worst_segment_bitrate_kbps", "worst_switch_step_rungs",
              # DECISIONS 17:20Z item 5 (registered in PREREG section 5, was missing here) and item 6
-             "redownload_bytes", "total_bytes", "ssim_db_mean", "ssim_db_abs_change", "puffer_objective")
+             "redownload_bytes", "total_bytes", "ssim_db_mean", "ssim_db_abs_change", "puffer_objective",
+             # DECISIONS 2026-11-05 18:12Z (owner): the gate's smoothness cell (switching part of |dSSIM dB|)
+             "ssim_db_switch_part")
+# DECISIONS 2026-11-05 18:12Z (owner): reported vs every comparator, never a gate cell (mostly rung mix, not switching).
+DESCRIPTIVE_SECONDARY = ("ssim_db_abs_change",)
 # DECISIONS 17:20Z item 6: registered Yin-weight sensitivity (score_session keys; Yin et al. 2015 Sec. 7 presets).
 YIN_SENSITIVITY = {"yin_qoe_bitrate": "balanced (lambda 1, mu = mu_s = 3000; the primary)",
                    "yin_qoe_bitrate_avoid_instability": "avoid instability (lambda 3, mu = mu_s = 3000)",
@@ -108,7 +131,8 @@ YIN_SENSITIVITY = {"yin_qoe_bitrate": "balanced (lambda 1, mu = mu_s = 3000; the
                    "yin_qoe_bitrate_delivered": "balanced weights, q = delivered bytes rate (pre-17:20Z form)"}
 LOWER_BETTER = frozenset({"rebuffer_ratio", "stall_count", "stall_duration_s", "startup_time_s", "switch_count",
                           "switch_magnitude_rungs", "switch_magnitude_kbps", "worst_stall_s",
-                          "worst_switch_step_rungs", "redownload_bytes", "total_bytes", "ssim_db_abs_change"})
+                          "worst_switch_step_rungs", "redownload_bytes", "total_bytes", "ssim_db_abs_change",
+                          "ssim_db_switch_part"})
 FAMILY = ("DECISIONS 2026-11-05 14:10Z: 10 one-sided SUPERIORITY tests (Yin QoE vs all 4; rebuffer ratio vs "
           "dashjs_throughput, robustmpc, fugu; mean VMAF vs dashjs_throughput, dashjs_bola, robustmpc), pooled enriched "
           "50/50 sample, Holm over the 10, no margins; fugu:vmaf_mean and dashjs_bola:rebuffer_ratio are reported "
@@ -116,6 +140,20 @@ FAMILY = ("DECISIONS 2026-11-05 14:10Z: 10 one-sided SUPERIORITY tests (Yin QoE 
 # DECISIONS 2026-11-05 14:10Z (owner): the two cells the ML does not win on development data leave the registered family;
 # they are reported with the same estimator, outside Holm, in out["excluded_cells"].
 EXCLUDED_CELLS = frozenset({("fugu", "vmaf_mean"), ("dashjs_bola", "rebuffer_ratio")})
+# DECISIONS 2026-11-05 14:54Z (coordinator, consistent with the owner 14:10Z narrowing): gate cells that measure the
+# same dimension as the 2 excluded primary cells (fugu: picture-quality level; dashjs_bola: stalling) are skipped by
+# gate() in every scan (pooled, regime x metric, tails) and listed descriptively; ssim_db_abs_change (switch smoothness,
+# a different dimension) stays in the gate vs every comparator (SUPERSEDED 18:12Z: replaced by ssim_db_switch_part). stall_duration_s_max is not a GATE_TAILS cell (listed
+# for completeness).
+EXCLUDED_SECONDARY = frozenset(
+    {("fugu", m) for m in ("vmaf_p5", "worst_segment_vmaf", "delivered_bitrate_kbps", "worst_segment_bitrate_kbps",
+                           "ssim_db_mean", "p1203_o46", "yin_qoe_vmaf")}
+    | {("dashjs_bola", m) for m in ("stall_count", "stall_duration_s", "worst_stall_s", "stall_duration_s_p90",
+                                    "stall_duration_s_p99", "stall_duration_s_max")})
+# DECISIONS 2026-11-05 18:12Z (owner): ssim_db_abs_change leaves the gate vs every comparator (descriptive only); the
+# gate's smoothness cell is ssim_db_switch_part.
+EXCLUDED_DESCRIPTIVE = frozenset((c, m) for c in COMPARATORS for m in DESCRIPTIVE_SECONDARY)
+GATE_EXCLUDED = EXCLUDED_CELLS | EXCLUDED_SECONDARY | EXCLUDED_DESCRIPTIVE
 # DECISIONS 17:20Z item 7: smallest effects of interest, interpretive labels only (never change a test).
 SESOI_VMAF = 2.0        # VMAF points; about 6 points = 1 JND
 JND_VMAF = 6.0
@@ -428,9 +466,12 @@ def _primary_tests(ws: list[dict[str, Any]], boot: Boot, b: int, alpha: float,
              for t in spec]
     for sp, d, bm in zip(spec, diffs, boot.means_many(diffs)):
         c, m, mg = sp["comparator"], sp["metric"], sp["margin"]
+        sd = float(np.std(bm, ddof=1)) if len(bm) > 1 else 0.0      # audit R3 A3: bootstrap SD and z = advantage / SD
+        adv = float(d.mean())
         tests.append({"comparator": c, "metric": m, "type": sp["type"], "margin": mg,
                       "ml_mean": float(np.mean(column(ws, ML, m))),
-                      "comparator_mean": float(np.mean(column(ws, c, m))), "advantage": float(d.mean()),
+                      "comparator_mean": float(np.mean(column(ws, c, m))), "advantage": adv,
+                      "boot_sd": sd, "z": (adv / sd) if sd > 0 else (math.copysign(math.inf, adv) if adv else 0.0),
                       "ci95": _ci(bm), "lower95_one_sided": float(np.quantile(bm, 0.05)),
                       "p": (1 + int(np.sum(bm + mg <= 0.0))) / (b + 1)})
     adj, rej = holm([t["p"] for t in tests], alpha)
@@ -549,7 +590,7 @@ def main_table(res: dict[str, Any]) -> list[dict[str, Any]]:
     nm = (res.get("natural_mix") or {}).get("metrics", {})
     for t in res["primary"]:
         k = test_key(t)
-        row = {"test": k, "pooled": {"advantage": t["advantage"], "ci95": t["ci95"], "p_holm": t["p_holm"],
+        row = {"test": k, "pooled": {"advantage": t["advantage"], "ci95": t["ci95"], "boot_sd": t["boot_sd"], "z": t["z"], "p_holm": t["p_holm"],
                                      "reject": t["reject"]},
                "strata": {g: e["tests"].get(k) for g, e in res.get("strata_primary", {}).items()},
                "natural_mix": (nm.get(t["metric"]) or {}).get(t["comparator"]),
@@ -706,12 +747,17 @@ def _secondary(ws: list[dict[str, Any]], boot: Boot, allow_missing: set[str] = f
 
 
 def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
-    """Dev gate (DECISIONS 22:35Z, 02:45Z, 02:50Z): all primaries of the family Holm-rejected, and no comparator significantly
+    """Dev gate (DECISIONS 22:35Z, 02:45Z, 02:50Z; audit R3 A1 / DECISIONS 2026-11-05 14:34Z): all primaries of the family Holm-rejected, and no comparator significantly
     better after Holm across the whole secondary family (every secondary metric pooled, every regime x metric, the
     p90/p99 stall-time and startup tails) at family-wise one-sided alpha_secondary. Family p-values: normal
-    approximation with the bootstrap SD (p_comparator_better_z); the uncorrected cells at 0.05 are listed too."""
+    approximation with the bootstrap SD (p_comparator_better_z); the uncorrected cells at 0.05 are listed too.
+    The EXCLUDED_CELLS (comparator, metric) pairs are skipped in every scan (pooled, regime x metric, tails) and listed
+    in excluded_cells_descriptive; so are the EXCLUDED_SECONDARY cells (same dimension as the excluded primaries;
+    DECISIONS 2026-11-05 14:54Z), and the DESCRIPTIVE_SECONDARY cells (ssim_db_abs_change vs every comparator;
+    DECISIONS 2026-11-05 18:12Z: the smoothness cell is ssim_db_switch_part). Output: primary_all_rejected, secondary_ok, gate_holds = both ("pass" = gate_holds)."""
     sec = res["secondary"]
     cells: list[dict[str, Any]] = []
+    excluded: list[dict[str, Any]] = []      # audit R3 A1: EXCLUDED_CELLS are skipped in every scan, reported only
 
     def scan(block: dict[str, Any], where: str, metrics: Iterable[str]) -> None:
         for m in metrics:
@@ -720,7 +766,7 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
                 continue
             for c, adv in e["ml_advantage"].items():
                 if adv is not None:
-                    cells.append({"where": where, "metric": m, "comparator": c, "ml_advantage": adv["mean"],
+                    (excluded if (c, m) in GATE_EXCLUDED else cells).append({"where": where, "metric": m, "comparator": c, "ml_advantage": adv["mean"],
                                   "p": adv["p_comparator_better_z"], "p_bootstrap": adv["p_comparator_better"]})
 
     scan(sec["metrics"], "pooled", SECONDARY)
@@ -729,7 +775,7 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
     for m, q in GATE_TAILS:
         for c, adv in sec["tails"][_tail_key(m, q)]["ml_advantage"].items():
             if adv is not None:
-                cells.append({"where": "tail", "metric": _tail_key(m, q), "comparator": c,
+                (excluded if (c, _tail_key(m, q)) in GATE_EXCLUDED else cells).append({"where": "tail", "metric": _tail_key(m, q), "comparator": c,
                               "ml_advantage": adv["value"], "p": adv["p_comparator_better_z"],
                               "p_bootstrap": adv["p_comparator_better"],
                               "upper95_one_sided": adv["upper95_one_sided"]})
@@ -738,12 +784,17 @@ def gate(res: dict[str, Any], alpha_secondary: float = ALPHA) -> dict[str, Any]:
         x["p_holm"], x["reject"] = a_, r
     viol = [x for x in cells if x["reject"]]
     primary_ok = all(t["reject"] for t in res["primary"])
-    return {"primary_all_rejected": primary_ok, "violations": viol, "n_violations": len(viol),
+    secondary_ok = not viol
+    return {"primary_all_rejected": primary_ok, "secondary_ok": secondary_ok,
+            "gate_holds": primary_ok and secondary_ok, "pass": primary_ok and secondary_ok,   # "pass" = gate_holds (kept for callers)
+            "violations": viol, "n_violations": len(viol),
             "family_size": len(cells), "uncorrected_005": [x for x in cells if x["p"] <= alpha_secondary],
-            "pass": primary_ok and not viol,
-            "rule": f"{len(res['primary'])} Holm-rejected primaries; no comparator significantly better after Holm (one-sided, family-wise "
-                    f"{alpha_secondary}) across {len(cells)} cells: secondary metrics, regime x metric, p90/p99 "
-                    "stall-time/startup tails"}
+            "excluded_cells_descriptive": excluded,
+            "rule": f"gate_holds = primary_all_rejected ({len(res['primary'])} Holm-rejected primaries) AND secondary_ok "
+                    f"(no comparator significantly better after Holm, one-sided, family-wise {alpha_secondary}, across "
+                    f"{len(cells)} cells: secondary metrics, regime x metric, p90/p99 stall-time/startup tails; the "
+                    f"{len(excluded)} cells of EXCLUDED_CELLS / EXCLUDED_SECONDARY / DESCRIPTIVE_SECONDARY are outside the "
+                    f"family, descriptive only; audit R3 A1, DECISIONS 2026-11-05 14:54Z, 18:12Z)"}
 
 
 def natural_mix(ws: list[dict[str, Any]], boot: Boot, shares: dict[str, float]) -> dict[str, Any]:
@@ -806,23 +857,23 @@ def markdown(res: dict[str, Any]) -> str:
          f"{res['n_windows_dropped_incomplete']}); cluster bootstrap B={res['B']}, seed {res['seed']}; "
          f"one-sided, Holm across {res['of']}, alpha {res['alpha']}; analysis14 sha256 {res['analysis_sha256'][:16]}.",
          "", "## Primary (ML advantage: positive = ML better)", "",
-         "| comparator | metric | test | ML mean | comparator mean | ML advantage | 95% CI | p | p (Holm) | reject |",
-         "|---|---|---|---|---|---|---|---|---|---|"]
+         "| comparator | metric | test | ML mean | comparator mean | ML advantage | 95% CI | boot SD | z | p | p (Holm) | reject |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for t in res["primary"]:
         kind = "superiority" if t.get("type", "sup") == "sup" else f"non-inferiority (margin {t['margin']:g})"
         L.append(f"| {t['comparator']} | {t['metric']} | {kind} | {f(t['ml_mean'])} | {f(t['comparator_mean'])} | "
-                 f"{f(t['advantage'])} | [{f(t['ci95'][0])}, {f(t['ci95'][1])}] | {t['p']:.5f} | "
+                 f"{f(t['advantage'])} | [{f(t['ci95'][0])}, {f(t['ci95'][1])}] | {f(t['boot_sd'])} | {f(t['z'])} | {t['p']:.5f} | "
                  f"{t['p_holm']:.5f} | {'yes' if t['reject'] else 'no'} |")
     ex = res.get("excluded_cells")
     if ex:
         L += ["", "## Excluded cells (descriptive, outside Holm)", "",
               f"{ex['note']}: same estimator as the primary tests; no Holm adjustment, no rejection.", "",
-              "| comparator | metric | test | ML mean | comparator mean | ML advantage | 95% CI | p | p (Holm) | reject |",
-              "|---|---|---|---|---|---|---|---|---|---|"]
+              "| comparator | metric | test | ML mean | comparator mean | ML advantage | 95% CI | boot SD | z | p | p (Holm) | reject |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for t in ex["tests"]:
             kind = "superiority" if t.get("type", "sup") == "sup" else f"non-inferiority (margin {t['margin']:g})"
             L.append(f"| {t['comparator']} | {t['metric']} | {kind} | {f(t['ml_mean'])} | {f(t['comparator_mean'])} | "
-                     f"{f(t['advantage'])} | [{f(t['ci95'][0])}, {f(t['ci95'][1])}] | {t['p']:.5f} | "
+                     f"{f(t['advantage'])} | [{f(t['ci95'][0])}, {f(t['ci95'][1])}] | {f(t['boot_sd'])} | {f(t['z'])} | {t['p']:.5f} | "
                      "n/a | n/a |")
     mt = res.get("main_table")
     if mt:
@@ -887,12 +938,17 @@ def markdown(res: dict[str, Any]) -> str:
                     L.append(f"| {g} | {e['n']} | {c} | " + " | ".join(cells) + " |")
     g = res.get("gate")
     if g:
-        L += ["", f"## Gate: {'PASS' if g['pass'] else 'FAIL'} (primary all rejected: {g['primary_all_rejected']}; "
-              f"violations: {g['n_violations']})", "", g["rule"] + "."]
+        L += ["", f"## Gate: {'PASS' if g['gate_holds'] else 'FAIL'} (gate_holds: {g['gate_holds']}; primary_all_rejected: "
+              f"{g['primary_all_rejected']}; secondary_ok: {g['secondary_ok']}; violations: {g['n_violations']})", "",
+              g["rule"] + "."]
         for v in g["violations"][:50]:
             L.append(f"- {v['where']} / {v['metric']} / {v['comparator']}: ML advantage {f(v['ml_advantage'])}, "
                      f"p {v['p']:.2g}, Holm {v['p_holm']:.2g}")
         L.append(f"(uncorrected one-sided 0.05 cells, descriptive: {len(g['uncorrected_005'])} of {g['family_size']})")
+        exg = g.get("excluded_cells_descriptive") or []
+        if exg:
+            L.append(f"(excluded cells, outside the gate family, descriptive: {len(exg)} cells, "
+                     f"{sum(x['p'] <= res['alpha'] for x in exg)} with uncorrected p <= {res['alpha']})")
     nm = res.get("natural_mix")
     if nm:
         L += ["", f"## Natural mix (descriptive; slow share {nm['natural_shares']['slow']:.4g}, sample "

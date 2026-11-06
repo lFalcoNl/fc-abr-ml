@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+"""Blind stage looks (reserve_fresh / holdout500 / stageB500): verify, then unseal ONCE.
+
+    python realdash14/stage_unseal.py NAME SLICES --expect-n N --mode verify          # completeness only; never scores, never reads an outcome
+    python realdash14/stage_unseal.py NAME SLICES --expect-n N --mode unseal --out DIR [--prefix realdash14/stagedata/NAME]
+
+verify: branches claude/r14-w1-stage-NAME-K (K < SLICES) have rows+logs; N windows x 5 arms; blind rows (no 'summary'); row_sha256 = sha256 of the window's log record;
+        every ML session carries ONE tree_sha256 and meta config srch_abm* with frozen_verified (= no fallback). Exit 1 on any failure.
+unseal: verify first (refuses on failure), then central scoring, rows.jsonl (analysis14 input), registered gate: fcabr.pipeline.gate (analysis14 gate_holds: all 10 primaries
+        Holm-rejected, no comparator significantly better on the secondary family) AND z >= 2.5 on every primary. Writes DIR/{rows.jsonl,gate.json,GATE.md,verdict.json}.
+The ids/names/strata come from PREFIX.npz (selwin contract). Prints GATE PASS / GATE FAIL; run unseal exactly once per look."""
+import argparse, hashlib, json, subprocess, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "realdash14")); sys.path.insert(0, str(ROOT / "pipeline" / "r14")); sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
+ARMS = {"ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"}
+Z_MIN = 2.5
+
+
+def show(ref, rel):
+    r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True); return r.stdout if r.returncode == 0 else None
+
+
+def collect(name, slices, expect_n, tmpdir, score):
+    import score_rows as SR
+    fails, rows, trees, metas, wins = [], {}, set(), set(), {}
+    subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-stage-{name}-{k}:refs/remotes/origin/claude/r14-w1-stage-{name}-{k}" for k in range(slices)], cwd=ROOT, capture_output=True)
+    tmpdir.mkdir(parents=True, exist_ok=True)
+    for k in range(slices):
+        ref = f"origin/claude/r14-w1-stage-{name}-{k}"
+        rb, lb = show(ref, f"realdash14/runs/stage/{name}_{k}.jsonl"), show(ref, f"realdash14/runs/stage/{name}_{k}.jsonl.logs.jsonl.gz")
+        if rb is None or lb is None:
+            fails.append(f"slice {k}: branch/files missing"); continue
+        for l in rb.decode().splitlines():
+            if l.strip():
+                r = json.loads(l); rows[r["i"]] = r
+        lp = tmpdir / f"{name}_{k}.logs.jsonl.gz"; lp.write_bytes(lb)
+        for w in SR.iter_windows(lp):
+            r = rows.get(w["i"])
+            if r is None: fails.append(f"window {w['i']}: log without row"); continue
+            if r.get("row_sha256") != hashlib.sha256(json.dumps(w).encode()).hexdigest(): fails.append(f"window {w['i']}: row_sha256 mismatch")
+            if set(w["logs"]) != ARMS: fails.append(f"window {w['i']}: arms {sorted(w['logs'])}")
+            if "ml" in w["logs"]:
+                cand = (((w["logs"]["ml"].get("extra") or {}).get("meta") or {}).get("candidate")) or {}
+                trees.add(cand.get("tree_sha256")); metas.add((cand.get("config"), cand.get("frozen_verified")))
+            wins[w["i"]] = w
+    for i, r in rows.items():
+        for s, a in r["arms"].items():
+            if "error" in a: fails.append(f"window {i} {s}: error")
+            if "summary" in a: fails.append(f"window {i} {s}: summary text in a blind row")
+    if len(wins) != expect_n or set(rows) != set(wins): fails.append(f"windows with logs {len(wins)}, rows {len(rows)}, expected {expect_n}")
+    if len(trees) != 1 or None in trees: fails.append(f"ML tree_sha256 values {sorted(map(str, trees))}")
+    if len(metas) != 1 or any(not c or not c.startswith("srch_abm") or v is not True for c, v in metas): fails.append(f"ML meta {sorted(map(str, metas))} (fallback / unverified)")
+    return fails, rows, wins, trees
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("name"); ap.add_argument("slices", type=int); ap.add_argument("--expect-n", type=int, required=True)
+    ap.add_argument("--mode", choices=("verify", "unseal"), required=True); ap.add_argument("--out"); ap.add_argument("--prefix"); ap.add_argument("--B", type=int, default=10000)
+    a = ap.parse_args()
+    tmp = Path("/tmp/claude-0/stage_unseal") / a.name
+    fails, rows, wins, trees = collect(a.name, a.slices, a.expect_n, tmp, a.mode == "unseal")
+    print(f"{a.name}: {len(wins)}/{a.expect_n} windows x {len(ARMS)} arms, ML tree {sorted(map(str, trees))}")
+    if fails:
+        print("VERIFY FAIL: " + " | ".join(fails[:10])); sys.exit(1)
+    if a.mode == "verify":
+        print("VERIFY PASS (nothing scored)"); return
+    import numpy as np
+    import score_rows as SR
+    import fcabr.analysis as FA
+    from fcabr.pipeline import gate as FG
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    prefix = a.prefix or str(ROOT / "realdash14" / "stagedata" / a.name)
+    z = np.load(prefix + ".npz", allow_pickle=True)
+    strat = {int(i): str(s) for i, s in zip(z["ids"], z["stratum"])}
+    vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
+    GN = {"robustmpc": "released_robustmpc", "fugu": "released_fugu"}
+    by_arm = {GN.get(s, s): [] for s in ARMS}; flat = []
+    for i in sorted(wins):
+        arms, bad = SR.score_window(wins[i], vmaf, ssim)
+        if bad or set(arms) != ARMS: print(f"UNSEAL ABORT: window {i} did not score ({bad} bad)"); sys.exit(1)
+        if i not in strat: print(f"UNSEAL ABORT: window {i} not in {prefix}.npz"); sys.exit(1)
+        name = rows[i]["name"]
+        flat.append({"i": i, "name": name, "recording": str(name).split("#")[0], "stratum": strat[i], "arms": arms})
+        for s in ARMS: by_arm[GN.get(s, s)].append({"i": i, "name": name, "m": arms[s], "stratum": strat[i]})
+    (out / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in flat))
+    res = FG.gate(FA.scorer(), by_arm, b=a.B)
+    (out / "gate.json").write_text(json.dumps(res, indent=1, default=str))
+    zs = res["primary_z"]; ok = bool(res["gate_holds"]) and len(zs) == 10 and all(v >= Z_MIN for v in zs.values())
+    verdict = {"look": a.name, "n_windows": res["n_windows"], "gate_holds": res["gate_holds"], "primary_passed": res["primary_passed"], "primary_of": res["primary_of"],
+               "min_z": res["primary_min_z"], "z_min_rule": Z_MIN, "primary_z": zs, "ml_tree_sha256": sorted(trees)[0], "decision": "PASS" if ok else "FAIL"}
+    (out / "verdict.json").write_text(json.dumps(verdict, indent=1))
+    md = [f"# GATE {a.name}: {verdict['decision']}", "", f"N={res['n_windows']} windows x 5 arms, ML tree_sha256 `{verdict['ml_tree_sha256']}`", "",
+          f"analysis14 gate_holds: {res['gate_holds']}; primaries rejected {res['primary_passed']}/{res['primary_of']}; min z {res['primary_min_z']:.2f} (rule z >= {Z_MIN} on all 10)", "",
+          "| primary test | z |", "|---|---|"] + [f"| {k} | {v:.2f} |" for k, v in zs.items()]
+    (out / "GATE.md").write_text("\n".join(md) + "\n")
+    print(f"GATE {verdict['decision']}: gate_holds={res['gate_holds']} primaries {res['primary_passed']}/{res['primary_of']} min_z={res['primary_min_z']:.2f}")
+    sys.exit(0 if ok else 1)
+
+
+if __name__ == "__main__":
+    main()
