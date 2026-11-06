@@ -620,3 +620,15 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - 19:19Z Ops: the fresh containers' clone is sparse for files over 2 MB, so Step 0 initially failed on a missing datasets/puffer/windows6_rp13.npz (FileNotFoundError; nothing played, no row written). The fix is a materialize step using `git sparse-checkout add` with sha asserts. Two fresh workers' runner_setup hit transient network resets (git exit 128) and are being retried.
 - 19:22Z R17 hygiene fix: windows4_test.{npz,json} were removed from claude/r17-kit (00df6e17) and added to sealed_guard's must-be-absent list. On the fresh workers the .npz was skip-worktree, so it was never on disk. W1's tree scan finds no other protected trace input. Result rows of looks consumed long ago (p11/p13 sealed_* rows, R11–R13) remain in the tree; they are already read and irrelevant to R17.
 - 19:23Z Ops: on fresh worker 19 the safety classifier refused `git update-index --no-skip-worktree` + `git checkout HEAD -- <npz>` (used by hand to materialize windows6_rp13.npz) as destructive. That command is not retried or worked around on 19; its Step 0 replay 3 is reassigned. W1 changes materialize to write the needed blobs into a new directory outside the repo (/home/user/r17data via `git cat-file`, with sha256 asserts), read via RD17_DATA. It touches neither the index nor the working tree. Workers 1, 5 and 11 had already materialized the file by hand for replays 0–2. The bytes are identical whichever way (sha-checked).
+- 19:35Z R17 kit review (R16-V2, CHECKS2 §R17-8, 301612ef, on claude/r17-kit 0696442f): SCREEN is signed off, pending the materialize delta. CONFIRMATION is not yet signed off. Decided now, before any screen or confirmation data:
+  - K1: a re-play covers ONLY the listed HARNESS windows. The source rule is "original branch if the window is complete, else r17H". Complete windows are never re-rolled.
+  - K2 (disclosed): the sealed paths and windows4_test are absent from the kit TREE but remain in branch HISTORY as git objects. The materialize step may extract only its pinned files (by path and sha) and the named tier files.
+  - C1: the confirmation uses the 18:06Z rules:
+    - HARNESS failure → re-play, up to 3 attempts.
+    - ARM failure → imputed as that window's worst arm on the primary metric.
+    - Fugu keeps R15's 3-attempt complete-case rule for the Fugu primaries.
+    - There is no separate confirmation ARM-count rule; worst-of-arms imputation already penalises the winner's failures.
+  - C2: W1 aligns the confirmation runner and verdict with draw17's outputs (tierG.json/tierG_windows.npz, tierS likewise), via a converter committed and checked BEFORE the draw.
+  - C3: a once-only guard on --mode unseal.
+  - C4: the comment is fixed (B = 4000 in code, as registered).
+- 19:35Z Step 0 replays 0 and 1 are complete (STEP0_DONE; 10 windows each; branches claude/r17-step0-0/1). Replay 2 is running. Replays 3–4 wait for the cat-file materialize. No Step 0 outcome has been read.
