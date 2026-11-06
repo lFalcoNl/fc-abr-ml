@@ -104,6 +104,19 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - I checked every arm directory under runs/m/r16fit: claude/r14-w3 has 289 and r16-fitq-0 has 110, and none has mixed shardings. There is no double-count risk in the committed rows.
   - Suggestion: fit16 should assert a single sharding per arm directory.
 
+### 1h. Step-1 ensemble numbers (FIT16, 5 evaluations, ~13:05Z): CONCERN on the noise rule
+- The member losses are correlated across profiles: member j4 is the lowest in every profile. The registered rule compares the gain with the sd of the candidate's own member losses (unpaired). The right scale for a within-member comparison is the sd of the per-member differences from the current profile (paired).
+
+| candidate | gain | unpaired sd | paired sd |
+|---|---|---|---|
+| floor x0.5 | .186 | .112 | .076 |
+| floor x1 | .139 | .132 | .084 |
+| floor x1.5 | .232 | .113 | .094 |
+| transfer x0.5 | .188 | .030 | .205 |
+
+- Transfer x0.5 passes the unpaired rule by a wide margin but fails the paired one. The floor candidates pass both.
+- The floor lowers the loss mainly through Thr and BOLA. Thr r is 1.44 / 1.39 / 1.20 (monotone); ML r is 1.53 / 1.57 / 1.49 (not monotone). The floor does not explain the ML's browser excess.
+
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
