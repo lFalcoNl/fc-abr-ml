@@ -162,7 +162,18 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - The evaluator is a partial correction. Its rankings should be read with the rho stress band (1f), and each survivor still needs its own burned-window browser check.
 - Side observation: knobs that slow the ML's measured throughput (overhead, transfer) raise ML r. For example, overhead x1 with gaps x1 gives ML r 1.75. The ML adapts by choosing lower rungs, so its sim stalls fall. This is closed-loop behaviour, not noise, and it is why "add delay" knobs do not raise the ML's sim stall the way they do for Thr.
 
-Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
+### 1l. Half-B look script (61d7ca08, 14:00:01Z): CONFIRMED registered before any B row
+- Committed before any half-B sim row existed. At that commit there are 0 `r16fit/*_B{slow,normal}` rows on claude/r14-w3 and 0 on all 8 r16-fitq-* branches (I cannot see W3's local disk).
+- The script matches the registration:
+  - Gate: slow windows, final profile, every arm's recording-clustered bootstrap 95% CI of mean(browser - sim) covers 0 (4000 draws, seed 14).
+  - Sim per window = mean of the 5 members.
+  - rho uses the same recording draws for ML and Thr, so it is paired.
+  - Non-gating: none and final, for slow and normal. "Trusted for ranking" iff |rho_final - 1| < |rho_none - 1|.
+  - The browser paired ML - Thr variance on all 300 windows is reported for the z_proj SEs.
+- Disclosure: the half-B plain-sim numbers from member 0 (my 1c, 11:50Z) were public before the fit. They shaped the reporting (rho, 12:00:58Z), not the knob choice, which used A only. The final-profile B numbers were never computed by anyone before this look.
+- Cross-check to come: my 1c plain-sim B values (member 0) must equal member 0 of W3's 'none' B rows.
+
+Still to do: the B look result with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
 
