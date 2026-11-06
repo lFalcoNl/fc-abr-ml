@@ -359,6 +359,9 @@ Pairing and metrics (plan):
   - VERDICT C1a (bm0.3): survives the registered C1_kill. The other 9 primaries are all Holm-rejected under the evaluator (and under the plain sim), and the VMAF loss of 0.059 is within 0.1.
     - Caveat: under 'final' the comparators are over-stalled on normal windows (1m). The pass does not depend on that, because it also holds under 'none'.
 - W3 bc0f2511 (15:48:18Z): c10 is recorded as KILLED under the registered rule, correcting the 15:3xZ entry. CONFIRMED. c09's other-9-primaries part is pending the comparator rows.
+- W3 dev4 twin rows (2198992d, LEDGER 16:24:00Z): CONFIRMED.
+  - The `cand15/lists/dev4.json` positions and names equal W1's 392 windows4_dev windows.
+  - The twin npz (r16-w3-dev4data, sha 1080344584f14ed9) has the same 392 names, and its cap and rtt traces are identical to `windows4_dev.npz` at those positions.
 
 ## 3. Data hygiene
 - R16-V minor note (15:55Z): a `git grep` over W1's `realdash14` tree, searching for the analysis14 hash, printed one line of `results/stage/reserve_fresh/gate.json`: its `analysis_sha256` field, a hash only. No outcome or row was shown, and the reserve_fresh aggregates are already public (R15_RESULT). Future greps exclude `results/stage/`.
