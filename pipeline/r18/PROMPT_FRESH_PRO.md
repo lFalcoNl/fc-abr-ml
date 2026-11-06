@@ -35,4 +35,7 @@ refused commands or change permissions; no model identifiers in commits; record 
 
 Work autonomously; ask me only for genuine owner decisions. Keep usage lean (cheap models for mechanical work, no idle
 polling). Keep `pipeline/r18/STATUS.md` updated at every milestone and give me short progress updates with times in
-UTC+2. If you cannot push to lFalcoNl/fc-abr-ml, stop and tell me what access is missing.
+UTC+2. The canonical repo is lFalcoNl/fc-abr-ml (branch main; the R17/R18 work branches claude/r17-kit,
+claude/r14-w3 and claude/r16-v2 exist only there). The same handoff is mirrored on ghostCODERWEB/fc-abr branch
+claude/ml-hard-scenarios-t08iad-8shx0j. If you cannot read and push lFalcoNl/fc-abr-ml, stop and tell me what access
+is missing.
