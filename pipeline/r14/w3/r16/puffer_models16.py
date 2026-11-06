@@ -1,4 +1,4 @@
-"""Fetch + verify Puffer's released TTP models for the released-Fugu comparator on a runner (they are gitignored; vendored by pipeline/r14/vendor14.py).
+"""Fetch + verify the gitignored vendored files (Puffer's released TTP models, the dash.js npm tarball) for the released-Fugu comparator on a runner (they are gitignored; vendored by pipeline/r14/vendor14.py).
 Downloads the official GCS tarball, checks it and every member against the fable worktree's third_party/manifest14.json (sha256), extracts.
   python3 -I r16/puffer_models16.py FABLE_ROOT        -> prints PUFFER_MODELS_OK or exits 1"""
 import hashlib
@@ -31,4 +31,13 @@ for e in ent:
                 assert hashlib.sha256(data).hexdigest() == m["sha256"], m["path"]
                 f.parent.mkdir(parents=True, exist_ok=True)
                 f.write_bytes(data)
-    print("PUFFER_MODELS_OK", e["object"], len(e["members"]), "members")
+    print("gcs ok", e["object"], len(e["members"]), "members")
+for e in [e for e in man["sources"] if e.get("kind") == "npm"]:      # gitignored npm tarball(s) (released dash.js; verify_vendor needs them)
+    f = tp / e["local"]
+    if not (f.is_file() and hashlib.sha256(f.read_bytes()).hexdigest() == e["sha256"]):
+        b = urllib.request.urlopen(e["tarball"], timeout=300).read()
+        assert hashlib.sha256(b).hexdigest() == e["sha256"], "npm tarball sha256 mismatch"
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_bytes(b)
+    print("npm ok", e["local"])
+print("PUFFER_MODELS_OK")
