@@ -57,7 +57,7 @@ def main():
     if a.earlier_r15: prov["input_hashes"][a.earlier_r15] = sha(a.earlier_r15)
     # identity table (A8)
     if a.identity_table:
-        ident = json.loads(Path(a.identity_table).read_text()); prov["input_hashes"][a.identity_table] = sha(a.identity_table); prov["identity_table"] = "registered:" + a.identity_table
+        ident = json.loads(Path(a.identity_table).read_text()); ident = ident.get("labels", ident); prov["input_hashes"][a.identity_table] = sha(a.identity_table); prov["identity_table"] = "registered:" + a.identity_table
     elif a.allow_unregistered_identity:
         sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr")); from fcabr.variants import named
         ident = {L: {"config": LABEL_CFG[L], "tree_sha256": named.tree_sha256(LABEL_CFG[L])} for L in labels}; prov["identity_table"] = "UNREGISTERED: derived from the kit tree"
