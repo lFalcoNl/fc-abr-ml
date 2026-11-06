@@ -71,7 +71,7 @@ verified findings in pipeline/r18/REVIEW_R18_DRAFT_workflow.txt. Outgoing coordi
   none, one run, imod seeds, plan-k 76, R15-0 fc-dir/rq-map, BOLA --bola-fix, Fugu mode-c), gate_holds + z ≥ 4 on
   all 10. Final profile (members 0+2) = descriptive only, may be omitted if compute runs out (reported). Name which
   ML implementation the sim uses (conf_r15 used the cand15 N3c-B3 port) and cite/obtain equivalence evidence with the
-  frozen fcabr tree on burned windows before launch. W3 commits an R18-parameterised runner+scorer (list, N=4,000).
+  frozen fcabr tree on burned windows before launch. **W3 answered (21:17Z):** sim ML = cand15 run_screen2 N3c-B3 @ R15-0, K76 (the conf_r15 path, rows conf_r15_r150k76); equivalence evidence: W3 LEDGER 2026-11-06T04:02:26Z / audit 7a585c0b §5.1 (fcabr fast_sel frozen config reproduces R15 CONF rows 600/600, st_sha256 04574ca9, and N3c-B3 held-out 4800/4800, baf4d2aa; gate14/results/fast_sel_audit/) plus the R16/R17 fcabr preflights (bit-identical on 8 SEL windows). conf_r18.py binding = none_j0; ML ≈ 3.3 h at 4 shards. W3 commits an R18-parameterised runner+scorer (list, N=4,000).
 - **B3 selection (blocking).** One exact algorithm (W3's draw18 implements most of it — make the text match the code):
   (a) months = the 10 complete Option A months (2022-05, 2022-08, 2022-10, 2022-12, 2023-04, 2023-06, 2024-02,
   2024-03, 2024-09, 2024-11); month order = random.Random(18).shuffle(sorted(months)), written to DRAW18.json before
