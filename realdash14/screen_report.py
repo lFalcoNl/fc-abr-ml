@@ -1,106 +1,183 @@
 #!/usr/bin/env python3
-"""Report of the R16 multi-arm browser screen (burned slow windows, paired): python realdash14/screen_report.py --workers N --labels r15,c1,c2a,c4 --out DIR [--sim label=rows.jsonl ...]
-Merges claude/r14-w1-<prefix>-K (K<N), scores the event logs centrally (score_rows.score_window), pairs every candidate with the r15 control, ThroughputRule and BOLA of the SAME window
-(r15 run), and reports per candidate (slow, rebuffer_ratio = mean per window, recording-clustered paired bootstrap, B=4000): ML-Thr, ML-BOLA, candidate-R15 differences with 95% CI and z
-(negative = ML lower rebuffer = better), vmaf_mean, and rho = browser/sim mean rebuffer ratio when --sim rows (W3 twin, {"i","m":{...}}) are given. Rows per label, missing windows, ML meta/tree hashes."""
-import argparse, collections, json, subprocess, sys
+"""R16 browser screen, data assembly (audit items A1-A3, A6, A8; DECISIONS 17:50Z). Produces windows.json (one record per expected window: single source branch, per-arm status and the
+values the rules need) + provenance.json (branches found/missing, tip SHAs, report commit, command line, input hashes, failure classification, re-play list, A6 diagnostic). The rules
+themselves (a)-(d), imputation, sensitivities, advancement live in screen_verdict.py.
+    python realdash14/screen_report.py --set primary|secondary --out DIR [--identity-table T.json] [--earlier-r15 FILE]
+primary: branches claude/r14-w1-screen-K and -screenR-K (K<45), lists screen_primary_{rp13,rp9,dev4} (610 windows), 7 arms (r15 ML, c1a, c1b, c2a, c4 + Thr + BOLA from the r15 run).
+secondary: claude/r14-w1-screen2-K (K<30), lists screen200_{rp13,rp9} (200 windows). Every branch is fetched on its own and its return code recorded.
+A3: all arms of a window come from ONE branch (screen-K if complete there, else screenR-K); never mixed. A2: a missing/failed session is HARNESS (no media request was made), ARM (playback
+started: incl. the 1100 s timeout and torn logs) or UNCLASSIFIED (missing row: the report refuses verdict input). A8: ML identity must equal the registered table, frozen_verified True."""
+import argparse, collections, hashlib, json, subprocess, sys
 from pathlib import Path
 import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "realdash14"))
 import score_rows as SR  # noqa: E402
 OFF = {"rp13": 0, "rp9": 100000, "dev4": 200000}
+SETS = {"primary": dict(prefixes=["screen", "screenR"], n=45, lists="screen_primary", weeks=["rp13", "rp9", "dev4"], expect=610),
+        "secondary": dict(prefixes=["screen2"], n=30, lists="screen200", weeks=["rp13", "rp9"], expect=200)}
+HARNESS_PAT = ("no result", "late start", "lane start", "decider", "setup", "launch", "chromium", "connection refused", "mm-", "port ", "not start")
+BASE = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
+LABEL_CFG = {"r15": BASE, "c1a": BASE + "_bm0.3", "c1b": BASE + "_bm0.6", "c2a": BASE + "_bro0.0188", "c4": BASE + "_rfB4_m0.2"}
+
+
+def git(*a, cwd=ROOT):
+    return subprocess.run(["git", *a], cwd=cwd, capture_output=True)
 
 
 def show(ref, rel):
-    r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True); return r.stdout if r.returncode == 0 else None
+    r = git("show", f"{ref}:{rel}"); return r.stdout if r.returncode == 0 else None
 
 
-def boot(vals, rec, B=4000, seed=16):
-    v = np.asarray(vals, float); recs = sorted(set(rec)); idx = {r: [k for k, x in enumerate(rec) if x == r] for r in recs}
-    rng = np.random.default_rng(seed); n = len(recs); m = v.mean(); bs = []
-    for _ in range(B):
-        pick = rng.integers(0, n, n); sel = [k for p in pick for k in idx[recs[p]]]; bs.append(v[sel].mean())
-    bs = np.array(bs); sd = bs.std(); return m, (float(np.percentile(bs, 2.5)), float(np.percentile(bs, 97.5))), (m / sd if sd > 0 else float("nan"))
+def sha(p):
+    return hashlib.sha256(Path(p).read_bytes()).hexdigest() if Path(p).exists() else None
+
+
+def classify(err, started):
+    e = (err or "").lower()
+    if started or "did not finish" in e: return "ARM"
+    if any(p in e for p in HARNESS_PAT): return "HARNESS"
+    return "UNCLASSIFIED"
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--workers", type=int, required=True); ap.add_argument("--labels", required=True); ap.add_argument("--out", required=True)
-    ap.add_argument("--prefix", default="screen"); ap.add_argument("--extra-prefixes", default="", help="comma list of reassignment branch prefixes (screenR): same slice numbers, rows deduped by (arm, window), first complete session by start time kept"); ap.add_argument("--list", default="screen_primary"); ap.add_argument("--groups", default=""); ap.add_argument("--earlier-r15", default="", help="scored rows of an earlier R15 browser run (calib300 browser.scored.jsonl): noise floor = new r15 minus old r15 on the same windows"); ap.add_argument("--sim", nargs="*", default=[]); ap.add_argument("--B", type=int, default=4000)
-    a = ap.parse_args(); labels = a.labels.split(","); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    ap = argparse.ArgumentParser(); ap.add_argument("--set", choices=list(SETS), required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--labels", default="r15,c1a,c1b,c2a,c4"); ap.add_argument("--identity-table", default=""); ap.add_argument("--earlier-r15", default="")
+    ap.add_argument("--smoke", action="store_true", help="test mode on the kit smoke branch (screen-smoke-0): no window-count assertion"); ap.add_argument("--allow-unregistered-identity", action="store_true", help="use the table derived from the kit tree (until R16-V registers its table)")
+    a = ap.parse_args(); S = dict(SETS[a.set]);
+    if a.smoke: S.update(prefixes=["screen-smoke"], n=1)
+    labels = a.labels.split(","); out = Path(a.out); out.mkdir(parents=True, exist_ok=True); tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
     vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
-    subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{a.prefix}-{k}:refs/remotes/origin/claude/r14-w1-{a.prefix}-{k}" for k in range(a.workers)], cwd=ROOT, capture_output=True)
-    want = {w: set(json.loads((ROOT / f"realdash14/lists/{a.list}_{w}.json").read_text())) for w in OFF if (ROOT / f"realdash14/lists/{a.list}_{w}.json").exists()}
-    S = collections.defaultdict(dict); name = {}; meta = collections.defaultdict(collections.Counter); tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
-    prefixes = [a.prefix] + [x for x in a.extra_prefixes.split(",") if x]
-    subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{pf}-{k}:refs/remotes/origin/claude/r14-w1-{pf}-{k}" for pf in prefixes[1:] for k in range(a.workers)], cwd=ROOT, capture_output=True)
-    T = collections.defaultdict(dict); dups = collections.Counter()
-    for k, pf in [(k, pf) for pf in prefixes for k in range(a.workers)]:
-        ref = f"origin/claude/r14-w1-{pf}-{k}"
+    lists = {w: json.loads((ROOT / f"realdash14/lists/{S['lists']}_{w}.json").read_text()) for w in S["weeks"] if (ROOT / f"realdash14/lists/{S['lists']}_{w}.json").exists()}
+    exp_windows = [(w, i) for w in lists for i in lists[w]]
+    assert len(exp_windows) == S["expect"], f"expected {S['expect']} windows, lists give {len(exp_windows)}"
+    if a.smoke: S["expect"] = len(exp_windows)
+    prov = {"set": a.set, "report_commit": git("rev-parse", "HEAD").stdout.decode().strip(), "command": " ".join(sys.argv), "n_expected_windows": len(exp_windows),
+            "input_hashes": {str(p): sha(ROOT / p) for p in [f"realdash14/lists/{S['lists']}_{w}.json" for w in lists] + ["realdash14/screen_report.py", "realdash14/screen_verdict.py"]}}
+    if a.earlier_r15: prov["input_hashes"][a.earlier_r15] = sha(a.earlier_r15)
+    # identity table (A8)
+    if a.identity_table:
+        ident = json.loads(Path(a.identity_table).read_text()); prov["input_hashes"][a.identity_table] = sha(a.identity_table); prov["identity_table"] = "registered:" + a.identity_table
+    elif a.allow_unregistered_identity:
+        sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr")); from fcabr.variants import named
+        ident = {L: {"config": LABEL_CFG[L], "tree_sha256": named.tree_sha256(LABEL_CFG[L])} for L in labels}; prov["identity_table"] = "UNREGISTERED: derived from the kit tree"
+    else:
+        raise SystemExit("refusing: pass --identity-table (R16-V's registered table) or --allow-unregistered-identity")
+    prov["identity_expected"] = ident
+    # A1: fetch each branch on its own
+    branches = {}
+    for pf in S["prefixes"]:
+        for k in range(S["n"]):
+            b = f"claude/r14-w1-{pf}-{k}"
+            r = git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
+            tip = git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{b}").stdout.decode().strip() if r.returncode == 0 else None
+            branches[(pf, k)] = {"branch": b, "fetch_rc": r.returncode, "tip": tip}
+    prov["branches_found"] = [v["branch"] for v in branches.values() if v["tip"]]; prov["branches_missing"] = [v["branch"] for v in branches.values() if not v["tip"]]
+    prov["tips"] = {v["branch"]: v["tip"] for v in branches.values() if v["tip"]}
+    # read sessions per branch
+    sess = {}                                     # (prefix,k) -> {(label,week,i,slot): dict}
+    names = {}
+    rowsha_bad = 0; rowsha_checked = 0
+    for (pf, k), bi in branches.items():
+        if not bi["tip"]: continue
+        ref = f"origin/{bi['branch']}"; d = {}
         for L in labels:
-            for w in want:
+            for w in lists:
                 rel = f"realdash14/runs/screen/screen_{L}_{w}_{k}.jsonl"; rb, lb = show(ref, rel), show(ref, rel + ".logs.jsonl.gz")
-                if rb is None or lb is None: continue
-                nm = {json.loads(l)["i"]: json.loads(l)["name"] for l in rb.decode().splitlines() if l.strip()}
-                lp = tmp / f"{L}_{w}_{k}.gz"; lp.write_bytes(lb)
-                for win in SR.iter_windows(lp):
-                    i = win["i"] + OFF[w]
-                    if win["i"] not in want[w]: continue
-                    arms, bad = SR.score_window(win, vmaf, ssim); name[i] = nm.get(win["i"], str(win["i"]))
-                    for slot, sc in arms.items():
-                        key = L if slot == "ml" else slot
-                        if slot != "ml" and L != "r15": continue
-                        reqs = ((win["logs"][slot].get("extra") or {}).get("requests")) or []
-                        ts = reqs[0]["start"] if reqs and reqs[0].get("start") else float("inf")
-                        if i in S[key]:
-                            dups[key] += 1                                    # duplicate (arm, window): keep the first complete session by start time
-                            if ts >= T[key][i]: continue
-                        S[key][i] = sc; T[key][i] = ts
-                    c = ((((win["logs"].get("ml") or {}).get("extra") or {}).get("meta") or {}).get("candidate") or {})
-                    if "ml" in win["logs"]: meta[L][(c.get("config"), c.get("frozen_verified"), str(c.get("tree_sha256"))[:10])] += 1
-    sim = {}
-    for s in a.sim:
-        L, p = s.split("="); sim[L] = {json.loads(l)["i"]: json.loads(l)["m"] for l in Path(p).read_text().splitlines() if l.strip()}
-    groups = {"all": None}
-    if a.groups:
-        for k, v in json.loads(Path(a.groups).read_text()).items():
-            groups[k] = set(v)
-    R = {"windows_expected": sum(len(v) for v in want.values()), "rows": {k: len(S[k]) for k in S}, "meta": {L: {str(k): v for k, v in c.items()} for L, c in meta.items()},
-         "missing_per_arm": {k: sorted(i for w in want for i in (x + OFF[w] for x in want[w]) if i not in S.get(k, {})) for k in labels + ["dashjs_throughput", "dashjs_bola"]}, "duplicates_dropped": dict(dups), "groups": {}}
-    for gname, gids in groups.items():
-        G = {}
-        for L in labels:
-            d = {}
-            for ref_, nm_ in (("dashjs_throughput", "minus_thr"), ("dashjs_bola", "minus_bola")) + ((("r15", "minus_r15"),) if L != "r15" else ()):
-                common = sorted(i for i in S.get(L, {}) if i in S.get(ref_, {}) and (gids is None or i in gids))        # complete cases per (candidate, comparator) pair
-                if len(common) < 3: d[nm_] = {"n": len(common)}; continue
-                rec = [name[i].split("#")[0] for i in common]
-                for m in ("rebuffer_ratio", "vmaf_mean"):
-                    x = np.array([S[L][i][m] - S[ref_][i][m] for i in common], float); mean, ci, z = boot(x, rec, a.B)
-                    d[f"{m}_{nm_}"] = {"n": len(common), "recordings": len(set(rec)), "mean": mean, "ci95": ci, "z": z}
-            own = [i for i in S.get(L, {}) if gids is None or i in gids]
-            d["own_rows"] = len(own); d["rebuffer_ratio_mean"] = float(np.mean([S[L][i]["rebuffer_ratio"] for i in own])) if own else None; d["vmaf_mean"] = float(np.mean([S[L][i]["vmaf_mean"] for i in own])) if own else None
-            if L in sim:
-                both = [i for i in own if i in sim[L]]
-                if both:
-                    sm = np.mean([sim[L][i]["rebuffer_ratio"] for i in both]); d["rho_browser_over_sim_rebuffer"] = float(np.mean([S[L][i]["rebuffer_ratio"] for i in both]) / sm) if sm > 0 else None
-            G[L] = d
-        G["comparators"] = {k: {"rows": len([i for i in S.get(k, {}) if gids is None or i in gids]), "rebuffer_ratio_mean": float(np.mean([S[k][i]["rebuffer_ratio"] for i in S.get(k, {}) if gids is None or i in gids])) if S.get(k) else None} for k in ("dashjs_throughput", "dashjs_bola")}
-        R["groups"][gname] = G
-    if a.earlier_r15:
-        old = {json.loads(l)["i"]: json.loads(l)["arms"]["ml"] for l in Path(a.earlier_r15).read_text().splitlines() if l.strip()}
-        R["noise_floor_r15_new_minus_old"] = {}
-        for gname, gids in groups.items():
-            ids = sorted(i for i in S.get("r15", {}) if i in old and (gids is None or i in gids))
-            if len(ids) >= 3:
-                rec = [name[i].split("#")[0] for i in ids]
-                for m in ("rebuffer_ratio", "vmaf_mean"):
-                    mean, ci, z = boot(np.array([S["r15"][i][m] - old[i][m] for i in ids], float), rec, a.B)
-                    R["noise_floor_r15_new_minus_old"].setdefault(gname, {})[m] = {"n": len(ids), "mean": mean, "ci95": ci, "z": z, "sd_per_window": float(np.std([S["r15"][i][m] - old[i][m] for i in ids]))}
-    (out / "screen.json").write_text(json.dumps(R, indent=1)); print(json.dumps({k: R[k] for k in ("windows_expected", "rows", "meta")}, indent=1)); print("missing per arm:", {k: len(v) for k, v in R["missing_per_arm"].items()})
-    for g, G in R["groups"].items():
-        for L in labels:
-            print(g, L, {k: (v.get("n"), round(v["mean"], 5), [round(x, 5) for x in v["ci95"]], round(v["z"], 2)) for k, v in G[L].items() if isinstance(v, dict) and k.startswith("rebuffer") and "mean" in v})
+                if rb is None: continue
+                rows = {json.loads(l)["i"]: json.loads(l) for l in rb.decode().splitlines() if l.strip()}
+                for i_, r_ in rows.items(): names[(w, i_)] = r_.get("name")
+                for i, r in rows.items():
+                    for slot, arm in r["arms"].items():
+                        if "error" in arm:
+                            d[(L, w, i, slot)] = {"status": "FAIL", "error": arm["error"], "started": False, "attempts": arm.get("attempts")}
+                lp = tmp / f"{pf}_{k}_{L}_{w}.gz"
+                if lb is not None:
+                    lp.write_bytes(lb)
+                    for win in SR.iter_windows(lp):
+                        r = rows.get(win["i"])
+                        if r is not None and "row_sha256" in r:
+                            rowsha_checked += 1
+                            if r["row_sha256"] != hashlib.sha256(json.dumps(win).encode()).hexdigest(): rowsha_bad += 1
+                        for slot, Lg in win["logs"].items():
+                            started = any(e["type"] == "segment_loaded" for e in Lg["events"])
+                            arms, bad = SR.score_window({"i": win["i"], "logs": {slot: Lg}}, vmaf, ssim)
+                            reqs = ((Lg.get("extra") or {}).get("requests")) or []
+                            ts = reqs[0].get("start") if reqs else None
+                            meta = (((Lg.get("extra") or {}).get("meta")) or {})
+                            cand = meta.get("candidate") or {}
+                            dec = [x["ms"] for x in (Lg.get("extra") or {}).get("decisions", []) if "ms" in x]
+                            base = {"started": started, "ts": ts, "wait_ms": meta.get("wait_ms"), "dec_ms_med": float(np.median(dec)) if dec else None, "dec_ms_p95": float(np.percentile(dec, 95)) if dec else None}
+                            if slot in arms and not bad:
+                                sc = arms[slot]
+                                d[(L, w, win["i"], slot)] = {**base, "status": "ok", "rebuffer_ratio": sc["rebuffer_ratio"], "vmaf_mean": sc["vmaf_mean"], "first_rung": sc.get("first_rung"),
+                                                             "identity": (cand.get("config"), cand.get("tree_sha256"), cand.get("frozen_verified")) if slot == "ml" else None}
+                            else:
+                                d[(L, w, win["i"], slot)] = {**base, "status": "FAIL", "error": "unscorable log", "started": started}
+        sess[(pf, k)] = d
+    prov["row_sha256"] = {"checked": rowsha_checked, "mismatch": rowsha_bad, "note": "rows of non-blind runs carry no row_sha256" if not rowsha_checked else ""}
+    # per window: single source (A3), classification (A2), identity (A8)
+    slots = lambda L: ["ml", "dashjs_throughput", "dashjs_bola"] if L == "r15" else ["ml"]  # noqa: E731
+    armkey = lambda L, slot: L if slot == "ml" else slot  # noqa: E731
+    windows = []; classes = collections.Counter(); replay = []; ident_bad = []; unclass = []; per_arm_fail = collections.defaultdict(collections.Counter)
+    pos_run = 0; seen_slice_pos = collections.defaultdict(int)
+    for w in lists:
+        for j, i in enumerate(lists[w]):
+            k = j % S["n"]; pos = (sum(len(lists[x][k::S["n"]]) for x in lists if list(lists).index(x) < list(lists).index(w)) + (j // S["n"]))
+            cands = [(pf, k) for pf in S["prefixes"] if sess.get((pf, k))]
+            def complete(src):
+                dd = sess[src]; ok = True
+                for L in labels:
+                    for sl in slots(L):
+                        e = dd.get((L, w, i, sl))
+                        if not e or e["status"] != "ok": return False
+                        if sl == "ml" and not (e["identity"] and e["identity"][0] == ident[L]["config"] and e["identity"][1] == ident[L]["tree_sha256"] and e["identity"][2] is True): return False
+                return True
+            full = [c for c in cands if complete(c)]
+            src = full[0] if full else (cands[0] if cands else None)
+            rec = {"week": w, "i": i + OFF[w], "pos": pos, "name": names.get((w, i)), "recording": str(names.get((w, i))).split("#")[0], "slice": k, "source": branches[src]["branch"] if src else None, "source_tip": branches[src]["tip"] if src else None, "reassigned": bool(src and src[0] == "screenR"), "arms": {}}
+            first = set()
+            for L in labels:
+                for sl in slots(L):
+                    key = armkey(L, sl); e = sess[src].get((L, w, i, sl)) if src else None
+                    if e is None:
+                        rec["arms"][key] = {"status": "UNCLASSIFIED", "reason": "no row for this (arm, window) on the source branch"}; unclass.append((w, i, key)); classes["UNCLASSIFIED"] += 1; per_arm_fail[key]["UNCLASSIFIED"] += 1; continue
+                    if e["status"] == "ok":
+                        if sl == "ml" and not (e["identity"] and e["identity"][0] == ident[L]["config"] and e["identity"][1] == ident[L]["tree_sha256"] and e["identity"][2] is True):
+                            rec["arms"][key] = {"status": "IDENTITY_FAIL", "identity": e["identity"]}; ident_bad.append((w, i, key)); classes["IDENTITY_FAIL"] += 1; per_arm_fail[key]["IDENTITY_FAIL"] += 1; continue
+                        rec["arms"][key] = {k_: e[k_] for k_ in ("status", "rebuffer_ratio", "vmaf_mean", "first_rung", "ts", "wait_ms", "dec_ms_med", "dec_ms_p95")}; first.add(e["first_rung"])
+                    else:
+                        cl = classify(e.get("error"), e.get("started")); rec["arms"][key] = {"status": cl + "_FAIL" if cl != "UNCLASSIFIED" else "UNCLASSIFIED", "error": str(e.get("error"))[:200]}
+                        classes[cl] += 1; per_arm_fail[key][cl] += 1
+                        if cl == "HARNESS": replay.append({"slice": k, "arm": key, "window": i + OFF[w], "week": w, "branch": branches[src]["branch"]})
+                        if cl == "UNCLASSIFIED": unclass.append((w, i, key))
+            rec["first_rung_mismatch"] = len({x for x in first if x is not None}) > 1
+            windows.append(rec)
+    prov["failure_classes"] = dict(classes); prov["failures_per_arm"] = {k_: dict(v) for k_, v in per_arm_fail.items()}; prov["replay_list_harness"] = replay
+    prov["unclassified"] = [list(x) for x in unclass]; prov["identity_failures"] = [list(x) for x in ident_bad]
+    prov["first_rung_mismatch_windows"] = [r["i"] for r in windows if r["first_rung_mismatch"]]
+    prov["windows_by_source"] = dict(collections.Counter(r["source"] for r in windows)); prov["mixed_source_windows"] = 0
+    prov["verdict_input"] = "REFUSED" if (unclass or rowsha_bad or ident_bad or len(windows) != S["expect"]) else ("PENDING_HARNESS_REPLAY" if replay else "OK")
+    prov["refusal_reasons"] = [x for x, c in (("unclassified missing sessions", unclass), ("row_sha256 mismatch", rowsha_bad), ("identity failures present (sessions refused)", ident_bad), ("harness failures await re-play (up to 3 attempts)", replay)) if c]
+    # A6: arm-order diagnostic from non-outcome fields (cpu_busy is not logged)
+    t0 = {}
+    for r in windows:
+        ts = [v.get("ts") for v in r["arms"].values() if v.get("ts")]
+        if ts: t0.setdefault(r["slice"], []).append(min(ts))
+    smin = {k_: min(v) for k_, v in t0.items()}
+    diag = collections.defaultdict(lambda: collections.defaultdict(list))
+    for r in windows:
+        host = "reassigned" if r["reassigned"] else "original"
+        for key, v in r["arms"].items():
+            if v.get("status") != "ok": continue
+            if v.get("ts"): diag[(key, host)]["start_offset_min"].append((v["ts"] - smin[r["slice"]]) / 60000.0)
+            if v.get("wait_ms") is not None: diag[(key, host)]["wait_ms"].append(v["wait_ms"])
+            if v.get("dec_ms_med") is not None: diag[(key, host)]["decision_ms_med"].append(v["dec_ms_med"])
+    prov["A6_arm_order_diagnostic"] = {"note": "cpu_busy is not logged by the harness; non-outcome fields used: session start offset within the slice (min), wait_ms, per-decision latency (ML)",
+                                       "by_label_host": {f"{k_[0]}|{k_[1]}": {m: {"n": len(v), "median": float(np.median(v)), "p95": float(np.percentile(v, 95))} for m, v in d.items()} for k_, d in diag.items()}}
+    (out / "windows.json").write_text(json.dumps(windows)); (out / "provenance.json").write_text(json.dumps(prov, indent=1))
+    print(json.dumps({k_: prov[k_] for k_ in ("set", "report_commit", "verdict_input", "refusal_reasons", "failure_classes", "windows_by_source", "row_sha256")}, indent=1))
+    print("branches found", len(prov["branches_found"]), "missing", len(prov["branches_missing"]), "| harness replays", len(replay), "| first_rung_mismatch windows", len(prov["first_rung_mismatch_windows"]))
 
 
 if __name__ == "__main__":
