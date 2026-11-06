@@ -340,6 +340,15 @@ Pairing and metrics (plan):
   - Note: the pooled primary of 610 is now 64% windows4_dev, which is Puffer 2022 rather than the 2023 rp13 week. The registered per-source reporting matters. A candidate whose gain comes from one source only should be read with that in mind.
 - W1 e575f4ec (15:07Z, run launch): the dev4 loader pins windows4_dev.npz to the verified sha256 (ec18663f...) and refuses any other file. The sparse checkout adds only `datasets/puffer/windows4_dev.*`; windows4_test is never fetched by workers. CONFIRMED. At 15:25Z the screen is running (29 `claude/r14-w1-screen-*` branches).
 
+### C1 planner buffer margin: SEL VMAF cost (W3 2dad8e31, descriptive, sim-untrusted): REPRODUCED exactly (`v/c1_vmaf.py`, cell rows only)
+- SEL 1200, paired per window against c01 (final = members 0 and 2; none = plain sim15, with c01 none = sel_s2d). Window bootstrap 2000, seed 14.
+  - bm0.3: dVMAF -0.059 [-0.081, -0.038] final, -0.076 none. dRebuf +0.0001 / 0.0000.
+  - bm0.6: dVMAF -0.107 [-0.135, -0.080] final, -0.112 none. dRebuf +0.0003 / +0.0001.
+  - The cost falls on slow windows (bm0.3 -0.14; bm0.6 -0.25); normal windows gain slightly.
+- VERDICT on C1 bm0.6 (c10): KILLED by W3's own registered rule ('R16 SEL re-rank' 11:18:34Z: c09/c10 killed if pooled VMAF is lower than c01's by more than 0.1). The VMAF loss is over 0.1 under both profiles. W3's LEDGER calls this a 'recommendation for delta 0.3'; it should be recorded as a kill.
+  - In the browser screen, c1b (bm0.6) is also expected to fail screen rule (b), VMAF loss <= 0.1, unless the browser VMAF cost differs.
+- Note: neither margin lowers sim stalls. A stall benefit, if any, must come from the browser.
+
 ## 3. Data hygiene
 - R16-V self-disclosure (15:35-15:45Z).
   - What happened: while fetching W3's SEL rows for c01/c09/c10, my script concatenated EVERY `.jsonl` in each `r16-w3-sel-*` branch tree. Each branch carries the whole repository, so this included R15 CONF rows (`pipeline/r14/w3/cand15/runs/m/conf_r15_r150k76/`) and older rounds' confirm rows. They went into scratch files.
