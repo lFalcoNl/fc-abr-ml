@@ -90,7 +90,9 @@ def _prof(sel: dict, j: int) -> Path:
 
 
 def _nrows(d: Path, key: str) -> int:
-    return sum(sum(1 for _ in open(f)) for f in d.glob(f"{key}.s*of*.jsonl"))
+    fs = list(d.glob(f"{key}.s*of*.jsonl"))
+    assert len({f.name.rsplit(".s", 1)[1].split("of")[1] for f in fs}) <= 1, ("mixed shardings", d, key)   # R16-V guard: one sharding per arm directory
+    return sum(sum(1 for _ in open(f)) for f in fs)
 
 
 def prepare(items: list, listf: Path, tag: str, n: int) -> None:
@@ -208,9 +210,11 @@ def main():
         Lm = [loss(br, m, ids)[0] for m in mem]
         sd = float(np.std(Lm, ddof=1)) if len(Lm) > 1 else 0.0
         log["evals"].append({"profile": pname(sel) + "_ENS" + tag, "sel": sel, "members": list(js), "loss": L, "member_losses": Lm, "member_loss_sd": sd, "per_arm": per})
+        memlosses[pname(sel) + tag] = Lm
         (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
         print(pname(sel) + "_ENS" + tag, round(L, 4), "sd", round(sd, 4), {a: (round(v["r"], 3), round(float(np.std([x for x in v["r_members"] if x])), 3)) for a, v in per.items()}, flush=True)
         return L, sd
+    memlosses = {}
     cur = {}
     curL, _ = ens({}, SCREEN_J, "3")
     while True:
@@ -226,7 +230,10 @@ def main():
             note = f"x{m:g} within member sd of x1 ({L:.4f} vs {res[(g, 1.0)][0]:.4f}, sd {sd:.4f}): measured x1 taken"
             m, (L, sd) = 1.0, res[(g, 1.0)]
         step = {"from": pname(cur), "best": pname({**cur, g: m}), "loss_before": curL, "loss_after": L, "member_loss_sd": sd, "cut": 1 - L / curL if curL > 0 else 0.0, "note": note}
-        step["enters"] = bool(curL > 0 and L <= 0.8 * curL and (curL - L) > sd)
+        dl = np.array(memlosses[pname(cur) + "3"]) - np.array(memlosses[pname({**cur, g: m}) + "3"])      # per-member loss gains vs the current profile
+        sd_pair = float(np.std(dl, ddof=1))
+        step["paired_gain_sd"] = sd_pair
+        step["enters"] = bool(curL > 0 and L <= 0.8 * curL and (curL - L) > sd and (curL - L) > sd_pair)   # coordinator 13:03Z: unpaired AND paired
         log["steps"].append(step)
         (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
         print("STEP", step, flush=True)
