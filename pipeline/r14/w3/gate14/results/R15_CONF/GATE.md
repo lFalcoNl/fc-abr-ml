@@ -1,4 +1,4 @@
-# R14 dev-holdout gate: PASS
+# R15 CONF single look (600 windows): PASS  [title corrected; content unchanged]
 
 Candidate R15_CONF. 600 windows, 600 recordings, B=10000, seed 14050. analysis14 19fbb1887094aec9 from git 6f48192f (matches HASHES14.json). Primary: 10 of 10 Holm-rejected (all); min z 7.93. analysis14 gate: primary_all_rejected True, secondary_ok True (0 violations of 80 cells) -> gate_holds True.
 

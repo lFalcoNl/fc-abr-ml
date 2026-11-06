@@ -1,4 +1,4 @@
-# R14 dev-holdout gate: FAIL  (STAND-IN PLUMBING TEST, NOT A GATE RESULT)
+# R15 SEL development gate (s2_r150; SEL rows, results_standin dir): FAIL  [title corrected; content unchanged]
 
 Candidate s2_r150. 1200 windows, 1200 recordings, B=10000, seed 14050. analysis14 19fbb1887094aec9 from git origin/main (matches HASHES14.json). Primary: 10 of 10 Holm-rejected (all); min z 3.66. analysis14 gate: primary_all_rejected True, secondary_ok False (4 violations of 80 cells) -> gate_holds False.
 

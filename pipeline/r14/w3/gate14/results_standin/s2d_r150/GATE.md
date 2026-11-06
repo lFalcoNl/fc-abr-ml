@@ -1,4 +1,4 @@
-# R14 dev-holdout gate: PASS  (STAND-IN PLUMBING TEST, NOT A GATE RESULT)
+# R15 SEL development gate (s2d_r150; SEL rows, results_standin dir): PASS  [title corrected; content unchanged]
 
 Candidate s2d_r150. 1200 windows, 1200 recordings, B=10000, seed 14050. analysis14 19fbb1887094aec9 from git origin/main (matches HASHES14.json). Primary: 10 of 10 Holm-rejected (all); min z 4.35. analysis14 gate: primary_all_rejected True, secondary_ok True (0 violations of 80 cells) -> gate_holds True.
 

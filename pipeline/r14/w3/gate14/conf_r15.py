@@ -78,7 +78,7 @@ def score(ref):
                 r["slow"] = r["stratum"] == "slow"
                 g.write(json.dumps(r) + "\n")
     subprocess.run([sys.executable, "-I", str(HERE / "score_gate14.py"), "--cand", "R15_CONF", "--expect-n", "600", "--b", "10000",
-                    "--analysis-commit", ref], cwd=HERE, check=True)
+                    "--analysis-commit", ref, "--title", "R15 CONF single look (600 windows)"], cwd=HERE, check=True)
 
 
 if __name__ == "__main__":

@@ -83,6 +83,7 @@ def main():
     ap.add_argument("--b", type=int, default=10000)
     ap.add_argument("--seed", type=int, default=14050)
     ap.add_argument("--analysis-commit", default="origin/main")
+    ap.add_argument("--title", default=None, help="GATE.md title (default: 'R14 dev-holdout gate'; stand-in runs are labelled as plumbing tests unless a title is given)")
     ap.add_argument("--expect-n", type=int, default=None, help="expected windows (real look: 1500; default 1500 unless --standin)")
     a = ap.parse_args()
     d = HERE / ("results_standin" if a.standin else "results") / a.cand
@@ -148,7 +149,7 @@ def main():
     secs = {x: (sum(r.get("secs", 0) for r in by_arm[x]) / max(1, len(by_arm[x]))) for x in ALL_ARMS}
     out["mean_secs_per_window_per_arm"] = secs
     (d / "gate.json").write_text(json.dumps(out, indent=1))
-    L = [f"# R14 dev-holdout gate: {out['decision']}" + ("  (STAND-IN PLUMBING TEST, NOT A GATE RESULT)" if a.standin else ""), "",
+    L = [(f"# {a.title}: {out['decision']}" if a.title else f"# R14 dev-holdout gate: {out['decision']}" + ("  (STAND-IN PLUMBING TEST, NOT A GATE RESULT)" if a.standin else "")), "",
          f"Candidate {a.cand}. {res['n_windows']} windows, {res['n_recordings']} recordings, B={a.b}, seed {a.seed}. "
          f"analysis14 {a_sha[:16]} from git {a.analysis_commit} (matches HASHES14.json). Primary: {res['passed']} of {res['of']} Holm-rejected "
          f"({'all' if prim_ok else 'NOT all'}); min z {zmin:.2f}. analysis14 gate: primary_all_rejected {G['primary_all_rejected']}, "

@@ -78,7 +78,7 @@ def main():
         extra[name] = {(c, k): pooled_delta(rows["ml"], rows[c], k) for c in COMP for k in ("total_bytes", "redownload_bytes")}
         cells.append(name)
         log = open(HERE / "results_standin" / f"{name}.log", "w")
-        procs.append(subprocess.Popen([sys.executable, "-I", str(HERE / "score_gate14.py"), "--cand", name, "--standin", "--b", B, "--analysis-commit", REF], cwd=HERE, stdout=log, stderr=log))
+        procs.append(subprocess.Popen([sys.executable, "-I", str(HERE / "score_gate14.py"), "--cand", name, "--standin", "--b", B, "--analysis-commit", REF, "--title", f"R15 SEL development gate ({name}; SEL rows, results_standin dir)"], cwd=HERE, stdout=log, stderr=log))
     for p in procs:
         assert p.wait() == 0, "score_gate14 failed (see results_standin/<cell>.log)"
     rows = []
