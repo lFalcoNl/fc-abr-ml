@@ -16,6 +16,10 @@ job() {  # job LIST OUT PROFILE
   for k in 0 1 2 3; do [ "$(grep -c '^DONE' /tmp/lc16_${O}_$k.log)" -ge 3 ] || { echo "SHARD FAILED $O $k"; tail -3 /tmp/lc16_${O}_$k.log; exit 1; }; done
   echo "DONE $O $(date -u +%TZ)"
 }
+if [ "${1:-}" = dev4 ]; then                                  # coordinator 16:21Z: the 392 dev4 primary windows only
+  for P in none_j0 none_j1 none_j2 none_j3 none_j4 final_j0 final_j1 final_j2 final_j3 final_j4; do job dev4 r16twin_dev4_comps_$P $PR/$P.json; done
+  echo LOCAL_COMPS_DONE dev4; exit 0
+fi
 for m in 0 2; do job sel r16sel_comps_j$m $PR/final_j$m.json; done
 for L in w1scr calib_slow; do for P in none_j0 none_j1 none_j2 none_j3 none_j4 final_j0 final_j1 final_j2 final_j3 final_j4; do job $L r16twin_${L}_comps_$P $PR/$P.json; done; done
 echo LOCAL_COMPS_DONE

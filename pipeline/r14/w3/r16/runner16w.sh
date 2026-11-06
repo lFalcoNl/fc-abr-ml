@@ -8,17 +8,17 @@
 # Rows -> cand15/runs/m/r16twin_<list>_<tag>_<profile>, pushed to branch r16-w3-twin-<tag>.
 set -euo pipefail
 W3=$(cd "$(dirname "$0")/.." && pwd); ROOT=$(cd "$W3/../../.." && pwd); C=$W3/cand15
-ARM=$1
+ARM=$1; LISTS=${2:-"w1scr calib_slow"}     # optional 2nd arg: lists (w1scr calib_slow dev4)
 BASE=srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch
 KIT=d8a4cde7
 if [ "$ARM" = comps ]; then TAG=comps; elif [ "$ARM" = "$BASE" ]; then TAG=R15; else TAG=${ARM#${BASE}_}; fi
 cd "$ROOT"
 bash "$W3/r16/setup16.sh" > /tmp/setup16.log 2>&1; tail -2 /tmp/setup16.log; grep -q SETUP16_OK /tmp/setup16.log || { echo "SETUP FAILED (see /tmp/setup16.log)"; exit 1; }
-declare -A NPZ=([w1scr]=/home/user/w1scr_windows.npz [calib_slow]=/home/user/calib300_windows.npz)
-declare -A BR=([w1scr]=r16-w3-w1scrdata [calib_slow]=r16-w3-calibdata)
-declare -A FN=([w1scr]=w1scr_windows.npz [calib_slow]=calib300_windows.npz)
-declare -A SHA=([w1scr]=13fdb31dc39d7112 [calib_slow]=3373666176edb35d)
-for L in w1scr calib_slow; do
+declare -A NPZ=([w1scr]=/home/user/w1scr_windows.npz [calib_slow]=/home/user/calib300_windows.npz [dev4]=/home/user/dev4_windows.npz)
+declare -A BR=([w1scr]=r16-w3-w1scrdata [calib_slow]=r16-w3-calibdata [dev4]=r16-w3-dev4data)
+declare -A FN=([w1scr]=w1scr_windows.npz [calib_slow]=calib300_windows.npz [dev4]=dev4_windows.npz)
+declare -A SHA=([w1scr]=13fdb31dc39d7112 [calib_slow]=3373666176edb35d [dev4]=1080344584f14ed9)
+for L in w1scr $LISTS; do
   [ -f ${NPZ[$L]} ] || { git fetch -q origin ${BR[$L]} && git show FETCH_HEAD:${FN[$L]} > ${NPZ[$L]}; }
   [ "$(sha256sum ${NPZ[$L]} | cut -c1-16)" = ${SHA[$L]} ] || { echo "$L npz sha mismatch"; exit 1; }
 done
@@ -84,7 +84,7 @@ assert ok,'PREFLIGHT ABORT'
 "
 rm -rf $C/runs/m/_pfw_* $C/lists/_pf_w1scr*
 OUTS=()
-for L in w1scr calib_slow; do
+for L in $LISTS; do
   for P in none_j0 none_j1 none_j2 none_j3 none_j4 final_j0 final_j1 final_j2 final_j3 final_j4; do
     O=r16twin_${L}_${TAG}_$P
     for k in 0 1 2 3; do ( run_arm $L $O $PR/$P.json --shard $k/4 > /tmp/${O}_$k.log 2>&1 || echo FAIL >> /tmp/${O}_$k.log ) & done
@@ -94,7 +94,7 @@ for L in w1scr calib_slow; do
   done
 done
 cd "$ROOT"
-B=r16-w3-twin-$TAG
+B=r16-w3-twin-$TAG${2:+-$(echo $LISTS | tr " " "-")}
 git checkout -q -B $B
 for O in "${OUTS[@]}"; do git add -f pipeline/r14/w3/cand15/runs/m/$O; done
 git commit -q -m "R16 twin rows: $ARM on w1scr + calib_slow, profiles none/final j0-4" || true
