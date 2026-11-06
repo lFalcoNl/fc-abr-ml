@@ -21,6 +21,8 @@ def load(d, expect):
     d = Path(d); prov = json.loads((d / "provenance.json").read_text()); W = json.loads((d / "windows.json").read_text())
     if prov["verdict_input"] != "OK": raise SystemExit(f"REFUSED: {d} provenance verdict_input = {prov['verdict_input']} {prov.get('refusal_reasons')}")
     if len(W) != expect: raise SystemExit(f"REFUSED: {len(W)} windows, expected {expect}")
+    nm = sum(1 for r in W if r["first_rung_mismatch"])
+    if nm > 0.02 * len(W): raise SystemExit(f"REFUSED: {nm} of {len(W)} windows have an ML first-rung mismatch (> 2%)")
     return prov, W
 
 
@@ -90,8 +92,10 @@ def main():
     main_r = rules(Wp, ids, G, Vi, Vc, rec, arm_fail, sec_pt, B)
     cc_r = rules(Wp, ids, G, Vc, Vc, rec, arm_fail, sec_pt, B)
     ex_ids = [r["i"] for r in Wp if not r["reassigned"]]; ex_r = rules(Wp, ex_ids, G, Vi, Vc, rec, arm_fail, sec_pt, B)
-    sens = {"complete_case": {L: cc_r[L]["pass"] for L in CANDS}, "excluding_reassigned_slices": {L: ex_r[L]["pass"] for L in CANDS}, "n_after_exclusion": len(ex_ids)}
+    allarm_ids = [r["i"] for r in Wp if not r.get("first_rung_mismatch_all_arms")]; al_r = rules(Wp, allarm_ids, G, Vi, Vc, rec, arm_fail, sec_pt, B)
+    sens = {"drop_all_arm_first_rung_mismatch": {L: al_r[L]["pass"] for L in CANDS}, "n_after_all_arm_drop": len(allarm_ids), "complete_case": {L: cc_r[L]["pass"] for L in CANDS}, "excluding_reassigned_slices": {L: ex_r[L]["pass"] for L in CANDS}, "n_after_exclusion": len(ex_ids)}
     fragile = [L for L in CANDS if main_r[L]["pass"] != ex_r[L]["pass"]]
+    tips = {"primary": pprov.get("tips"), "secondary": (sprov.get("tips") if a.secondary else None)}
     pos = sorted(Wp, key=lambda r: r["pos"]); terc = [pos[:len(pos) // 3], pos[len(pos) // 3: 2 * len(pos) // 3], pos[2 * len(pos) // 3:]]
     by_pos = {f"pos_t{t + 1}": {L: pair(Vi, rec, [r["i"] for r in rs], L, "r15", 0, B) for L in CANDS} for t, rs in enumerate(terc)}
     srcs = {"rp_218": [r["i"] for r in Wp if r["week"] in ("rp13", "rp9")], "w4dev_392": [r["i"] for r in Wp if r["week"] == "dev4"]}
@@ -129,10 +133,11 @@ def main():
         if len(sel) >= 3: floor = boot([Vs[i]["r15"][0] - old[i] for i in sel], [recs[i] for i in sel], B)
     passers = [L for L in CANDS if main_r[L]["pass"] and L not in DESC]
     winner = min(passers, key=lambda L: main_r[L]["a_cand_minus_r15_rebuffer"]["mean"]) if passers else None
-    out = {"primary_provenance_commit": pprov["report_commit"], "desc_only": sorted(DESC), "arm_failures_primary": arm_fail, **hz, "secondary": sec_info, "main_imputed": main_r, "sensitivities": sens, "fragile_flag_candidates": fragile,
+    out = {"primary_provenance_commit": pprov["report_commit"], "tip_map": tips, "desc_only": sorted(DESC), "arm_failures_primary": arm_fail, **hz, "secondary": sec_info, "main_imputed": main_r, "sensitivities": sens, "fragile_flag_candidates": fragile,
            "by_play_position": by_pos, "by_source": by_src, "heterogeneity_rp218_vs_w4dev": het, "strict_slow_ML_minus_Thr_and_required_N": adv, "winner": winner, "rho_descriptive_strict_slow": rho, "r15_replay_spread_descriptive": floor,
            "advance": bool(winner and adv[winner]["advance_ok"]), "secondary_incomplete": sec_pt is None}
     if a.out: Path(a.out).write_text(json.dumps(out, indent=1, default=float))
+    print("tip map (primary branches read):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["primary"] or {}).items()}); print("tip map (secondary):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["secondary"] or {}).items()})
     print("ARM failures (primary):", arm_fail, hz)
     for L in CANDS:
         r = main_r[L]; tag = "DESCRIPTIVE ONLY" if L in DESC else ("PASS" if r["pass"] else ("INCOMPLETE(d)" if r["rules"]["d"] is None else "FAIL"))
