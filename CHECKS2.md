@@ -412,3 +412,9 @@ Code: pipeline/r17/v2/step0/v2_step0.py, my own; it reuses my R16 T3 scorer, whi
 - Pooled mean: +0.009924. Bootstrap 20th percentile: −0.002610 (SD_boot 0.013551). Not borderline: |p20| > 0.1 × SD.
 RESULT (R16-V2): Step 0 does NOT REPRODUCE (p20 ≤ 0). Per §2, R17 STOPS: the excess on these windows is not distinguishable from replay noise at the registered one-sided 80% level.
 I will next compare this with W1's registered-script output under the §R17-7 tolerance.
+
+## §R17-10 Step 0 comparison with W1's registered output (claude/r17-kit 66af6293, realdash14/results/r17/step0/) under §R17-7: AGREE
+- Inputs: the same 5 tips. 100/100 sessions are ok in both runs, with 0 failures, 0 identity failures and 0 row_sha256 mismatches. Windows used are identical, in the same order.
+- Per-window replay-mean difference: max |Δ| 5.6e-17 (tolerance 1e-6). Pooled mean: Δ 5e-18. Bootstrap p20: Δ 1.1e-17 (same draws, tolerance 1e-9). B 4000, seed 17, 9 recording clusters.
+- Decision: REPRODUCES = False in both. Not borderline.
+FINAL: AGREE. Step 0 does not reproduce, and per §2 R17 STOPS.
