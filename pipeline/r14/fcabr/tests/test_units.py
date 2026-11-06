@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import dataclasses
+import hashlib
 import itertools
 import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -16,8 +18,10 @@ from fcabr.config import DEFAULT_CONFIG, from_dict, load_config
 from fcabr.controller import Controller
 from fcabr.forecaster import N_FEATURES, TAUS, Calibration, quantile_curve, regime_label, session_features
 from fcabr.media import load_media
-from fcabr.planner import combine, pick, scenario_kbps, scenario_rows
-from fcabr.rollout import NO_LOCK, PlayerModel, decision_state, link_queue_kbit, with_abandon_cost
+from fcabr.objective import OBJECTIVES, build_objective
+from fcabr.planner import pick
+from fcabr.player_model import NO_LOCK, PlayerModel, decision_state, link_queue_kbit, with_abandon_cost
+from fcabr.risk import RISK_MODELS, build_risk, scenario_kbps, scenario_rows, weighted_mean
 from fcabr.state import Download, History, Observation
 from fcabr.ttp import CapacityPath, deliver, median_kbps, transfer_time
 
@@ -55,7 +59,7 @@ def test_config_hash_and_roundtrip(cfg):
 
 def test_config_refuses_tampering(tmp_path):
     d = json.loads(DEFAULT_CONFIG.read_text())
-    d["planner"]["stall_price"] = 41.0
+    d["objective"]["stall_price"] = 41.0
     p = tmp_path / "c.json"
     p.write_text(json.dumps(d))
     with pytest.raises(ValueError, match="sha256"):
@@ -232,7 +236,7 @@ def test_pick_and_combine():
     assert pick([1.0, 3.0, 3.0 + 1e-13, 2.0]) == 1
     assert scenario_rows((0.05, 0.2, 0.5)) == [2, 4, 7]
     v = np.asarray([[1.0, 2.0], [3.0, 4.0]])
-    assert np.allclose(combine(v, (3.0, 1.0)), [1.5, 2.5])
+    assert np.allclose(weighted_mean(v, (3.0, 1.0)), [1.5, 2.5])
 
 
 # ---- controller and adapters ----------------------------------------------------------------------------------------
@@ -286,12 +290,12 @@ def test_sim_policy_refuses_legacy_clamped_traces(cfg):
 
 
 def test_level_bins_key():
-    cal = Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_bins.json")
+    cal = Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_g8c_bins.json")
     lo, hi = cal.level_bins
     assert set(cal.maps) == {"b0", "b1", "b2"}
     assert cal.level_key(lo - 1.0) == "b0" and cal.level_key(lo) == "b1" and cal.level_key(hi + 1.0) == "b2"
     with pytest.raises(ValueError):
-        Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration.json").level_key(1000.0)
+        Calibration(DEFAULT_CONFIG.parent.parent / "data" / "calibration_g8c_cond.json").level_key(1000.0)
 
 
 @pytest.mark.parametrize("name", ["srch_abm", "srch_abm_rqall", "srch_abm_rqbins1"])
@@ -316,8 +320,9 @@ def test_jump_widens_the_continuation(cfg, media):
 
     s = decision_state(50, 4, 6.0, True, 3, [3] * 4, 0.0)
     one = dataclasses.replace(cfg.planner, horizon=1, jump=1)  # one continuation step: the max over a superset
-    v1 = Search(model(cfg, media, 8000.0), one).values(s)
-    v2 = Search(model(cfg, media, 8000.0), dataclasses.replace(one, jump=2)).values(s)
+    obj = build_objective(cfg.objective)
+    v1 = Search(model(cfg, media, 8000.0), one, obj).values(s)
+    v2 = Search(model(cfg, media, 8000.0), dataclasses.replace(one, jump=2), obj).values(s)
     assert all(b >= a for a, b in zip(v1, v2, strict=True)) and v1 != v2
 
 
@@ -378,3 +383,144 @@ def test_decider_probability_log_with_the_learned_rule(learned_cfg):
     _, checks, probs = run_decider(sess, 900.0, 30)
     assert checks > 0 and probs and all(0.0 <= p <= 1.0 for p in probs)
     assert sess.abandon.refetch == learned_cfg.abandon.refetch_rung
+
+
+def test_forecaster_and_calibration_must_belong_together(cfg, tmp_path, monkeypatch):
+    import fcabr.config as C  # noqa: N812
+
+    data = tmp_path / "data"
+    data.mkdir()
+    d = json.loads((C.PACKAGE / "data" / cfg.forecast.calibration).read_text())
+    d["forecaster_tag"] = "other"
+    (data / cfg.forecast.calibration).write_text(json.dumps(d))
+    (tmp_path / "models").symlink_to(C.PACKAGE / "models")
+    monkeypatch.setattr(C, "PACKAGE", tmp_path)
+    with pytest.raises(ValueError, match="calibration map for 'other'"):
+        C.forecaster_tag(cfg)
+
+
+def test_freeze_refuses_the_retired_forecaster():
+    from fcabr.frozen import RETIRED_FORECASTERS, write
+
+    assert "g8c" in RETIRED_FORECASTERS
+    with pytest.raises(ValueError, match="retired"):
+        write("srch_abm_rqbins1_never_j2_k76")
+
+
+def test_risk_registry(cfg):
+    assert set(RISK_MODELS) == {"quantile_paths", "trajectory_paths"}
+    risk = build_risk(cfg.risk)
+    with pytest.raises(ValueError, match=r"risk\.model"):
+        build_risk(dataclasses.replace(cfg.risk, model="nope"))
+    ctl = Controller(cfg, 0)
+    run_browser(ctl, 2500.0, 4)
+    fc = ctl.forecaster.forecast(ctl.history)
+    paths = risk.scenarios(fc)
+    assert len(paths) == len(cfg.risk.quantiles) and all(len(p) == cfg.risk.scenario_s for p in paths)
+    means = [float(p.mean()) for p in paths]  # quantile paths, lowest first
+    assert means == sorted(means)
+
+
+def test_objective_registry(cfg, media):
+    assert set(OBJECTIVES) == {"vmaf_stall"}
+    with pytest.raises(ValueError, match=r"objective\.model"):
+        build_objective(dataclasses.replace(cfg.objective, model="nope"))
+    obj, m = build_objective(cfg.objective), model(cfg, media, 8000.0)
+    s = decision_state(cfg.player.n_segments, 4, 6.0, True, 3, [3] * 4, 0.0)
+    shown = m.shown_vmaf(s, 1)
+    assert obj.path_value(m, s, 1, 0.5) == shown - cfg.objective.stall_price * 0.5
+    assert obj.score(m, s, 10.0) == 10.0 + cfg.objective.terminal_value_per_s * min(6.0, cfg.objective.terminal_cap_s)
+
+
+def test_single_scorer_is_mains_analysis14():
+    from fcabr.analysis import SCORER, pinned_sha256, scorer
+
+    assert hashlib.sha256(SCORER.read_bytes()).hexdigest() == pinned_sha256()
+    mod = scorer()
+    assert hasattr(mod, "__file__") and Path(mod.__file__) == SCORER
+
+
+# ---- R15 N3 / N3c -------------------------------------------------------------------------------------------------
+N3C = "srch_abm_rqbins1_never_j2_k76_f100_fs_swk5.15"
+
+
+def test_rollout_fastswitch_off_requests_only_the_new_segment(cfg, media):
+    m = model(cfg, media, 50_000.0)
+    s = decision_state(50, 6, 10.0, True, 1, [1] * 6, 0.0)
+    s2, _ = m.advance(s, 5, fast_switch=False)
+    assert s2.nmax == 6 and s2.last_dl[6] == 5 and s2.last_dl[:6] == (1,) * 6
+
+
+def test_choose_fast_switch_and_switch_cost():
+    from fcabr.planner import choose
+
+    on, off = np.array([1.0, 3.0, 2.0]), np.array([1.0, 3.0, 2.5])
+    assert choose(on)[:2] == (1, True)
+    assert choose(on, on.copy())[:2] == (1, True)  # ties: fastSwitch on
+    r, fs, final = choose(on, off, np.array([0.0, 1.0, 0.0]))
+    assert (r, fs) == (2, False) and final.tolist() == [1.0, 2.0, 2.5]
+
+
+def test_switch_table(cfg):
+    from fcabr.config import PACKAGE
+    from fcabr.planner import SwitchTable
+
+    t = SwitchTable(PACKAGE / "data" / "ssim_table.json")
+    d = t.switch_db(3, 5)
+    assert d[3] == 0.0 and d.shape == (8,) and (d >= 0).all()
+    assert d[0] == abs(t.db[0, 5] - t.db[3, 4])
+    assert t.switch_db(3, 5 + t.db.shape[1]).tolist() == d.tolist()  # index modulo the table
+
+
+def test_off_levers_keep_the_config_hash(cfg):
+    d = cfg.to_dict()
+    assert "fast_switch_action" not in d["planner"] and from_dict(d).sha256 == cfg.sha256
+    n3c = load_config(Path(DEFAULT_CONFIG).with_name(f"{N3C}.json"))
+    p = n3c.to_dict()["planner"]
+    assert p["fast_switch_action"] and p["switch_cost_per_db"] == 5.15 and p["switch_table"] == "ssim_table.json"
+    assert "data/ssim_table.json" in n3c.files_sha256
+    with pytest.raises(ValueError):
+        from_dict({**n3c.to_dict(), "planner": {**p, "switch_table": ""}})
+
+
+def test_n3c_controller_and_browser_fast_switch():
+    from fcabr.adapters import DeciderSession
+
+    n3c = load_config(Path(DEFAULT_CONFIG).with_name(f"{N3C}.json"))
+    ctl = Controller(n3c, 0)
+    sess = DeciderSession(ctl)
+    assert sess.fast_switch  # segment 0
+    rungs, _, _ = run_decider(sess, 40_000.0, 30)
+    assert max(rungs) == 7 and sess.fast_switch == ctl.last_fast_switch == ctl.log[-1].fast_switch
+    for e in ctl.log:  # no replacement recorded for a request with fastSwitch off
+        assert e.fast_switch or e.n_replaced == 0
+    assert SimPolicy(ctl).last_fast_switch == ctl.last_fast_switch
+
+
+def test_step_counts_replacement_and_total_kbit(cfg, media):
+    m = model(cfg, media, 50_000.0)
+    s = decision_state(50, 6, 10.0, True, 1, [1] * 6, 0.0)
+    s2, st = m.advance(s, 5)
+    n_rep = sum(s2.last_dl[i] == 5 for i in range(6))
+    assert n_rep >= 1 and st.redo_kbit > 0 and st.total_kbit == st.redo_kbit + media.size_row(6)[5]
+    _, st_off = m.advance(s, 5, fast_switch=False)
+    assert st_off.redo_kbit == 0.0 and st_off.total_kbit == media.size_row(6)[5]
+
+
+def test_n8_config_and_browser_session(cfg):
+    from fcabr.adapters import DeciderSession
+    from fcabr.config import PlannerConfig
+
+    n8 = load_config(
+        Path(DEFAULT_CONFIG).with_name("srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr.json")
+    )
+    assert n8.planner.switch_cost_in_rollout and n8.objective.redownload_price_per_kbit == 0.000529
+    assert (
+        set(PlannerConfig.OPTIONAL) <= set(n8.to_dict()["planner"])
+        and "total_kbit_price" not in n8.to_dict()["objective"]
+    )
+    with pytest.raises(ValueError):  # the rollout switch cost needs a kappa
+        p = {**n8.to_dict()["planner"], "switch_cost_per_db": 0.0, "switch_table": ""}
+        from_dict({**n8.to_dict(), "planner": p})
+    rungs, _, _ = run_decider(DeciderSession(Controller(n8, 0)), 8_000.0, 30)
+    assert len(rungs) == 30

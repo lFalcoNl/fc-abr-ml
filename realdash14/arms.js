@@ -85,8 +85,11 @@
           const ans = postSync("/decide", {sid: ctl.sid, k, buffer_s: bufLen(), playing: st.playing, last});
           cached = {k, rung: ans.rung, check: ans.check, ms: performance.now() - t0};
           if (ans.meta) ctl.extra.meta.candidate = ans.meta;
+          // R15 N3 (ML arm only: only fcabr N3 configs put fast_switch in the reply): this decision's dash.js fastSwitch setting, applied BEFORE dash.js prepares the quality
+          // change (4.7.4 reads streaming.buffer.fastSwitchEnabled only at StreamProcessor.js:672, synchronously after this rule returns); every new decision sets it explicitly.
+          if (typeof ans.fast_switch === "boolean" && cfg.fast_switch !== false) player.updateSettings({streaming: {buffer: {fastSwitchEnabled: ans.fast_switch}}});
           st.check[k] = !!ans.check;
-          ctl.extra.decisions.push({k, rung: ans.rung, check: ans.check, buffer_s: bufLen(), ms: cached.ms});
+          ctl.extra.decisions.push({k, rung: ans.rung, check: ans.check, buffer_s: bufLen(), ms: cached.ms, fast_switch: ans.fast_switch === undefined ? null : ans.fast_switch});
         }
         if (k === 0) return sr;                      // segment 0: no opinion, dash.js's default start rung plays (same for every arm); the service answer is only bookkeeping
         sr.quality = cached.rung;

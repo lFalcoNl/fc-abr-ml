@@ -23,13 +23,13 @@
   ]
  },
  "files_sha256": {
-  "data/calibration_bins.json": "dfac565330e3ec2fa6d5fe6fb42543db196d63040ae9e3975d544c7473431903",
+  "data/calibration_g8c_bins.json": "4fb43db886b90f76aefa7649eb23e819c71febf18ea6b4da19c4e4b77220ae69",
   "data/media.json": "c6f41c3ba249f9f054ccd70a34e47390563410710136c59522f1b6ea5364567e",
-  "models/forecaster_s0.npz": "682c990693bf64514960f6fd29fcc27cc2dbfe820e397efdeffd66618a1315cc",
-  "models/forecaster_s1.npz": "17920b0e29a6997a4accfc0c41c26d4297b360c171add8764863a13a5d172af8",
-  "models/forecaster_s2.npz": "ef4aa716e942a8e7a3a46bc7f66e6d09477f7d89157b8e12b32053a098bacb2a",
-  "models/forecaster_s3.npz": "cf1285791690c33507f35c21aef4caa31310f5145985dc514d982ac3bfa07d6a",
-  "models/forecaster_s4.npz": "1e8089b8a78835424e73852facc142cc032214772e04f5209f566f65ab7a3681",
+  "models/forecaster_g8c_s0.npz": "025e6b1968bf12d36d990910a28f5aff72dae42d23acd15da1b0caa44f77ab04",
+  "models/forecaster_g8c_s1.npz": "76c6d2d4d21751f931a3365a808789806145aca901f658b82f33cf17cdf7c7c5",
+  "models/forecaster_g8c_s2.npz": "28cb2d2a606a4ad1b4a132eafd94202b0c26a7a6fa6151ee877701be6f6f4f70",
+  "models/forecaster_g8c_s3.npz": "34063f65d70ab5d7d86d5151e699fa3726e9fc8df29a315428625a4cdb3f81ca",
+  "models/forecaster_g8c_s4.npz": "744020b4833619004c27b3c00ed4e0bc4990c5b93ec6d1e051a73e87c19797c3",
   "models/trigger_s0.npz": "eb4227bfcb37432a03c1869c4e09c444aaccd03c424f66e81620e613b380bfda",
   "models/trigger_s1.npz": "a8e77410b775bddde8790df58280c787133c9144df20d1cda892fc3a9e1b3d92",
   "models/trigger_s2.npz": "1944eae05d5991acdfed0c949eba994fd6a6caaaa02aac23b62bbc0ca9cf9d97",
@@ -37,32 +37,24 @@
   "models/trigger_s4.npz": "4a53dd8d769b70d06e54f2efcb55a87353fd094a70c6f07a888c75d4fa983f3b"
  },
  "forecast": {
-  "calibration": "calibration_bins.json",
+  "calibration": "calibration_g8c_bins.json",
   "calibration_mode": "level_bins",
-  "model": "forecaster_s{seed}.npz",
+  "model": "forecaster_g8c_s{seed}.npz",
   "regime_slow_mean4_kbps": 1500.0,
   "regime_slow_median_kbps": 6000.0
  },
  "name": "srch_abm_rqbins1_never_j2_k76",
- "planner": {
-  "beam": 1,
-  "horizon": 6,
-  "jump": 2,
-  "min_scenario_kbps": 1.0,
-  "quantiles": [
-   0.05,
-   0.2,
-   0.5
-  ],
-  "scenario_s": 128,
+ "objective": {
+  "model": "vmaf_stall",
   "stall_price": 40.0,
   "terminal_cap_s": 20.0,
-  "terminal_value_per_s": 2.0,
-  "weights": [
-   0.5,
-   0.3,
-   0.2
-  ]
+  "terminal_value_per_s": 2.0
+ },
+ "planner": {
+  "beam": 1,
+  "engine": "scalar",
+  "horizon": 6,
+  "jump": 2
  },
  "player": {
   "abandon_lock_frac": 0.9,
@@ -75,5 +67,23 @@
   "startup_buffer_s": 2.0,
   "top_buffer_target_s": 30.0
  },
- "sha256": "7a741aa221df6bf695f02bd85abb1703c2c2fdbe384cd843498fbf46b8306e18"
+ "risk": {
+  "min_scenario_kbps": 1.0,
+  "model": "quantile_paths",
+  "n_paths": 0,
+  "pool": "",
+  "pool_horizons_s": [],
+  "quantiles": [
+   0.05,
+   0.2,
+   0.5
+  ],
+  "scenario_s": 128,
+  "weights": [
+   0.5,
+   0.3,
+   0.2
+  ]
+ },
+ "sha256": "e5ef3930614963864a9356ed611300b08f73692c4d66475575b25da2a22484c1"
 }

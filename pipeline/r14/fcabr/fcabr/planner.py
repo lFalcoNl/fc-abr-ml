@@ -1,57 +1,39 @@
-"""Receding-horizon search over calibrated capacity scenarios.
+"""Receding-horizon search over capacity scenarios (scenarios and their aggregation: :mod:`fcabr.risk`; the value of
+a rollout: :mod:`fcabr.objective`).
 
-Scenarios. Each configured quantile ``q`` of the calibrated forecast gives a cumulative-capacity curve
-``c(t) = g * rate_q(g)`` on the forecast horizons ``g`` (running maximum, linear between horizons, the last rate
-beyond them); its per-second increments, floored at ``min_scenario_kbps``, form a :class:`~fcabr.ttp.CapacityPath`
-with the last measured RTT. Time 0 is the decision.
+On each scenario, for a first rung ``r`` the player model (:mod:`fcabr.player_model`) delivers the next segment, then
+the continuation is chosen greedily (beam ``beam``) for ``horizon`` more segments among hold and every change of at
+most ``jump`` rungs (clamped to the ladder), each step maximising the objective's score. The values are taken over
+the not yet played segments (index >= the playhead's segment at the decision).
 
-Objective. For a first rung ``r`` the player model (:mod:`fcabr.rollout`) delivers the next segment, then the
-continuation is chosen greedily (beam ``beam``) for ``horizon`` more segments among hold and every change of at
-most ``jump`` rungs (clamped to the ladder), each step maximising
+The risk model combines the scenario values into one value per first rung; the first rung with the highest value is
+played (ties to the lower rung).
 
-    J = sum of VMAF shown for the not yet played segments - stall_price x (stall + startup seconds)
-        + terminal_value_per_s x min(buffer at the end, terminal_cap_s)        (not at the end of the video)
+Two optional decision levers (R15; off in every configuration before N3c):
 
-The scenario values are combined with the configured weights; the first rung with the highest value is played
-(ties to the lower rung).
+* ``fast_switch_action`` (N3): during playback, the same search with dash.js fastSwitch off for the first request;
+  per first rung the better combined value of the two settings (ties: on). The chosen rung's setting is played.
+* ``switch_cost_in_rollout`` (N8): the same switch cost on every continuation switch inside each rollout.
+* ``switch_cost_per_db`` (N3c): the combined value of every first rung ``r != last`` is lowered by
+  kappa * |ssim_db[r][k] - ssim_db[last][k - 1]| (dB, :class:`SwitchTable`) before the pick.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
 from fcabr.config import PlannerConfig
-from fcabr.forecaster import TAUS, Forecast
-from fcabr.rollout import ModelState, PlayerModel, Step
+from fcabr.objective import Objective
+from fcabr.player_model import ModelState, PlayerModel, Step
+from fcabr.risk import RiskModel
 
 TIE_EPS = 1e-12
-
-
-def scenario_kbps(
-    grid_s: NDArray[np.float64], rate: NDArray[np.float32], n_s: int, floor: float
-) -> NDArray[np.float64]:
-    """Per-second capacity of the cumulative curve ``grid * rate`` over ``n_s`` seconds."""
-    s = np.concatenate([[0.0], grid_s])
-    c = np.concatenate([[0.0], np.maximum.accumulate(grid_s * rate)])
-    tail = max(float(rate[-1]), 1.0)
-    t = np.arange(n_s + 1, dtype=np.float64)
-    ct = np.where(t > s[-1], c[-1] + (t - s[-1]) * tail, np.interp(t, s, c))
-    return np.maximum(np.diff(ct), floor)
-
-
-def scenario_rows(quantiles: Sequence[float]) -> list[int]:
-    """Row of each scenario quantile in the forecast table."""
-    return [int(np.flatnonzero(np.isclose(TAUS, q))[0]) for q in quantiles]
-
-
-def combine(values: NDArray[np.float64], weights: Sequence[float]) -> NDArray[np.float64]:
-    """(scenarios, rungs) -> (rungs,): weighted mean over scenarios."""
-    w = np.asarray(weights, float)
-    return (w / w.sum()) @ values
 
 
 def pick(values: Sequence[float]) -> int:
@@ -68,13 +50,26 @@ class _Node:
     value: float  # J without the terminal value
     state: ModelState
     stall_s: float  # stall + startup seconds since the decision
+    switch: float = 0.0  # switch cost of the continuation switches (switch_cost_in_rollout)
+    redo_kbit: float = 0.0
+    total_kbit: float = 0.0
 
 
 class Search:
     """The search on one scenario (one player model), memoising the model's transitions."""
 
-    def __init__(self, model: PlayerModel, cfg: PlannerConfig) -> None:
-        self.model, self.cfg = model, cfg
+    def __init__(
+        self,
+        model: PlayerModel,
+        cfg: PlannerConfig,
+        objective: Objective,
+        fast_switch: bool = True,
+        switch_table: SwitchTable | None = None,
+    ) -> None:
+        self.model, self.cfg, self.objective = model, cfg, objective
+        self.fast_switch = fast_switch  # dash.js fastSwitch for the first request (continuations: always on)
+        # R15 N8: the switch cost on every continuation switch (needs the table)
+        self.rollout_table = switch_table.db if cfg.switch_cost_in_rollout and switch_table is not None else None
         self._memo: dict[tuple[object, ...], tuple[ModelState, Step]] = {}
 
     def _advance(self, s: ModelState, r: int) -> tuple[ModelState, Step]:
@@ -84,24 +79,20 @@ class Search:
             v = self._memo[key] = self.model.advance(s, r)
         return v
 
-    def terminal_value(self, s: ModelState) -> float:
-        cfg = self.cfg
-        if cfg.terminal_value_per_s == 0.0 or s.nmax >= self.model.n_segments - 1:
-            return 0.0
-        return cfg.terminal_value_per_s * min(max(s.buf, 0.0), cfg.terminal_cap_s)
-
     def _score(self, n: _Node) -> float:
-        return n.value + self.terminal_value(n.state) if self.cfg.terminal_value_per_s else n.value
+        return self.objective.score(self.model, n.state, n.value)
 
     def values(self, s: ModelState) -> list[float]:
         """Objective of every first rung from decision state ``s``."""
-        m, cfg, lam = self.model, self.cfg, self.cfg.stall_price
+        m, cfg, obj = self.model, self.cfg, self.objective
         lo = max(0, int((m.seg * (s.nmax + 1) - s.buf) // m.seg)) if s.playing else 0
+        tab, kappa = self.rollout_table, cfg.switch_cost_per_db
         out = []
         for r in range(m.n):
-            s1, st1 = self._advance(s, r)
+            s1, st1 = self._advance(s, r) if self.fast_switch else m.advance(s, r, fast_switch=False)
             cost1 = st1.stall_s + st1.startup_s
-            nodes = [_Node(m.shown_vmaf(s1, lo) - lam * cost1, s1, cost1)]
+            v1 = obj.charge_kbit(obj.path_value(m, s1, lo, cost1), st1.redo_kbit, st1.total_kbit)
+            nodes = [_Node(v1, s1, cost1, 0.0, st1.redo_kbit, st1.total_kbit)]
             for _ in range(cfg.horizon):
                 if nodes[0].state.nmax >= m.n_segments - 1:
                     break
@@ -117,10 +108,33 @@ class Search:
                             continue
                         seen.add(key)
                         cost = nd.stall_s + st2.stall_s + st2.startup_s
-                        cand.append(_Node(m.shown_vmaf(s2, lo) - lam * cost, s2, cost))
+                        v = obj.path_value(m, s2, lo, cost)
+                        sw = nd.switch
+                        if tab is not None:  # kappa * |ssim_db[rr][i] - ssim_db[last][i - 1]|, i = the requested index
+                            if rr != last:
+                                i, n_idx = nd.state.ptr, tab.shape[1]
+                                sw = sw + kappa * abs(tab[rr, i % n_idx] - tab[last, (i - 1) % n_idx])
+                            v = v - sw
+                        rd, tb = nd.redo_kbit + st2.redo_kbit, nd.total_kbit + st2.total_kbit
+                        cand.append(_Node(obj.charge_kbit(v, rd, tb), s2, cost, sw, rd, tb))
                 cand.sort(key=lambda x: -self._score(x))
                 nodes = cand[: cfg.beam]
             out.append(self._score(nodes[0]))
+        return out
+
+
+class SwitchTable:
+    """Per-rung, per-segment SSIM in dB (``{"ssim_db": {"0": [...], ...}}``); segment index modulo the table length."""
+
+    def __init__(self, path: Path) -> None:
+        d = json.loads(path.read_text())["ssim_db"]
+        self.db = np.array([d[str(r)] for r in range(len(d))], float)
+
+    def switch_db(self, last: int, k: int) -> NDArray[np.float64]:
+        """|ssim_db[r][k] - ssim_db[last][k - 1]| per rung r; 0 for r == last."""
+        n = self.db.shape[1]
+        out: NDArray[np.float64] = np.abs(self.db[:, k % n] - self.db[last, (k - 1) % n])
+        out[last] = 0.0
         return out
 
 
@@ -129,20 +143,44 @@ class Plan:
     """The planner's output: the rung and the values it was chosen from."""
 
     rung: int
-    values: list[list[float]]  # per scenario, per first rung
-    combined: list[float]
+    values: list[list[float]]  # per scenario, per first rung (fastSwitch on)
+    combined: list[float]  # per first rung, after the decision levers
+    fast_switch: bool = True  # dash.js fastSwitch for this request
 
 
-def plan(models: Sequence[PlayerModel], s: ModelState, cfg: PlannerConfig) -> Plan:
-    """Search every scenario from ``s`` and pick the first rung."""
-    j = np.asarray([Search(m, cfg).values(s) for m in models], float)
-    comb = combine(j, cfg.weights)
-    return Plan(pick(comb), j.tolist(), comb.tolist())
+def choose(
+    comb: NDArray[np.float64],
+    comb_off: NDArray[np.float64] | None = None,
+    switch_cost: NDArray[np.float64] | None = None,
+) -> tuple[int, bool, NDArray[np.float64]]:
+    """The rung, its fastSwitch setting and the final values, from the combined values with fastSwitch on, off
+    (``None``: not searched) and the per-rung switch cost (``None``: none)."""
+    off_better = None
+    if comb_off is not None:
+        off_better = comb_off > comb + TIE_EPS
+        comb = np.where(off_better, comb_off, comb)
+    if switch_cost is not None:
+        comb = comb - switch_cost
+    r = pick(comb)
+    return r, off_better is None or not bool(off_better[r]), comb
 
 
-def scenario_paths_kbps(fc: Forecast, cfg: PlannerConfig) -> list[NDArray[np.float64]]:
-    """The per-second capacity of every scenario path of a forecast."""
-    return [
-        scenario_kbps(fc.grid_s, fc.rates[i], cfg.scenario_s, cfg.min_scenario_kbps)
-        for i in scenario_rows(cfg.quantiles)
-    ]
+def plan(
+    models: Sequence[PlayerModel],
+    s: ModelState,
+    cfg: PlannerConfig,
+    objective: Objective,
+    risk: RiskModel,
+    switch_cost: NDArray[np.float64] | None = None,
+    switch_table: SwitchTable | None = None,
+) -> Plan:
+    """Search every scenario's player model from ``s``; the risk model aggregates; pick the first rung (and, with
+    ``cfg.fast_switch_action`` during playback, its fastSwitch setting)."""
+    j = np.asarray([Search(m, cfg, objective, True, switch_table).values(s) for m in models], float)
+    comb = risk.combine(j)
+    comb_off = None
+    if cfg.fast_switch_action and s.playing:
+        j_off = np.asarray([Search(m, cfg, objective, False, switch_table).values(s) for m in models], float)
+        comb_off = risk.combine(j_off)
+    r, fs, final = choose(comb, comb_off, switch_cost)
+    return Plan(r, j.tolist(), final.tolist(), fs)

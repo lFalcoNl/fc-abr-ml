@@ -22,13 +22,13 @@ import json
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 import numpy as np
 import torch
 from numpy.typing import NDArray
 from scipy.special import ndtri
 
+from fcabr.config import PACKAGE, Config
 from fcabr.state import History
 
 TAUS = np.asarray([0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.98, 0.99])
@@ -39,7 +39,7 @@ LEVEL_FLOOR_KBPS = 50.0
 U_MIN, U_MAX = 1e-4, 1.0 - 1e-4
 _PROBIT = ndtri(TAUS)
 
-FloatArray = NDArray[Any]
+type FloatArray = NDArray[np.float64]
 
 
 def transfer_goodputs(h: History) -> list[float]:
@@ -93,6 +93,7 @@ class QuantileNet:
         z = np.load(path)
         if not np.array_equal(z["taus"], TAUS):
             raise ValueError(f"{path}: quantile levels differ from TAUS")
+        self.tag = str(z["tag"]) if "tag" in z else None  # which forecaster (training run) the weights are
         self.grid_s = np.asarray(z["grid_s"], dtype=np.float64)
         self._mu, self._sd = torch.from_numpy(z["mu"]), torch.from_numpy(z["sd"])
         self._layers = [(torch.from_numpy(z[f"w{i}"]), torch.from_numpy(z[f"b{i}"])) for i in range(3)]
@@ -142,6 +143,7 @@ class Calibration:
     def __init__(self, path: Path) -> None:
         d = json.loads(path.read_text())
         self.maps = {k: np.asarray(v, float) for k, v in d["h"].items()}
+        self.forecaster_tag: str | None = d.get("forecaster_tag")  # the forecaster the maps were fitted for
         self.level_bins = [float(b) for b in d.get("bins", [])]  # kbit/s thresholds of the level bins (mode level_bins)
 
     def level_key(self, level_kbps: float) -> str:
@@ -174,6 +176,8 @@ class Forecaster:
     def __init__(
         self, net: QuantileNet, calibration: Calibration, mode: str, slow_mean4: float, slow_median: float
     ) -> None:
+        if net.tag is None or net.tag != calibration.forecaster_tag:
+            raise ValueError(f"forecaster {net.tag!r} paired with a calibration map for {calibration.forecaster_tag!r}")
         self.net, self.calibration, self.mode = net, calibration, mode
         self._slow = (slow_mean4, slow_median)
 
@@ -187,3 +191,15 @@ class Forecaster:
             key = regime_label(h.goodputs_kbps, *self._slow)
         table = np.sort(self.calibration.apply(self.net(x), key), axis=0)
         return Forecast(np.exp(table) * level, self.net.grid_s, level, x)
+
+
+def build_forecaster(cfg: Config, seed: int) -> Forecaster:
+    """The configured forecaster of one seed (weights, calibration map, map selection)."""
+    fc = cfg.forecast
+    return Forecaster(
+        QuantileNet(cfg.model_path("forecaster", seed)),
+        Calibration(PACKAGE / "data" / fc.calibration),
+        fc.calibration_mode,
+        fc.regime_slow_mean4_kbps,
+        fc.regime_slow_median_kbps,
+    )

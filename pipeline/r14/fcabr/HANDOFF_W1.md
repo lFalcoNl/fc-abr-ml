@@ -47,3 +47,21 @@ the page keeps the ML rule (no dash.js A1).
 
 Parity: `tests/equivalence/browser_parity.py` sends identical call sequences to this session and to W3's
 Candidate15 behind W1's `MeasuredSession`. Results are in `tests/equivalence/results/<config>/BROWSER_PARITY.json`.
+
+## R15 N3: fastSwitch per decision
+
+With a configuration that sets `planner.fast_switch_action` (e.g. `srch_abm_rqbins1_never_j2_k76_f100_fs_swk5.15`),
+each decision also chooses dash.js fastSwitch for its request. `DeciderSession.fast_switch` is that setting for the
+request just decided (always True for segment 0 and for configurations without N3). The wrapper adds it to the
+`/decide` reply, e.g. in `realdash14/decider14.py` next to `meta`:
+
+    if body["path"] == "/decide" and hasattr(ms, "fast_switch"):
+        reply["fast_switch"] = bool(ms.fast_switch)
+
+and the page sets it before dash.js prepares the quality change (W1: 4.7.4 reads
+`streaming.buffer.fastSwitchEnabled` only at StreamProcessor.js:672), inside the ML rule's `getMaxIndex`:
+
+    if ("fast_switch" in reply) player.updateSettings({streaming: {buffer: {fastSwitchEnabled: reply.fast_switch}}});
+
+The simulator reads the same value as `SimPolicy.last_fast_switch` (sim15 `_fast_switch`). A request with fastSwitch
+off records no replacement in the controller's rung record.

@@ -28,3 +28,8 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["experimental: needs the W3 experimental stack (FCABR_W3, LADDER14_BASE, R15_SELNPZ)"]
+
+[tool.mypy]
+strict = true
+ignore_missing_imports = true
+files = ["fcabr"]
