@@ -71,11 +71,11 @@ class Controller:
         self.forecaster = build_forecaster(cfg, seed)
         self.risk = build_risk(cfg.risk)
         self.objective = build_objective(cfg.objective)
-        self.batch = (
-            BatchSearch(self.media, cfg.player, cfg.planner, cfg.objective) if cfg.planner.engine == "batch" else None
-        )
         pl = cfg.planner
         self.switch_table = SwitchTable(PACKAGE / "data" / pl.switch_table) if pl.switch_cost_per_db else None
+        self.batch = (
+            BatchSearch(self.media, cfg.player, pl, cfg.objective, self.switch_table) if pl.engine == "batch" else None
+        )
         self.abandon = build_abandon(cfg, seed, lambda: self.history)
         self.log: list[DecisionLog] = []
         self.reset()
@@ -136,9 +136,13 @@ class Controller:
         if self.switch_table is not None:
             cost = self.cfg.planner.switch_cost_per_db * self.switch_table.switch_db(last, k)
         if self.batch is not None:
-            j = self.batch.values(np.asarray(self.risk.scenarios(forecast)), rtt_ms, state)
-            r, _, comb = choose(self.risk.combine(j), None, cost)
-            p = Plan(r, j.tolist(), comb.tolist())
+            paths = np.asarray(self.risk.scenarios(forecast))
+            j = self.batch.values(paths, rtt_ms, state)
+            comb_off = None
+            if self.cfg.planner.fast_switch_action and state.playing:
+                comb_off = self.risk.combine(self.batch.values(paths, rtt_ms, state, fast_switch=False))
+            r, fs, comb = choose(self.risk.combine(j), comb_off, cost)
+            p = Plan(r, j.tolist(), comb.tolist(), fs)
         else:
             models = self._scenario_models(forecast, rtt_ms)
             p = plan(models, state, self.cfg.planner, self.objective, self.risk, cost, self.switch_table)

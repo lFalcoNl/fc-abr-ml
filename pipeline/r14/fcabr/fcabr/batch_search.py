@@ -4,7 +4,9 @@ It computes exactly what :class:`fcabr.planner.Search` computes, for every (path
 element follows the same IEEE operations in the same order as the scalar code (:mod:`fcabr.player_model`,
 :mod:`fcabr.ttp`, :mod:`fcabr.objective`), so the values are bit-identical (tests/test_batch.py). It covers the
 configuration the R14 pick and its R15 levers use: beam 1, the ``never`` abandonment rule (every request completes),
-the ``vmaf_stall`` objective, capacity paths on a 1-s tick.
+the ``vmaf_stall`` objective, capacity paths on a 1-s tick; and the R15 levers fastSwitch off for the first request
+(N3, ``values(..., fast_switch=False)``), the kbit prices (N3c-B/B2) and the switch cost on every continuation switch
+(N8, ``switch_table``).
 
 Transfers. A request drains the path tick by tick: ``remaining -= capacity`` per full tick, finishing inside the tick
 where the capacity covers what remains. ``np.subtract.accumulate`` over a chunk of ticks performs exactly these
@@ -27,6 +29,7 @@ from numpy.typing import NDArray
 
 from fcabr.config import ObjectiveConfig, PlannerConfig, PlayerConfig
 from fcabr.media import Media
+from fcabr.planner import SwitchTable
 from fcabr.player_model import ModelState
 from fcabr.ttp import MAX_DOWNLOAD_S
 
@@ -109,8 +112,16 @@ class _Batch:
 class BatchSearch:
     """Values of every first rung on every path, for one decision."""
 
-    def __init__(self, media: Media, player: PlayerConfig, planner: PlannerConfig, objective: ObjectiveConfig) -> None:
+    def __init__(
+        self,
+        media: Media,
+        player: PlayerConfig,
+        planner: PlannerConfig,
+        objective: ObjectiveConfig,
+        switch_table: SwitchTable | None = None,
+    ) -> None:
         self.player, self.planner, self.obj = player, planner, objective
+        self.table = switch_table.db if planner.switch_cost_in_rollout and switch_table is not None else None
         self.seg, self.n, self.k_max = media.segment_s, media.n_rungs, player.n_segments
         self.sizes = np.asarray([media.size_row(i) for i in range(self.k_max)], float)
         self.vmaf = np.asarray([media.vmaf_row(i) for i in range(self.k_max)], float)
@@ -118,19 +129,26 @@ class BatchSearch:
         self.offsets = np.asarray([0, *steps], np.int64)
 
     # ---- the player model, vectorised (fcabr.player_model.PlayerModel._request) ---------------------------------
-    def _advance(self, b: _Batch, choice: I64, kbps: F64, rtt_s: float) -> tuple[_Batch, F64, F64]:
+    def _advance(
+        self, b: _Batch, choice: I64, kbps: F64, rtt_s: float, fast_switch: bool = True
+    ) -> tuple[_Batch, F64, F64, F64, F64]:
+        """The states after the decision, and its stall, startup, replacement kbit and total kbit (``Step``)."""
         b = b.take(np.arange(len(b.t)))  # a copy
-        stall = np.zeros(len(b.t))
-        startup = np.zeros(len(b.t))
-        act = np.arange(len(b.t))
+        m = len(b.t)
+        stall, startup, redo, total = np.zeros(m), np.zeros(m), np.zeros(m), np.zeros(m)
+        act = np.arange(m)
         while act.size:
-            is_new, st, su = self._request(b, act, choice[act], kbps, rtt_s)
+            is_new, st, su, size = self._request(b, act, choice[act], kbps, rtt_s, fast_switch)
             stall[act[is_new]] = st[is_new]
             startup[act[is_new]] = su[is_new]
+            total[act] = total[act] + size
             act = act[~is_new]
-        return b, stall, startup
+            redo[act] = redo[act] + size[~is_new]
+        return b, stall, startup, redo, total
 
-    def _request(self, b: _Batch, a: I64, choice: I64, kbps: F64, rtt_s: float) -> tuple[B8, F64, F64]:
+    def _request(
+        self, b: _Batch, a: I64, choice: I64, kbps: F64, rtt_s: float, fast_switch: bool
+    ) -> tuple[B8, F64, F64, F64]:
         p, seg, n = self.player, self.seg, self.n
         t, buf, playing, last = b.t[a], b.buf[a], b.playing[a], b.last[a]
         nmax, lock, pending = b.nmax[a], b.lock[a], b.pending[a]
@@ -143,7 +161,7 @@ class BatchSearch:
         rung = np.where((rung > last) & (t < lock), last, rung)
         idx = b.ptr[a].copy()
         up = (rung > last) & playing
-        if up.any():
+        if fast_switch and up.any():
             pos = seg * (nmax + 1) - buf
             safe = p.safe_factor * seg
             cov = np.floor_divide(pos + safe, seg).astype(np.int64)
@@ -187,7 +205,7 @@ class BatchSearch:
         stall = reb_new + pending
         startup = np.where(was_playing, 0.0, dl)
         b.pending[rows] = np.where(is_new, 0.0, pending + reb_rep)
-        return is_new, stall, startup
+        return is_new, stall, startup, size
 
     # ---- objective (fcabr.objective.VmafStall), vectorised --------------------------------------------------------
     def _path_value(self, b: _Batch, lo: int, cost: F64) -> F64:
@@ -201,6 +219,14 @@ class BatchSearch:
         shown = np.where(comp != 0.0, total + comp, total)
         return shown - self.obj.stall_price * cost
 
+    def _charge_kbit(self, value: F64, redo: F64, total: F64) -> F64:
+        rk, tk = self.obj.redownload_price_per_kbit, self.obj.total_kbit_price
+        if rk:
+            value = value - rk * redo
+        if tk:
+            value = value - tk * total
+        return value
+
     def _score(self, b: _Batch, value: F64) -> F64:
         o = self.obj
         if not o.terminal_value_per_s:
@@ -210,8 +236,9 @@ class BatchSearch:
         return value + o.terminal_value_per_s * np.minimum(np.maximum(b.buf, 0.0), o.terminal_cap_s)
 
     # ---- the search ----------------------------------------------------------------------------------------------
-    def values(self, paths_kbps: F64, rtt_ms: float, s: ModelState) -> F64:
-        """(paths, rungs) objective of every first rung on every path from decision state ``s``."""
+    def values(self, paths_kbps: F64, rtt_ms: float, s: ModelState, fast_switch: bool = True) -> F64:
+        """(paths, rungs) objective of every first rung on every path from decision state ``s`` (``fast_switch``:
+        dash.js fastSwitch for the first request)."""
         n_paths, n, rtt_s = paths_kbps.shape[0], self.n, rtt_ms / 1000.0
         if not np.all(paths_kbps > 1e-9):
             raise ValueError("batch search needs positive path capacities")
@@ -231,19 +258,31 @@ class BatchSearch:
         )
         first = np.tile(np.arange(n, dtype=np.int64), n_paths)
         lo = max(0, int((self.seg * (s.nmax + 1) - s.buf) // self.seg)) if s.playing else 0
-        b, st, su = self._advance(b, first, paths_kbps, rtt_s)
+        b, st, su, rd, tb = self._advance(b, first, paths_kbps, rtt_s, fast_switch)
         cost = st + su
-        value = self._path_value(b, lo, cost)
+        value = self._charge_kbit(self._path_value(b, lo, cost), rd, tb)
+        sw = np.zeros(m)
+        tab, kappa = self.table, self.planner.switch_cost_per_db
         k = len(self.offsets)
         for _ in range(self.planner.horizon):
             if int(b.nmax[0]) >= self.k_max - 1:
                 break
             kids = np.clip(b.last[:, None] + self.offsets[None, :], 0, n - 1).reshape(-1)
             parent = np.repeat(np.arange(m), k)
-            cb, st2, su2 = self._advance(b.take(parent), kids, paths_kbps, rtt_s)
+            pb = b.take(parent)
+            cb, st2, su2, rd2, tb2 = self._advance(pb, kids, paths_kbps, rtt_s)
             ccost = cost[parent] + st2 + su2
             cval = self._path_value(cb, lo, ccost)
+            csw = sw[parent]
+            if tab is not None:  # N8: kappa * |ssim_db[kid][i] - ssim_db[last][i - 1]|, i = the requested index
+                i, n_idx = pb.ptr, tab.shape[1]
+                d = kappa * np.abs(tab[kids, i % n_idx] - tab[pb.last, (i - 1) % n_idx])
+                csw = np.where(kids != pb.last, csw + d, csw)
+                cval = cval - csw
+            crd, ctb = rd[parent] + rd2, tb[parent] + tb2
+            cval = self._charge_kbit(cval, crd, ctb)
             best = np.argmax(self._score(cb, cval).reshape(m, k), axis=1)
             pick = np.arange(m) * k + best
             b, cost, value = cb.take(pick), ccost[pick], cval[pick]
+            sw, rd, tb = csw[pick], crd[pick], ctb[pick]
         return self._score(b, value).reshape(n_paths, n)

@@ -481,8 +481,6 @@ def test_off_levers_keep_the_config_hash(cfg):
     assert "data/ssim_table.json" in n3c.files_sha256
     with pytest.raises(ValueError):
         from_dict({**n3c.to_dict(), "planner": {**p, "switch_table": ""}})
-    with pytest.raises(ValueError):
-        from_dict({**n3c.to_dict(), "planner": {**p, "engine": "batch"}})
 
 
 def test_n3c_controller_and_browser_fast_switch():

@@ -196,15 +196,11 @@ def validate(cfg: Config) -> None:
         raise ValueError(f"planner.engine {pl.engine!r}")
     if pl.engine == "batch" and (pl.beam != 1 or cfg.abandon.rule != "never" or cfg.objective.model != "vmaf_stall"):
         raise ValueError("planner.engine batch supports beam 1, abandon.rule never and objective vmaf_stall")
-    if pl.fast_switch_action and pl.engine != "scalar":
-        raise ValueError("planner.fast_switch_action needs planner.engine scalar")
     if (pl.switch_cost_per_db != 0.0) != bool(pl.switch_table) or pl.switch_cost_per_db < 0:
         raise ValueError("planner.switch_cost_per_db > 0 goes with a switch_table (and 0 with none)")
     if pl.switch_cost_in_rollout and not pl.switch_cost_per_db:
         raise ValueError("planner.switch_cost_in_rollout needs switch_cost_per_db > 0")
     ob = cfg.objective
-    if (pl.switch_cost_in_rollout or ob.redownload_price_per_kbit or ob.total_kbit_price) and pl.engine != "scalar":
-        raise ValueError("switch_cost_in_rollout and the kbit prices need planner.engine scalar")
     if ob.redownload_price_per_kbit < 0 or ob.total_kbit_price < 0:
         raise ValueError("objective kbit prices >= 0")
     if pl.horizon < 0 or pl.beam < 1 or pl.jump < 1 or cfg.objective.stall_price <= 0:

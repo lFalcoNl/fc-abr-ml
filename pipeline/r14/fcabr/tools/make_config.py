@@ -17,7 +17,8 @@ table data/ssim_table.json; W3 srch_swk; 5.15 = the first kappa, 5.59 / 11.18 = 
 srch_abm_rqbins1_never_j2_k76_r150 = the k76 pick with the R15-0 forecaster r150 and its own map; _fs_rdk0.000529 adds
 N3 and the N3c-B re-download price (W3 srch_rdk), _fs_swk5.59_rdk0.000529 is N3c-B v1, and
 _fs_swk{4.85,9.7}_rdk0.000529_swr are the N8 cells (X2 srch_swr: the switch cost on every continuation switch too);
-_fs_swk9.7_rdk0.000529_swr_tbk0.000126 = N3c-B3, the R15 candidate (N8 kappa 9.7 + total-kbit price, W3 srch_tbk).
+_fs_swk9.7_rdk0.000529_swr_tbk0.000126 = N3c-B3, the R15 candidate (N8 kappa 9.7 + total-kbit price, W3 srch_tbk);
+..._batch = the same configuration searched by the vectorised engine.
 
     PYTHONPATH=. python3 tools/make_config.py [NAME ...]        (all configurations, or only the named ones)
 """
@@ -182,13 +183,14 @@ def main() -> None:
                 )
             )
         b3 = out[-1]  # N3c-B3 (the R15 candidate): N8 kappa 9.7 + the total-kbit price (W3 srch_tbk)
-        out.append(
-            dataclasses.replace(
-                b3,
-                name=f"{b3.name}_tbk0.000126",
-                objective=dataclasses.replace(b3.objective, total_kbit_price=0.000126),
-            )
+        b3 = dataclasses.replace(
+            b3, name=f"{b3.name}_tbk0.000126", objective=dataclasses.replace(b3.objective, total_kbit_price=0.000126)
         )
+        # the same decisions from the vectorised engine (bit-identical; lower latency)
+        out += [
+            b3,
+            dataclasses.replace(b3, name=f"{b3.name}_batch", planner=dataclasses.replace(b3.planner, engine="batch")),
+        ]
     only = set(sys.argv[1:])
     for c in out:
         if only and c.name not in only:
