@@ -4,6 +4,7 @@ Groups: floor (stall_floor_s), transfer (dl_scale - 1 and overhead_s scaled toge
 together with transfer: two models of the same delay), start (start_delay_s), gaps (per-arm gap1/gap2/gap per measured_A).
 Loss on half A slow windows = sum over the 5 arms of log(sim mean rebuffer_ratio / browser mean)^2.  Forward selection: start from none; each step adds the
 (group, multiplier) with the lowest loss; it enters only if it cuts the current loss by >= 20%; stop otherwise.  -> r16/FIT16.json (+ every evaluated profile).
+Selection (amendment 11:50Z, R16-V concerns 2-3): every candidate on members SCREEN_J = {0, .10, .20} s; best = lowest 3-member loss; if its multiplier is not x1 and the x1 loss is within the member sd of the best, x1 (measured) is taken; it enters iff loss <= 0.8 x current AND (current - loss) > member sd of its per-member losses; overhead grid {.5, 1, 1.5, 2}; final profile re-scored on all 5 members.
 Timing-jitter ensemble (amendment, coordinator 11:13Z): the sim's ML stall swings ~+-20% under ~0.2 s timing changes, so every step screens each candidate on
 one run, re-scores the TOP 3 on a 5-member ensemble (start offsets JIT added to start_delay_s; member 0 = the plain run) and selects / applies the 20% rule on the
 ensemble loss (sim mean = mean over members); the spread (sd of r over members) is reported per arm.
@@ -25,8 +26,10 @@ M = HERE.parent / "progF" / "lc" / "models" / "r150"
 ARMS = {"ml": "srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126", "dashjs_throughput": "dashjs_throughput",
         "dashjs_bola": "dashjs_bola", "robustmpc": "released_robustmpc", "fugu": "released_fugu"}
 MULT = (0.5, 1.0, 1.5)
+MULTG = {"overhead": (0.5, 1.0, 1.5, 2.0)}   # V concern 3 (13:50Z amendment): the overhead grid extended one step
 JIT = (0.0, 0.05, 0.10, 0.15, 0.20)     # timing-jitter ensemble (LEDGER 11:2xZ amendment): start offsets added to start_delay_s; member 0 = the plain profile
-TOP = 3                                 # per step: single-run screen of every candidate, the TOP best re-scored on the ensemble, selection by ensemble loss
+TOP = 3                                 # (superseded 11:50Z) per step: single-run screen, TOP best on the ensemble
+SCREEN_J = (0, 2, 4)                    # V concern 2 (11:50Z amendment): every candidate on members {0, .10, .20} s
 GROUPS = ("floor", "transfer", "overhead", "start", "gaps")
 
 
@@ -194,39 +197,41 @@ def main():
         (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
         print(pname(sel), round(L, 4), {a: round(v["r"], 3) if v["r"] else None for a, v in per.items()}, flush=True)
         return L
-    def ens(sel):
+    def ens(sel, js=tuple(range(len(JIT))), tag=""):
         if REMOTE:
-            prepare([(sel, j) for j in range(len(JIT))], lf, "Aslow", n)
-        mem = [sim_means(collect(sel, j, "Aslow", n) if REMOTE else run(sel, lf, "Aslow", j), ids) for j in range(len(JIT))]
+            prepare([(sel, j) for j in js], lf, "Aslow", n)
+        mem = [sim_means(collect(sel, j, "Aslow", n) if REMOTE else run(sel, lf, "Aslow", j), ids) for j in js]
         L, per = loss(br, None, ids, mem)
-        log["evals"].append({"profile": pname(sel) + "_ENS", "sel": sel, "ensemble": list(JIT), "loss": L, "per_arm": per})
+        Lm = [loss(br, m, ids)[0] for m in mem]
+        sd = float(np.std(Lm, ddof=1)) if len(Lm) > 1 else 0.0
+        log["evals"].append({"profile": pname(sel) + "_ENS" + tag, "sel": sel, "members": list(js), "loss": L, "member_losses": Lm, "member_loss_sd": sd, "per_arm": per})
         (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
-        print(pname(sel) + "_ENS", round(L, 4), {a: (round(v["r"], 3), round(float(np.std([x for x in v["r_members"] if x])), 3)) for a, v in per.items()}, flush=True)
-        return L
-    if REMOTE:
-        prepare([({}, 0)], lf, "Aslow", n)
-    ev({})
-    cur, curL = {}, ens({})
+        print(pname(sel) + "_ENS" + tag, round(L, 4), "sd", round(sd, 4), {a: (round(v["r"], 3), round(float(np.std([x for x in v["r_members"] if x])), 3)) for a, v in per.items()}, flush=True)
+        return L, sd
+    cur = {}
+    curL, _ = ens({}, SCREEN_J, "3")
     while True:
-        gm = [(g, m) for g in GROUPS if g not in cur and not ({g} | set(cur)) >= {"transfer", "overhead"} for m in MULT]
+        gm = [(g, m) for g in GROUPS if g not in cur and not ({g} | set(cur)) >= {"transfer", "overhead"} for m in MULTG.get(g, MULT)]
         if not gm:
             break
         if REMOTE:
-            prepare([({**cur, g: m}, 0) for g, m in gm], lf, "Aslow", n)
-        cands = sorted((ev({**cur, g: m}), g, m) for g, m in gm)[:TOP]
-        if REMOTE:
-            prepare([({**cur, g: m}, j) for _, g, m in cands for j in range(len(JIT))], lf, "Aslow", n)
-        cands = sorted((ens({**cur, g: m}), g, m) for _, g, m in cands)
-        L, g, m = cands[0]
-        step = {"from": pname(cur), "best": pname({**cur, g: m}), "loss_before": curL, "loss_after": L, "cut": 1 - L / curL if curL > 0 else 0.0}
-        step["enters"] = bool(curL > 0 and L <= 0.8 * curL)
+            prepare([({**cur, g: m}, j) for g, m in gm for j in SCREEN_J], lf, "Aslow", n)
+        res = {(g, m): ens({**cur, g: m}, SCREEN_J, "3") for g, m in gm}
+        (g, m), (L, sd) = min(res.items(), key=lambda kv: kv[1][0])
+        note = ""
+        if m != 1.0 and (g, 1.0) in res and abs(res[(g, 1.0)][0] - L) <= sd:          # prefer the measured value when the gain over it is within noise
+            note = f"x{m:g} within member sd of x1 ({L:.4f} vs {res[(g, 1.0)][0]:.4f}, sd {sd:.4f}): measured x1 taken"
+            m, (L, sd) = 1.0, res[(g, 1.0)]
+        step = {"from": pname(cur), "best": pname({**cur, g: m}), "loss_before": curL, "loss_after": L, "member_loss_sd": sd, "cut": 1 - L / curL if curL > 0 else 0.0, "note": note}
+        step["enters"] = bool(curL > 0 and L <= 0.8 * curL and (curL - L) > sd)
         log["steps"].append(step)
         (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
         print("STEP", step, flush=True)
         if not step["enters"]:
             break
         cur, curL = {**cur, g: m}, L
-    log["final"] = {"profile": pname(cur), "sel": cur, "loss_A": curL, "fidelity": profile(cur)}
+    Lall, sdall = ens(cur, tuple(range(len(JIT))), "5")
+    log["final"] = {"profile": pname(cur), "sel": cur, "loss_A_3members": curL, "loss_A_5members": Lall, "member_loss_sd_5": sdall, "fidelity": profile(cur)}
     (HERE / "FIT16.json").write_text(json.dumps(log, indent=1) + "\n")
     print("FINAL", log["final"], flush=True)
 
