@@ -68,6 +68,13 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - It affected only the Thr and BOLA rows under floor profiles; W3 recomputed them.
   - It partly explains the non-monotone floor screen for Thr and BOLA. It does not explain the ML's (ML r 1.66 / 1.72 / 1.67); the ML rows were unaffected.
 
+### 1f. W3's 12:00:58Z amendment (projected browser z ranking, rho on B): accepted, with one CONCERN
+- W3 now ranks cells by projected browser z vs Thr rebuffer at N_look = 300 and 600. The projection uses rho_pess, the upper end of the 95% CI of rho = r_ml / r_thr on half B. This answers the gate-scale concern in 1e.
+- CONCERN: with only 99 windows, rho's CI is very wide (plain sim, recording bootstrap, `v/rho_ci.py`): A 0.98 [0.55, 1.93]; B 1.18 [0.86, 2.88]; A+B 1.08 [0.80, 1.80].
+  - With rho_pess around 2.9 and R15's SEL-slow sim rates (ML .00705, Thr .01247), d_slow = r_thr x (.01247 - 2.9 x .00705) < 0. Every R15-like cell would project as losing to Thr.
+  - The ranking then reduces to "lowest ML sim stall", scaled by one noisy number.
+  - Suggestion: report the projection at the rho point estimate and at rho_pess. Treat rho_pess as a stress test, not a ranking key. Note that rho is measured on R15's own behaviour, so it may not carry over to cells that change the stall mechanism (C2, C4).
+
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
