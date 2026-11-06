@@ -225,8 +225,14 @@ def load_windows(week: str, idx: list[int]) -> list[Any]:
     elif week == "rp13":
         import datetime as dt
         puffer6.FIRST_DAY["rp13"], puffer6.KEEP6["rp13"] = dt.date(2023, 12, 1), 6000   # burned (LEDGER burn event)
+    elif week == "dev4":                                            # R16 screen only: burned puffer4 dev split (datasets/puffer/windows4_dev.npz), same npz fields as windows6
+        import numpy as np
+        from abr.data.traces import Trace, TraceSample
+        z = np.load(puffer6.CACHE / "windows4_dev.npz")
+        return [Trace(name=str(z["names"][i]), seed=0, samples=tuple(TraceSample(bandwidth_kbps=float(b), rtt_ms=float(r), queue_delay_ms=0.0, jitter_ms=0.0, packet_loss=0.0, cross_traffic=0.0)
+                                                                      for b, r in zip(z["cap"][i], z["rtt"][i]))) for i in idx]
     else:
-        raise SystemExit("--week must be rp9 or rp13 (development data only)")
+        raise SystemExit("--week must be rp9, rp13 or dev4 (development data only)")
     puffer6.SEALED_OK = True
     return puffer6.load(week, idx)
 
