@@ -754,3 +754,10 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - slow rebuffer −0.00026.
 - **A is KILLED by its registered sim rule.** The browser-calibrated map makes R15 far more conservative and costs QoE and VMAF. A plays no browser rows.
 - **Browser gate.** Arms: R15, B (ml_f1), Thr (R18S_ARMS=ml,ml_f1,dashjs_throughput). Size: 200 windows × 3 arms × 2 replays = 1,200 sessions.
+
+## 2026-11-06 22:29Z (commit time binding): R18 browser screen LAUNCH line
+- **Kit and run.** Kit claude/r18-screen 46d8919a, arms ml (R15), ml_f1 (B), dashjs_throughput. N = 10 slices; slice K plays on worker K (pipeline/r18/ops/workers.json), replay 0 then replay 1. Rows go to claude/r18s-r<rep>-<K>. Blind.
+- **Re-plays.** If a worker is lost, its slice is re-played on another worker from the same kit, under the same branch names (play14 resumes from the pushed rows).
+- **Capacity data so far.**
+  - Worker 8: the 5-arm smoke took 1,871 s, the same as the coordinator's 1,874 s. The time is dominated by window 3153's Fugu 1100 s hang.
+  - Worker 1: the container restarted during the smoke, and the smoke is being re-run.
