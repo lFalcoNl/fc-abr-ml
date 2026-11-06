@@ -466,7 +466,14 @@ Open at e190b61f: defects 1-4 above (first-rung whole-window drop; HARNESS class
   - N_req = N_obs x ((2.5 + 1.2816) x SE_boot / |ub80|)^2, with SE_boot the SD of the recording-clustered bootstrap distribution of the strict-slow ML-Thr mean, and ub80 its one-sided 80th percentile; no advance if ub80 >= 0.
   - N_obs x SE_boot^2 equals the per-window variance times the clustering design effect, so this is the per-window formula corrected for clustering.
   - The per-window-SD N is kept as descriptive.
-- Still to re-check when W1 pushes them: the fixes for defects 1-4.
+- W1 1835cc6f, fixes for defects 1-4: CONFIRMED (code read; tests run with real deps: 7 passed; no screen data).
+  1. First rung: `ml_first_rung_mismatch` runs over the ML arms only (r15 and the candidates, status ok). The all-arm drop is now a reported sensitivity (`drop_all_arm_first_rung_mismatch`), and its count is in provenance.
+     - NEW, unregistered: the verdict REFUSES if more than 2% of windows have an ML first-rung mismatch. It is sensible, because all ML configs share the base's fixed segment-0 rung so mismatches should be about 0, but it should be registered in DECISIONS.
+  2. classify(): HARNESS only on `zero_media` (a log with zero requests) or play14's three explicit pre-playback phrases ('no result', 'late start', 'lane start-up'); ARM if started or on the 1100 s timeout; otherwise UNCLASSIFIED, which refuses.
+     - My adversarial cases: 'ImportError ... import ...' -> UNCLASSIFIED; 'report failed: transport closed' -> UNCLASSIFIED (both were HARNESS before); 'did not finish' -> ARM; zero-media log -> HARNESS. Correct.
+  3. Input hashes now include score_rows.py, score_session.py, onscreen.py and the vmaf/ssim tables; the tip map is echoed in the verdict output.
+  4. Tests: classify, ML-only first rung, single-source choice never mixes, refusal on more than 2% ML mismatch, the SE_boot required-N formula (checked to 1e-6 against N_obs x ((2.5 + 1.2816) x SE_boot / |ub80|)^2, with the descriptive N kept), and an incomplete secondary giving secondary_incomplete = True with no winner.
+- Mechanical review complete: no open defects at 1835cc6f except registering the 2% refusal threshold. This is not a verdict sign-off (R16-V2).
 
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
