@@ -291,6 +291,30 @@ Still to do: the SEL re-rank and the candidate cells (C2 c11/c12, C4 c15/c16) un
   - Report calib300, if played, separately, with half B as the less-contaminated subset.
   - Use the R15 control's run-to-run spread, against its calib300 run, as the browser noise floor.
 
+### W1 browser screen plan and lists (claude/r14-w1 8fd254a9): checked BEFORE the run (`v/screen_lists_check.py`, identity lists only)
+Method: only window names and recordings were read, from W3's `browser14/lists/reserve_fresh.json`, `cand15/lists/conf.json` and the calib300 lists. No rows, traces or outcomes.
+- reserve_fresh: 0 primary windows and 0 recordings shared. CONFIRMED.
+- holdout500 / stageB500: disjoint by construction. They are dev14 windows (weeks holdout14b and stageB14); the screen uses rp13 and rp9 only. CONFIRMED.
+- calib300: 0 windows and 0 recordings shared (W1's and W3's calib300 ids agree). CONFIRMED.
+- The lists are consistent: `screen_primary_{rp13,rp9}.json` ids equal the meta ids (160 + 72); 232 unique names, 188 recordings; every recording field equals its name prefix. The classes are 29 'slow' and 203 'near_slow(1.5x)', as stated.
+- CONF: CONCERN, must be fixed before the run.
+  - 10 primary windows ARE R15 CONF windows (by name), and 14 share a CONF recording (12 recordings).
+  - 5 of the 29 strict-slow windows are CONF windows: rp13 473, 1087, 3859, 4127, 4235.
+  - Dropping the 14 by recording leaves 218 windows: 24 strict-slow and 194 near-slow, over 176 recordings.
+  - Drop list (week, i): rp13 473, 980, 1087, 3799, 3859, 4127, 4196, 4235, 4348, 4525, 5999; rp9 434, 499, 1435.
+- CONF definition: CONCERN. R15 `conf.json` (600 windows) overlaps calib300 by 28 windows / 31 recordings, not the 67 that DECISIONS 05:50Z cites for 'the already-read CONF lists'. So there may be further CONF-type lists (for example R14's). W3 should name every list that counts as CONF, and W1 should drop by recording against all of them.
+- Near-slow rule (m8 < 2250 or median < 9000): NOT VERIFIED here, because the rp13/rp9 trace cache (windows6 npz) is not in git. W1 should commit the per-window m8 and median, so the class assignment can be re-checked.
+
+Pairing and metrics (plan):
+- Pairing is good. All 7 arms play the same windows in one run (mahimahi replay of the same trace). The primary metric per DECISIONS is candidate - R15 rebuffer, paired by window, with a recording-clustered bootstrap.
+  - R15 is replayed fresh, so this CI already contains the browser run-to-run noise of both arms. A separate R15-vs-R15 noise floor is useful but not required for an honest CI.
+- Power: CONCERN. Only 24 strict-slow windows remain.
+  - On calib300 the ML's browser rebuffer on normal windows was 0, and near-slow windows sit between the two. Most near-slow windows will show 0 stall for every arm, so the pooled primary set has little power for a stall difference.
+  - Recommendations: register before the run (a) the pooling (strict + near together, per-stratum descriptive) and (b) the 'noise' in the kill rule (for example, the 95% CI of candidate - R15 must exclude 0 in the favourable direction). Play the SECONDARY calib300 slow set as well. It is in-sample for C2a and C4, but it has 200 slow windows, and its half B is less contaminated.
+- Missing windows: the 3-attempt rule is not applied. Analyse complete cases per pair (candidate, R15) and report missingness per arm, so a candidate cannot gain by losing hard windows.
+- Selection: 4 candidates with best-of picking means the winner's estimate is biased upward. This screen only selects; confirmation needs new data (DECISIONS 09:00Z).
+- Browser rho per candidate needs W3's sim twin rows for the screen windows; they must be produced (plain sim15) before rho can be reported.
+
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
