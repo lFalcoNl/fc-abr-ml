@@ -44,6 +44,7 @@ def main():
     ap.add_argument("--plan-k", type=int, default=None)
     ap.add_argument("--fc-dir", default=None)
     ap.add_argument("--rq-map", default=None)
+    ap.add_argument("--bola-fix", action="store_true", help="audit-1 V1 BOLA port fix (sim15 Opts bola_fix), as the gate's dashjs_bola comparator rows (run_screen --bola-fix)")
     ap.add_argument("--heldout", action="store_true", help="held-out-instance re-check: per window the 4 ML instances other than i mod 5 (rows carry 'seed')")
     a = ap.parse_args()
     MF.refuse_stray_env(allowed=ALLOWED)
@@ -56,8 +57,15 @@ def main():
     import run15 as R
     S.set_list(a.list)
     k, n = map(int, a.shard.split("/"))
-    vs = {v["name"]: v["levers"] for v in json.loads(Path(a.variants).read_text())["variants"]}
-    S.VARIANTS.update(vs)
+    vdef = json.loads(Path(a.variants).read_text())["variants"]
+    vs = {v["name"]: v.get("levers", {}) for v in vdef}
+    comps = {v["name"] for v in vdef if v.get("comparator")}      # comparator arms (screen.COMPARATORS, e.g. dashjs_bola): played by sim15.session, not an ML cell
+    assert all(c in S.COMPARATORS for c in comps), comps
+    S.VARIANTS.update({k_: lv for k_, lv in vs.items() if k_ not in comps})
+    if a.bola_fix:                                                  # as run_screen.py --bola-fix (comparator rows only)
+        import dataclasses
+        R.SCREEN_OPTS_V2 = dataclasses.replace(R.SCREEN_OPTS_V2, bola_fix=True)
+        cfg["bola_fix"] = True
     R.init()
     mk = S.loader()
     wins = [w for w in json.loads(S.LIST.read_text())["windows"] if w["i"] % n == k]

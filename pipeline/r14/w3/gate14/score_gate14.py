@@ -91,7 +91,8 @@ def main():
     by_arm = read_rows(d)
     n_expect = a.expect_n if a.expect_n is not None else (None if a.standin else 1500)
     n_ml = len(by_arm["ml"])
-    if n_expect is not None and any(len(by_arm[x]) != n_expect for x in ALL_ARMS):
+    if n_expect is not None and (any(len(by_arm[x]) != n_expect for x in ARM_MAP) or any(len(by_arm[x]) not in (0, n_expect) for x in DESCRIPTIVE)):
+        # gating arms must be complete; the descriptive arms (released_bba / released_mpc) may be absent (R15 CONF registers 5 arms, LEDGER R15 CONF look)
         raise SystemExit(f"REFUSING: rows per arm {({x: len(by_arm[x]) for x in ALL_ARMS})} != {n_expect}")
     rows, desc_rows = [], []
     for arm in ALL_ARMS:
