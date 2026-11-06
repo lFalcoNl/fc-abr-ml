@@ -1,6 +1,6 @@
 #!/bin/sh
 # R17 browser screen, slice K of N: the 416 strict-slow windows of the R16 PRIMARY (lists r17_screen_{rp13,dev4}), arms R15 + the two R17 candidates + ThroughputRule INTERLEAVED in ONE play14
-# invocation per window (per-window seeded random arm order, order seed 17), BLIND (RD14_BLIND=1), burned data, pushes claude/r17-screen-K (screenR/screenH for reassigned / re-played slices via R17_BR).
+# invocation per window (per-window seeded random arm order, order seed 17), BLIND (RD14_BLIND=1), burned data, pushes claude/r17-screen-K (R17_BR=r17-screenR for reassigned slices, R17_BR=r17H for full-window re-plays: branch claude/r17H-K).
 #   R17_CONFIGS="f1=<F1 config name> f2=<F2 config name>" [R17_BR=r17-screen] RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r17_screen_run.sh K N
 # R15 = ml (RD14_FCABR_CONFIG = frozen base B). The F1/F2 names are W6's registered names; before play the frozen BASE of every name must verify and the identity hash is printed.
 set -u
@@ -24,7 +24,8 @@ export RD14_ML_CONFIGS="{${TABLE%,}}"
 ARMS="$ARMS,dashjs_throughput"
 cd "$REPO/abr_v2"; export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
 for W in rp13 dev4; do
-  python3 ../realdash14/play14.py --week $W --windows ../realdash14/lists/r17_screen_$W.json --slice $K/$N --lanes 4 --play-s 100 --arms $ARMS --order-seed 17 \
+  OFF=0; [ "$W" = dev4 ] && OFF=200000
+  python3 ../realdash14/play14.py --week $W --windows ../realdash14/lists/r17_screen_$W.json --slice $K/$N --lanes 4 --play-s 100 --arms $ARMS --order-seed 17 --order-hash17 --id-offset $OFF \
     --tag r17scr_${W}_$K --outdir ../realdash14/runs/r17screen --push-branch claude/$BR-$K > /tmp/r17scr_${W}_$K.log 2>&1 || echo "play14 $W failed (rerun to resume)"
 done
 echo R17_SCREEN_RUN_DONE

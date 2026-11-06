@@ -27,14 +27,14 @@ def main():
     prov = {"report_commit": git("rev-parse", "HEAD").stdout.decode().strip(), "command": " ".join(sys.argv), "n_expected_windows": len(exp_windows), "identity_table": a.identity_table, "identity_expected": ident,
             "input_hashes": {p: sha(ROOT / p) for p in [f"realdash14/lists/{a.list_prefix}_{w}.json" for w in lists] + ["realdash14/r17_report.py", "realdash14/r17_verdict.py", "realdash14/score_rows.py", "pipeline/r14/metrics/score_session.py", "realdash14/onscreen.py", "pipeline/r14/media/vmaf_table.json", "pipeline/r14/media/ssim_table.json"]}}
     prov["input_hashes"][a.identity_table] = sha(a.identity_table)
-    prefixes = [a.branch_prefix + "H", a.branch_prefix, a.branch_prefix + "R"]; branches = {}
+    prefixes = ["r17H", a.branch_prefix, a.branch_prefix + "R"]            # G7: re-play branch r17H-<slice>; branches = {}
     for pf in prefixes:
         for k in range(a.n):
             b = f"claude/{pf}-{k}"; r = git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
             tip = git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{b}").stdout.decode().strip() if r.returncode == 0 else None
             branches[(pf, k)] = {"branch": b, "fetch_rc": r.returncode, "tip": tip}
     prov["branches_found"] = [v["branch"] for v in branches.values() if v["tip"]]; prov["branches_missing_count"] = sum(1 for v in branches.values() if not v["tip"]); prov["tips"] = {v["branch"]: v["tip"] for v in branches.values() if v["tip"]}
-    sess = {}; names = {}; rowsha_bad = rowsha_checked = 0
+    sess = {}; names = {}; rowsha_bad = rowsha_checked = 0; envs = set()
     for (pf, k), bi in branches.items():
         if not bi["tip"]: continue
         ref = f"origin/{bi['branch']}"; d = {}
@@ -44,7 +44,7 @@ def main():
             rows = {json.loads(l)["i"]: json.loads(l) for l in rb.decode().splitlines() if l.strip()}
             cpu = {}
             for i, r in rows.items():
-                names[(w, i)] = r.get("name")
+                names[(w, i)] = r.get("name"); envs.add(json.dumps(r.get("env"), sort_keys=True))        # G12: Chrome/torch identity per row
                 for slot, arm in r["arms"].items():
                     if "error" in arm: d[(w, i, slot)] = {"status": "FAIL", "error": arm["error"], "started": False, "attempts": arm.get("attempts")}
                     else: cpu[(w, i, slot)] = arm.get("cpu_busy")
@@ -64,7 +64,7 @@ def main():
                                                                     "identity": (cand.get("config"), cand.get("tree_sha256"), cand.get("frozen_verified")) if slot.startswith("ml") else None}
                     else: d[(w, win["i"], slot)] = {**base, "status": "FAIL", "error": "unscorable log", "started": started, "zero_media": (not started and not reqs)}
         sess[(pf, k)] = d
-    prov["row_sha256"] = {"checked": rowsha_checked, "mismatch": int(rowsha_bad)}
+    prov["row_sha256"] = {"checked": rowsha_checked, "mismatch": int(rowsha_bad)}; prov["env_values"] = sorted(envs); env_bad = len(envs) != 1 or "null" in envs        # G12: a single Chrome/torch identity per run
     def idok(L, e):
         return L == THR or bool(e.get("identity") and e["identity"][0] == ident[L]["config"] and e["identity"][1] == ident[L]["tree_sha256"] and e["identity"][2] is True)
     windows = []; classes = collections.Counter(); replay = []; unclass = []; ident_bad = []
@@ -74,7 +74,7 @@ def main():
             complete = lambda src: all((sess[src].get((w, i, slotof[L])) or {}).get("status") == "ok" and idok(L, sess[src][(w, i, slotof[L])]) for L in keys)  # noqa: E731
             src = choose_source(cands_b, complete)
             rec = {"week": w, "i": i + OFF[w], "name": names.get((w, i)), "recording": str(names.get((w, i))).split("#")[0], "slice": k, "source": branches[src]["branch"] if src else None,
-                   "source_kind": (("screenH" if src[0].endswith("H") else ("screenR" if src[0].endswith("R") else "original")) if src else None), "arms": {}}
+                   "source_kind": (("screenH" if src[0] == "r17H" else ("screenR" if src[0].endswith("R") else "original")) if src else None), "arms": {}}
             rec["reassigned"] = rec["source_kind"] != "original"
             for L in keys:
                 e = sess[src].get((w, i, slotof[L])) if src else None
@@ -92,8 +92,8 @@ def main():
             windows.append(rec)
     prov["failure_classes"] = dict(classes); prov["replay_list_harness"] = replay; prov["unclassified"] = [list(x) for x in unclass]; prov["identity_failures"] = [list(x) for x in ident_bad]
     prov["ml_first_rung_mismatch_windows"] = [r["i"] for r in windows if r["first_rung_mismatch"]]; prov["windows_by_source_kind"] = dict(collections.Counter(r["source_kind"] for r in windows))
-    prov["verdict_input"] = "REFUSED" if (unclass or rowsha_bad or ident_bad or len(windows) != a.expect) else ("PENDING_HARNESS_REPLAY" if replay else "OK")
-    prov["refusal_reasons"] = [x for x, c in (("unclassified missing sessions", unclass), ("row_sha256 mismatch", rowsha_bad), ("identity failures", ident_bad), ("HARNESS failures await a full-window re-play on screenH-<slice>", replay)) if c]
+    prov["verdict_input"] = "REFUSED" if (unclass or rowsha_bad or ident_bad or env_bad or len(windows) != a.expect) else ("PENDING_HARNESS_REPLAY" if replay else "OK")
+    prov["refusal_reasons"] = [x for x, c in (("unclassified missing sessions", unclass), ("row_sha256 mismatch", rowsha_bad), ("identity failures", ident_bad), ("Chrome/torch identity not a single value (G12)", env_bad), ("HARNESS failures await a full-window re-play on screenH-<slice>", replay)) if c]
     t0 = {}
     for r in windows:
         ts = [v.get("ts") for v in r["arms"].values() if v.get("ts")]

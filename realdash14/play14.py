@@ -110,6 +110,14 @@ def arm_name(slot: str, i: int) -> str:
     return f"svc:{slot}"
 
 
+def env_identity(chrome: Any) -> dict[str, Any]:
+    """R17 G12: Chrome version + binary sha256 and torch version/build, logged in every row (the report asserts a single value per run)."""
+    import torch
+    cp = Path(str(chrome))
+    return {"chrome_version": subprocess.run([str(cp), "--version"], capture_output=True, text=True).stdout.strip(), "chrome_sha256": hashlib.sha256(cp.read_bytes()).hexdigest(),
+            "torch_version": torch.__version__, "torch_git": getattr(torch.version, "git_version", None), "torch_build_sha": hashlib.sha256(torch.__config__.show().encode()).hexdigest()[:16]}
+
+
 def _lane(n: int, jobs: Any, results: Any) -> None:
     import harness14 as h
     import torch
@@ -150,7 +158,7 @@ def _lane(n: int, jobs: Any, results: Any) -> None:
         decider.close()
 
 
-def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14,
+def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, out: Path, order_seed: int = 14, order_hash17: int | None = None,
          n_segments: int | None = None, slice_: tuple[int, int] | None = None, push_branch: str = "", play_s: float = 0.0,
          arm_orders: dict[int, list[str]] | None = None) -> None:
     import harness14 as h
@@ -163,6 +171,7 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
     if not todo:
         return
     h.stage()
+    env = env_identity(h.chrome14())
     server = h.SegmentServer()
     ctx = mp.get_context("spawn")
     jobs, results = ctx.Queue(), ctx.Queue()
@@ -170,6 +179,8 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
         w = wins[j]
         order = list(arms)
         random.Random(order_seed * 1_000_003 + idx[j]).shuffle(order)
+        if order_hash17 is not None:                             # R17 G7: a seeded permutation of the sorted arms, seed = sha256("17:" + window_id), window_id = list id + week offset
+            order = sorted(arms); random.Random(int(hashlib.sha256(f"17:{idx[j] + order_hash17}".encode()).hexdigest(), 16)).shuffle(order)
         if arm_orders and idx[j] in arm_orders:                  # per-machine arm_order from the freeze (mKK.json) wins over the seeded shuffle
             order = list(arm_orders[idx[j]])
             extra = [x for x in arms if x not in order]               # arms beyond the frozen order (descriptive dashjs_dynamic): inserted at seeded positions,
@@ -200,6 +211,7 @@ def play(wins: list[Any], idx: list[int], arms: tuple[str, ...], n_lanes: int, o
             rec = json.dumps({"i": r["i"], "logs": r.pop("logs")})
             lg.write(rec + "\n")
             lg.flush()
+            r["env"] = env
             r["row_sha256"] = hashlib.sha256(rec.encode()).hexdigest()           # integrity hash of the window's event logs (merge_score re-checks it)
             if BLIND:                                                            # official run: no outcome text in the rows or the play log
                 for a_ in r["arms"].values():
@@ -261,6 +273,8 @@ def main() -> None:
     ap.add_argument("--no-fast-switch", action="store_true", help="replicate mode: dash.js fastSwitchEnabled=false for all arms (descriptive, outside the Holm family)")
     ap.add_argument("--arms", default=",".join(DEFAULT_ARMS))
     ap.add_argument("--slice", default="")
+    ap.add_argument("--order-hash17", action="store_true", help="R17 G7: per-window arm order = seeded permutation with seed sha256(\"17:\" + window id)")
+    ap.add_argument("--id-offset", type=int, default=0, help="week offset added to the list id for --order-hash17 (rp13 0, rp9 100000, dev4 200000)")
     ap.add_argument("--order-seed", type=int, default=14, help="seed of the per-window random arm order (R17: 17 + replay); every arm of a window plays in ONE invocation on one lane (interleaved)")
     ap.add_argument("--play-s", type=float, default=0.0, help="end every session when the media time reaches this many seconds (K=50: 100)")
     ap.add_argument("--push-branch", default="", help="restore rows from / push rows to this branch every 4 windows (durable across container restarts)")
@@ -278,7 +292,7 @@ def main() -> None:
     sl = tuple(int(x) for x in a.slice.split("/")) if a.slice else None
     t0 = time.time()
     try:
-        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s, order_seed=a.order_seed,
+        play(wins, idx, tuple(a.arms.split(",")), a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", slice_=sl, push_branch=a.push_branch, play_s=a.play_s, order_seed=a.order_seed, order_hash17=(a.id_offset if a.order_hash17 else None),
              arm_orders={int(k): v for k, v in json.loads(Path(a.arm_order_file).read_text()).items()} if a.arm_order_file else None)  # type: ignore[arg-type]
     except RuntimeError as e:
         print(f"lane failure: {e}", flush=True)
