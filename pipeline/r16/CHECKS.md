@@ -49,7 +49,22 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
 - Sim ML - Thr slow rebuffer per member on A: -.0032, -.0030, -.0026, -.0038, -.0039 (mean -.0033, sd .00055).
 - A candidate's gain on the ML - Thr margin that is smaller than about 2 sd (.0011 on A) is within timing noise.
 
-Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread; the direction of R15's reserve_fresh result predicted from calib300 and SEL only.
+### 1e. Can a ratio-calibrated evaluator predict R15's reserve_fresh tie? (calib300 + SEL only; `v/project.py`): CONCERN
+- Inputs. SEL rows are committed: R15 is `runs/m/sel_s2d_r150k76` and Thr is `runs/sel_v2k76imod`. calib300 browser rows come from the rebuilt pkl, and the sim twin rows are committed. No reserve_fresh rows were read; only the published aggregate (z 0.33, slow n=147) is used.
+- calib300, all 200 slow windows: r_ml 1.49 and r_thr 1.38, which reproduces W1's report exactly. The relative penalty is 1.08.
+- SEL in the plain sim: slow ML .00705 vs Thr .01247 (paired z -7.30, n=600); normal ML .00003 vs Thr .00026.
+- Projection: scale SEL-slow per arm by the calib300 ratios, then bootstrap over calib recordings and SEL windows.
+  - Projected browser ML - Thr = -.0066, with 95% CI [-.0116, +.0004] and P(>= 0) = 0.03.
+  - Rescaled to reserve_fresh size (147 slow windows), that is a browser z of about 3.1. If the relative penalty is the B-half value of 1.18, it is about 2.5; at 1.30 it is about 1.8. A tie (z 0.33) needs a relative penalty of 1.5 or more.
+- Reading:
+  - An evaluator that only corrects mean browser/sim ratios per arm predicts that R15 wins on reserve_fresh at z of about 2.5-3. It gets the direction right (ML <= Thr) but not the tie.
+  - The tie looks like a mix of sampling variability between browser window sets and a window-level effect. calib300's browser ML - Thr was -.0044 (z -3.1, n=200); reserve_fresh's was -.0006, CI [-.0031, +.0041].
+  - STALL_DIAG agrees on the window-level effect: 84% of the ML's excess sits in 10 windows where the sim predicts no stall. A mean-ratio fit does not model that.
+- CONCERN (gate scale): z grows with sqrt(N). A SEL z of 3 (1200 windows, 600 slow) corresponds to a z of about 1.5 on a ~300-window browser look (147 slow).
+  - The browser-proxy target 'Thr rebuffer z >= 3 on SEL' (W3's R16 SEL re-rank) is too weak to predict a z >= 2.5 browser pass at that size.
+  - To be equivalent it needs roughly z >= 5 on SEL, before any allowance for browser noise. Alternatively, report the projected z at the confirmatory N.
+
+Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
 
@@ -65,6 +80,14 @@ Still to do: the B look with the final profile; the SEL margin vs Thr against th
 - CONCERN (circularity): C2 adds a request overhead in the planner, and the evaluator adds a request overhead in the sim for the same mechanism, so the evaluator may reward C2 by construction. W3's V4 handles this: c11/c12 are also scored without the overhead group. I will check when those rows land.
 - Reproduction of C2's coverage numbers: pending.
 
+### C3 startup feasibility cap (claude/r16-c3)
+- Registered before running, with at most 2 parameter values: CONFIRMED.
+  - LEDGER_C3 at 564d3c81 (11:47:21Z) comes after the diagnosis (cea7cf61, 11:46:52Z) and before any candidate run.
+  - beta takes two values, 1.0 and 0.8. K = 3 is fixed.
+- CONCERN (B not clean for C3): STARTUP_DIAG used all 200 slow windows, A and B. Its example windows come from both halves: 793, 1305, 2998 and 4205 are in A; 100451, 4704, 213 and 1523 are in B. The mechanism was then designed from that diagnosis, and the kill rule is judged on B. So B is not an untouched validation half for C3. Its SEL result under the evaluator is the cleaner test.
+- CONCERN (ceiling): ML startup is already ahead of Thr at startup (paired -0.045 s per window, z -1.24). The ML's total startup stall is 37 s over 200 slow windows. Even removing all of it cuts the slow mean rebuffer ratio by roughly 0.18 s per window, which is small but comparable to the ML - Thr gap. A partial cut is likely within the ensemble noise (1d).
+- Off-by-default package and test: not landed yet (pending).
+
 ## 3. Data hygiene
-- W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z.
+- W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) is clean too.
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
