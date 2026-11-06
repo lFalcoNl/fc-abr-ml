@@ -59,3 +59,14 @@ def test_verdict_subset_arm_failures_c_imputed_and_incomplete_secondary(tmp_path
     ex = o["sensitivities"]["excluding_reassigned_slices"]; assert ex["c2a"] is True and "c2a" in o["fragile_flag_candidates"]      # failures sit in reassigned slices: recounted on the subset (0 <= R15) -> flips -> fragile
     assert o["verdict_commit"] and o["input_hashes"]["primary/windows.json"]
     r2 = T.run(tmp_path, sec=False); assert "VERDICT INCOMPLETE" in r2.stdout and json.loads((tmp_path / "o.json").read_text())["winner"] is None
+
+
+def test_report_runs_end_to_end_on_the_kit_smoke_branch(tmp_path):
+    """Plumbing check (catches a broken main()): the 2-window kit smoke branch must produce windows.json/provenance.json; skipped when that branch is not in this clone."""
+    import pytest
+    if subprocess.run(["git", "rev-parse", "-q", "--verify", "refs/remotes/origin/claude/r14-w1-screen-smoke-0"], cwd=ROOT, capture_output=True).returncode != 0:
+        pytest.skip("smoke branch not fetched")
+    r = subprocess.run([sys.executable, str(ROOT / "realdash14/screen_report.py"), "--set", "primary", "--smoke", "--identity-table", str(ROOT / "realdash14/lists/A8_IDENTITY_51de5ef0.json"), "--out", str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-400:]
+    prov = json.loads((tmp_path / "provenance.json").read_text()); W = json.loads((tmp_path / "windows.json").read_text())
+    assert prov["branches_found"] and len(W) == 610 and prov["input_hashes"] and "tips" in prov
