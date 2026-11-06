@@ -325,3 +325,19 @@ I will register the F1/F2 identity table from W6's identity commit (G7).
   - Segment 0 is unchanged.
   - Overlay params match §3. The variant is off when floor_s ≤ 0. This is consistent.
 - Registered table: pipeline/r17/v2/R17_IDENTITY.json, with labels r15, f1 and f2.
+
+## §R17-5 W3's draw script, claude/r14-w3 219c4166 (pipeline/r14/w3/r17/draw17.py; not run): SIGN-OFF, with 3 minor notes
+Checked against §5 and Amendments 1–2 (G9–G11, n2):
+- Seed is 17. The 10 Option A months are asserted disjoint from CONF_SOURCES16's used months. The month order is written to DRAW17.json before any download.
+- Single-draw and FROZEN guards: the script refuses without --go, --n-s and r17/FROZEN, and refuses if DRAW17.json already exists.
+- Strict-slow = draw14.is_slow, loaded from origin/main and sha-checked against HASHES14. This is the same rule as screen_primary_meta.json ("m8 < 1500 kbps or median < 6000 kbps"), so n2 is met.
+- Classification uses capacity metadata only.
+- Tier G = the first G/2 strict-slow and the first G/2 other windows of the Random(17)-shuffled lists. G must be even and between 500 and 1000. The Tier S pool is the remaining strict-slow windows, and Tier S is its first N_S.
+- SHORTFALL rule matches G9: if the pool is short, the script extends in drawn order. If still short, N_S = available. Below 1000 it exits 3 with no confirmation.
+- One window per recording. Zero overlap with the exclusion set and between the tiers is asserted. Window ids are unique (pos < 6000 < 10000).
+Minor notes:
+- d1 (G11, by-recording check): most W1 realdash14/lists files are index-only (calib300_*, screen200_*, screen_primary_rp13/rp9/dev4, precheck*, parity*). The NAME_RE scan adds 0 recordings from them; only screen_primary_meta (176) and screen_primary_w4dev (301) contribute names.
+  The recording-level coverage of those lists therefore rests on their parent windows*.npz being among the dev-box npz files. The month-level disjointness already guarantees it by date.
+  Suggestion: resolve the index lists to names through their npz, or assert that each parent npz is an exclusion source, and print it.
+- d2 (G9 wording): the extension keeps the first KEEP_M = 6000 windows of days 08..end in hash order, not the "full month". This is consistent with the docstring and the earlier draw rule, but it should be named as such in DECISIONS.
+- d3: the shuffle runs after any extension, so Tier G membership depends on whether an extension happened, which depends on N_S. That is fixed at freeze, before the draw, so nothing leaks. Disclose it.
