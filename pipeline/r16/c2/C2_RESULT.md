@@ -62,3 +62,11 @@ Registered first: `LEDGER_C2.jsonl` at 9b6d3bf8, before any measurement. Data: b
   - C2a = `srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch_bro0.0188`
   - C2b = `..._batch_bro0.0188_lrs0.96`
 - **To install:** copy `fcabr/variants/` and the test into the W6 fcabr tree; `build_controller(seed, variant_json)`.
+
+## Integration (W3 cells 11-12)
+- The branch now holds the complete fcabr tree: the W1 tree, frozen-verified (`verify` == []), plus `fcabr/variants/`.
+- `fcabr.pipeline screen --config <name>` accepts the two variant names, through `variants.browser_risk.build_named`.
+  - For variant names, the run identity's tree hash is sha256(base tree, overlay, module).
+  - For plain names, rows and identity are unchanged: same tree hash, and `Controller.build` as before. This is tested.
+- The only edits to existing files are in `fcabr/pipeline/screen.py` and `fcabr/pipeline/manifest.py`. The frozen manifest does not hash that subpackage.
+- `tests/test_units.py` has failures and errors, the same as on the unmodified W1 tree: missing gitignored f100/g8c npz (AUDIT_R15 must-fix 4).

@@ -1,0 +1,15 @@
+{
+ "release": {
+  "command": "python -m fcabr.pipeline compare --runs <w3>/cand15/runs",
+  "reference": "cand15/results/REL_BASELINE_R15.md (claude/r14-w3 d6ac072a)",
+  "sha256": "75b0294f3e62a09a8f2cde92f1a6d2c665058d54ca2972907909225d2a54cb89",
+  "byte_identical": true
+ },
+ "e1_switch": {
+  "command": "python -m fcabr.pipeline compare --runs <w3>/cand15/runs --table e1_switch",
+  "reference": "cand15/results/E1_SWITCHPART.md (claude/r14-w3 d6ac072a)",
+  "sha256": "b130acdc2bfdf04d8be8c5c5de18950bfee5e5b984ba5f556fdcf0ccbb9c54ba",
+  "byte_identical": true,
+  "note": "stored m.ssim_db_switch_part == stage0.split(v4_rungs) on all 3600 rows used"
+ }
+}
