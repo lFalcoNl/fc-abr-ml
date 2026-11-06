@@ -10,7 +10,13 @@ CELL=$1; CONFIG=$2; FC=$3; PROFS=$4
 bash "$W3/r16/setup16.sh" > /tmp/setup16.log 2>&1; tail -2 /tmp/setup16.log; grep -q SETUP16_OK /tmp/setup16.log || { echo "SETUP FAILED"; exit 1; }
 cd "$ROOT"
 git fetch -q origin "$FC" 2>/dev/null || git fetch -q origin
-[ -d /home/user/fc-abr-cell ] || git worktree add -q --detach /home/user/fc-abr-cell "$FC"
+if [ ! -d /home/user/fc-abr-cell/pipeline/r14/fcabr ]; then        # sparse: only the fcabr package (the full tree at $FC is ~4.3 GB)
+  rm -rf /home/user/fc-abr-cell; git worktree prune
+  git worktree add -q --no-checkout --detach /home/user/fc-abr-cell "$FC"
+  git -C /home/user/fc-abr-cell sparse-checkout set --cone pipeline/r14/fcabr
+  git -C /home/user/fc-abr-cell checkout -q
+fi
+[ -f /home/user/fc-abr-cell/pipeline/r14/fcabr/fcabr/variants/browser_risk.py ] || { echo "SETUP FAILED (fcabr worktree)"; exit 1; }
 export FCABR_PATH=/home/user/fc-abr-cell/pipeline/r14/fcabr
 NPZ=/home/user/sel_windows.npz
 [ -f $NPZ ] || { git fetch -q origin r14-w3-data2 && git show FETCH_HEAD:sel_windows.npz > $NPZ; }
