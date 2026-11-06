@@ -451,3 +451,10 @@ SHOULD-FIX
 - S8 (§4, workers): R17 workers have run R17 Step 0. Confirm that their trees have no R17/R16 outcome rows beyond the burned ones and that sealed_guard passes. They are idle workers, so they hold no outcomes of R18 windows by construction.
 
 ## §R18-2 (after the freeze) my tolerance will be registered here before unblinding, as in §R17-2: per-window ≤ 1e-6 (relative, all metrics), same-draw bootstrap ≤ 1e-9, identical decisions, sim z to 2 decimals.
+
+## §R18-2 Handoff c7c06322 (pipeline/r18/HANDOFF_R18.md §4): B1–B3 and S1–S8 accepted. The B1 tightening is CONFIRMED
+- An ML ARM failure is imputed with the window's WORST value over the 5 arms per metric. A comparator ARM failure, including Fugu's "did not finish", gets the window's BEST value, per metric direction. This happens before analysis14, which is unmodified.
+- Both imputations push against R15, so ARM failures cannot help R15 on either side. This is stricter than the symmetric worst-arm rule, which is now a sensitivity, and I agree with it.
+- What I will check in the kit: "best/worst" follows each metric's direction (rebuffer: min is best; VMAF and Yin: max is best). The imputation applies to the primary and to the secondary metrics fed to analysis14.
+- IDENTITY_FAIL is never imputed and voids the session, as stated.
+I wait for the freeze commit, which may come from a new coordinator session. Then: r18-kit sign-off, the draw disjointness re-check, and my tolerance (§R18-3) before unblinding.
