@@ -117,3 +117,26 @@ VERDICT ON T2: CONDITIONAL SIGN-OFF.
 The rule logic for A1, A3, A4, A5, A8 and A9, and A2's classification and imputation, is correct as written.
 Before the verdict is computed: (1) handle D2 (attempts ≥ 3 → persisting, complete-case), or confirm that the real data have 0 HARNESS rows; (2) add cpu_busy to A6 (D5); (3) print the counts of "no result" rows and of ML first-rung mismatches per arm.
 d7, d8, d10 and d11 may be fixed later; they do not affect pass/fail.
+
+## §T2c Final re-review of W1's kit claude/r14-w1 75187ae4 (skipping 085d9b6e), against DECISIONS 18:06Z
+Runs: test_screen_verdict.py and test_screen_report_logic.py give 9 passed. The coordinator quoted 15 tests; I ran these two files only. Classify probes:
+- "player error ...: Error: late start ..." -> HARNESS (correct: pre-playback, player.html:88)
+- "player error: decider socket closed" -> ARM
+- "produced no result" -> ARM (18:06Z)
+- "did not finish in 1100 s" -> ARM
+- "Address already in use" -> HARNESS
+- "tcp_congestion_control is cubic" -> UNCLASSIFIED (refuse)
+All four HARNESS_EXACT phrases are in play14's in-run retry list, so attempts == 3 really means 3 tries.
+
+My conditions:
+- (1) D2 is MET. attempts ≥ 3 -> HARNESS_FINAL, which the verdict excludes pairwise (values() -> None) and which does not block verdict_input. attempts < 3 -> a whole-window re-play on screenH/screen2H, chosen first only when complete. The one-source rule is kept (choose_source). Note: screenH windows count as "reassigned" in the excluding-reassigned sensitivity, which is conservative.
+- (2) D5 is MET. cpu_busy is read from the rows into A6 per label and host kind.
+- (3) Counts are MET: ML first-rung mismatches per candidate vs r15 are printed. "produced no result" is now ARM and so falls inside the per-arm ARM counts; the error strings are kept in windows.json.
+- D1, D3, D4 and D6 (the A7 inventory now has merge-base results for all 75 tips, stage ancestors, non-screen branches with runs/screen = smoke/test only) are all MET.
+- d7: rho is keyed on {L|w1scr, L|dev4}. d8: VERDICT INCOMPLETE and winner = None when the SECONDARY is missing. d9: the verdict records its commit, command and input hashes. d10: play position comes from timestamps, per (slice, source). d11: the subset ARM recount is in rules(). d12: (c) uses imputed data, with the non-imputed version as a sensitivity.
+
+Remaining items (NOT blocking; they cannot change any pass/fail):
+- O1: values() still drops ML-first-rung-mismatch windows (≤ 2% by the refusal rule), but the printed line says "windows kept unless > 2%". The drop is counted, not silent, so the printed text is wrong. Fix the wording, or keep the windows and add a keep/drop sensitivity.
+- O2: `harness_failures_persisting` counts status "HARNESS_FAIL", which is always 0 after the OK gate. It should count "HARNESS_FINAL", so that the number of complete-case exclusions is printed.
+
+T2 FINAL: SIGN-OFF for 75187ae4 as the verdict kit, with O1/O2 recommended as cosmetic follow-ups.
