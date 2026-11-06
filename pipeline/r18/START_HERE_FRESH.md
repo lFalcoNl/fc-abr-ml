@@ -28,9 +28,13 @@ limits. Read this whole file before acting. Times: `date -u` is truth; report ti
   look 1 FAIL 9/10; R16, R17 negative).
 - Branches you will need (fetch them: `git fetch origin <branch>`):
   - `claude/r17-kit` (browser kit; ba8ff586 kit, 66af6293 R17 Step 0 output),
-  - `claude/r18-kit-wip` (W1's unfinished R18 kit, PRE-FREEZE; may not exist if W1 could not push in time),
-  - `claude/r14-w3` (data draw + simulator scripts; `pipeline/r14/w3/r18/` holds W3's PRE-FREEZE draw18.py /
-    conf_r18.py if W3 pushed them; draw17.py 6dc372e0; CONF_SOURCES16.md a3fa477c lists never-read months),
+  - `claude/r18-kit-wip` (W1's unfinished R18 kit, PRE-FREEZE). **Not on the remote at handoff (21:28Z)**; W1 was
+    asked to push it. Check `git ls-remote origin 'refs/heads/claude/r18*'`; if absent, build from claude/r17-kit
+    ba8ff586 following HANDOFF_R18.md §4 (W1's plan is quoted in HANDOFF §3).
+  - `claude/r14-w3` (data draw + simulator scripts). **W3's PRE-FREEZE R18 code is pushed: commit 30da1848,
+    `pipeline/r14/w3/r18/{draw18.py, conf_r18.py, README.md}`** (not registered, never run; README = usage, guard,
+    parameters as coded, synthetic test, sim-ML equivalence evidence). Also draw17.py 6dc372e0 and
+    CONF_SOURCES16.md a3fa477c (the never-read month inventory),
   - `claude/r16-v2` (independent checker's notes CHECKS2.md, incl. §R18-0/1/2).
 
 ## 1. The project in one minute
@@ -92,8 +96,11 @@ feasible** (usage limits; the previous, larger account still hit its 5-hour limi
 
 - **Data:** 10 complete never-read Puffer months (2022-05, 2022-08, 2022-10, 2022-12, 2023-04, 2023-06, 2024-02,
   2024-03, 2024-09, 2024-11), first week of each, 200 slow + 200 normal per month (slow = draw14.is_slow, sha 426a8a1d),
-  one exact algorithm (month order Random(18), hash order, one window per recording, shortfall rule, analysis order
-  Random("18:enrich"), list id 0..3999), recordings disjoint from every earlier list. Seed 18, ONE draw only, the draw
+  one exact algorithm = W3's draw18.py as pushed (30da1848): month order Random(18), first KEEP_M = 20,000 windows of
+  each first week in hash order, 200 slow + 200 normal per month via enrich_select, recordings of earlier lists
+  excluded, **several windows per recording allowed (no one-per-recording rule; the bootstrap is recording-clustered,
+  so this is valid; state it in the prereg)**, shortfall rule as coded, analysis order Random("18:enrich"), list id
+  0..3999. Make the prereg text match the code exactly, recordings disjoint from every earlier list. Seed 18, ONE draw only, the draw
   script refuses without `--go` and `r18/FROZEN`. It is a different population from R15's earlier looks (disclose).
 - **Browser:** all arms on every window (Full) in a seeded per-window order sha256("18:"+list_id), blind rows
   (RD14_BLIND=1) with row_sha256, frozen ML identity asserted on every ML row, Chrome/torch identity single-valued.

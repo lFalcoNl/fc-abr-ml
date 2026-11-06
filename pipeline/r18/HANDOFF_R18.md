@@ -76,7 +76,7 @@ verified findings in pipeline/r18/REVIEW_R18_DRAFT_workflow.txt. Outgoing coordi
   (a) months = the 10 complete Option A months (2022-05, 2022-08, 2022-10, 2022-12, 2023-04, 2023-06, 2024-02,
   2024-03, 2024-09, 2024-11); month order = random.Random(18).shuffle(sorted(months)), written to DRAW18.json before
   any download; (b) per month: days 01–07, PREREG4/puffer6 trace rule, puffer6 hash order, first KEEP = 20,000
-  windows (W3's number — confirm), each classified by draw14.is_slow; one window per recording (state which) and
+  windows (W3's number — confirm), each classified by draw14.is_slow; recordings: W3's draw18 (claude/r14-w3 30da1848) allows several windows per recording (no one-per-recording rule; valid because the bootstrap is recording-clustered; say so in the prereg) and applies
   G11 recording exclusions; (c) take the first 200 slow + first 200 normal in hash order; (d) shortfall: deficit
   filled from the next months in the seeded order (next eligible in hash order beyond their quota, first week), then
   full months; (e) analysis order = random.Random("18:enrich").shuffle over all 4,000; list id = position 0..3999;
