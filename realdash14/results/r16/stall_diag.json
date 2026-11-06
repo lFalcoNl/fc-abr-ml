@@ -1,0 +1,174 @@
+{
+ "n_slow_windows_complete": 200,
+ "per_arm_cause_seconds_all_windows": {
+  "ml": {
+   "a_replacement": 0.4806000000000931,
+   "b_chrome_floor": 28.775799999999407,
+   "c_decision_latency": 0.0,
+   "d_startup": 30.74440000000078,
+   "e_high_rung_capacity": 27.158800000000515,
+   "f_other": 131.4504999999994
+  },
+  "dashjs_throughput": {
+   "a_replacement": 27.854499121092143,
+   "b_chrome_floor": 32.14449999999969,
+   "c_decision_latency": 0.0,
+   "d_startup": 39.35360000000033,
+   "e_high_rung_capacity": 35.02110000000143,
+   "f_other": 172.0411008789069
+  },
+  "dashjs_bola": {
+   "a_replacement": 11.384599951172332,
+   "b_chrome_floor": 24.49859999999774,
+   "c_decision_latency": 0.0,
+   "d_startup": 35.77599999999951,
+   "e_high_rung_capacity": 23.603300000000743,
+   "f_other": 139.84230004882997
+  },
+  "robustmpc": {
+   "a_replacement": 183.5561996582038,
+   "b_chrome_floor": 80.55569999999985,
+   "c_decision_latency": 0.157,
+   "d_startup": 69.46489999999974,
+   "e_high_rung_capacity": 452.60720034179906,
+   "f_other": 271.90179999999816
+  },
+  "fugu": {
+   "a_replacement": 108.30569999999841,
+   "b_chrome_floor": 137.53449999999464,
+   "c_decision_latency": 0.0,
+   "d_startup": 79.90759999999979,
+   "e_high_rung_capacity": 858.3507000488314,
+   "f_other": 422.8898999511718
+  }
+ },
+ "stalls": {
+  "ml": 237,
+  "fugu": 1331,
+  "dashjs_throughput": 336,
+  "dashjs_bola": 260,
+  "robustmpc": 790
+ },
+ "stall_seconds": {
+  "ml": 218.60000000000002,
+  "fugu": 1607.1599999999996,
+  "dashjs_throughput": 306.47,
+  "dashjs_bola": 235.1000000000001,
+  "robustmpc": 1058.3499999999997
+ },
+ "per_arm_cause_seconds_complete": {
+  "ml": {
+   "a_replacement": 0.4806000000000931,
+   "b_chrome_floor": 28.775799999999407,
+   "c_decision_latency": 0.0,
+   "d_startup": 30.74440000000078,
+   "e_high_rung_capacity": 27.15880000000051,
+   "f_other": 131.4504999999994
+  },
+  "dashjs_throughput": {
+   "a_replacement": 27.854499121092143,
+   "b_chrome_floor": 32.144499999999695,
+   "c_decision_latency": 0.0,
+   "d_startup": 39.35360000000033,
+   "e_high_rung_capacity": 35.02110000000143,
+   "f_other": 172.0411008789069
+  },
+  "dashjs_bola": {
+   "a_replacement": 11.384599951172335,
+   "b_chrome_floor": 24.49859999999774,
+   "c_decision_latency": 0.0,
+   "d_startup": 35.775999999999506,
+   "e_high_rung_capacity": 23.603300000000747,
+   "f_other": 139.84230004883
+  }
+ },
+ "browser_stall_s": {
+  "ml": 218.61010000000022,
+  "dashjs_throughput": 306.41480000000047,
+  "dashjs_bola": 235.10480000000032
+ },
+ "sim_stall_s": {
+  "ml": 149.93605300000002,
+  "dashjs_throughput": 225.02613000000008,
+  "dashjs_bola": 202.74294800000007
+ },
+ "excess_browser_minus_sim_s": {
+  "ml": 68.6740470000002,
+  "dashjs_throughput": 81.38867000000039,
+  "dashjs_bola": 32.361852000000255
+ },
+ "browser_stall_count": {
+  "ml": 237,
+  "dashjs_throughput": 336,
+  "dashjs_bola": 260
+ },
+ "sim_stall_count": {
+  "ml": 158.0,
+  "dashjs_throughput": 310.0,
+  "dashjs_bola": 251.0
+ },
+ "floor_s_per_stall": {
+  "ml": 0.1214168776371283,
+  "dashjs_throughput": 0.09566815476190385,
+  "dashjs_bola": 0.09422538461537593
+ },
+ "floor_only_stalls": {
+  "ml": {
+   "count": 37,
+   "seconds": 4.0,
+   "share_of_stalls": 0.156
+  },
+  "dashjs_throughput": {
+   "count": 65,
+   "seconds": 4.79,
+   "share_of_stalls": 0.193
+  },
+  "dashjs_bola": {
+   "count": 49,
+   "seconds": 3.09,
+   "share_of_stalls": 0.188
+  }
+ },
+ "buffer_at_segment_load_s": {
+  "ml": {
+   "n": 10181,
+   "p10": 2.18,
+   "median": 6.6,
+   "share_below_0.5s": 0.024
+  },
+  "dashjs_throughput": {
+   "n": 13109,
+   "p10": 1.63,
+   "median": 6.28,
+   "share_below_0.5s": 0.032
+  },
+  "dashjs_bola": {
+   "n": 13708,
+   "p10": 1.86,
+   "median": 6.42,
+   "share_below_0.5s": 0.022
+  }
+ },
+ "example_windows": [
+  4704,
+  2998,
+  3864
+ ],
+ "browser_only_windows": {
+  "ml": [
+   26.690900000000607,
+   19,
+   164
+  ],
+  "dashjs_throughput": [
+   43.267900000000544,
+   25,
+   80
+  ],
+  "dashjs_bola": [
+   30.96669999999972,
+   37,
+   93
+  ]
+ }
+}
