@@ -341,5 +341,9 @@ Pairing and metrics (plan):
 - W1 e575f4ec (15:07Z, run launch): the dev4 loader pins windows4_dev.npz to the verified sha256 (ec18663f...) and refuses any other file. The sparse checkout adds only `datasets/puffer/windows4_dev.*`; windows4_test is never fetched by workers. CONFIRMED. At 15:25Z the screen is running (29 `claude/r14-w1-screen-*` branches).
 
 ## 3. Data hygiene
+- R16-V self-disclosure (15:35-15:45Z).
+  - What happened: while fetching W3's SEL rows for c01/c09/c10, my script concatenated EVERY `.jsonl` in each `r16-w3-sel-*` branch tree. Each branch carries the whole repository, so this included R15 CONF rows (`pipeline/r14/w3/cand15/runs/m/conf_r15_r150k76/`) and older rounds' confirm rows. They went into scratch files.
+  - What was read: no protected content was printed, parsed or analysed. The script ran `wc -l` and parsed line 1 of each concatenation, which came from `abr_v2/evidence/hard/guarantee_dev.jsonl` (not protected); that parse failed with KeyError 'm', so nothing was printed.
+  - Outcome: I stopped the job and deleted the scratch files within about 10 minutes. No number derived from CONF exists in any R16-V output. From here on, rows are fetched only from the cell's own rows directory.
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
