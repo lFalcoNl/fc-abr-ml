@@ -557,3 +557,11 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - A2: a failure is HARNESS only on positive evidence of zero media requests; otherwise it is ARM, or UNCLASSIFIED (the report refuses).
   - A1's input hashes include score_rows.py, score_session.py, onscreen.py and the vmaf/ssim tables.
 - 18:03Z W1 kit for the verdict is claude/r14-w1 1835cc6f (it includes 85a027ec, the SE_boot N, plus R16-V's defect fixes). New safeguard, registered before any outcome was read: the verdict refuses if ML-arm first-rung mismatches exceed 2% of windows. HARNESS is classified only on a zero-media-request log or play14's explicit pre-playback phrases. R16-V2 reviews this version for the blind sign-off (T2); the "late start" phrase is to be checked specifically.
+- 18:06Z further A-rule clarifications from R16-V2's T2 review (CHECKS2.md §T2, claude/r16-v2 310e55e9; reviewed 43960e16). Decided before any outcome was read:
+  - A2 HARNESS: only exact pre-playback messages. "player error…" and "produced no result" count as ARM unless the log proves no media request was made. Anything else is UNCLASSIFIED and the report refuses.
+  - A2 re-plays: a HARNESS failure whose play14 `attempts` already reached 3 is final. The window is then excluded pairwise (complete case) and nothing is re-played. A window that is re-played is re-played in full, all 7 arms on one host, on branch screenH-<slice>, and is sourced entirely from that branch (this keeps A3's one-source-per-window rule).
+  - A8: ML first-rung mismatches are counted per arm in the output. Never a silent drop.
+  - A6: the earlier statement that cpu_busy is not logged is WRONG. play14 rows carry arms[slot].cpu_busy, and it is used in the A6 diagnostic.
+  - A4(c) uses the same A2-imputed data as (a) and (b), on windows where the candidate, R15 and Thr all have a value. The non-imputed version is a sensitivity.
+  - The verdict prints "VERDICT INCOMPLETE", not a winner, when the SECONDARY is missing. Play position comes from session timestamps. The excluding-reassigned sensitivity recounts ARM failures on its subset. The verdict records its own commit and all input hashes.
+  - rho (descriptive): the twin-row join must key on (source, window id). It is not to collide calib_slow and w1scr ids.
