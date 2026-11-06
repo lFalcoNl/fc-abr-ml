@@ -67,8 +67,9 @@ def pooled_delta(ml, ref, key):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if "=" in a and not a.startswith("--")]
+    args = [a for a in sys.argv[1:] if "=" in a and not a.startswith("--") and not a.startswith("origin/")]
     B = sys.argv[sys.argv.index("--b") + 1] if "--b" in sys.argv else "10000"
+    REF = sys.argv[sys.argv.index("--analysis-commit") + 1] if "--analysis-commit" in sys.argv else "origin/main"   # pin main's analysis14 (sha checked by score_gate14)
     outp = HERE / (sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "results_standin/S2_GATE.md")
     cells, procs, extra = [], [], {}
     for a in args:
@@ -77,7 +78,7 @@ def main():
         extra[name] = {(c, k): pooled_delta(rows["ml"], rows[c], k) for c in COMP for k in ("total_bytes", "redownload_bytes")}
         cells.append(name)
         log = open(HERE / "results_standin" / f"{name}.log", "w")
-        procs.append(subprocess.Popen([sys.executable, "-I", str(HERE / "score_gate14.py"), "--cand", name, "--standin", "--b", B], cwd=HERE, stdout=log, stderr=log))
+        procs.append(subprocess.Popen([sys.executable, "-I", str(HERE / "score_gate14.py"), "--cand", name, "--standin", "--b", B, "--analysis-commit", REF], cwd=HERE, stdout=log, stderr=log))
     for p in procs:
         assert p.wait() == 0, "score_gate14 failed (see results_standin/<cell>.log)"
     rows = []
