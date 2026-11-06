@@ -134,6 +134,10 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
 - Before the fix, spawn workers re-imported the wrapper without argv and crashed on `sys.argv.index("--fidelity")`. After it, they read the profile path from `R16_FIDELITY` and crash with a KeyError if it is missing. Neither version can produce rows from the plain sim without the profile.
 - No fcabr cell rows exist yet: no `r16-w3-sel-*` branches as of 13:30Z.
 - Suggestion: C2 and C4 are to be scored both with and without the fidelity profile (W3 V4; C4's correction), so each fcabr-cell row manifest should record the profile hash (or the patched SCREEN_OPTS_V2). That keeps the two scorings from being confused.
+- v2 (f8490b63, 13:30:50Z): the patch runs only under `__main__`, because sessions play in the main process and InlineScorer's spawned worker must stay sim14-free.
+  - This removes the fail-safe-by-construction property above. A future change that moves sessions into workers would run them unpatched, silently.
+  - W3's preflight is the guard now: with an empty profile, 8/8 SEL rows are identical to sel_s2d; with a non-empty profile, 8/8 rows change. That shows the patch reaches the code that plays the sessions. CONFIRMED for the current code.
+  - Suggestion: every fcabr-cell runner's preflight should repeat the "non-empty profile changes rows" check, with the profile hash in the manifest, and abort otherwise.
 
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
