@@ -141,7 +141,12 @@ Still to do: the B look with the final profile; the SEL margin vs Thr against th
 - CONCERN (write-up): C4_RESULT still states that the P20 behaves like a median in the browser, and calls this consistent with C2's coverage gap. C2's gap is .20 (browser) vs .17 (sim) overall. The 48% figure is mostly the RTT definition (above).
   - C4's caveat that the evaluator must reproduce the P20 shortfall has the risk backwards. By C4's own metric the plain sim already shows 44%, so the rule will fire in the sim with or without fidelity knobs.
 - Minor: the LEDGER_C4 package line is stamped 12:35:00Z, but its commit is 12:19:18Z.
+- C4's correction (9f10214d, LEDGER 12:25Z, before any screen result): the premise is withdrawn as a browser effect. Mechanism and values are unchanged as registered, and c15/c16 are to be scored with and without the fidelity profile. CONFIRMED that it matches my check.
+- C4's hygiene disclosure: its scratch git-archive of W1's realdash14 contained `stagedata/{reserve_fresh,holdout500,stageB500}*` and `results/stage/reserve_fresh`; C4 says they were deleted at 12:24Z.
+  - The committed C4 tools (characterise, fit_margin, preview) open only `--logs/*.logs.jsonl.gz`, the split file, the C4 output dir and the W1 `stall_diag`/`score_rows` modules.
+  - The committed outputs reference only calib300 window ids: 14 starving and top ids, n_slow_complete 200, all inside the split.
+  - No sign of access. CONFIRMED as far as the committed code and outputs show; I cannot inspect C4's machine.
 
 ## 3. Data hygiene
-- W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8) are clean too.
+- W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8..9f10214d) are clean too (see the C4 hygiene note).
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
