@@ -83,7 +83,7 @@ class Stack:
 
         trace = self.load(window["set"], window["pos"])
         ts = trace_sha256([s.bandwidth_kbps for s in trace.samples], [s.rtt_ms for s in trace.samples])
-        from fcabr.variants.browser_risk import build_named  # plain names build Controller.build unchanged
+        from fcabr.variants.named import build_named  # any variant family; plain names build Controller.build unchanged
 
         ctl = build_named(window["i"] % 5, config)
         pol = SimPolicy(ctl)
