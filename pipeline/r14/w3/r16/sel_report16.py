@@ -76,7 +76,7 @@ def mean_rows(sets):
 
 def ml_rows(cell, prof):
     if prof == "final":
-        sub = ("final_j0", "final_j2") if cell.startswith(("c11", "c12")) else ("j0", "j2")
+        sub = ("final_j0", "final_j2") if cell.startswith(("c11", "c12", "c15", "c16")) else ("j0", "j2")
         return mean_rows([from_branch(cell, s) for s in sub])
     if cell in LOCAL_NONE:
         return local("runs/m/" + LOCAL_NONE[cell])
