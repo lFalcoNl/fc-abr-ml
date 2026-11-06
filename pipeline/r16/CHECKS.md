@@ -348,6 +348,11 @@ Pairing and metrics (plan):
 - VERDICT on C1 bm0.6 (c10): KILLED by W3's own registered rule ('R16 SEL re-rank' 11:18:34Z: c09/c10 killed if pooled VMAF is lower than c01's by more than 0.1). The VMAF loss is over 0.1 under both profiles. W3's LEDGER calls this a 'recommendation for delta 0.3'; it should be recorded as a kill.
   - In the browser screen, c1b (bm0.6) is also expected to fail screen rule (b), VMAF loss <= 0.1, unless the browser VMAF cost differs.
 - Note: neither margin lowers sim stalls. A stall benefit, if any, must come from the browser.
+- C1a (bm0.3, c09): other 9 primaries, independent check with the registered analysis14 (sha 19fbb188, file of main 6f48192f; B 10000, seed 14050; `v/gate_sel.py`).
+  - Pipeline check: R15 c01 on plain SEL (sel_s2d + committed plain comparators) reproduces DECISIONS 02:55Z exactly: 10/10, min z 4.35 (Fugu Yin), Thr rebuffer z 7.41.
+  - Under 'none' (plain sim15; c09 none_j0 + committed plain comparators): 10/10 Holm-rejected, gate_holds, secondary_ok.
+    - z: Thr Yin 17.59, Thr reb 7.81, Thr VMAF 18.34; BOLA Yin 18.79, VMAF 23.73; RMPC Yin 34.57, reb 20.53, VMAF 19.90; Fugu Yin 4.29, reb 21.27.
+  - Under 'final' (the registered evaluator, members 0 and 2): pending W3's comparator rows (runs/m/r16sel_comps_j0/j2).
 - W3 bc0f2511 (15:48:18Z): c10 is recorded as KILLED under the registered rule, correcting the 15:3xZ entry. CONFIRMED. c09's other-9-primaries part is pending the comparator rows.
 
 ## 3. Data hygiene
