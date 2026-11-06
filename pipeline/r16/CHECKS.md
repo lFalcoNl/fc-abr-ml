@@ -106,6 +106,21 @@ Still to do: the B look with the final profile; the SEL margin vs Thr against th
   - The cap-binding bounds are .0006-.0012. Both are at or below the ~0.0011 noise floor in 1d.
   - The package was not tested: it was withdrawn and nothing was run with it.
 
+### C4 low-buffer refill rule (claude/r16-c4)
+- Registered before running, with at most 2 parameter values: CONFIRMED.
+  - d1ddf3a8 (11:57Z) holds the characterisation, the registration and the rules, and no candidate run.
+  - B is fixed at 4 s. m takes two values: 0.20, fitted on A by a fixed rule, and 0, the ablation.
+  - Minor CONCERN: B = 4 s and the list of starving windows come from all 200 slow windows (A + B), and kill (i) is judged partly on half B.
+- Premise "the forecast P20 behaves like a median in the browser (delivered < P20 48% A / 50% B on low-buffer rung >= 1 decisions)": NOT REPRODUCED as a browser effect.
+  - Method: `v/c4_p20_check.py`, run on C2's per-request table, which I re-ran with real torch, on the same subset: slow, k >= 4, rung >= 1, buffer < 4 s. A has 417 requests, B 423.
+  - C4's x is bytes*8 / (end - start), a throughput that includes RTT and request overhead. It is compared with P20 of the forecast mean capacity over 2 s, which contains no RTT.
+  - With C4's definition, the plain sim transport (no browser) is below P20 44% of the time on A (46% on B). The browser is at 48% (50%).
+  - With the time to first byte excluded, the browser figure is 19% (21%), close to nominal.
+  - With the planner's own transfer model (time > P20-path time, RTT included), browser exceedance is .19 (A) and .21 (B), against sim .17 and .21.
+  - So m = 0.20 mostly compensates for RTT being missing from the rule's own comparison. It is not a browser debias.
+  - The rule may still help: it compares size to P20 x segment with no RTT term. But it will act in the plain sim as well. The "m = 0 = no browser debias" ablation does not isolate a browser effect.
+  - Any gain should be checked under the evaluator with and without the fidelity profile.
+
 ## 3. Data hygiene
-- W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) is clean too.
+- W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8) are clean too.
 - Note: claude/r14-w1 holds `realdash14/results/stage/reserve_fresh/rows.jsonl` and `realdash14/stagedata/stageB500*.npz`. Any session that checks out or copies the whole W1 tree must not read them. C2's cbeea939 copied only the W1 fcabr subtree, which is fine.
