@@ -241,3 +241,5 @@ Comparators: RobustMPC runs/sel_v2k76imod; Fugu mode c runs/sel_v2_x1ck76 (V4 + 
 - Disclosure: the formula is planner-agnostic (it prices N3's extra switching, not the charging scheme). If κ1 ≈ 5.59, the κ1 cell is close to the killed N7a and only κ2 is a materially new point.
 - Cells: N3c levers + srch_swr 1 at κ1 and at κ2. Screen D300 vs N3c κ5.59 @R15-0, W3's Stage-1 rule (s1_score.py).
   Reported: bytes and redownload vs all 4 comparators, rebuffer vs Thr CI (n7_comp.py). A survivor's flag goes to W6.
+- κ fixed (before any N7a′ cell row): the unchanged formula on the R15-0 N3 rows vs the pick gives VMAF-sum gain 38.492 / switch-dB-sum increase 7.895, so κ1 = 4.88 and κ2 = 9.76.
+  Cells: cand15/variants15_n7p.json (…_fs_swk4.88_swr, …_fs_swk9.76_swr); rows runs/m/d300_n7p_r150k76.
