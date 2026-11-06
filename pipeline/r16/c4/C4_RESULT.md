@@ -26,7 +26,8 @@ Two of them (3153, 1826, both ~100 kbit/s) are at rung 0 throughout for all thre
 **Why the ML does not drop to rung 0 or build buffer.** I replayed the logged /decide inputs through the frozen R15 controller; 730/735 decisions are identical.
 
 - The planner keeps rung 1 when about one segment is buffered. Its rollout predicts the 2 s segment arrives just in time. Rung 1 is worth ~77 VMAF-objective points more than rung 0, so a zero-margin plan wins.
-- In the browser the delivered rate falls short of the forecast. On A-slow decisions with buffer < 4 s on rung ≥ 1, the request's delivered throughput is below the forecast P20 **48%** of the time (B: 50%). The P20 behaves like a median there, consistent with C2's coverage gap.
+- On A-slow decisions with buffer < 4 s on rung ≥ 1, the request's delivered throughput (bytes·8 / (end − start)) is below the forecast P20 capacity **48%** of the time (B: 50%).
+  - **Correction (LEDGER_C4, 12:25Z, before any screen result; R16-V check):** this is **not** a browser effect. The throughput includes RTT and request overhead, and the P20 is pure capacity. The plain sim transport on the same requests is below P20 44% (A) / 46% (B). With the planner's transfer model (RTT included), exceedance is browser .19/.21 vs sim .17/.21, close to nominal. The premise "P20 behaves like a median in the browser" is withdrawn.
 - So the buffer never refills, and every shortfall plus Chrome's ~0.1 s early trigger becomes a stall.
 - Example, window 4704 (mean 376 kbit/s): for k = 17..40 the ML sits at buffer ≈ 2.1 s on rung 1 (365 kbit/s), delivering ~300 kbit/s while its P20 reads 330–470. Over the same stretch Thr and BOLA run rung 0 with ~5 s buffered.
 - Of the decisions that requested the awaited segment of a cause-(f) stall, 97% had buffer < 4 s (median 2.11 s).
@@ -46,6 +47,7 @@ While playing with buffer < **B**, a rung r ≥ 1 is admissible only if its segm
 - **B = 4.0 s** (two segments), fixed from the characterisation.
 - **m = 0.20**, fitted on half A only by the registered rule `m = 1/Q20(delivered/P20) − 1`, rounded to 0.05. Q20 = 0.850 gives m_raw 0.176, so m = 0.20. Half B, for reference only: Q20 = 0.832. See `FIT_MARGIN.json`.
 - **m = 0** is the registered ablation (raw P20).
+- **After the correction:** m = 0.20 mainly stands in for the RTT and overhead that the rule's own comparison leaves out (size vs P20 × segment). It is not a browser debias, and m = 0 does not isolate a browser effect. The rule therefore acts in the plain sim too: it is a refill-margin rule, not a browser fix. Mechanism and values are unchanged as registered. W3 scores c15/c16 with and without the fidelity profile.
 
 **Open-loop firing preview** (`PREVIEW.json`): logged inputs, decisions only, no outcomes. Share of decisions lowered:
 
@@ -89,6 +91,9 @@ Report the Thr-rebuffer z vs c01 as well (target ≥ 3). C4 makes no browser loo
   - The patch is inert when the levers are absent: every new path is guarded by `"srch_rf_B" in self.lv` or `rf_ok is None`.
   - Cells: `port/variants16_cells/c15_R15_rfB4_m0.2.json` and `c16_R15_rfB4_m0.json`, with `port/cells_c4.json` entries to append to `r16/cells16.json`.
 - **Not run here:** W3's SEL bit-identity preflight (runner16.sh) and any SEL or calib outcome. The pinned main, fable and fcabr worktrees plus the SEL npz did not fit this session's disk allowance. runner16.sh's own preflight (c01 on 8 SEL windows = committed rows) covers the patched tree.
+
+## Data hygiene
+- My scratch extraction of W1's `realdash14` (git archive, for `stall_diag.py` / `score_rows.py`) contained `stagedata/{reserve_fresh,holdout500,stageB500}*` and `results/stage/reserve_fresh`. No C4 script opened them: the inputs are the calib logs dir, the split file and those two modules. I deleted them at 12:24Z.
 
 ## Caveats
 - The open-loop preview cannot show the closed-loop effect: building buffer at rung 0 later frees rung 1. Only the evaluator can measure stalls and VMAF.
