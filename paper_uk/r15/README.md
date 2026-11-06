@@ -8,7 +8,7 @@ Author: Макогон П. І. (sole author).
 |---|---|
 | `Makohon_ABR_R15_UA.docx` | The paper (Ukrainian, about 13 A4 pages, 11 tables, 7 figures, 18 references) |
 | `NUMBERS_SOURCES.md` | Every number in the paper with its source file, commit and line |
-| `make_figures.py` | Builds `figs/*.png` (matplotlib, Ukrainian labels) from numbers copied from committed reports |
+| `make_figures.py` | Builds `figs/*.png` (plain black-and-white matplotlib, Ukrainian labels) from numbers copied from committed reports |
 | `build_paper.py` | Builds the .docx on top of the owner's LPNU paper as a template (same page setup, Times New Roman 11 pt, 1 cm first-line indent) |
 | `figs/` | The 7 figures embedded in the paper |
 | `inputs/` | The owner's two earlier papers (style and structure models) |
@@ -62,8 +62,8 @@ checking each one (see open item 3).
 → Результати:
 
 - CONF simulator: Tables 4–6, Figs. 1–3.
-- calib300: Table 7, Fig. 4 right.
-- reserve_fresh: Table 8, Fig. 4 left.
+- calib300: Table 7, Fig. 4b.
+- reserve_fresh: Table 8, Fig. 4a.
 - Stall-margin analysis, R16/R17: Table 9, Figs. 5–7.
 - Earlier releases: Table 10.
 - R18, planned and running: Table 11 placeholders.
