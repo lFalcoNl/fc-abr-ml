@@ -28,9 +28,11 @@ limits. Read this whole file before acting. Times: `date -u` is truth; report ti
   look 1 FAIL 9/10; R16, R17 negative).
 - Branches you will need (fetch them: `git fetch origin <branch>`):
   - `claude/r17-kit` (browser kit; ba8ff586 kit, 66af6293 R17 Step 0 output),
-  - `claude/r18-kit-wip` (W1's unfinished R18 kit, PRE-FREEZE). **Not on the remote at handoff (21:28Z)**; W1 was
-    asked to push it. Check `git ls-remote origin 'refs/heads/claude/r18*'`; if absent, build from claude/r17-kit
-    ba8ff586 following HANDOFF_R18.md §4 (W1's plan is quoted in HANDOFF §3).
+  - `claude/r18-kit-wip` (W1's unfinished R18 kit, PRE-FREEZE, NOT REGISTERED): **pushed at 593da638** (from
+    claude/r17-kit ba8ff586). Read `README_R18_WIP.md` there first. Done: play14 --order-hash-prefix, materialize
+    whitelist, r18_run.sh, r18_tier_convert (+test), r18_report, r18_verdict (+test). NOT done: report/verdict never
+    run end-to-end (only syntax + helper tests), sensitivities not coded, tier file names not aligned with draw18,
+    HANDOFF §4 fixes not folded in (the README lists these TODOs).
   - `claude/r14-w3` (data draw + simulator scripts). **W3's PRE-FREEZE R18 code is pushed: commit 30da1848,
     `pipeline/r14/w3/r18/{draw18.py, conf_r18.py, README.md}`** (not registered, never run; README = usage, guard,
     parameters as coded, synthetic test, sim-ML equivalence evidence). Also draw17.py 6dc372e0 and
