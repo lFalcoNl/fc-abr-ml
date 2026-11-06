@@ -64,6 +64,10 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - The browser-proxy target 'Thr rebuffer z >= 3 on SEL' (W3's R16 SEL re-rank) is too weak to predict a z >= 2.5 browser pass at that size.
   - To be equivalent it needs roughly z >= 5 on SEL, before any allowance for browser noise. Alternatively, report the projected z at the confirmatory N.
 
+- Bug fix in W3's simulator (5041b297, 11:55Z): the stall floor no longer applies after end of stream, and the dash.js hook waits now respect the floor. This was logged before any floor-profile selection. Accepted.
+  - It affected only the Thr and BOLA rows under floor profiles; W3 recomputed them.
+  - It partly explains the non-monotone floor screen for Thr and BOLA. It does not explain the ML's (ML r 1.66 / 1.72 / 1.67); the ML rows were unaffected.
+
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
 ## 2. Candidates
@@ -78,7 +82,18 @@ Still to do: the B look with the final profile; the SEL margin vs Thr against th
   - The top-level `fcabr/*.py` files are unchanged against ba7aae4c. The edits are only in `fcabr/pipeline/{screen,manifest}.py` and the new `fcabr/variants/`, and the manifest hashes none of these.
 - CONCERN (gain size): o = 19 ms and c = 0.96 are small next to the members' noise (1d). The stall gain has not yet been shown under the ensemble.
 - CONCERN (circularity): C2 adds a request overhead in the planner, and the evaluator adds a request overhead in the sim for the same mechanism, so the evaluator may reward C2 by construction. W3's V4 handles this: c11/c12 are also scored without the overhead group. I will check when those rows land.
-- Reproduction of C2's coverage numbers: pending.
+- Claim 1 (on calib300 slow ML requests the browser under-covers P05/P20 more than the sim does, in both halves): CONFIRMED.
+  - I re-ran C2's `extract.py` and `analyze.py` with real torch 2.15.0 (C2 used a numpy stand-in) on the browser logs rebuilt independently.
+  - All of COVERAGE.json reproduces exactly: 17159/17275 decisions replay identically, 17100 rows, A 5426 requests / 101 windows, B 5310 / 99.
+  - Browser minus sim, 95% CI: A P05 [.004, .014], P20 [.022, .044]; B P05 [.004, .014], P20 [.024, .046].
+- Claim 2 (o = 0.0188 s and c = 0.96, fitted on A, cut the browser - sim P20 gap on B from .0354 to .0132; P05 not significant): CONFIRMED as computed, with a CONCERN.
+  - The C2b - none change in the gap on B has CI [-.041, -.0003] for P20 (barely excludes 0) and [-.013, +.005] for P05.
+  - The result depends on how the sim is aligned in time, as C2 disclosed. |browser - sim| on B for P20, none / C2a / C2b:
+    - shift -0.5 s: .079 / .065 / .031
+    - shift 0: .035 / .022 / .013
+    - shift +0.5 s: .015 / .001 / .034. Here C2b over-corrects and is worse than none.
+  - So the P20 gap is real at every shift, but whether c = 0.96 is the right size is not settled. C2a (overhead only) improves on none at every shift for P20.
+- Claim 3 (off by default and bit-identical when off): CONFIRMED with real torch (above).
 
 ### C3 startup feasibility cap (claude/r16-c3)
 - Registered before running, with at most 2 parameter values: CONFIRMED.
@@ -86,7 +101,10 @@ Still to do: the B look with the final profile; the SEL margin vs Thr against th
   - beta takes two values, 1.0 and 0.8. K = 3 is fixed.
 - CONCERN (B not clean for C3): STARTUP_DIAG used all 200 slow windows, A and B. Its example windows come from both halves: 793, 1305, 2998 and 4205 are in A; 100451, 4704, 213 and 1523 are in B. The mechanism was then designed from that diagnosis, and the kill rule is judged on B. So B is not an untouched validation half for C3. Its SEL result under the evaluator is the cleaner test.
 - CONCERN (ceiling): ML startup is already ahead of Thr at startup (paired -0.045 s per window, z -1.24). The ML's total startup stall is 37 s over 200 slow windows. Even removing all of it cuts the slow mean rebuffer ratio by roughly 0.18 s per window, which is small but comparable to the ML - Thr gap. A partial cut is likely within the ensemble noise (1d).
-- Off-by-default package and test: not landed yet (pending).
+- Stopped early (31d815c2, 11:56Z), with cells 13-14 withdrawn: CONFIRMED that the arithmetic holds.
+  - Removing all ML startup stall gives 36.96 s / 200 windows / 101.3 s per window = 0.0018.
+  - The cap-binding bounds are .0006-.0012. Both are at or below the ~0.0011 noise floor in 1d.
+  - The package was not tested: it was withdrawn and nothing was run with it.
 
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) is clean too.
