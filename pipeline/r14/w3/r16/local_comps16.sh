@@ -17,6 +17,7 @@ job() {  # job LIST OUT PROFILE
   echo "DONE $O $(date -u +%TZ)"
 }
 if [ "${1:-}" = dev4 ]; then                                  # coordinator 16:21Z: the 392 dev4 primary windows only
+  export R15_SELNPZ=/home/user/dev4_windows.npz             # dev4 is not a weekly cache: runner-mode loader (sha-checked against lists/dev4_windows.sha256)
   for P in none_j0 none_j1 none_j2 none_j3 none_j4 final_j0 final_j1 final_j2 final_j3 final_j4; do job dev4 r16twin_dev4_comps_$P $PR/$P.json; done
   echo LOCAL_COMPS_DONE dev4; exit 0
 fi
