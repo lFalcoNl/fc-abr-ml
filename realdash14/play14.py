@@ -228,7 +228,11 @@ def load_windows(week: str, idx: list[int]) -> list[Any]:
     elif week == "dev4":                                            # R16 screen only: burned puffer4 dev split (datasets/puffer/windows4_dev.npz), same npz fields as windows6
         import numpy as np
         from abr.data.traces import Trace, TraceSample
-        z = np.load(puffer6.CACHE / "windows4_dev.npz")
+        import hashlib
+        npz = puffer6.CACHE / "windows4_dev.npz"
+        if hashlib.sha256(npz.read_bytes()).hexdigest() != "ec18663fe224ebd0ecb51e9dba29c811421b7a933f4002510dd7ae9303934f75":
+            raise SystemExit("windows4_dev.npz sha256 differs from the pinned file (realdash14/lists/screen_primary_w4dev.json)")
+        z = np.load(npz)
         return [Trace(name=str(z["names"][i]), seed=0, samples=tuple(TraceSample(bandwidth_kbps=float(b), rtt_ms=float(r), queue_delay_ms=0.0, jitter_ms=0.0, packet_loss=0.0, cross_traffic=0.0)
                                                                       for b, r in zip(z["cap"][i], z["rtt"][i]))) for i in idx]
     else:

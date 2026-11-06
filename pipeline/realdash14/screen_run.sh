@@ -22,7 +22,8 @@ for pair in $CFGS; do
   export RD14_FCABR_CONFIG=$C
   [ "$L" = r15 ] && ARMS=ml,dashjs_throughput,dashjs_bola || ARMS=ml
   cd "$REPO/abr_v2"; export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
-  for W in rp13 rp9; do
+  for W in ${SCREEN_WEEKS:-rp13 rp9 dev4}; do
+    [ -f "$REPO/realdash14/lists/${LIST}_$W.json" ] || continue            # e.g. the secondary list screen200 has no dev4 part
     python3 ../realdash14/play14.py --week $W --windows ../realdash14/lists/${LIST}_$W.json --slice $K/$N --lanes 4 --play-s 100 --arms $ARMS \
       --tag screen_${L}_${W}_$K --outdir ../realdash14/runs/screen --push-branch claude/r14-w1-$BR-$K > /tmp/screen_${L}_${W}_$K.log 2>&1 || echo "play14 $L $W failed (rerun to resume)"
   done
