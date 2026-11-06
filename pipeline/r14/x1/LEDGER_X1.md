@@ -173,3 +173,10 @@ with the Stage 1 kill rule (W3 LEDGER 18:45Z) vs R15-0 base.
   stall -0.08 s/session, redownload +83 kB/session. Verdict: DIES (no binding metric improves with CI excluding 0). eval_E vs R15-0 (same E):
   calibrated pinball slow 0.0698 vs 0.0710 (-1.7%), pooled 0.0607 vs 0.0610. N4+N3c (coordinator step 2) not run: conditional on N4 surviving.
   Note: the offline pre-filter's -2.95% slow pinball (matched MLPs) shrank to -1.7% in the full recipe and did not reach the decision level.
+
+## D2 diagnostic (taken over from X2, coordinator 00:30Z) — pre-registered 2026-11-06 00:35Z as DIAGNOSTIC (no acceptance rule, no lever decision)
+Clairvoyant search (true capacity path) that includes N3's replace/no-replace action, on D300 (cand15/lists/d300.json), R15-0 forecaster stack
+(progF/lc/models/r150, OOF rq map) for everything non-clairvoyant, plan K 76, imod instance; harness = X2's (pinned by commit when received).
+Reported: Yin QoE and VMAF headroom = clairvoyant(N3 action) - N3c kappa 5.59 on R15-0 (W3 rows runs/m/d300_r15c_r150k76, *_fs_swk5.59), and
+- pick, per window, pooled 50/50, by stratum (slow/normal) and by X2's regime clusters; recording-clustered 95% CI (B 2000, seed 14); also rebuffer
+and switch part, descriptive. Sharded over runners with W6's fcabr.pipeline.boot (plan JSON, DONE markers), shard count from plan_shards.
