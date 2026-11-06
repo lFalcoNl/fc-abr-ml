@@ -132,6 +132,7 @@ class RungValues(SB.Searcher):
     tv = tvr = 0.0
     tv_cap, tv_ref = 20.0, 8.0
     jump = 1
+    tbk = 0.0                           # R15 N3c-B2: price (J units per kbit) of ALL downloaded kbit along the rollout; 0 = off
     rdk = 0.0                           # R15 N3c-B: price (J units per kbit) of replacement re-download kbit along the rollout; 0 = off
     first_fs = True                     # R15 N3: False = the FIRST step is requested with fastSwitch off (no replacement chain); continuations unchanged
 
@@ -149,15 +150,16 @@ class RungValues(SB.Searcher):
         out = []
         for r in range(E.n):
             S1, i1 = self.adv(S, r) if self.first_fs else B.advance(E, S, r, fs=False)
-            rk = self.rdk                                                 # N3c-B: price per re-downloaded kbit (replacement requests) along the path; 0 = off (identical)
-            rd1 = i1.redo_kbit
-            nodes = [(self.vsum(S1, lo) - lam * (i1.rebuf + i1.startup_inc) - (rk * rd1 if rk else 0.0), S1, i1.rebuf + i1.startup_inc, rd1)]
+            rk, tk = self.rdk, self.tbk                                   # N3c-B / N3c-B2: prices per re-downloaded / per total kbit along the path; 0 = off (identical)
+            rd1, tb1 = i1.redo_kbit, i1.total_kbit
+            nodes = [(self.vsum(S1, lo) - lam * (i1.rebuf + i1.startup_inc) - (rk * rd1 if rk else 0.0) - (tk * tb1 if tk else 0.0), S1,
+                      i1.rebuf + i1.startup_inc, rd1, tb1)]
             for _ in range(self.H):
                 if nodes[0][1].nmax >= E.K - 1:
                     break
                 cand = []
                 seen = set()
-                for _, Sx, stx, rdx in nodes:
+                for _, Sx, stx, rdx, tbx in nodes:
                     kids = (Sx.last, max(0, Sx.last - 1), min(E.n - 1, Sx.last + 1)) if self.jump == 1 else \
                         tuple([Sx.last] + [min(E.n - 1, max(0, Sx.last + d)) for a in range(1, self.jump + 1) for d in (-a, a)])
                     for rr in dict.fromkeys(kids):
@@ -167,8 +169,8 @@ class RungValues(SB.Searcher):
                             continue
                         seen.add(kk)
                         st2 = stx + i2.rebuf + i2.startup_inc
-                        rd2 = rdx + i2.redo_kbit
-                        cand.append((self.vsum(S2, lo) - lam * st2 - (rk * rd2 if rk else 0.0), S2, st2, rd2))
+                        rd2, tb2 = rdx + i2.redo_kbit, tbx + i2.total_kbit
+                        cand.append((self.vsum(S2, lo) - lam * st2 - (rk * rd2 if rk else 0.0) - (tk * tb2 if tk else 0.0), S2, st2, rd2, tb2))
                 cand.sort(key=(lambda x: -x[0]) if not (self.tv or self.tvr) else (lambda x: -(x[0] + self.tvf(x[1]))))
                 nodes = cand[: self.beam]
             out.append(nodes[0][0] + (self.tvf(nodes[0][1]) if (self.tv or self.tvr) else 0.0))
@@ -208,6 +210,7 @@ class Srch:
         self.hys = 0.0                           # X2 fix 4 (switch hysteresis) as a lever, srch_hys = mu: rung = argmax(comb - mu * [r != last]); 0 = off
         self.fs_action = False                   # R15 N3 (LEDGER 18:45Z): search (rung, fastSwitch on/off) pairs; False = fs on only = unchanged
         self.tvl: Any = None                     # R15 N2' (LEDGER N2'): learned terminal value V (progF/n2 VNet) replacing tv at the rollout end; None = off
+        self.tbk = 0.0                           # R15 N3c-B2: total-kbit price, passed to every RungValues; 0 = off
         self.rdk = 0.0                           # R15 N3c-B: re-download price (VMAF points per kbit), passed to every RungValues; 0 = off
         self.swk = 0.0                           # R15 N3c (coordinator 19:57Z): per-switch cost kappa (VMAF points per dB): comb[r] -= kappa * |ssim_db[r][i] - ssim_db[last][i-1]|, r != last
         self._ssim: Any = None
@@ -268,6 +271,7 @@ class Srch:
             sr.jump = self.jump
             sr.first_fs = getattr(self, "_first_fs", True)
             sr.rdk = self.rdk
+            sr.tbk = self.tbk
             if self.tvl is not None:                                 # N2': V(buffer, last rung, c, rem) on this scenario's trace (same features as the pre-filter)
                 sr.tv = 1.0
                 sr.tvf = self._tvl_fn(env, tr)

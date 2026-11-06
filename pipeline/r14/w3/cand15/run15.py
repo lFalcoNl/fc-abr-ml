@@ -78,6 +78,8 @@ def key_of(lv: dict[str, Any]) -> str:
             k += f"_hys{n['srch_hys']:g}"
         if "srch_rdk" in n:
             k += f"_rdk{n['srch_rdk']:g}"
+        if "srch_tbk" in n:
+            k += f"_tbk{n['srch_tbk']:g}"
         if "srch_tvl" in n:
             k += "_tvl" + Path(n["srch_tvl"]).stem
         if "srch_swk" in n:

@@ -79,7 +79,7 @@ LEVER_KEYS = ("repl_scale", "repl_guard", "qc_s", "bola_floor", "step_up", "dwel
               "vu", "nr0", "mu", "md", "dd", "fu", "ct", "vs", "la", "ca", "rq", "rq_slowonly", "rq_mode", "rq_bins_x",
               "up_f", "up_w", "ab_ts", "ab_g",   # L3 up / L4 ab
               "ab_rule", "ab_plan_margin", "ab_plan_proxy",       # audit-1 E1 (abandon15.py)
-              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs", "srch_swk", "srch_tvl", "srch_rdk",
+              "srch", "srch_lam", "srch_H", "srch_beam", "srch_q", "srch_risk", "srch_tv", "srch_tvr", "srch_tv_cap", "srch_tv_ref", "srch_abm", "srch_fade", "srch_jump", "fc_f1", "srch_shared", "srch_tvs", "srch_cpr", "srch_rw", "srch_rw_a", "srch_rw_b", "srch_hys", "srch_traj", "srch_fs", "srch_swk", "srch_tvl", "srch_rdk", "srch_tbk",
               "s16_tree", "s16_dt", "s16_alpha", "s16_ah", "s16_ah_lo", "s16_ah_hi", "s16_ah_sp", "s16_vf", "s16_vf_w",     # strat16 (strat16/srch16.py)
               "imit", "imit_model", "imit_w",      # L5 imit (imit15/)
               "ab_hm", "ab_nottp", "ab_nostall", "ab_a1", "ab_all")      # ablation stand-ins (ablate15.py)
@@ -284,6 +284,10 @@ def norm_levers(lv: dict[str, Any] | None) -> dict[str, Any]:
         if not out.get("srch"):
             raise ValueError("srch_traj needs srch")
         out["srch_traj"] = int(lv["srch_traj"])
+    if lv.get("srch_tbk") not in (None, 0, 0.0, False, "none", "None"):  # R15 N3c-B2: total-kbit price (VMAF points per kbit)
+        if not out.get("srch") or float(lv["srch_tbk"]) <= 0:
+            raise ValueError("srch_tbk needs srch and a price > 0")
+        out["srch_tbk"] = float(lv["srch_tbk"])
     if lv.get("srch_rdk") not in (None, 0, 0.0, False, "none", "None"):  # R15 N3c-B: re-download price (VMAF points per kbit)
         if not out.get("srch") or float(lv["srch_rdk"]) <= 0:
             raise ValueError("srch_rdk needs srch and a price > 0")
@@ -492,6 +496,8 @@ class ReplAwarePolicy:
             if "srch_traj" in self.lv:                                         # N1': pool = progF/n1p_pool.npz (cal_100 clean-pool training trajectories)
                 self._srch.traj_pool = np.load(W3 / "progF" / "n1p_pool.npz")["u"]
                 self._srch.traj_n = self.lv["srch_traj"]
+            if "srch_tbk" in self.lv:                                          # N3c-B2
+                self._srch.tbk = self.lv["srch_tbk"]
             if "srch_rdk" in self.lv:                                          # N3c-B
                 self._srch.rdk = self.lv["srch_rdk"]
             if "srch_tvl" in self.lv:                                          # N2': V replaces tv at the rollout end
