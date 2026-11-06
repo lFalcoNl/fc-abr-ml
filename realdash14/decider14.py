@@ -212,6 +212,7 @@ def handle(conn: socket.socket) -> None:
         first = json.loads(f.readline())
         ms = make_session(first["policy"], first.get("sid", ""))
         probs: list[float] = []
+        meta_sent = False
         if ms.abandon is not None:
             net, orig = ms.abandon.net, ms.abandon.net.prob
 
@@ -239,8 +240,9 @@ def handle(conn: socket.socket) -> None:
                 tcp_log.clear()
             else:
                 reply_tcp = None
-            if body["path"] == "/decide" and body.get("k") == 0 and hasattr(ms, "meta"):
+            if body["path"] == "/decide" and not meta_sent and hasattr(ms, "meta"):      # first /decide of the session (dash.js starts segment 0 without asking the rule, so k=0 never comes)
                 reply["meta"] = ms.meta
+                meta_sent = True
             if body["path"] == "/decide" and hasattr(ms, "fast_switch"):         # R15 N3 (fcabr): this decision's dash.js fastSwitch setting (HANDOFF_W1); ML arm only
                 reply["fast_switch"] = bool(ms.fast_switch)
             if body["path"] == "/progress":

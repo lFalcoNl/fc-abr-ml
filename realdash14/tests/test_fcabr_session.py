@@ -141,3 +141,19 @@ def test_fast_switch_in_decide_reply(monkeypatch):
         r = json.loads(f.readline())
         assert (r.get("fast_switch", "absent")) == expect, (fs, r)
         a.close(); th.join(timeout=5)
+
+
+def test_meta_on_first_decide_even_when_k0_never_comes():
+    """dash.js starts segment 0 without consulting the rule: the session meta (tree hash) must come with the FIRST /decide, whatever its k."""
+    import json, socket, threading
+    a, b = socket.socketpair()
+    th = threading.Thread(target=D.handle, args=(b,), daemon=True); th.start()
+    f = a.makefile("rw"); f.write(json.dumps({"policy": "ml_s2", "sid": "t"}) + "\n"); f.flush(); f.readline()
+    f.write(json.dumps({"path": "/decide", "k": 1, "buffer_s": 2.0, "playing": True,
+                        "last": {"rung": 2, "bytes": 90000, "fetch_s": 0.5, "final_s": 0.4, "ttfb_s": 0.06, "abandoned": False}}) + "\n"); f.flush()
+    r1 = json.loads(f.readline())
+    assert len(r1["meta"]["tree_sha256"]) == 64
+    f.write(json.dumps({"path": "/decide", "k": 2, "buffer_s": 3.0, "playing": True,
+                        "last": {"rung": r1["rung"], "bytes": 90000, "fetch_s": 0.5, "final_s": 0.4, "ttfb_s": 0.06, "abandoned": False}}) + "\n"); f.flush()
+    assert "meta" not in json.loads(f.readline())
+    a.close(); th.join(timeout=5)
