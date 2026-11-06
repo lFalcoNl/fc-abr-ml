@@ -66,5 +66,6 @@ value; with the lever off, decisions are bit-identical to the R14 pick.
 | `..._traj16` (N1', 16 paths) | batch | 20.3 ms | 8.3 ms | 32.4 ms |
 | `srch_abm_rqbins1_never_j2_k76_r150` (R15-0 pick) | scalar | 16.1 ms | 8.4 ms | 24.7 ms |
 | `..._r150_fs_swk9.7_rdk0.000529_swr` (N8: fastSwitch on/off = two searches) | scalar | 40.8 ms | 23.8 ms | 45.9 ms |
+| `..._r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126` (N3c-B3, R15 candidate) | scalar | 47.3 ms | 23.9 ms | 64.2 ms |
 
 W3's experimental `srch_traj` 16 on the same windows: p99 113 ms.
