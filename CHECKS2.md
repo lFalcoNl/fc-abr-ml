@@ -229,3 +229,14 @@ Rules (point estimates; (a) uses the 95% CI; imputation is moot because there ar
 
 VERDICT (R16-V2, independent): no live candidate passes the screen. WINNER = none; ADVANCE = no. By A10, R16 closes as a negative result.
 Next: compare against W1's verdict.json within the tolerance registered in §T3 (8afc18b6).
+
+## §T3b Comparison with W1's verdict (claude/r14-w1 ff0c5b94, run at kit 931be120) under the tolerance registered at 8afc18b6: AGREE
+I ran compare.py and wrote compare_w1.json, both in pipeline/r16/v2/t3/. All 78 checks pass, and nothing is borderline.
+- Sets: identical window ids, source branch, reassigned flag, per-arm status and ML first-rung flags for all 610 primary and 200 secondary windows. W1's provenance tips (45 primary, 30 secondary) equal the tips I read. Both inputs are OK.
+- Per window: max |Δrebuffer| 1.1e-16 and max |ΔVMAF| 0, against tolerances of 1e-6 and 1e-4.
+- Pooled values: (a), (b), (c) and (d) agree for all four candidates within 1e-6 (rebuffer) and 1e-4 (VMAF). The n values and triple-complete n are equal.
+- CIs: the draw order is the same, and every endpoint differs by ≤ 7e-19, within the 1e-9 tolerance. The ub80 and SE_boot values of the strict-slow ML−Thr effects also agree to ≤ 1e-9.
+- Decisions: identical flags on (a)–(d) and on the ARM rule (0 failures in every arm), identical pass/fail, and identical sensitivities. fragile = [] in both.
+- Required N: agrees within 3e-12 of 1444/2209/4401/1862/525, and advance_ok is identical. Winner = none, ADVANCE = no.
+- Borderline: none. The nearest statistic to a threshold is c2a's (a) upper CI at +0.000745, far from 0 relative to its half-width of 0.000654. Both (b) values are far from −0.1.
+FINAL (R16-V2): AGREE. No live candidate (C1a, C2a) passes the R16 browser screen. No winner, no advance. Per A10, R16 closes as a negative result.
