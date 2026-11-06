@@ -133,6 +133,14 @@ Still to do: the B look with the final profile; the SEL margin vs Thr against th
   - So m = 0.20 mostly compensates for RTT being missing from the rule's own comparison. It is not a browser debias.
   - The rule may still help: it compares size to P20 x segment with no RTT term. But it will act in the plain sim as well. The "m = 0 = no browser debias" ablation does not isolate a browser effect.
   - Any gain should be checked under the evaluator with and without the fidelity profile.
+- Package (b381c3b2): off by default and bit-identical when off: CONFIRMED for the fcabr variant.
+  - The C4 branch holds only `fcabr/variants/` and the test. I overlaid them on the frozen W6 tree (ba7aae4c).
+  - `tests/test_refill.py`: 6 passed with real torch 2.15.0. `frozen.verify(R15) == []`, tree b92fedba.
+- W3 sim port (`port/c4_port.patch`): off by default by construction. Every new branch is guarded by `srch_rf_B in lv`, `rf_ok` is None when off, and the run key changes only when the option is set. I did not run it here, because the pinned sim worktrees did not fit the disk allowance. W3's bit-identity preflight should cover it.
+  - CONCERN (port faithfulness): the port reads P20 at the grid point nearest 2 s (`rates[q=0.2, argmin|grid-2|]`). The variant uses "the 0.2-quantile of the mean capacity over the 2 s horizon". W3 should confirm that the port and the fcabr variant make identical decisions on a few calib windows before scoring c15/c16.
+- CONCERN (write-up): C4_RESULT still states that the P20 behaves like a median in the browser, and calls this consistent with C2's coverage gap. C2's gap is .20 (browser) vs .17 (sim) overall. The 48% figure is mostly the RTT definition (above).
+  - C4's caveat that the evaluator must reproduce the P20 shortfall has the risk backwards. By C4's own metric the plain sim already shows 44%, so the rule will fire in the sim with or without fidelity knobs.
+- Minor: the LEDGER_C4 package line is stamped 12:35:00Z, but its commit is 12:19:18Z.
 
 ## 3. Data hygiene
 - W3's R16 diffs (df682c6b^..) and C2 (origin/main..claude/r16-c2) contain no reads of CONF, reserve_fresh, holdout500 or stageB500 rows or lists. CONFIRMED as of 11:50Z. C3 (origin/main..claude/r16-c3, 564d3c81) and C4 (d1ddf3a8) are clean too.
