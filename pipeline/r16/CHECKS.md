@@ -78,6 +78,8 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
   - CONCERN: the clause "advances only if the projected ML - Thr difference does not flip sign at rho_pess" is still a hard gate at rho_pess.
   - For R15 on SEL the sign flips once rho exceeds sim_thr / sim_ml, about 1.77. The plain-sim rho_pess on B is 2.88.
   - Suggestion: report rho_pess under the final profile before the screen. If it is above about 1.8, make the clause report-only.
+- W3's 12:02:38Z amendment: accepted. The sign-flip clause only reports, and does not gate, when rho_pess > sim_thr/sim_ml. The binding gate stays the survivor's own browser rho on burned windows.
+  - Minor note: the stress band uses the A+B rho under the FINAL profile. The fit pulls each arm's A-half ratio toward 1, so A's share of that band is narrowed by construction. The B-only CI is the honest one; report it alongside.
 
 Still to do: the B look with the final profile; the SEL margin vs Thr against the ensemble spread.
 
