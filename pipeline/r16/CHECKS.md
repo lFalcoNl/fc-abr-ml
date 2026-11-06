@@ -198,6 +198,17 @@ Verdicts are CONFIRMED, NOT REPRODUCED or CONCERN. In each section the newest en
 
 Still to do: the SEL re-rank and the candidate cells (C2 c11/c12, C4 c15/c16) under the flagged evaluator with the final profile; the SEL margin vs Thr against the ensemble spread.
 
+### 1n. W3 SEL descriptive report (c960ee6c, SEL_REPORT16.json): reconciled and spot-checked: CONFIRMED
+- Coordinator query: c09 final Thr-rebuffer z is 9.81 (W3) vs 8.96 (my 16:22Z). The cause was my bug, not W3's.
+  - analysis14 `_metric` reads the primary metrics from `score['primary']`. My per-window member averaging (`v/gate_sel.py`) averaged only the top-level numbers and took the nested dict from member 0, so my 'final' primaries were member 0's.
+  - W3's `merge_seeds.mean_dict` recurses into nested dicts. Fixed in `v/gate_sel.py` (recursive mean).
+  - Seed, B, row sets and member choice were the same on both sides (seed 14050, B 10000, members 0 + 2 averaged per window, the same committed rows).
+- After the fix, every z matches W3's report to 2 decimals:
+  - c01 final: Thr reb 9.40, min 4.87.
+  - c09 final: Thr reb 9.81, min 4.78.
+  - Spot checks: c11 (C2a) final, Thr reb 9.63, RMPC reb 22.61, Fugu Yin 4.81, Fugu reb 21.43, 10/10. c02 none, Thr reb 7.23, RMPC reb 20.26, Fugu Yin 4.94, 10/10, with secondary_ok False (gate_holds False), matching W3's `sec`.
+- My 'none' results (single run) were not affected by the bug.
+
 ## 2. Candidates
 
 ### C2 browser-aware risk calibration (claude/r16-c2)
@@ -354,8 +365,9 @@ Pairing and metrics (plan):
     - z: Thr Yin 17.59, Thr reb 7.81, Thr VMAF 18.34; BOLA Yin 18.79, VMAF 23.73; RMPC Yin 34.57, reb 20.53, VMAF 19.90; Fugu Yin 4.29, reb 21.27.
   - Under 'final' (the registered evaluator; W3 31781476 comparator rows runs/m/r16sel_comps_j0/j2; members 0 and 2 averaged per window):
     - Sanity: the final comparator rows differ from the plain ones on about 55% of windows, and j0 vs j2 differ on all 1200.
-    - C1a: 10/10 Holm-rejected, gate_holds, secondary_ok. z: Thr Yin 17.75, Thr reb 8.96, Thr VMAF 18.37; BOLA Yin 19.36, VMAF 23.62; RMPC Yin 34.89, reb 21.02, VMAF 19.96; Fugu Yin 4.80, reb 21.13.
-    - R15 c01 reference, same rows: 10/10, min z 4.90 (Fugu Yin), Thr reb 8.78.
+    - C1a (CORRECTED 16:35Z, see 1n): 10/10 Holm-rejected, gate_holds, secondary_ok. z: Thr Yin 18.44, Thr reb 9.81, Thr VMAF 18.70; BOLA Yin 20.07, VMAF 24.33; RMPC Yin 35.43, reb 22.89, VMAF 20.86; Fugu Yin 4.78, reb 21.33.
+    - R15 c01 reference, same rows (corrected): 10/10, min z 4.87 (Fugu Yin), Thr reb 9.40.
+    - The first version (16:22Z: Thr reb 8.96, min z 4.80; c01 8.78 / 4.90) was wrong. My averaging took the nested `m['primary']` dict, from which analysis14 reads the primaries, from member 0 only. The verdict was 10/10 either way.
   - VERDICT C1a (bm0.3): survives the registered C1_kill. The other 9 primaries are all Holm-rejected under the evaluator (and under the plain sim), and the VMAF loss of 0.059 is within 0.1.
     - Caveat: under 'final' the comparators are over-stalled on normal windows (1m). The pass does not depend on that, because it also holds under 'none'.
 - W3 bc0f2511 (15:48:18Z): c10 is recorded as KILLED under the registered rule, correcting the 15:3xZ entry. CONFIRMED. c09's other-9-primaries part is pending the comparator rows.

@@ -12,12 +12,17 @@ def load(pat):
         for l in open(f): r = json.loads(l); o[r['i']] = r
     return o
 def members(arg): return [load(p) for p in arg.split(',')]
-def avg(ms, i):
-    keys = ms[0][i]['m'].keys(); out = {}
-    for k in keys:
-        v = [m[i]['m'][k] for m in ms]
-        out[k] = float(np.mean(v)) if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v) else v[0]
+def mean_dict(ds):
+    """recursive per-key mean (nested dicts too: analysis14 reads the primaries from m['primary']); fix of 16:30Z, see CHECKS 1n"""
+    out = {}
+    for k, v0 in ds[0].items():
+        v = [d.get(k) for d in ds]
+        if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in v): out[k] = float(np.mean(v))
+        elif all(isinstance(x, dict) for x in v): out[k] = mean_dict(v)
+        else: out[k] = v0
     return out
+def avg(ms, i):
+    return mean_dict([m[i]['m'] for m in ms])
 arms = dict(zip(('ml', 'dashjs_throughput', 'dashjs_bola', 'robustmpc', 'fugu'), (members(a) for a in sys.argv[3:8])))
 ids = sorted(set(W).intersection(*[set(m) for ms in arms.values() for m in ms]))
 assert len(ids) == len(W), ('incomplete', len(ids), len(W))
