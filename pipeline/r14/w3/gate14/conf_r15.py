@@ -36,6 +36,31 @@ def rows():
     print("ML + Thr + RobustMPC + BOLA rows done; released_fugu (mode c) rows must come from X1")
 
 
+def fugu(commit):
+    """X1's blind mode-c rows (branch r14-x1-conf-fuguc at COMMIT, runs/conf_v2_x1ck76/released_fugu.s{k}of4.jsonl, raw v2 rows with st) -> finalized in
+    place of the rows directory with the same inline scorer as every other arm (fcabr InlineScorer = rescore_main -> rescore_v4 -> add_split, checked
+    identical); nothing is printed or read beyond the row count."""
+    import os
+    sys.path.insert(0, os.environ.get("FCABR_PATH", "/home/user/fc-abr-w6/pipeline/r14/fcabr"))
+    from fcabr.pipeline.scoring import InlineScorer
+    root = HERE.parents[3]
+    subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", "r14-x1-conf-fuguc"], check=True)
+    sc = InlineScorer(HERE.parent)
+    n = 0
+    for k in range(4):
+        raw = subprocess.run(["git", "-C", str(root), "show", f"{commit}:pipeline/r14/w3/cand15/runs/conf_v2_x1ck76/released_fugu.s{k}of4.jsonl"], check=True,
+                             capture_output=True, text=True).stdout.splitlines()
+        out = C / "runs" / "m" / OUT / f"released_fugu.s{k}of4.jsonl"
+        with out.open("w") as fh:
+            for line in raw:
+                r = sc.finalize(json.loads(line))
+                r["source"] = f"X1 mode c, r14-x1-conf-fuguc {commit}"
+                fh.write(json.dumps(r) + "\n")
+                n += 1
+    sc.close()
+    print("released_fugu rows finalized:", n)
+
+
 def score(ref):
     d = HERE / "results" / "R15_CONF"
     d.mkdir(parents=True, exist_ok=True)
@@ -57,4 +82,4 @@ def score(ref):
 
 
 if __name__ == "__main__":
-    {"rows": lambda: rows(), "score": lambda: score(sys.argv[2])}[sys.argv[1]]()
+    {"rows": lambda: rows(), "fugu": lambda: fugu(sys.argv[2]), "score": lambda: score(sys.argv[2])}[sys.argv[1]]()
