@@ -428,7 +428,7 @@ Pairing and metrics (plan):
 - Worker exposure: the launch sparse paths (`pipeline/realdash14/launch/sparse_paths.txt` at e575f4ec) include `/realdash14/`, so every screen worker's checkout held those stagedata traces and the reserve_fresh rows on disk.
   - The screen code reads only `runs/screen` and the lists; there is no sign of access.
   - For A11 ('fresh containers with the sealed inputs absent'): the confirmation kit must exclude `/realdash14/stagedata/` and `/realdash14/results/stage/` (and `/realdash14/runs/stage/`) from its sparse paths, or build from a tree without them. CONCERN for the confirmation, a disclosure for the screen.
-- Not checked yet (A7 m9): whether any non-screen branch carries `realdash14/runs/screen` paths. This is pending; outcome-independent.
+- A7 m9: none of the 118 non-screen `claude/r14-w1*` branches (claude/r14-w1 and every stage, calib and other branch) carries any `realdash14/runs/screen` path. CONFIRMED. Branches of other sessions were not scanned.
 
 ## 2b. Confirmation-source inventory (W3 a3fa477c, CONF_SOURCES16.md, metadata only): Option A CONFIRMED never-read
 - Each draw file's actual picks:
