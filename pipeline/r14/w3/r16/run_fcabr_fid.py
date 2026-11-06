@@ -10,19 +10,18 @@ import runpy
 import sys
 from pathlib import Path
 
-W3 = Path(__file__).resolve().parents[1]
-# spawn-mode workers re-import this file as __mp_main__ without our argv: the profile path travels in R16_FIDELITY so they patch too
-if "--fidelity" in sys.argv:
-    i = sys.argv.index("--fidelity")
-    os.environ["R16_FIDELITY"] = str(Path(sys.argv[i + 1]).resolve())
-    del sys.argv[i:i + 2]
-prof = json.loads(Path(os.environ["R16_FIDELITY"]).read_text())
-sys.path.insert(0, os.environ.get("FCABR_PATH", "/home/user/fc-abr-w6/pipeline/r14/fcabr"))
-sys.path.insert(0, str(W3 / "cand15"))
-import run15 as R  # noqa: E402
-
-R.SCREEN_OPTS_V2 = dataclasses.replace(R.SCREEN_OPTS_V2, **prof.get("common", {}), **prof.get("arms", {}).get("ml", {}))
+# Sessions are played in this (main) process; fcabr's InlineScorer spawns a clean scoring worker that re-imports this file as
+# __mp_main__ and must NOT import run15/sim14 (score_main asserts that), so everything runs only under __main__.
 if __name__ == "__main__":
+    W3 = Path(__file__).resolve().parents[1]
+    i = sys.argv.index("--fidelity")
+    prof = json.loads(Path(sys.argv[i + 1]).read_text())
+    del sys.argv[i:i + 2]
+    sys.path.insert(0, os.environ.get("FCABR_PATH", "/home/user/fc-abr-w6/pipeline/r14/fcabr"))
+    sys.path.insert(0, str(W3 / "cand15"))
+    import run15 as R  # noqa: E402
+
+    R.SCREEN_OPTS_V2 = dataclasses.replace(R.SCREEN_OPTS_V2, **prof.get("common", {}), **prof.get("arms", {}).get("ml", {}))
     print("fidelity:", {k: getattr(R.SCREEN_OPTS_V2, k) for k in ("stall_floor_s", "dl_scale", "overhead_s", "start_delay_s", "gap_s", "gap1_s", "gap2_s")}, flush=True)
     sys.argv = ["fcabr.pipeline"] + sys.argv[1:]
     runpy.run_module("fcabr.pipeline", run_name="__main__")
