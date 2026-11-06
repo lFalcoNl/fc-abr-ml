@@ -16,7 +16,7 @@ def show(ref, rel):
     r = subprocess.run(["git", "show", f"{ref}:{rel}"], cwd=ROOT, capture_output=True); return r.stdout if r.returncode == 0 else None
 
 
-def boot(vals, rec, B=4000, seed=14050):
+def boot(vals, rec, B=4000, seed=16):
     v = np.asarray(vals, float); recs = sorted(set(rec)); idx = {r: [k for k, x in enumerate(rec) if x == r] for r in recs}
     rng = np.random.default_rng(seed); n = len(recs); m = v.mean(); bs = []
     for _ in range(B):
@@ -26,7 +26,7 @@ def boot(vals, rec, B=4000, seed=14050):
 
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--workers", type=int, required=True); ap.add_argument("--labels", required=True); ap.add_argument("--out", required=True)
-    ap.add_argument("--prefix", default="screen"); ap.add_argument("--list", default="screen_primary"); ap.add_argument("--sim", nargs="*", default=[]); ap.add_argument("--B", type=int, default=4000)
+    ap.add_argument("--prefix", default="screen"); ap.add_argument("--list", default="screen_primary"); ap.add_argument("--groups", default=""); ap.add_argument("--earlier-r15", default="", help="scored rows of an earlier R15 browser run (calib300 browser.scored.jsonl): noise floor = new r15 minus old r15 on the same windows"); ap.add_argument("--sim", nargs="*", default=[]); ap.add_argument("--B", type=int, default=4000)
     a = ap.parse_args(); labels = a.labels.split(","); out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
     subprocess.run(["git", "fetch", "-q", "origin"] + [f"+claude/r14-w1-{a.prefix}-{k}:refs/remotes/origin/claude/r14-w1-{a.prefix}-{k}" for k in range(a.workers)], cwd=ROOT, capture_output=True)
@@ -53,24 +53,46 @@ def main():
     sim = {}
     for s in a.sim:
         L, p = s.split("="); sim[L] = {json.loads(l)["i"]: json.loads(l)["m"] for l in Path(p).read_text().splitlines() if l.strip()}
-    keys = labels + ["dashjs_throughput", "dashjs_bola"]
-    common = sorted(set.intersection(*[set(S[k]) for k in keys if k in S])) if all(k in S for k in keys) else []
-    rec = [name[i].split("#")[0] for i in common]
-    R = {"windows_expected": sum(len(v) for v in want.values()), "windows_common": len(common), "rows": {k: len(S[k]) for k in S}, "meta": {L: {str(k): v for k, v in c.items()} for L, c in meta.items()}, "candidates": {}}
-    f = lambda k, m: np.array([S[k][i][m] for i in common], float)  # noqa: E731
-    for L in labels:
-        d = {}
-        for ref_, nm_ in (("dashjs_throughput", "minus_thr"), ("dashjs_bola", "minus_bola")) + ((("r15", "minus_r15"),) if L != "r15" else ()):
-            for m in ("rebuffer_ratio", "vmaf_mean"):
-                mean, ci, z = boot(f(L, m) - f(ref_, m), rec, a.B); d[f"{m}_{nm_}"] = {"mean": mean, "ci95": ci, "z": z}
-        d["rebuffer_ratio_mean"] = float(f(L, "rebuffer_ratio").mean()); d["vmaf_mean"] = float(f(L, "vmaf_mean").mean())
-        if L in sim:
-            sm = np.array([sim[L][i]["rebuffer_ratio"] for i in common if i in sim[L]]); d["rho_browser_over_sim_rebuffer"] = float(f(L, "rebuffer_ratio")[:len(sm)].mean() / sm.mean()) if sm.mean() > 0 else None
-        R["candidates"][L] = d
-    R["comparators"] = {k: {"rebuffer_ratio_mean": float(f(k, "rebuffer_ratio").mean()), "vmaf_mean": float(f(k, "vmaf_mean").mean())} for k in ("dashjs_throughput", "dashjs_bola") if common}
-    (out / "screen.json").write_text(json.dumps(R, indent=1)); print(json.dumps({k: R[k] for k in ("windows_expected", "windows_common", "rows", "meta")}, indent=1))
-    for L, d in R["candidates"].items():
-        print(L, {k: (round(v["mean"], 5), [round(x, 5) for x in v["ci95"]], round(v["z"], 2)) for k, v in d.items() if isinstance(v, dict) and k.startswith("rebuffer")})
+    groups = {"all": None}
+    if a.groups:
+        for k, v in json.loads(Path(a.groups).read_text()).items():
+            groups[k] = set(v)
+    R = {"windows_expected": sum(len(v) for v in want.values()), "rows": {k: len(S[k]) for k in S}, "meta": {L: {str(k): v for k, v in c.items()} for L, c in meta.items()},
+         "missing_per_arm": {k: sorted(i for w in want for i in (x + OFF[w] for x in want[w]) if i not in S.get(k, {})) for k in labels + ["dashjs_throughput", "dashjs_bola"]}, "groups": {}}
+    for gname, gids in groups.items():
+        G = {}
+        for L in labels:
+            d = {}
+            for ref_, nm_ in (("dashjs_throughput", "minus_thr"), ("dashjs_bola", "minus_bola")) + ((("r15", "minus_r15"),) if L != "r15" else ()):
+                common = sorted(i for i in S.get(L, {}) if i in S.get(ref_, {}) and (gids is None or i in gids))        # complete cases per (candidate, comparator) pair
+                if len(common) < 3: d[nm_] = {"n": len(common)}; continue
+                rec = [name[i].split("#")[0] for i in common]
+                for m in ("rebuffer_ratio", "vmaf_mean"):
+                    x = np.array([S[L][i][m] - S[ref_][i][m] for i in common], float); mean, ci, z = boot(x, rec, a.B)
+                    d[f"{m}_{nm_}"] = {"n": len(common), "recordings": len(set(rec)), "mean": mean, "ci95": ci, "z": z}
+            own = [i for i in S.get(L, {}) if gids is None or i in gids]
+            d["own_rows"] = len(own); d["rebuffer_ratio_mean"] = float(np.mean([S[L][i]["rebuffer_ratio"] for i in own])) if own else None; d["vmaf_mean"] = float(np.mean([S[L][i]["vmaf_mean"] for i in own])) if own else None
+            if L in sim:
+                both = [i for i in own if i in sim[L]]
+                if both:
+                    sm = np.mean([sim[L][i]["rebuffer_ratio"] for i in both]); d["rho_browser_over_sim_rebuffer"] = float(np.mean([S[L][i]["rebuffer_ratio"] for i in both]) / sm) if sm > 0 else None
+            G[L] = d
+        G["comparators"] = {k: {"rows": len([i for i in S.get(k, {}) if gids is None or i in gids]), "rebuffer_ratio_mean": float(np.mean([S[k][i]["rebuffer_ratio"] for i in S.get(k, {}) if gids is None or i in gids])) if S.get(k) else None} for k in ("dashjs_throughput", "dashjs_bola")}
+        R["groups"][gname] = G
+    if a.earlier_r15:
+        old = {json.loads(l)["i"]: json.loads(l)["arms"]["ml"] for l in Path(a.earlier_r15).read_text().splitlines() if l.strip()}
+        R["noise_floor_r15_new_minus_old"] = {}
+        for gname, gids in groups.items():
+            ids = sorted(i for i in S.get("r15", {}) if i in old and (gids is None or i in gids))
+            if len(ids) >= 3:
+                rec = [name[i].split("#")[0] for i in ids]
+                for m in ("rebuffer_ratio", "vmaf_mean"):
+                    mean, ci, z = boot(np.array([S["r15"][i][m] - old[i][m] for i in ids], float), rec, a.B)
+                    R["noise_floor_r15_new_minus_old"].setdefault(gname, {})[m] = {"n": len(ids), "mean": mean, "ci95": ci, "z": z, "sd_per_window": float(np.std([S["r15"][i][m] - old[i][m] for i in ids]))}
+    (out / "screen.json").write_text(json.dumps(R, indent=1)); print(json.dumps({k: R[k] for k in ("windows_expected", "rows", "meta")}, indent=1)); print("missing per arm:", {k: len(v) for k, v in R["missing_per_arm"].items()})
+    for g, G in R["groups"].items():
+        for L in labels:
+            print(g, L, {k: (v.get("n"), round(v["mean"], 5), [round(x, 5) for x in v["ci95"]], round(v["z"], 2)) for k, v in G[L].items() if isinstance(v, dict) and k.startswith("rebuffer") and "mean" in v})
 
 
 if __name__ == "__main__":
