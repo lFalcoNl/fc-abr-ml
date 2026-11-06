@@ -660,3 +660,39 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **If no fix passes,** R18 confirms frozen R15 unchanged.
 - **Unchanged:** the R18 bar, data, seed and failure rules.
 - **Details:** pipeline/r18/R18_CANDIDATE_POLICY.md.
+
+## 2026-11-06 21:52Z (header = commit time): new coordinator; capacity check started; R18 do-no-harm screen REGISTERED before any candidate is built or run
+- **Coordinator.** New coordinator session session_01HMsBgYuswjLukds4YzJnZA (new account, Pro plan) per START_HERE_FRESH.md. It has read START_HERE_FRESH, HANDOFF_R18, the R18 draft, R18_CANDIDATE_POLICY, CHECKS2 §R18 and the review file. No R18 window has been drawn, downloaded or played. No sealed or protected file has been opened.
+- **Disclosure (hygiene, no data content).** To size the draw stream, one HTTP HEAD request was sent for puffer-data-release 2022-05-01T11_2022-05-02T11/video_sent_*.csv. It returned the content length only (161,860,253 B); no body was downloaded. No window of any Option A month has been read.
+- **Capacity check (START_HERE_FRESH §4; burned data only, nothing pushed).**
+  - The coordinator container ran runner_setup.sh OK in 9 min: selfcheck all 5 arms; replay parity DISAGREEMENTS 0; freeze.py --check FROZEN OK for b92fedba.
+  - Smoke: 4 burned R17 Step 0 windows × 5 arms, 4 lanes, blind.
+  - 10 haiku worker sessions were spawned to measure parallel capacity (ids in pipeline/r18/ops/workers.json).
+  - Results and the size options go to the owner before any freeze.
+- **R18 do-no-harm screen (owner policy 21:50Z, R18_CANDIDATE_POLICY §3–4). Registered now, before any candidate exists or runs.**
+  - **Candidates.** At most 2, in policy order. Each is an off-by-default fcabr config, bit-identical to R15 when off. Each identity (config name, tree_sha256) is committed before the sim gate runs.
+    - **A — browser-calibrated forecaster map (in-situ refit).** R15 with ONLY `forecast.calibration` replaced by a level-bin PIT map refitted on burned real-browser R15 sessions. Fit set: the R15 ML arm of calib300 (claude/r14-w1-calib-* branches, 300 windows). Same 15 taus × 12 horizons and the same terciles rule. The target is the browser-realised goodput over each horizon instead of the trace capacity. The fitter is committed with the map. Weights, planner and all other parameters are R15's.
+    - **B — buffer floor F1** (claude/r17-variants 7a0b510a, `..._batch_bf0.15_g1.5`, tree 423c7f63…).
+      - F2 is NOT screened. F1 is pre-chosen as the milder setting because the VMAF guard killed R16's C4.
+      - The capacity-dependent byte price is NOT screened: it is allowed only as a companion, and the budget allows 2 candidates.
+      - Both omissions are disclosed.
+  - **Sim gate (first; SEL, burned).**
+    - Evaluator as R16 C1_kill / R17 G6: final profile, members 0+2 averaged recursively, analysis14 19fbb188, B 10000, seed 14050; plain "none" reported alongside. The candidate is paired with the R15 rows (c01).
+    - PASS iff all of these hold:
+      - pooled ΔVMAF (candidate − R15) ≥ −0.05;
+      - every one of the 10 primary z ≥ R15's z − 0.5;
+      - slow-window rebuffer Δ point estimate ≤ 0.
+    - A candidate failing the gate is killed, and its browser rows (if any) are descriptive.
+  - **Browser gate (only for sim-gate survivors).**
+    - Windows: 200 strict-slow windows drawn with random.Random(18).sample from the 416 strict-slow windows of R16's PRIMARY (realdash14/lists/screen_primary_meta.json). These are burned, and their recordings are disjoint from calib300, so candidate A is out of sample.
+    - Arms: R15 (frozen), each survivor, ThroughputRule, played interleaved per window in a seeded order (seed sha256("18s:<week>:<i>:<rep>")). Blind (RD14_BLIND=1). 2 replays per window.
+    - Statistic: per window, the mean over replays per arm. Recording-clustered bootstrap, B 4000, seed 18.
+    - **PASS needs all of:**
+      - candidate − R15 rebuffer point estimate < 0, and its one-sided 80% bound (80th percentile) < 0;
+      - ΔVMAF point ≥ −0.05 and its 95% lower bound ≥ −0.10;
+      - the 95% lower bound of Yin QoE (candidate − R15) ≥ −0.5% of R15's mean Yin;
+      - ML identity and first-rung checks as R16 A8 (> 2% first-rung mismatch refuses).
+    - Failures: R16 A2 / 18:06Z classes. A HARNESS failure is retried in the lane (≤ 3 attempts). An ARM failure of a candidate gets the window's worst value; an ARM failure of R15 or Thr gets the window's best value (against the candidate).
+  - **Choice.** If both pass, take the larger rebuffer gain; ties go to the simpler fix (B, then A). If none passes, R18 confirms frozen R15 unchanged.
+  - **Power.** The screen catches harm. It detects only large stall improvements (200 strict-slow windows, 2 replays).
+  - **Scope.** The screen result never changes the R18 bar, size, data, seed or failure rules. The screen's outcomes are read only after all its rows are complete. Every screened candidate is reported in the paper.
