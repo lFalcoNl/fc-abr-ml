@@ -13,6 +13,7 @@ BR=${R17_BR:-r17-screen}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 python3 -I realdash14/sealed_guard.py || exit 1
+sh pipeline/realdash14/materialize_r17.sh || exit 1           # fresh containers: fetch + verify the large tracked inputs
 ARMS=ml; TABLE=""
 for pair in $R17_CONFIGS; do
   L=${pair%%=*}; C=${pair#*=}

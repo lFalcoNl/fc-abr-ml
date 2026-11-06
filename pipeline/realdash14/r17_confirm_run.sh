@@ -12,6 +12,7 @@ cd "$(dirname "$0")/../.."
 REPO=$PWD
 python3 -I realdash14/sealed_guard.py || exit 1
 PREFIX=$(cd "$(dirname "$PREFIX")" && pwd)/$(basename "$PREFIX")
+sh pipeline/realdash14/materialize_r17.sh "${PREFIX#$REPO/}.npz" "${PREFIX#$REPO/}.json" "${PREFIX#$REPO/}_ids.json" || exit 1
 python3 -I -c "import sys; sys.path.insert(0,'pipeline/r14/fcabr'); from fcabr.frozen import verify; from fcabr.variants import named; n=sys.argv[1]; r=named.resolve(n); b=n if r is None else r[0].load_variant(r[1]).base; bad=verify(b); print('FROZEN OK' if not bad else 'FROZEN MISMATCH %s' % bad[:3], n, named.tree_sha256(n))" "$R17_WINNER" | tee /tmp/r17_confirm_check.txt | grep -q "FROZEN OK" || { echo "R17_CONFIRM_FAILED: winner base does not verify"; exit 1; }
 cd "$REPO/abr_v2"; export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
 python3 ../realdash14/play14.py --week conf$TIER --windows "${PREFIX}_ids.json" --windows-npz "$PREFIX" --slice $K/$N --lanes 4 --play-s 100 --arms $ARMS --order-seed 17 \
