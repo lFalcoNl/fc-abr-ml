@@ -351,6 +351,7 @@ Pairing and metrics (plan):
 - W3 bc0f2511 (15:48:18Z): c10 is recorded as KILLED under the registered rule, correcting the 15:3xZ entry. CONFIRMED. c09's other-9-primaries part is pending the comparator rows.
 
 ## 3. Data hygiene
+- R16-V minor note (15:55Z): a `git grep` over W1's `realdash14` tree, searching for the analysis14 hash, printed one line of `results/stage/reserve_fresh/gate.json`: its `analysis_sha256` field, a hash only. No outcome or row was shown, and the reserve_fresh aggregates are already public (R15_RESULT). Future greps exclude `results/stage/`.
 - R16-V self-disclosure (15:35-15:45Z).
   - What happened: while fetching W3's SEL rows for c01/c09/c10, my script concatenated EVERY `.jsonl` in each `r16-w3-sel-*` branch tree. Each branch carries the whole repository, so this included R15 CONF rows (`pipeline/r14/w3/cand15/runs/m/conf_r15_r150k76/`) and older rounds' confirm rows. They went into scratch files.
   - What was read: no protected content was printed, parsed or analysed. The script ran `wc -l` and parsed line 1 of each concatenation, which came from `abr_v2/evidence/hard/guarantee_dev.jsonl` (not protected); that parse failed with KeyError 'm', so nothing was printed.
