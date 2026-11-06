@@ -91,7 +91,7 @@ def main():
     rec = {r["i"]: r["recording"] for r in Wp}; ids = [r["i"] for r in Wp]
     # primary arm-failure counts
     arm_fail = {k: sum(1 for r in Wp if r["arms"][k]["status"] == "ARM_FAIL") for k in LABELS + [THR, BOLA]}
-    hz = {"harness_failures_persisting": sum(1 for r in Wp for v in r["arms"].values() if v["status"] == "HARNESS_FAIL")}
+    hz = {"harness_failures_persisting": sum(1 for r in Wp for v in r["arms"].values() if v["status"] in ("HARNESS_PERSIST", "HARNESS_FINAL", "HARNESS_FAIL"))}
     sec_pt = None; sec_info = {"status": "missing"}
     if a.secondary:
         sprov, Ws = load(a.secondary, 200); GS = json.loads(Path(a.groups_secondary).read_text()); hb = set(GS["halfB"]); assert len(hb) == 99, f"half-B n = {len(hb)}, expected 99"
@@ -159,7 +159,7 @@ def main():
     if a.out: Path(a.out).write_text(json.dumps(out, indent=1, default=float))
     print("tip map (primary branches read):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["primary"] or {}).items()}); print("tip map (secondary):", {k_.split("r14-w1-")[1]: v_[:8] for k_, v_ in (tips["secondary"] or {}).items()})
     print("rows with 'produced no result' (per arm / per pass=source kind):", pprov.get("no_result_rows")); print("input hashes: primary windows.json", sha(str(Path(a.primary) / "windows.json"))[:16], "provenance.json", sha(str(Path(a.primary) / "provenance.json"))[:16])
-    print("ML first-rung mismatches per arm vs r15 (counted, windows kept unless > 2%):", pprov.get("ml_first_rung_mismatch_per_arm_vs_r15"), "| all-arm mismatch windows (sensitivity):", pprov.get("first_rung_mismatch_all_arms_windows_sensitivity"))
+    print("ML first-rung mismatches per arm vs r15 (counted; the MAIN analysis EXCLUDES windows with an ML first-rung mismatch, at most 2%; the keep-mismatches sensitivity keeps them):", pprov.get("ml_first_rung_mismatch_per_arm_vs_r15"), "| all-arm mismatch windows (sensitivity):", pprov.get("first_rung_mismatch_all_arms_windows_sensitivity"))
     print("ARM failures (primary):", arm_fail, hz)
     for L in CANDS:
         r = main_r[L]; tag = "DESCRIPTIVE ONLY" if L in DESC else ("PASS" if r["pass"] else ("INCOMPLETE(d)" if r["rules"]["d"] is None else "FAIL"))
