@@ -805,3 +805,13 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - R18's per-stratum and per-month tables;
   - R15 versus R18c paired.
 - **Cost.** 24,000 browser sessions ≈ 13 h on 20 workers.
+
+## 2026-11-07 03:10Z (commit time binding): prereg v3 review (blind checker) and the resulting pre-data changes
+- **Review.** The independent review of v3 (5 BLOCKING, 10 SHOULD-FIX, 6 NOTE) is at pipeline/r18/REVIEW_R18_V3.md. The prereg is not freezable before the items below are done. No R18 data exists.
+- **Resolutions, all pre-data.**
+  - Blocking F-01/F-02/F-03/F-05, the simulation-first reading is WITHDRAWN. The 02:25Z "simulation-first" reading is replaced: the browser and the simulator CONF run in parallel and both stay blind until both are complete (G13 kept). "R18c better than R15" becomes a descriptive label only. The owner's order (fix, freeze, simulate, full test) is kept in the sense that the full browser test runs whatever the simulation shows ("anyway run long test").
+  - Claims and error bounds are per tested arm. There is one FG.gate call per ML arm, each over that arm's own five-arm set.
+  - F-04, the slot→identity table IDENTITY_R18.json (full hashes) is fixed at the freeze. The kit reads it.
+  - F-06, the simulator uses the fcabr runner for both ML arms, so the paired comparison is unconfounded.
+  - F-08 to F-12, the draw script is amended before FROZEN on a separate branch (DRAW17 absent assert, npz_sha256 and n in draw18.json, restart rule, natural_slow_share key, shortfall text). R16-V2-style sign-off by the independent checker follows.
+  - F-07, R18c is named only after the screen result.
