@@ -38,9 +38,11 @@ cd "$REPO/abr_v2"; export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/
 rc=0
 for W in rp13 dev4; do
   OFF=0; [ "$W" = dev4 ] && OFF=200000
-  python3 ../realdash14/play14.py --week $W --windows ../realdash14/lists/r18_screen200_$W.json --slice $K/$N --lanes 4 --play-s 100 --arms $ARMS \
+  WL=../realdash14/lists/r18_screen200_$W.json; SL="--slice $K/$N"
+  if [ -n "${R18S_REPLAY_DIR:-}" ]; then WL=$R18S_REPLAY_DIR/r18s_replay_$W.json; SL=""; [ -s "$WL" ] || continue; fi        # re-play of listed windows only (branch prefix R18S_BRP, e.g. r18sH)
+  python3 ../realdash14/play14.py --week $W --windows $WL $SL --lanes 4 --play-s 100 --arms $ARMS \
     --order-hash17 --id-offset $OFF --order-hash-prefix "18s:$W:" --order-hash-suffix ":$REP" \
-    --tag r18s_${W}_r${REP}_$K --outdir ../realdash14/runs/r18screen --push-branch claude/r18s-r$REP-$K > /tmp/r18s_${W}_r${REP}_$K.log 2>&1 \
+    --tag r18s_${W}_r${REP}_$K --outdir ../realdash14/runs/r18screen --push-branch claude/${R18S_BRP:-r18s}-r$REP-$K > /tmp/r18s_${W}_r${REP}_$K.log 2>&1 \
     && echo "R18S_DONE $W slice=$K rep=$REP" || { echo "R18S_FAILED $W slice=$K rep=$REP (rerun the same line; it resumes)"; rc=1; }
 done
 exit $rc

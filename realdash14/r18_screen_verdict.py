@@ -32,17 +32,23 @@ def load_sessions(nslices, labels, tmp):
     from screen_report import git, show
     vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
     sess, seen, tips, missing, envs, chk, bad = {}, {}, {}, [], set(), 0, 0
-    for rep in REPS:
+    h_reset = set()          # keys whose primary-branch data was replaced by a re-play branch (r18sH, registered 2026-11-07: whole-key replacement, only where the primary key is not complete)
+    for pfx in ("r18s", "r18sH"):
+      for rep in REPS:
         for k in range(nslices):
-            b = f"claude/r18s-r{rep}-{k}"; r = git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
+            b = f"claude/{pfx}-r{rep}-{k}"; r = git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
             tip = git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{b}").stdout.decode().strip() if r.returncode == 0 else None
-            if not tip: missing.append(b); continue
+            if not tip:
+                if pfx == "r18s": missing.append(b)
+                continue
             tips[b] = tip
             for w in WEEKS:
                 rel = f"realdash14/runs/r18screen/r18s_{w}_r{rep}_{k}.jsonl"; rb, lb = show(f"origin/{b}", rel), show(f"origin/{b}", rel + ".logs.jsonl.gz")
                 if rb is None: continue
                 rows = {json.loads(l)["i"]: json.loads(l) for l in rb.decode().splitlines() if l.strip()}; cpu = {}
                 for i, row in rows.items():
+                    if pfx == "r18sH" and (w, i, rep) not in h_reset:
+                        h_reset.add((w, i, rep)); sess.pop((w, i, rep), None); seen.pop((w, i, rep), None)
                     envs.add(json.dumps(row.get("env"), sort_keys=True)); seen[(w, i, rep)] = set(row["arms"])
                     for slot, arm in row["arms"].items():
                         if "error" in arm: sess.setdefault((w, i, rep), {})[slot] = {"status": "FAIL", "error": arm["error"], "started": False, "attempts": arm.get("attempts")}
