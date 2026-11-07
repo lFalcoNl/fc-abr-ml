@@ -43,7 +43,7 @@ def load_sessions(nslices, labels, tmp):
                 continue
             tips[b] = tip
             for w in WEEKS:
-                rel = f"realdash14/runs/r18screen/r18s_{w}_r{rep}_{k}.jsonl"; rb, lb = show(f"origin/{b}", rel), show(f"origin/{b}", rel + ".logs.jsonl.gz")
+                rel = f"realdash14/runs/r18screen/{pfx}_{w}_r{rep}_{k}.jsonl"; rb, lb = show(f"origin/{b}", rel), show(f"origin/{b}", rel + ".logs.jsonl.gz")
                 if rb is None: continue
                 rows = {json.loads(l)["i"]: json.loads(l) for l in rb.decode().splitlines() if l.strip()}; cpu = {}
                 for i, row in rows.items():
