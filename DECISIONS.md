@@ -920,3 +920,7 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Environment note.** The comparators needed apt libyaml-cpp-dev and nlohmann-json3-dev to build the Puffer adapter (not in setup16.sh). The ML arm used FCABR_PATH = claude/r18-kit 948001a9 pipeline/r14/fcabr and R18C_CONFIG default (R15).
 - **Nothing was read.** Scoring (score_r18_sim.py --unblocked) waits for the browser run and the "R18 verdict unblocked" line.
 - **Ops.** Browser worker 19 ran its job with the literal "K" and failed; it was re-sent the command with 19. No other worker has reported a failure yet.
+
+## 2026-11-07 11:40Z (commit time binding): ops fix, browser run in 2-hour pieces (no rule change)
+- **Finding.** The workers' background tool caps a command at 2 h, so the 6 h timeouts of the launch line were cut at ~2 h (about 40 of 100 windows per slice were pushed by then). Rows are pushed every 4 windows and the runner resumes from them.
+- **Fix.** Each worker reruns the same line (timeout 7200000) until R18_RUN_DONE (pipeline/r18/ops/RUN_JOB.md updated). Kit, draw files, arms and slices are unchanged; no rule is touched. Lost sessions (at most the unpushed last 4 windows per restart) are re-played by the same resume.
