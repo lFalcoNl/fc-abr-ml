@@ -815,3 +815,15 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - F-06, the simulator uses the fcabr runner for both ML arms, so the paired comparison is unconfounded.
   - F-08 to F-12, the draw script is amended before FROZEN on a separate branch (DRAW17 absent assert, npz_sha256 and n in draw18.json, restart rule, natural_slow_share key, shortfall text). R16-V2-style sign-off by the independent checker follows.
   - F-07, R18c is named only after the screen result.
+
+## 2026-11-07 02:50Z (commit time binding): credit-saving stop; 40 browser workers set up for the Full test (owner)
+- **Owner, verbatim:** "I wanna run full test but 24k browser windows 40 session. Run it with no watchdogs to prevent spending credits just setup and run. and next check them after succesfull launch in 5 hours." and "strop anything exape test to prevent spending credits".
+- **Done.**
+  - The 4 simulator workers and the paper session are archived. The paper is on branch claude/r15-paper-uk.
+  - No further helper sessions or watchers are started.
+  - 40 haiku browser workers are set up (ids in pipeline/r18/ops/workers.json): 10 on the screen kit and 30 on the setup-only instruction pipeline/r18/ops/WORKER_SETUP.md.
+- **Still running because the test needs them:**
+  - the screen slices 1 and 4;
+  - two builders (the kit with the identity table, and the draw plus simulator tooling);
+  - one background completeness check of the screen (it costs no model usage).
+- **Unchanged.** The test stays blind, the rules above stay, and nothing is read before all rows are in.
