@@ -165,7 +165,7 @@ be outside every used month. R16-V2 re-checks after the draw.
   launch line (§7).
 
 **Kit.** claude/r18-kit = claude/r17-kit ba8ff586 plus the changes below. The diff is signed off by the blind
-checker before launch.
+checker before FROZEN.
 - one five-arm tier;
 - R16-V2's R17-8 C1–C4 fixes (retry only HARNESS; the draw→runner npz/ids/stratum interface; a once-only unseal
   guard);
@@ -259,7 +259,7 @@ imod seeds), not through the cand15 port. The equivalence evidence with the regi
 - Coordinator, kit author, draw/sim operator, checker and workers are all bound by this.
 - Progress is tracked by row counts and row_sha256 only.
 
-**Verdict.** The frozen R18 verdict script, committed in claude/r18-kit before launch, runs in a fresh checkout with
+**Verdict.** The frozen R18 verdict script, committed in claude/r18-kit before FROZEN, runs in a fresh checkout with
 sealed_guard. It makes ONE binding FG.gate call on the five-arm set (R15 and the four comparators); the sensitivities are separate non-binding calls:
 - analysis14 19fbb188, B = 10,000, bootstrap seed 14050 (as R15's looks), tests = default_tests();
 - rows without a 'regime' key;
