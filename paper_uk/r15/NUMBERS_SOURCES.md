@@ -267,5 +267,6 @@ No R18 row files and no sealed data were read.
 | pooled bitrate 61,7 kbps below Fugu (descriptive) | R18RES "What may be claimed" |
 | second look reverses earlier no-re-look default (owner) | R18RES "Disclosures"; R16 A12 |
 
-Not sourced, therefore not in the paper: the achieved power of P2 for R18, and the result of the independent
-recompute (not present in `DEC` at the time of writing; the paper says so).
+| independent recompute: browser AGREE, simulator AGREE, max |dz| = 0, same two startup violations | DEC "2026-11-07 18:50Z" (main 4a739e8f) |
+
+Not sourced, therefore not in the paper: the achieved power of P2 for R18.

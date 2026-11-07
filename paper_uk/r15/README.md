@@ -55,7 +55,7 @@ the follow-up modifications are v16 and v17; the re-test is "повторна п
 "вибірка розробки" (SEL), "підтверджувальна вибірка" (CONF), "калібрувальна вибірка" (calib300) and "незалежна
 вибірка" (reserve_fresh). The full mapping is at the top of `NUMBERS_SOURCES.md`.
 
-## Structure (15 pages, 12 tables, 7 figures, 13 numbered formulas, 19 references)
+## Structure (13 tables, 8 figures, 13 numbered formulas, 19 references)
 
 Анотація → Abstract → Вступ → Постановка проблеми → Аналіз сучасних джерел → Мета і задачі → Основний матеріал:
 
@@ -103,8 +103,7 @@ registered protocols listed in `NUMBERS_SOURCES.md`.
 
 The R18 placeholders are filled (2026-11-07, from `pipeline/r18/R18_RESULT.md` and DECISIONS). The paper now has
 Table 12 (10 primaries: advantage, CI, browser z, simulator z, look-1 z), Table 13 (startup-time gate failures) and
-Fig. 8 (z per test: simulator CONF, browser look 1, browser R18). The independent recompute of R18 was not yet in
-DECISIONS; add one sentence when it is.
+Fig. 8 (z per test: simulator CONF, browser look 1, browser R18). The independent recompute of R18 (AGREE, DECISIONS 18:50Z) is stated in the limitations and conclusion 5.
 
 ## Notes for the author
 
