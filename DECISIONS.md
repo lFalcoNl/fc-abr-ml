@@ -839,3 +839,11 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - It may say "Fugu's VMAF comes with a higher stall ratio" only if the data show it, with the numbers.
   - It does not claim a causal reason ("because it picks the top rung") unless a registered analysis shows it, for example the bitrate and rung-share table.
   - VMAF vs Fugu is not a registered primary, so no superiority claim is made for either side.
+
+## 2026-11-07 03:57Z (commit time binding): screen completeness repair (before any screen outcome was read)
+- **Finding (presence only).** The screen verify refuses with 12 unclassified sessions: 4 window-replays, all in replay 0. They are dev4 311 and 2499 and rp13 1469 and 2774 (slices 3 and 4).
+  - Cause: the pushed log files of slices 3 and 4 replay 0 are truncated (invalid compressed block, probably a push cut off by the usage-limit pause).
+  - No outcome value was read. Only ids and error classes were looked at.
+- **Rule (R16 A2 / 18:06Z "never played ⇒ re-play").** Those four window-replays are re-played, all three arms, on branches claude/r18sH-r0-3 and claude/r18sH-r0-4 (kit claude/r18-screen aa09284a: only the runner and the loader changed, the play code is the same).
+- **Loader.** The screen verdict replaces the whole (week, window, replay) key by the re-play data wherever an r18sH branch carries that key. The earlier r18s data for those keys is discarded unread. Provenance is recorded.
+- **Unchanged.** The PASS rule, the identity checks, the 2% refusal and the choice rule stay as registered at 21:47Z.
