@@ -1,14 +1,8 @@
 {
   "schema": 1,
-  "note": "R18 arm identity table. The coordinator edits ONLY this file at freeze. slot ml = R18c (the arm the pre-registration calls 'the R15 arm'); optional slot ml_r15 = frozen R15, a second tested ML arm only when R18c != R15. If R18c == R15: set slot ml to the R15 config and tree below and DELETE the ml_r15 entry (5 arms, 20,000 sessions).",
+  "note": "R18 arm identity table, FROZEN with the R18 freeze: the screen's CHOICE is frozen R15 unchanged, so there is one ML slot (5 arms, 20,000 sessions).",
   "slots": {
     "ml": {
-      "name": "R18c = F1 (R15 + buffer-floor fix)",
-      "config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch_bf0.15_g1.5",
-      "tree_sha256": "423c7f6315ac77e396ed1fc51c0d3bc164a5781b0389141cb34a53f99edf5e2e",
-      "frozen_verified": true
-    },
-    "ml_r15": {
       "name": "frozen R15 (N3c-B3)",
       "config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch",
       "tree_sha256": "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1",
