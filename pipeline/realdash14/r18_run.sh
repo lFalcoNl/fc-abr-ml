@@ -27,4 +27,4 @@ LIST="${PREFIX}_ids.json"; SL="--slice $K/$N"
 if [ -n "${R18_REPLAY_LIST:-}" ]; then python3 -c "import json,sys; print(json.dumps(sorted({int(w) for w in json.load(open(sys.argv[1]))})))" "$R18_REPLAY_LIST" > /tmp/r18_replay_ids_$K.json || exit 1; LIST=/tmp/r18_replay_ids_$K.json; SL=""; fi
 cd "$REPO/abr_v2"; export PYTHONPATH=$PWD/src:$PWD/../pipeline:$PWD/../pipeline/r14
 python3 ../realdash14/play14.py --week r18tier --windows "$LIST" --windows-npz "$PREFIX" $SL --lanes 4 --play-s 100 --arms "$ARMS" \
-  --order-seed 18 --order-hash17 --order-hash-prefix 18: --id-offset 0 --tag r18_$K --outdir ../realdash14/runs/r18 --push-branch claude/$BR-$K > /tmp/r18_$K.log 2>&1 && echo "R18_RUN_DONE $K ($ARMS)" || echo "R18_RUN_FAILED $K (rerun the same line; it resumes)"
+  --order-seed 18 --order-hash17 --order-hash-prefix 18: --id-offset 0 --tag r18${R18_TAGX:-}_$K --outdir ../realdash14/runs/r18 --push-branch claude/$BR-$K > /tmp/r18_$K.log 2>&1 && echo "R18_RUN_DONE $K ($ARMS)" || echo "R18_RUN_FAILED $K (rerun the same line; it resumes)"
