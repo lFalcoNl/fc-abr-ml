@@ -85,7 +85,7 @@ May not be claimed:
 - **ARM-failure imputation (denominator 4,000 windows).** 30 ARM-class sessions were imputed before analysis: R15 2
   (worst value), RobustMPC 1 and Fugu 27 (best value, i.e. against R15). HARNESS_PERSIST 0; 0 windows dropped.
 - **Screen candidates.** A and F1 are reported with R16/R17 above. The screen used burned windows.
-- **Independent recompute.** Recorded in `DECISIONS.md` when complete; it is not part of this report's numbers.
+- **Independent recompute (DECISIONS 2026-11-07 18:50Z, main 4a739e8f).** Browser AGREE and simulator AGREE, max |dz| = 0 on all 10 primaries in both; `gate_holds` and `secondary_ok` identical (False); the same two startup violations with identical advantages and p_holm. It was built from the raw branches without reading the report or verdict scripts.
 
 ---
 
