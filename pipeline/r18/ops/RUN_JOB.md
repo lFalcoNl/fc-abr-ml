@@ -1,0 +1,8 @@
+# R18 browser job for worker/slice K (registered launch line: DECISIONS 2026-11-07 09:35Z). Owner-approved. Never-read windows; BLIND: do not read logs, rows or scores.
+Run as ONE Bash call, run_in_background true, timeout 21600000 (6 h), and wait for the completion notification (do not poll). Replace K by your slice number (also used in the file names):
+
+cd /home/user/fc-abr-ml && git fetch -q origin claude/r18-kit && git checkout -q --detach 948001a9 && git rev-parse --short HEAD && R18_DRAW18_JSON_SHA256=3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d R18_DRAW18_NPZ_SHA256=eca30c088e1182883a6591ba1c617ab079dfa731e120aa0194929c7773081cbb RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r18_run.sh K 40 pipeline/r18/draw > /tmp/r18run_K.out 2>&1; grep -h "R18_" /tmp/r18run_K.out
+
+Then send the coordinator ONE line: `R18-K run <the R18_ lines>`. If it says R18_RUN_FAILED, rerun the same line once (it resumes from pushed rows). If it says R18_FAILED <reason>, report that reason at once and stop.
+If your earlier setup did not finish (slice 23 only), first run `sh pipeline/realdash14/runner_setup.sh > /tmp/setup.log 2>&1` (background, wait) and `sh pipeline/realdash14/fcabr_setup.sh | tail -1`.
+Rules: never print or read outcome values; never commit or push yourself; no git -f, stash, reset, clean, rm; do not change permissions; if a command is refused send `R18-K BLOCKED <command>` and stop.
