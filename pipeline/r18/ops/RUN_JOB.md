@@ -18,3 +18,10 @@ After the first piece, your working tree is on branch claude/r18-K with the push
 cd /home/user/fc-abr-ml && git merge-base --is-ancestor 948001a9 HEAD && R18_DRAW18_JSON_SHA256=3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d R18_DRAW18_NPZ_SHA256=eca30c088e1182883a6591ba1c617ab079dfa731e120aa0194929c7773081cbb RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r18_run.sh K 40 pipeline/r18/draw > /tmp/r18run_K.out 2>&1; grep -h "R18_" /tmp/r18run_K.out; echo "exit-of-chain=$?"
 
 It resumes from the pushed rows. If the first part (`merge-base`) fails, send the coordinator `R18-K BLOCKED merge-base` and stop. A real run takes up to 2 h; if it was cut by the 2 h cap (no R18_ line) rerun this same line again (at most 3 more times). Report only on R18_RUN_DONE or R18_FAILED.
+
+## REPLAY (14:55Z): re-play the windows the report lists as MISSING (never played / torn logs)
+Per slice K the list is pipeline/r18/ops/replay/K.json (window ids, whole windows, all arms). ONE Bash call, run_in_background true, timeout 7200000 (if cut at 2 h, rerun the same line):
+
+cd /home/user/fc-abr-ml && git fetch -q origin claude/r18-kit main && git checkout -q origin/claude/r18-kit -- pipeline/realdash14/r18_run.sh && git show origin/main:pipeline/r18/ops/replay/K.json > /tmp/replay_K.json && R18_BR=r18H R18_TAGX=H R18_REPLAY_LIST=/tmp/replay_K.json R18_DRAW18_JSON_SHA256=3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d R18_DRAW18_NPZ_SHA256=eca30c088e1182883a6591ba1c617ab079dfa731e120aa0194929c7773081cbb RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r18_run.sh K 40 pipeline/r18/draw > /tmp/r18runH_K.out 2>&1; grep -h "R18_" /tmp/r18runH_K.out
+
+Report ONE line `R18-K replay <R18_ lines>` when it prints R18_RUN_DONE (K = your slice number everywhere). The rows go to claude/r18H-K.
