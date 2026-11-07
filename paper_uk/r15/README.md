@@ -10,7 +10,7 @@ Author: Макогон П. І. (sole author).
 | `NUMBERS_SOURCES.md` | Every number in the paper with its source file, commit and line |
 | `make_figures.py` | Builds `figs/*.png` (plain black-and-white matplotlib, Ukrainian labels) from numbers copied from committed reports |
 | `build_paper.py` | Builds the .docx on top of the author's LPNU paper as a template (same page setup, Times New Roman 11 pt, 1 cm first-line indent) |
-| `figs/` | The 7 figures embedded in the paper |
+| `figs/` | The 8 figures embedded in the paper |
 | `inputs/` | The owner's two earlier papers (style and structure models) |
 
 Rebuild: `python3 make_figures.py && python3 build_paper.py` (python-docx, matplotlib).
@@ -51,7 +51,7 @@ checking each one .
 ## Naming in the paper
 
 The paper uses descriptive names instead of internal project labels. The controller is **FC-ABR v15** (internal R15);
-the follow-up modifications are v16 and v17; the planned re-test is "повторна перевірка" (R18). The data sets are
+the follow-up modifications are v16 and v17; the re-test is "повторна перевірка" (R18). The data sets are
 "вибірка розробки" (SEL), "підтверджувальна вибірка" (CONF), "калібрувальна вибірка" (calib300) and "незалежна
 вибірка" (reserve_fresh). The full mapping is at the top of `NUMBERS_SOURCES.md`.
 
@@ -74,7 +74,7 @@ the follow-up modifications are v16 and v17; the planned re-test is "повто�
 - Independent browser sample: Table 9, Fig. 4a, z scaling (eq. 11).
 - Stall gap analysis (v16, v17): Table 10, Figs. 5–7.
 - Earlier versions: Table 11.
-- Re-test (in progress): Bonferroni threshold (eq. 12), sample size (eq. 13), Table 12 placeholders.
+- Re-test (R18, done): Bonferroni threshold (eq. 12), sample size (eq. 13), Tables 12-13, Fig. 8.
 - Limitations.
 
 → Наукова новизна та практичне значення (4 points, each tied to a result in the paper) → Висновки → Література.
@@ -91,27 +91,20 @@ registered protocols listed in `NUMBERS_SOURCES.md`.
   result is a tie (z 0.00).
 - R15's losses to Fugu on the secondary cells are reported: bitrate, VMAF p5 and SSIM.
 - R16 and R17 are reported as negative.
+- R18: all 10 primaries pass (browser min z 6.22, simulator min z 7.13) but the startup-time secondary gate fails, so R15 does not qualify. No claim on VMAF vs Fugu, stalls vs BOLA or startup time.
 - calib300 and the R16 screen use burned data and are labelled as descriptive.
 - No sealed or protected data was opened: no stagedata, holdout500, stageB500 or reserve_fresh rows, and no R18
   outcome rows. From reserve_fresh, only the published look report (GATE.md at dce73439) was read.
 
-## Open placeholders (11)
+## Open placeholders (2)
 
 1. `[[PENDING: заклад вищої освіти, місто, країна; ORCID; e-mail]]`: Ukrainian affiliation line.
 2. `[[PENDING: institution, city, country; ORCID; e-mail]]`: English affiliation line.
-3. `[ДОПОВНИТИ: результат]`: Table 11, re-test row.
-4. Table 12 has eight entries:
-   - `[ДОПОВНИТИ: ідентичність методу]`
-   - `[ДОПОВНИТИ: результат екрана]`
-   - `[ДОПОВНИТИ: N, відкинуті]`
-   - `[ДОПОВНИТИ: z P1–P10, вентиль]`
-   - `[ДОПОВНИТИ: z P1–P10 (симулятор), вентиль]`
-   - `[ДОПОВНИТИ: таблиці страт]`
-   - `[ДОПОВНИТИ: потужність P2]`
-   - `[ДОПОВНИТИ: кваліфікується / не кваліфікується]`
 
-After the R18 verdict, also update the abstract, conclusions 2–4 and the subsection "Повторна перевірка
-(виконується)".
+The R18 placeholders are filled (2026-11-07, from `pipeline/r18/R18_RESULT.md` and DECISIONS). The paper now has
+Table 12 (10 primaries: advantage, CI, browser z, simulator z, look-1 z), Table 13 (startup-time gate failures) and
+Fig. 8 (z per test: simulator CONF, browser look 1, browser R18). The independent recompute of R18 was not yet in
+DECISIONS; add one sentence when it is.
 
 ## Notes for the author
 

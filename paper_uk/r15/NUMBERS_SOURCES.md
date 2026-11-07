@@ -16,7 +16,7 @@
 | додаткова умова | analysis14 gate (secondary_ok over 80 cells) |
 | варіанти v16 (табл. 10) | C1a (margin 0.3), C2a (19 ms), C1b (margin 0.6), C4 (refill m=0.2) |
 | виправлення А / Б | R18 screen candidate A (brcal) / B (F1 buffer floor) |
-| `[ДОПОВНИТИ: …]` | R18 placeholders |
+| повторна перевірка (табл. 12, 13, рис. 8) | R18 (browser + simulator CONF on the same 4,000 windows) |
 
 
 Every number in the paper, with its source. Line numbers refer to the file as committed at the commit given.
@@ -236,3 +236,36 @@ No R18 confirmation number appears in the paper; all are placeholders `[R18: …
 
 Reference [19] (Kuleshov, Fenner, Ermon, ICML 2018) is cited for PIT-based recalibration of regression models; the
 implementation detail (level-binned maps) is from CFG forecaster.py.
+
+
+## R18 numbers (re-test section, abstracts, conclusions)
+
+Sources are committed files on `origin/main`, fetched 2026-11-07: `R18RES` = `pipeline/r18/R18_RESULT.md`,
+`R18PRE` = `pipeline/r18/R18_PREREG.md`, `DEC` = `DECISIONS.md` (entry headers given), `R15RES` = `pipeline/r15/R15_RESULT.md`.
+No R18 row files and no sealed data were read.
+
+| Number or claim | Source |
+|---|---|
+| Table 12: browser advantage, 95% CI, z (10 rows); min z 6,22 | R18RES "Browser" table |
+| Table 12: simulator z (26,97 … 38,55); min 7,13 | R18RES "Simulator CONF" |
+| Table 12: first-look z (6,92 … 11,52; Thr rebuffer 0,33) | R15RES "reserve_fresh primary z" |
+| Fig. 8 series: simulator CONF z (12,19 … 16,04) | CONF GATE.md, same values as Fig. 1 |
+| Fig. 8 series: look 1 and R18 browser z | R15RES; R18RES |
+| Table 13: 0,070 s (p 1,6e-05), 0,072 s (2,5e-07); simulator 0,040 s (8,8e-05) | R18RES "gate_holds = False", "Simulator CONF" |
+| p90, p99 startup tails not rejected | R18RES |
+| 30 ARM sessions (R15 2, RobustMPC 1, Fugu 27), HARNESS_PERSIST 0, 0 dropped | R18RES "Accounting"; DEC 2026-11-07 17:10Z |
+| sensitivities min z 6,22–7,46, same gate | R18RES |
+| 4,000 windows, 2,000+2,000, 20,000 sessions, 3,625 recordings, 400 per month, seed 18 | R18RES header; DEC 09:35Z |
+| 10 months | DEC 09:35Z (month order) |
+| frozen prereg 7 Nov 2026 | R18RES (frozen at b6f3f981, 2026-11-07T07:25:41Z) |
+| 13 817 vs 28 202 excluded recordings; month-level disjointness | DEC 07:40Z |
+| 348 windows re-played; 281 duplicated rows; 2-hour cap | R18RES "Disclosures"; DEC 14:57Z, 17:10Z |
+| screen A: ΔVMAF −0,130, min z diff −3,92, limits −0,05 / −0,5 | DEC 22:20Z |
+| screen B (F1) sim gate: −0,017, −0,00022, −0,03 | DEC 22:08Z |
+| screen B (F1) browser: Δ rebuffer −0,00108; ΔVMAF −0,081 (≥ −0,05), p2,5 −0,141 (≥ −0,10); ΔYin p2,5 −22,7 (≥ −10,75); 200 windows, 600 sessions | DEC 04:20Z |
+| Bonferroni 0,0025 / z 2,81 (eq. 12); simulator z ≥ 4 | R18PRE; R18RES; DEC 07:32Z |
+| pooled bitrate 61,7 kbps below Fugu (descriptive) | R18RES "What may be claimed" |
+| second look reverses earlier no-re-look default (owner) | R18RES "Disclosures"; R16 A12 |
+
+Not sourced, therefore not in the paper: the achieved power of P2 for R18, and the result of the independent
+recompute (not present in `DEC` at the time of writing; the paper says so).

@@ -159,7 +159,27 @@ def fig_r17():
     save(fig, "fig7_r17_step0.png")
 
 
+def fig_r18_z():
+    cells = ["Thr:QoE", "Thr:зуп.", "Thr:VMAF", "BOLA:QoE", "BOLA:VMAF", "RMPC:QoE", "RMPC:зуп.", "RMPC:VMAF",
+             "Fugu:QoE", "Fugu:зуп."]
+    z_conf = [12.19, 7.93, 14.02, 12.80, 16.83, 22.79, 14.24, 14.26, 12.47, 16.04]
+    z_look1 = [6.92, 0.33, 9.46, 7.33, 10.52, 16.10, 10.53, 9.00, 11.59, 11.52]
+    z_r18 = [23.46, 6.22, 33.88, 26.11, 37.28, 53.90, 33.73, 32.68, 37.08, 41.55]
+    fig, ax = plt.subplots(figsize=(6.4, 3.0))
+    x = range(10)
+    ax.plot(x, z_conf, "o", color="black", markerfacecolor="white", label="симулятор, підтверджувальна")
+    ax.plot(x, z_look1, "s", color="black", label="браузер, перша перевірка")
+    ax.plot(x, z_r18, "^", color="black", markerfacecolor="white", label="браузер, повторна перевірка")
+    ax.axhline(2.81, color="black", linestyle="--", linewidth=0.8)
+    ax.set_yscale("log")
+    ax.set_xticks(list(x))
+    ax.set_xticklabels(cells, fontsize=7, rotation=35, ha="right")
+    ax.set_ylabel("z")
+    ax.legend(fontsize=7)
+    save(fig, "fig8_r18_z_compare.png")
+
+
 if __name__ == "__main__":
-    for f in (fig_z, fig_conf_means, fig_strata, fig_browser_slow, fig_margin_trail, fig_r16_forest, fig_r17):
+    for f in (fig_z, fig_conf_means, fig_strata, fig_browser_slow, fig_margin_trail, fig_r16_forest, fig_r17, fig_r18_z):
         f()
     print(sorted(p.name for p in OUT.glob("*.png")))
