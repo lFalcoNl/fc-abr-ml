@@ -149,7 +149,7 @@ be outside every used month. R16-V2 re-checks after the draw.
 ## 4. Browser run (blind, interleaved, all five arms on every window)
 
 **Arms and sessions.**
-- All five arms play every window: R18c (slot `ml`), Thr, BOLA, RobustMPC, Fugu. When R18c is better than R15 in the simulator (§4b), frozen R15 also plays a seeded 1,000-window subsample as slot `ml_r15` (descriptive, outside the bar). Fugu, BOLA and RobustMPC builds are as in
+- All five arms play every window: R18c (slot `ml`), Thr, BOLA, RobustMPC, Fugu. When R18c ≠ frozen R15, frozen R15 also plays EVERY window as slot `ml_r15` (6 arms, 24,000 sessions), and the browser bar of §2 is applied to R15 as its own claim, separately from R18c's (owner 03:00Z: as much proof for R15 as possible). Each arm's claim is its own intersection-union test; no claim is made for an arm that misses the bar. Fugu, BOLA and RobustMPC builds are as in
   R15's looks; the kit hashes them.
 - 4,000 × 5 = 20,000 sessions.
 
@@ -225,7 +225,7 @@ Kit identity and blindness:
    - the slow-window rebuffer difference is < 0 with its one-sided 95% upper bound < 0;
    - pooled ΔVMAF ≥ −0.05;
    - the 95% lower bound of pooled ΔYin ≥ −0.5% of R15's mean Yin.
-3. The **Full browser test** (4,000 windows) then plays R18c, Thr, BOLA, RMPC and Fugu. If R18c is better than R15, frozen R15 is a descriptive extra arm on a seeded 1,000-window subsample. If R18c = R15, or R18c is not better, the arm is frozen R15 and the browser design is the original one. The owner asked for the Full test in either case ("anyway run long test to be sure r15 is the most advanced").
+3. The **Full browser test** (4,000 windows) then plays R18c, Thr, BOLA, RMPC and Fugu. If R18c ≠ R15, frozen R15 plays all 4,000 windows as a second tested arm (§4 arms line), whether or not R18c is better in the simulator. If R18c = R15, or R18c is not better, the arm is frozen R15 and the browser design is the original one. The owner asked for the Full test in either case ("anyway run long test to be sure r15 is the most advanced").
 4. The browser bar (§2) and the failure rules (§4) are identical in every branch. The simulator verdict cannot change them.
 5. Disclosure: the simulator CONF is read before the browser run (owner-directed departure from G13). R18c was selected on burned data after R15's failed look 1 and after R16/R17.
 

@@ -791,3 +791,17 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **What the screen answers (rules unchanged).** It checks whether R15's stall edge over ThroughputRule is real on burned slow windows, using R15 − Thr descriptively, and whether F1 lowers stalls at an acceptable QoE or VMAF cost.
 - **QoE trade-off (owner's remark).** The registered PASS rule already treats a QoE loss as acceptable only within −0.5% of R15's mean Yin. If F1 wins stalls but loses more QoE than that, it fails the screen, and R18 tests frozen R15 unchanged. That rule is not changed.
 - **Model.** Coordinator model switched to Sonnet at the owner's command. Commit trailers follow the reminder in force at commit time.
+
+## 2026-11-07 03:00Z (commit time binding): owner wants maximum proof for R15; R15 becomes a full tested arm (pre-data)
+- **Owner, verbatim:** "We should have as much proves for r15 as possible to make strong claims."
+- **Registered now (R18 prereg v3 §4, §4b):**
+  - If R18c ≠ R15, frozen R15 plays all 4,000 windows in the browser (6 arms, 24,000 sessions) and the simulator CONF (6 arms). It no longer plays only a 1,000-window subsample.
+  - The browser bar (gate_holds and all 10 z ≥ 2.81) and the simulator bar (z ≥ 4) are applied to R15 as its own claim, separately from R18c's. The failure rules and the draw are unchanged.
+  - Claims stay per arm. A claim for R15 is made only if R15 meets the bar. Nothing is claimed beyond the registered primaries.
+- **Extra descriptive evidence reported for R15, all from committed or registered runs:**
+  - the simulator CONF z tables;
+  - browser look 1;
+  - the screen's R15 − Thr on burned slow windows;
+  - R18's per-stratum and per-month tables;
+  - R15 versus R18c paired.
+- **Cost.** 24,000 browser sessions ≈ 13 h on 20 workers.
