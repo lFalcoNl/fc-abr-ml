@@ -1,26 +1,46 @@
 # R18 pre-registration: full, powered, blind re-test of frozen R15 against all four comparators
 
-Status: DRAFT (pre-data). Nothing in this document is informed by any R18 outcome; no R18 window has been drawn,
-downloaded or played. Commit time of this file is its registration time (DECISIONS header).
+Status: REVISED DRAFT v3 (pre-data), incl. the owner's candidate policy (21:50Z), the screen (21:47Z entries) and the 02:25Z order. Nothing here is informed by any R18 outcome: no R18 window has been drawn,
+downloaded or played. **Registration = the FREEZE commit**. The DECISIONS "R18 FREEZE" entry records that commit's
+SHA and commit time. The first draft (main ef454716, 20:42Z) has no standing as a registration. v2 adds the review
+fixes: R16-V2 CHECKS2 §R18-1/2 (B1–B3, S1–S8) and pipeline/r18/REVIEW_R18_DRAFT_workflow.txt, as resolved in
+HANDOFF_R18.md §4.
 
 ## 0. Owner decision and what this look is
 
-- **Owner decision** (2026-11-06 ~20:40Z, verbatim): "R15 re-test on never-read data and wrapping up with the final
-  report and paper"; "Run full tests for r15 agains everyone"; "test must be long and full".
-- This overrides R16's registered default A12 ("R15 itself may not be re-tested; default no") and R15's registered
-  consequence of 08:41Z ("no re-pick and no re-look"). **Disclosed deviation.** R18 is R15's **second registered
-  real-browser confirmation look**. The first look (reserve_fresh, 297 windows, 9/10, Thr rebuffer z 0.33) stands as
-  FAILED and is reported in every write-up next to R18, whatever R18 shows.
-- holdout500 and stageB500 (R15-played, never unsealed) **stay sealed**. R18 does not read, merge or score them.
-- Model: **no change**. The arm is frozen R15 = N3c-B3, fcabr config
-  `srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch`, tree_sha256 b92fedba…,
-  forecaster R15-0, K=76, served through the same dash.js custom rule + local decision service as in the R15 looks.
-  Every ML row must carry tree_sha256 b92fedba (frozen_verified) or the session is a HARNESS failure.
+- **Owner (2026-11-06, ~20:40Z, verbatim):** "R15 re-test on never-read data and wrapping up with the final report
+  and paper"; "Run full tests for r15 agains everyone"; "test must be long and full".
+- **What the owner decided.** R16 A12 (DECISIONS 17:50Z) reads verbatim: "Whether R15 itself may be re-tested on
+  never-read data is an owner decision. The default is no." The owner took that reserved decision and reversed its
+  default. This is a **disclosed deviation from the earlier registered plan**. It reverses two things from the 08:41Z
+  entry (R15 reserve_fresh look FAILS): "No re-pick and no re-look", and "The time-fit N, draw, build week and final
+  run do not happen for R15".
+- **What R18 is.** R18 is R15's **second registered real-browser confirmation look**, plus a simulator CONF on the
+  same windows. It stands in for R15's registered final run.
+  - Look 1 (reserve_fresh, N = 297, 9/10, Thr rebuffer z 0.33) stands as FAILED. Every write-up reports it next to
+    R18, whatever R18 shows.
+  - Items registered for R15's final run (DECISIONS 2026-11-04 17:20Z):
+    - The natural-mix column is INCLUDED (§6).
+    - The fastSwitch-off descriptive replicate is OMITTED, for compute reasons. This is a disclosed omission.
+- **Sealed data stays sealed.** holdout500 and stageB500 (played by R15, never unsealed) are not read, merged or
+  scored.
+- **Model: the R18 arm "R18c" is decided by the registered do-no-harm screen (DECISIONS 21:47Z–22:20Z, 02:25Z).**
+  - R18c = frozen R15 + the buffer-floor fix F1 (`..._batch_bf0.15_g1.5`, tree 423c7f63…) if F1 passed the screen. Otherwise R18c = frozen R15 unchanged. Candidate A (browser-calibrated map) was killed by its simulator rule.
+  - The freeze entry names R18c's config and tree hash, and the identity table is fixed there.
+  - Where this file says "the R15 arm", read R18c. Frozen R15 itself (config below, tree b92fedba…) is a second ML arm only when R18c ≠ R15.
+- **Frozen R15 = N3c-B3:**
+  - fcabr config `srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch`;
+  - tree_sha256 b92fedba…;
+  - forecaster R15-0, K = 76;
+  - served through the dash.js custom rule and the local decision service (decider14, which resolves the ML through
+    fcabr.variants.named.build_named).
+- **Disclosed path change.** The decider's ML path differs in code from the R15 look kit (dff65713). The frozen
+  manifest check (tree_sha256, frozen_verified) ties the ML to the same tree.
 
 ## 1. Hypotheses (unchanged from R15's registration)
 
-The 10 one-sided superiority primaries of DECISIONS 14:10Z (2026-11-05), same estimands, directions and estimator
-(analysis14 at 19fbb188, recording-clustered paired bootstrap):
+The 10 primaries are the one-sided superiority tests of DECISIONS 2026-11-05 14:10Z. Estimands, directions and
+estimator are unchanged: analysis14 at sha 19fbb188, recording-clustered paired bootstrap.
 
 | Comparator | Yin QoE | Rebuffer ratio | Mean VMAF |
 |---|---|---|---|
@@ -30,95 +50,268 @@ The 10 one-sided superiority primaries of DECISIONS 14:10Z (2026-11-05), same es
 | Fugu | P9 | P10 | — (descriptive) |
 
 The two excluded cells (BOLA rebuffer, Fugu VMAF) are reported descriptively with the same estimator, outside the
-family, exactly as before. The 80 secondary cells are analysis14's, unchanged.
+family. The 80 secondary cells are analysis14's, unchanged.
 
-## 2. Bar (stricter than R15's first look, because this is a second look)
+## 2. Bar
 
-- **Browser QUALIFIES** iff analysis14's gate_holds (all 10 primaries Holm-rejected at its family-wise 0.05 AND
-  secondary_ok) **and every one of the 10 primaries has z ≥ 2.81** in the registered direction.
-- z ≥ 2.81 ⇔ one-sided p ≤ 0.0025 = 0.05 / (10 primaries × 2 looks): Bonferroni over the 10 primaries and over R15's
-  two browser looks, which keeps the family-wise error of "R15 passes the browser bar on some look" ≤ 0.05.
-  (The first look's bar was 2.5.)
-- **Simulator CONF on the R18 draw** (frozen R15 + the 4 comparators, the R15 CONF procedure, analysis14 19fbb188):
-  gate_holds with z ≥ 4 on all 10 primaries (R15's registered simulator bar).
-- **R15 QUALIFIES (R18)** only if both pass. Single look each. No re-run, no extension, no re-draw, no subset
-  re-analysis promoted to a claim. Any failure → R18 is reported as negative and R15's claim stays
-  "best QoE and VMAF against all four; stalls better than RobustMPC and Fugu; not shown better than ThroughputRule".
+**Browser.** R15's browser run QUALIFIES iff both of these hold:
+- analysis14's gate_holds is true (all 10 primaries Holm-rejected AND secondary_ok);
+- each of the 10 primaries has analysis14 **z ≥ 2.81** in the registered direction.
 
-## 3. Data (never-read; "long and full")
+The bar applies to analysis14's per-test `z` field (advantage / bootstrap SD), not to its bootstrap p.
+- **Why 2.81.** Under a normal approximation, z ≥ 2.81 is one-sided p ≈ 0.0025.
+- **Error bound.** QUALIFIES needs all 10 primaries in the same look (an intersection-union test). So the chance
+  that R15 passes the browser bar on some look, when any one primary is null, is at most the sum of one null cell's
+  per-look levels: ≈ 0.0062 (look 1, z ≥ 2.5) + 0.0025 (R18) ≈ 0.0087.
+- The bar is stricter than look 1's 2.5 because this is a second look.
 
-- **Pool:** Option A never-read months of CONF_SOURCES16.md (claude/r14-w3 a3fa477c), restricted as W3 recommended
-  to the 10 complete months: 2022-05, 2022-08, 2022-10, 2022-12, 2023-04, 2023-06, 2024-02, 2024-03, 2024-09, 2024-11.
-  The 3 months with a missing first-week day (2023-07, 2024-10, 2024-12) are not used.
-- **Size: N = 4,000 windows = 2,000 slow + 2,000 normal**, slow = draw14.is_slow (sha-checked against HASHES14,
-  426a8a1d), the same 50/50 enrichment rule as SEL/CONF/reserve_fresh (draw14.enrich_select, first n/2 slow and first
-  n/2 normal in hash order), so every estimand has the same population as R15's earlier looks.
-  - Split evenly over the 10 months: 400 windows per month (200 slow + 200 normal), first week (days 01–07) of each.
-    If a month's first week has < 200 slow windows, the shortfall is taken in seeded order from the remaining months'
-    first weeks (then their full months); the realised per-month counts are reported.
-  - Why 2,000 slow: the binding cell is P2 (Thr rebuffer; ~0 contribution from normal windows). Its N_req for 90%
-    power at z ≥ 2.81 from R16's burned strict-slow estimate (N_req 1,444 at 2.5 × ((2.81+1.2816)/(2.5+1.2816))²)
-    is ≈ 1,690 slow windows. **Disclosed:** that estimate is OUTCOME-INFORMED (burned windows) and R15's fresh
-    reserve_fresh slow estimate was much smaller (−0.00058); under it R18 has low power for P2. Power is reported,
-    not used to pick N after data. 4,000 > R15's planned final-run cap of 3,000 (owner: "long and full").
-- **Seed:** 18. One draw only. The draw script (W3, a parameterised copy of draw17.py → draw18.py) refuses without
-  `--go` and `r18/FROZEN`, and allows one draw.
-- **Disjointness (by recording):** all lists of R17 G11 (train6, train15x, SEL, D300, conf.json, confirm14b,
-  holdout14b, holdout500, stageB14, stageB500, reserve_fresh, calib300, smoke20/smoke20b, rp13/rp9 lists,
-  dev14/dev14x, windows4_dev, windows4_test, R16 screen lists, R17 Step 0 list) — and, since all are in other months,
-  this is a month-level guarantee plus W3's per-recording assert. R16-V2 re-checks.
-- Trace bandwidth metadata may be read for stratification only (is_slow). No outcome of any arm on these windows
-  exists before the run.
+**Simulator.** The simulator CONF on the R18 draw passes iff gate_holds is true and each of the 10 primaries has
+z ≥ 4. This is R15's registered simulator bar, under R15's registered CONF procedure (§5).
+
+**R15 QUALIFIES (R18)** only if both the browser and the simulator pass.
+- One look each. No re-run, no extension, no re-draw, and no subset re-analysis promoted to a claim.
+- **Disclosed effect of the larger N.** At N = 4,000, secondary_ok (Holm over 80 one-sided "comparator better"
+  cells) can detect much smaller comparator edges than at 297, so it is stricter. A fixed simulator z ≥ 4 is looser
+  in effect size at 4,000 than at CONF's 600.
+
+**Claim wording (fixed now, applied whatever R18 shows).**
+- **Pass:** "R15 qualifies on all 10 registered primaries in R18 (browser + simulator), after a failed first browser
+  look (disclosed)".
+- **Failure:** "R15 does not qualify (browser look 1 failed P2, z 0.33, N=297; R18 failed <cells and/or the
+  simulator bar>)".
+  - Every per-cell result of both looks and of the simulator CONF goes in descriptive tables.
+  - No superiority wording is used outside the 10 primaries, or for any primary that R18 failed.
+- **Never claimed:** VMAF vs Fugu, or stalls vs BOLA.
+
+## 3. Data (never-read; one algorithm = draw18.py as committed before FROZEN)
+
+**Pool.** The 10 complete Option A never-read months of CONF_SOURCES16.md (claude/r14-w3 a3fa477c): 2022-05,
+2022-08, 2022-10, 2022-12, 2023-04, 2023-06, 2024-02, 2024-03, 2024-09, 2024-11.
+- Not used:
+  - the 3 months with a missing first-week day (2023-07, 2024-10, 2024-12);
+  - 2023-09 (its status was never documented).
+- R17 drew nothing. The draw asserts that pipeline/r14/w3/r17/draw/DRAW17.json is absent.
+
+**Population (disclosed).** The windows have the same 50/50 slow/normal mix and the same slow rule (draw14.is_slow,
+sha256 426a8a1d per HASHES14; ≡ W4b) as SEL, CONF and reserve_fresh. But they are a **different population**: 10
+never-read months from 2022–2024, equally weighted. R15's earlier looks came from 2023-12 (rp13) and 2024-07 (rp9),
+plus 2022-01 for reserve_fresh, and were drawn by build_selconf.py / build_reserve.py with one window per recording.
+Look-1 and R18 results are therefore not directly comparable.
+
+**Algorithm.** draw18.py (claude/r14-w3 30da1848, plus any pre-FROZEN amendments named in the freeze entry), seed 18:
+1. **Month order.** order = random.Random(18).shuffle(sorted(MONTHS)). It is written to DRAW18.json before any
+   download.
+2. **Stream each month.** Each month's first week (days 01–07) is streamed with the PREREG4/puffer6 trace rule, in
+   puffer6 hash order. Only the first **KEEP_M = 20,000** windows of the week in hash order are kept. Every window of
+   the week is classified by draw14.is_slow (trace metadata only), so the week's full slow count is recorded.
+3. **Eligibility.**
+   - A window is eligible iff its recording is in no earlier list (exclusion set below).
+   - **Several windows per recording are allowed.** There is no one-per-recording rule. This is valid because the
+     bootstrap is recording-clustered.
+4. **Per-month quota.** Each month gives the first 200 eligible slow and the first 200 eligible normal windows in hash
+   order. This is cross-checked against draw14.enrich_select with n = 400 on the eligible prefix.
+5. **Shortfall.** A month with fewer than 200 eligible slow windows gives all it has, plus its 200 normal.
+   - The deficit is filled, in the seeded month order, from the other months' first weeks: the next eligible slow
+     windows in hash order after their own 200.
+   - If that is still short, it is filled from their full months (days 08–end, set "r18_YYYY-MMx"), by the same
+     rule.
+   - If it is still short, the draw exits without writing anything. That is reported as a deviation, and there is no
+     smaller look.
+   - The realised per-month counts are reported.
+6. **Analysis order and list id.** The 4,000 selected windows are sorted by (seeded month order, hash position).
+   Then random.Random("18:enrich").shuffle is applied. List id = the position in that order, 0..3999.
+7. **Outputs.** draw18.json (with npz_sha256 and n inside), draw18_windows.npz, draw18_windows.sha256 and DRAW18.json
+   (order, per-month counts, shortfall log, exclusion sources and their sizes, shas).
+
+**Size.** N = 4,000 windows = 2,000 slow + 2,000 normal (400 per month).
+- 4,000 is larger than R15's planned final-run cap of 3,000 (owner: "long and full").
+- Size is FULL, fixed by the owner (DECISIONS 02:25Z) before any R18 data exists.
+
+**Disjointness, by recording.** The exclusion set is the R17 G11 list set:
+- train6, train15x, SEL, D300;
+- conf.json, confirm14b, holdout14b, holdout500, stageB14, stageB500, reserve_fresh;
+- calib300, smoke20/smoke20b, the rp13/rp9 lists, dev14/dev14x;
+- windows4_dev, windows4_test;
+- the R16 screen lists, the R17 screen lists (never created), and the R17 Step 0 list;
+- W1's index-only lists, resolved through their parent npz (d1).
+
+The check uses recording names only and prints only counts; no outcome is read. Every pool month is also asserted to
+be outside every used month. R16-V2 re-checks after the draw.
+
+**Power, registered before the draw.** P2 (rebuffer vs Thr) is the binding cell. Normal windows add about 0 mean and
+0 variance, so P2 is in effect a slow-only test on 2,000 windows.
+- **Under R16's burned strict-slow estimate** (−0.00301; outcome-informed): N_req = 1,444 × ((2.81 + 1.2816) /
+  (2.5 + 1.2816))² ≈ 1,690 slow windows, so power ≈ 0.90 at 2,000.
+- **Under R15's fresh look-1 estimate** (reserve_fresh slow difference −0.00058): the projected z at N = 4,000 is
+  ≈ 1.21, so power ≈ 0.05. 90% power would need ~22,800 slow windows.
+- **Stated plainly:** if the fresh estimate is right, P2 will very probably fail. N was not chosen from any R18 data.
 
 ## 4. Browser run (blind, interleaved, all five arms on every window)
 
-- Arms on **every** window: R15, Thr, BOLA, RobustMPC, Fugu (Fugu mode as in R15's looks). 4,000 × 5 = 20,000
-  sessions. Per-window arm order = seeded permutation, seed = sha256("18:" + window_id); all five arms of a window are
-  played consecutively on the same worker. Slices are contiguous blocks of the draw's analysis order (which mixes
-  strata and months), assigned round-robin to workers.
-- Kit: claude/r18-kit = claude/r17-kit ba8ff586 + only the changes needed for one five-arm tier (W1). Same play code,
-  same media, same Chrome/torch identity per row with single-value assert (G12), sealed paths removed and asserted
-  absent, blind rows with row_sha256, ML first-rung check (n3), frozen_verified.
-- **Failures (carried rules):**
-  - HARNESS failure (harness/container/network, no outcome-bearing row) → re-play up to 3 attempts in total, on the
-    same window and arm order, on any worker (branch r18H-<slice>).
-  - Fugu "did not finish in 1100 s" after 3 attempts → that window is dropped for analysis14 as in R15 (complete
-    case); > 2% dropped is a reported deviation.
-  - Any other ARM failure after 3 attempts (an arm produced a row that fails validation for an arm-caused reason) →
-    the window is dropped from analysis14 (its fixed rule), the count is reported per arm; > 2% for any arm is a
-    reported deviation. (analysis14 at 19fbb188 is not modified; worst-arm imputation is reported as a sensitivity.)
-- Workers: the 44 ready R17 workers plus up to 46 fresh workers cloned from claude/r18-kit (same setup and
-  sealed-path asserts). No worker that ever held R15 stage data (R16 pool) plays R18.
-- Chrome binary, dash.js, media, mahimahi and decision-service code are those of the R15 looks; any difference is a
-  reported deviation and must be committed in the kit before launch.
+**Arms and sessions.**
+- All five arms play every window: R18c (slot `ml`), Thr, BOLA, RobustMPC, Fugu. When R18c is better than R15 in the simulator (§4b), frozen R15 also plays a seeded 1,000-window subsample as slot `ml_r15` (descriptive, outside the bar). Fugu, BOLA and RobustMPC builds are as in
+  R15's looks; the kit hashes them.
+- 4,000 × 5 = 20,000 sessions.
+
+**Arm order and slicing.**
+- The per-window arm order is a permutation of the sorted arms, seeded by sha256("18:" + str(list_id)), where
+  list_id is the decimal list id 0..3999 (play14 --order-hash-prefix 18: --id-offset 0).
+- All five arms of a window play consecutively on the same worker. play14 uses 4 lanes.
+- Slice K of N = the windows with list_id % N == K (play14 --slice K/N). N and the slice→worker map are fixed in the
+  launch line (§7).
+
+**Kit.** claude/r18-kit = claude/r17-kit ba8ff586 plus the changes below. The diff is signed off by the blind
+checker before launch.
+- one five-arm tier;
+- R16-V2's R17-8 C1–C4 fixes (retry only HARNESS; the draw→runner npz/ids/stratum interface; a once-only unseal
+  guard);
+- restored ML identity collection (formerly 0696442f:realdash14/r17_confirm_verdict.py:57);
+- the rules below.
+
+Kit identity and blindness:
+- The Chrome for Testing 141.0.7390.37 binary sha256, dash.js 4.7.4, the media, mahimahi f1346c38 and the torch
+  build are logged per row and must be single-valued (G12).
+- Rows are blind (RD14_BLIND=1) and carry row_sha256.
+- sealed_guard runs first and asserts that no stagedata / results/stage / runs/stage / windows4_test path is
+  present.
+- **Disclosed:** sealed blobs remain in r17-kit history. materialize extracts only its pinned files and the named
+  draw files, each sha256-checked against the launch line.
+
+**Failure classes** (R16 A2 / DECISIONS 18:06Z classification, R17 C1, tightened as confirmed by R16-V2 CHECKS2
+§R18-2):
+
+- **HARNESS.** Only exact pre-playback messages, or a log proving zero media requests.
+  - play14 retries a HARNESS failure in the lane with a fresh Chromium, up to 3 attempts in total.
+  - If attempts reach 3, the failure is final (HARNESS_PERSIST). It is complete case: analysis14 drops that window.
+    It is counted, and a share above 2% is a reported deviation.
+- **ARM.** "player error…", "produced no result" (unless the log proves zero requests), Fugu "did not finish in
+  1100 s", and any other started-but-unfinished or unscorable session.
+  - ARM failures are **never re-played**.
+  - **Imputation, applied before analysis14.** analysis14 stays unmodified at 19fbb188. The imputation is applied to
+    every metric analysis14 reads (primary and secondary metrics), each in its own direction (rebuffer: lower is
+    better; VMAF and Yin: higher is better).
+    - A failed **ML** session gets that window's **worst** value across the arms that played it.
+    - A failed **comparator** session gets that window's **best** value across those arms.
+  - Both imputations work against R15.
+- **UNCLASSIFIED.** The report refuses.
+- **IDENTITY_FAIL.** Either the ML session is refused by the frozen-manifest check, or an ML row's (config,
+  tree_sha256, frozen_verified) ≠ (R15 config, b92fedba…, True).
+  - Never ARM, never imputed.
+  - It voids that worker's whole slice, which is re-played on another worker.
+- **Never played** (container reclaimed, usage-limit pause, etc.).
+  - Only the listed (window, arm) sessions are re-played, on any eligible worker, on branch r18H-<slice>.
+  - Each (window, arm) row comes from ONE source (R17 K1): the original slice branch if that session is complete
+    there, else r18H.
+  - Provenance is recorded per (window, arm).
+  - The verdict refuses unless every one of the 20,000 (window, arm) pairs is either a row or a classified failure.
+    An incomplete run is void.
+- **ML first-rung mismatches** are counted. The verdict refuses if they exceed 2% of windows.
+
+**Sensitivities** (reported, never binding):
+- symmetric worst-arm imputation (R17 C1);
+- the look-1 rule (Fugu failures → whole-window drop; other ARM failures as C1);
+- complete case;
+- P2 on all windows where ML and Thr are both complete.
+
+**Workers.**
+- Fresh containers cloned from claude/r18-kit, set up with runner_setup.sh, with sealed_guard passing.
+- No container that ever held R15 stage data plays R18.
+
+## 4b. Order, arms and the rule "better than R15" (owner, 02:25Z)
+
+1. Freeze, then the single draw (seed 18), then the **simulator CONF on the draw first** with arms R18c, frozen R15, Thr, BOLA, RMPC, Fugu.
+2. R18c is **better than R15** iff all of these hold in the simulator (paired R18c − R15, recording-clustered bootstrap, B 10000, seed 14050):
+   - R18c passes the simulator bar of §2;
+   - the slow-window rebuffer difference is < 0 with its one-sided 95% upper bound < 0;
+   - pooled ΔVMAF ≥ −0.05;
+   - the 95% lower bound of pooled ΔYin ≥ −0.5% of R15's mean Yin.
+3. The **Full browser test** (4,000 windows) then plays R18c, Thr, BOLA, RMPC and Fugu. If R18c is better than R15, frozen R15 is a descriptive extra arm on a seeded 1,000-window subsample. If R18c = R15, or R18c is not better, the arm is frozen R15 and the browser design is the original one. The owner asked for the Full test in either case ("anyway run long test to be sure r15 is the most advanced").
+4. The browser bar (§2) and the failure rules (§4) are identical in every branch. The simulator verdict cannot change them.
+5. Disclosure: the simulator CONF is read before the browser run (owner-directed departure from G13). R18c was selected on burned data after R15's failed look 1 and after R16/R17.
 
 ## 5. Simulator CONF on the same draw
 
-- W3 runs frozen R15 + Thr, BOLA, RobustMPC, Fugu (mode-c) on the 4,000 windows in the simulator, exactly the R15 CONF
-  procedure (gate14/conf_r15.py as registered, evaluator final, members 0+2 averaged recursively, score_gate14 per
-  HASHES14), blind; rows are committed and not scored until §6.
+**Binding evaluator.** R15's registered CONF procedure (gate14/conf_r15.py), parameterised for the R18 list
+(conf_r18.py, evaluator none_j0):
+- run_screen2 with fidelity none, one run, imod seeds (seed = i % 5);
+- plan-k 76, R15-0 fc-dir / rq-map;
+- BOLA --bola-fix; Fugu mode-c (r16/run_fugu_c.py).
+
+The final profile (members 0+2) is descriptive only. If compute runs out it may be omitted, and the omission is
+reported.
+
+**Sim ML.** The cand15 run_screen2 N3c-B3 port at R15-0, K76. Equivalence evidence with the frozen fcabr tree:
+- W3 LEDGER 2026-11-06T04:02:26Z / audit 7a585c0b §5.1: fcabr fast_sel at the frozen config reproduces R15's CONF
+  rows 600/600 (st_sha256 04574ca9) and the N3c-B3 held-out rows 4800/4800 (baf4d2aa);
+- the R16/R17 fcabr preflights (bit-identical on 8 SEL windows).
+
+**Scoring and blindness.**
+- Scorer: score_gate14 --expect-n 4000 --b 10000, analysis14 asserted at 19fbb188.
+- The rows are committed and are not scored until §6 unblocks them.
 
 ## 6. Blindness, verdict and checks
 
-- Nobody (coordinator, W1, W3, R16-V2, workers) reads an outcome value of either run until BOTH runs are complete and
-  the coordinator writes "R18 verdict unblocked" in DECISIONS (G13). Progress is tracked by row counts and
-  row_sha256 only.
-- Verdict: W1 runs the frozen R18 verdict script (committed in claude/r18-kit before launch: analysis14 19fbb188,
-  B = 10,000, the §2 bar, the drop accounting). R16-V2 recomputes independently with its own code and a tolerance it
-  registers before unblinding. Disagreement beyond tolerance → no verdict until resolved and disclosed.
-- Report (registered, whatever the result): all 10 primaries with z and 95% CI, both excluded cells, the 80
-  secondaries, per-stratum (slow/normal) and per-month descriptive tables, achieved power for P2, drops per arm,
-  both R15 looks side by side.
+**Blindness.** Nobody reads an outcome value of either run until BOTH runs are complete and the coordinator writes
+"R18 verdict unblocked" in DECISIONS.
+- Coordinator, kit author, draw/sim operator, checker and workers are all bound by this.
+- Progress is tracked by row counts and row_sha256 only.
+
+**Verdict.** The frozen R18 verdict script, committed in claude/r18-kit before launch, runs in a fresh checkout with
+sealed_guard. It makes ONE FG.gate call on the single five-arm tier:
+- analysis14 19fbb188, B = 10,000, bootstrap seed 14050 (as R15's looks), tests = default_tests();
+- rows without a 'regime' key;
+- frozen_n = 4,000 and natural_slow_share from DRAW18.json, never allow_incomplete;
+- if the check_frozen id convention refuses list ids, the script asserts the equivalent completeness itself and
+  states it.
+
+The verdict output:
+- QUALIFIES (browser) = gate_holds AND min z over the 10 ≥ 2.81;
+- drop and imputation accounting is computed by the script itself, per arm and cause, with denominator 4,000;
+  analysis14's drop_deviation flag is not used.
+
+The verdict refuses on any of these:
+- a missing session;
+- an IDENTITY_FAIL that has not been re-played;
+- a non-single-valued environment value;
+- ML first-rung mismatches above 2%;
+- an UNCLASSIFIED failure.
+
+**Independent recompute.** The blind checker recomputes with its own code (the same seed, for bit-level
+reproduction), within a tolerance it registers before unblinding. A disagreement beyond tolerance means no verdict
+until it is resolved and disclosed.
+
+**Report (registered, whatever the result):**
+- all 10 primaries with z and 95% CI;
+- both excluded cells and the 80 secondaries;
+- per-stratum (slow/normal) and per-month descriptive tables, with month taken from draw18.json by list id;
+- the natural-mix column;
+- achieved power for P2: the A4 formula at bar 2.81, with R18's P2 SE_boot, at the two pre-named effects −0.00301
+  and −0.00058 (no observed-effect power);
+- failures and imputations per arm and cause;
+- the sensitivities;
+- both R15 browser looks side by side, and the simulator CONF.
 
 ## 7. Completion commits (each before the data it governs)
 
-1. This pre-registration + DECISIONS line (before any draw).
-2. W1: claude/r18-kit commit (five-arm runner, slices, verdict script); R16-V2 sign-off.
-3. W3: draw18.py + seed 18 committed; r18/FROZEN written by the coordinator only after 1–2; then the single draw;
-   W3 commits the list + window npz + manifest; R16-V2 disjointness re-check.
-4. Coordinator launch line (kit commit, list sha256, worker count) before the first R18 session.
+1. **The freeze commit of this file** and the DECISIONS "R18 FREEZE" entry (header = commit time), before any draw.
+2. **claude/r18-kit.**
+   - Contents: five-arm runner, converter (refuses without npz_sha256), report, verdict script with the §2 bar,
+     sensitivities, identity checks.
+   - Synthetic end-to-end test and a burned-window smoke.
+   - Independent checker sign-off.
+3. **draw18.py and conf_r18.py** (runner + scorer for N = 4,000) committed, with the checker's sign-off on draw18.
+4. **FROZEN, then the draw.** pipeline/r14/w3/r18/FROZEN is written by the coordinator only after 1–3. Then:
+   - the single draw;
+   - a data-only commit of draw18.json + draw18_windows.npz + sha256 onto the kit branch (the checker confirms the
+     diff is data-only);
+   - the disjointness re-check.
+5. **Launch line in DECISIONS** before the first R18 session: kit commit, sha256 of both draw files, slice count N
+   and the slice→worker map.
 
 ## 8. Then
 
-Final report and paper (owner): whatever R18 shows, the write-up reports R15's simulator CONF (pass), browser look 1
-(fail, 9/10), and R18 (both runs), with R16/R17 as negative attempts to close the stall gap.
+The final report and the paper (Ukrainian first) report, whatever R18 shows:
+- R15's simulator CONF (pass);
+- browser look 1 (fail, 9/10);
+- R18 (both runs);
+- R16 and R17 as negative attempts to close the stall gap.
