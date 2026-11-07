@@ -17,7 +17,7 @@ from screen_report import classify, choose_source, git, show, sha  # noqa: E402
 PREFIXES = ("r18", "r18R", "r18H")
 import os
 DUP_POLICY = os.environ.get("R18_DUP_POLICY", "first")      # a re-played window never replaces its first complete copy (R17 K1; registered 2026-11-07): first = binding, last = sensitivity
-DUP = [0]
+DUP = [0]; UNMATCHED = [0]
 IDENT_ERR = ("differs from the frozen manifest", "has no config in RD14_ML_CONFIGS", "frozen manifest")      # decider refusals of an ML session = IDENTITY_FAIL, never ARM
 HARNESS_EXACT = ("late start", "did not start", "Address already in use", "init.mp4 is not available")
 PRIMARY = ("yin_qoe_bitrate", "rebuffer_ratio", "vmaf_mean")
@@ -59,29 +59,34 @@ def load_sessions(src, n, tmp, score_fn, prefixes=PREFIXES):
         if not bi["tip"]: continue
         ref = f"origin/{bi['branch']}"; rel = f"realdash14/runs/r18/r18_{k}.jsonl"; rb, lb = src.show(ref, rel), src.show(ref, rel + ".logs.jsonl.gz")
         if rb is None: continue
-        d = {}; rows = {}
+        d = {}; rows = {}; rows_all = collections.defaultdict(list)
         for l in rb.decode().splitlines():
             if l.strip():
-                r = json.loads(l); DUP[0] += r["i"] in rows
+                r = json.loads(l); DUP[0] += r["i"] in rows; rows_all[r["i"]].append(r)
                 if DUP_POLICY == "last" or r["i"] not in rows: rows[r["i"]] = r
+        used = {}                                                               # window id -> the (row, log) pair that verifies; the first verified pair wins (registered 2026-11-07, see DECISIONS)
+        if lb is not None:
+            lp = tmp / f"{pf}_{k}.gz"; lp.write_bytes(lb)
+            for win in SR.iter_windows(lp):
+                if win["i"] in used and DUP_POLICY == "first": continue          # later copy of a re-played window
+                h = hashlib.sha256(json.dumps(win).encode()).hexdigest()
+                m = next((r for r in rows_all.get(win["i"], []) if r.get("row_sha256") == h), None)
+                if m is None:
+                    UNMATCHED[0] += 1; continue                                 # a log that no row of the file vouches for (damaged/torn copy): not used; the window is re-played if no verified copy exists
+                chk += 1; used[win["i"]] = (m, win)
         for i, r in rows.items():
+            if i in used: r = used[i][0]
             names[i] = r.get("name"); envs.add(json.dumps(r.get("env"), sort_keys=True))
             for slot, arm in r["arms"].items():
                 if "error" in arm: d[(i, slot)] = {"status": "FAIL", "error": arm["error"], "started": False, "attempts": arm.get("attempts")}
-        if lb is not None:
-            lp = tmp / f"{pf}_{k}.gz"; lp.write_bytes(lb)
-            seen_win = set()
-            for win in SR.iter_windows(lp):
-                if win["i"] in seen_win and DUP_POLICY == "first": continue          # second copy of a re-played window
-                seen_win.add(win["i"]); r = rows.get(win["i"])
-                if r is not None and "row_sha256" in r: chk += 1; bad += r["row_sha256"] != hashlib.sha256(json.dumps(win).encode()).hexdigest()
-                for slot, Lg in win["logs"].items():
-                    started = any(e["type"] == "segment_loaded" for e in Lg["events"]); reqs = ((Lg.get("extra") or {}).get("requests")) or []
-                    sc = score_fn(win, slot); cand = ((((Lg.get("extra") or {}).get("meta")) or {}).get("candidate")) or {}
-                    if sc is not None and all((sc.get("primary") or {}).get(m) is not None for m in PRIMARY):
-                        d[(win["i"], slot)] = {"status": "ok", "first_rung": sc.get("first_rung"), "identity": (cand.get("config"), cand.get("tree_sha256"), cand.get("frozen_verified")) if slot.startswith("ml") else None}
-                        scores[(pf, k, win["i"], slot)] = sc
-                    else: d[(win["i"], slot)] = {"status": "FAIL", "error": "unscorable log", "started": started, "zero_media": (not started and not reqs), "attempts": None}
+        for i, (m, win) in used.items():
+            for slot, Lg in win["logs"].items():
+                started = any(e["type"] == "segment_loaded" for e in Lg["events"]); reqs = ((Lg.get("extra") or {}).get("requests")) or []
+                sc = score_fn(win, slot); cand = ((((Lg.get("extra") or {}).get("meta")) or {}).get("candidate")) or {}
+                if sc is not None and all((sc.get("primary") or {}).get(mm) is not None for mm in PRIMARY):
+                    d[(win["i"], slot)] = {"status": "ok", "first_rung": sc.get("first_rung"), "identity": (cand.get("config"), cand.get("tree_sha256"), cand.get("frozen_verified")) if slot.startswith("ml") else None}
+                    scores[(pf, k, win["i"], slot)] = sc
+                else: d[(win["i"], slot)] = {"status": "FAIL", "error": "unscorable log", "started": started, "zero_media": (not started and not reqs), "attempts": None}
         sess[(pf, k)] = d
     return sess, scores, names, {"branches": branches, "row_sha256": {"checked": chk, "mismatch": int(bad)}, "envs": sorted(envs)}
 
@@ -171,7 +176,7 @@ def main(argv=None, src=None, score_fn=None):
             "identity_table": {s: ident[s] for s in ident}, "identity_table_sha256": ID.table_sha(a.identity), "draw_files_sha256": draw_shas, "natural_slow_share": nat,
             "input_hashes": {p: sha(ROOT / p) for p in ["realdash14/r18_report.py", "realdash14/r18_verdict.py", "realdash14/r18_identity.py", "realdash14/score_rows.py", "pipeline/r14/metrics/score_session.py", "realdash14/onscreen.py", "pipeline/r14/media/vmaf_table.json", "pipeline/r14/media/ssim_table.json"]}}
     sess, scores, names, meta = load_sessions(src, a.n, tmp, score_fn)
-    prov["tips"] = {v["branch"]: v["tip"] for v in meta["branches"].values() if v["tip"]}; prov["branches_missing_count"] = sum(1 for v in meta["branches"].values() if not v["tip"]); prov["duplicate_window_rows"] = DUP[0]; prov["dup_policy"] = DUP_POLICY; prov["row_sha256"] = meta["row_sha256"]; prov["env_values"] = meta["envs"]
+    prov["tips"] = {v["branch"]: v["tip"] for v in meta["branches"].values() if v["tip"]}; prov["branches_missing_count"] = sum(1 for v in meta["branches"].values() if not v["tip"]); prov["duplicate_window_rows"] = DUP[0]; prov["unmatched_logs"] = UNMATCHED[0]; prov["dup_policy"] = DUP_POLICY; prov["row_sha256"] = meta["row_sha256"]; prov["env_values"] = meta["envs"]
     windows, lines, part, replay, reasons = assemble(sess, scores, names, ident, a.expect, a.n, draw)
     prov.update(part)
     if meta["row_sha256"]["mismatch"]: reasons.append("row_sha256 mismatch")
