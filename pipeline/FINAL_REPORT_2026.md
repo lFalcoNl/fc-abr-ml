@@ -45,8 +45,7 @@ recording-clustered paired bootstrap, B 10,000, seed 14050, bar z >= 2.81. **All
 | Fugu | Yin QoE | +407.0 | [385.6, 428.8] | 37.08 | 12.61 |
 | Fugu | rebuffer ratio | -0.03500 | [0.03336, 0.03668] | 41.55 | 38.55 |
 
-(Rebuffer: a negative advantage means R15 stalls less; the CI is given as the interval of the absolute difference, as
-in `R18_RESULT.md`.) The look-1 tie against ThroughputRule on stalls (z 0.33, N=297) did not recur: z 6.22 at N=4,000.
+(Rebuffer: lower is better for R15. CIs are copied as printed in `R18_RESULT.md`.) The look-1 tie against ThroughputRule on stalls (z 0.33, N=297) did not recur: z 6.22 at N=4,000.
 
 **The gate fails.** `gate_holds` also requires `secondary_ok`: no comparator significantly better than R15 in any of
 the 80 secondary cells (Holm, family-wise 0.05). Two cells fail, both pooled startup time:
