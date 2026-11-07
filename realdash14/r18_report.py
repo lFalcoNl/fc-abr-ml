@@ -57,7 +57,7 @@ def load_sessions(src, n, tmp, score_fn, prefixes=PREFIXES):
     sess, scores, names, envs, chk, bad = {}, {}, {}, set(), 0, 0
     for (pf, k), bi in branches.items():
         if not bi["tip"]: continue
-        ref = f"origin/{bi['branch']}"; rel = f"realdash14/runs/r18/r18_{k}.jsonl"; rb, lb = src.show(ref, rel), src.show(ref, rel + ".logs.jsonl.gz")
+        ref = f"origin/{bi['branch']}"; rel = f"realdash14/runs/r18/{pf}_{k}.jsonl"; rb, lb = src.show(ref, rel), src.show(ref, rel + ".logs.jsonl.gz")
         if rb is None: continue
         d = {}; rows = {}; rows_all = collections.defaultdict(list)
         for l in rb.decode().splitlines():
