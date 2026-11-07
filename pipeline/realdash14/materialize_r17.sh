@@ -19,8 +19,8 @@ fetch() {      # fetch <repo path> [sha]
   if [ -n "$sum" ]; then got=$(sha256sum "$D/$b" | cut -d' ' -f1); [ "$got" = "$sum" ] || { echo "MATERIALIZE FAILED: $f sha256 $got != pinned $sum"; return 1; }; fi
 }
 echo "$PINNED" | while read -r sum f; do fetch "$f" "$sum" || exit 1; done || exit 1
-for f in "$@"; do          # TODO(R18): align the tierR* names with draw18 outputs. K2: only the pinned inputs above and the NAMED tier files of the draw may be extracted from git
-  case "$(basename "$f")" in tierS.json|tierS_windows.npz|tierG.json|tierG_windows.npz|tierR.json|tierR_windows.npz) ;; *) echo "MATERIALIZE REFUSED: $f is neither a pinned input nor a named tier file (K2)"; exit 1;; esac
+for f in "$@"; do          # K2: only the pinned inputs above and the NAMED tier files of the draws may be extracted from git (R18: the four draw18 output names)
+  case "$(basename "$f")" in tierS.json|tierS_windows.npz|tierG.json|tierG_windows.npz|draw18.json|draw18_windows.npz|draw18_windows.sha256|DRAW18.json) ;; *) echo "MATERIALIZE REFUSED: $f is neither a pinned input nor a named tier file (K2)"; exit 1;; esac
   fetch "$f" || exit 1
 done
 echo "materialize_r17: all large inputs present and verified in $D (index and working tree untouched)"
