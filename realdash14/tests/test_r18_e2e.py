@@ -14,12 +14,13 @@ from fcabr.pipeline import gate as FG  # noqa: E402
 
 AN = FA.scorer(); NW, NS, B_TEST = 40, 4, 200
 ENV = {"chrome_version": "Chrome 141", "chrome_sha256": "c" * 64, "torch_version": "2.x", "torch_git": None, "torch_build_sha": "abc"}
-TABLE2 = ID.load()                                               # shipped table: ml = F1, ml_r15 = frozen R15
+FIX = Path(__file__).resolve().parent / 'identity_two_slot.json'
+TABLE2 = ID.load(FIX)                                               # shipped table: ml = F1, ml_r15 = frozen R15
 SECOND = list(AN.SECONDARY) + list(AN.YIN_SENSITIVITY)
 
 
 def table_file(tmp, only_ml=False):
-    t = json.loads(ID.TABLE.read_text())
+    t = json.loads(FIX.read_text())
     if only_ml: t["slots"] = {"ml": {**t["slots"]["ml_r15"]}}
     p = tmp / "ident.json"; p.write_text(json.dumps(t)); return p
 
@@ -79,11 +80,15 @@ def clean(tmp_path_factory):
 
 
 def test_identity_table_shipped_and_validated(tmp_path):
-    t = ID.load(); assert t["ml"]["tree_sha256"].startswith("423c7f63") and t["ml_r15"]["tree_sha256"].startswith("b92fedba") and ID.arms(t)[:2] == ["ml", "ml_r15"]
+    t = ID.load(FIX); assert t["ml"]["tree_sha256"].startswith("423c7f63") and t["ml_r15"]["tree_sha256"].startswith("b92fedba") and ID.arms(t)[:2] == ["ml", "ml_r15"]
     assert json.loads(ID.ml_configs_env(t)) == {"r15": ID.R15_CONFIG}
     only = ID.load(table_file(tmp_path, only_ml=True)); assert ID.arms(only) == ["ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"] and ID.ml_configs_env(only) == "{}"
-    bad = json.loads(ID.TABLE.read_text()); bad["slots"]["ml"] = dict(bad["slots"]["ml_r15"]); p = tmp_path / "b.json"; p.write_text(json.dumps(bad))
+    bad = json.loads(FIX.read_text()); bad["slots"]["ml"] = dict(bad["slots"]["ml_r15"]); p = tmp_path / "b.json"; p.write_text(json.dumps(bad))
     with pytest.raises(SystemExit): ID.load(p)                      # R18c == R15 with a ml_r15 slot is refused
+
+
+def test_shipped_table_is_frozen_r15_only():
+    t = ID.load(); assert list(t) == ["ml"] and t["ml"]["tree_sha256"].startswith("b92fedba") and t["ml"]["config"] == ID.R15_CONFIG
 
 
 def test_clean_report_and_verify(clean, capsys):
