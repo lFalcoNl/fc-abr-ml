@@ -761,3 +761,26 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Capacity data so far.**
   - Worker 8: the 5-arm smoke took 1,871 s, the same as the coordinator's 1,874 s. The time is dominated by window 3153's Fugu 1100 s hang.
   - Worker 1: the container restarted during the smoke, and the smoke is being re-run.
+
+## 2026-11-07 02:25Z (commit time binding): usage-limit pause; owner chooses the Full test and a simulation-first order
+- **Ops.** The account's 5-hour usage limit stopped every session from ~22:57Z (coordinator) and ~23:30Z (workers) until the 02:20Z reset. The workers' background play jobs kept running.
+  - Screen branches present (names only): r0/r1 for slices 0, 2, 3, 5, 6, 7, 8, 9.
+  - Slices 1 and 4 had not started. They were dispatched at 02:22Z (workers 1, 4). No screen row has been read.
+  - Capacity lesson: worker usage is small. The coordinator and the Opus/Sonnet helper sessions used most of the window, so they are kept lean from now on.
+- **Owner (verbatim, ~02:21Z):** "r15 was the best but lost only 1/10. Make r18 with no weakneses r15 made ad freeze then run simulatio if its better then r15 tun full test."
+- **Coordinator reading, registered before any R18 data.**
+  - **Size = FULL.** 4,000 never-read windows × all arms, as in the draft. This answers the sizing question of 22:55Z.
+  - **R18 arm.** The candidate "R18c" = R15 + F1 if F1 passes the registered browser do-no-harm screen; otherwise R18c = R15 unchanged. F1 targets R15's one failed cell, the stalls on slow links.
+  - **Order.** Freeze, then the single draw, then the simulator CONF on the draw with arms R18c, frozen R15, Thr, BOLA, RMPC and Fugu (plain registered evaluator).
+  - **"Better than R15" (simulator, on the draw; paired R18c − R15, recording-clustered bootstrap B 10000 seed 14050).** All of these must hold:
+    - R18c passes R15's simulator bar (gate_holds and z ≥ 4 on all 10);
+    - slow-window rebuffer difference < 0, with the one-sided 95% upper bound < 0;
+    - pooled ΔVMAF ≥ −0.05;
+    - the 95% lower bound of pooled ΔYin ≥ −0.5% of R15's mean Yin.
+  - **Then.**
+    - If R18c is better, the Full browser test plays R18c + Thr + BOLA + RMPC + Fugu, with frozen R15 as a descriptive 6th arm on a seeded 1,000-window subsample.
+    - If R18c is not better, or R18c = R15, the Full browser test plays frozen R15 (the original R18 design).
+    - The browser bar is unchanged (gate_holds and all 10 z ≥ 2.81).
+  - **Disclosure.**
+    - Reading the simulator CONF before the browser run departs from G13 (owner-directed). The simulator verdict cannot change the browser bar, size, data or rules.
+    - The arm choice uses the simulator on the same traces; this is reported as a selection step.
