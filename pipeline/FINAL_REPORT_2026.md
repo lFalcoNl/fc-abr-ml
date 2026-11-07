@@ -1,7 +1,94 @@
-# FC-ABR: final report. The ML controller beats six ABR algorithms in simulation and in a real browser
+# FC-ABR: final report. The ML controller beats six ABR algorithms in simulation and in a real browser (section 0: R15/R18 update)
 
 Written 2026-10-31. It summarizes the pre-registered evidence. The detail is in `PARTB8_REPORT.md` (sections 8-11),
 `TEST_LOOKS.jsonl` (every registered look) and `LEDGER.jsonl` (every iteration).
+
+## 0. Update 2026-11-07: FC-ABR v15 (R15) and the R18 re-test
+
+This section covers the later R15 line of work (4 comparators: dash.js ThroughputRule, BOLA, RobustMPC, Fugu). It is
+separate from the six-comparator claims below. All numbers come from `pipeline/r15/R15_RESULT.md`,
+`pipeline/r16/R16_RESULT.md`, `pipeline/r17/R17_RESULT.md`, `pipeline/r18/R18_RESULT.md` and `DECISIONS.md`.
+
+**Verdict for R15: it does not qualify.** R15 won all 10 registered primaries in the real browser and in the simulator
+on fresh data, but `gate_holds` fails on pooled startup time against ThroughputRule and BOLA (R15 is slower by about
+70 ms in the browser and 40 ms in the simulator).
+
+### 0.1 Registered looks, latest last
+
+| Look | Data | Result |
+|---|---|---|
+| R15 simulator CONF (single look) | CONF, 600 windows | **PASS**, 10/10 primaries, min z 7.93 |
+| R15 browser look 1 | reserve_fresh, 297 windows | **FAIL**, 9/10; rebuffer ratio vs ThroughputRule z 0.33 |
+| R16 (four stall-fix variants) | burned windows, screen | **Negative.** C1a and C2a fail the screen; C1b and C4 killed by their simulator VMAF rules |
+| R17 | Step 0 replay of 10 hard windows | **Stopped at Step 0.** The targeted excess does not reproduce (pooled R15 − Thr +0.0099, 20th percentile −0.0026) |
+| R18 screen candidates | simulator, then burned strict-slow windows | A **killed** in the simulator (ΔVMAF −0.130, limit −0.05). F1 **failed the browser gate**: it lowered stalls (−0.00108) but cost VMAF (−0.081) and QoE (Yin p2.5 −22.7 vs margin −10.75) |
+| **R18 (latest)** | 4,000 never-read windows, seed 18, one draw | **All 10 primaries pass; `gate_holds` fails.** R15 does not qualify |
+
+R18's arm is frozen R15 unchanged (tree b92fedba), chosen by the registered do-no-harm screen. The pre-registration was
+frozen at main b6f3f981 (2026-11-07T07:25:41Z).
+
+### 0.2 R18 result
+
+Browser: 5 arms, 20,000 sessions, 4,000 windows (2,000 slow + 2,000 normal), 3,625 recordings. One-sided,
+recording-clustered paired bootstrap, B 10,000, seed 14050, bar z >= 2.81. **All 10 primaries are won; minimum z 6.22.**
+
+| Comparator | Metric | R15 advantage | 95% CI | z (browser) | z (simulator) |
+|---|---|---|---|---|---|
+| ThroughputRule | Yin QoE | +241.6 | [221.5, 262.1] | 23.46 | 26.97 |
+| ThroughputRule | rebuffer ratio | -0.00184 | [0.00125, 0.00240] | 6.22 | 7.13 |
+| ThroughputRule | mean VMAF | +2.90 | [2.74, 3.07] | 33.88 | 33.32 |
+| BOLA | Yin QoE | +297.3 | [275.0, 319.9] | 26.11 | 29.06 |
+| BOLA | mean VMAF | +4.08 | [3.87, 4.30] | 37.28 | 40.81 |
+| RobustMPC | Yin QoE | +536.9 | [517.5, 556.7] | 53.90 | 54.06 |
+| RobustMPC | rebuffer ratio | -0.01936 | [0.01823, 0.02049] | 33.73 | 32.47 |
+| RobustMPC | mean VMAF | +2.64 | [2.48, 2.80] | 32.68 | 34.44 |
+| Fugu | Yin QoE | +407.0 | [385.6, 428.8] | 37.08 | 12.61 |
+| Fugu | rebuffer ratio | -0.03500 | [0.03336, 0.03668] | 41.55 | 38.55 |
+
+(Rebuffer: a negative advantage means R15 stalls less; the CI is given as the interval of the absolute difference, as
+in `R18_RESULT.md`.) The look-1 tie against ThroughputRule on stalls (z 0.33, N=297) did not recur: z 6.22 at N=4,000.
+
+**The gate fails.** `gate_holds` also requires `secondary_ok`: no comparator significantly better than R15 in any of
+the 80 secondary cells (Holm, family-wise 0.05). Two cells fail, both pooled startup time:
+
+- ThroughputRule is faster by 0.070 s (p_holm 1.6e-05) and BOLA by 0.072 s (p_holm 2.5e-07) in the browser.
+- In the simulator the same two cells fail (R15 slower by 0.040 s, Holm 8.8e-05); simulator minimum primary z is 7.13.
+- The p90 and p99 startup tails against both are not Holm-rejected.
+
+Sensitivities (symmetric worst-arm imputation, complete case, look-1 Fugu rule) give minimum z 6.22-7.46 and the same
+`gate_holds = False`.
+
+### 0.3 What may and may not be claimed
+
+May be claimed:
+- R15 won every one of the 10 registered primaries (QoE, VMAF and stalls, as registered) in the real browser and in the
+  simulator on fresh data, including stalls against ThroughputRule (z 6.22).
+
+Must be stated with it:
+- R15 does **not** meet the registered qualification bar, because ThroughputRule and BOLA start playback about 40 ms
+  (simulator) to 70 ms (browser) faster. Startup time was not a primary; it is one of the 80 secondary cells the gate
+  protects.
+
+May not be claimed:
+- Any superiority on VMAF against Fugu, on stalls against BOLA, or on startup time. These cells were never registered
+  primaries; the excluded cells are descriptive (`gate_ml.json`). In the browser R15's pooled delivered bitrate is
+  61.7 kbps below Fugu's (descriptive).
+
+### 0.4 Disclosures
+
+- **Second look.** R18 is R15's second browser look and reverses the earlier registered default of no re-look (owner
+  decision, R16 A12).
+- **Exclusion set.** The draw used a 13,817-recording exclusion set instead of the original 28,202 (training lists lost
+  with the previous account's machine). Disjointness rests on a month-level argument (DECISIONS 07:40Z), not on a
+  recording-level re-check.
+- **Operations.** A 2-hour tool cap on workers (jobs resumed from pushed rows); 281 duplicated window rows resolved by
+  the verified-pair rule; 348 windows re-played on claude/r18H-K; kit commit 68a550b0.
+- **ARM-failure imputation (denominator 4,000 windows).** 30 ARM-class sessions were imputed before analysis: R15 2
+  (worst value), RobustMPC 1 and Fugu 27 (best value, i.e. against R15). HARNESS_PERSIST 0; 0 windows dropped.
+- **Screen candidates.** A and F1 are reported with R16/R17 above. The screen used burned windows.
+- **Independent recompute.** Recorded in `DECISIONS.md` when complete; it is not part of this report's numbers.
+
+---
 
 ## 1. Verdict
 
