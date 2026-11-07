@@ -891,3 +891,24 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Why the draw can still be disjoint.** The training lists come from the months in USED_MONTHS, and the draw asserts that all 10 pool months are outside every used month. The only residual overlap risk is a session that spans a month boundary. The pool months adjacent to a used month are 2022-05, 2022-08, 2022-10, 2022-12, 2023-04, 2023-06, 2024-02 and 2024-09, and only day-01 windows could be affected. That is at most a handful of recordings among 4,000 windows. The bootstrap is recording-clustered, so no cluster is double counted.
 - **Decision (coordinator; no claim, bar, size or rule changes).** The single draw runs with the 13,817-recording exclusion set. This departs from the prereg wording "disjoint from every earlier list" for the training lists only. It is disclosed in the report and the paper. The R16-style recording-level re-check of the draw against the missing lists is impossible and is replaced by this month-level argument.
 - **Also disclosed.** The draw job found windows6_rp13.npz only on claude/r14-w1 / claude/r17-kit (byte-identical), not on main.
+
+## 2026-11-07 09:35Z (commit time binding): R18 DRAW DONE and LAUNCH LINE (browser run, 5 arms, 40 slices)
+- **Registration of the freeze commit (for the record):** main b6f3f981d27ff90f0f191b43524a674f51d7a67d, commit time 2026-11-07T07:25:41Z (the "07:32Z" header of the freeze entry is nominal).
+- **Draw (seed 18, ONE draw; run on a fresh container by the draw session).**
+  - Code: claude/r18-draw a751b6eb (c5e9204f + FROZEN). `--check`: excluded_recordings_n 13,817, 53 sources, months_disjoint_from_used true. The draw had two restarts (run 1 died at once on a missing local build input; run 2 ended with a network reset; run 3 succeeded with the identical command). The month order is the same across them.
+  - Result: 4,000 windows (2,000 slow + 2,000 normal), every month 200 + 200, no shortfall, 3,625 recordings, draw_vs_excluded_recordings = 0. Month order: 2022-05, 2023-04, 2024-02, 2022-12, 2023-06, 2024-09, 2024-11, 2024-03, 2022-08, 2022-10. natural_slow_share 0.06843 (13,686 / 200,000).
+  - Data commits (data only): claude/r18-kit 948001a93f84b49bc1318720ac5aeb381be5f777 (pipeline/r18/draw/), claude/r18-draw 633b6d66.
+- **sha256 of the draw files.**
+  - DRAW18.json a50d1f4d9a9240e4df6c13ffdd50b0443139b3eba6578c97925a6785b30daf0a
+  - draw18.json 3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d
+  - draw18_windows.npz eca30c088e1182883a6591ba1c617ab079dfa731e120aa0194929c7773081cbb
+  - draw18_windows.sha256 9391e45fac2319eef6608d19f88a1c55bc436679df7ca1ecd8505bbe06c21947
+- **Launch.**
+  - Kit: claude/r18-kit 948001a9, IDENTITY_R18.json = frozen R15 only (ml tree b92fedba…).
+  - N = 40 slices (slice K = list id % 40 = K, 100 windows, 500 sessions), slice K → worker K (pipeline/r18/ops/workers.json). Worker 23 repeats its setup first. Rows go to claude/r18-K.
+  - The job line pins the draw sha256s: R18_DRAW18_JSON_SHA256 and R18_DRAW18_NPZ_SHA256.
+  - Report: `r18_report.py --n 40`. Verdict: r18_verdict.py once, after the "R18 verdict unblocked" line, with the simulator CONF complete.
+  - The data path was tested without a browser on the coordinator's container (identity check FROZEN OK, materialize, converter: 4,000 windows).
+- **Recompute tolerance (registered at the freeze):** per-window metrics ≤ 1e-6 relative, same-draw bootstrap ≤ 1e-9, z within 0.05, identical reject/qualify booleans.
+- **Simulator CONF** (conf_r18.py on claude/r18-draw, frozen R15 + 4 comparators, none_j0): launched separately; its shard plan will be logged before its first row.
+- **Owner's instruction:** no watchdogs. One check 5 hours after a successful launch; lost sessions are re-played then under the registered rules.
