@@ -16,3 +16,9 @@
 | next | Final report + paper (Ukrainian first) | pending |
 
 Nothing has been drawn, downloaded or played for R18.
+
+| 2026-11-07 07:25 | R18 FREEZE (main b6f3f981): arm = frozen R15 unchanged (screen: A killed in sim, F1 failed browser gate) | done |
+| 2026-11-07 09:27 | Single draw (seed 18) done: 4,000 windows (2,000 slow + 2,000 normal); kit 948001a9 | done |
+| 2026-11-07 09:35 | Browser run launched: 40 slices x 500 sessions (5 arms, 20,000), workers 0-39 | RUNNING |
+| 2026-11-07 09:31 | Simulator CONF handed to a Sonnet lead (rows only, blind) | RUNNING |
+| 2026-11-07 14:32 | Single 5-hour check (scheduled) | pending |
