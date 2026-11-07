@@ -11,3 +11,10 @@ Rules: never print or read outcome values; never commit or push yourself; no git
 The run resumes from the rows already pushed (rows are pushed every 4 windows), so a rerun of the SAME line is safe. When the background command ends:
 - if the output contains `R18_RUN_DONE`, send the coordinator ONE line `R18-K run R18_RUN_DONE ...` and stop;
 - if it contains no `R18_RUN_DONE` (killed at 2 h, or `R18_RUN_FAILED`), rerun the same line again with timeout 7200000. Do this up to 4 more times without messaging the coordinator; report only when `R18_RUN_DONE` appears, or after the 4th rerun still has no `R18_RUN_DONE`, or immediately on `R18_FAILED <reason>`.
+
+## RERUN (11:50Z): do NOT run `git checkout --detach` again
+After the first piece, your working tree is on branch claude/r18-K with the pushed row files modified, so `git checkout --detach 948001a9` refuses and the whole `&&` line stops before it starts (that is why the reruns ended in seconds). The code in your tree is already the kit 948001a9. Rerun with THIS line (K = your slice number; ONE Bash call, run_in_background true, timeout 7200000):
+
+cd /home/user/fc-abr-ml && git merge-base --is-ancestor 948001a9 HEAD && R18_DRAW18_JSON_SHA256=3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d R18_DRAW18_NPZ_SHA256=eca30c088e1182883a6591ba1c617ab079dfa731e120aa0194929c7773081cbb RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r18_run.sh K 40 pipeline/r18/draw > /tmp/r18run_K.out 2>&1; grep -h "R18_" /tmp/r18run_K.out; echo "exit-of-chain=$?"
+
+It resumes from the pushed rows. If the first part (`merge-base`) fails, send the coordinator `R18-K BLOCKED merge-base` and stop. A real run takes up to 2 h; if it was cut by the 2 h cap (no R18_ line) rerun this same line again (at most 3 more times). Report only on R18_RUN_DONE or R18_FAILED.
