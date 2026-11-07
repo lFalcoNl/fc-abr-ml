@@ -7,7 +7,7 @@ Binding evaluator = profile none_j0 = plain sim15, empty fidelity profile (r18/n
 
 ML arms (BOTH through the same code path = the fcabr runner, r16/run_fcabr_fid.py with the empty profile = `python3 -m fcabr.pipeline screen`, fast-sel):
   slot r15  = frozen R15 N3c-B3  config R15_CONFIG  (tree b92fedba...)
-  slot r18c = R18c               config env R18C_CONFIG (default: F1 = R15_CONFIG_bf0.15_g1.5, tree 423c7f63...; the FREEZE entry names it).
+  slot r18c = R18c               config env R18C_CONFIG (default: = R15_CONFIG, the frozen R18 arm; only slot r15 runs).
               If R18c == R15 (same config) only slot r15 is run and the paired table is empty.
   FCABR_PATH must point at the fcabr package of the freeze (…/pipeline/r14/fcabr); the ML decisions of R15 through it equal the cand15 port
   (LEDGER 2026-11-06T04:02:26Z, audit 7a585c0b §5.1; `preflight` re-checks 8/8 SEL rows).
@@ -40,7 +40,7 @@ NPZ = HERE / "draw" / "draw18_windows.npz"
 N = 4000
 LIST = os.environ.get("R18_LIST", "draw18")
 R15_CONFIG = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
-R18C_CONFIG = os.environ.get("R18C_CONFIG", R15_CONFIG + "_bf0.15_g1.5")
+R18C_CONFIG = os.environ.get("R18C_CONFIG", R15_CONFIG)          # R18 arm = frozen R15 (screen CHOICE): default = R15, so only slot r15 runs
 SLOTS = {"r15": R15_CONFIG, **({"r18c": R18C_CONFIG} if R18C_CONFIG != R15_CONFIG else {})}      # slot -> fcabr config (= the rows' file key)
 COMPS = {"dashjs_throughput": "dashjs_throughput", "dashjs_bola": "dashjs_bola", "released_robustmpc": "released_robustmpc",
          "released_fugu": "released_fugu"}

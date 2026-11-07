@@ -50,7 +50,7 @@ THE draw command (coordinator only, after the freeze; FROZEN is written by the c
     python3 -I pipeline/r14/w3/r18/score_r18_sim.py --unblocked           # SEALED: needs the DECISIONS header "R18 verdict unblocked" on origin/main
 
 - **Both ML arms** (`r15` = frozen R15, `r18c`) go through `r16/run_fcabr_fid.py ... screen` with the empty profile `r18/none_profile.json` (= fcabr fast-sel,
-  imod `i % 5`, one run) on `lists/draw18.json`; R18c config from env `R18C_CONFIG` (default F1 `..._batch_bf0.15_g1.5`; the freeze entry names it; if equal to the
+  imod `i % 5`, one run) on `lists/draw18.json`; R18c config from env `R18C_CONFIG` (default = frozen R15 (the R18 arm, screen CHOICE); if equal to the
   R15 config only `r15` runs). Rows: `cand15/runs/m/conf_r18_none_j0/<config>.s<K>of<N>.jsonl` (+ manifest). Comparators (Thr + RobustMPC, BOLA `--bola-fix`,
   Fugu mode c) = cand15 `run_screen2` / `r16/run_fugu_c.py`, once, shared by both ML arms. Shards of different N may be mixed in one directory only if windows do not
   overlap in identical content (a duplicate window with different content aborts).
