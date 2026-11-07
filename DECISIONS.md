@@ -950,3 +950,24 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Browser data complete (ids and counts only, nothing scored).** claude/r18-kit 68a550b0 report + verdict in verify mode: 4,000 windows × 5 arms accounted, 0 missing, 0 unclassified, 0 identity failures, row_sha256 4,000/4,000, 0 unmatched logs; 30 ARM-class sessions (R15 2, RobustMPC 1, Fugu 27), HARNESS_PERSIST 0. 281 duplicated window rows were resolved by the verified-pair rule (14:20Z and 14:50Z entries). Replays came from claude/r18H-K as registered (14:57Z).
 - **Simulator CONF rows complete** (10:05Z entry): 4,000 rows for R15 and each of the four comparators.
 - **R18 verdict unblocked.** The browser verdict is run once (r18_verdict.py --mode unseal, B 10000, seed 14050, analysis14 19fbb188) and the simulator is scored once (score_r18_sim.py --unblocked). Then the independent recompute with its own code, within the registered tolerance (z within 0.05, identical reject/qualify booleans), and R18_RESULT.md.
+
+## 2026-11-07 17:20Z (commit time binding): R18 BROWSER VERDICT (one unseal, as registered)
+- **Run.** claude/r18-kit 68a550b0, report (n 40, 4,000 windows × 5 arms, 30 ARM-class sessions imputed: R15 2, RobustMPC 1, Fugu 27), r18_verdict.py --mode unseal, analysis14 19fbb188, B 10000, seed 14050. Outputs: pipeline/r18/results/browser/.
+- **All 10 registered primaries are won by R15, min z 6.22.**
+
+| Test | z |
+|---|---|
+| Yin QoE vs ThroughputRule | 23.46 |
+| Rebuffer vs ThroughputRule | 6.22 |
+| VMAF vs ThroughputRule | 33.88 |
+| Yin QoE vs BOLA | 26.11 |
+| VMAF vs BOLA | 37.28 |
+| Yin QoE vs RobustMPC | 53.90 |
+| Rebuffer vs RobustMPC | 33.73 |
+| VMAF vs RobustMPC | 32.68 |
+| Yin QoE vs Fugu | 37.08 |
+| Rebuffer vs Fugu | 41.55 |
+
+- **Browser bar: FAIL.** The registered bar needs gate_holds, i.e. all 10 primaries Holm-rejected AND secondary_ok. secondary_ok is False with 2 violations of the 80 secondary cells: pooled startup time, where ThroughputRule and BOLA are faster than R15 (R15 advantage −0.070 s vs ThroughputRule, p_holm 1.6e-05; −0.072 s vs BOLA, p_holm 2.5e-07). The slow-network tail startup cells (p90, p99) are not Holm-rejected.
+- **Wording rule (prereg §2).** R15 does not qualify in the browser: all 10 primaries pass at z ≥ 6.22 but gate_holds fails on pooled startup time against ThroughputRule and BOLA. Look 1 failed P2 (z 0.33, N=297). Nothing is re-run or re-scored. The simulator is scored next.
+- **Descriptive:** the excluded cells (BOLA rebuffer; Fugu VMAF) are in gate_ml.json and stay descriptive.
