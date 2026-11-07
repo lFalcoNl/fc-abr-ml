@@ -784,3 +784,10 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - **Disclosure.**
     - Reading the simulator CONF before the browser run departs from G13 (owner-directed). The simulator verdict cannot change the browser bar, size, data or rules.
     - The arm choice uses the simulator on the same traces; this is reported as a selection step.
+
+## 2026-11-07 02:30Z (commit time binding): owner budget limit; the R15 browser check runs on burned data now (owner)
+- **Owner, verbatim:** "Im low on credits. Only 60% of Pro left til 9:20. Run r15 browser tests until then to check if there is a real problem. Or r15 is enough. I guess if thoupit loses much in qoe but wins stalls its pretty logical".
+- **Reading.** Until 09:20 UTC+2 (07:20Z) only the already-registered browser screen runs: R15, F1 and ThroughputRule on 200 burned strict-slow windows × 2 replays (kit 46d8919a). Nothing new is spawned. The coordinator polls nothing and reads no outcome until all 1,200 sessions are in.
+- **What the screen answers (rules unchanged).** It checks whether R15's stall edge over ThroughputRule is real on burned slow windows, using R15 − Thr descriptively, and whether F1 lowers stalls at an acceptable QoE or VMAF cost.
+- **QoE trade-off (owner's remark).** The registered PASS rule already treats a QoE loss as acceptable only within −0.5% of R15's mean Yin. If F1 wins stalls but loses more QoE than that, it fails the screen, and R18 tests frozen R15 unchanged. That rule is not changed.
+- **Model.** Coordinator model switched to Sonnet at the owner's command. Commit trailers follow the reminder in force at commit time.
