@@ -847,3 +847,7 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Rule (R16 A2 / 18:06Z "never played ⇒ re-play").** Those four window-replays are re-played, all three arms, on branches claude/r18sH-r0-3 and claude/r18sH-r0-4 (kit claude/r18-screen aa09284a: only the runner and the loader changed, the play code is the same).
 - **Loader.** The screen verdict replaces the whole (week, window, replay) key by the re-play data wherever an r18sH branch carries that key. The earlier r18s data for those keys is discarded unread. Provenance is recorded.
 - **Unchanged.** The PASS rule, the identity checks, the 2% refusal and the choice rule stay as registered at 21:47Z.
+
+## 2026-11-07 04:08Z (commit time binding): R18 SCREEN VERDICT UNBLOCKED
+- **Completeness.** claude/r18-screen 834de8a3 verify: 200 windows × 3 arms × 2 replays, 600/600 sessions accounted, 0 failures, row_sha256 400/400, 1 environment value, 0 first-rung mismatches. The 4 repaired window-replays come from r18sH (rule of 03:57Z). Nobody has read any screen outcome value.
+- **Unblocked.** The verdict is run once, exactly as registered at 21:47Z, 03:57Z and 22:12Z.
