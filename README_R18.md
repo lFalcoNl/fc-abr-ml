@@ -1,5 +1,8 @@
 # R18 browser kit (PRE-FREEZE, NOT REGISTERED; registration = the freeze commit)
 
+> **FROZEN DESIGN (supersedes any F1 / six-arm / two-slot text below):** the screen's CHOICE is frozen R15 unchanged. `IDENTITY_R18.json` has one slot `ml` (R15, tree b92fedba…), so the run has **5 arms and 20,000 sessions** (N=40 workers: 100 windows, 500 sessions per slice), and the verdict makes one binding `FG.gate` call. The `ml_r15` slot and the paired tables are inactive and are exercised only by the test fixture.
+
+
 Five-arm (six-arm when R18c != R15) single-tier blind browser run of 4,000 windows, assembly, and the browser-bar verdict. Branch `claude/r18-kit` = `claude/r18-screen` + this kit. Spec: `pipeline/r18/R18_PREREG.md` v3 §3, §4, §4b, §6, §7 (main), `pipeline/r18/HANDOFF_R18.md` §4.
 
 ## Arm identities: ONE file, edited only at freeze
