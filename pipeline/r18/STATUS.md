@@ -22,3 +22,5 @@ Nothing has been drawn, downloaded or played for R18.
 | 2026-11-07 09:35 | Browser run launched: 40 slices x 500 sessions (5 arms, 20,000), workers 0-39 | RUNNING |
 | 2026-11-07 09:31 | Simulator CONF handed to a Sonnet lead (rows only, blind) | RUNNING |
 | 2026-11-07 14:32 | Single 5-hour check (scheduled) | pending |
+
+| 2026-11-07 18:50Z | Browser verdict, replays, simulator scoring (afe3fcdf), independent recompute | DONE: R15 wins 10/10 primaries in both (browser min z 6.22, sim 7.13); registered bar FAILS on pooled startup time vs ThroughputRule and BOLA; recompute AGREE (max dz 0) |
