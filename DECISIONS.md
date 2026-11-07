@@ -827,3 +827,15 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - two builders (the kit with the identity table, and the draw plus simulator tooling);
   - one background completeness check of the screen (it costs no model usage).
 - **Unchanged.** The test stays blind, the rules above stay, and nothing is read before all rows are in.
+
+## 2026-11-07 03:20Z (commit time binding): reporting rule for VMAF vs Fugu (owner, pre-data)
+- **Owner, verbatim:** "vmaf better then fugu but if it add stalls we will erport that fugu wins only baceuse it doing max rang asnd stall more."
+- **Registered report items, descriptive only (outside the 10 primaries and the bar):**
+  - The per-arm VMAF–rebuffer trade-off table: mean VMAF, rebuffer ratio, Yin QoE and mean bitrate for each arm, overall and on slow and normal windows.
+  - The paired VMAF and rebuffer differences, R18c − Fugu and R15 − Fugu.
+  - The same trade-off table for the simulator CONF.
+- **Wording rule.**
+  - If Fugu's VMAF is at least R15's, the paper says so plainly and states Fugu's measured stall ratio and Yin QoE next to it.
+  - It may say "Fugu's VMAF comes with a higher stall ratio" only if the data show it, with the numbers.
+  - It does not claim a causal reason ("because it picks the top rung") unless a registered analysis shows it, for example the bitrate and rung-share table.
+  - VMAF vs Fugu is not a registered primary, so no superiority claim is made for either side.
