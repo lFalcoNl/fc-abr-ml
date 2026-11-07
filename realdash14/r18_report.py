@@ -1,41 +1,64 @@
 #!/usr/bin/env python3
-"""R18 data assembly (PRE-FREEZE, NOT REGISTERED; handoff B1/identity/never-played rules): windows.json + scores.jsonl.gz + provenance.json from the blind five-arm run.
-    python realdash14/r18_report.py --out DIR --n 45 [--expect 4000] [--tier-names tier_names.json]
-Branches claude/r18-K (original), claude/r18R-K (reassigned), claude/r18H-K (re-play); each fetched on its own with its return code; ONE source branch per window: original if complete, else r18H (K1).
-Per (window, arm): ok | HARNESS (exact pre-playback messages / a log with zero media requests, attempts < 3: re-play) | HARNESS_PERSIST (attempts >= 3: final, complete case) | ARM (never re-played; "player error",
-"produced no result", Fugu 1100 s timeout, torn logs of a started session) | UNCLASSIFIED (refuse) | IDENTITY_FAIL (ML (config, tree_sha256, frozen_verified) != the frozen R15: voids the slice, refuse) | MISSING (never played:
-listed for re-play). verdict_input is OK only if every one of the expect x 5 (window, arm) pairs is a row or a classified failure, exactly one Chrome/torch identity value exists, row_sha256 matches and the ML first-rung
-deviates from the modal rung on <= 2% of windows. Writes replay_sessions.json ({window: [arms]}) for r18_run.sh R18_REPLAY_LIST (HARNESS + MISSING only)."""
+"""R18 data assembly (PRE-FREEZE, NOT REGISTERED; HANDOFF §4, PREREG §4/§4b): windows.json + scores.jsonl.gz + provenance.json + replay_sessions.json from the blind run.
+    python realdash14/r18_report.py --out DIR --n 45 --draw-dir DIR_WITH_draw18.json_AND_DRAW18.json [--expect 4000] [--identity FILE]
+The arm list and every ML identity come from pipeline/r18/IDENTITY_R18.json (r18_identity.py): slot `ml` (R18c) and, when R18c != R15, slot `ml_r15`; both are ML slots for every rule below.
+Branches claude/r18-K (original), claude/r18R-K (reassigned), claude/r18H-K (re-play); each fetched on its own with its return code; ONE source branch per window (all arms of a window from one branch, K1): the first
+branch on which no arm still needs a re-play. A branch holding an IDENTITY_FAIL is void for its whole slice.
+Per (window, arm): ok | HARNESS (exact pre-playback messages / a log with zero media requests, attempts < 3: re-play) | HARNESS_PERSIST (attempts >= 3: final, complete case) | ARM (never re-played; "player error", "produced no
+result", Fugu 1100 s timeout, torn logs of a started session) | UNCLASSIFIED (refuse) | IDENTITY_FAIL (ML (config, tree_sha256, frozen_verified) != its table entry: never ARM, never imputed, voids the slice) | MISSING (never played:
+listed for re-play). verdict_input is OK only if every one of the expect x len(arms) (window, arm) pairs is a row or a classified failure, exactly one Chrome/torch identity value exists, row_sha256 matches and the ML first-rung
+deviates on <= 2% of windows. replay_sessions.json = {window: [arms]} (HARNESS + MISSING only) for r18_run.sh R18_REPLAY_LIST."""
 import argparse, collections, gzip, hashlib, json, subprocess, sys
 from pathlib import Path
-import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "realdash14"))
-import score_rows as SR  # noqa: E402
+import r18_identity as ID  # noqa: E402
 from screen_report import classify, choose_source, git, show, sha  # noqa: E402
-ARMS = ["ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"]
-BASE = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"; BASE_TREE = "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1"
+PREFIXES = ("r18", "r18R", "r18H")
+IDENT_ERR = ("differs from the frozen manifest", "has no config in RD14_ML_CONFIGS", "frozen manifest")      # decider refusals of an ML session = IDENTITY_FAIL, never ARM
+HARNESS_EXACT = ("late start", "did not start", "Address already in use", "init.mp4 is not available")
+PRIMARY = ("yin_qoe_bitrate", "rebuffer_ratio", "vmaf_mean")
 
 
-def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--n", type=int, default=45); ap.add_argument("--expect", type=int, default=4000); ap.add_argument("--prefix", default="r18")
-    a = ap.parse_args(); out = Path(a.out); out.mkdir(parents=True, exist_ok=True); tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
-    vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text())
-    prov = {"report_commit": git("rev-parse", "HEAD").stdout.decode().strip(), "command": " ".join(sys.argv), "n_expected_windows": a.expect, "expected_ml_identity": {"config": BASE, "tree_sha256": BASE_TREE, "frozen_verified": True},
-            "input_hashes": {p: sha(ROOT / p) for p in ["realdash14/r18_report.py", "realdash14/r18_verdict.py", "realdash14/score_rows.py", "pipeline/r14/metrics/score_session.py", "realdash14/onscreen.py", "pipeline/r14/media/vmaf_table.json", "pipeline/r14/media/ssim_table.json"]}}
-    prefixes = [a.prefix, a.prefix + "R", a.prefix + "H"]; branches = {}
+def cause_of(err, started=False):
+    """Short cause label of a failed session for the accounting (denominator 4000, per arm and cause)."""
+    e = (err or "")
+    for x in HARNESS_EXACT:
+        if x in e: return x
+    for x, lab in (("did not finish", "did not finish (timeout)"), ("player error", "player error"), ("produced no result", "produced no result"), ("unscorable", "unscorable log")):
+        if x in e.lower(): return lab
+    return "other"
+
+
+class GitSource:
+    """Default source: the local clone's origin. A test substitutes any object with fetch(branch)->tip|None and show(ref, rel)->bytes|None."""
+    def fetch(self, b):
+        r = git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
+        return git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{b}").stdout.decode().strip() if r.returncode == 0 else None
+    def show(self, ref, rel): return show(ref, rel)
+
+
+def default_score(win, slot, vmaf, ssim):
+    import score_rows as SR
+    arms, bad = SR.score_window({"i": win["i"], "logs": {slot: win["logs"][slot]}}, vmaf, ssim)
+    return (arms.get(slot) if not bad else None)
+
+
+def load_sessions(src, n, tmp, score_fn, prefixes=PREFIXES):
+    """-> (sess {(pf,k): {(i, slot): entry}}, scores {(pf,k,i,slot): score}, names {i: name}, meta). entry: status ok|FAIL (+identity, first_rung | error, started, zero_media, attempts)."""
+    import score_rows as SR
+    branches = {}
     for pf in prefixes:
-        for k in range(a.n):
-            b = f"claude/{pf}-{k}"; r = git("fetch", "-q", "origin", f"+refs/heads/{b}:refs/remotes/origin/{b}")
-            tip = git("rev-parse", "-q", "--verify", f"refs/remotes/origin/{b}").stdout.decode().strip() if r.returncode == 0 else None
-            branches[(pf, k)] = {"branch": b, "tip": tip}
-    prov["tips"] = {v["branch"]: v["tip"] for v in branches.values() if v["tip"]}; prov["branches_missing_count"] = sum(1 for v in branches.values() if not v["tip"])
-    sess = {}; names = {}; envs = set(); rowsha_bad = rowsha_checked = 0; scores = {}
+        for k in range(n):
+            b = f"claude/{pf}-{k}"; branches[(pf, k)] = {"branch": b, "tip": src.fetch(b)}
+    sess, scores, names, envs, chk, bad = {}, {}, {}, set(), 0, 0
     for (pf, k), bi in branches.items():
         if not bi["tip"]: continue
-        ref = f"origin/{bi['branch']}"; rel = f"realdash14/runs/r18/r18_{k}.jsonl"; rb, lb = show(ref, rel), show(ref, rel + ".logs.jsonl.gz")
+        ref = f"origin/{bi['branch']}"; rel = f"realdash14/runs/r18/r18_{k}.jsonl"; rb, lb = src.show(ref, rel), src.show(ref, rel + ".logs.jsonl.gz")
         if rb is None: continue
-        d = {}; rows = {json.loads(l)["i"]: json.loads(l) for l in rb.decode().splitlines() if l.strip()}
+        d = {}; rows = {}
+        for l in rb.decode().splitlines():
+            if l.strip(): r = json.loads(l); rows[r["i"]] = r
         for i, r in rows.items():
             names[i] = r.get("name"); envs.add(json.dumps(r.get("env"), sort_keys=True))
             for slot, arm in r["arms"].items():
@@ -44,50 +67,114 @@ def main():
             lp = tmp / f"{pf}_{k}.gz"; lp.write_bytes(lb)
             for win in SR.iter_windows(lp):
                 r = rows.get(win["i"])
-                if r is not None and "row_sha256" in r: rowsha_checked += 1; rowsha_bad += r["row_sha256"] != hashlib.sha256(json.dumps(win).encode()).hexdigest()
+                if r is not None and "row_sha256" in r: chk += 1; bad += r["row_sha256"] != hashlib.sha256(json.dumps(win).encode()).hexdigest()
                 for slot, Lg in win["logs"].items():
                     started = any(e["type"] == "segment_loaded" for e in Lg["events"]); reqs = ((Lg.get("extra") or {}).get("requests")) or []
-                    arms, bad = SR.score_window({"i": win["i"], "logs": {slot: Lg}}, vmaf, ssim); cand = ((((Lg.get("extra") or {}).get("meta")) or {}).get("candidate")) or {}
-                    if slot in arms and not bad:
-                        d[(win["i"], slot)] = {"status": "ok", "first_rung": arms[slot].get("first_rung"), "identity": (cand.get("config"), cand.get("tree_sha256"), cand.get("frozen_verified")) if slot == "ml" else None}
-                        scores[(pf, k, win["i"], slot)] = arms[slot]
-                    else: d[(win["i"], slot)] = {"status": "FAIL", "error": "unscorable log", "started": started, "zero_media": (not started and not reqs)}
+                    sc = score_fn(win, slot); cand = ((((Lg.get("extra") or {}).get("meta")) or {}).get("candidate")) or {}
+                    if sc is not None and all((sc.get("primary") or {}).get(m) is not None for m in PRIMARY):
+                        d[(win["i"], slot)] = {"status": "ok", "first_rung": sc.get("first_rung"), "identity": (cand.get("config"), cand.get("tree_sha256"), cand.get("frozen_verified")) if slot.startswith("ml") else None}
+                        scores[(pf, k, win["i"], slot)] = sc
+                    else: d[(win["i"], slot)] = {"status": "FAIL", "error": "unscorable log", "started": started, "zero_media": (not started and not reqs), "attempts": None}
         sess[(pf, k)] = d
-    prov["row_sha256"] = {"checked": rowsha_checked, "mismatch": int(rowsha_bad)}; prov["env_values"] = sorted(envs); env_bad = len(envs) != 1 or "null" in envs
-    ident_ok = lambda e: bool(e.get("identity") and e["identity"] == (BASE, BASE_TREE, True))  # noqa: E731
-    windows = []; classes = collections.Counter(); per_arm = collections.defaultdict(collections.Counter); replay = collections.defaultdict(list); unclass = []; ident_bad = []; ml_fr = []
-    scores_out = gzip.open(out / "scores.jsonl.gz", "wt")
-    for i in range(a.expect):
-        k = i % a.n                                                               # strided slices: list id % N == K
-        cands = [(pf, k) for pf in prefixes if sess.get((pf, k))]
-        complete = lambda src: all((sess[src].get((i, s)) or {}).get("status") == "ok" and (s != "ml" or ident_ok(sess[src][(i, s)])) for s in ARMS)  # noqa: E731
-        src = choose_source([c for c in cands if not c[0].endswith("H")] + [c for c in cands if c[0].endswith("H")], complete)
-        rec = {"i": i, "name": names.get(i), "recording": str(names.get(i)).split("#")[0], "slice": k, "source": branches[src]["branch"] if src else None, "arms": {}}
+    return sess, scores, names, {"branches": branches, "row_sha256": {"checked": chk, "mismatch": int(bad)}, "envs": sorted(envs)}
+
+
+def assemble(sess, scores, names, ident, expect, n, draw=None, prefixes=PREFIXES, branches=None):
+    """Pure assembly. draw = {i: {"stratum", "month"}} (from draw18.json by list id). Returns (windows, score_lines, prov_part, replay, reasons)."""
+    ARMS = ID.arms(ident); MLS = ID.ml_slots(ident); draw = draw or {}
+    ident_ok = lambda slot, e: bool(e.get("identity") and tuple(e["identity"]) == ID.expected_tuple(ident, slot))  # noqa: E731
+    def klass(e):
+        if e["status"] == "ok": return "ok"
+        cl = classify(e.get("error"), e.get("started"), e.get("zero_media", False))
+        return "HARNESS_PERSIST" if cl == "HARNESS" and (e.get("attempts") or 0) >= 3 else cl
+    void = {}                                                                         # branch (pf, k) -> [(i, slot)] identity failures: the whole slice is void on that branch
+    for key, d in sess.items():
+        for (i, slot), e in d.items():
+            if slot not in MLS: continue
+            if (e["status"] == "ok" and not ident_ok(slot, e)) or (e["status"] == "FAIL" and any(x in str(e.get("error")) for x in IDENT_ERR)): void.setdefault(key, []).append((i, slot))
+
+    def needs_replay(src, i):
+        return any(((sess[src].get((i, s)) is None) or klass(sess[src][(i, s)]) == "HARNESS") for s in ARMS)
+    windows, lines = [], []; classes = collections.Counter(); per_arm = {s: collections.Counter() for s in ARMS}; causes = {s: collections.Counter() for s in ARMS}
+    replay = collections.defaultdict(list); unclass, ident_bad, fr = [], [], {s: [] for s in MLS}; fr_cross = 0
+    for i in range(expect):
+        k = i % n                                                                      # strided slices: list id % N == K
+        cands = [(pf, k) for pf in prefixes if sess.get((pf, k)) is not None and (pf, k) not in void]
+        src = choose_source(cands, lambda c: not needs_replay(c, i))
+        dd = draw.get(i, {}); rec = {"i": i, "name": names.get(i), "recording": str(names.get(i)).split("#")[0], "slice": k, "source": (f"claude/{src[0]}-{src[1]}" if src else None), "stratum": dd.get("stratum"), "month": dd.get("month"), "arms": {}}
         for s in ARMS:
             e = sess[src].get((i, s)) if src else None
             if e is None:
                 rec["arms"][s] = {"status": "MISSING"}; classes["MISSING"] += 1; per_arm[s]["MISSING"] += 1; replay[i].append(s); continue
             if e["status"] == "ok":
-                if s == "ml" and not ident_ok(e): rec["arms"][s] = {"status": "IDENTITY_FAIL", "identity": e["identity"]}; ident_bad.append((i, s)); classes["IDENTITY_FAIL"] += 1; per_arm[s]["IDENTITY_FAIL"] += 1; continue
                 rec["arms"][s] = {"status": "ok", "first_rung": e["first_rung"]}; per_arm[s]["ok"] += 1
-                if s == "ml": ml_fr.append(e["first_rung"])
+                if s in MLS: fr[s].append(e["first_rung"])
             else:
                 cl = classify(e.get("error"), e.get("started"), e.get("zero_media", False)); final = cl == "HARNESS" and (e.get("attempts") or 0) >= 3
-                st = "HARNESS_PERSIST" if final else ("UNCLASSIFIED" if cl == "UNCLASSIFIED" else cl + "_FAIL"); rec["arms"][s] = {"status": st, "error": str(e.get("error"))[:200], "attempts": e.get("attempts")}
-                classes[st] += 1; per_arm[s][st] += 1
+                st = "HARNESS_PERSIST" if final else ("UNCLASSIFIED" if cl == "UNCLASSIFIED" else cl)
+                rec["arms"][s] = {"status": st, "cause": cause_of(e.get("error"), e.get("started")), "error": str(e.get("error"))[:200], "attempts": e.get("attempts")}
+                classes[st] += 1; per_arm[s][st] += 1; causes[s][f"{st}:{rec['arms'][s]['cause']}"] += 1
                 if cl == "UNCLASSIFIED": unclass.append((i, s))
-                if cl == "HARNESS" and not final: replay[i].append(s)
+                if st == "HARNESS": replay[i].append(s)
+        if len(MLS) == 2:
+            a_, b_ = (rec["arms"][s].get("first_rung") for s in MLS)
+            fr_cross += a_ is not None and b_ is not None and a_ != b_
         sc = {s: scores[(src[0], src[1], i, s)] for s in ARMS if src and (src[0], src[1], i, s) in scores and rec["arms"][s]["status"] == "ok"}
-        scores_out.write(json.dumps({"i": i, "name": names.get(i), "arms": sc}) + "\n"); windows.append(rec)
-    scores_out.close()
-    mode = max(set(ml_fr), key=ml_fr.count) if ml_fr else None; dev = sum(1 for x in ml_fr if x != mode)
-    prov.update({"classes": dict(classes), "per_arm": {k_: dict(v) for k_, v in per_arm.items()}, "replay_sessions": {str(k_): v for k_, v in replay.items()}, "unclassified": [list(x) for x in unclass], "identity_failures": [list(x) for x in ident_bad],
-                 "ml_first_rung_modal": mode, "ml_first_rung_deviating": dev, "ml_first_rung_deviation_pct": 100.0 * dev / max(1, len(ml_fr))})
-    reasons = [n for n, c in (("unclassified failures", unclass), ("identity failures (voids the slice; re-play elsewhere)", ident_bad), ("row_sha256 mismatch", rowsha_bad), ("Chrome/torch identity not a single value", env_bad),
-                              ("ML first-rung deviates on > 2% of windows", dev > 0.02 * max(1, len(ml_fr))), ("sessions never played / HARNESS failures await a re-play on r18H-<slice>", replay)) if c]
+        lines.append({"i": i, "name": names.get(i), "arms": sc}); windows.append(rec)
+    for key, lst in void.items():
+        ident_bad += [(key[0], key[1], i, s) for i, s in lst]; classes["IDENTITY_FAIL"] += len(lst)
+        for i, s in lst: per_arm[s]["IDENTITY_FAIL"] += 1
+    fr_dev = {}
+    for s in MLS:
+        mode = max(set(fr[s]), key=fr[s].count) if fr[s] else None; fr_dev[s] = {"modal": mode, "deviating": sum(1 for x in fr[s] if x != mode), "n": len(fr[s])}
+    frpct = {s: 100.0 * v["deviating"] / max(1, expect) for s, v in fr_dev.items()}
+    part = {"classes": dict(classes), "per_arm": {s: dict(v) for s, v in per_arm.items()}, "causes": {s: dict(v) for s, v in causes.items()}, "unclassified": [list(x) for x in unclass], "identity_failures": [list(map(str, x)) for x in ident_bad],
+            "void_branches": sorted(f"claude/{pf}-{k}" for pf, k in void), "ml_first_rung": fr_dev, "ml_first_rung_deviation_pct_of_windows": frpct, "ml_cross_slot_first_rung_mismatch_windows": fr_cross,
+            "replay_sessions": {str(k_): v for k_, v in replay.items()}}
+    reasons = [r for r, c in (("unclassified failures", unclass), ("identity failures (voids the slice; re-play elsewhere)", ident_bad),
+                              ("ML first-rung deviates on > 2% of windows", any(v > 2.0 for v in frpct.values()) or fr_cross > 0.02 * expect),
+                              ("sessions never played / HARNESS failures await a re-play on r18H-<slice>", replay)) if c]
+    return windows, lines, part, replay, reasons
+
+
+def natural_slow_share(rec):
+    """DRAW18.json: an explicit natural_slow_share if present, else the pooled first-week share eligible_slow_all / (eligible_slow_all + eligible_normal_all) over the months of the draw (extension keys 'x' excluded)."""
+    if rec.get("natural_slow_share") is not None: return float(rec["natural_slow_share"])
+    ms = [v for k, v in (rec.get("months") or {}).items() if not k.endswith("x")]
+    es, en = sum(v["eligible_slow_all"] for v in ms), sum(v["eligible_normal_all"] for v in ms)
+    if not ms or es + en == 0: raise SystemExit("DRAW18.json: no natural_slow_share and no per-month eligible counts")
+    return es / (es + en)
+
+
+def load_draw(draw_dir, expect):
+    d = Path(draw_dir); dj = json.loads((d / "draw18.json").read_text()); rec = json.loads((d / "DRAW18.json").read_text())
+    ws = dj["windows"]
+    if len(ws) != expect or [int(w["i"]) for w in ws] != list(range(expect)): raise SystemExit(f"draw18.json: windows are not exactly 0..{expect - 1}")
+    meta = {int(w["i"]): {"stratum": w["stratum"], "month": w.get("month")} for w in ws}
+    return meta, natural_slow_share(rec), {f: sha(d / f) for f in ("draw18.json", "DRAW18.json", "draw18_windows.sha256")}
+
+
+def main(argv=None, src=None, score_fn=None):
+    ap = argparse.ArgumentParser(); ap.add_argument("--out", required=True); ap.add_argument("--n", type=int, default=45); ap.add_argument("--expect", type=int, default=4000); ap.add_argument("--draw-dir", required=True)
+    ap.add_argument("--identity", default=None); a = ap.parse_args(argv); out = Path(a.out); out.mkdir(parents=True, exist_ok=True); tmp = out / "tmp"; tmp.mkdir(exist_ok=True)
+    ident = ID.load(a.identity); ARMS = ID.arms(ident); src = src or GitSource(); draw, nat, draw_shas = load_draw(a.draw_dir, a.expect)
+    if score_fn is None:
+        vmaf = json.loads((ROOT / "pipeline/r14/media/vmaf_table.json").read_text()); ssim = json.loads((ROOT / "pipeline/r14/media/ssim_table.json").read_text()); score_fn = lambda w, s: default_score(w, s, vmaf, ssim)  # noqa: E731
+    prov = {"report_commit": git("rev-parse", "HEAD").stdout.decode().strip(), "command": " ".join(sys.argv), "n_expected_windows": a.expect, "arms": ARMS, "n_expected_sessions": a.expect * len(ARMS),
+            "identity_table": {s: ident[s] for s in ident}, "identity_table_sha256": ID.table_sha(a.identity), "draw_files_sha256": draw_shas, "natural_slow_share": nat,
+            "input_hashes": {p: sha(ROOT / p) for p in ["realdash14/r18_report.py", "realdash14/r18_verdict.py", "realdash14/r18_identity.py", "realdash14/score_rows.py", "pipeline/r14/metrics/score_session.py", "realdash14/onscreen.py", "pipeline/r14/media/vmaf_table.json", "pipeline/r14/media/ssim_table.json"]}}
+    sess, scores, names, meta = load_sessions(src, a.n, tmp, score_fn)
+    prov["tips"] = {v["branch"]: v["tip"] for v in meta["branches"].values() if v["tip"]}; prov["branches_missing_count"] = sum(1 for v in meta["branches"].values() if not v["tip"]); prov["row_sha256"] = meta["row_sha256"]; prov["env_values"] = meta["envs"]
+    windows, lines, part, replay, reasons = assemble(sess, scores, names, ident, a.expect, a.n, draw)
+    prov.update(part)
+    if meta["row_sha256"]["mismatch"]: reasons.append("row_sha256 mismatch")
+    if len(meta["envs"]) != 1 or "null" in meta["envs"]: reasons.append("Chrome/torch identity not a single value")
     prov["verdict_input"] = "REFUSED" if reasons else "OK"; prov["refusal_reasons"] = reasons
-    (out / "replay_sessions.json").write_text(json.dumps({str(k_): v for k_, v in replay.items()})); (out / "windows.json").write_text(json.dumps(windows)); (out / "provenance.json").write_text(json.dumps(prov, indent=1))
+    with gzip.open(out / "scores.jsonl.gz", "wt") as fh:
+        for l in lines: fh.write(json.dumps(l) + "\n")
+    (out / "replay_sessions.json").write_text(json.dumps(part["replay_sessions"])); (out / "windows.json").write_text(json.dumps(windows)); (out / "provenance.json").write_text(json.dumps(prov, indent=1))
     print(json.dumps({k_: prov[k_] for k_ in ("report_commit", "verdict_input", "refusal_reasons", "classes", "row_sha256")}, indent=1)); print("per arm:", prov["per_arm"])
+    return prov
 
 
 if __name__ == "__main__":
