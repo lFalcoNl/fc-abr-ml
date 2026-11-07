@@ -913,3 +913,10 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Simulator CONF** (conf_r18.py on claude/r18-draw, frozen R15 + 4 comparators, none_j0): launched separately; its shard plan will be logged before its first row.
 - **Owner's instruction:** no watchdogs. One check 5 hours after a successful launch; lost sessions are re-played then under the registered rules.
 - 09:40Z launch record: all 40 slice jobs were dispatched at ~09:31–09:36Z (slice K → worker K, job text pipeline/r18/ops/RUN_JOB.md, kit 948001a9). The single 5-hour check is scheduled for 14:32Z. The simulator CONF (frozen R15 + 4 comparators, none_j0, rows only, no scoring) was handed to session session_01HMsBgXbhGv32QUK7XE9MYk at 09:31Z; its shard plan and row counts will be logged when it reports. Session 2026-11-07 09:31Z counts of other items are unchanged.
+
+## 2026-11-07 10:05Z (commit time binding): R18 simulator CONF rows complete (blind, unscored)
+- **Rows only, nothing scored.** conf_r18.py count (none_j0): r15 4,000; dashjs_throughput 4,000; dashjs_bola 4,000; released_robustmpc 4,000; released_fugu 4,000. Preflight: 8 SEL rows, 0 differ.
+- **Branches.** r18-sim-s0 9cc65c02, s1 e16ce27a, s2 d72ef192, s3 8eea859e (parent claude/r18-draw 633b6d66). The per-file sha256 values are in the lead's report (session_01HMsBgXbhGv32QUK7XE9MYk) and the manifests on those branches.
+- **Environment note.** The comparators needed apt libyaml-cpp-dev and nlohmann-json3-dev to build the Puffer adapter (not in setup16.sh). The ML arm used FCABR_PATH = claude/r18-kit 948001a9 pipeline/r14/fcabr and R18C_CONFIG default (R15).
+- **Nothing was read.** Scoring (score_r18_sim.py --unblocked) waits for the browser run and the "R18 verdict unblocked" line.
+- **Ops.** Browser worker 19 ran its job with the literal "K" and failed; it was re-sent the command with 19. No other worker has reported a failure yet.
