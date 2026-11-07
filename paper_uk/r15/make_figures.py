@@ -1,4 +1,4 @@
-"""Figures for the Ukrainian R15 paper (black and white, default matplotlib).
+"""Figures for the Ukrainian FC-ABR v15 paper (black and white, default matplotlib).
 
 Every number is copied from a committed report (see NUMBERS_SOURCES.md).
 Run: python3 paper_uk/r15/make_figures.py  -> paper_uk/r15/figs/*.png
@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 OUT = Path(__file__).resolve().parent / "figs"
 OUT.mkdir(exist_ok=True)
 
-ARMS = ["R15", "Thr", "BOLA", "RMPC", "Fugu"]
+ARMS = ["FC-ABR", "Thr", "BOLA", "RMPC", "Fugu"]
 BAR = dict(color="white", edgecolor="black")
 BAR2 = dict(color="white", edgecolor="black", hatch="///")
 ERR = dict(ecolor="black", capsize=3)
@@ -39,12 +39,13 @@ def fig_z():
     z_conf = [12.19, 7.93, 14.02, 12.80, 16.83, 22.79, 14.24, 14.26, 12.47, 16.04]
     z_rf = [6.92, 0.33, 9.46, 7.33, 10.52, 16.10, 10.53, 9.00, 11.59, 11.52]
     fig, ax = plt.subplots(figsize=(7, 3.2))
-    two_bars(ax, z_conf, z_rf, "Симулятор, CONF (N = 600)", "Браузер, reserve_fresh (N = 297)")
+    two_bars(ax, z_conf, z_rf, "Симулятор, підтверджувальна вибірка (N = 600)",
+             "Браузер, незалежна вибірка (N = 297)")
     ax.axhline(4, color="black", linestyle="--", linewidth=1, label="поріг симулятора, z = 4")
     ax.axhline(2.5, color="black", linestyle=":", linewidth=1, label="поріг браузера, z = 2,5")
     ax.set_xticks(range(len(cells)))
     ax.set_xticklabels(cells, rotation=35, ha="right")
-    ax.set_ylabel("z (перевага R15)")
+    ax.set_ylabel("z (перевага FC-ABR)")
     ax.legend(fontsize=8)
     save(fig, "fig1_z_conf_vs_browser.png")
 
@@ -90,7 +91,7 @@ def fig_strata():
            label="звичайні вікна (n = 300)", **BAR2)
     ax.set_xticks(range(3))
     ax.set_xticklabels(["проти ThroughputRule", "проти RobustMPC", "проти Fugu"], fontsize=8)
-    ax.set_ylabel("Перевага R15, в. п.")
+    ax.set_ylabel("Перевага FC-ABR, в. п.")
     ax.legend(fontsize=8)
     save(fig, "fig3_conf_strata_rebuffer.png")
 
@@ -101,10 +102,10 @@ def fig_browser_slow():
     sim = [0.0058, 0.0095, 0.0084, 0.0408, 0.0682]
     fig, axes = plt.subplots(1, 2, figsize=(7, 2.8))
     axes[0].bar(range(5), [v * 100 for v in rf], 0.6, **BAR)
-    axes[0].set_title("а) reserve_fresh, повільні вікна (n = 147)", fontsize=8)
+    axes[0].set_title("а) незалежна вибірка, повільні вікна (n = 147)", fontsize=8)
     axes[0].set_ylabel("Частка повторної буферизації, %")
     two_bars(axes[1], [v * 100 for v in sim], [v * 100 for v in br], "симулятор", "браузер")
-    axes[1].set_title("б) calib300, повільні вікна (n = 200)", fontsize=8)
+    axes[1].set_title("б) калібрувальна вибірка, повільні вікна (n = 200)", fontsize=8)
     axes[1].legend(fontsize=8)
     for ax in axes:
         ax.set_xticks(range(5))
@@ -113,8 +114,9 @@ def fig_browser_slow():
 
 
 def fig_margin_trail():
-    labels = ["SEL 2-D\n(розробка,\n1200)", "CONF\n(симулятор,\n600)", "calib300\n(браузер,\nповільні 200)",
-              "reserve_fresh\n(браузер,\n297)", "екран R16\n(браузер,\nповільні 416)"]
+    labels = ["розробка\n(симулятор,\n1200)", "підтвердження\n(симулятор,\n600)",
+              "калібрування\n(браузер,\nповільні 200)", "незалежна\n(браузер,\n297)",
+              "екран v16\n(браузер,\nповільні 416)"]
     z = [7.41, 7.93, 3.14, 0.33, 2.91]
     fig, ax = plt.subplots(figsize=(6.5, 2.9))
     ax.bar(range(5), z, 0.6, **BAR)
@@ -123,7 +125,7 @@ def fig_margin_trail():
     ax.axhline(2.5, color="black", linestyle=":", linewidth=1)
     ax.set_xticks(range(5))
     ax.set_xticklabels(labels, fontsize=7.5)
-    ax.set_ylabel("z переваги R15 над\nThroughputRule (зупинки)")
+    ax.set_ylabel("z переваги FC-ABR над\nThroughputRule (зупинки)")
     save(fig, "fig5_stall_margin_trail.png")
 
 
@@ -138,7 +140,7 @@ def fig_r16_forest():
     ax.axvline(0, color="black", linestyle="--", linewidth=0.8)
     ax.set_yticks(ys)
     ax.set_yticklabels(names, fontsize=8)
-    ax.set_xlabel("Δ частки повторної буферизації (кандидат − R15), ×10⁻³")
+    ax.set_xlabel("Δ частки повторної буферизації (кандидат − v15), ×10⁻³")
     save(fig, "fig6_r16_forest.png")
 
 
@@ -152,7 +154,7 @@ def fig_r17():
     ax.set_xticks(range(10))
     ax.set_xticklabels(ids, fontsize=8)
     ax.set_xlabel("Вікно (ідентифікатор rp13)")
-    ax.set_ylabel("Δ (R15 − Thr)")
+    ax.set_ylabel("Δ (v15 − Thr)")
     ax.legend(fontsize=8)
     save(fig, "fig7_r17_step0.png")
 

@@ -1,5 +1,24 @@
 # Number sources for `Makohon_ABR_R15_UA.docx`
 
+## Names used in the paper vs internal project names
+
+| Paper (Ukrainian) | Internal name |
+|---|---|
+| FC-ABR v15 | R15 = N3c-B3, fcabr config `srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch`, tree b92fedba |
+| модифікації v16, v17 | R16, R17 |
+| повторна перевірка | R18 |
+| версії v9–v14 | R9 (final9), R10 (r10b), R11 (r11c), R13, R14 |
+| вибірка розробки | SEL (1200) |
+| підтверджувальна вибірка | CONF (600) |
+| калібрувальна вибірка | calib300 |
+| незалежна вибірка | reserve_fresh (look 1) |
+| дві резервні вибірки | holdout500, stageB500 (never unsealed) |
+| додаткова умова | analysis14 gate (secondary_ok over 80 cells) |
+| варіанти v16 (табл. 10) | C1a (margin 0.3), C2a (19 ms), C1b (margin 0.6), C4 (refill m=0.2) |
+| виправлення А / Б | R18 screen candidate A (brcal) / B (F1 buffer floor) |
+| `[ДОПОВНИТИ: …]` | R18 placeholders |
+
+
 Every number in the paper, with its source. Line numbers refer to the file as committed at the commit given.
 `main` means this branch's base (84d4142, the same content as `main` for these files).
 Decimal points in the sources become decimal commas in the Ukrainian text. Rounding is noted where applied.
@@ -180,3 +199,40 @@ Short names used below:
 | Fugu VMAF: κ 4,85 gives +0,275 VMAF at ~1/3 of the Thr rebuffer margin | AUD15:45-48 |
 
 No R18 confirmation number appears in the paper; all are placeholders `[R18: …]`.
+
+## Added in the professional rewrite (environment, verification, formulas, novelty)
+
+| Number / fact | Source |
+|---|---|
+| Chrome for Testing 141.0.7390.37 linux64, sha256-checked | PRE14:100-101; runner_setup.sh:64 (claude/r14-w1 89103d0c, `pipeline/realdash14/runner_setup.sh`) |
+| dash.js 4.7.4 unmodified, upstream-diff test | PRE14:100 |
+| mahimahi commit f1346c38… built from source | runner_setup.sh:39-45 |
+| TCP BBR asserted per session | runner_setup.sh:49; PRE14:326 |
+| torch 2.14.1, numpy 2.5.3, scipy 1.18.1, pandas 3.0.5 | runner_setup.sh:54 |
+| fcabr: Python ≥ 3.13; numpy ≥ 2.0, scipy ≥ 1.13, torch ≥ 2.4 | `pipeline/r14/fcabr/pyproject.toml`:5-6 (claude/r14-w6) |
+| itu-p1203 1.11.0 | PRE14:118 |
+| vmaf_v0.6.1 | PRE14:165 |
+| analysis script sha 19fbb188… | CONF:3; DEC:410 |
+| 4 sessions per machine; 8 lanes: +38 % stalls, +0,10 s startup | DEC:243 |
+| 45 machines | DEC:438 |
+| latency p99 25,3 ms idle, 29,5 ms with 4 lanes on 4 cores | CFG README:23 |
+| identity 1200/1200 (dev), browser parity 0 mismatches on 3420 decisions | CFG README:22 |
+| identity 600/600 and 4800/4800 | DEC:423 |
+| fresh clone: FROZEN OK, lint OK, 99 passed / 22 skipped | DEC:424 |
+| ruff, black, mypy --strict clean | AUD15:92 |
+| per-machine self-check, replay parity DISAGREEMENTS 0 | runner_setup.sh:77-79 |
+| blind rows with row_sha256 | DEC:438, :441 |
+| eq. (9): z = advantage / boot_sd | CONF:9 ("Primary z (advantage / boot_sd)") |
+| eq. (10): Holm, α 0,05, m 10 | CONF:49; DEC:333 |
+| eq. (11): 7,93 · √(500/600) · 0,27 ≈ 2,0; ≈ 3,1 corrected | AUD15:86; DEC:460 |
+| eq. (12): 0,05 / (10 · 2) = 0,0025 → z 2,81 | PRE18:39 |
+| eq. (13): 1444 · ((2,81 + 1,2816)/(2,5 + 1,2816))² ≈ 1690 | PRE18:59-61 (arithmetic: 4,0916/3,7816 = 1,0820; squared 1,1707; × 1444 = 1690,5) |
+| eq. (2) PIT calibration description | CFG forecaster.py:8-14 |
+| eq. (3) weights and switch cost on the first rung | CFG json `risk.weights`; planner.py docstring (N3c line) |
+| novelty 3: comparators fixed by the browser-faithful sim, FC-ABR not (ρ 1,12 → 1,18) | R16R:22-25; DEC:471 |
+| novelty 3: factors 1,49 vs 1,05–1,38 | DEC:430 |
+| novelty 4: 4 of 10 sign flips | R17R:27 |
+| practical: decision ≤ 30 ms | CFG README:23 (29,5 ms p99) |
+
+Reference [19] (Kuleshov, Fenner, Ermon, ICML 2018) is cited for PIT-based recalibration of regression models; the
+implementation detail (level-binned maps) is from CFG forecaster.py.

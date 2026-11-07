@@ -1,4 +1,4 @@
-# Ukrainian paper on R15 vs the comparators
+# Ukrainian paper: FC-ABR v15 (internal R15) vs ThroughputRule, BOLA, RobustMPC and Fugu
 
 Author: Макогон П. І. (sole author).
 
@@ -6,10 +6,10 @@ Author: Макогон П. І. (sole author).
 
 | File | What it is |
 |---|---|
-| `Makohon_ABR_R15_UA.docx` | The paper (Ukrainian, about 13 A4 pages, 11 tables, 7 figures, 18 references) |
+| `Makohon_ABR_R15_UA.docx` | The paper (Ukrainian, 15 A4 pages) |
 | `NUMBERS_SOURCES.md` | Every number in the paper with its source file, commit and line |
 | `make_figures.py` | Builds `figs/*.png` (plain black-and-white matplotlib, Ukrainian labels) from numbers copied from committed reports |
-| `build_paper.py` | Builds the .docx on top of the owner's LPNU paper as a template (same page setup, Times New Roman 11 pt, 1 cm first-line indent) |
+| `build_paper.py` | Builds the .docx on top of the author's LPNU paper as a template (same page setup, Times New Roman 11 pt, 1 cm first-line indent) |
 | `figs/` | The 7 figures embedded in the paper |
 | `inputs/` | The owner's two earlier papers (style and structure models) |
 
@@ -46,30 +46,42 @@ Rebuild: `python3 make_figures.py && python3 build_paper.py` (python-docx, matpl
    topical format reference and is **not cited** in the paper.
 
 The paper does not cite any Ukrainian journal paper. If the target journal expects Ukrainian sources, add them after
-checking each one (see open item 3).
+checking each one .
 
-## Structure
+## Naming in the paper
 
-Анотація (about 2,000 characters) → Abstract → Вступ → Постановка проблеми → Аналіз сучасних джерел → Мета і задачі →
-Основний матеріал:
+The paper uses descriptive names instead of internal project labels. The controller is **FC-ABR v15** (internal R15);
+the follow-up modifications are v16 and v17; the planned re-test is "повторна перевірка" (R18). The data sets are
+"вибірка розробки" (SEL), "підтверджувальна вибірка" (CONF), "калібрувальна вибірка" (calib300) and "незалежна
+вибірка" (reserve_fresh). The full mapping is at the top of `NUMBERS_SOURCES.md`.
 
-- R15 controller: forecaster and PIT calibration, eq. 1; planner and objective J, eq. 2; K = 76.
-- Comparators, Table 1.
-- Data and enrichment, Table 2.
-- Media and browser setup.
-- Metrics and protocol: eq. 3, Table 3 (P1–P10).
+## Structure (15 pages, 12 tables, 7 figures, 13 numbered formulas, 19 references)
+
+Анотація → Abstract → Вступ → Постановка проблеми → Аналіз сучасних джерел → Мета і задачі → Основний матеріал:
+
+- Controller: forecast and quantile loss, eq. 1; PIT calibration, eq. 2; scenario choice, eq. 3; trajectory value J,
+  eq. 4.
+- Comparators, Table 1. Data and the slow-window rule, eq. 5, Table 2.
+- Video, player and test bench, with the software environment in Table 3.
+- Metrics: QoE (eq. 6), rebuffer ratio (eq. 7), VMAF of the copy on screen (eq. 8).
+- Statistical protocol: bootstrap z (eq. 9), Holm (eq. 10), Table 4.
+- Implementation checks: frozen hashes, identity runs, parity, tests, blind rows.
 
 → Результати:
 
-- CONF simulator: Tables 4–6, Figs. 1–3.
-- calib300: Table 7, Fig. 4b.
-- reserve_fresh: Table 8, Fig. 4a.
-- Stall-margin analysis, R16/R17: Table 9, Figs. 5–7.
-- Earlier releases: Table 10.
-- R18, planned and running: Table 11 placeholders.
-- Threats to validity.
+- Simulator: Tables 5–7, Figs. 1–3.
+- Calibration sample: Table 8, Fig. 4b.
+- Independent browser sample: Table 9, Fig. 4a, z scaling (eq. 11).
+- Stall gap analysis (v16, v17): Table 10, Figs. 5–7.
+- Earlier versions: Table 11.
+- Re-test (in progress): Bonferroni threshold (eq. 12), sample size (eq. 13), Table 12 placeholders.
+- Limitations.
 
-→ Висновки → Література (18).
+→ Наукова новизна та практичне значення (4 points, each tied to a result in the paper) → Висновки → Література.
+
+Each formula names its source: [11] quantile loss, [19] PIT calibration, [1] QoE, [16] CTA-2066, [17] VMAF,
+[14] bootstrap, [13] Holm. The project-specific ones (eqs. 3–5, 11–13) are taken from the frozen configuration and the
+registered protocols listed in `NUMBERS_SOURCES.md`.
 
 ## Honesty rules applied
 
@@ -87,23 +99,24 @@ checking each one (see open item 3).
 
 1. `[[PENDING: заклад вищої освіти, місто, країна; ORCID; e-mail]]`: Ukrainian affiliation line.
 2. `[[PENDING: institution, city, country; ORCID; e-mail]]`: English affiliation line.
-3. `[R18: результат]`: Table 10, R18 row.
-4. Table 11 has eight entries:
-   - `[R18: ідентичність методу]`
-   - `[R18: результат екрана]`
-   - `[R18: N, відкинуті]`
-   - `[R18: z P1–P10, вентиль]`
-   - `[R18: z P1–P10 (симулятор), вентиль]`
-   - `[R18: таблиці страт]`
-   - `[R18: потужність P2]`
-   - `[R18: кваліфікується / не кваліфікується]`
+3. `[ДОПОВНИТИ: результат]`: Table 11, re-test row.
+4. Table 12 has eight entries:
+   - `[ДОПОВНИТИ: ідентичність методу]`
+   - `[ДОПОВНИТИ: результат екрана]`
+   - `[ДОПОВНИТИ: N, відкинуті]`
+   - `[ДОПОВНИТИ: z P1–P10, вентиль]`
+   - `[ДОПОВНИТИ: z P1–P10 (симулятор), вентиль]`
+   - `[ДОПОВНИТИ: таблиці страт]`
+   - `[ДОПОВНИТИ: потужність P2]`
+   - `[ДОПОВНИТИ: кваліфікується / не кваліфікується]`
 
-After the R18 verdict, also update the abstract, conclusions 2–4 and the R18 subsection. Their text currently says
-"заплановано / триває".
+After the R18 verdict, also update the abstract, conclusions 2–4 and the subsection "Повторна перевірка
+(виконується)".
 
 ## Notes for the author
 
 - The target journal is not fixed. The format follows your LPNU paper (11 pt, its margins). For *Вісник ХНУ*, switch to
   TNR 10 pt with 1.3 spacing and margins 2.5 / 1.5 / 2.5 / 2.5 cm. That journal also needs ДСТУ 8302 references, a
   maximum of 6 keywords, and a bilingual author block (see the style guide above).
-- Formulas are typed as text lines, not Word equation objects. Convert them to MS Equation if the journal requires it.
+- Formulas are typed as text lines with real subscripts, not Word equation objects. Convert them to MS Equation if
+  the journal requires it.
