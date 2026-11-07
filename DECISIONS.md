@@ -851,3 +851,21 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 ## 2026-11-07 04:08Z (commit time binding): R18 SCREEN VERDICT UNBLOCKED
 - **Completeness.** claude/r18-screen 834de8a3 verify: 200 windows × 3 arms × 2 replays, 600/600 sessions accounted, 0 failures, row_sha256 400/400, 1 environment value, 0 first-rung mismatches. The 4 repaired window-replays come from r18sH (rule of 03:57Z). Nobody has read any screen outcome value.
 - **Unblocked.** The verdict is run once, exactly as registered at 21:47Z, 03:57Z and 22:12Z.
+
+## 2026-11-07 04:20Z (commit time binding): R18 SCREEN RESULT: F1 fails the browser gate; the R18 arm is frozen R15 unchanged
+- **Run.** One unseal, claude/r18-screen (kit aa09284a + loader fix), 200 burned strict-slow windows × 3 arms × 2 replays, 600/600 sessions, B 4000 seed 18, recording-clustered.
+- **F1 (buffer floor) FAILS** the registered rule, which needs all five conditions.
+
+| Condition (F1 − R15) | Value | Rule | Met |
+|---|---|---|---|
+| Rebuffer, point | −0.00108 | < 0 | yes |
+| Rebuffer, p80 | −0.00066 | < 0 | yes |
+| ΔVMAF, point | −0.081 | ≥ −0.05 | no |
+| ΔVMAF, p2.5 | −0.141 | ≥ −0.10 | no |
+| ΔYin, p2.5 | −22.7 | ≥ −10.75 (margin) | no |
+
+  F1 lowers stalls on slow windows, but at a VMAF and QoE cost beyond the margins. This is the trade-off the owner anticipated (22:00Z remark). The rule is unchanged: it fails.
+- **A (browser-calibrated map)** was killed by its simulator rule (22:20Z).
+- **CHOICE = frozen R15 unchanged.** R18's arm is frozen R15 (tree b92fedba…), 5 arms, 20,000 sessions. IDENTITY_R18.json = R15 only (kit claude/r18-kit ca574184).
+- **Descriptive, burned data (not a claim):** R15 − ThroughputRule rebuffer on the 200 strict-slow windows (2 replays) was −0.00544, 95% CI [−0.00752, −0.00337]. This is consistent with R16's burned estimate (−0.00301) and larger in magnitude. It is NOT confirmatory (burned windows), and R15's fresh-data look-1 estimate was −0.00058.
+- **Disclosed.** The screen windows are the same burned windows used in R16 (A4 estimate). The screen rows are committed. Two sessions' logs were repaired by the r18sH re-play (03:57Z).
