@@ -871,3 +871,17 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Disclosed.** The screen windows are the same burned windows used in R16 (A4 estimate). The screen rows are committed. Two sessions' logs were repaired by the r18sH re-play (03:57Z).
 - 04:15Z correction to the 04:20Z entry above (the entry header time is nominal; commit time binds): the printed "descriptive ML−Thr rebuffer" line (−0.005437, CI [−0.00752, −0.00337]) belongs to candidate F1 (F1 − Thr), NOT to R15. R15 − Thr on the same windows follows from the printed numbers as −0.005437 − (−0.001082) = −0.004355 (point only; a CI needs the stored output). It is descriptive and burned-data, and it is still not confirmatory. R16's burned estimate was −0.00301. The CHOICE (frozen R15 unchanged) and the F1 failure are unaffected.
 - Ops: the account's 5-hour usage limit stopped all model sessions again at ~04:10Z; it resets at 07:20Z (09:20 UTC+2). The final pre-freeze review (checker) was cut off by it and resumes after the reset. Browser workers' background jobs are unaffected. Nothing was drawn or launched.
+
+## 2026-11-07 07:32Z (header = commit time of the freeze commit): R18 FREEZE
+- **Registration.** This commit contains pipeline/r18/R18_PREREG.md v5 and this entry; its SHA and commit time are the registration. The earlier drafts (ef454716, v2–v4) have no standing.
+- **Design (all fixed here, before any R18 window exists).**
+  - Arm: frozen R15 unchanged (config srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch, tree_sha256 b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1). It was chosen by the registered do-no-harm screen: A killed in the simulator, F1 failed the browser gate (DECISIONS 04:20Z).
+  - Comparators: dash.js ThroughputRule, BOLA, RobustMPC, Fugu. Five arms, 4,000 windows (2,000 slow + 2,000 normal), 20,000 browser sessions, plus the simulator CONF on the same windows.
+  - Bar: browser gate_holds and all 10 primaries z ≥ 2.81; simulator gate_holds and z ≥ 4. Both blind; nobody reads an outcome before the "R18 verdict unblocked" line.
+  - Seed 18, ONE draw. Failure rules, imputation (ML worst, comparator best), the once-only unseal with its crash rule, and the recompute tolerance are as in the prereg.
+- **Code at freeze.**
+  - Kit claude/r18-kit 0230c613 (IDENTITY_R18.json = frozen R15 only; 28 kit tests pass).
+  - Draw and simulator tooling claude/r18-draw c5e9204f (draw18.py amended per REVIEW_R18_V3; default simulator arm = R15).
+  - Screen kit claude/r18-screen. Review: pipeline/r18/REVIEW_R18_V3.md and REVIEW_R18_FINAL.md.
+- **Disclosed limitation.** The independent checker's sign-off of the kit and the draw script is a read-through of the committed code and the synthetic tests; it did not execute them (this box has no Puffer data and a full disk). The real draw runs on a fresh worker; its --check output is recorded before the draw. Any defect that touches no rule is fixed and logged, never a rule.
+- **Next, in order.** Write r14/w3/r18/FROZEN on claude/r18-draw; the single draw on one fresh worker; the data-only commit; the launch line; N = 40 slices onto the 40 workers; the single check 5 hours after a successful launch.
