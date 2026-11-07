@@ -924,3 +924,7 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 ## 2026-11-07 11:40Z (commit time binding): ops fix, browser run in 2-hour pieces (no rule change)
 - **Finding.** The workers' background tool caps a command at 2 h, so the 6 h timeouts of the launch line were cut at ~2 h (about 40 of 100 windows per slice were pushed by then). Rows are pushed every 4 windows and the runner resumes from them.
 - **Fix.** Each worker reruns the same line (timeout 7200000) until R18_RUN_DONE (pipeline/r18/ops/RUN_JOB.md updated). Kit, draw files, arms and slices are unchanged; no rule is touched. Lost sessions (at most the unpushed last 4 windows per restart) are re-played by the same resume.
+
+## 2026-11-07 11:50Z (commit time binding): root cause of the stalled reruns (ops; no rule change)
+- **Cause.** After the first 2-hour piece (40 windows per slice, 09:36–11:29Z) each worker's tree is on branch claude/r18-K with its pushed row files modified. The rerun line began with `git checkout --detach 948001a9`, which refuses, so the `&&` chain stopped before the runner started (e.g. worker 35 reported the exact git message). The workers' logs were the stale first-piece logs. No process was running (checked on worker 0).
+- **Fix.** Rerun without the checkout, guarded by `git merge-base --is-ancestor 948001a9 HEAD` (pipeline/r18/ops/RUN_JOB.md, section RERUN). The kit, draw files and rules are unchanged; the run resumes from the pushed rows.
