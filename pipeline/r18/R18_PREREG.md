@@ -1,6 +1,6 @@
 # R18 pre-registration: full, powered, blind re-test of frozen R15 against all four comparators
 
-Status: REVISED DRAFT v3 (pre-data), incl. the owner's candidate policy (21:50Z), the screen (21:47Z entries) and the 02:25Z order. Nothing here is informed by any R18 outcome: no R18 window has been drawn,
+Status: v5, ready for FREEZE (pre-data), incl. the owner's candidate policy (21:50Z), the screen result (DECISIONS 04:20Z: arm = frozen R15) and the final pre-freeze review (REVIEW_R18_FINAL). Nothing here is informed by any R18 outcome: no R18 window has been drawn,
 downloaded or played. **Registration = the FREEZE commit**. The DECISIONS "R18 FREEZE" entry records that commit's
 SHA and commit time. The first draft (main ef454716, 20:42Z) has no standing as a registration. v2 adds the review
 fixes: R16-V2 CHECKS2 §R18-1/2 (B1–B3, S1–S8) and pipeline/r18/REVIEW_R18_DRAFT_workflow.txt, as resolved in
@@ -98,7 +98,7 @@ never-read months from 2022–2024, equally weighted. R15's earlier looks came f
 plus 2022-01 for reserve_fresh, and were drawn by build_selconf.py / build_reserve.py with one window per recording.
 Look-1 and R18 results are therefore not directly comparable.
 
-**Algorithm.** draw18.py (claude/r14-w3 30da1848, plus any pre-FROZEN amendments named in the freeze entry), seed 18:
+**Algorithm.** draw18.py as amended on claude/r18-draw (commit named in the freeze entry; base claude/r14-w3 30da1848), seed 18:
 1. **Month order.** order = random.Random(18).shuffle(sorted(MONTHS)). It is written to DRAW18.json before any
    download.
 2. **Stream each month.** Each month's first week (days 01–07) is streamed with the PREREG4/puffer6 trace rule, in
@@ -145,7 +145,7 @@ be outside every used month. R16-V2 re-checks after the draw.
 **Power, registered before the draw.** P2 (rebuffer vs Thr) is the binding cell. Normal windows add about 0 mean and
 0 variance, so P2 is in effect a slow-only test on 2,000 windows.
 - **Under R16's burned strict-slow estimate** (−0.00301; outcome-informed): N_req = 1,444 × ((2.81 + 1.2816) /
-  (2.5 + 1.2816))² ≈ 1,690 slow windows, so power ≈ 0.95 at 2,000 (stated for each tested arm separately; the burned estimate is for R15).
+  (2.5 + 1.2816))² ≈ 1,690 slow windows, so power ≈ 0.95 at 2,000 (stated for R15; the burned estimate is for R15).
 - **Under R15's fresh look-1 estimate** (reserve_fresh slow difference −0.00058): the projected z at N = 4,000 is
   ≈ 1.21, so power ≈ 0.05. 90% power would need ~22,800 slow windows.
 - **Stated plainly:** if the fresh estimate is right, P2 will very probably fail. N was not chosen from any R18 data.
@@ -160,7 +160,7 @@ be outside every used month. R16-V2 re-checks after the draw.
 **Arm order and slicing.**
 - The per-window arm order is a permutation of the sorted arms, seeded by sha256("18:" + str(list_id)), where
   list_id is the decimal list id 0..3999 (play14 --order-hash-prefix 18: --id-offset 0).
-- All arms of a window (5 or 6) play consecutively on the same worker. The order is a permutation of the sorted slot names of the frozen arm set (IDENTITY_R18.json), seeded as above. play14 uses 4 lanes.
+- All five arms of a window play consecutively on the same worker. The order is a permutation of the sorted slot names of the frozen arm set (IDENTITY_R18.json), seeded as above. play14 uses 4 lanes.
 - Slice K of N = the windows with list_id % N == K (play14 --slice K/N). N and the slice→worker map are fixed in the
   launch line (§7).
 
@@ -242,7 +242,7 @@ Kit identity and blindness:
 The final profile (members 0+2) is descriptive only. If compute runs out it may be omitted, and the omission is
 reported.
 
-**Sim ML.** Frozen R15 runs through the fcabr simulator runner (run_fcabr_fid.py with the empty "none" profile, one run,
+**Sim ML.** The simulator ML arm is hard-wired to the IDENTITY_R18.json slot `ml` (frozen R15; the runner default is R15 and F1 is not used). Frozen R15 runs through the fcabr simulator runner (run_fcabr_fid.py with the empty "none" profile, one run,
 imod seeds), not through the cand15 port. The equivalence evidence with the registered cand15 CONF path is:
 - W3 LEDGER 2026-11-06T04:02:26Z / audit 7a585c0b §5.1: fcabr fast_sel at the frozen config reproduces R15's CONF
   rows 600/600 (st_sha256 04574ca9) and the N3c-B3 held-out rows 4800/4800 (baf4d2aa);
@@ -260,10 +260,10 @@ imod seeds), not through the cand15 port. The equivalence evidence with the regi
 - Progress is tracked by row counts and row_sha256 only.
 
 **Verdict.** The frozen R18 verdict script, committed in claude/r18-kit before launch, runs in a fresh checkout with
-sealed_guard. It makes ONE FG.gate call on the five-arm set (R15 and the four comparators):
+sealed_guard. It makes ONE binding FG.gate call on the five-arm set (R15 and the four comparators); the sensitivities are separate non-binding calls:
 - analysis14 19fbb188, B = 10,000, bootstrap seed 14050 (as R15's looks), tests = default_tests();
 - rows without a 'regime' key;
-- frozen_n = 4,000 and natural_slow_share from DRAW18.json (defined there as the slow fraction of the kept 20,000 windows over the ten first weeks), never allow_incomplete;
+- frozen_n = 4,000 and natural_slow_share from DRAW18.json (defined there as the slow fraction of the first 20,000 windows of each month's first week, before the exclusion filter, summed over the ten months), never allow_incomplete;
 - if the check_frozen id convention refuses list ids, the script asserts the equivalent completeness itself and
   states it.
 
@@ -274,14 +274,22 @@ The verdict output:
 - drop and imputation accounting is computed by the script itself, per arm and cause, with denominator 4,000;
   analysis14's drop_deviation flag is not used.
 
-The verdict refuses on any of these:
+The verdict refuses on any of these (the script implements all of them):
+- the report is not OK, a row_sha256 mismatch, or an identity-table mismatch between report and verdict;
+- a pending HARNESS failure (< 3 attempts) or a window with no scored arm;
 - a missing session;
 - an IDENTITY_FAIL that has not been re-played;
 - a non-single-valued environment value;
 - ML first-rung mismatches above 2% of windows (first rung of an ML session differing from that slot's modal first rung);
 - an UNCLASSIFIED failure.
 
-**Independent recompute.** The blind checker recomputes with its own code (the same seed, for bit-level
+**Unseal crash rule.** The once-only marker is written before the scoring. If the run aborts before r18_verdict.json exists, the cause is logged in DECISIONS; only a code defect that touches no rule may be fixed; the coordinator removes the marker only with the checker's written agreement. Once r18_verdict.json exists there is no second unseal. The verdict is run only after the DECISIONS line "R18 verdict unblocked" exists.
+
+**Share of HARNESS_PERSIST above 2%.** It is a reported deviation. It neither voids nor changes the verdict (the script only reports it).
+
+**Simulator incomplete.** An incomplete or refused simulator CONF means the simulator bar is NOT met (R15 does not qualify), whatever the browser shows.
+
+**Independent recompute.** Registered tolerance (fixed now, before any R18 data): per-window metrics ≤ 1e-6 relative, same-draw bootstrap (seed 14050) ≤ 1e-9, primary z within 0.05 for any other draw, and identical reject / qualify booleans.  The blind checker recomputes with its own code (the same seed, for bit-level
 reproduction), within a tolerance it registers before unblinding. A disagreement beyond tolerance means no verdict
 until it is resolved and disclosed.
 
@@ -304,13 +312,13 @@ until it is resolved and disclosed.
      sensitivities, identity checks.
    - Synthetic end-to-end test and a burned-window smoke.
    - Independent checker sign-off.
-3. **draw18.py and conf_r18.py** (runner + scorer for N = 4,000) committed, with the checker's sign-off on draw18.
+3. **draw18.py (claude/r18-draw), conf_r18.py, score_r18_sim.py, the simulator preflight and the five-arm kit tests** (runner + scorer for N = 4,000) committed, with the checker's sign-off on draw18.
 4. **FROZEN, then the draw.** pipeline/r14/w3/r18/FROZEN is written by the coordinator only after 1–3. Then:
    - the single draw;
    - a data-only commit of draw18.json + draw18_windows.npz + sha256 onto the kit branch (the checker confirms the
      diff is data-only);
    - the disjointness re-check.
-5. **Launch line in DECISIONS** before the first R18 session: kit commit, sha256 of both draw files, slice count N
+5. **Launch line in DECISIONS** before the first R18 session. It contains the kit commit; the sha256 of IDENTITY_R18.json and of all four draw files (set as the R18_DRAW18_*_SHA256 checks in r18_run.sh); the slice count N with `r18_report.py --n` equal to N and the slice→worker map; the report and verdict command lines pinned by sha; the simulator shard count and conf_r18 commit; the registered recompute tolerance. The draw's output directory (pipeline/r14/w3/r18/draw) is copied byte-identically to the kit's tier directory (pipeline/r18/draw), with a sha256 check. The freeze entry records the draw inputs' shas (origin/claude/r14-w1 tip, origin/main draw14.py, R15_MAIN datasets, the --also r17_step0.json), the exact draw command and the --check output. Earlier text: kit commit, sha256 of both draw files, slice count N
    and the slice→worker map.
 
 ## 8. Then
