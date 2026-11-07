@@ -54,21 +54,24 @@ family. The 80 secondary cells are analysis14's, unchanged.
 
 ## 2. Bar
 
-**Browser.** R15's browser run QUALIFIES iff both of these hold:
+**Browser.** Each tested ML arm QUALIFIES on its own (separate claims, §6) iff both of these hold:
 - analysis14's gate_holds is true (all 10 primaries Holm-rejected AND secondary_ok);
 - each of the 10 primaries has analysis14 **z ≥ 2.81** in the registered direction.
 
 The bar applies to analysis14's per-test `z` field (advantage / bootstrap SD), not to its bootstrap p.
 - **Why 2.81.** Under a normal approximation, z ≥ 2.81 is one-sided p ≈ 0.0025.
 - **Error bound.** QUALIFIES needs all 10 primaries in the same look (an intersection-union test). So the chance
-  that R15 passes the browser bar on some look, when any one primary is null, is at most the sum of one null cell's
-  per-look levels: ≈ 0.0062 (look 1, z ≥ 2.5) + 0.0025 (R18) ≈ 0.0087.
+  that an arm passes the browser bar in R18 when any one of its primaries is null is at most ≈ 0.0025.
+  - For frozen R15, which also had look 1 (z ≥ 2.5, ≈ 0.0062), the bound over its two looks is ≈ 0.0087.
+  - When R18c ≠ R15 there are two tested arms. The chance that either passes in R18 with a null primary is at most
+    ≈ 0.005. Claims are made per arm and are worded per arm.
 - The bar is stricter than look 1's 2.5 because this is a second look.
 
 **Simulator.** The simulator CONF on the R18 draw passes iff gate_holds is true and each of the 10 primaries has
 z ≥ 4. This is R15's registered simulator bar, under R15's registered CONF procedure (§5).
 
-**R15 QUALIFIES (R18)** only if both the browser and the simulator pass.
+**An arm QUALIFIES (R18)** only if both its browser and its simulator verdicts pass; the claim names that arm
+(R18c, and frozen R15 when R18c ≠ R15).
 - One look each. No re-run, no extension, no re-draw, and no subset re-analysis promoted to a claim.
 - **Disclosed effect of the larger N.** At N = 4,000, secondary_ok (Holm over 80 one-sided "comparator better"
   cells) can detect much smaller comparator edges than at 297, so it is stricter. A fixed simulator z ≥ 4 is looser
@@ -90,7 +93,7 @@ z ≥ 4. This is R15's registered simulator bar, under R15's registered CONF pro
 - Not used:
   - the 3 months with a missing first-week day (2023-07, 2024-10, 2024-12);
   - 2023-09 (its status was never documented).
-- R17 drew nothing. The draw asserts that pipeline/r14/w3/r17/draw/DRAW17.json is absent.
+- R17 drew nothing. The draw script asserts that pipeline/r14/w3/r17/draw/DRAW17.json is absent (added by the pre-FROZEN amendment of §7 item 3).
 
 **Population (disclosed).** The windows have the same 50/50 slow/normal mix and the same slow rule (draw14.is_slow,
 sha256 426a8a1d per HASHES14; ≡ W4b) as SEL, CONF and reserve_fresh. But they are a **different population**: 10
@@ -115,15 +118,19 @@ Look-1 and R18 results are therefore not directly comparable.
      windows in hash order after their own 200.
    - If that is still short, it is filled from their full months (days 08–end, set "r18_YYYY-MMx"), by the same
      rule.
-   - If it is still short, the draw exits without writing anything. That is reported as a deviation, and there is no
-     smaller look.
+   - If it is still short, the draw exits. That is reported as a deviation, and there is no smaller look.
+   - Draw restart rule (one draw only): DRAW18.json (the month order) is written before any download. If the process
+     crashes before draw18.json exists, the same command is re-run and must reproduce the identical month order and
+     reuse the written DRAW18.json (a restart, not a second draw). Once draw18.json exists, no re-run is possible.
    - The realised per-month counts are reported.
 6. **Analysis order and list id.** The 4,000 selected windows are sorted by (seeded month order, hash position).
    Then random.Random("18:enrich").shuffle is applied. List id = the position in that order, 0..3999.
 7. **Outputs.** draw18.json (with npz_sha256 and n inside), draw18_windows.npz, draw18_windows.sha256 and DRAW18.json
    (order, per-month counts, shortfall log, exclusion sources and their sizes, shas).
 
-**Size.** N = 4,000 windows = 2,000 slow + 2,000 normal (400 per month).
+**Size.** N = 4,000 windows = 2,000 slow + 2,000 normal (400 per month nominal; the realised per-month counts differ
+only through the shortfall rule, which draws extra slow windows from other months' first weeks, then from their full
+months including the short month's own days 08–end).
 - 4,000 is larger than R15's planned final-run cap of 3,000 (owner: "long and full").
 - Size is FULL, fixed by the owner (DECISIONS 02:25Z) before any R18 data exists.
 
@@ -141,7 +148,7 @@ be outside every used month. R16-V2 re-checks after the draw.
 **Power, registered before the draw.** P2 (rebuffer vs Thr) is the binding cell. Normal windows add about 0 mean and
 0 variance, so P2 is in effect a slow-only test on 2,000 windows.
 - **Under R16's burned strict-slow estimate** (−0.00301; outcome-informed): N_req = 1,444 × ((2.81 + 1.2816) /
-  (2.5 + 1.2816))² ≈ 1,690 slow windows, so power ≈ 0.90 at 2,000.
+  (2.5 + 1.2816))² ≈ 1,690 slow windows, so power ≈ 0.95 at 2,000 (stated for each tested arm separately; the burned estimate is for R15).
 - **Under R15's fresh look-1 estimate** (reserve_fresh slow difference −0.00058): the projected z at N = 4,000 is
   ≈ 1.21, so power ≈ 0.05. 90% power would need ~22,800 slow windows.
 - **Stated plainly:** if the fresh estimate is right, P2 will very probably fail. N was not chosen from any R18 data.
@@ -156,7 +163,7 @@ be outside every used month. R16-V2 re-checks after the draw.
 **Arm order and slicing.**
 - The per-window arm order is a permutation of the sorted arms, seeded by sha256("18:" + str(list_id)), where
   list_id is the decimal list id 0..3999 (play14 --order-hash-prefix 18: --id-offset 0).
-- All five arms of a window play consecutively on the same worker. play14 uses 4 lanes.
+- All arms of a window (5 or 6) play consecutively on the same worker. The order is a permutation of the sorted slot names of the frozen arm set (IDENTITY_R18.json), seeded as above. play14 uses 4 lanes.
 - Slice K of N = the windows with list_id % N == K (play14 --slice K/N). N and the slice→worker map are fixed in the
   launch line (§7).
 
@@ -209,7 +216,7 @@ Kit identity and blindness:
 
 **Sensitivities** (reported, never binding):
 - symmetric worst-arm imputation (R17 C1);
-- the look-1 rule (Fugu failures → whole-window drop; other ARM failures as C1);
+- the look-1 rule (a Fugu ARM failure → whole-window drop, as in look 1; other ARM failures as C1);
 - complete case;
 - P2 on all windows where ML and Thr are both complete.
 
@@ -217,17 +224,21 @@ Kit identity and blindness:
 - Fresh containers cloned from claude/r18-kit, set up with runner_setup.sh, with sealed_guard passing.
 - No container that ever held R15 stage data plays R18.
 
-## 4b. Order, arms and the rule "better than R15" (owner, 02:25Z)
+## 4b. Arms, order and what "better than R15" means (owner 02:25Z and 03:00Z; this version replaces the 02:25Z sim-first reading)
 
-1. Freeze, then the single draw (seed 18), then the **simulator CONF on the draw first** with arms R18c, frozen R15, Thr, BOLA, RMPC, Fugu.
-2. R18c is **better than R15** iff all of these hold in the simulator (paired R18c − R15, recording-clustered bootstrap, B 10000, seed 14050):
-   - R18c passes the simulator bar of §2;
-   - the slow-window rebuffer difference is < 0 with its one-sided 95% upper bound < 0;
-   - pooled ΔVMAF ≥ −0.05;
-   - the 95% lower bound of pooled ΔYin ≥ −0.5% of R15's mean Yin.
-3. The **Full browser test** (4,000 windows) then plays R18c, Thr, BOLA, RMPC and Fugu. If R18c ≠ R15, frozen R15 plays all 4,000 windows as a second tested arm (§4 arms line), whether or not R18c is better in the simulator. If R18c = R15, or R18c is not better, the arm is frozen R15 and the browser design is the original one. The owner asked for the Full test in either case ("anyway run long test to be sure r15 is the most advanced").
-4. The browser bar (§2) and the failure rules (§4) are identical in every branch. The simulator verdict cannot change them.
-5. Disclosure: the simulator CONF is read before the browser run (owner-directed departure from G13). R18c was selected on burned data after R15's failed look 1 and after R16/R17.
+1. The tested ML arms are fixed at the freeze by IDENTITY_R18.json (config name, full tree_sha256, frozen_verified):
+   - slot `ml` = R18c (R15 + F1 if F1 passed the screen, otherwise R15 unchanged);
+   - slot `ml_r15` = frozen R15 (tree b92fedba…), present iff R18c ≠ R15.
+2. The browser run and the simulator CONF run in parallel after the draw, both blind (§6). There is NO simulator-first
+   read: the browser plays every arm on every window whatever the simulator shows ("anyway run long test", owner).
+3. "R18c better than R15" is a DESCRIPTIVE label, computed after unblinding and not used for any decision. It is true
+   iff, in the simulator on the draw (paired R18c − R15, recording-clustered bootstrap B 10000 seed 14050):
+   R18c passes the simulator bar; the slow-window rebuffer difference is < 0 with its one-sided 95% upper bound < 0;
+   pooled ΔVMAF ≥ −0.05; the 95% lower bound of pooled ΔYin ≥ −0.5% of R15's mean Yin. The browser paired R18c − R15
+   is reported the same way, descriptively.
+4. The browser bar (§2) and the failure rules (§4) are identical for both arms. No result changes them.
+5. Disclosure: R18c was selected on burned data after R15's failed look 1 and after R16/R17; the screen candidates
+   and their outcomes are listed in the report (A killed in the simulator; F1 passed/failed the screen as recorded).
 
 ## 5. Simulator CONF on the same draw
 
@@ -240,13 +251,20 @@ Kit identity and blindness:
 The final profile (members 0+2) is descriptive only. If compute runs out it may be omitted, and the omission is
 reported.
 
-**Sim ML.** The cand15 run_screen2 N3c-B3 port at R15-0, K76. Equivalence evidence with the frozen fcabr tree:
+**Sim ML (both ML arms through the same code path).** R18c and frozen R15 are both run through the fcabr
+simulator runner (fcabr fast-sel / run_fcabr_fid.py with the empty "none" profile, one run, imod seeds), so the
+paired R18c − R15 comparison is not confounded by implementation. R15's rows are thereby checked against the cand15
+path: the equivalence evidence is
+(the cand15 port is not used for the draw):
 - W3 LEDGER 2026-11-06T04:02:26Z / audit 7a585c0b §5.1: fcabr fast_sel at the frozen config reproduces R15's CONF
   rows 600/600 (st_sha256 04574ca9) and the N3c-B3 held-out rows 4800/4800 (baf4d2aa);
 - the R16/R17 fcabr preflights (bit-identical on 8 SEL windows).
 
 **Scoring and blindness.**
-- Scorer: score_gate14 --expect-n 4000 --b 10000, analysis14 asserted at 19fbb188.
+- Scorer: score_gate14 --expect-n 4000 --b 10000, analysis14 asserted at 19fbb188, one scoring per tested ML arm
+  against the same four comparator rows.
+- Reported with every simulator result: frozen R15 as its own arm and the paired R18c − R15 differences (ΔVMAF, ΔYin,
+  Δrebuffer pooled and on slow windows, with recording-clustered 95% CIs), owner 22:08Z.
 - The rows are committed and are not scored until §6 unblocks them.
 
 ## 6. Blindness, verdict and checks
@@ -257,15 +275,18 @@ reported.
 - Progress is tracked by row counts and row_sha256 only.
 
 **Verdict.** The frozen R18 verdict script, committed in claude/r18-kit before launch, runs in a fresh checkout with
-sealed_guard. It makes ONE FG.gate call on the single five-arm tier:
+sealed_guard. It makes ONE FG.gate call per tested ML arm (one call when R18c = R15), each on that arm's five-arm set (the ML arm and the four comparators):
 - analysis14 19fbb188, B = 10,000, bootstrap seed 14050 (as R15's looks), tests = default_tests();
 - rows without a 'regime' key;
-- frozen_n = 4,000 and natural_slow_share from DRAW18.json, never allow_incomplete;
+- frozen_n = 4,000 and natural_slow_share from DRAW18.json (defined there as the slow fraction of the kept 20,000 windows over the ten first weeks), never allow_incomplete;
 - if the check_frozen id convention refuses list ids, the script asserts the equivalent completeness itself and
   states it.
 
+Failed-session imputation (§4) uses, for each call, only the arms of that call's five-arm set, so one ML arm never
+influences the other's verdict. A window where no arm of a set played is MISSING and refuses the verdict.
+
 The verdict output:
-- QUALIFIES (browser) = gate_holds AND min z over the 10 ≥ 2.81;
+- QUALIFIES (browser), per ML arm = gate_holds AND min z over the 10 ≥ 2.81;
 - drop and imputation accounting is computed by the script itself, per arm and cause, with denominator 4,000;
   analysis14's drop_deviation flag is not used.
 
@@ -273,7 +294,7 @@ The verdict refuses on any of these:
 - a missing session;
 - an IDENTITY_FAIL that has not been re-played;
 - a non-single-valued environment value;
-- ML first-rung mismatches above 2%;
+- ML first-rung mismatches above 2% of windows (first rung of an ML session differing from that slot's modal first rung);
 - an UNCLASSIFIED failure.
 
 **Independent recompute.** The blind checker recomputes with its own code (the same seed, for bit-level
