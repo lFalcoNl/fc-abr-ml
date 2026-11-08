@@ -11,8 +11,10 @@ Procedure (SEED = 19):
     rec["substitutions"].  No other substitution.  Reserves exhausted -> exit (DRAW19.json remains, no draw19.json).
  2. Every draw month: first week (days 01..07) streamed with the locked PREREG4 trace rule (puffer6 hash order), first KEEP_M = 20000 windows
     kept; every window of the week classified on the fly by draw14.is_slow (trace metadata only).
- 3. Eligible = recording in no used/protected list (R18 exclusion set + the 3,625 recordings of the R18 draw + --also), asserted month-level
-    too: no pool month is a used month, a R18 month or 2023-09, and min(POOL) > 2024-12.
+ 3. Eligible = recording not in the R18 draw (sha-pinned copy of draw18.json in the kit; the ONLY recording exclusion).  Disjointness from every earlier
+    round is by MONTH: no pool month is a used month, a R18 month or 2023-09, min(POOL) > 2024-12 (pool_asserts).  No sealed or protected list is read
+    (B1), nothing is read from R15_MAIN or another branch (M3): puffer.py, puffer4.py, draw14.py and draw18.json are in the kit tree and sha256-pinned
+    (PINS, checked at --go and --check).  EXCLUDED_MONTHS.json (M7 dry-run months) is asserted disjoint from the seed-19 order.
  4. Per month: the first PER_SLOW = 300 eligible slow and first PER_NORMAL = 300 eligible normal windows in hash order (cross-checked against
     draw14.enrich_select, n = 600).  SHORTFALL as R18: pass 1 = next slow windows after their own 300 within the kept 20,000 (seeded order),
     pass 2 = full-month extensions (days 08..end, sets r19_YYYY-MMx), the short month's own days 08..end included.  Still short -> exit.
@@ -27,7 +29,7 @@ Procedure (SEED = 19):
     with the pinned file and refuses on any difference.
 --check: only the exclusion-set size + d1 report (no download, no order, no draw).
   python3 -I pipeline/r14/w3/r19/draw19.py --check-listing                     # listing only
-  python3 -I pipeline/r14/w3/r19/draw19.py --go [--also STEP0_LIST.json]      (R15_MAIN=/home/user/fc-abr)"""
+  python3 -I pipeline/r14/w3/r19/draw19.py --go"""
 import calendar
 import datetime as dt
 import hashlib
@@ -38,7 +40,6 @@ import os
 import random
 import re
 import ssl
-import subprocess
 import sys
 import urllib.parse
 import urllib.request
@@ -61,126 +62,64 @@ HERE = Path(__file__).resolve().parent
 W3 = HERE.parent
 ROOT = W3.parents[2]
 OUT = HERE / "draw"
-R18_DRAW = W3 / "r18" / "draw" / "draw18.json"           # the R18 draw: its recordings join the exclusion set
+R18_DRAW = W3 / "r18" / "draw" / "draw18.json"           # the R18 draw (sha-pinned copy in the kit): its recordings are the only recording exclusion
+PINS = {                                                  # M3: sha256 of every file the draw reads (all in the kit tree)
+    "pipeline/puffer.py": "7325875fc138f6717e19d60540facdfdd0496f142aa29dd6caabf619a79ce6cc",
+    "pipeline/puffer4.py": "dae19b7804cf5bead96fc5432e825f85af10f07b08dc6d157045f52eb548eee5",
+    "pipeline/r14/w4/draw14.py": "426a8a1df21c260634e7dec31c64d3c3ece4a075e62a5c86083e3c50ae490fd2",
+    "pipeline/r14/w3/r18/draw/draw18.json": "3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d",
+}
 BUCKET_API = "https://storage.googleapis.com/storage/v1/b/puffer-data-release/o"
 MIN_BYTES = 1_000_000                                       # a day file under this is header-only / defective (header-only = 76 B)
-MAIN = os.environ.get("R15_MAIN", "/home/user/fc-abr")
 NAME_RE = re.compile(r"puffer/[A-Za-z0-9+/=]+(?:#[0-9.]+)?")
 rec_of = lambda n: str(n).split("#")[0]  # noqa: E731
 
 
-def git(*a) -> str:
-    return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True, check=True).stdout
-
-
 def is_slow_fn():
-    """draw14.is_slow from origin/main, sha256 checked against HASHES14.json (the registered strict-slow rule, G9)."""
-    src = git("show", "origin/main:pipeline/r14/w4/draw14.py")
-    want = json.loads(git("show", "origin/main:pipeline/r14/w4/HASHES14.json"))["draw14.py"]
-    got = hashlib.sha256(src.encode()).hexdigest()
-    if got != want:
-        raise SystemExit(f"draw14.py sha256 {got} != HASHES14 {want}")
-    p = OUT / "draw14_from_git.py"
-    p.write_text(src)
-    spec = importlib.util.spec_from_file_location("draw14_r19", p)
+    """draw14.is_slow from the kit tree (pipeline/r14/w4/draw14.py), sha256 pinned in PINS and equal to HASHES14.json (the registered strict-slow rule, G9)."""
+    got = pins_check()["pipeline/r14/w4/draw14.py"]
+    sys.dont_write_bytecode = True
+    spec = importlib.util.spec_from_file_location("draw14_r19", ROOT / "pipeline/r14/w4/draw14.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules["draw14_r19"] = mod
     spec.loader.exec_module(mod)
     return mod.is_slow, got
 
 
-def exclude_recordings(also: list[str]) -> tuple[set[str], dict]:
+def pins_check() -> dict:
+    """M3 / B1 (DECISIONS 2026-11-08 14:20): everything the draw reads is IN the kit tree and sha256-pinned; nothing is read from R15_MAIN,
+    from another branch, or from any list of the earlier rounds.  Refuses on any difference."""
+    got = {}
+    for rel, want in PINS.items():
+        f = ROOT / rel
+        if not f.is_file():
+            raise SystemExit(f"draw19: pinned file {rel} is absent from the kit tree")
+        got[rel] = hashlib.sha256(f.read_bytes()).hexdigest()
+        if got[rel] != want:
+            raise SystemExit(f"draw19: {rel} sha256 {got[rel]} != pinned {want}")
+    hashes = json.loads((ROOT / "pipeline/r14/w4/HASHES14.json").read_text())
+    if hashes["draw14.py"] != PINS["pipeline/r14/w4/draw14.py"]:
+        raise SystemExit("draw19: HASHES14.json draw14.py sha != the pinned draw14.py sha")
+    return got
+
+
+def excluded_months() -> dict:
+    """EXCLUDED_MONTHS.json: pool months used by a dry run (FRESH_DATA.md section 8); they must lie in the pool and outside the seed-19 order."""
+    f = HERE / "EXCLUDED_MONTHS.json"
+    ex = json.loads(f.read_text())["months"] if f.is_file() else {}
+    assert set(ex) <= set(POOL), f"excluded months outside the pool: {sorted(set(ex) - set(POOL))}"
+    return ex
+
+
+def exclude_recordings(also=None) -> tuple[set[str], dict]:
+    """The ONLY recording exclusion: the recordings of the R18 draw (sha-pinned copy of draw18.json in the kit).  Month-disjointness
+    (pool_asserts) carries the rest; no sealed or protected list is read (B1)."""
+    assert not also, "draw19: --also is removed (B1): no further list is read"
+    pins_check()
     if not R18_DRAW.is_file():
         raise SystemExit(f"draw19: {R18_DRAW} is absent: the R18 draw must be in the exclusion set")
-    out: set[str] = set()
-    src: dict[str, int] = {}
-
-    def add(tag, names):
-        s = {rec_of(n) for n in names}
-        src[tag] = len(s)
-        out.update(s)
-    for f in sorted((Path(MAIN) / "datasets" / "puffer").glob("windows*.npz")):
-        add(f.name, np.load(f)["names"])
-    for d in (W3 / "cand15" / "lists", W3 / "devweek14" / "lists", W3 / "browser14" / "lists"):
-        for f in sorted(d.glob("*.json")):
-            add(f"{d.parent.name}/{f.name}", NAME_RE.findall(f.read_text()))
-    u = W3 / "r16" / "conf_union_recordings.json"
-    add(u.name, json.loads(u.read_text())["recordings"])
-    git("fetch", "-q", "origin", "claude/r14-w1")
-    idx_only = []
-    for f in git("ls-tree", "--name-only", "origin/claude/r14-w1", "realdash14/lists/").split():
-        if f.endswith(".json"):
-            txt = git("show", f"origin/claude/r14-w1:{f}")
-            names = NAME_RE.findall(txt)
-            add("w1:" + f, names)
-            if not names:
-                idx_only.append((f, json.loads(txt)))
-    d1 = index_lists_check(idx_only, out, src)                       # R16-V2 d1 (CHECKS2 §R17-5)
-    add("r18:draw18.json", NAME_RE.findall(R18_DRAW.read_text()))                   # the 3,625 recordings of the R18 draw
-    for f in also:
-        add("also:" + f, NAME_RE.findall(Path(f).read_text()))
-    src["_d1_index_lists"] = d1
-    return out, src
-
-
-def _pairs(x):
-    """[set, pos] pairs anywhere in a JSON value."""
-    if isinstance(x, list) and len(x) == 2 and isinstance(x[0], str) and isinstance(x[1], int):
-        return [(x[0], x[1])]
-    if isinstance(x, list):
-        return [p for y in x for p in _pairs(y)]
-    if isinstance(x, dict):
-        return [p for y in x.values() for p in _pairs(y)]
-    return []
-
-
-def _ints(x):
-    if isinstance(x, list) and x and all(isinstance(v, int) for v in x):
-        return list(x)
-    if isinstance(x, dict):
-        return [v for y in x.values() for v in _ints(y)]
-    return []
-
-
-PARENT = {"rp13": "windows6_rp13.npz", "rp9": "windows6_rp9.npz", "dev4": "windows4_dev.npz"}
-
-
-def index_lists_check(idx_only, excl, src) -> dict:
-    """d1 (R16-V2, CHECKS2 §R17-5): W1's index-only list files (no window names) resolved through their parent windows*.npz.
-    Conventions (W1's realdash14 lists): a file named *_rp13 / *_rp9 / *_dev4 holds plain positions of that parent (dev4 = windows4_dev);
-    any other index file holds W1 global ids (rp13 = pos, rp9 = 100000 + pos, dev4 = 200000 + pos; checked: calib300_halfB / screen200 /
-    screen_primary groups are subsets of their per-parent lists); [set, pos] pairs in metadata files and parity40 'positions' (week rp13)
-    are resolved directly.  Asserted: every parent is an exclusion source and every resolved window's recording is excluded."""
-    P = Path(MAIN) / "datasets" / "puffer"
-    names, rep = {}, {}
-
-    def nm(parent, pos):
-        f = PARENT[parent]
-        assert f in src, f"d1: parent {f} is not an exclusion source"
-        if f not in names:
-            names[f] = np.load(P / f)["names"]
-        assert 0 <= pos < len(names[f]), f"d1: position {pos} outside {f}"
-        return str(names[f][pos])
-    for f, j in idx_only:
-        stem = f.rsplit("/", 1)[1]
-        lab = next((k for k in PARENT if stem.endswith(f"_{k}.json")), None)
-        win = []
-        if isinstance(j, list) and lab:
-            win = [(lab, i) for i in j]
-        elif isinstance(j, list) or stem.endswith("_groups.json"):
-            win = [("rp13", i) if i < 100000 else ("rp9", i - 100000) if i < 200000 else ("dev4", i - 200000) for i in _ints(j)]
-        else:
-            win = [(a, b) for a, b in _pairs(j) if a in PARENT]
-            if isinstance(j, dict) and "positions" in j and "rp13" in str(j.get("week", "")):
-                win += [("rp13", i) for i in j["positions"]]
-        if not win:
-            rep[stem] = "metadata (no window reference)"
-            continue
-        bad = [w for w in set(win) if rec_of(nm(*w)) not in excl]
-        assert not bad, f"d1: {stem}: {len(bad)} windows resolve outside the exclusion set"
-        rep[stem] = {"windows": len(set(win)), "parents": sorted({PARENT[a] for a, _ in win}), "all_excluded": True}
-    print("[draw19 d1] index-only W1 lists:", json.dumps(rep), flush=True)
-    return rep
+    names = {rec_of(n) for n in NAME_RE.findall(R18_DRAW.read_text())}
+    return names, {"r18:draw18.json": len(names)}
 
 
 def days_of(month: str, ext: bool) -> list[str]:
@@ -197,10 +136,12 @@ class NoChunks(Exception):
 def stream(days, is_slow, excl):
     """First KEEP_M windows (name, cap, rtt) of these days in hash order (puffer6 heap) + (windows seen, eligible slow, eligible normal,
     slow among the KEPT windows) over ALL windows of the days (each classified on the fly)."""
-    sys.path[:0] = [MAIN + "/pipeline"]
+    pins_check()
+    sys.dont_write_bytecode = True
+    sys.path[:0] = [str(ROOT / "pipeline")]                                       # M3: puffer.py / puffer4.py of the kit tree, sha-pinned
     from puffer import _order_key, chunks_of_day
     from puffer4 import BUCKET, CACHE, _stream_rows, session_windows4
-    tmp = CACHE / "_stream19"
+    tmp = Path(os.environ.get("R19_STREAM_TMP") or (CACHE / "_stream19"))
     tmp.mkdir(parents=True, exist_ok=True)
     heap, total, es, en = [], 0, 0, 0
     for day in days:
@@ -319,22 +260,27 @@ def month_order() -> list[str]:
 
 def main(list_month=fetch_month_listing):
     pool_asserts()
-    also = [sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--also"]
+    if "--also" in sys.argv:
+        raise SystemExit("draw19: --also is removed (B1/M3): the only recording exclusion is the pinned draw18.json")
+    xm = excluded_months()                                                        # M7: months used by a dry run
+    assert not set(xm) & set(month_order()), f"an excluded month is in the seed-19 order: {sorted(set(xm) & set(month_order()))}"
     if "--check-listing" in sys.argv:                                             # listings only, no FROZEN needed
         check_listing(list_month)
         return
     if "--check" in sys.argv:
-        ex, src = exclude_recordings(also)
-        print(json.dumps({"excluded_recordings_n": len(ex), "sources": len(src), "months_disjoint_from_used": True}))
+        ex, src = exclude_recordings()
+        print(json.dumps({"excluded_recordings_n": len(ex), "sources": src, "months_disjoint_from_used": True, "excluded_months": sorted(xm),
+                          "pins": pins_check()}))
         return
     if "--go" not in sys.argv or not (HERE / "FROZEN").is_file():
         raise SystemExit("draw19: refuses (needs --go and r19/FROZEN, written only by the coordinator after the R19 freeze)")
-    OUT.mkdir(exist_ok=True)
     if (OUT / "draw19.json").exists():
         raise SystemExit("draw19: draw19.json exists: single draw only")
     if not (HERE / "LISTING19.json").is_file():
         raise SystemExit("draw19: refuses: no pinned LISTING19.json (run --check-listing at the freeze)")
+    pins_check()                                                                  # M3: every file the draw reads is sha-pinned, before anything is written
     check_listing(list_month)                                                     # live listing must equal the pinned one, before anything is written
+    OUT.mkdir(exist_ok=True)                                                      # first write (minor 5): only after every guard has passed
     listing_sha = hashlib.sha256((HERE / "LISTING19.json").read_bytes()).hexdigest()
     order = month_order()
     if (OUT / "DRAW19.json").exists():                                           # restart of a draw that died before draw19.json (§4)
@@ -349,9 +295,11 @@ def main(list_month=fetch_month_listing):
     rec["listing_sha256"] = listing_sha
     (OUT / "DRAW19.json").write_text(json.dumps(rec, indent=1) + "\n")           # the order exists before any download
     is_slow, d14 = is_slow_fn()
-    import draw14_r19 as D14                                                      # loaded by is_slow_fn (sha-checked)
+    D14 = sys.modules["draw14_r19"]                                               # loaded by is_slow_fn (sha-pinned tree file)
     rec["draw14_sha256"] = d14
-    excl, src = exclude_recordings(also)
+    excl, src = exclude_recordings()
+    rec["excluded_months"] = xm
+    rec["pins"] = pins_check()
     rec["excluded_recordings_n"], rec["exclusion_sources"] = len(excl), src
     weeks, sel = {}, []
     draw_months, reserves = list(order[:N_MONTHS]), list(order[N_MONTHS:])
