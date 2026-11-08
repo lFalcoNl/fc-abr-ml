@@ -1248,3 +1248,15 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - **(3)** 2025-08 is used for the M7 dry run (one day, counts only) and is excluded from any pool.
   - **(5)** Confirmed: the Holm-adjusted decision over the 12 NI cells is binding (DECISIONS 10:40 "Holm over the 12 cells"); the unadjusted lower-bound check is informational.
 - **Next:** reviewer re-review of d92e362b, the preflight, then the freeze.
+
+## 2026-11-08 18:00 (UTC+2) R19 FREEZE
+- **Frozen kit:** claude/r19-kit e2388701 (FROZEN marker commit f4a70807 on top; no other change).
+  - FREEZE_MANIFEST.json sha256 bfb72181…a61415f (238 files, MATCH).
+  - Prereg R19_PREREG.md v4.
+  - Arm R19n (tree 4c6f982e; R15 base b92fedba unchanged).
+  - Comparators: Thr, BOLA, RobustMPC, Fugu. R15 is a descriptive simulator-only slot.
+- **Bar:** as DECISIONS 10:40/10:55/13:50 and 17:50 ruling 5.
+- **Reviews:** claude/r19-review a733bec1 (NOT READY), then 83939571 (FREEZE-READY on 3 conditions, all met).
+- **Simulator preflight on e2388701:** PASS. PREFLIGHT 8 rows 0 differ; PREFLIGHT_DEV r19n 20 rows 0 differ; r15 20 rows 0 differ.
+- **Next:** ONE draw (draw19.py --go, seed 19, N=6000) on a fresh container. Re-run --check-listing first, which must MATCH LISTING19 sha 928c698c. The draw files are committed to claude/r19-kit; their shas go into the launch line.
+- From now on no claim, bar, size or rule changes. Nobody reads an R19 outcome before "R19 verdict unblocked" is written here.
