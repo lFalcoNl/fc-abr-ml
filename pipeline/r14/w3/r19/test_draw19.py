@@ -1,5 +1,5 @@
 """Synthetic test of draw19.py (no download, no real data, no FROZEN from the repo): `stream`, `exclude_recordings` and the bucket listing are
-monkeypatched, the registered draw14 (is_slow, enrich_select; sha-checked against origin/main HASHES14) is real.  Scratch dirs only.
+monkeypatched, the registered draw14 (is_slow, enrich_select; the kit-tree file, sha-pinned and equal to HASHES14) is real.  Scratch dirs only.
   python3 -I pipeline/r14/w3/r19/test_draw19.py
 Covers: (a) the guards: no --go / no FROZEN / no pinned LISTING19.json / a changed live listing all refuse and write nothing; the R18 draw
 absent refuses in exclude_recordings; (b) draw19.json carries n = 6000 + npz_sha256, 3000 slow; (c) 12 distinct pool months, 10 draw + 2
@@ -67,7 +67,7 @@ def setup(tmp: Path, frozen=True, pin=True):
     D.HERE, D.OUT = tmp, tmp / "draw"
     if frozen:
         (tmp / "FROZEN").write_text("scratch\n")
-    D.exclude_recordings = lambda also: (set(), {})
+    D.exclude_recordings = lambda also=None: (set(), {})
     D.stream, calls = fake_stream_factory()
     if pin and not (tmp / "LISTING19.json").exists():
         D.check_listing(fake_list_month, tmp / "LISTING19.json")
@@ -120,7 +120,29 @@ def main():
     D2 = importlib.util.module_from_spec(spec2)
     spec2.loader.exec_module(D2)
     D2.R18_DRAW = base / "absent" / "draw18.json"
-    print("a: R18 draw absent:", expect_exit(lambda: D2.exclude_recordings([]))[:70])
+    print("a: R18 draw absent:", expect_exit(lambda: D2.exclude_recordings())[:70])
+    # B1/M3: the draw reads only sha-pinned kit files; no sealed source, no R15_MAIN, no --also
+    src = (HERE / "draw19.py").read_text()
+    for bad_name in ("reserve_fresh", "holdout14b", "stageB14", "windows4_test", "windows*.npz", "claude/r14-w1", "origin/main", "conf_union", "devweek14", "browser14"):
+        assert bad_name not in src, bad_name
+    assert 'environ.get("R15_MAIN"' not in src and "subprocess" not in src, "the draw must not read R15_MAIN or call git"
+    pins0 = dict(D.PINS)
+    assert D.pins_check().keys() == pins0.keys()
+    D.PINS["pipeline/puffer.py"] = "0" * 64
+    print("a: pin differs:", expect_exit(lambda: D.pins_check())[:80])
+    D.PINS.update(pins0)
+    sys.argv = ["draw19.py", "--check", "--also", "x.json"]
+    print("a: --also:", expect_exit(lambda: D.main(fake_list_month))[:60])
+    xf = D.HERE / "EXCLUDED_MONTHS.json"
+    keep = xf.read_bytes() if xf.is_file() else None
+    xf.write_text(json.dumps({"months": {ORDER[0]: "test"}}))
+    try:
+        sys.argv = ["draw19.py", "--check"]
+        print("a: excluded month in the order:", expect_exit(lambda: D.main(fake_list_month))[:70])
+    finally:
+        xf.write_bytes(keep) if keep is not None else xf.unlink()
+    reg = json.loads((HERE / "EXCLUDED_MONTHS.json").read_text())["months"]
+    assert reg and set(reg) <= set(D.POOL) and not set(reg) & set(ORDER), "registered excluded months: in the pool, outside the seed-19 order"
     # uninterrupted reference
     a, b, c, e1, e2, e3, x = (mk(base, n) for n in ("a", "b", "c", "e1", "e2", "e3", "x"))
     run(a)
