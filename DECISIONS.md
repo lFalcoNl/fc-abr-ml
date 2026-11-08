@@ -1084,3 +1084,13 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - **R19h** = r19g_m0 + fix A + fix C + lock mirror; no new parameters. This gives the best-case numbers for gate and target together; the expected do-no-harm is about -0.07 VMAF.
   - **R19i** = r19g_m0 + a jump limit of 4 (instead of 2) for the first decision, only in the same fast-session, start-rung condition. It targets the normal-stratum ssim_abs_change and delivered-bitrate gap vs Fugu. There are no other candidates, so no half-A selection is needed. Half A, half B and the full run are all reported.
 - **Owner question** (03:45, the do-no-harm margin) is still open.
+
+## 2026-11-08 08:35 (UTC+2) R19h and R19i dev checks; R19k registered
+- **R19h** (tree 7f61577c; claude/r19-sim d093e1dd) = r19g_m0 + fix A + fix C + lock mirror:
+  - gate_holds True; 0/80 violations; min z 7.24 (half A 6.26, half B 4.14); startup gap 0.
+  - Do-no-harm FAILS: vmaf -0.073, Holm p 0.001 (half A -0.058, half B -0.088). vmaf_p5 vs R15 -0.46.
+  - Target (a): 4 losses, delivered vs Fugu -46.9, vmaf_p5 vs Fugu -0.86.
+  - It is the best gate+startup variant so far.
+- **R19i** (jump limit 4): bit-identical to r19g_m0, inert. R19j was not run.
+  - Reason: the late-ramp windows are moderate-link windows that the first-download goodput flag (>1.5x top rung) excludes, because the rtt-dominated first segment under-reads capacity.
+- **R19k** (on r19g_m0): replace the fast flag with the forecaster's median-scenario mean capacity over the first 6 s > x × the top rung's bitrate. Candidates x ∈ {1, 1.5, 2, 3}; half-A rule as before. First precompute from the logged probe values how many half-A windows qualify at each x.
