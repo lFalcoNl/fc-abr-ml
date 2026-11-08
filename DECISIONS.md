@@ -1196,3 +1196,18 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - All other cells have ample headroom (vmaf_p5 vs Fugu +0.52).
 - **Risk noted:** any lever that adds stalls in the browser could break stall_count vs BOLA. The browser smoke of R19n must report the stall counts of the ML arm vs R15 on the same windows (descriptive only).
 - **Next:** browser smoke of R19n on the same 40 windows (ML slot only), then decide the confirmatory candidate.
+
+## 2026-11-08 13:30 (UTC+2) R19n browser smoke; R19n selected as the R19 confirmatory candidate
+- **Smoke** (claude/r19-browser 16124b8d, BROWSER_SMOKE_R19N.md; 40 dev windows; ML slots R19n and R15; unchanged R18 harness; descriptive):
+  - Identity OK; 0 errors; every rung reproduced on replay.
+  - The k=2 trigger fires in 12/40 windows (normal 12/15, slow 0/25), the same as the simulator's 12/40.
+  - Normal windows, R19n vs R15: VMAF +0.32, delivered bitrate +167 kbps, 0 stalls in both, startup +0.05 s mean (medians equal).
+  - In the 28 non-trigger windows the decisions are identical, so their differences are browser noise.
+- **Selection:** R19n (tree 4c6f982e) is the only candidate that is dev-ready under the 10:55 rule AND whose lever transfers to the browser. R19f and R19m_c3 are dev-ready but their k=1 trigger is inert in the browser.
+- **Next: confirmatory phase.**
+  1. R19 prereg draft: same bar as 10:40, R19n frozen, arms Thr/BOLA/RobustMPC/Fugu plus R15 as an additional descriptive slot, R18 harness unchanged, the same sizes as R18 unless the draft argues otherwise, and full disclosure of the design history.
+  2. Check that fresh never-read Puffer data is available.
+  3. Independent review.
+  4. Freeze.
+  5. One draw.
+  6. Full browser + simulator run, if usage limits allow.
