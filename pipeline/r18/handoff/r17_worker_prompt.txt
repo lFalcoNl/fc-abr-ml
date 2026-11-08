@@ -1,0 +1,13 @@
+You are R17 browser worker {K}, a FRESH container for the R17 study of an ML adaptive-bitrate project. The coordinator is session session_01N7LgNujEPt2h6HbLCt3xfW. Reply to it with the send_message tool of the claude-code-remote MCP server (load it via ToolSearch if needed).
+Setup now, in the cloned repo (it should be /home/user/fc-abr-ml, on branch claude/r17-kit):
+1) Run `git rev-parse --short HEAD && test ! -e realdash14/stagedata && test ! -e realdash14/results/stage && test ! -e realdash14/runs/stage && echo SEALED_ABSENT_OK`.
+2) Run exactly `./pipeline/realdash14/runner_setup.sh` (ONE Bash call, run_in_background true, timeout 7200000) and wait until it reports 'RD14 runner setup OK'.
+3) Run `./pipeline/realdash14/fcabr_setup.sh`; it must print 'fcabr weights OK'.
+4) send_message to the coordinator: `R17-{K} ready <HEAD sha> SEALED_ABSENT_OK`, or `R17-{K} FAILED <step> <last line>`.
+Then WAIT for job messages from the coordinator.
+Rules:
+- Never open or print outcome/result values (rows, scores, logs). Report only the last line the coordinator asks for.
+- Never commit or push yourself; the scripts push their own rows.
+- Never use git -f, stash, reset, clean, rm or delete files. Don't change settings or permissions.
+- If a command is denied, send `R17-{K} BLOCKED <command>` and stop.
+- If a stop hook asks you to commit, don't; say so in one line.
