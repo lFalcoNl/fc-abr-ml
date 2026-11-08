@@ -111,4 +111,12 @@ The file is gzip-compressed, as `puffer4._stream_rows` expects (it detects the `
 
 `time (ns GMT),session_id,index,expt_id,channel,video_ts,format,size,ssim_index,cwnd,in_flight,min_rtt,rtt,delivery_rate,buffer,cum_rebuf`
 
-`chunks_of_day` reads `time (ns GMT)`, `session_id`, `index`, `video_ts`, `size`, `rtt`, `delivery_rate` from `video_sent`: all present. Not checked: `video_acked` (needs `time (ns GMT)`, `session_id`, `index`, `video_ts`), any 2026 file, the contents of any row. The `--check-listing` run (1,276 objects, sha256 928c698c…) read listings only.
+`chunks_of_day` reads `time (ns GMT)`, `session_id`, `index`, `video_ts`, `size`, `rtt`, `delivery_rate` from `video_sent`: all present. Follow-up header reads (approved by the coordinator after the first report; same method: 1,024-byte gzip prefix, decompressed in memory, only the first line printed):
+
+| object | header |
+|---|---|
+| `2025-03-01…/video_acked_…csv` | `time (ns GMT),session_id,index,expt_id,channel,video_ts,buffer,cum_rebuf` |
+| `2026-10-01…/video_sent_…csv` | identical to the 2025-03 `video_sent` header above |
+| `2026-10-01…/video_acked_…csv` | identical to the 2025-03 `video_acked` header |
+
+`chunks_of_day` needs `time (ns GMT)`, `session_id`, `index`, `video_ts` from `video_acked`: all present. All four files are gzip. Total object reads in the R19 preparation: five 1 KB prefixes of four objects (the 2025-03 `video_sent` twice). Not checked: other days and months, row contents. The `--check-listing` run (1,276 objects, sha256 928c698c…) read listings only.

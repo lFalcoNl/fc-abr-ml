@@ -1,6 +1,6 @@
 # R19 pre-registration: blind, powered test of the frozen arm R19n against four comparators, with R15 as a descriptive slot
 
-Status: **DRAFT v2, not frozen, not yet independently reviewed.** v0 = 4cdeaf7c. v2 applies the coordinator decisions of DECISIONS 2026-11-08 13:50 (N = 6,000 in both runs; R15 slot simulator-only; NI cells binding in both runs; 2025-26 pool accepted; schema read allowed; Q5/Q6 as drafted). Written 2026-11-08 (DECISIONS 13:30 "Next: confirmatory phase", step 1). Registration = the FREEZE commit (to be recorded in a DECISIONS "R19 FREEZE" entry; nothing in this draft has standing before it).
+Status: **DRAFT v3, not frozen, not yet independently reviewed.** v0 = 4cdeaf7c, v2 = 6b6f194b; v3 adds the analysis/verdict and simulator code (§7.4) and the completed schema reads. v2 applies the coordinator decisions of DECISIONS 2026-11-08 13:50 (N = 6,000 in both runs; R15 slot simulator-only; NI cells binding in both runs; 2025-26 pool accepted; schema read allowed; Q5/Q6 as drafted). Written 2026-11-08 (DECISIONS 13:30 "Next: confirmatory phase", step 1). Registration = the FREEZE commit (to be recorded in a DECISIONS "R19 FREEZE" entry; nothing in this draft has standing before it).
 Modelled on `pipeline/r18/R18_PREREG.md` v5. Where this file says "as R18", the R18 text applies word for word with the substitutions R18→R19, R15→R19n, seed 18→19, `draw18`→`draw19`.
 Nothing here is informed by any R19 outcome: no R19 window has been drawn, downloaded or played. It IS informed by R18 outcomes and by 14 development iterations on R18's windows (§9, mandatory reading).
 Items listed in §12 are open: placeholders filled at freeze, or remaining questions.
@@ -111,8 +111,8 @@ As R18 §4, with these substitutions: arms = R19n (`ml`), Thr, BOLA, RobustMPC, 
 ## 6. Simulator CONF on the same draw
 
 R15's registered CONF procedure as parameterised for R18 (`conf_r18.py`, evaluator `none_j0`), parameterised again as `conf_r19.py`: `run_screen2` with fidelity none, one run, imod seeds (seed = i % 5); plan-k 76; R15-0 fc-dir / rq-map; BOLA `--bola-fix`; Fugu mode-c.
-- Sim `ml` = R19n via the fcabr runner (`run_fcabr_fid.py`, empty "none" profile, config `r19n`); sim `ml_r15` (descriptive, §1) = frozen R15 via the same runner. Comparators are run on the R19 windows (the R18 rows are not reusable). Preflight: bit-identical to the committed dev rows on 20 windows per arm, as REPRO20 did.
-- Scoring: `score_gate14 --expect-n 6000 --b 10000 --seed 19050`, analysis14 asserted at 19fbb188, then the §3.2 NI cells (`score_r19.ni_bar`, sha pinned). Bar = §3 simulator column. The binding gate call is the five-arm set (R19n + 4 comparators); `ml_r15` is scored in a separate descriptive call.
+- Sim `ml` = R19n via the fcabr runner (`run_fcabr_fid.py`, empty "none" profile, config `r19n`); sim `ml_r15` (descriptive, §1) = frozen R15 via the same runner. Comparators are run on the R19 windows (the R18 rows are not reusable). Preflight (`conf_r19.py preflight`): (1) frozen R15 through fcabr on 8 SEL windows equals the committed SEL rows (as R18); (2) R15 and R19n re-run on the first 20 windows of the R18 draw equal the committed dev rows, bit-identical, as REPRO20 did.
+- Scoring: `score_gate14 --expect-n 6000 --b 10000 --seed 19050`, analysis14 asserted at 19fbb188, then the §3.2 NI cells (`pipeline/r19/r19_bar.py` `ni_bar`, a port of claude/r19-sim `score_r19.ni_bar`, sha pinned), B 10,000, seed 19050. Bar = `r19_bar.run_bar('simulator', …)` = §3 simulator column. The binding gate call is the five-arm set (R19n + 4 comparators); `ml_r15` is scored in a separate descriptive call whose `sim_bar_pass` is labelled DESCRIPTIVE and decides nothing. Code: `pipeline/r14/w3/r19/conf_r19.py` (runner, lists, preflight, count) and `score_r19_sim.py` (sealed scorer; refuses without `--unblocked` and a DECISIONS header "R19 verdict unblocked"); the paired R19n − R15 table covers every analysis14 metric (pooled / slow / normal).
 - The final profile (members 0+2) is descriptive and may be omitted for compute, with the omission reported (as R18).
 - Simulator incomplete or refused = the simulator bar is NOT met.
 
@@ -121,10 +121,10 @@ R15's registered CONF procedure as parameterised for R18 (`conf_r18.py`, evaluat
 1. **Freeze commit of this file** + DECISIONS "R19 FREEZE" entry (header = commit time), after an independent review, before any draw. Records: the R19n package shas, the kit commit, draw19.py commit, the exact draw command, `--check` and `--check-listing` output with LISTING19.json sha256.
 2. **claude/r19-kit** = r18-kit 68a550b0 +
    - a five-arm tier (`ml` = r19n only) and `IDENTITY_R19.json` (the `ml` slot of `freeze/r19n/IDENTITY_r19n.json`; the simulator identity table keeps both slots; shas pinned), `r18_identity.py --check-frozen` run for both;
-   - `r19_report.py` / `r19_verdict.py`: the §3 bar (primaries, 12-cell NI via the pinned `score_r19.ni_bar`), the five-arm binding gate call, sensitivities, seed 19050, N = 6,000;
+   - `r19_report.py` (the R18 report format at N = 6,000, five arms; written with the kit) and `realdash14/r19_verdict.py` (written, §7.4): the §3 bar (primaries, 12-cell NI via the pinned `pipeline/r19/r19_bar.py`), the five-arm binding gate call, sensitivities, seed 19050, N = 6,000;
    - the once-only unseal marker and refusal list of R18 §6, unchanged;
    - synthetic end-to-end test and burned-window smoke (R18-draw windows, not R19 windows); independent checker sign-off.
-3. **draw19.py** (claude/r19-draw), `conf_r19.py`, `score_r19_sim.py`, simulator preflight; checker sign-off. Required changes to draw18.py are in §7.3.
+3. **draw19.py** (claude/r19-draw), `conf_r19.py`, `score_r19_sim.py`, simulator preflight; checker sign-off. Written and tested synthetically on claude/r19-prereg (§7.3, §7.4).
 4. **FROZEN, then the draw,** a data-only commit of the draw files onto the kit branch, the disjointness re-check, byte-identical copy of the draw directory into the kit tier with sha256 check.
 5. **Launch line in DECISIONS** before the first session: kit commit; sha256 of IDENTITY_R19.json and the four draw files; slice count N and the slice→worker map; report and verdict command lines pinned by sha; simulator shard count and conf_r19 commit; recompute tolerance.
 
@@ -139,6 +139,20 @@ Placed at `pipeline/r14/w3/r19/` so that the relative layout of draw18.py (W3 li
 6. **`--check-listing`** (no FROZEN needed): reads only the bucket LISTING (storage JSON API `…/b/puffer-data-release/o?prefix=YYYY-MM-&fields=nextPageToken,items(name,size,updated)`; the URL builder asserts no `alt=media`), asserts every day of every pool month has `video_sent` and `video_acked` with size > 1,000,000 bytes, and writes `LISTING19.json` (sorted keys; name → size, updated) printing its sha256; if the file exists it compares and exits non-zero on any difference, never overwriting. Run on the real bucket 2026-11-08: 1,276 objects, sha256 928c698c…e292fa, repeat run MATCH (the committed `LISTING19.json`). CA bundle from `R19_CA_BUNDLE` / `SSL_CERT_FILE`.
 7. Unchanged from draw18.py: `is_slow_fn` (sha-checked draw14), `index_lists_check` (d1), `days_of`, the streaming and window rule, the `enrich_select` cross-check, the N and stratum asserts, the disjointness assert, `natural_slow_share`, output formats.
 8. `test_draw19.py` (synthetic, scratch dirs, real sha-checked draw14; prints `TEST_DRAW19_OK`; ≈13 s): pool constants and 12-month order; guards (no `--go`, no FROZEN, no pinned listing, a changed live listing — nothing written); R18 draw absent refuses; n = 6,000 / 3,000 slow and `npz_sha256`; shortfall pass 1; shortfall pass 2 (extension sets `…x`); crash-restart byte-identical to an uninterrupted run, tampered order refuses, re-run after draw19.json refuses; reserve rule (1 and 2 failures substitute in order, 3 exit); listing (no `alt=media`, header-only day refused, WRITTEN / MATCH / DIFFER, never overwrites, `--check-listing` never calls `stream`).
+
+### 7.4 Analysis, verdict and simulator code (implemented on claude/r19-prereg; synthetic tests only; the browser kit runner and report are claude/r19-kit)
+
+| file | what | test |
+|---|---|---|
+| `pipeline/r19/r19_bar.py` | the ONE bar module: `ZBAR` (browser 2.81, simulator 4.0), `ni_bar` (12 cells, margins 0.25 s / 0.05 / 1.0, one-sided 95% lower bound, Holm 12, p = (1 + #{bootstrap mean + margin ≤ 0}) / (B + 1)), `primaries_ok`, `run_bar` (primaries AND NI), `ni_power` | `test_r19_verdict.py` |
+| `realdash14/r19_verdict.py` | browser verdict, port of r18_verdict.py: one five-arm `FG.gate` call (analysis14 19fbb188, B 10,000, seed 19050, frozen_n 6,000) + `ni_bar` on the windows where all five arms have a value; bar = `run_bar('browser', …)`; R18 imputation (ML ARM failure → worst, comparator → best, HARNESS_PERSIST → complete case), refusals, sensitivities and the once-only unseal marker (`UNSEAL_ONCE_MARKER.json` in the out dir AND `~/.r19_unsealed`, env `R19_HOME_MARKER`; second unseal exits 3); output `r19_verdict.json`; refuses an identity table with `ml_r15` | `realdash14/tests/test_r19_verdict.py` (pytest, 8 tests) |
+| `pipeline/r14/w3/r19/conf_r19.py` | simulator runner (lists, preflight incl. dev-row bit-identity, rows, count); slots from `IDENTITY_R19_SIM.json` | `test_score_r19_sim.py` |
+| `pipeline/r14/w3/r19/score_r19_sim.py` | sealed simulator scorer; per slot a five-arm `score_gate14` call + `ni_bar` + `run_bar('simulator', …)`; r19n binding, r15 descriptive; paired R19n − R15 on every metric | `test_score_r19_sim.py` (prints `TEST_SCORE_R19_OK`) |
+| `pipeline/r19/IDENTITY_R19.json`, `IDENTITY_R19_SIM.json` | browser table (slot `ml` = r19n only) and simulator table (`ml` = r19n, `ml_r15` = frozen R15), from `freeze/r19n/IDENTITY_r19n.json` | loaded by both tests |
+
+- **What the tests show (synthetic rows, B 1,000; no real or R18/R19 data):** z bar per run (2.80 fails and 2.81 passes at the browser bar, 3.0 passes the browser and fails the simulator bar; 9 cells or a missing z fails); NI Holm over exactly 12 cells; an ML arm with startup 0.6 s worse fails all four startup NI cells while the primaries still pass, and `gate_holds` is only informational; no rebuffer advantage fails the primaries; a bad R15 descriptive slot leaves the simulator bar unchanged; `ni_power` reproduces §8's table (0.77 / 0.36 / 0.19 at SE 0.0388; 0.90 at 6,000); imputation directions; every refusal listed in §10; the once-only marker.
+- **Not tested here:** the real browser report format (`r19_report.py`, in the kit), the real fcabr runs, the preflights against real rows, `score_gate14` on real rows. The verdict tests run in an r18-kit checkout (they need `realdash14/`, `pipeline/r14/fcabr`, `pipeline/r14/w4`); `torch` is stubbed when absent (analysis never runs it).
+- **Pre-named effects for the report's achieved power (registered now):** P2 (rebuffer ratio vs Thr, browser): R15's R18 advantage 0.00184 and half of it, 0.00092 (Φ(effect/SE − 2.81)); NI cell `stall_count` vs BOLA: true advantages +0.042, +0.020, 0.000, −0.020 (§8 table), with this run's bootstrap SE.
 
 ## 8. Size and power
 
@@ -183,7 +197,7 @@ Placed at `pipeline/r14/w3/r19/` so that the relative layout of draw18.py (W3 li
 7. **The trigger transfer problem and its fix (12:30, 13:00, 13:30).** The k=1 ramp trigger of R19f/R19m_c3 (first-download goodput > 1.5 × top rung) fired in ≈ 69% of normal simulator windows but in 1/40 browser windows (0/15 normal), because the simulator runs with `first_dl=False` (no TCP slow start or time to first byte on segment 0) and the browser's first download is cold-connection-limited. Both frozen candidates would therefore have acted almost exactly like R15 in the browser and their simulator gains would not have transferred. R19n evaluates the trigger at k = 2 on a warm download. Browser smoke on the same 40 dev windows: the trigger fired in 12/40 (normal 12/15, slow 0/25), equal to the simulator's 12/40; identity OK; 0 harness errors; in the 28 non-trigger windows decisions were identical to R15. Normal windows: VMAF +0.32, delivered bitrate +167 kbps, 0 stalls in both, startup +0.05 s mean. R19n was chosen after seeing that smoke.
 8. **The dev windows are R18's.** R19's development data (4,000 simulator windows; the 40 smoke windows, selected from R18's draw by the simulator R19a rows and a seeded pick) are the same windows on which R15 lost its gate. The R15 R18 browser data (unsealed) was used to score R15 under the NI bar and to learn that `stall_count` vs BOLA is the tightest browser cell (R15 lower bound −0.022 vs −0.05, headroom 0.028), after R18 was unsealed.
 9. **R19n dev facts as known at freeze:** simulator full dev: 10/10 primaries, min z 6.96 (half A 6.44, half B 3.69); do-no-harm holds (0 cells, also strict); NI bar met, tightest cell stall_count vs BOLA lower bound +0.078 (margin −0.05), vmaf_p5 vs Fugu −0.38 (margin −1.0); informational 80-cell family: 3 violations (startup vs Thr and BOLA −0.040 s; total_bytes vs BOLA). R19n delivers 31.7 kbps less than Fugu and 0.22 lower vmaf_p5 (sim). These stay reported cells.
-10. **Schema read.** With coordinator permission (DECISIONS 13:50) one header-only range read (first 1,024 bytes, gzip prefix) of ONE 2025 file was made on 2026-11-08 to confirm column names; only the header line was printed and no row was used or stored (FRESH_DATA.md §7). This is the only object content read by the R19 preparation.
+10. **Schema reads.** With coordinator permission (DECISIONS 13:50 and its follow-up), header-only range reads (first 1,024 bytes, gzip prefix, decompressed in memory, only the header line printed, no row used or stored) of FOUR objects on 2026-11-08: `video_sent` 2025-03-01 (twice, the first attempt printed unreadable gzip bytes), `video_acked` 2025-03-01, `video_sent` 2026-10-01 and `video_acked` 2026-10-01 (FRESH_DATA.md §7). These are the only object contents read by the R19 preparation.
 11. **Further disclosures carried over from R18:** 2-hour tool caps and resumed jobs, duplicated rows resolved by the verified-pair rule, the reduced exclusion set (13,817 vs 28,202 recordings, now immaterial for a 2025-26 pool), sealed blobs in r17-kit history, the fastSwitch-off replicate omitted. New: the draw months are a seeded sample of 21 months, a different Puffer era from all earlier data (FRESH_DATA.md); N = 6,000; the R15 slot is simulator-only.
 
 ## 10. Verdict, unseal, recompute
@@ -202,10 +216,24 @@ Final report and paper (Ukrainian first) report, whatever R19 shows: R15's simul
 
 ## 12. Decisions taken and what remains
 
-Decided (DECISIONS 13:50): N = 6,000 in both runs (10 months × 300 + 300); 2025-26 pool accepted; schema header read allowed; R15 slot simulator-only; NI cells binding in both runs; 10-of-21 sample plus 2 reserves; bootstrap seed 19050 and arm-order prefix "19:".
+Decided (DECISIONS 13:50): N = 6,000 in both runs (10 months × 300 + 300); 2025-26 pool accepted; schema header read allowed; R15 slot simulator-only; NI cells binding in both runs; 10-of-21 sample plus 2 reserves; bootstrap seed 19050 and arm-order prefix "19:". Follow-up approval: header reads of `video_acked` and of a 2026 `video_sent`/`video_acked` (done, §9 item 10).
 
-Remaining before the freeze:
-- Independent review of this file and of draw19.py (a session that has seen no R19 dev outcome beyond the prereg).
-- **Schema coverage gap:** only `video_sent` of one 2025 day was checked (columns include time (ns GMT), session_id, index, video_ts, size, rtt, delivery_rate, as `chunks_of_day` needs). The `video_acked` file, 2026 files and the rest of the pool were not read. A schema break in them would surface in the draw as an exception (not `NoChunks`) and a restart; Q: permit a header-only read of one `video_acked` and one 2026 file? 
-- Placeholders at freeze: freeze commit SHA and time; r19-kit commit; draw19.py and conf_r19 commits; LISTING19.json sha256 (re-run `--check-listing`, must MATCH 928c698c…); IDENTITY_R19.json shas; slice count and slice→worker map; R19n package file shas (from `freeze/r19n/PACKAGE.json`).
-- FRESH_DATA.md still says N = 4,000 / 200+200 in §3; it is superseded by this file's §4 (300 + 300, N = 6,000).
+Schema: `video_sent` (2025-03, 2026-10) and `video_acked` (2025-03, 2026-10) have every column `chunks_of_day` reads. Not checked: other days and months, and any row content.
+
+File shas on claude/r19-prereg at v3 (sha256, first 12 hex; the freeze records the full values and re-checks):
+
+| file | sha256 (12) |
+|---|---|
+| `pipeline/r19/r19_bar.py` | 6544e37f0f1b |
+| `realdash14/r19_verdict.py` | d259a53bd178 |
+| `pipeline/r14/w3/r19/draw19.py` | dd9ebffeb725 |
+| `pipeline/r14/w3/r19/conf_r19.py` | d6aee6d01de1 |
+| `pipeline/r14/w3/r19/score_r19_sim.py` | c3d8e1036598 |
+| `pipeline/r14/w3/r19/none_profile.json` | 9cf61ee85858 |
+| `pipeline/r19/IDENTITY_R19.json` | 54e484419dc2 |
+| `pipeline/r19/IDENTITY_R19_SIM.json` | 5ad1d1a398a2 |
+| `pipeline/r14/w3/r19/LISTING19.json` | 928c698cf78f (re-run `--check-listing` at freeze: must MATCH) |
+
+Placeholders that belong to others or to the freeze moment: freeze commit SHA and time; claude/r19-kit commit (browser runner, `r19_report.py`, `r19_run.sh`); slice count and slice→worker map; R19n package file shas (from `freeze/r19n/PACKAGE.json`); the independent review.
+Remaining work: independent review of this file and all code; a real-format check of `r19_verdict.py` against the kit's `r19_report.py` output (the synthetic report mirrors the R18 format); merging the W3-tree files (`pipeline/r14/w3/r19/`) and `realdash14/` into the freeze tree.
+- FRESH_DATA.md §3 carries v0 numbers (N = 4,000 / 200+200); superseded by §4 of this file (300 + 300, N = 6,000).
