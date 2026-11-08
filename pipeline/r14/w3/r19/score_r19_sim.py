@@ -26,6 +26,7 @@ G = W3 / "gate14"
 sys.path[:0] = [str(HERE), str(G), str(ROOT / "pipeline" / "r19")]
 import conf_r19 as CF  # noqa: E402
 import r19_bar as BAR  # noqa: E402
+import r19_unseal as UN  # noqa: E402
 
 A14 = "19fbb1887094aec97f8317747ae72c9750a47d469c4044195d8ee4e5d10dd240"
 SEED = 19050
@@ -34,17 +35,15 @@ BINDING_SLOT = "r19n"
 
 
 def unblocked_line() -> str | None:
-    """The first DECISIONS header (origin/main) containing 'R19 verdict unblocked', else None."""
-    subprocess.run(["git", "-C", str(ROOT), "fetch", "-q", "origin", "main"], capture_output=True)
-    txt = subprocess.run(["git", "-C", str(ROOT), "show", "origin/main:DECISIONS.md"], capture_output=True, text=True).stdout
-    return next((ln for ln in txt.splitlines() if ln.startswith("## ") and "R19 verdict unblocked" in ln), None)
+    """The first DECISIONS header (origin/main) containing 'R19 verdict unblocked', else None (pipeline/r19/r19_unseal.py)."""
+    return UN.unblocked_line(ROOT)
 
 
-def guard():
+def guard(root=None, out_dir=None):
+    """M5: needs --unblocked AND the DECISIONS line on origin/main AND no CONF19_SIM.json/.md anywhere AND no origin claude/r19-unsealed-sim; the marker is committed and pushed."""
     if "--unblocked" not in sys.argv:
         raise SystemExit("score_r19_sim: SEALED (prereg §6): needs --unblocked after the coordinator's 'R19 verdict unblocked'")
-    if unblocked_line() is None:
-        raise SystemExit("score_r19_sim: REFUSED: no DECISIONS header 'R19 verdict unblocked' on origin/main")
+    UN.guard("sim", root or ROOT, out_dir or HERE, " ".join(sys.argv))
 
 
 def write_cand(name, ml, comps, n, base=None):
@@ -98,7 +97,7 @@ def score_slot(slot, ml, comps, ids, A, b, n, base, standin, analysis_ref):
     z = g["primary_z"]
     assert len(z) == 10
     boot = A.Boot([A.recording_of(ml[i]) for i in ids], b, SEED)
-    ni = BAR.ni_bar(A, ml, comps, ids, boot)
+    ni = BAR.ni_bar(A, ml, comps, ids, boot)                  # M4: raises NIIncomplete on any missing / non-finite NI metric (never a silent pass)
     bar = BAR.run_bar("simulator", g["primary_all_rejected"], z, ni)
     se = next(((o["advantage"] - o["lower95_onesided"]) / 1.6449 for o in ni["cells"] if (o["comparator"], o["metric"]) == ("dashjs_bola", "stall_count")), None)
     return {"slot": slot, "config": CF.SLOTS[slot], "role": "TESTED (binding)" if slot == BINDING_SLOT else "DESCRIPTIVE (decides nothing)", "z": z, "min_z": min(z.values()),

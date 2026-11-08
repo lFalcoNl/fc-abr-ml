@@ -65,7 +65,7 @@ def write_report(tmp, scores=None, nw=NW, mutate=None, prov_mut=None, identity=N
         wins.append(w); srows.append({"i": i, "arms": pl})
     ident = identity or IDENT
     prov = {"verdict_input": "OK", "refusal_reasons": [], "arms": ID.arms(ident), "identity_table": {s: ident[s] for s in ident}, "n_expected_windows": nw, "natural_slow_share": 0.07,
-            "env_values": ENV, "row_sha256": {"mismatch": 0}, "causes": {}, "report_commit": "x", "tips": {}, "identity_table_sha256": "0" * 64, "draw_files_sha256": {}, "classes": {}}
+            "env_values": ENV, "row_sha256": {"unmatched_logs_ignored": 0}, "causes": {}, "report_commit": "x", "tips": {}, "identity_table_sha256": "0" * 64, "draw_files_sha256": dict(LAUNCH), "classes": {}}
     if prov_mut: prov_mut(prov)
     rep = tmp / "rep"; rep.mkdir()
     (rep / "provenance.json").write_text(json.dumps(prov)); (rep / "windows.json").write_text(json.dumps(wins))
@@ -74,16 +74,28 @@ def write_report(tmp, scores=None, nw=NW, mutate=None, prov_mut=None, identity=N
     return rep
 
 
-def unseal(tmp, monkeypatch, rep, name="out", nw=NW):
+LAUNCH = {"draw19.json": "1" * 64, "draw19_windows.npz": "2" * 64}
+
+
+def launch_file(tmp, launch=None):
+    p = Path(tmp) / "launch_shas.json"
+    p.write_text(json.dumps(LAUNCH if launch is None else launch))
+    return str(p)
+
+
+NOGUARD = lambda *a, **k: None  # noqa: E731  (the M5 git guard has its own tests below)
+
+
+def unseal(tmp, monkeypatch, rep, name="out", nw=NW, guard=NOGUARD):
     monkeypatch.setenv("R19_HOME_MARKER", str(tmp / "home_marker"))
     out = tmp / name
-    rc = V.main(["--report", str(rep), "--mode", "unseal", "--out", str(out), "--identity", str(IDENT_FILE)], _b=B_TEST, _guard=False, _expect=nw)
+    rc = V.main(["--report", str(rep), "--mode", "unseal", "--out", str(out), "--identity", str(IDENT_FILE), "--launch-shas", launch_file(tmp)], _b=B_TEST, _guard=False, _expect=nw, _unseal_guard=guard)
     return rc, out, json.loads((out / "r19_verdict.json").read_text())
 
 
 def refused(tmp, rep, capsys, mode="verify", nw=NW):
     with pytest.raises(SystemExit) as e:
-        V.main(["--report", str(rep), "--mode", mode, "--out", str(tmp / "o"), "--identity", str(IDENT_FILE)], _b=B_TEST, _guard=False, _expect=nw)
+        V.main(["--report", str(rep), "--mode", mode, "--out", str(tmp / "o"), "--identity", str(IDENT_FILE), "--launch-shas", launch_file(tmp)], _b=B_TEST, _guard=False, _expect=nw, _unseal_guard=NOGUARD)
     return e.value.code, capsys.readouterr().out
 
 
@@ -135,7 +147,7 @@ def test_ni_bar_cells_and_holm():
 # ------------------------------------------------------------------ verdict
 def test_verify_and_clean_pass_and_once_only(tmp_path, monkeypatch, capsys):
     rep = write_report(tmp_path)
-    assert V.main(["--report", str(rep), "--mode", "verify", "--out", str(tmp_path / "o"), "--identity", str(IDENT_FILE)], _b=B_TEST, _guard=False, _expect=NW) == 0
+    assert V.main(["--report", str(rep), "--mode", "verify", "--out", str(tmp_path / "o"), "--identity", str(IDENT_FILE), "--launch-shas", launch_file(tmp_path)], _b=B_TEST, _guard=False, _expect=NW) == 0
     assert "VERIFY PASS" in capsys.readouterr().out
     rc, out, res = unseal(tmp_path, monkeypatch, rep)
     a = res["arms"]["ml"]
@@ -217,3 +229,162 @@ def test_imputation_ml_worst_comparator_best(tmp_path):
     assert vals["fugu"][11]["vmaf_mean"] == max(x["primary"]["vmaf_mean"] for x in played11.values())
     assert 12 not in vals["dashjs_bola"] and acct["dashjs_bola"]["dropped_complete_case"] == 1                    # HARNESS_PERSIST -> complete case
     assert acct["ml"]["imputed_worst"] == 1 and acct["fugu"]["imputed_best"] == 1
+
+
+# ------------------------------------------------------------------ review fixes (DECISIONS 2026-11-08 14:20)
+def test_m4_ni_bar_refuses_missing_or_nonfinite_metric():
+    """M4: an all-missing (or partly missing) NI metric used to pass with lower95 = 0; it must now refuse."""
+    sc = make_scores()
+    key = {"dashjs_throughput": "dashjs_throughput", "dashjs_bola": "dashjs_bola", "released_robustmpc": "robustmpc", "released_fugu": "fugu"}
+    ids = sorted(sc)
+    boot = AN.Boot([f"rec{i // 2}" for i in ids], B_TEST, 19050)
+
+    def cells(drop_ml=None, drop_comp=None, frac=1.0):
+        ml = {i: {"m": dict(sc[i]["ml"])} for i in ids}
+        comps = {k: {i: {"m": dict(sc[i][s])} for i in ids} for k, s in key.items()}
+        for i in ids[: int(len(ids) * frac)]:
+            if drop_ml:
+                for d in (ml[i]["m"], ml[i]["m"].get("primary", {})):
+                    d.pop(drop_ml, None)
+            if drop_comp:
+                for d in (comps["dashjs_bola"][i]["m"], comps["dashjs_bola"][i]["m"].get("primary", {})):
+                    d.pop(drop_comp, None)
+        return ml, comps
+    ml, comps = cells()
+    assert BAR.ni_bar(AN, ml, comps, ids, boot)["all_noninferior_holm"]                                    # control: complete data passes
+    for kw in ({"drop_ml": "vmaf_p5"}, {"drop_comp": "stall_count"}, {"drop_ml": "startup_time_s", "frac": 0.1}):
+        ml, comps = cells(**kw)
+        with pytest.raises(BAR.NIIncomplete):
+            BAR.ni_bar(AN, ml, comps, ids, boot)
+    ml, comps = cells()
+    ml[ids[0]]["m"]["vmaf_p5"] = float("nan")
+    with pytest.raises(BAR.NIIncomplete):
+        BAR.ni_bar(AN, ml, comps, ids, boot)
+    with pytest.raises(BAR.NIIncomplete):
+        BAR.ni_bar(AN, {}, {k: {} for k in key}, [], boot)
+
+
+def test_m2_launch_line_shas(tmp_path, capsys):
+    rep = write_report(tmp_path)
+    bad = dict(LAUNCH, **{"draw19.json": "f" * 64})
+    code, msg = refused_with(tmp_path, rep, capsys, launch=bad)
+    assert code == 2 and "differs from the launch line" in msg and "draw19.json" in msg
+    code, msg = refused_with(tmp_path, rep, capsys, launch=dict(LAUNCH, **{"draw19_windows.npz": "e" * 64}))
+    assert code == 2 and "draw19_windows.npz" in msg
+    code, msg = refused_with(tmp_path, rep, capsys, launch={"draw19.json": LAUNCH["draw19.json"]})
+    assert code == 2 and "launch-line shas" in msg
+    code, msg = refused_with(tmp_path, rep, capsys, launch={})
+    assert code == 2
+    with pytest.raises(SystemExit):                                   # --launch-shas is mandatory
+        V.main(["--report", str(rep), "--mode", "verify", "--out", str(tmp_path / "o"), "--identity", str(IDENT_FILE)], _guard=False, _expect=NW)
+    capsys.readouterr()
+
+
+def refused_with(tmp, rep, capsys, launch, mode="verify"):
+    with pytest.raises(SystemExit) as e:
+        V.main(["--report", str(rep), "--mode", mode, "--out", str(tmp / "o"), "--identity", str(IDENT_FILE), "--launch-shas", launch_file(tmp, launch)], _b=B_TEST, _guard=False, _expect=NW, _unseal_guard=NOGUARD)
+    return e.value.code, capsys.readouterr().out
+
+
+def test_m2_run_script_requires_the_launch_line_shas():
+    import subprocess
+    env = {k: v for k, v in __import__("os").environ.items() if not k.startswith("R19_")}
+    r = subprocess.run(["sh", str(ROOT / "pipeline" / "realdash14" / "r19_run.sh"), "0", "60"], capture_output=True, text=True, env=env, cwd=ROOT)
+    assert "R19_FAILED launch line" in r.stdout and "mandatory" in r.stdout, (r.stdout, r.stderr)
+    src = (ROOT / "pipeline" / "realdash14" / "r19_run.sh").read_text()
+    assert "r19_sealed_check.py" in src and "-n \"${R19_DRAW19_JSON_SHA256:-}\"" in src
+
+
+def test_b1_sealed_check_refuses_sealed_names(tmp_path):
+    import r19_sealed_check as SC
+    assert SC.offending(ROOT) == [], SC.offending(ROOT)                                          # the kit tree itself is clean
+    for rel in ("a/lists/reserve_fresh.json", "x/holdout14b.json", "x/stageB14.json", "d/windows4_test.npz", "r/realdash14/stagedata/f", "r/results/stage1/a", "r/runs/stage2.log"):
+        t = tmp_path / rel.replace("/", "_"); (t / Path(rel).parent).mkdir(parents=True); (t / rel).write_text("x")
+        assert SC.offending(t), rel
+        with pytest.raises(SystemExit):
+            SC.assert_clean(t)
+    ok = tmp_path / "ok"; (ok / "realdash14/runs/r19").mkdir(parents=True); (ok / "realdash14/runs/r19/r19_0.jsonl").write_text("x")
+    SC.assert_clean(ok)
+
+
+def test_m6_harness_persist_over_2pct_forces_bar_not_met(tmp_path, monkeypatch, capsys):
+    def hp(i, w, pl):
+        if i < 4:                                                    # 4/120 = 3.3% of windows
+            w["arms"]["fugu"]["status"] = "HARNESS_PERSIST"; pl.pop("fugu")
+    rep = write_report(tmp_path, mutate=hp)
+    rc, out, res = unseal(tmp_path, monkeypatch, rep)
+    a = res["arms"]["ml"]
+    assert "BROWSER BAR NOT MET" in capsys.readouterr().out and a["browser_bar_pass"] is False and a["browser_bar_pass_if_not_forced"] is True
+    assert res["binding"]["ml"]["browser_bar_pass"] is False and "HARNESS_PERSIST" in a["bar_not_met_reason"]
+    assert res["verdict"]["home_marker"] == str(tmp_path / "home_marker") and res["verdict"]["launch_shas"] == LAUNCH
+
+
+def _scratch_origin(tmp):
+    import subprocess
+    git = lambda *a, cwd=None: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True, capture_output=True, text=True)  # noqa: E731
+    bare, work = tmp / "origin.git", tmp / "work"
+    git("init", "-q", "--bare", "-b", "main", str(bare))
+    git("clone", "-q", str(bare), str(work))
+    git("checkout", "-q", "-b", "main", cwd=work)
+    (work / "DECISIONS.md").write_text("# D\n## 2026-11-08 14:20 something\n")
+    git("add", "DECISIONS.md", cwd=work); git("commit", "-q", "-m", "init", cwd=work); git("push", "-q", "origin", "main", cwd=work)
+    return git, bare, work
+
+
+def test_m5_unseal_guard_decisions_line_outputs_and_pushed_marker(tmp_path):
+    import r19_unseal as UN
+    git, bare, work = _scratch_origin(tmp_path)
+    out = tmp_path / "out"
+    with pytest.raises(SystemExit, match="no DECISIONS header"):                                  # 1. no 'R19 verdict unblocked' line on origin/main
+        UN.guard("verdict", work, out, "cmd")
+    assert not UN.remote_marker_exists("verdict", work)
+    (work / "DECISIONS.md").write_text("# D\n## 2026-11-09 10:00 R19 verdict unblocked (both runs complete)\n")
+    git("commit", "-q", "-am", "unblock", cwd=work); git("push", "-q", "origin", "main", cwd=work)
+    (work / "realdash14").mkdir(); (work / "realdash14" / "r19_verdict.json").write_text("{}")      # 2. an earlier output anywhere in the repo
+    with pytest.raises(SystemExit, match="already exists"):
+        UN.guard("verdict", work, out, "cmd")
+    (work / "realdash14" / "r19_verdict.json").unlink()
+    m = UN.guard("verdict", work, out, "cmd")                                                    # 3. first unseal: marker committed AND pushed
+    assert m.is_file() and UN.remote_marker_exists("verdict", work)
+    assert git("ls-remote", "--heads", str(bare), "claude/r19-unsealed-verdict").stdout.strip()
+    assert "R19 unseal started: verdict" in git("log", "-1", "--format=%s", cwd=work).stdout
+    clone2 = tmp_path / "work2"                                                                  # a fresh container, new --out: still refused (remote marker)
+    git("clone", "-q", str(bare), str(clone2))
+    with pytest.raises(SystemExit, match="claude/r19-unsealed-verdict"):
+        UN.guard("verdict", clone2, tmp_path / "other_out", "cmd")
+    (clone2 / "pipeline" / "r14" / "w3" / "r19").mkdir(parents=True); (clone2 / "pipeline/r14/w3/r19/CONF19_SIM.json").write_text("{}")   # the simulator has its own marker + output check
+    with pytest.raises(SystemExit, match="already exists"):
+        UN.guard("sim", clone2, tmp_path / "o3", "cmd")
+    (clone2 / "pipeline/r14/w3/r19/CONF19_SIM.json").unlink()
+    assert UN.guard("sim", clone2, tmp_path / "o3", "cmd").is_file() and UN.remote_marker_exists("sim", clone2)
+
+
+def test_m5_verdict_unseal_calls_the_guard_before_computing(tmp_path, monkeypatch):
+    rep = write_report(tmp_path)
+    seen = []
+
+    def deny(kind, root, out, cmd):
+        seen.append(kind)
+        raise SystemExit("UNSEAL REFUSED: test")
+    with pytest.raises(SystemExit):
+        unseal(tmp_path, monkeypatch, rep, guard=deny)
+    assert seen == ["verdict"] and not (tmp_path / "out" / "r19_verdict.json").exists() and not (tmp_path / "out" / "UNSEAL_ONCE_MARKER.json").exists()
+
+
+def test_m8_real_r19_report_output_through_the_verdict(tmp_path, monkeypatch):
+    """M8: r19_report.assemble/main output (synthetic sessions behind the fake git source) -> check_report -> run_unseal; no hand-built report."""
+    import test_r19_e2e as E
+    nw = 40
+    out, prov, idf = E.run_report(tmp_path, nw=nw)
+    assert prov["verdict_input"] == "OK"
+    launch = {"draw19.json": prov["draw_files_sha256"]["draw19.json"], "draw19_windows.npz": prov["draw_files_sha256"]["draw19_windows.npz"]}
+    ident = ID.load(idf)
+    reasons, p2, wins, scores = V.check_report(out, ident, nw, launch)
+    assert reasons == [], reasons
+    assert V.check_report(out, ident, nw, dict(launch, **{"draw19.json": "0" * 64}))[0]                       # launch mismatch on the real report refuses
+    monkeypatch.setenv("R19_HOME_MARKER", str(tmp_path / "home_marker"))
+    o = tmp_path / "verdict_out"
+    rc = V.main(["--report", str(out), "--mode", "unseal", "--out", str(o), "--identity", str(idf), "--launch-shas", launch_file(tmp_path, launch)], _b=B_TEST, _guard=False, _expect=nw, _unseal_guard=NOGUARD)
+    res = json.loads((o / "r19_verdict.json").read_text())
+    assert rc == 0 and set(res["arms"]) == {"ml"} and len(res["arms"]["ml"]["primary_z"]) == 10 and len(res["arms"]["ml"]["ni"]["cells"]) == 12
+    assert res["provenance"]["draw_files_sha256"]["draw19.json"] == launch["draw19.json"] and res["arms"]["ml"]["bar"]["kind"] == "browser"

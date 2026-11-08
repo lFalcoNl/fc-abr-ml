@@ -4,7 +4,7 @@
 # N (the slice count) is a parameter (60 workers planned). Pushes claude/r19-K every 4 windows (play14 RowSync; R19_BR overrides the prefix: r19H for re-plays, r19R for a reassigned slice). ML identity comes ONLY from the identity table.
 #   RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r19_run.sh K N TIERDIR      TIERDIR = repo-relative directory of draw19's four output files (draw19.json draw19_windows.npz draw19_windows.sha256 DRAW19.json), default pipeline/r19/draw
 #   R19_REPLAY_LIST=<replay_sessions.json from r19_report.py> restricts the run to the listed windows (whole windows, no slicing; provenance stays single-source per window)
-#   R19_TAGX=<suffix> (the tag is r19<suffix>_K; r19_report reads r19H files). R19_DRAW19_JSON_SHA256 / R19_DRAW19_NPZ_SHA256 (launch line) are checked when set.
+#   R19_TAGX=<suffix> (the tag is r19<suffix>_K; r19_report reads r19H files). R19_DRAW19_JSON_SHA256 / R19_DRAW19_NPZ_SHA256 (launch line) are MANDATORY (M2; only the test-only synthetic mode may omit them).
 #   Test-only synthetic mode (R19_SYNTHETIC=1 R19_SYNTHETIC_SRC=DIR R19_PLAY_S=SECONDS): draw files from DIR, no push, output in realdash14/runs/r19synth.
 set -u
 K=${1:?slice}; N=${2:?slices}; TIERDIR=${3:-pipeline/r19/draw}
@@ -13,6 +13,10 @@ BR=${R19_BR:-r19}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 python3 -I realdash14/sealed_guard.py || { echo "R19_FAILED sealed_guard $K"; exit 1; }
+python3 -I realdash14/r19_sealed_check.py || { echo "R19_FAILED r19_sealed_check $K (sealed or protected name in the tree)"; exit 1; }
+if [ "${R19_SYNTHETIC:-0}" != 1 ]; then
+  [ -n "${R19_DRAW19_JSON_SHA256:-}" ] && [ -n "${R19_DRAW19_NPZ_SHA256:-}" ] || { echo "R19_FAILED launch line: R19_DRAW19_JSON_SHA256 and R19_DRAW19_NPZ_SHA256 are mandatory"; exit 1; }
+fi
 ARMS=$(python3 -I realdash14/r19_identity.py --arms) || { echo "R19_FAILED identity table"; exit 1; }
 # the configured ML slot: frozen base verifies AND named.tree_sha256 equals the table
 python3 -I realdash14/r19_identity.py --check-frozen | tee /tmp/r19_check_$K.txt | grep -q "^FROZEN OK" || { echo "R19_FAILED identity (frozen base / tree hash)"; cat /tmp/r19_check_$K.txt; exit 1; }
@@ -20,8 +24,10 @@ export RD14_FCABR_CONFIG=$(python3 -I realdash14/r19_identity.py --primary-confi
 export RD14_ML_CONFIGS=$(python3 -I realdash14/r19_identity.py --ml-configs)            # {} (one ML slot)
 sh pipeline/realdash14/materialize_r19.sh "$TIERDIR/draw19.json" "$TIERDIR/draw19_windows.npz" "$TIERDIR/draw19_windows.sha256" "$TIERDIR/DRAW19.json" || { echo "R19_FAILED materialize $K"; exit 1; }
 export RD17_DATA=${RD17_DATA:-/home/user/r17data}
-if [ -n "${R19_DRAW19_JSON_SHA256:-}" ]; then [ "$(sha256sum "$RD17_DATA/draw19.json" | cut -d' ' -f1)" = "$R19_DRAW19_JSON_SHA256" ] || { echo "R19_FAILED draw19.json sha256 differs from the launch line"; exit 1; }; fi
-if [ -n "${R19_DRAW19_NPZ_SHA256:-}" ]; then [ "$(sha256sum "$RD17_DATA/draw19_windows.npz" | cut -d' ' -f1)" = "$R19_DRAW19_NPZ_SHA256" ] || { echo "R19_FAILED draw19_windows.npz sha256 differs from the launch line"; exit 1; }; fi
+if [ "${R19_SYNTHETIC:-0}" != 1 ]; then
+  [ "$(sha256sum "$RD17_DATA/draw19.json" | cut -d' ' -f1)" = "$R19_DRAW19_JSON_SHA256" ] || { echo "R19_FAILED draw19.json sha256 differs from the launch line"; exit 1; }
+  [ "$(sha256sum "$RD17_DATA/draw19_windows.npz" | cut -d' ' -f1)" = "$R19_DRAW19_NPZ_SHA256" ] || { echo "R19_FAILED draw19_windows.npz sha256 differs from the launch line"; exit 1; }
+fi
 python3 -I realdash14/r19_tier_convert.py --tier-dir "$RD17_DATA" --out-prefix "$RD17_DATA/r19tier" || { echo "R19_FAILED converter refused"; exit 1; }
 PREFIX=$RD17_DATA/r19tier
 LIST="${PREFIX}_ids.json"; SL="--slice $K/$N"

@@ -9,7 +9,7 @@ BAR (R19_PREREG §3) = r19_bar.run_bar('browser', ...) = all 10 primaries Holm-r
 pooled) Holm-met (r19_bar.ni_bar, same seed/B, the windows on which all five arms have a value).  analysis14's gate_holds / secondary_ok / the 80-cell family are reported, NOT part of the bar.
 Failed sessions are handled BEFORE analysis14 (unmodified): ARM failure of the ML slot -> the window's WORST value over all arms that played it; ARM failure of a comparator -> the window's BEST value;
 HARNESS_PERSIST -> complete case for that arm; > 2% of 6000 windows = deviation (computed here).
-Refusals: unusable report, identity table mismatch, missing session / IDENTITY_FAIL / UNCLASSIFIED / pending HARNESS, env not single-valued, row_sha256 mismatch, ML first-rung > 2%, a window with no scored arm.
+Refusals: unusable report, identity table mismatch, missing session / IDENTITY_FAIL / UNCLASSIFIED / pending HARNESS, env not single-valued, launch-line sha mismatch (--launch-shas), ML first-rung > 2%, a window with no scored arm.
 Descriptive, never binding: per-stratum and per-month tables, achieved power (P2 and the stall_count-vs-BOLA NI cell at pre-named effects), sensitivities (symmetric worst-arm imputation, look-1 Fugu rule, complete case, ML&Thr complete)."""
 import argparse, collections, gzip, hashlib, json, math, os, subprocess, sys, time
 from pathlib import Path
@@ -19,6 +19,7 @@ sys.path[:0] = [str(ROOT / "realdash14"), str(ROOT / "pipeline" / "r14"), str(RO
 sys.path.insert(0, str(ROOT / "pipeline" / "r19"))
 import r18_identity as ID  # noqa: E402
 import r19_bar as BAR  # noqa: E402
+import r19_unseal as UN  # noqa: E402
 DEFAULT_IDENTITY = ROOT / "pipeline" / "r19" / "IDENTITY_R19.json"
 GN = {"robustmpc": "released_robustmpc", "fugu": "released_fugu"}; ZBAR = BAR.ZBAR["browser"]; SEED = 19050; B = 10000; N = 6000
 P2_EFFECTS = (0.00184, 0.00092)                    # pre-named (R19_PREREG §8): R15's R18 browser P2 advantage (Thr - ML rebuffer ratio, positive = ML better) and half of it
@@ -138,7 +139,18 @@ def breakdown(an, wins, vals, ml_slot, key):
 
 
 # ---------------------------------------------------------------- checks
-def check_report(rep, ident, expect=N):
+LAUNCH_KEYS = ("draw19.json", "draw19_windows.npz")
+
+
+def launch_mismatch(prov, launch):
+    """M2: the draw files' sha256 in the report provenance must equal the launch line.  `launch` = {"draw19.json": sha, "draw19_windows.npz": sha} (--launch-shas FILE); mandatory."""
+    if not isinstance(launch, dict) or any(not isinstance(launch.get(k), str) or len(launch[k]) != 64 for k in LAUNCH_KEYS):
+        return [f"no usable launch-line shas (--launch-shas FILE with {LAUNCH_KEYS}, 64-hex each)"]
+    got = prov.get("draw_files_sha256") or {}
+    return [f"draw file sha256 differs from the launch line: {k} report {got.get(k)} != launch {launch[k]}" for k in LAUNCH_KEYS if got.get(k) != launch[k]]
+
+
+def check_report(rep, ident, expect=N, launch=None):
     """-> (reasons, prov, wins, scores). Pure reading + checks; prints nothing."""
     prov = json.loads((rep / "provenance.json").read_text()); wins = json.loads((rep / "windows.json").read_text()); reasons = []
     if prov.get("verdict_input") != "OK": reasons.append(f"report is {prov.get('verdict_input')}: {prov.get('refusal_reasons')}")
@@ -149,11 +161,11 @@ def check_report(rep, ident, expect=N):
     badst = [(w["i"], s, w["arms"].get(s, {}).get("status")) for w in wins for s in ARMS if w["arms"].get(s, {}).get("status") not in OK_STATUSES]
     if badst: reasons.append(f"{len(badst)} (window, arm) sessions neither a row nor a final classified failure (MISSING / pending HARNESS / UNCLASSIFIED / IDENTITY_FAIL), first {badst[:5]}")
     if len(prov.get("env_values", [])) != 1 or "null" in prov.get("env_values", []): reasons.append("Chrome/torch environment identity not single-valued")
-    if (prov.get("row_sha256") or {}).get("mismatch"): reasons.append("row_sha256 mismatch")
     for s in MLS:                                                                    # recomputed here, independent of the report's own number
         fr = [w["arms"][s].get("first_rung") for w in wins if w["arms"][s]["status"] == "ok"]; mode = max(set(fr), key=fr.count) if fr else None
         if sum(1 for x in fr if x != mode) > 0.02 * expect: reasons.append(f"ML first-rung of {s} deviates on > 2% of windows")
     if "ml_r15" in ident: reasons.append("browser identity table has a slot ml_r15: R15 is not played in the R19 browser run")
+    reasons += launch_mismatch(prov, launch)
     scores = {}
     for r in map(json.loads, gzip.open(rep / "scores.jsonl.gz", "rt")): scores[r["i"]] = r
     if len(scores) != len(wins): reasons.append("scores.jsonl.gz does not cover every window")
@@ -210,20 +222,34 @@ def ni_by_stratum(an, wins, vals, ml_slot, b):
     return out
 
 
-def main(argv=None, *, _b=B, _guard=True, _expect=N):
-    ap = argparse.ArgumentParser(); ap.add_argument("--report", required=True); ap.add_argument("--mode", choices=["verify", "unseal"], default="verify"); ap.add_argument("--out", required=True); ap.add_argument("--identity", default=None)
+def main(argv=None, *, _b=B, _guard=True, _expect=N, _unseal_guard=None, _root=ROOT):
+    ap = argparse.ArgumentParser(); ap.add_argument("--report", required=True); ap.add_argument("--mode", choices=["verify", "unseal"], default="verify"); ap.add_argument("--out", required=True); ap.add_argument("--identity", default=None); ap.add_argument("--launch-shas", required=True)
     a = ap.parse_args(argv); rep = Path(a.report); out = Path(a.out)
     if _guard and subprocess.run([sys.executable, "-I", str(ROOT / "realdash14" / "sealed_guard.py")]).returncode: print("REFUSED: sealed_guard"); sys.exit(2)
-    ident = ID.load(a.identity or DEFAULT_IDENTITY); reasons, prov, wins, scores = check_report(rep, ident, _expect)
-    if reasons: print("REFUSED:", *reasons, sep="\n  "); sys.exit(2)
+    if _guard:
+        r = subprocess.run([sys.executable, "-I", str(ROOT / "realdash14" / "r19_sealed_check.py")], capture_output=True, text=True)
+        if r.returncode: print("REFUSED: r19_sealed_check:", r.stdout.strip() or r.stderr.strip()[-300:]); sys.exit(2)
+    ident = ID.load(a.identity or DEFAULT_IDENTITY); launch = json.loads(Path(a.launch_shas).read_text())
+    reasons, prov, wins, scores = check_report(rep, ident, _expect, launch)
+    if reasons: print("REFUSED (no reduced-N or partial analysis exists; an incomplete or unusable report means the browser bar is NOT met):", *reasons, sep="\n  "); sys.exit(2)
     ARMS = ID.arms(ident); cnt = collections.Counter(w["arms"][s]["status"] for w in wins for s in ARMS); persist_w = {w["i"] for w in wins if any(w["arms"][s]["status"] == "HARNESS_PERSIST" for s in ARMS)}
     print(f"{len(wins)} windows x {len(ARMS)} arms ({', '.join(ARMS)}) accounted; ARM failures {cnt['ARM']}, HARNESS_PERSIST {cnt['HARNESS_PERSIST']} ({100.0 * len(persist_w) / len(wins):.2f}% of windows{' -> DEVIATION > 2%' if len(persist_w) > 0.02 * len(wins) else ''})")
+    persist_over = len(persist_w) > 0.02 * len(wins)
+    if persist_over: print("BROWSER BAR NOT MET (R19_PREREG §5, M6): HARNESS_PERSIST on > 2% of windows after the re-plays; no reduced-N analysis exists")
     if a.mode == "verify": print("VERIFY PASS (nothing scored)"); return 0
     out.mkdir(parents=True, exist_ok=True); om, hm = out / "UNSEAL_ONCE_MARKER.json", HOME_MARKER()
+    # M5: unblocked line on origin/main, no earlier r19_verdict.json / marker anywhere, no origin claude/r19-unsealed-verdict; the marker is committed and pushed BEFORE any value is computed
+    (_unseal_guard or UN.guard)("verdict", _root, out, " ".join(sys.argv))
     for m_ in (om, hm):
         if m_.exists(): print(f"UNSEAL REFUSED: {m_} exists (single look)"); sys.exit(3)
-    mk = json.dumps({"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": " ".join(sys.argv)}); om.write_text(mk); hm.parent.mkdir(parents=True, exist_ok=True); hm.write_text(mk)
-    res = run_unseal(rep, out, ident, prov, wins, scores, _b, _expect); (out / "r19_verdict.json").write_text(json.dumps(res, indent=1, default=float))
+    mk = json.dumps({"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": " ".join(sys.argv), "home_marker": str(hm)}); om.write_text(mk); hm.parent.mkdir(parents=True, exist_ok=True); hm.write_text(mk)
+    res = run_unseal(rep, out, ident, prov, wins, scores, _b, _expect)
+    res["verdict"]["home_marker"] = str(hm); res["verdict"]["launch_shas"] = launch                  # minor 8: R19_HOME_MARKER recorded like dup_policy
+    if persist_over:                                                                                # M6: consequence of HARNESS_PERSIST > 2%
+        for s_, v_ in res["arms"].items():
+            v_["browser_bar_pass_if_not_forced"] = v_["browser_bar_pass"]; v_["browser_bar_pass"] = False; v_["bar_not_met_reason"] = "HARNESS_PERSIST > 2% of windows after re-plays (prereg §5)"
+            res["binding"][s_]["browser_bar_pass"] = False
+    (out / "r19_verdict.json").write_text(json.dumps(res, indent=1, default=float))
     for s, v in res["arms"].items(): print(f"[{s}] {v['identity']['config'][-24:]} BROWSER BAR:", "PASS" if v["browser_bar_pass"] else "FAIL", "| primaries", v["bar"]["primaries_pass"], "| NI", v["bar"]["ni_pass"], "| min z", round(v["min_z"], 2), "| z", {k: round(x, 2) for k, x in v["primary_z"].items()})
     return 0
 
