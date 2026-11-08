@@ -1073,3 +1073,14 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - At k=1..2 in fast windows, the top rung wins by +61..70 VMAF in every scenario, including q05. The first-step switch cost (9.7/dB, 72-79 for 2→7) exceeds that gap.
   - The ramp is therefore pinned by the switch cost, not by the risk weights. This explains why R19d was inert.
 - **R19g** (on r19f): while last == first rung, k ≤ 8, and the session is fast (segment-0 goodput > 1.5x the top rung's mean bitrate), the first-step switch cost is multiplied by m. Everything else equals r19f. Pre-stated m ∈ {0, 0.25, 0.5, 0.75}, half-A rule as before (base r19f), then half B and the full run. This follows the 04:45 instruction to shape R19g to the pinning term.
+
+## 2026-11-08 08:00 (UTC+2) R19g dev check; R19h and R19i registered
+- **R19g_m0** (tree 2f163d79; claude/r19-sim 917af768) = R15 + ramp 1.5 + the first-step switch cost waived on the start rung. No fix A.
+  - Half-A candidates m {0, 0.25, 0.5, 0.75} all passed; the smallest, m = 0, was selected (0 to 0.5 are bit-identical).
+  - Do-no-harm vs R15 HOLDS (0/10 worse). Pooled vs R15: VMAF +0.035, Yin +16.9, delivered +16.4 kbps, vmaf_p5 +0.085, redownload -189 kB.
+  - gate_holds False, only on the known startup cells (-0.040 s). Min z 6.85 (half A 5.89; half B 3.99, with the gate holding on half B).
+  - Target (a): 4 losses, smaller than R15's: delivered -42.9 (R15 -59.3), vmaf_p5 -0.315 (R15 -0.40) and ssim_abs_change -0.016 vs Fugu; total_bytes vs BOLA (a trade-off).
+- **Next (pre-stated, no new tuning beyond the listed values):**
+  - **R19h** = r19g_m0 + fix A + fix C + lock mirror; no new parameters. This gives the best-case numbers for gate and target together; the expected do-no-harm is about -0.07 VMAF.
+  - **R19i** = r19g_m0 + a jump limit of 4 (instead of 2) for the first decision, only in the same fast-session, start-rung condition. It targets the normal-stratum ssim_abs_change and delivered-bitrate gap vs Fugu. There are no other candidates, so no half-A selection is needed. Half A, half B and the full run are all reported.
+- **Owner question** (03:45, the do-no-harm margin) is still open.
