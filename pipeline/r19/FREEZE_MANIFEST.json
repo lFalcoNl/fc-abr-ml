@@ -2,7 +2,15 @@
  "files": {
   "README_R19.md": {
    "group": "kit_scripts",
-   "sha256": "763e815fcf10cff0cf9db0d0f82da0904d4b9e3c993cb04850430d4cd6eda3cf"
+   "sha256": "c1807d2e7423241fceca076175d070ae823f0ab3ce0d7e5300c81c546658740b"
+  },
+  "pipeline/puffer.py": {
+   "group": "draw_inputs_pinned",
+   "sha256": "7325875fc138f6717e19d60540facdfdd0496f142aa29dd6caabf619a79ce6cc"
+  },
+  "pipeline/puffer4.py": {
+   "group": "draw_inputs_pinned",
+   "sha256": "dae19b7804cf5bead96fc5432e825f85af10f07b08dc6d157045f52eb548eee5"
   },
   "pipeline/r14/browser/fetch_chrome.sh": {
    "group": "harness_byte_identical_to_r18",
@@ -43,10 +51,6 @@
   "pipeline/r14/w3/browser14/lists/build_reserve.py": {
    "group": "w3_copied_from_r18_draw",
    "sha256": "abeefff2409cb2d0d3090e6fc7b958f9a090cd2fc57dbb15a165d1c507ce3a08"
-  },
-  "pipeline/r14/w3/browser14/lists/reserve_fresh.json": {
-   "group": "w3_copied_from_r18_draw",
-   "sha256": "70a81eb8601dbf38a1a5081ad2c175defd2d6af01bf59d48ddcd906359b4c4ae"
   },
   "pipeline/r14/w3/cand15/abandon15.py": {
    "group": "w3_copied_from_r18_draw",
@@ -164,6 +168,14 @@
    "group": "w3_copied_from_r18_draw",
    "sha256": "4e9a11eaf4ccdde84a22aa0ffda09e0f12bae055320f467034bb3fa798b54e06"
   },
+  "pipeline/r14/w3/cand15/lists/draw18.json": {
+   "group": "sim_preflight_inputs",
+   "sha256": "3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d"
+  },
+  "pipeline/r14/w3/cand15/lists/draw18_windows.sha256": {
+   "group": "sim_preflight_inputs",
+   "sha256": "9391e45fac2319eef6608d19f88a1c55bc436679df7ca1ecd8505bbe06c21947"
+  },
   "pipeline/r14/w3/cand15/lists/rml100.json": {
    "group": "w3_copied_from_r18_draw",
    "sha256": "e9b20ac69ae081659fd7947afdb0e02e481032d646d3fa42c843f61c6ae67d2d"
@@ -175,6 +187,10 @@
   "pipeline/r14/w3/cand15/lists/sel.json": {
    "group": "w3_copied_from_r18_draw",
    "sha256": "c72ca198f6b2401d4330a1d70602353fe1b6c27e39a41fb448cc2e91263b38fe"
+  },
+  "pipeline/r14/w3/cand15/lists/sel_windows.npz": {
+   "group": "sim_preflight_inputs",
+   "sha256": "adbffa00cd9f9e8ad074538227e38fea81fafedc1e9bedb8ef614ffa0346c72f"
   },
   "pipeline/r14/w3/cand15/lists/sel_windows.sha256": {
    "group": "w3_copied_from_r18_draw",
@@ -208,9 +224,109 @@
    "group": "w3_copied_from_r18_draw",
    "sha256": "52307c8d157c76e52c7093e48d635e4572cb6b1649c3239e5f62e89256ff0451"
   },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s0of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "39cf1b2597047127a290aaa870870f2fb26647424fa85d5e7799c24601a65a3b"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s0of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "004e0b4aaaf762717de60b8894ea902d1ed49ad1f505958bec239e8da8cc0891"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s1of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "0c245a7043552c2e918f79ae19ad0b7fb32443fd5722d2f8c5b9933748428bdd"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s1of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "59e8dabedd527f02e34d4bc59643eeb3629fe6af38561b66de41fe1629ba92b0"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s2of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "026b1c4949cff50afcc0b6bf97036ae5addb4060c75892d7cb71795008999dff"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s2of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "dd55cfb51e39178fdeb0a40e0bcf737f67f7c7b3ee4066521c24a2162dcdfbb1"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s3of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "58cbce4e2899186d4ab2ada2d96d906059658b6f67675e8a21b723dbc2aa6db4"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0/srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch.s3of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "c9d539db935cf543aa3152f92a80feaf3f5dfdbc681ec24f3b69902ad2a1f18c"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s0of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "dcd3250f78f06ff13565b3cd51d4f987960de222a51fdf98e6ef14384a1270a7"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s0of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "db7acd41a3188f02a2d0384396dbea4cb53d66172d63c1ab91caafa023f10723"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s1of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "6c2c9075210a168c09230378326395040278cbc62f2864304faf5c49c05f29d4"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s1of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "82a40b49f5c3a1a55af75f67193a7aabd1c9a23f673a6a5cee49ba1552815442"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s2of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "66161da15dac2c8e83cd5273762b3c6a67f3bdd359765fc94c676c0a6db70383"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s2of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "786ad4b16b3a55dd098fed8f9cfdc7b026e339802934228c88137b3ac07d7358"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s3of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "15997f0900667058552801b0e2eb454ce865ec93362a1f3b29a94571723b2647"
+  },
+  "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n/r19n.s3of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "284600ebd0608ff4a84b7dc91003f8c88a1df46b5fdfd137d26494b73c4aa19c"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s0of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "a965c858eebfa84eea8f1ae941e384d32ec0d3589f3cd4fb5670d615e8b098a7"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s0of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "c606f4876838e69dfedf5b974987db43e2d175ef6e365a7dd4a679fa5837fc9e"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s1of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "1f4a32398a1ead7b2b3769213f6b40a5e02f723497c1b5e3987a0ac306c4a286"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s1of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "047beff3d7ef3981c43f303b1a770c49213fdbbf229cc6ccdb1923ede83e2a9b"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s2of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "80af7c85a86e713f64d4328df190b851630635a95c7981bc9853ce3535c1fb15"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s2of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "2c61c24aea2dc0df48a65124611c737f01c5da4e5397d61c68562092f7c33319"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s3of4.jsonl": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "adbc34f5ba9116769a86930345334e43af688e42d96c58310d4dc131f4f0025d"
+  },
+  "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76/srch_l40_H6_b1_P05_P20_P50_wmean_rq_tv2_abm_rqbins1_abrnever_j2_fs_swk9.7_rdk0.000529_swr_tbk0.000126.s3of4.jsonl.manifest.json": {
+   "group": "sim_preflight_dev_rows",
+   "sha256": "470277b15f9c38dedc15eaf092f646e04b6c6224905b3847394fbf7457e2eb06"
+  },
   "pipeline/r14/w3/cand15/screen.py": {
    "group": "w3_copied_from_r18_draw",
    "sha256": "976782629eccb147b3abf292fdde2d872de793bf2db97007663b70fc9282168e"
+  },
+  "pipeline/r14/w3/cand15/stage0.py": {
+   "group": "w3_copied_from_r18_draw",
+   "sha256": "70daaa7d1998067194b2c9fb2ab313da6ef0c9c057a0025d408bd8ea3d744a57"
   },
   "pipeline/r14/w3/devweek14/lists/build_lists14.py": {
    "group": "w3_copied_from_r18_draw",
@@ -220,17 +336,9 @@
    "group": "w3_copied_from_r18_draw",
    "sha256": "855920e00411b3ed646fe94269f13b80f810f10f657408e5af03aefbd4e083a8"
   },
-  "pipeline/r14/w3/devweek14/lists/holdout14b.json": {
-   "group": "w3_copied_from_r18_draw",
-   "sha256": "4896d0dbae41ee2ea37a2371ac5f454ebcf9e9ae91de91b960f5073a32eae68a"
-  },
   "pipeline/r14/w3/devweek14/lists/lists_summary.json": {
    "group": "w3_copied_from_r18_draw",
    "sha256": "307de077ee7446beefdc245a8fcf162fba92dd3cca96e70532f80fd6eecb80b2"
-  },
-  "pipeline/r14/w3/devweek14/lists/stageB14.json": {
-   "group": "w3_copied_from_r18_draw",
-   "sha256": "c28192db8db896305e2940609cd77b7bb35177f71e4c94cf3070867ad0f6ca05"
   },
   "pipeline/r14/w3/gate14/score_gate14.py": {
    "group": "w3_copied_from_r18_draw",
@@ -408,17 +516,33 @@
    "group": "w3_copied_from_r18_draw",
    "sha256": "6315aa0a06f4e4150b5827d58d3ed74be7adc3aa6d702bfa9619f2da14433c53"
   },
+  "pipeline/r14/w3/r18/draw/draw18.json": {
+   "group": "draw_inputs_pinned",
+   "sha256": "3539befe64f5bbe5236bc8738f7c2f2b35d31ddcc9b5563bc40cec5b43a8ac7d"
+  },
+  "pipeline/r14/w3/r18/draw/draw18_windows.npz": {
+   "group": "sim_preflight_inputs",
+   "sha256": "eca30c088e1182883a6591ba1c617ab079dfa731e120aa0194929c7773081cbb"
+  },
+  "pipeline/r14/w3/r18/draw/draw18_windows.sha256": {
+   "group": "sim_preflight_inputs",
+   "sha256": "9391e45fac2319eef6608d19f88a1c55bc436679df7ca1ecd8505bbe06c21947"
+  },
+  "pipeline/r14/w3/r19/EXCLUDED_MONTHS.json": {
+   "group": "draw_and_simulator",
+   "sha256": "55253233729005283ddbd876d57d3f9ecc3a67d85d1d6541cc4a780061fd07a5"
+  },
   "pipeline/r14/w3/r19/LISTING19.json": {
    "group": "draw_and_simulator",
    "sha256": "928c698cf78f56b77dc65fc6dc46337e0e4068eb9fb66c8ddb3d926857e292fa"
   },
   "pipeline/r14/w3/r19/conf_r19.py": {
    "group": "draw_and_simulator",
-   "sha256": "d6aee6d01de1ec055277b1fe6a9798778009aea31561b01e56d1d8d13ecbb942"
+   "sha256": "69918ebbefacd99f4c8a6753c3c914e1dee924b97fe2e76fbf927bd8e9589705"
   },
   "pipeline/r14/w3/r19/draw19.py": {
    "group": "draw_and_simulator",
-   "sha256": "dd9ebffeb7255b2ddf5bb670cbaa565cc2fba139f337a07b7115d8e22fbacb81"
+   "sha256": "430f1c1c4d5a300bb5a9be5646176ab1f85136ada4804beadd2df69780e61ae1"
   },
   "pipeline/r14/w3/r19/none_profile.json": {
    "group": "draw_and_simulator",
@@ -426,15 +550,15 @@
   },
   "pipeline/r14/w3/r19/score_r19_sim.py": {
    "group": "draw_and_simulator",
-   "sha256": "c3d8e10365983aded05f1927527aa7915e89b5d59b2d28e452c6bd1765348165"
+   "sha256": "b805f6084da1db938112b556099f8e15fe7fd417e28a3b51accfbcadccb7ba27"
   },
   "pipeline/r14/w3/r19/test_draw19.py": {
    "group": "draw_and_simulator",
-   "sha256": "3daada3b84f36a93b39b375f4b9061bd469b99b889fbabb39dbc0791f4c7286a"
+   "sha256": "69b61984771c5d524c6daae88388ded049d86d93888f5269add05cdbe898f3ce"
   },
   "pipeline/r14/w3/r19/test_score_r19_sim.py": {
    "group": "draw_and_simulator",
-   "sha256": "5e0f5c810ab05da87ba055fbcbb00afc0b886b57fa265afc6d6071a3cb28d528"
+   "sha256": "cc3fd8d48f8693c9c93aedbdef51da6dd1eee053ba4c8dd49a65319ad7610d07"
   },
   "pipeline/r14/w3/recal15/rq.py": {
    "group": "w3_copied_from_r18_draw",
@@ -588,6 +712,10 @@
    "group": "w3_copied_from_r18_draw",
    "sha256": "e1b20e54523cda6c3a4fbdd4356d804da49f45baf74eaa8f7b3f38c73e562f0e"
   },
+  "pipeline/r14/w3/sim15/score_main.py": {
+   "group": "w3_copied_from_r18_draw",
+   "sha256": "7850fb2a2c016b92cfac104606109bcb10bff9d837bb07dd0904f97de32db28f"
+  },
   "pipeline/r14/w3/sim15/settings15.py": {
    "group": "w3_copied_from_r18_draw",
    "sha256": "b34cee10f29a3da390b6e711e37a0a686c9cc267f45cc5acfbb81b4b0b751220"
@@ -608,13 +736,21 @@
    "group": "w3_copied_from_r18_draw",
    "sha256": "e85259c3e421f963a9b5a23a3bd80c4b1a170e8cebe3977cebda25cfb0ec33cb"
   },
+  "pipeline/r14/w4/HASHES14.json": {
+   "group": "draw_inputs_pinned",
+   "sha256": "316e4d470e4a34a797a55fddd4ad7c2fd72fd07febfa2e40a64aafe5d4b1a11a"
+  },
   "pipeline/r14/w4/analysis14.py": {
    "group": "analysis_and_bar",
    "sha256": "19fbb1887094aec97f8317747ae72c9750a47d469c4044195d8ee4e5d10dd240"
   },
+  "pipeline/r14/w4/draw14.py": {
+   "group": "draw_inputs_pinned",
+   "sha256": "426a8a1df21c260634e7dec31c64d3c3ece4a075e62a5c86083e3c50ae490fd2"
+  },
   "pipeline/r19/FRESH_DATA.md": {
    "group": "preregistration",
-   "sha256": "7a49cfe647f18fba366effc340baa9d3abf4f101c8e6814066f04100641222bc"
+   "sha256": "885dcf57af1128d3e6a4e4327ddcd36af9287faad29a6e9340a3caa558a92564"
   },
   "pipeline/r19/HARNESS_IDENTITY.json": {
    "group": "identity",
@@ -630,11 +766,11 @@
   },
   "pipeline/r19/R19_PREREG.md": {
    "group": "preregistration",
-   "sha256": "1ba445ec1a9c94342b92061b47e152a86d86d3abcdafc715295302fc6343d9cb"
+   "sha256": "1d8f4bdd0bc962790f96d60e52829bf977fbf52a8eeedd3d68b0657c20fb9e81"
   },
   "pipeline/r19/W3_COPY_MANIFEST.json": {
    "group": "draw_and_simulator",
-   "sha256": "4c546d1d09ee3294466443ac6380a1cdab2485ad682da45c2430275fd5fd4d40"
+   "sha256": "a3ba3ec4d566a77053bde2919c7eb5fe47051b9e7023cc973710c65d0804cc67"
   },
   "pipeline/r19/freeze/r19n/IDENTITY_r19n.json": {
    "group": "identity",
@@ -654,11 +790,15 @@
   },
   "pipeline/r19/make_freeze_manifest.py": {
    "group": "kit_scripts",
-   "sha256": "d6d55c5807829f744767074f853ea7bcdd10ce916f034ffc1e2159ef24c767b0"
+   "sha256": "c9d4e1679cbeb6eab77ccb8fcab615ad2826c8bef16d8de41a1f6f4dd981e775"
   },
   "pipeline/r19/r19_bar.py": {
    "group": "analysis_and_bar",
-   "sha256": "6544e37f0f1b3f9b1600c71928a44f4154d5fc9bcc4d2f33bc97425c36c6cff5"
+   "sha256": "578522f894fd6a86d368785f48be32576249a4b2f8b2c09535f9008d5540592c"
+  },
+  "pipeline/r19/r19_unseal.py": {
+   "group": "kit_scripts",
+   "sha256": "a2190fc8e77cbc6c050027aac5cc715090a293917d07bd24b4bc69722c0123c6"
   },
   "pipeline/realdash14/fcabr_setup.sh": {
    "group": "harness_byte_identical_to_r18",
@@ -678,7 +818,7 @@
   },
   "pipeline/realdash14/r19_run.sh": {
    "group": "kit_scripts",
-   "sha256": "586cc14356ffa9b6390ddf366ecd4b174d525c0c2a7922a84bbdd3427bfb3914"
+   "sha256": "cc7bfdd8f20364200413c900dd4f0f525eb6a0b7d067123f68c3d408cb404942"
   },
   "pipeline/realdash14/runner_setup.sh": {
    "group": "harness_byte_identical_to_r18",
@@ -726,7 +866,11 @@
   },
   "realdash14/r19_report.py": {
    "group": "kit_scripts",
-   "sha256": "eedc09be508bb2acff8033e804c6201a88eb61d3cfc54693476cea6add776fc2"
+   "sha256": "ae30d9c2f670ae4897b39f4abc4ded737b6257ec7f33cb973ace5c5e6804c92d"
+  },
+  "realdash14/r19_sealed_check.py": {
+   "group": "kit_scripts",
+   "sha256": "29ce0322bc1f431f5437cf22e2105719f04cff296200b4ede190a67c409c9179"
   },
   "realdash14/r19_tier_convert.py": {
    "group": "kit_scripts",
@@ -734,7 +878,7 @@
   },
   "realdash14/r19_verdict.py": {
    "group": "kit_scripts",
-   "sha256": "d259a53bd178a3a039b1ea74984fea369fb241a6630e189d18e4e2b57e7d4173"
+   "sha256": "5da2bc1d1936dd1e3dd78d840507845cacaf572e4df28cf467f3365e19ebf8c6"
   },
   "realdash14/score_rows.py": {
    "group": "harness_byte_identical_to_r18",
@@ -766,7 +910,7 @@
   },
   "realdash14/tests/test_r19_e2e.py": {
    "group": "tests",
-   "sha256": "3666eee7fe61d9c1c8fd6f2d81994815cf532439b11b110cf93784ed9769d698"
+   "sha256": "3e3aa9035609d289b0a3aaa1917f813053e0cb75930fcb5b75570c19f011266e"
   },
   "realdash14/tests/test_r19_tier_convert.py": {
    "group": "tests",
@@ -774,7 +918,7 @@
   },
   "realdash14/tests/test_r19_verdict.py": {
    "group": "tests",
-   "sha256": "150e84b267d01e5f97d85682f7998ece4ad122e620c7ea9c1e63e9c048f54284"
+   "sha256": "d5e3282dce1bbb6e99c51121a38a9f3e6b195359cd7573c96c24da3ad340b1ee"
   },
   "realplayer13/control.py": {
    "group": "harness_byte_identical_to_r18",
@@ -799,7 +943,7 @@
  },
  "kit_branch": "claude/r19-kit",
  "missing_or_changed": [],
- "n_files": 199,
+ "n_files": 235,
  "pending_after_draw": [
   "pipeline/r19/draw/draw19.json",
   "pipeline/r19/draw/draw19_windows.npz",
