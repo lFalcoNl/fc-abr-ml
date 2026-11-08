@@ -1239,3 +1239,12 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - **M8:** add a test that feeds the real r19_report output into r19_verdict; fix README_R19.
   - **Minor:** apply the reviewer's minor items. The disclosure says "13 iterations run" (j not run).
 - After the fixes: the same reviewer re-reviews, then the freeze.
+
+## 2026-11-08 17:50 (UTC+2) R19 review fixes done; coordinator rulings
+- **Fixes:** all review items fixed on claude/r19-kit d92e362b (prereg v4; FREEZE_MANIFEST 235 files MATCH; all tests pass).
+- **Rulings:**
+  - **(1)** B1 is implemented as the new r19_sealed_check.py instead of editing sealed_guard.py (which must stay byte-identical to R18). Accepted.
+  - **(2)** The real simulator preflight is re-run on d92e362b in the r19-sim session, which has itu-p1203; it is required before the freeze.
+  - **(3)** 2025-08 is used for the M7 dry run (one day, counts only) and is excluded from any pool.
+  - **(5)** Confirmed: the Holm-adjusted decision over the 12 NI cells is binding (DECISIONS 10:40 "Holm over the 12 cells"); the unadjusted lower-bound check is informational.
+- **Next:** reviewer re-review of d92e362b, the preflight, then the freeze.
