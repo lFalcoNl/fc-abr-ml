@@ -120,3 +120,12 @@ The file is gzip-compressed, as `puffer4._stream_rows` expects (it detects the `
 | `2026-10-01…/video_acked_…csv` | identical to the 2025-03 `video_acked` header |
 
 `chunks_of_day` needs `time (ns GMT)`, `session_id`, `index`, `video_ts` from `video_acked`: all present. All four files are gzip. Total object reads in the R19 preparation: five 1 KB prefixes of four objects (the 2025-03 `video_sent` twice). Not checked: other days and months, row contents. The `--check-listing` run (1,276 objects, sha256 928c698c…) read listings only.
+
+## 8. M7 dry run on ONE day of a month outside the draw (added with R19_PREREG v4; DECISIONS 2026-11-08 14:20)
+
+- **Month choice.** `random.Random(19).sample(sorted(POOL), 12)` was computed only to pick a pool month that is NOT among the 12 (10 draw months + 2 reserves). The complement has 9 months: 2025-01, 2025-08, 2025-11, 2026-03, 2026-04, 2026-05, 2026-07, 2026-08, 2026-10 (the 12-month order itself was not printed or kept). **2025-08** was taken (a mid-pool month with a complete listing; not a boundary month).
+- **What was read.** One day, `2025-08-10T11_2025-08-11T11`: `video_sent` and `video_acked` of that day, streamed with `draw19.stream()` / `puffer4.session_windows4` from the kit tree (pins checked), `draw14.is_slow` applied on the fly, run 2026-11-08. Nothing was drawn, selected or stored; no per-window value was printed or kept. Printed counts only:
+  42,943 windows seen; 20,000 kept (KEEP_M) in 1,591 distinct recordings; slow 2,393 / normal 40,550 over all windows; 1,104 slow among the kept; every kept window has 240 samples in `cap` and in `rtt`; 0 non-finite `cap`, 0 non-positive `cap`, 0 non-finite `rtt`; 20,000 / 20,000 window names well-formed.
+- **Consequence.** Parse, unit and shape defects of the 2025-26 CSVs would have shown here; none did (one day, so this does not prove every day is clean; the reserve rule of R19_PREREG §4 is unchanged).
+- **2025-08 is now a USED month.** It is listed in `pipeline/r14/w3/r19/EXCLUDED_MONTHS.json`. `draw19.py` asserts that no excluded month is in the seed-19 order (it is not, by construction) and `test_draw19.py` checks the same on the registered file. Any later draw must not use it. The seed-19 sample is taken over the same 21-month pool as registered (removing 2025-08 from the pool would change the sample), so the draw months are unchanged by this dry run.
+- Total reads in the R19 preparation: the five 1 KB header prefixes of §7 and this one day of 2025-08 (two files). The draw months were not read.

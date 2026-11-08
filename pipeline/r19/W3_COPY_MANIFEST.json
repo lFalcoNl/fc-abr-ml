@@ -1,13 +1,12 @@
 {
  "source_branch": "claude/r18-draw",
  "source_commit": "633b6d667796bfafe700423a9f95a5b982025c63",
- "note": "W3 files needed by pipeline/r14/w3/r19/conf_r19.py and score_r19_sim.py (score_gate14.py, the sim15/run_screen2 runners, comparator specs, Fugu runner, fcabr fidelity runner, profiles, r150 models, lists), byte-copied unchanged from claude/r18-draw; the import closure was computed statically from score_gate14.py, run_screen2.py, run_fcabr_fid.py and run_fugu_c.py. 108 files were added; 26 already identical in the tree; sim14/dashjs14.py in the tree was an older version WITHOUT the BOLA fix (Opts.bola_fix) that conf_r19 needs (--bola-fix) and was replaced by the r18-draw version.",
+ "note": "W3 files needed by pipeline/r14/w3/r19/conf_r19.py and score_r19_sim.py (score_gate14.py, the sim15/run_screen2 runners, comparator specs, Fugu runner, fcabr fidelity runner, profiles, r150 models, lists), byte-copied unchanged from claude/r18-draw; the import closure was computed statically from score_gate14.py, run_screen2.py, run_fcabr_fid.py and run_fugu_c.py. 108 files were added; 26 already identical in the tree; sim14/dashjs14.py in the tree was an older version WITHOUT the BOLA fix (Opts.bola_fix) that conf_r19 needs (--bola-fix) and was replaced by the r18-draw version. B1 (DECISIONS 2026-11-08 14:20): reserve_fresh.json, holdout14b.json and stageB14.json (sealed names) were removed from the kit (git rm, never opened) and are no longer in this manifest. M7: cand15/stage0.py and sim15/score_main.py (loaded by path by fcabr/pipeline/scoring.py, missed by the static import closure; found when the preflight was first run from the kit) were added, byte-copied from the same commit.",
  "replaced": [
   "pipeline/r14/w3/sim14/dashjs14.py"
  ],
  "files": {
   "pipeline/r14/w3/browser14/lists/build_reserve.py": "abeefff2409cb2d0d3090e6fc7b958f9a090cd2fc57dbb15a165d1c507ce3a08",
-  "pipeline/r14/w3/browser14/lists/reserve_fresh.json": "70a81eb8601dbf38a1a5081ad2c175defd2d6af01bf59d48ddcd906359b4c4ae",
   "pipeline/r14/w3/cand15/abandon15.py": "1c2107dcf18adea615d3b138ccd522ca79d10ceb2eca61ed6e39d5d25e38ca45",
   "pipeline/r14/w3/cand15/ablate15.py": "1b0c5e33e0dba811210ecaddfe949bf0f3d2aed4ef1a9aa9a5acd82976c5db82",
   "pipeline/r14/w3/cand15/candidate15.py": "1c4d032feaebee2df41a1f22c0b4f8f57bb7dc739b0428cb6a864299897bd928",
@@ -49,11 +48,10 @@
   "pipeline/r14/w3/cand15/run15.py": "a823e5d16de2d50562e4740c2dd55974891f4f8191d8b336397aa50628320fae",
   "pipeline/r14/w3/cand15/run_screen2.py": "52307c8d157c76e52c7093e48d635e4572cb6b1649c3239e5f62e89256ff0451",
   "pipeline/r14/w3/cand15/screen.py": "976782629eccb147b3abf292fdde2d872de793bf2db97007663b70fc9282168e",
+  "pipeline/r14/w3/cand15/stage0.py": "70daaa7d1998067194b2c9fb2ab313da6ef0c9c057a0025d408bd8ea3d744a57",
   "pipeline/r14/w3/devweek14/lists/build_lists14.py": "5deae8c4728ab8b3aa3f65819e698a955d3abf6d76be7264a11e6200006eb885",
   "pipeline/r14/w3/devweek14/lists/confirm14b.json": "855920e00411b3ed646fe94269f13b80f810f10f657408e5af03aefbd4e083a8",
-  "pipeline/r14/w3/devweek14/lists/holdout14b.json": "4896d0dbae41ee2ea37a2371ac5f454ebcf9e9ae91de91b960f5073a32eae68a",
   "pipeline/r14/w3/devweek14/lists/lists_summary.json": "307de077ee7446beefdc245a8fcf162fba92dd3cca96e70532f80fd6eecb80b2",
-  "pipeline/r14/w3/devweek14/lists/stageB14.json": "c28192db8db896305e2940609cd77b7bb35177f71e4c94cf3070867ad0f6ca05",
   "pipeline/r14/w3/gate14/score_gate14.py": "e2a15cfd1078a40dd85780edf0ab3b24de9b0df81287529450c7fbe797b2d49f",
   "pipeline/r14/w3/imit15/feat.py": "7f8147dd34b4a63fbe5ae4cadcef19688237fe73c7a3298c1a305d1eed6adb85",
   "pipeline/r14/w3/ladder14/dashjs.py": "2673462d6f7034f00952b4550060b7108dd564db3d8b294947cbdbb333f56ce0",
@@ -136,6 +134,7 @@
   "pipeline/r14/w3/sim15/metrics_main/yin_qoe.py": "157c95961954e11291a3e3a88f27486467c7fd0c6d2440d5043caa124dc6a3e2",
   "pipeline/r14/w3/sim15/onscreen.py": "80d93dd58f404d156874caf46fb2f9108b597e0076b9314e0fc6b40d494dd924",
   "pipeline/r14/w3/sim15/score15.py": "e1b20e54523cda6c3a4fbdd4356d804da49f45baf74eaa8f7b3f38c73e562f0e",
+  "pipeline/r14/w3/sim15/score_main.py": "7850fb2a2c016b92cfac104606109bcb10bff9d837bb07dd0904f97de32db28f",
   "pipeline/r14/w3/sim15/settings15.py": "b34cee10f29a3da390b6e711e37a0a686c9cc267f45cc5acfbb81b4b0b751220",
   "pipeline/r14/w3/sim15/sim15.py": "6a7db1db6f35c868c799665771947138518ff47cffd618c8e9c795f3579729db",
   "pipeline/r14/w3/sim15/w1_ref/onscreen_af6f45bc.py": "3fa692b7ab48a2260e58bc2dc897a41aaab30052364e9a8195e3deddce079c95",

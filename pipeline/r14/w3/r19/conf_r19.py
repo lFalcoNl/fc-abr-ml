@@ -14,7 +14,7 @@ Comparators (cand15 run_screen2 as conf_r15): Thr + RobustMPC = comparators_thr_
   mode c via r16/run_fugu_c.py (comparators_fugu.json).  One set of comparator rows is shared by both ML arms; the R18 comparator rows are NOT reused.
 
   python3 -I r19/conf_r19.py lists                          copy r19/draw/draw19.json + sha into cand15/lists (sha checked)
-  python3 -I r19/conf_r19.py preflight                      (1) plain frozen R15 via fcabr, 8 SEL windows == committed SEL rows; (2) R15 and R19n on the first PREFLIGHT_N = 20 windows of the R18
+  python3 -I r19/conf_r19.py preflight                      (1) plain frozen R15 via fcabr, 8 SEL windows (cand15/lists/sel_windows.npz, committed) == committed SEL rows; (2) R15 and R19n on the first PREFLIGHT_N = 20 windows of the R18
                                                             draw == the committed dev rows (R19_DEV_ROWS), bit-identical, else abort
   python3 -I r19/conf_r19.py rows none_j0 [K/N] [ml|comps|all]   rows -> cand15/runs/m/conf_r19_none_j0/<key>.s<K>of<N>.jsonl ; ml = both ML slots, comps = 4 comparators
   python3 -I r19/conf_r19.py count                          row counts only (G13: no value is read)
@@ -133,7 +133,7 @@ def count():
 
 def preflight():
     """Plain frozen R15 through fcabr (empty profile) on SEL windows i<8 must equal the committed R15 SEL rows (runner16f.sh preflight)."""
-    sel = Path(os.environ.get("R19_SEL_NPZ", "/home/user/sel_windows.npz"))
+    sel = Path(os.environ.get("R19_SEL_NPZ", str(C / "lists" / "sel_windows.npz")))      # committed in the kit (M7), sha16 pinned below
     assert hashlib.sha256(sel.read_bytes()).hexdigest()[:16] == SEL_NPZ_SHA16, "SEL npz sha mismatch"
     lst = C / "lists"
     d = json.loads((lst / "sel.json").read_text())
