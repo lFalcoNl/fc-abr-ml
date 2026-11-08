@@ -35,13 +35,6 @@ CHROME_FLAGS = ["--headless", "--no-sandbox", "--autoplay-policy=no-user-gesture
                 "--disable-backgrounding-occluded-windows", "--disable-dev-shm-usage"]
 
 
-def fix_a_arm(arm: str) -> bool:
-    """R19 fix A applies to the ML slots named in RD14_FIXA_SLOTS (comma list; ``ml`` = the unlabeled slot ml_s<k>, ``ml_<label>`` = labeled slots); default: none (R15 / R18 behaviour)."""
-    import re
-    m = re.match(r"^svc:(ml(?:_[A-Za-z0-9]+)?)_s\d+$", arm)
-    return bool(m) and m.group(1) in [x for x in os.environ.get("RD14_FIXA_SLOTS", "").split(",") if x]
-
-
 def serve(files: dict[str, tuple[bytes, str]], decider: Any, done: threading.Event, result: dict[str, Any]) -> ThreadingHTTPServer:
     lock = threading.Lock()
 
@@ -107,8 +100,6 @@ def main() -> None:
         man = json.loads(Path(a.manifest).read_text())
         man["probe"] = os.environ.get("RD14_PROBE", "0") == "1"                      # V4 frame-size probe (off in every official run)
         man["fast_switch"] = os.environ.get("RD14_FASTSWITCH", "1") != "0"      # "0": replicate mode, fastSwitchEnabled=false for every arm
-        man["b1"] = os.environ.get("RD14_B1", "1") != "0"                       # R19 B1 (first frame not blocked by the synchronous /decide); "0" = R18 behaviour, service arms only
-        man["fix_a"] = fix_a_arm(a.arm)                                         # R19 fix A: dash.js's AbandonRequestsRule on segment 0 for the listed ML slots (RD14_FIXA_SLOTS, default none)
         base = f"http://{os.environ['MAHIMAHI_BASE']}:8800/media"
         files = {"/player": ((HERE / "player.html").read_bytes(), "text/html"),
                  "/dash.js": (DASH_JS.read_bytes(), "application/javascript"),

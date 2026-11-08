@@ -4,7 +4,7 @@
     python3 -I realdash14/r19_smoke_report.py ROWS.jsonl GROUPS.json OUT_PREFIX [--sim-rows SIM.jsonl ...]
 
 ROWS.jsonl (+ ROWS.jsonl.logs.jsonl.gz) is play14's output; GROUPS.json maps the window ids to the groups abandon_slow / other_slow / normal.
-Per slot (ml = R19d_f15, ml_r15, dashjs_throughput, dashjs_bola, robustmpc, fugu) and group: median / mean startup (first_frame - play_request, the harness definition),
+Per slot (ml = R19f, ml_c3 = R19m_c3, ml_r15 optional, dashjs_throughput, dashjs_bola, robustmpc, fugu) and group: median / mean startup (first_frame - play_request, the harness definition),
 the same measured to the frame metadata's presentationTime (B0), segment-0-loaded to first-frame and to presentation, the k=1 synchronous /decide time, B1 state;
 segment-0 abandon and first-rung agreement of the ML arm with the dash.js arms; whether fix A fires in the same windows as dash.js; harness errors.
 """
@@ -18,7 +18,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-SLOTS = ("ml", "ml_r15", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu")
+SLOTS = ("ml", "ml_c3", "ml_r15", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu")
+ML = ("ml", "ml_c3", "ml_r15")
 DASH = ("dashjs_throughput", "dashjs_bola")
 
 
@@ -88,6 +89,9 @@ def session_metrics(slot: str, lg: dict) -> dict[str, Any]:
         out["fixa_impl"] = fa.get("impl")
         out["fixa_fired"] = bool(fa.get("fired"))
         out["fixa_params"] = fa.get("params")
+    r0 = next((r for r in ex.get("requests", []) if r["index"] == 0), None)
+    if r0 and r0["end"] > r0["start"]:
+        out["goodput0_kbps"] = r0["bytes"] * 8 / 1000 / ((r0["end"] - r0["start"]) / 1000)       # first-download goodput as BrowserSession.record gives it (size / final_s)
     out["errors"] = ex.get("errors")
     out["n_seg_loaded"] = len([e for e in ev if e["type"] == "segment_loaded"])
     return out
@@ -171,7 +175,20 @@ def main() -> None:
         if "ml_r15" in m and m["ml_r15"].get("ok"):
             ag["r15_abandoned0"] += bool(m["ml_r15"]["abandoned0"])
     res["agreement"] = ag
-    res["tree_sha256"] = {slot: sorted({str(r["arms"][slot].get("tree_sha256")) for r in rows.values() if slot in r["arms"] and "tree_sha256" in r["arms"][slot]}) for slot in ("ml", "ml_r15")}
+    res["tree_sha256"] = {slot: sorted({str(r["arms"][slot].get("tree_sha256")) for r in rows.values() if slot in r["arms"] and "tree_sha256" in r["arms"][slot]}) for slot in ("ml", "ml_c3", "ml_r15")}
+    import os
+    spec = json.loads((Path(os.environ.get("RD14_MEDIA", "/home/user/r14media")) / "media_spec.json").read_text())
+    top = sum(spec["sizes_bytes"][-1]) * 8 / 1000 / (len(spec["sizes_bytes"][-1]) * spec["segment_duration_s"])
+    res["top_kbps"] = top
+    res["ramp_trigger"] = {}
+    for slot in SLOTS:
+        cnt = {g: [0, 0] for g in ("all", "abandon_slow", "other_slow", "normal")}
+        for i, m in M.items():
+            if slot in m and "goodput0_kbps" in m[slot]:
+                for g in ("all", gid.get(i)):
+                    cnt[g][1] += 1
+                    cnt[g][0] += m[slot]["goodput0_kbps"] > 1.5 * top
+        res["ramp_trigger"][slot] = {g: f"{a}/{b}" for g, (a, b) in cnt.items()}
     res["fixa_impl"] = sorted({str(m[s].get("fixa_impl")) for m in M.values() for s in m if m[s].get("fixa_impl")})
     res["fixa_params"] = next((m[s]["fixa_params"] for m in M.values() for s in m if m[s].get("fixa_params")), None)
     Path(a.out_prefix + ".json").write_text(json.dumps(res, indent=1) + "\n")
@@ -187,19 +204,14 @@ def main() -> None:
             f = lambda k, w="median": (f"{d[k]['median']}" if w == "median" else f"{d[k]['median']} / {d[k]['mean']}") if k in d else "-"
             L.append(f"| {slot} | {d['n']} | {f('startup_s','b')} | {f('startup_pres_s','b')} | {f('seg0_to_ff_ms','b')} | {f('seg0_to_pres_ms')} | {f('sync_k1_ms')} | {d['abandoned0']} |")
         L.append("")
-    L += ["## B1 state per service arm (all windows)", "", "| slot | k=1 /decide started after the first-frame callback | B1 held | captured | leaks | released by first frame | released by safety timer | k=1 playing=true |", "|---|---|---|---|---|---|---|---|"]
-    for slot in ("ml", "ml_r15", "robustmpc", "fugu"):
-        d = res["per_slot"]["all"][slot]
-        if "b1" in d:
-            L.append(f"| {slot} | {d['k1_after_first_frame'][0]}/{d['k1_after_first_frame'][1]} | {d['b1']['held']} | {d['b1']['captured']} | {d['b1']['leak']} | {d['b1']['release_first_frame']} | {d['b1']['release_safety']} | {d['k1_playing_true'][0]}/{d['k1_playing_true'][1]} |")
     n = ag["windows_with_ml_and_both_dash"]
     L += ["", "## Segment-0 agreement of the R19 ML arm with the dash.js arms", "",
           f"Windows with the ML arm and both dash.js arms: {n}. Abandon status equal to ThroughputRule / BOLA: {ag['abandon_equal_thr']}/{n} / {ag['abandon_equal_bola']}/{n}. "
           f"Delivered segment-0 rung equal: {ag['first_rung_equal_thr']}/{n} / {ag['first_rung_equal_bola']}/{n}. Requested (first-attempt) rung equal: {ag['requested_rung_equal_thr']}/{n} / {ag['requested_rung_equal_bola']}/{n}. "
           f"The two dash.js arms disagree with each other on abandonment in {ag['dash_arms_disagree_with_each_other']} windows.", "",
-          f"Fix A fired in {ag['fixa_fired_when_dash_abandoned']} windows where a dash.js arm abandoned, in {ag['fixa_fired_when_dash_not']} windows where neither did; a dash.js arm abandoned but fix A did not fire in {ag['dash_abandoned_fixa_not']}. "
-          f"Fix C fired in {ag['fix_c_fired']} windows ({ag['fix_c_fired_without_abandon']} without an abandon). R15 slot abandoned segment 0 in {ag['r15_abandoned0']} windows.", "",
-          f"ML identity: {json.dumps(res['tree_sha256'])}; fix A implementation: {res['fixa_impl']}; parameters seen by dash.js's rule: {json.dumps(res['fixa_params'])}", "",
+          f"ML identity: {json.dumps(res['tree_sha256'])}", "",
+          "## Ramp trigger in the browser (first-download goodput > 1.5 x top-rung mean bitrate; R19f's whole trigger, and the first-download part of R19m_c3's)", "",
+          f"top-rung mean bitrate {res['top_kbps']:.0f} kbps; per slot the windows with the trigger true (all / abandon_slow / other_slow / normal): " + "; ".join(f"{k}: {v}" for k, v in res['ramp_trigger'].items()), "",
           f"## Harness errors ({len(errs)})", ""]
     L += [f"- window {e['window']} {e['slot']}: {e['error']} (attempts {e.get('attempts')})" for e in errs] or ["none"]
     Path(a.out_prefix + ".md").write_text("\n".join(L) + "\n")

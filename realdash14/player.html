@@ -48,18 +48,7 @@ async function main() {
   if (PLAY_S > 0) v.addEventListener("timeupdate", () => { if (v.currentTime >= PLAY_S) finish(); });
   player.on(E.BUFFER_EMPTY, e => extra.native.push({t: t(), e: "BUFFER_EMPTY", mt: e.mediaType}));
   player.on(E.BUFFER_LOADED, e => extra.native.push({t: t(), e: "BUFFER_LOADED", mt: e.mediaType}));
-  // R19 B0: besides the event time (performance.now() inside this callback, as before) the callback's own frame metadata is kept for EVERY arm: presentationTime = when the
-  // frame was handed to the compositor, expectedDisplayTime, mediaTime, presentedFrames, processingDuration (same clock as t); then FCABR.firstFrame (service arms: B1 release).
-  const ffc = (now, md) => {
-    if (firstFrame) return;
-    firstFrame = true; ev("first_frame"); ev("playing");
-    if (md && typeof md === "object") {
-      extra.first_frame_md = {now, presentationTime: md.presentationTime, expectedDisplayTime: md.expectedDisplayTime, mediaTime: md.mediaTime,
-                              presentedFrames: md.presentedFrames, processingDuration: md.processingDuration === undefined ? null : md.processingDuration,
-                              captureTime: md.captureTime === undefined ? null : md.captureTime, receiveTime: md.receiveTime === undefined ? null : md.receiveTime, width: md.width, height: md.height};
-    }
-    if (typeof FCABR.firstFrame === "function") FCABR.firstFrame();
-  };
+  const ffc = () => { if (!firstFrame) { firstFrame = true; ev("first_frame"); ev("playing"); } };
   if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(ffc);
   else v.addEventListener("loadeddata", ffc, {once: true});
   if (cfg.probe && v.requestVideoFrameCallback) {      // V4 probe (RD14_PROBE=1 only, never in the official run): the decoded frame size at every presented frame; a change of size = the rendition really on screen
@@ -89,7 +78,6 @@ async function main() {
                          end: +r.requestEndDate, t_end: t(), buffer_s: player.getBufferLength("video")});
     if (PLAY_S <= 0 && loadedIdx.size >= N) setTimeout(finish, 250);
   });
-  player.on(E.BYTES_APPENDED_END_FRAGMENT, e => { if (e.mediaType === "video" && e.segmentType === "MediaSegment" && e.index <= 1) (extra.appends = extra.appends || []).push({t: t(), index: e.index, rung: e.quality}); });   // R19 B0
   player.on(E.FRAGMENT_LOADING_ABANDONED, e => extra.abandons.push({t: t(), index: e.request && e.request.index,
       rung: e.request && e.request.quality, buffer_s: player.getBufferLength("video")}));
   player.on(E.ERROR, e => { extra.errors = (extra.errors || []).concat([String(JSON.stringify(e.error || e))]); if (!firstFrame && events.length < 3) post('/done', {sid: SID, error: 'dash.js error: ' + JSON.stringify(e.error || e)}); });
