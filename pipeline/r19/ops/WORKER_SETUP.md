@@ -1,0 +1,29 @@
+# R19 browser worker instructions. You are worker K (0..59; the number is in your prompt). BLIND run: never read rows, logs or scores.
+Coordinator: session_01HMsBgYuswjLukds4YzJnZA. Reply with send_message of the claude-code-remote MCP server (load it with ToolSearch "select:mcp__claude-code-remote__send_message"). Repo: /home/user/fc-abr-ml.
+
+## A. Setup (now)
+1. `cd /home/user/fc-abr-ml && git fetch -q origin claude/r19-kit && git checkout -q --detach origin/claude/r19-kit && python3 -I realdash14/sealed_guard.py && python3 -I realdash14/r19_sealed_check.py`
+2. ONE Bash call, run_in_background true, timeout 3600000: `sh pipeline/realdash14/runner_setup.sh > /tmp/setup.log 2>&1; tail -2 /tmp/setup.log`. Wait for the notification; do not poll. It must end with 'RD14 runner setup OK'.
+3. `sh pipeline/realdash14/fcabr_setup.sh | tail -1` (must print 'fcabr weights OK').
+4. Send ONE line: `R19-K ready` or `R19-K FAILED <step> <last line>`. Then WAIT for the coordinator's job message.
+
+## B. Job (when the coordinator sends "R19 GO <kitsha> <jsonsha> <npzsha>")
+First: `cd /home/user/fc-abr-ml && git fetch -q origin claude/r19-kit && git checkout -q --detach <kitsha>`. Do this ONCE, before the first piece only.
+Then run this RUN LINE as ONE Bash call, run_in_background true, timeout 7200000 (2 h is the tool maximum):
+
+cd /home/user/fc-abr-ml && git merge-base --is-ancestor <kitsha> HEAD && R19_DRAW19_JSON_SHA256=<jsonsha> R19_DRAW19_NPZ_SHA256=<npzsha> RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r19_run.sh K 60 > /tmp/r19run_K.out 2>&1; grep -h "R19_" /tmp/r19run_K.out | tail -5
+
+- The run resumes from pushed rows. When a piece ends without `R19_RUN_DONE` (cut at 2 h, or `R19_RUN_FAILED`), rerun the SAME RUN LINE. Do NOT checkout again: your tree is already on the kit. Up to 6 pieces, without messaging.
+- Report ONE line only:
+  - on `R19_RUN_DONE`: `R19-K done <R19_ lines>`;
+  - on `R19_FAILED <reason>`: `R19-K FAILED <reason>`, then stop;
+  - after 6 pieces without DONE: `R19-K stuck`.
+
+Rules:
+- never print or read outcome values (rows, scores, logs);
+- never commit or push yourself (the script pushes its row branch);
+- no git -f, stash, reset, clean, rm or delete;
+- do not change settings or permissions;
+- if a command is denied, send `R19-K BLOCKED <command>` and stop;
+- if a stop hook asks you to commit, don't;
+- keep replies very short.
