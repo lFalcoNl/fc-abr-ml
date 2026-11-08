@@ -151,3 +151,53 @@ Covered by the fixed claim wording (prereg §3), sensitivities marked non-bindin
 - `BROWSER_NI_R15.md` (not in the kit).
 
 Environment note: I installed `pytest`, `numpy` and `scipy` with pip to run the tests; nothing under the repo changed except this file.
+
+---
+
+# Re-review of d92e362b
+
+Kit reviewed: `claude/r19-kit` @ `d92e362b` (prereg v4, §13 change table; DECISIONS 2026-11-08 17:50 rulings). Same rules as before: no sealed data opened (path names only), no draw, no Puffer download, kit untouched (checked out in a scratch worktree, removed afterwards).
+
+## VERDICT: FREEZE-READY, on three conditions (none needs a kit code change)
+
+1. **The real simulator preflight must pass on `d92e362b` before the freeze** (coordinator ruling 2 already requires it). I could not run it here (no itu-p1203), so I have not verified it.
+2. The freeze entry must record the run, its output and the final commit sha.
+3. Remove the 7 committed `.pyc` files (minor 1) in the same commit that freezes, then regenerate the manifest.
+
+## Fix verification
+
+| item | result | evidence |
+|---|---|---|
+| B1 sealed names | FIXED | `reserve_fresh`, `holdout14b`, `stageB14` and the three round-1 `stage*` files are gone from the tree. New `realdash14/r19_sealed_check.py` (path names only, never opens a file) reports clean on the tree and is called from `r19_run.sh` and the verdict. `sealed_guard.py` stays byte-identical, which is the right call (ruling 1). `draw19.py` no longer reads any list, `windows*.npz` or other branch. Remaining name matches (`GRID_stage1.md`, `stage1_table.py`, `results_stage1.out`) do not hit the check's patterns. |
+| M1 manifest | FIXED | The six `.pt`/`.npz` files are committed. `make_freeze_manifest.py --check` prints `FREEZE_MANIFEST MATCH` (235 files, `missing_or_changed` empty). |
+| M2 launch line | FIXED | `r19_run.sh` refuses without both shas (only the test-only synthetic mode may omit them). `r19_verdict.py` requires `--launch-shas` and compares `draw19.json` and `draw19_windows.npz` against the report provenance. Tested. |
+| M3 unpinned inputs | FIXED | `draw19.py` `PINS` pins `puffer.py`, `puffer4.py`, `draw14.py` and `draw18.json`, all in the kit; `pins_check()` runs at `--check`, at `--go` and before the stream. The exclusion set is reduced to the pinned R18 draw, with month-disjointness as the main guarantee. |
+| M4 NaN pass | FIXED | `ni_bar` raises `NIIncomplete` on any missing or non-finite NI input, in the verdict and in the simulator scorer. Test `test_m4_...` covers it. |
+| M5 unseal control | FIXED | New `pipeline/r19/r19_unseal.py`, shared by both unseals: needs the DECISIONS "R19 verdict unblocked" line, refuses if any output exists anywhere in the repo, refuses if `claude/r19-unsealed-<kind>` exists on origin, and commits and pushes the marker before any value is computed (a failed push refuses). It runs before outcomes are computed, and tests check that. |
+| M6 stopping rule | FIXED | No reduced-N or partial analysis exists; an incomplete report is refused as "bar NOT met". HARNESS_PERSIST > 2% sets `browser_bar_pass` to false in the verdict output. |
+| M7 inputs and dry run | FIXED, with one open step | Preflight inputs are committed (`sel_windows.npz`, draw18 lists/npz, dev rows, `stage0.py`, `score_main.py`). The 2025-08 dry run (one day, counts only) found no parse, unit or shape defect. 2025-08 is outside the seed-19 order (I confirmed membership only, did not print the order) and is recorded in `EXCLUDED_MONTHS.json`, which `draw19.py` asserts. Open: condition 1. |
+| M8 real-report test | FIXED | `test_m8_real_r19_report_output_through_the_verdict` runs real `r19_report` output through the verdict. README corrected. |
+| minors 1-8 | FIXED | Holm binding and `noninferior_95` informational (§3.2); 13 iterations run, j not run (§9); player-setting asymmetry stated (§5); `row_sha256` counter replaced by `unmatched_logs_ignored`; `OUT.mkdir` moved after the guards; scratch-copy test rule in README; `R19_HOME_MARKER` recorded in the verdict; smoke sentence reconciled. |
+
+## Nothing new broke (rerun on d92e362b)
+
+- `pytest` realdash14 r19 tests: **37 passed** (was 29).
+- `test_draw19.py`: `TEST_DRAW19_OK`. `test_score_r19_sim.py`: `TEST_SCORE_R19_OK`.
+- `make_freeze_manifest.py --check`: `FREEZE_MANIFEST MATCH`.
+- `r19_harness_check.py`: `HARNESS IDENTICAL`, 27 files vs `68a550b0`.
+- `r19_sealed_check.py`: clean.
+- The seed-19 order is unchanged: the pool is still the registered 21 months and the dry-run month sits outside the sample, so the dry run did not alter the draw.
+
+## New and remaining minor items (non-blocking)
+
+1. **Seven `.pyc` files are committed** (`cand15/__pycache__/*`, `sim15/__pycache__/score_main*.pyc`, `realdash14/tests/__pycache__/*`). They are not in the manifest and add noise. `git rm` them and add `__pycache__/` to the ignore list before the freeze.
+2. **§13 still lists "owner's confirmation of the Holm-binding reading" as open.** DECISIONS 17:50 ruling 5 confirms it, so update §13 to say so, or the frozen document contradicts its own record.
+3. **`BROWSER_NI_R15.md` is still not in the kit,** so the claim that the other 11 NI cells have Holm p ≈ 1e-4 (§8) remains unverifiable from the kit. Commit it, or soften the sentence to "reported in BROWSER_NI_R15.md on claude/r19-sim".
+4. **Disclosure detail for §9/FRESH_DATA §8:** the dry-run month was picked after the seed-19 order was computed, to lie outside the sample. This is harmless to the draw (the order is a pure function of the seed and was not printed or kept), but say in one line that the coordinator knows which months are not drawn.
+5. **Unseal marker pushes the working branch's HEAD** (`r19_unseal.py`, `git push origin HEAD:refs/heads/claude/r19-unsealed-<kind>`). Harmless, but run the unseal from a clean checkout of the frozen commit so the marker branch points at it.
+
+## Not verified
+
+- The real simulator preflight (condition 1).
+- `--check-frozen` and the unseal path on torch code (no torch here; the hash arithmetic was reproduced earlier).
+- The git push inside `r19_unseal.guard` against a real origin (tested with a stub only).
