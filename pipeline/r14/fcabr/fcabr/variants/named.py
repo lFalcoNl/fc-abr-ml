@@ -29,11 +29,12 @@ from fcabr.variants import refill as RF
 from fcabr.variants import startup_abandon as SA
 from fcabr.variants import startup_abandon_c as SC
 from fcabr.variants import ramp_risk as RR
+from fcabr.variants import startup_capacity as SK
 from fcabr.variants import startup_jump as SJ
 from fcabr.variants import startup_switch as SW
 from fcabr.variants import startup_abandon_e as SE
 
-_BY_FIELD: tuple[ModuleType, ...] = (RF, BM, BF, BC, SA, SC, SE, RR, SW, SJ)
+_BY_FIELD: tuple[ModuleType, ...] = (RF, BM, BF, BC, SA, SC, SE, RR, SW, SJ, SK)
 
 
 def _index() -> dict[str, tuple[ModuleType, Path]]:
