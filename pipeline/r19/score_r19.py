@@ -137,6 +137,12 @@ def md(r):
     L += [f"| {k} | {z:.2f} |" for k, z in r["gate"]["primary_z"].items()]
     L += ["", "## analysis14 80-cell cross-check violations", ""]
     L += [f"- {x['where']} {x['metric']} vs {x['comparator']}: ML advantage {x['ml_advantage']:.4g}, p_holm {x['p_holm']:.3g}" for x in r["gate"]["violations"]] or ["- none"]
+    t = r["target"]
+    L += ["", "## R19 target (DECISIONS 'R19 goal widened'; stricter than the minimum criterion)", "",
+          f"**{'MET' if t['R19_TARGET_MET'] else 'NOT MET'}**: (a) no 76-cell informational loss: {t['a_no_76_cell_informational_losses']}; (b) no comparator better on the excluded cells: {t['b_no_comparator_better_on_excluded_cells']}; "
+          f"(c) 80-cell cross-check clean: {t['c_80_cell_crosscheck_clean']}.", "", "Informational losses (ML advantage, 95% CI):", ""]
+    L += [f"- {x['metric']} vs {x['comparator']}: {x['ml_advantage']:.5g} [{x['ci95'][0]:.5g}, {x['ci95'][1]:.5g}]" for x in t["informational_losses"]] or ["- none"]
+    L += ["", "Excluded cells: " + "; ".join(f"{k}: advantage {e['advantage']:.5g}, z {e['z']:.2f}" for k, e in t["excluded_cells"].items())]
     L += ["", "## Paired variant - R15 on the 10 primary cells (difference of ML advantages; positive = variant better)", "",
           "| comparator | metric | diff | 95% CI | p(worse) | Holm p | sig. worse |", "|---|---|---|---|---|---|---|"]
     L += [f"| {c['comparator']} | {c['metric']} | {c['diff_advantage_mean']:.5g} | [{c['ci95'][0]:.5g}, {c['ci95'][1]:.5g}] | {c['p_worse']:.4f} | {c['p_worse_holm']:.4f} | {c['significantly_worse']} |"
@@ -175,9 +181,16 @@ def main():
     prim = primary_cells(A, ml, base, comps, ids, boot)
     z = g["primary_z"]
     cc = g["analysis14_gate_crosscheck"]
+    exc = {f"{t['comparator']}:{t['metric']}": {"advantage": t["advantage"], "z": t["z"], "ci95": t["ci95"], "comparator_significantly_better": bool(t["advantage"] < 0 and t["ci95"][1] < 0)}
+           for t in g["excluded_cells_descriptive"]["tests"]}
+    losses = g["w3_secondary_losses_informational"]
+    target = {"a_no_76_cell_informational_losses": not losses, "informational_losses": losses, "b_no_comparator_better_on_excluded_cells": not any(e["comparator_significantly_better"] for e in exc.values()),
+              "excluded_cells": exc, "c_80_cell_crosscheck_clean": cc["n_violations"] == 0, "secondary_cells_checked": g["secondary_cells_checked"]}
+    target["R19_TARGET_MET"] = False
     crit = {"gate_holds": bool(g["gate_holds"]), "all_z_ge_4": bool(len(z) == 10 and min(z.values()) >= Z_BAR),
             "not_worse_than_R15": not any(p["significantly_worse"] for p in prim)}
-    r = {"variant": v, "PASS": all(crit.values()), "criterion": crit, "analysis14_sha256": A14, "B": b, "seed": SEED,
+    target["R19_TARGET_MET"] = bool(all(crit.values()) and target["a_no_76_cell_informational_losses"] and target["b_no_comparator_better_on_excluded_cells"] and target["c_80_cell_crosscheck_clean"])
+    r = {"variant": v, "PASS": all(crit.values()), "target": target, "criterion": crit, "analysis14_sha256": A14, "B": b, "seed": SEED,
          "gate": {"gate_holds": bool(g["gate_holds"]), "primary_all_rejected": g["primary_all_rejected"], "secondary_ok": bool(g["secondary_ok"]), "primary_z": z,
                   "min_z": min(z.values()), "family_size": cc["family_size"], "secondary_violations": cc["n_violations"], "violations": cc["violations"]},
          "paired_primary": prim, "paired_primary_n_significantly_worse": sum(p["significantly_worse"] for p in prim),
@@ -190,7 +203,7 @@ def main():
     rd.mkdir(parents=True, exist_ok=True)
     for f in ("gate.json", "GATE.md"):
         shutil.copy(d / f, rd / f)
-    print(json.dumps({"PASS": r["PASS"], **crit, "min_z": r["gate"]["min_z"], "secondary_violations": cc["n_violations"],
+    print(json.dumps({"PASS": r["PASS"], **crit, "min_z": r["gate"]["min_z"], "secondary_violations": cc["n_violations"], "target_met": target["R19_TARGET_MET"], "n_informational_losses": len(losses),
                       "worse_cells": r["paired_primary_n_significantly_worse"]}))
 
 
