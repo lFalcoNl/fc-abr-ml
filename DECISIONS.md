@@ -1094,3 +1094,12 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **R19i** (jump limit 4): bit-identical to r19g_m0, inert. R19j was not run.
   - Reason: the late-ramp windows are moderate-link windows that the first-download goodput flag (>1.5x top rung) excludes, because the rtt-dominated first segment under-reads capacity.
 - **R19k** (on r19g_m0): replace the fast flag with the forecaster's median-scenario mean capacity over the first 6 s > x × the top rung's bitrate. Candidates x ∈ {1, 1.5, 2, 3}; half-A rule as before. First precompute from the logged probe values how many half-A windows qualify at each x.
+
+## 2026-11-08 09:05 (UTC+2) R19k half A: none selected; R19m registered
+- **R19k** (capacity-read trigger; claude/r19-sim fa45b91f): none of x ∈ {1, 1.5, 2, 3} passes the half-A rule. The rebuffer cells vs Thr, RobustMPC and Fugu get worse at every x, and so do stalls.
+  - Gains are large (x=1: +0.133 VMAF, +43.5 kbps, p5 +0.81).
+  - Nearly all of the stall cost is in the slow stratum (+0.17 stalls/window); the normal-stratum effect is large and cheap.
+  - Half B, full and R19l were not run.
+- **R19m** = R19k + regime guard: apply the capacity trigger only if the first-download goodput ≥ forecast.regime_slow_median_kbps (6000 kbps, an existing config constant; no new free parameter).
+  - Same candidates x ∈ {1, 1.5, 2, 3}, same half-A rule vs r19g_m0, then half B and full.
+  - If selected: R19l = R19m + fix A + fix C + lock mirror, to test whether the ramp gain offsets the abandon cost under do-no-harm.
