@@ -1224,3 +1224,18 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Q5:** 10-of-21 seeded sample plus 2 reserve months, as drafted.
 - **Q6:** bootstrap seed 19050 and arm-order prefix "19:" accepted.
 - **Next:** the prereg is updated, then an independent review (a new session that has seen no R19 dev outcome beyond the prereg), then the freeze.
+
+## 2026-11-08 14:20 (UTC+2) R19 review: NOT READY; fix decisions (pre-freeze, no data)
+- **Review:** claude/r19-review a733bec1 (REVIEW_R19.md) found 1 BLOCKER and 8 MAJOR issues. The bar, power, identity, harness identity and disclosures were found sound.
+- **Decisions:**
+  - **B1:** remove the three protected list files (reserve_fresh, holdout14b, stageB14) from the kit tree. Extend sealed_guard to refuse them. draw19 must not read any sealed source.
+  - **M3:** the R19 exclusion set is replaced by a month-disjointness assert. Every pool month is 2025-01..2026-10, and every month ever used is ≤ 2024-12. The R18 draw recordings are additionally excluded by a sha-pinned copy of draw18.json committed to the kit. puffer.py and puffer4.py are copied into the kit and sha-pinned (no R15_MAIN reads at draw time).
+  - **M1:** force-add the six untracked model/pool files; the manifest check reports missing files instead of crashing.
+  - **M2:** launch-line draw shas become mandatory in r19_run.sh and are checked by r19_verdict.
+  - **M4:** ni_bar asserts finite, complete vectors for all 12 cells (test added).
+  - **M5:** r19_verdict and score_r19_sim both require the DECISIONS "R19 verdict unblocked" line on origin/main. Both refuse if their output exists. Each unseal is recorded by a git commit of its marker.
+  - **M6:** stopping rule. No reduced-N or partial analysis. Never-played sessions are re-played per §4. If the run is still incomplete, or HARNESS_PERSIST > 2% after re-plays, the browser bar is NOT met.
+  - **M7:** commit the preflight inputs. Dry-run stream/session_windows4 on ONE day of a 2025-26 month that is not among the 12 seed-19 months. That month is then marked used and excluded from future pools.
+  - **M8:** add a test that feeds the real r19_report output into r19_verdict; fix README_R19.
+  - **Minor:** apply the reviewer's minor items. The disclosure says "13 iterations run" (j not run).
+- After the fixes: the same reviewer re-reviews, then the freeze.
