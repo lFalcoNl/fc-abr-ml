@@ -1,0 +1,95 @@
+{
+ "variant": "r19n",
+ "base_config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch",
+ "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
+ "tree_sha256_note": "named.tree_sha256: sha256 over [R15 frozen tree sha, overlay bytes, family module bytes] only; the `under` chain files are listed in `chain` and hashed here",
+ "chain": [
+  {
+   "variant": "r19n",
+   "family_module": "startup_capacity_k2.py",
+   "overlay": "pipeline/r14/fcabr/fcabr/variants/configs/startcapk2/r19n.json",
+   "overlay_sha256": "f1eed4377eac0100f559dbdc542446b12903b1d279606c42eeb960eebbd663ef",
+   "module_sha256": "457a3d707c5fbb3e0f3a7771938c11c6818d7b58baa165f6e8520d11c8fea7b0"
+  }
+ ],
+ "overlay": {
+  "base": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch",
+  "cap_factor": 3.0,
+  "fast_factor": 1.5,
+  "k_max": 8,
+  "multiplier": 0.0,
+  "name": "r19n",
+  "under": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch",
+  "weights": [
+   0.2,
+   0.3,
+   0.5
+  ]
+ },
+ "R15_unchanged": {
+  "R15_tree_sha256": "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1",
+  "frozen_verify_empty": true,
+  "fcabr_files_changed_vs_base_commit": [
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/ramp/r19d_f15.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/ramp/r19d_f2.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/ramp/r19d_f3.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/ramp/r19d_f4.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/ramp/r19f.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn/r19a.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn_c/r19b.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn_c/r19c.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn_e/r19e_s0.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn_e/r19e_s05.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn_e/r19e_s1.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn_e/r19e_s2.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startabn_e/r19e_s4.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcap/r19k_c1.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcap/r19k_c15.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcap/r19k_c2.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcap/r19k_c3.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcap/r19k_inf.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcapg/r19l.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcapg/r19m_c1.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcapg/r19m_c15.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcapg/r19m_c2.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcapg/r19m_c3.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startcapk2/r19n.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startjump/r19i.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startjump/r19j.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startsw/r19g_m0.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startsw/r19g_m25.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startsw/r19g_m50.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startsw/r19g_m75.json",
+   "A\tpipeline/r14/fcabr/fcabr/variants/configs/startsw/r19h.json",
+   "M\tpipeline/r14/fcabr/fcabr/variants/named.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/ramp_risk.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_abandon.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_abandon_c.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_abandon_e.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_capacity.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_capacity_guard.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_capacity_k2.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_jump.py",
+   "A\tpipeline/r14/fcabr/fcabr/variants/startup_switch.py",
+   "A\tpipeline/r14/fcabr/tests/test_ramp_risk.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_abandon.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_abandon_c.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_abandon_e.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_capacity.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_capacity_guard.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_capacity_k2.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_jump.py",
+   "A\tpipeline/r14/fcabr/tests/test_startup_switch.py"
+  ]
+ },
+ "browser_loading": {
+  "env": {
+   "RD14_ML": "fcabr",
+   "RD14_FCABR_CONFIG": "r19n",
+   "or_two_ML_slots": "RD14_ML_CONFIGS='{\"r15\": \"srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch\"}' with RD14_FCABR_CONFIG=r19n (slots ml_s<k> and ml_r15_s<k>, as in R18)"
+  },
+  "smoke_checked": "decider14.fcabr_session('ml_s0') with RD14_ML=fcabr RD14_FCABR_CONFIG=<variant> loads the variant (frozen base verified, meta tree_sha256), and DeciderSession.decide/record/checking run a k=0..4 sequence (no browser)",
+  "path": "realdash14/decider14.py fcabr_session(): named.resolve(name) -> variant overlay; the BASE config must verify (fcabr.frozen.verify == []); DeciderSession(named.build_named(seed, name)); meta tree_sha256 = named.tree_sha256(name)",
+  "identity_file": "pipeline/r19/freeze/r19n/IDENTITY_r19n.json (slots ml, ml_r15) checked by `python realdash14/r18_identity.py --check-frozen --file <file>`"
+ }
+}

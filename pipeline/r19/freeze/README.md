@@ -11,3 +11,6 @@ Per variant folder: `PACKAGE.json` (tree sha, overlay chain with sha256 of every
 | tree sha256 | see PACKAGE.json (`bbf0fb9ed954...`) | `413d46dde20e...` |
 | abandonment | "never" (R15) | "never" (R15) |
 | Fix A (segment 0 abandon) | none | none |
+
+## r19n (trigger at k=2)
+R19m_c3 levers with the ramp trigger evaluated at k=2 (segment-1 goodput > 1.5x top, or capacity after 2 downloads > 3x top and segment-1 goodput >= 6000), levers for 2 <= k <= 8 on the start rung. Module `startup_capacity_k2.py`, overlay `configs/startcapk2/r19n.json`, tree `4c6f982ecdcc` (`freeze/r19n/`). Simulator trigger rate 46.2% (see ../FIRING_RATES.md).
