@@ -1009,3 +1009,16 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
     - delivered bitrate vs Fugu (−61.7 kbps);
     - BOLA rebuffer is a tie (z 0.6), not a win.
 - Some of these may be true trade-offs (Fugu buys bitrate/VMAF tails with more stalls). If after iterations a weak spot cannot be removed without losing a primary or a stall result, it is reported as a trade-off, never hidden. The target never replaces the registered bar for the confirmatory test.
+
+## 2026-11-08 03:05 (UTC+2) R19a dev check: FAIL; R19b registered
+- **R19a** (tree caa23669; claude/r19-sim f218cdd4) = R15 + fix A, which runs dash.js's AbandonRequestsRule on segment 0. It abandons segment 0 in the same 111 windows as dash.js (105 slow, 6 normal), and no other window changed.
+- **Results:**
+  - gate_holds True; the 80-cell cross-check is clean (0 violations); min primary z 7.545.
+  - Startup gap vs ThroughputRule/BOLA: 0.000 s (R15: -0.040 s).
+- **FAIL** on do-no-harm vs R15: vmaf_mean is worse by -0.120 [-0.147, -0.093], Holm p 0.001, in the 3 vmaf primary cells.
+- **Cause:** after the abandon, the first throughput sample includes the abandoned attempt. Its goodput is about 0.24x R15's, so the forecaster stays low for about 10 segments. 77% of the VMAF loss comes from these later segments.
+- R15 files unchanged (R15_UNCHANGED.json). Comparator and R15 rows reproduce bit-identically on 20 windows each (REPRO20.json).
+- **R19b** = R19a + fix C: for segment 0 only, when it was abandoned, the throughput history records the delivered refetch alone (size, final download time + rtt), as dash.js's own throughput history does. If R19b still fails on VMAF, R19c = R19b + seeding the ABANDON_LOAD mirror with the first rung.
+- **Fix B notes (FIXB_NOTES.md):**
+  - Cause: the service arms call /decide synchronously right after segment 0, which delays first_frame (ML about 28 ms; RobustMPC and Fugu about 200 ms at k=1).
+  - B0 (log presentationTime) and B1 (start the dash.js schedule only after the first frame) go to the browser smoke test later.
