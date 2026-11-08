@@ -1116,3 +1116,18 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Among the variants that pass the minimum criterion (with the margin), pick the one that meets the most R19 target conditions (a), (b), (c).
   - Ties: fewer informational losses, then fewer levers.
   - The chosen variant goes to the confirmatory phase: browser fix B and fix A port, a browser smoke test on dev windows, a new prereg, an independent review, freeze, a fresh never-read draw (one draw), then the full browser and simulator test if limits allow.
+
+## 2026-11-08 10:20 (UTC+2) Re-score under the 0.5 VMAF tolerance; R19m and R19l results; final candidate by the pre-stated rule
+- **Re-score** (claude/r19-sim 17536f45, RESCORE_0p5.md):
+  - The minimum criterion now PASSES on the full 4000 for R19a, R19b, R19c, R19e_s2, R19d_f15, R19h and R19l. All include fix A. VMAF vs R15 ranges from -0.052 to -0.120, inside the 0.5 tolerance.
+  - It fails for R19f, R19g_m0, R19i and R19m_c3 (gate, on the startup cells; R19m_c3 also fails on total_bytes vs BOLA).
+  - The old strict results are kept in the output.
+- **R19m_c3:** x = 3 selected on half A. vs R15: VMAF +0.056, delivered +24.6 kbps. Gate fails (startup cells + total_bytes vs BOLA).
+- **R19l** (R19m_c3 + fix A/C/mirror; tree b8469bfd):
+  - Full: PASS, min z 6.83, 0/80 violations, VMAF -0.052 vs R15.
+  - Half B: min z 3.61 (<4).
+- **Target:** every passing variant meets (b) and (c) and fails (a). R19a/b/c/e_s2 have 5 informational losses; R19d_f15, R19h and R19l have 4.
+- **Selection by the rule of 09:20** (most target conditions → fewer informational losses → fewer levers): **R19d_f15** (tree 3a460e86 = R15 + fix A + fix C + lock mirror + ramp weights).
+  - It has the fewest levers among the 4-loss variants (R19h and R19l add the cost waiver and the capacity trigger).
+  - It passes on the full run and on both halves (z 7.51 / 6.72 / 4.14).
+  - This is provisional until the owner settles the confirmatory bar (the proposal of 10:10: primaries unchanged, key secondaries non-inferior within practical margins).
