@@ -1036,3 +1036,18 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - **R19d (ramp, the runner's proposal):** risk weights (0.2,0.3,0.5) instead of (0.5,0.3,0.2) for decisions k≤8, only when the first-download goodput > 2x the top rung's bitrate. This targets the delivered-bitrate, vmaf_p5, ssim_mean and ssim_abs_change losses vs Fugu.
 - **Decision 3: anti-overfitting.** From R19d/R19e on, any lever with a free parameter is tuned on half A of the 4000 dev windows (even i) and must also hold on half B (odd i) before its full-dev check counts. Every iteration, its parameter and both halves are logged. The total iteration count is disclosed.
 - **Trade-offs:** total_bytes vs BOLA (+2.5% bytes in the slow stratum, bought for +577 kbps and +7.8 VMAF) is accepted as a reported quality-for-bytes trade-off, unless a later lever removes it for free.
+
+## 2026-11-08 03:45 (UTC+2) R19c and R19e dev checks: FAIL; player-parity decision
+- **R19c** (tree ebf447a6):
+  - gate True; min z 7.56; clean; startup gap 0.
+  - Do-no-harm FAILS: vmaf -0.108, Holm p 0.001.
+  - Target (a) still has the same 5 informational losses.
+- **R19e** (restricted fix A on r19b):
+  - Half-A candidates {0.5, 1, 2, 4} s. Selected 2 s: the largest threshold with a non-significant half-A startup gap. This reads the DECISIONS aim "fewest locked windows"; all four are reported in TUNE_R19e_halfA.json.
+  - FAILS on full, half A and half B: vmaf -0.114 / -0.100 / -0.127.
+  - Full-4000 trade-off curve:
+    - about -0.0027 VMAF per 0.001 s of startup recovered;
+    - at 4 s: vmaf -0.052 and the startup gap reopens (-0.0285 s).
+  - Conclusion: in this design every segment-0 abandon costs about 4 VMAF in that window through dash.js's 10 s ABANDON_LOAD up-switch lock. A cheap subset does not exist.
+- **Decision:** giving the ML arm a shorter dash.js abandonLoadTimeout than the comparators is REJECTED. It breaks the identical-player-settings rule (arms.js) and would be an unfair advantage. Changing it for all arms is also rejected, because the comparators must run default dash.js.
+- **Open owner question (not decided by the coordinator):** the do-no-harm vs R15 criterion has no margin. With n=4000 it flags a pooled loss of about 0.1 VMAF, far below a perceptible difference. Removing the startup weak spot seems to cost that much unavoidably. Adding a margin now would be post hoc, so only the owner can decide it, with disclosure. Until then the loop continues under the fixed criterion: R19d (ramp) is running.
