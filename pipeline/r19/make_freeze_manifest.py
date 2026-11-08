@@ -22,7 +22,7 @@ GROUPS = {
     "sim_preflight_inputs": ["pipeline/r14/w3/cand15/lists/draw18.json", "pipeline/r14/w3/cand15/lists/draw18_windows.sha256", "pipeline/r14/w3/cand15/lists/sel_windows.npz", "pipeline/r14/w3/r18/draw/draw18_windows.npz",
                              "pipeline/r14/w3/r18/draw/draw18_windows.sha256"],
     "tests": ["realdash14/tests/test_r19_e2e.py", "realdash14/tests/test_r19_tier_convert.py", "realdash14/tests/test_r19_verdict.py", "realdash14/tests/make_synth_draw19.py"],
-    "preregistration": ["pipeline/r19/R19_PREREG.md", "pipeline/r19/FRESH_DATA.md"],
+    "preregistration": ["pipeline/r19/R19_PREREG.md", "pipeline/r19/FRESH_DATA.md", "pipeline/r19/BROWSER_NI_R15.md"],
 }
 PENDING = ["pipeline/r19/draw/draw19.json", "pipeline/r19/draw/draw19_windows.npz", "pipeline/r19/draw/draw19_windows.sha256", "pipeline/r19/draw/DRAW19.json"]
 
