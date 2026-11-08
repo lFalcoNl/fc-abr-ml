@@ -1277,3 +1277,9 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - R19_DRAW19_NPZ_SHA256 = 9d1c1df2d7c629ab33a345c85bc3bfa184ace8e836983dcf1b29b2d890190305
   - Browser: `r19_run.sh K 60` for K = 0..59 (pipeline/r19/ops/WORKER_SETUP.md §B). Simulator: conf_r19 run on the same draw, in 4 shards.
 - Blind: nobody reads rows, logs or scores before "R19 verdict unblocked".
+
+## 2026-11-09 00:55 (UTC+2) R19 run: operational notes (no data read)
+- Several workers ran the job line with a literal "K" instead of their slice number, so each piece failed at once with R19_RUN_FAILED K. No window was played under a wrong slice.
+- Fix: a fully substituted line was sent to workers 0–47, guarded by a pgrep check so a correctly running slice is not doubled. WORKER_SETUP.md was clarified.
+- Capacity: workers 48–59 and the simulator session stayed PENDING. The simulator was consolidated into one session (all 4 shards, same registered command). Six finished helper sessions and three unstarted simulator sessions were archived.
+- None of this changes the registered design.

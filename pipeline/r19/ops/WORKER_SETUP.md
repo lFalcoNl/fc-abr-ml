@@ -1,4 +1,4 @@
-# R19 browser worker instructions. You are worker K (0..59; the number is in your prompt). BLIND run: never read rows, logs or scores.
+# R19 browser worker instructions. IMPORTANT: everywhere below, replace the letter K by YOUR NUMBER (e.g. 52) before running; a literal K makes the run fail at once. You are worker K (0..59; the number is in your prompt). BLIND run: never read rows, logs or scores.
 Coordinator: session_01HMsBgYuswjLukds4YzJnZA. Reply with send_message of the claude-code-remote MCP server (load it with ToolSearch "select:mcp__claude-code-remote__send_message"). Repo: /home/user/fc-abr-ml.
 
 ## A. Setup (now)
