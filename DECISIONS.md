@@ -1022,3 +1022,17 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Fix B notes (FIXB_NOTES.md):**
   - Cause: the service arms call /decide synchronously right after segment 0, which delays first_frame (ML about 28 ms; RobustMPC and Fugu about 200 ms at k=1).
   - B0 (log presentationTime) and B1 (start the dash.js schedule only after the first frame) go to the browser smoke test later.
+
+## 2026-11-08 03:25 (UTC+2) R19b dev check: FAIL; decisions on the trade-off and next levers
+- **R19b** (tree 5244c1a5; claude/r19-sim a129e930):
+  - gate_holds True; min z 7.40; the 80-cell cross-check is clean; startup gap 0.
+  - Do-no-harm vs R15 FAILS on vmaf_mean: -0.119, Holm p 0.001.
+  - Diagnosis: the VMAF cost comes from the ABANDON_LOAD 10 s up-switch lock that follows any segment-0 abandon (dash.js pays the same), not from forecaster pessimism.
+  - R19 target (a) fails: the 5 informational losses are the same as R15's. (b) and (c) hold.
+  - R19c (lock mirror) is running.
+- **Decision 1:** the do-no-harm criterion stays fixed. Option (2) of the runner, to replace do-no-harm with "gate + startup", is rejected: it would change a criterion after seeing its result.
+- **Decision 2: next levers.** Each is a separate variant on top of the best passing base, never on R15 itself.
+  - **R19e (restricted fix A):** abandon segment 0 only when dash.js's own rule fires AND the projected startup saving is large. The threshold is chosen on half A and checked on half B (see Decision 3). Aim: keep the pooled startup gap non-significant while cutting the number of locked windows.
+  - **R19d (ramp, the runner's proposal):** risk weights (0.2,0.3,0.5) instead of (0.5,0.3,0.2) for decisions k≤8, only when the first-download goodput > 2x the top rung's bitrate. This targets the delivered-bitrate, vmaf_p5, ssim_mean and ssim_abs_change losses vs Fugu.
+- **Decision 3: anti-overfitting.** From R19d/R19e on, any lever with a free parameter is tuned on half A of the 4000 dev windows (even i) and must also hold on half B (odd i) before its full-dev check counts. Every iteration, its parameter and both halves are logged. The total iteration count is disclosed.
+- **Trade-offs:** total_bytes vs BOLA (+2.5% bytes in the slow stratum, bought for +577 kbps and +7.8 VMAF) is accepted as a reported quality-for-bytes trade-off, unless a later lever removes it for free.
