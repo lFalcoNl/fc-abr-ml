@@ -1183,3 +1183,16 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   2. Trigger firing rate in the simulator vs the browser on the same 40 smoke windows (browser rerun of the ML slot only).
   3. Additional dev information: score R15's R18 browser data (unsealed) under the 12-cell NI bar, to learn whether the browser NI cells are at risk.
 - The R19f vs R19m choice is superseded: neither transfers to the browser.
+
+## 2026-11-08 13:00 (UTC+2) R19n dev check; R15 browser data under the NI bar
+- **R19n** (tree 4c6f982e; claude/r19-sim e4379287), simulator full dev:
+  - primaries 10/10, min z 6.96 (half A 6.44, half B 3.69);
+  - do-no-harm holds (0 cells, also under the strict rule);
+  - 12-cell NI bar MET: tightest cell stall_count vs BOLA, lower bound +0.078 vs margin -0.05; vmaf_p5 vs Fugu -0.38;
+  - informational: the 80-cell family has 3 violations (startup vs Thr/BOLA -0.040 s, total_bytes vs BOLA).
+  - The trigger fires in 46% of all windows in the simulator (normal 86%, slow 6%); 12/40 smoke windows.
+- **R15 on the R18 browser data, NI bar:** MET.
+  - Tightest cell: stall_count vs BOLA, lower bound -0.022 vs margin -0.05, headroom only 0.028.
+  - All other cells have ample headroom (vmaf_p5 vs Fugu +0.52).
+- **Risk noted:** any lever that adds stalls in the browser could break stall_count vs BOLA. The browser smoke of R19n must report the stall counts of the ML arm vs R15 on the same windows (descriptive only).
+- **Next:** browser smoke of R19n on the same 40 windows (ML slot only), then decide the confirmatory candidate.
