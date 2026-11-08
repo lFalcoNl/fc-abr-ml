@@ -1,7 +1,7 @@
 {
  "source_branch": "claude/r18-draw",
  "source_commit": "633b6d667796bfafe700423a9f95a5b982025c63",
- "note": "W3 files needed by pipeline/r14/w3/r19/conf_r19.py and score_r19_sim.py (score_gate14.py, the sim15/run_screen2 runners, comparator specs, Fugu runner, fcabr fidelity runner, profiles, r150 models, lists), byte-copied unchanged from claude/r18-draw; the import closure was computed statically from score_gate14.py, run_screen2.py, run_fcabr_fid.py and run_fugu_c.py. 108 files were added; 26 already identical in the tree; sim14/dashjs14.py in the tree was an older version WITHOUT the BOLA fix (Opts.bola_fix) that conf_r19 needs (--bola-fix) and was replaced by the r18-draw version. B1 (DECISIONS 2026-11-08 14:20): reserve_fresh.json, holdout14b.json and stageB14.json (sealed names) were removed from the kit (git rm, never opened) and are no longer in this manifest. M7: cand15/stage0.py and sim15/score_main.py (loaded by path by fcabr/pipeline/scoring.py, missed by the static import closure; found when the preflight was first run from the kit) were added, byte-copied from the same commit.",
+ "note": "W3 files needed by pipeline/r14/w3/r19/conf_r19.py and score_r19_sim.py (score_gate14.py, the sim15/run_screen2 runners, comparator specs, Fugu runner, fcabr fidelity runner, profiles, r150 models, lists), byte-copied unchanged from claude/r18-draw; the import closure was computed statically from score_gate14.py, run_screen2.py, run_fcabr_fid.py and run_fugu_c.py. 108 files were added; 26 already identical in the tree; sim14/dashjs14.py in the tree was an older version WITHOUT the BOLA fix (Opts.bola_fix) that conf_r19 needs (--bola-fix) and was replaced by the r18-draw version. B1 (DECISIONS 2026-11-08 14:20): reserve_fresh.json, holdout14b.json and stageB14.json (sealed names) were removed from the kit (git rm, never opened) and are no longer in this manifest. M7: cand15/stage0.py and sim15/score_main.py (loaded by path by fcabr/pipeline/scoring.py, missed by the static import closure; found when the preflight was first run from the kit) were added, byte-copied from the same commit. Preflight follow-up: sim15/metrics_main/ (7 files; MANIFEST.sha256 sha 18396ee7 as asserted by score_main.load, the four .py equal its entries) and sim15/w1_ref/onscreen_d0d4b21e.py were added, byte-copied from 633b6d66.",
  "replaced": [
   "pipeline/r14/w3/sim14/dashjs14.py"
  ],
@@ -126,6 +126,7 @@
   "pipeline/r14/w3/sim14/score14.py": "726ac50184bca657b8de3b2aea70be3db6716b5dd4d13b9d536d6f45198f8d8e",
   "pipeline/r14/w3/sim14/sim14.py": "5caa057101f7db0daddfa94bbf2c5ed019df7a8041347a5bb981797a870b5500",
   "pipeline/r14/w3/sim14/vendor/cta2066.py": "50e5a4a70a07e7dcfc9c1786a6673eed2f62cbc9100b4159455ec087f963e17b",
+  "pipeline/r14/w3/sim15/metrics_main/MANIFEST.sha256": "18396ee7c4026337e59c8a6ac9c3d579e0860eb2039ed832aae0db7b8ddba11e",
   "pipeline/r14/w3/sim15/metrics_main/cta2066.py": "50e5a4a70a07e7dcfc9c1786a6673eed2f62cbc9100b4159455ec087f963e17b",
   "pipeline/r14/w3/sim15/metrics_main/p1203_inputs.py": "001f64c06c065f74db1d983b0a8d0a960c2b99d6ad162742ec826510a7fc3e31",
   "pipeline/r14/w3/sim15/metrics_main/score_session.py": "2626f44e5beb210c362af95a189b8d3fd2cdffc853724daf4a23edcb431285ca",
@@ -138,6 +139,7 @@
   "pipeline/r14/w3/sim15/settings15.py": "b34cee10f29a3da390b6e711e37a0a686c9cc267f45cc5acfbb81b4b0b751220",
   "pipeline/r14/w3/sim15/sim15.py": "6a7db1db6f35c868c799665771947138518ff47cffd618c8e9c795f3579729db",
   "pipeline/r14/w3/sim15/w1_ref/onscreen_af6f45bc.py": "3fa692b7ab48a2260e58bc2dc897a41aaab30052364e9a8195e3deddce079c95",
+  "pipeline/r14/w3/sim15/w1_ref/onscreen_d0d4b21e.py": "d57cb66ab35d6f2c91b4edc4b57637e7eca093e93932abe56cb0d45a6533a111",
   "pipeline/r14/w3/strat16/srch16.py": "d21372e769fe8b1264081d76f43bf552947dfb4369d90bb57c88bb28dde560d4",
   "pipeline/r14/w3/strat16/vf.py": "e85259c3e421f963a9b5a23a3bd80c4b1a170e8cebe3977cebda25cfb0ec33cb"
  }
