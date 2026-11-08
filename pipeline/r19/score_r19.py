@@ -169,10 +169,15 @@ def main():
     comps = {a: S.load_rows(S.R18ROWS, a) for a in S.COMPS}
     ids = sorted(base)
     assert len(ids) == N and set(ml) == set(ids) and all(set(c) == set(ids) for c in comps.values()), "row sets differ"
-    name = cand_name(v)
-    write_cand(name, ml, comps, N)
-    subprocess.run([sys.executable, "-I", str(G / "score_gate14.py"), "--cand", name, "--expect-n", str(N), "--b", str(b), "--analysis-commit", "origin/main",
-                    "--title", f"R19 simulator development check ({v}, none_j0, {N} windows)"], cwd=G, check=True)
+    half = sys.argv[sys.argv.index("--half") + 1] if "--half" in sys.argv else None      # A: i even, B: i odd (anti-overfitting split)
+    n_eff = N
+    if half:
+        keep = [i for i in ids if (i % 2 == 0) == (half == "A")]
+        ml, base, comps, ids, n_eff = {i: ml[i] for i in keep}, {i: base[i] for i in keep}, {a: {i: c[i] for i in keep} for a, c in comps.items()}, keep, len(keep)
+    name = cand_name(v) + (f"_half{half}" if half else "")
+    write_cand(name, ml, comps, n_eff)
+    subprocess.run([sys.executable, "-I", str(G / "score_gate14.py"), "--cand", name, "--expect-n", str(n_eff), "--b", str(b), "--analysis-commit", "origin/main",
+                    "--title", f"R19 simulator development check ({v}, none_j0, {n_eff} windows)"], cwd=G, check=True)
     d = G / "results" / name
     g = json.loads((d / "gate.json").read_text())
     assert g["analysis14_sha256"] == A14
@@ -196,10 +201,10 @@ def main():
          "paired_primary": prim, "paired_primary_n_significantly_worse": sum(p["significantly_worse"] for p in prim),
          "paired_all_metrics": all_metrics(A, ml, base, ids, b), "startup": startup(A, ml, base, comps, ids, b),
          "windows": changed(ml, base, comps["dashjs_throughput"])}
-    out = HERE / f"SIMCHECK_R19{v[3:]}"
+    out = HERE / f"SIMCHECK_R19{v[3:]}{'_half' + half if half else ''}"
     out.with_suffix(".json").write_text(json.dumps(r, indent=1) + "\n")
     out.with_suffix(".md").write_text(md(r))
-    rd = HERE / "results" / v
+    rd = HERE / "results" / (v + (f"_half{half}" if half else ""))
     rd.mkdir(parents=True, exist_ok=True)
     for f in ("gate.json", "GATE.md"):
         shutil.copy(d / f, rd / f)
