@@ -72,7 +72,7 @@ Date key = Puffer day starting 11:00 UTC. "Both files > 1 MB" is the completenes
 - The R18 draw touched only its 10 months (all ≤ 2024-11). R19 development (R19a–n, the 40-window browser smoke) used only R18 windows.
 - Caveat about what "never read" can prove: the listing cannot show who read an object. The evidence is the repository record plus the month-level rule "the month is the unit" (CONF_SOURCES16). Any 2025-26 month read outside this repository's records would be undetectable.
 
-## 3. Proposed pool and draw frame (for the prereg; owner to confirm, §6)
+## 3. Proposed pool and draw frame (v0 numbers; N, quotas and decisions are superseded by R19_PREREG.md v2 §4: N = 6,000, 300 + 300 per month)
 
 - **Pool P19 = 21 months:** 2025-01 … 2026-10 excluding 2025-12.
 - **Month selection:** `order = random.Random(19).sample(sorted(P19), 12)`, written to DRAW19.json before any download. Months 1–10 are the draw months. Months 11–12 are reserves, used only if a draw month's first week has a hard stream failure (a day with no chunks) before any window of that month is selected (logged in DRAW19.json). I deliberately did not evaluate the sample for seed 19; the order is first computed by the frozen script at draw time.
@@ -103,3 +103,12 @@ This pins the availability evidence to the freeze, so a later disappearance or r
 - **Q2. Schema.** The trace rule reads `video_sent` and `video_acked`. I could not confirm the 2025-26 CSV schema: `puffer.stanford.edu` is blocked and reading even a header means opening window data, which this task forbids. If the owner permits it, a header-only range read (first 1–2 KB) of ONE first-week file of ONE pool month (no sampled rows used) would settle it before the freeze. Without it, a schema break would surface during the draw (month order written, first stream fails), the reserve rule would substitute months, and a break in all months would void the draw. Put differently: the draw exits cleanly, but the single draw would then have to be redone, which the prereg forbids unless the owner pre-authorises a restart.
 - **Q3.** Whether to exclude 2025-12 (proposed) or handle its header-only tail in code. The proposal excludes it; this changes nothing else.
 - **Q4.** 10-of-21 sample vs all 21 months (see §3).
+
+## 7. Schema read (added with R19_PREREG v2; permitted by DECISIONS 2026-11-08 13:50, Q2)
+
+One object, `2025-03-01T11_2025-03-02T11/video_sent_2025-03-01T11_2025-03-02T11.csv`, was range-read for its first 1,024 bytes, twice (the first attempt printed the raw gzip prefix, unreadable; the second decompressed the prefix in memory and printed only the header line). No row was printed, stored or used.
+The file is gzip-compressed, as `puffer4._stream_rows` expects (it detects the `1f 8b` magic). Header:
+
+`time (ns GMT),session_id,index,expt_id,channel,video_ts,format,size,ssim_index,cwnd,in_flight,min_rtt,rtt,delivery_rate,buffer,cum_rebuf`
+
+`chunks_of_day` reads `time (ns GMT)`, `session_id`, `index`, `video_ts`, `size`, `rtt`, `delivery_rate` from `video_sent`: all present. Not checked: `video_acked` (needs `time (ns GMT)`, `session_id`, `index`, `video_ts`), any 2026 file, the contents of any row. The `--check-listing` run (1,276 objects, sha256 928c698c…) read listings only.
