@@ -29,6 +29,8 @@ class _Stop(Exception):
 def make_spy(kdec):
     def spy(seed, name):
         c = orig(seed, name)
+        if name != kept.get("want"):
+            return c
         inner = c.decide
 
         def decide(obs):
@@ -37,7 +39,8 @@ def make_spy(kdec):
                 raise _Stop
             return r
         c.decide = decide
-        kept["c"] = c
+        if name == kept.get("want"):
+            kept["c"] = c
         return c
     return spy
 
@@ -46,6 +49,7 @@ st = Stack(ROOT, "draw18")
 res = {}
 for variant, kdec in (("r19m_c3", 1), ("r19n", 2)):
     N.build_named = make_spy(kdec)
+    kept["want"] = variant
     rows = {}
     for w in st.windows:
         try:
@@ -61,6 +65,8 @@ for variant, kdec in (("r19m_c3", 1), ("r19n", 2)):
         out[s] = {"n": len(ids), "fired": sum(rows[i]["fired"] for i in ids), "rate": sum(rows[i]["fired"] for i in ids) / len(ids)}
     sm = {}
     for g, ids in smoke_ids.items():
+        if g == "all":
+            continue
         sm[g] = {"n": len(ids), "fired": sum(rows[i]["fired"] for i in ids)}
     sm["all_40"] = {"n": sum(v["n"] for v in sm.values()), "fired": sum(v["fired"] for v in sm.values())}
     out["smoke_windows"] = sm
