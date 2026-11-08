@@ -346,8 +346,12 @@ class DashJs14:
         s["lastQuality"] = q                                               # :497
         return q
 
-    def _bola_segment_loaded(self, rung: int, b_before_append: float, b_at_request: float, dl_s: float, empty_during: bool) -> None:
-        """BolaRule.js onBufferEmpty (:262-272), onMediaFragmentLoaded (:288-306) + checkNewSegment (:332-355)."""
+    def _bola_segment_loaded(self, rung: int, b_before_append: float, b_at_request: float, dl_s: float, empty_during: bool,
+                             replacement: bool = False) -> None:
+        """BolaRule.js onBufferEmpty (:262-272), onMediaFragmentLoaded (:288-306) + checkNewSegment (:332-355).
+        ``replacement`` (only passed when sim15 runs with Opts.bola_fix): the download was a fastSwitch replacement of an already buffered segment
+        (BolaRule.js 4.7.4 onMediaFragmentLoaded: start <= mostAdvancedSegmentStart -> lastSegmentWasReplacement), which grows the placeholder buffer by the
+        segment duration in checkNewSegment ("compensate for segments that were downloaded but did not grow the buffer")."""
         s = self.bola
         if s is None or s["state"] == "ONE":
             return
@@ -358,6 +362,8 @@ class DashJs14:
         s["placeholder"] *= PLACEHOLDER_DECAY                              # :334
         at_req = b_before_append + dl_s                                    # :339 estimate: bufferLevel + (finish - request)
         s["placeholder"] = min(max(0.0, self.bola_max_buf(rung) - at_req), s["placeholder"])      # :340-342
+        if replacement:
+            s["placeholder"] += self.seg_s                                 # BolaRule.js (4.7.4 dist :48400-48440) checkNewSegment: lastSegmentWasReplacement
 
     # -- the per-segment decision ----------------------------------------------------------------------------------
     def _target(self, last_rung: int) -> float:
@@ -393,7 +399,10 @@ class DashJs14:
         self.appended += 1
         # 2. buffer trajectory since the previous request (post-wait buffer at that request: prev_b_req)
         playing_before = self.prev_playing
-        b_dip = max(0.0, self.prev_b_req - dl_total) if playing_before else self.prev_b_req
+        dead = 0.0
+        if _HOOK.get("bola_fix"):                           # sim15 Opts.bola_fix: the quality-change dead time sat between the consult and the request start (buffer drains, request-time buffer is lower)
+            dead, _HOOK["dead"] = float(_HOOK.get("dead", 0.0)), 0.0
+        b_dip = max(0.0, self.prev_b_req - dead - dl_total) if playing_before else self.prev_b_req
         empty_during = playing_before and b_dip < STALL_THRESHOLD_S and self.appended > 1
         # 3. wait for room in the buffer (ScheduleController.js:219-243 _shouldBuffer; polling grid 500 ms)
         tgt = self._target(last_rung)
@@ -412,7 +421,8 @@ class DashJs14:
             for lvl in (b_dip, b_post, b_req):
                 self.use_bola = lvl > (0.5 * STABLE_BUFFER_S if self.use_bola else STABLE_BUFFER_S)
         # BOLA bookkeeping for the segment that just loaded
-        self._bola_segment_loaded(last_rung, b_dip, self.prev_b_req, dl_total, empty_during)
+        rep, _HOOK["rep"] = bool(_HOOK.get("bola_fix") and _HOOK.get("rep")), False      # sim15 Opts.bola_fix: the finished request was a replacement
+        self._bola_segment_loaded(last_rung, b_dip, self.prev_b_req, dl_total, empty_during, rep)
         if info and info.get("abandoned") and self.bola and self.bola["state"] != "ONE":      # BolaRule.js:367-384
             lvl_ab = max(0.0, self.prev_b_req - wasted) if playing_before else self.prev_b_req
             want = self.bola_min_buf(last_rung) if last_rung > 0 else MIN_BUF_S

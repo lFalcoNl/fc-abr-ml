@@ -1,0 +1,4839 @@
+{
+ "purpose": "CONF pool for r15 cell selection (burned/training dev data)",
+ "rule": [
+  "SEL / CONF selection pools for the replacement-aware ML (PANEL_ML_WIN_PLAN 'Choosing the winner without overfitting'): burned/training dev data only.",
+  "Pool: rp9 (all 3000) + RP13 week (6000; puffer6.FIRST_DAY[\"rp13\"]=2023-12-01, KEEP6 6000) + train6 positions 0..7999 and 10000..29999",
+  "(train6 = Puffer 2022-01-01..14, windows6_train6.npz sha256 491a57ff...; 8000..9999 = TRAIN-select is NOT used).",
+  "Excluded: every window whose recording (name before '#') is in browser14/lists/reserve_fresh.json.",
+  "Slow rule W4b (first 100 s: min 8-s moving mean < 1500 kb/s or median < 6000 kb/s), as build_reserve.py / build_screen.py.",
+  "Split BY RECORDING (not window): recordings sorted, shuffled with random.Random(15090); first 2/3 -> SEL, the rest -> CONF.",
+  "Within each split: slow windows first (one random window per slow recording; if fewer slow recordings than the target, extra slow windows of the same",
+  "recordings are added), then the same number of normal windows (one per recording, recordings not used by a slow pick, random).  Target SEL 600+600, CONF 300+300.",
+  "ML seed of a window = position % 5.   python3 -I build_selconf.py OUTDIR"
+ ],
+ "reserve_recordings_excluded": 300,
+ "windows_excluded_by_recording": {
+  "rp9": 196,
+  "rp13": 208,
+  "train6": 0
+ },
+ "recordings_in_split": 5353,
+ "slow_recordings_available": 512,
+ "normal_recordings_available": 4908,
+ "extra_slow_windows_same_recording": 0,
+ "n_slow": 300,
+ "n_normal": 300,
+ "n_recordings": 600,
+ "slow_by_set": {
+  "rp9": 6,
+  "rp13": 26,
+  "train6": 268
+ },
+ "normal_by_set": {
+  "rp9": 47,
+  "rp13": 64,
+  "train6": 189
+ },
+ "windows": [
+  {
+   "set": "rp13",
+   "pos": 213,
+   "name": "puffer/oVna+H4Dr+LVXunemH4O4r79QM7iB1tTzpMyHDJK5qY=#1.0",
+   "stratum": "slow",
+   "i": 0,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 473,
+   "name": "puffer/90GQnTFgVu56JX68eKitKzD549Prc1EENTUOZ7EM44w=#0.8",
+   "stratum": "slow",
+   "i": 1,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 483,
+   "name": "puffer/6Z5g92KtdAux9Rf9ouG+TFeOqEigvFnKIJFj0clb/YA=#0.4",
+   "stratum": "slow",
+   "i": 2,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 720,
+   "name": "puffer/Eqzwi38RtBALTFZeXaqAfR9njpqweCKDcRr8UkVFMNQ=#0.5",
+   "stratum": "slow",
+   "i": 3,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 793,
+   "name": "puffer/9o9q2cRVlWH5HFR/iS/mKIWsNAfMO4l8f+Tkk4R5BTk=#11.1",
+   "stratum": "slow",
+   "i": 4,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 989,
+   "name": "puffer/S7edL+lklwV8VhJQc4b+fn24XrYNPWZp2i6WG+WQwB8=#0.2",
+   "stratum": "slow",
+   "i": 5,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 1319,
+   "name": "puffer/I6kaxgLl8reVFoNowoubGzxqZzzjacXhbhhMZmZL8C4=#1.35",
+   "stratum": "slow",
+   "i": 6,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 1523,
+   "name": "puffer/JYXsTQhduzQvLAgtno0uZH67Ubs30afv3CxeRWzkMVs=#0.17",
+   "stratum": "slow",
+   "i": 7,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 1532,
+   "name": "puffer/+rNsEfKRtc1BCjktuKOXs2rJgwYOlBgqD9B/w0Ugkv4=#3.14",
+   "stratum": "slow",
+   "i": 8,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 1567,
+   "name": "puffer/Q90tDT9n368tcXHYw+AO1QYydu4tEmKdeCN2nGcpn54=#0.21",
+   "stratum": "slow",
+   "i": 9,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 1838,
+   "name": "puffer/Nw8LKbSoCrE/bSmVfvlcLWBOpFcrL7x0Jwpx6q5Hv8E=#2.2",
+   "stratum": "slow",
+   "i": 10,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 2167,
+   "name": "puffer/Pna7G7dY2eMnfLTHba2nvx20romp0GJ9G0sL6YzAaUw=#0.4",
+   "stratum": "slow",
+   "i": 11,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 2193,
+   "name": "puffer/Es/n1gHr5m4+kh+yRC0Zc/682+tl98fQrLydcBvoqhg=#0.7",
+   "stratum": "slow",
+   "i": 12,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 2519,
+   "name": "puffer/coy7y/gEOOLl0nINfvFGnYKTxDmYNPIB+7fOEmnsy2E=#1.1",
+   "stratum": "slow",
+   "i": 13,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 2603,
+   "name": "puffer/HWLcjIEJxZBL4PyIMGBTF8Sf6q1HFWuXyVbbmTel1J4=#0.64",
+   "stratum": "slow",
+   "i": 14,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 3395,
+   "name": "puffer/FHq05XGSbKRIgMLwIfz7+dFM6jP8h0iEfummQCtLVl8=#0.44",
+   "stratum": "slow",
+   "i": 15,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 3859,
+   "name": "puffer/M4RrwqJHxeDM8JL0xj7/w+/8hvMTk8zYyISpY4QfhDw=#6.0",
+   "stratum": "slow",
+   "i": 16,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 4127,
+   "name": "puffer/aFIg4G6LozVtITJd26nkbf5KEFpkaFN90VdbpzpQfds=#1.4",
+   "stratum": "slow",
+   "i": 17,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 4235,
+   "name": "puffer/38IpN758hJmQef6XEaFidl6GiwYslxkhMSTW81z27Fc=#1.1",
+   "stratum": "slow",
+   "i": 18,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 4449,
+   "name": "puffer/TLUCCTR+znUDGsFJWHaLStN3sGTz/+KY5kka7wzwSOo=#0.36",
+   "stratum": "slow",
+   "i": 19,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 4563,
+   "name": "puffer/zAnuOFSWeGSTvsFY7qLIINoFCPLq3WgDKz28zYixe/Y=#0.12",
+   "stratum": "slow",
+   "i": 20,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 4725,
+   "name": "puffer/ftQdLnXu0wbBMH4hCMsYaCJpXdhmumUU1LPUkttsybI=#6.0",
+   "stratum": "slow",
+   "i": 21,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 4829,
+   "name": "puffer/eFWAqiM16DdBTYQShQoseeSf4vTAxbfTWKV0zhltSmE=#0.15",
+   "stratum": "slow",
+   "i": 22,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 5200,
+   "name": "puffer/oUxbFWL1NrActmzWNkXM5d3gLk8jR94T2Niq9+z0l78=#9.8",
+   "stratum": "slow",
+   "i": 23,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 5361,
+   "name": "puffer/JkHJDMxnfq7L42ApylOovDTgdC962eBO6VmnEhPBbjk=#0.35",
+   "stratum": "slow",
+   "i": 24,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 5905,
+   "name": "puffer/m4oucAPF4K6jBP5K/b0CucJkAyeFfMksy1YSBvXw9Rs=#7.0",
+   "stratum": "slow",
+   "i": 25,
+   "seed": 0
+  },
+  {
+   "set": "rp9",
+   "pos": 463,
+   "name": "puffer/5aK7vgWnhOlyYeFECGmwKzwMXFriMtYuXDiKOhA6w00=#0.3",
+   "stratum": "slow",
+   "i": 26,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 564,
+   "name": "puffer/SNCSF/rQQkMr+RP2X2jgt8lNdecglIFUqRApkhi4Vgk=#18.4",
+   "stratum": "slow",
+   "i": 27,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 1222,
+   "name": "puffer/D3RA4RRSwpxK06ZNfnfIb4bVN/MPDHNwquNxlMaeyRY=#1.0",
+   "stratum": "slow",
+   "i": 28,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 1397,
+   "name": "puffer/uQb4kP0qyIP8SNWV+Vm51x0eaWMPdo4WQPUgJXOJKJ4=#5.0",
+   "stratum": "slow",
+   "i": 29,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 1519,
+   "name": "puffer/XAb2T6OLKVhpBl/SMNVppGJudkzr2pOowEBKhlBfFK8=#16.8",
+   "stratum": "slow",
+   "i": 30,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 2963,
+   "name": "puffer/AzLmpuRs1GBEgypYUVVTtTKBg+n7bmbbnX2tcRRCD3s=#0.20",
+   "stratum": "slow",
+   "i": 31,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 6,
+   "name": "puffer/SulzBtGcSNlR9PXm/cLtJM+IhAwqqCo9uZBeI5uHmmA=#0.2",
+   "stratum": "slow",
+   "i": 32,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 63,
+   "name": "puffer/TTgpRsgDRnaF1J3xWk0PChj/Xh95mNDGejCa4oFXPcw=#30.7",
+   "stratum": "slow",
+   "i": 33,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 569,
+   "name": "puffer/BfXPcyV2kfY/Tg8i6oFolhhW538K41upBBUGKGTe1Ck=#0.5",
+   "stratum": "slow",
+   "i": 34,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 906,
+   "name": "puffer/HjP2J1rSCRHpT5SR9+z3yUpSEpI6sEP/BrtJSWeQ+Pk=#0.7",
+   "stratum": "slow",
+   "i": 35,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 935,
+   "name": "puffer/H3G32jd3ENnoba1Jjj3/MkFGGC4BjNu8/Bje0CHegXY=#0.24",
+   "stratum": "slow",
+   "i": 36,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 1047,
+   "name": "puffer/gYaSp66IewkgmJ9Q2nCGytCvWEbjheecmD+ZO2yLDb4=#0.11",
+   "stratum": "slow",
+   "i": 37,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 1143,
+   "name": "puffer/TOZGayWXyINILnkTM5HUtAf9A1W0Wvz3OESS8sY1GXI=#0.52",
+   "stratum": "slow",
+   "i": 38,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 1153,
+   "name": "puffer/hlKCAVZLPpi2QRNE4fm8zYh4GilJFeeCpMQS38EUiUc=#0.2",
+   "stratum": "slow",
+   "i": 39,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 1237,
+   "name": "puffer/TcbzdQfif9dPLYTWpogBFsRoCQ563ng3Y0Ga2obKkfI=#0.0",
+   "stratum": "slow",
+   "i": 40,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 1434,
+   "name": "puffer/XB7sworHefbZUUz1fV4JAiE/ba7PVKe4hzLNNuGSZpk=#4.16",
+   "stratum": "slow",
+   "i": 41,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 1689,
+   "name": "puffer/3uY6TiIFi5lSisb7PnJtCjPMAvKadVrxfOttS61+vPA=#0.1",
+   "stratum": "slow",
+   "i": 42,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 1782,
+   "name": "puffer/ZtVhf+ZI8AbNeFoSzh6oG9B7uFn4wJ9mANIq8/iehCE=#0.15",
+   "stratum": "slow",
+   "i": 43,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 1941,
+   "name": "puffer/h5r0P9vxJzGJe9pVeQeiAHgmSsYqFFMsy/zucsGXvCY=#0.0",
+   "stratum": "slow",
+   "i": 44,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 1966,
+   "name": "puffer/ju0tClvGP2lFE6BMhqh1HG5gmwd+xVQtT570a8yOWXI=#0.7",
+   "stratum": "slow",
+   "i": 45,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 1988,
+   "name": "puffer/siEANlNVqqARUD8B+6Uke+0NQXETS4uy3cdW5jXNMjc=#0.11",
+   "stratum": "slow",
+   "i": 46,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 2050,
+   "name": "puffer/8dzh28o4ukz9faiPDLEEu4QuC0MQ+d/zKViP6AInhO4=#0.8",
+   "stratum": "slow",
+   "i": 47,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 2156,
+   "name": "puffer/xF5m9a4v+lCxw6W+QWAJz+34IwKuwaVWvLpzpSxzGh4=#0.73",
+   "stratum": "slow",
+   "i": 48,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 2300,
+   "name": "puffer/xMcP5KW+Spa4hxi6sXYyRAFVlsdsS4r9bYHU+VFPmI4=#0.0",
+   "stratum": "slow",
+   "i": 49,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 2312,
+   "name": "puffer/uJ3KPEbss8fxjKr/Vpzj6s1lGTAj0/6S9ieCurbkYbI=#1.1",
+   "stratum": "slow",
+   "i": 50,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 2469,
+   "name": "puffer/XUzS+xUiDZkVsC+crpUHph6W2Q6S8Erd63TGT+k/yoM=#0.0",
+   "stratum": "slow",
+   "i": 51,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 2715,
+   "name": "puffer/LMPcEmf9dJbzG21eZR8+OcOGqMrjr5Zn2i51Yqu8JDs=#3.0",
+   "stratum": "slow",
+   "i": 52,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 2857,
+   "name": "puffer/7vIfkP8UpLnH9t8DFj/8yG90u9UXa6BD77uVgywlyPo=#0.24",
+   "stratum": "slow",
+   "i": 53,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 2891,
+   "name": "puffer/Mv4oXBGTv/1U2vErhW9/k7KsbtMV5kQ/8+Ardpb+dOI=#0.14",
+   "stratum": "slow",
+   "i": 54,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 3014,
+   "name": "puffer/KHves24jzD+rMnNnNIx15YzHtHfoV/Hc6X3ntX0me8g=#0.41",
+   "stratum": "slow",
+   "i": 55,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 3291,
+   "name": "puffer/fsTu11OPcsFqGBnqR15qdMNTitN5Qv8YPWVZq9cOODs=#0.6",
+   "stratum": "slow",
+   "i": 56,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 3448,
+   "name": "puffer/efro9dftTB5LCF7D3lq5Zg0+vjT6S900UkPHuG7+BCc=#2.1",
+   "stratum": "slow",
+   "i": 57,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 3469,
+   "name": "puffer/fa3prBgXPtWKEv87VuHW3Qg+9xTACipbQiZ8EORCphk=#0.10",
+   "stratum": "slow",
+   "i": 58,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 3587,
+   "name": "puffer/A0Z4jeKuSHZr+Dffbc3xV1rju6UO62zI+t57UZZ8KxM=#1.0",
+   "stratum": "slow",
+   "i": 59,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 3666,
+   "name": "puffer/8bfhgfCKKQ4yfeiNH7CRgDzgyVlgHkOle/BfwmpOR/I=#0.4",
+   "stratum": "slow",
+   "i": 60,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 3676,
+   "name": "puffer/NIPKY0kivSfOjjB3noA7vJ530kADmqs0vfY2KuSwG68=#0.87",
+   "stratum": "slow",
+   "i": 61,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 3771,
+   "name": "puffer/XHy/4AKQJRJasONTNYV0V9k0ckEj5Q06rARfQ34hsNE=#0.26",
+   "stratum": "slow",
+   "i": 62,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 3803,
+   "name": "puffer/MokK8j/53aYtJC60CehIoHyCUaSNQtu1dylbMaGKxlk=#5.3",
+   "stratum": "slow",
+   "i": 63,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 3942,
+   "name": "puffer/pUx9+yDrC+RPsHkVUFNXFomIuRZ2fOmn+Ll7FkKOOhM=#1.0",
+   "stratum": "slow",
+   "i": 64,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 3966,
+   "name": "puffer/1DrKbkWfU9+iVL2o2jNREL78gkbXcWLm+KA20cPzSVM=#0.1",
+   "stratum": "slow",
+   "i": 65,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 4002,
+   "name": "puffer/ekfqApt8jK6pBLgyAx2qXYZrvERBYrNne7ogesz5myU=#32.6",
+   "stratum": "slow",
+   "i": 66,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 4048,
+   "name": "puffer/NeavTRnY4pWtqZ8xr5JCIeloDkCLOYvvmvINAXxuCn4=#1.0",
+   "stratum": "slow",
+   "i": 67,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 4099,
+   "name": "puffer/JsG3eeh6w+HkBks3Yn+L8jmiaMQqS3t8YLVBn0FzUaU=#1.1",
+   "stratum": "slow",
+   "i": 68,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 4328,
+   "name": "puffer/CqO4BGNzwnfeWHbpcWXqg/rHZvLwUaVx98xiGs7LqeE=#0.8",
+   "stratum": "slow",
+   "i": 69,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 4414,
+   "name": "puffer/tcyvVXDLc17Bv9T5moTSyO9615oIZMKHUDtXJHusRIw=#0.3",
+   "stratum": "slow",
+   "i": 70,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 4602,
+   "name": "puffer/jQ1MG4liVjvYUY/42uOMrnZpV4M8P01ehcAaajiilqg=#0.32",
+   "stratum": "slow",
+   "i": 71,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 4730,
+   "name": "puffer/nId8BqGEVnnnkPVqpeZTAJaAyE8M3BvAGWIn/rKepxo=#0.3",
+   "stratum": "slow",
+   "i": 72,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 4801,
+   "name": "puffer/J/i2PBJzGdt7cS5+ZeDgrvdHTloeIDprHRUx4iZCZ80=#1.7",
+   "stratum": "slow",
+   "i": 73,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 4871,
+   "name": "puffer/qQ9pyoxXzArDE3k8jKBudkSZvMnNtP7zs3iefhgIT4g=#0.65",
+   "stratum": "slow",
+   "i": 74,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 5008,
+   "name": "puffer/V5aisGlZFlBxLps8r8SEo56x4BPDv5fMj2mMYOuofaU=#0.1",
+   "stratum": "slow",
+   "i": 75,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 5035,
+   "name": "puffer/XIwXTHAiAUGCGDMKBOJ2c3u6H+yx38JmSJ5FKNpeAdk=#0.10",
+   "stratum": "slow",
+   "i": 76,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 5135,
+   "name": "puffer/fPGQd3lFuyBhp2f12iHr+2l9bozby+5Rb5wf/fteL6A=#1.1",
+   "stratum": "slow",
+   "i": 77,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 5294,
+   "name": "puffer/Z59lA4XaNimLoALEn8zZkB6VWfbZ6oM/9bMnNvBngBQ=#0.87",
+   "stratum": "slow",
+   "i": 78,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 5321,
+   "name": "puffer/Z56xQQZond0VN4wV/n7tKL0oNqiIPGEF3DfPGSpXoXg=#2.4",
+   "stratum": "slow",
+   "i": 79,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 5429,
+   "name": "puffer/IiajdClDn0zF4vhXyUbLViXpOMQM1GPHeK48qSic1jk=#1.32",
+   "stratum": "slow",
+   "i": 80,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 5480,
+   "name": "puffer/tYlflAz10AWEn1cFh9j+0a6NYKnfrIUwTUh1hykrWws=#0.1",
+   "stratum": "slow",
+   "i": 81,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 5552,
+   "name": "puffer/9AEnj+6NPWiVS5GJ3V3a6hz7rYcSVzHAOhUtenJ2kV0=#0.3",
+   "stratum": "slow",
+   "i": 82,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 5679,
+   "name": "puffer/MP0swiGA3lvoOFDw7vam4qBsY4FXFtvNwVN9V68Xda8=#0.4",
+   "stratum": "slow",
+   "i": 83,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 5770,
+   "name": "puffer/ZoQ8/1UpBRkHecoS0umPKfEWmeqzsTVCEGanBN3dPkE=#1.4",
+   "stratum": "slow",
+   "i": 84,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 5776,
+   "name": "puffer/L50dNz9t7oW+ac0Zo3yRgR+QqTNEjFYpY8MItw8FBHk=#0.16",
+   "stratum": "slow",
+   "i": 85,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 5808,
+   "name": "puffer/veIYJP3LScFOixAINpbgekfmzY2ThuATXLdxpNpUBZo=#0.16",
+   "stratum": "slow",
+   "i": 86,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 5847,
+   "name": "puffer/euxjo8znL2q1FpE6btBXPnH94GTqmlN/dm7rvZhv/0A=#0.46",
+   "stratum": "slow",
+   "i": 87,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 5944,
+   "name": "puffer/yfCUFAroO7qc4nsZ6gp/dvDMGcymd6JnudNr8AfyuoQ=#2.4",
+   "stratum": "slow",
+   "i": 88,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 6053,
+   "name": "puffer/hA5SR+jjA6sdiUKS0z5xP/3vXkk5RzG2WAoOSMoZ2gU=#0.10",
+   "stratum": "slow",
+   "i": 89,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 6072,
+   "name": "puffer/u9zK+v90YodeolJIi0DWe6vDBSxHcBT1eOZcPirX6QM=#0.39",
+   "stratum": "slow",
+   "i": 90,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 6145,
+   "name": "puffer/3grXggKn0yr0Fos4Ra8/q+clBt39lvNw9t1lF9EBgcg=#0.1",
+   "stratum": "slow",
+   "i": 91,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 6254,
+   "name": "puffer/fGufv8qyaYYco8Ljpvubz2H0qej6YvD+T9h11ZqrCB8=#1.1",
+   "stratum": "slow",
+   "i": 92,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 6546,
+   "name": "puffer/A/RA094dbSAQVoD/YFqIXdCPbtFPMOGpSd9d9I8l08w=#0.1",
+   "stratum": "slow",
+   "i": 93,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 6618,
+   "name": "puffer/g6zXT94vDmJhVgzrvfZ2ibabdyQIuGs57QjGKtpT9SU=#0.0",
+   "stratum": "slow",
+   "i": 94,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 6619,
+   "name": "puffer/LWYWTk8OnGYOFK4siQnMHB1doQ1QSLVHZ9UuEQmnWTE=#0.28",
+   "stratum": "slow",
+   "i": 95,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 6623,
+   "name": "puffer/7r+x5RpOJ5j+6NW9DHc090zkVr8SypFbNim6E+Qy5R4=#0.2",
+   "stratum": "slow",
+   "i": 96,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 6705,
+   "name": "puffer/rcfYE8eW2KJsDkhfar5XdVErsfAnPv2jK1aG4wx9NP0=#0.6",
+   "stratum": "slow",
+   "i": 97,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 6706,
+   "name": "puffer/ZgLsA3QjorYVBfKNZclrazxAzIOT9HbWxCImvY8JpdE=#0.5",
+   "stratum": "slow",
+   "i": 98,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 6833,
+   "name": "puffer/eU5VEWdrYbPS8WxQwPecBI/1Eq0NwrlgD8KX1HPpDqA=#0.23",
+   "stratum": "slow",
+   "i": 99,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 7035,
+   "name": "puffer/UlVIN4rXc3h8IY3n8dw3rQs/mm8nTHTJ2sAA1I24GNs=#5.3",
+   "stratum": "slow",
+   "i": 100,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 7227,
+   "name": "puffer/OwoQfLSgFReGP7/KVFFKGvHQSem2zxmgjjJk5/6DttE=#0.3",
+   "stratum": "slow",
+   "i": 101,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 7253,
+   "name": "puffer/OB1qElCIHSc2qv+s70hzKQv6iyz6hXhSX+C2t72SfeI=#0.34",
+   "stratum": "slow",
+   "i": 102,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 7380,
+   "name": "puffer/ycjvnZ/JR40TdpEjVtNOu3npx7NkGW7WT5STl0Kz2OM=#0.0",
+   "stratum": "slow",
+   "i": 103,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 7415,
+   "name": "puffer/IcAxCbNTiBDDgSne4d4cWuK8Eo3tyXthQWdnjFqx1cU=#1.0",
+   "stratum": "slow",
+   "i": 104,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 7506,
+   "name": "puffer/JTFGTZEY+d6AGMDNv7k3NWumk64V4vgZwhEy+QS0www=#0.7",
+   "stratum": "slow",
+   "i": 105,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 7727,
+   "name": "puffer/TGJrOHcl7NhCJdUhMIa1pYiKJQIMHr/bZQkaCeL53Nk=#0.6",
+   "stratum": "slow",
+   "i": 106,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 7774,
+   "name": "puffer/6+0i9cAJUuaheGlfTBoACWILzb+lHU4A6IlqxCnWl7E=#7.3",
+   "stratum": "slow",
+   "i": 107,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 7797,
+   "name": "puffer/cSiK4TKJxBI5iy27f6Ge4hwThXGEUI4BFGPNa6C26ec=#0.15",
+   "stratum": "slow",
+   "i": 108,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 7973,
+   "name": "puffer/+YC0+lKXo+cn0t0JytfKt8giM4Tr+2FVs6/8+aFSVRk=#0.3",
+   "stratum": "slow",
+   "i": 109,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 10010,
+   "name": "puffer/SajXQrVIfvFI9kdy8aYKpAhU+Hj+r2NjOsimCkCOTYA=#0.19",
+   "stratum": "slow",
+   "i": 110,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 10264,
+   "name": "puffer/iFszjRZUWVSPaL+hQ51R5T3AVwdKgAh8sAwd2TybTjg=#0.6",
+   "stratum": "slow",
+   "i": 111,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 10484,
+   "name": "puffer/M3H5CPFMJEocnL/MzNjLU4+TIjNNKLHzIbViVTT5D54=#1.1",
+   "stratum": "slow",
+   "i": 112,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 10520,
+   "name": "puffer/cTOBNQtvJaLsGhYdx1rz5obMikcg2sGbdSkyC28viu4=#0.58",
+   "stratum": "slow",
+   "i": 113,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 10625,
+   "name": "puffer/30/xPR4ehOrQzD9TKbCF5sWZEx0YTDkaYo8GcILtVsc=#3.0",
+   "stratum": "slow",
+   "i": 114,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 10663,
+   "name": "puffer/mXcWxbYHufmSh2s15BcXZfOSaluNdxisXMgMypNT/cI=#0.1",
+   "stratum": "slow",
+   "i": 115,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 10712,
+   "name": "puffer/UqIWz4CHwQhk1RE5p/n3hCUFnBisRCn+/zzIwMe+/+w=#0.31",
+   "stratum": "slow",
+   "i": 116,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 10908,
+   "name": "puffer/vsJbQRQbppQbKDNPUwOGNb2I5AnFnRVG6lYYZtsDURE=#0.0",
+   "stratum": "slow",
+   "i": 117,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 10981,
+   "name": "puffer/MKLnRw2nGk5BhfeJDp4RC5mZPCVt94KFv1xbKlel69E=#0.3",
+   "stratum": "slow",
+   "i": 118,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 11133,
+   "name": "puffer/OdTkB7Kiav2YgLX0WKl/qVweaGPMeTupiW436vBCM1g=#1.0",
+   "stratum": "slow",
+   "i": 119,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 11216,
+   "name": "puffer/gG6RuQrp/r8QvZHsEFrHIj902aGGnVdmAxye/m1Lutw=#0.5",
+   "stratum": "slow",
+   "i": 120,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 11529,
+   "name": "puffer/0brTz+2vZMJSk8lUXIquJ/WRiRow9AiLa+u7hGZQ4EM=#0.19",
+   "stratum": "slow",
+   "i": 121,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 11588,
+   "name": "puffer/+tpCB+mbWnCmGHYAOfO3T7NudhQaqzXLTAhN+2KOCso=#0.15",
+   "stratum": "slow",
+   "i": 122,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 12055,
+   "name": "puffer/eiktAzr0Q8Xk8qE/C/uPY3Tk/XjJ7rpwycvKXRIsqCA=#2.0",
+   "stratum": "slow",
+   "i": 123,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 12060,
+   "name": "puffer/HIvexfrFPc4tCVzAe1ElmPIEUhggWGqxdFAu7Xrc718=#0.16",
+   "stratum": "slow",
+   "i": 124,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 12122,
+   "name": "puffer/Z3qX8f5nvfQmXngVRS002mocP29wNx3kTaZN7Y8hIAk=#0.0",
+   "stratum": "slow",
+   "i": 125,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 12164,
+   "name": "puffer/IzVwi58M5/ogQYIOORfW84gmWFzpGFB0dNmFKziUgJs=#5.0",
+   "stratum": "slow",
+   "i": 126,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 12168,
+   "name": "puffer/EHLKBb0iJJQxQ5t7PK/Yt25KTDKknrVUlbC/GK0p7lc=#1.19",
+   "stratum": "slow",
+   "i": 127,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 12280,
+   "name": "puffer/cM7MJ0lgZAN2v06jN2jrwIvrD9Spi8sm5E+Hz0Ozw4A=#0.11",
+   "stratum": "slow",
+   "i": 128,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 12555,
+   "name": "puffer/QllycFRK64ssi4ZXjz9Bn18uJ7wqgXGtoOX7ztL3HWk=#1.49",
+   "stratum": "slow",
+   "i": 129,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 12563,
+   "name": "puffer/gTDsYupcjLxDgv4xKu/m1jwe+ZCbmEHfEJhYNQkrfyM=#0.67",
+   "stratum": "slow",
+   "i": 130,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 12728,
+   "name": "puffer/1h5I66N3e5mCsJkMYOeH9FS7N2rLgb6bcyx2172v5So=#0.0",
+   "stratum": "slow",
+   "i": 131,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 12758,
+   "name": "puffer/690zi9EoGkUj/TSJLcyiOC4P53cv+dXRc8oqjCg/KvU=#0.15",
+   "stratum": "slow",
+   "i": 132,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 12979,
+   "name": "puffer/b0OGGxlqITRvr8uSrY6r861R3UalL/vIZJRkzuJUe6Q=#1.11",
+   "stratum": "slow",
+   "i": 133,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 12988,
+   "name": "puffer/ukwpQyo+a8bRq25bXUnv7OPitPKh+aiyce+Ph/aDNE4=#0.4",
+   "stratum": "slow",
+   "i": 134,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 13069,
+   "name": "puffer/13KwCB4ZaABhODVtpOjIBwZ8P9AcRK4gipPx9VX7hcM=#41.0",
+   "stratum": "slow",
+   "i": 135,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13106,
+   "name": "puffer/PUHIdYXjaTfxoLLYU/rW8UmqzsB/iAEwRlmjnpu7C6M=#13.25",
+   "stratum": "slow",
+   "i": 136,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 13128,
+   "name": "puffer/TyOqCoIxuoESrM/XkdF0hTMs/LKezGAzACjE/n1vN/w=#1.0",
+   "stratum": "slow",
+   "i": 137,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 13319,
+   "name": "puffer/hTTEIFZh9L4xOm4HrjSrBZVYV8B9i+xAet/41bKEHZM=#1.0",
+   "stratum": "slow",
+   "i": 138,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13419,
+   "name": "puffer/RJnBGMDRWuZBFqcFpxSOE5dmGyNYygCZJA/9iCwzzik=#0.21",
+   "stratum": "slow",
+   "i": 139,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13621,
+   "name": "puffer/x5SuweTEVLfn/zcqQti0uEIpLcTn1puFLVKmYk+Ni7s=#3.4",
+   "stratum": "slow",
+   "i": 140,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 13638,
+   "name": "puffer/Uoh/nY4k2s2bcjBZrn1c0lfCpWfaD9TFb8IHb70dKrg=#4.0",
+   "stratum": "slow",
+   "i": 141,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 13797,
+   "name": "puffer/7JELqBM1mDKryqpW0sFdRx/hb5yfwTWjQGhLIodfy/M=#3.7",
+   "stratum": "slow",
+   "i": 142,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 13809,
+   "name": "puffer/NTuQWDgH1PYXII/45ojahdQORS7ghFef3Q6R/CLiTBM=#0.3",
+   "stratum": "slow",
+   "i": 143,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13859,
+   "name": "puffer/dI+ZBh30Qwlmd2hxAuUAGDoN40kX4ergRihJb5d+Uvo=#2.9",
+   "stratum": "slow",
+   "i": 144,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13901,
+   "name": "puffer/J7Kq2Cie1qzoZdr/UXO6WqyKUXkccN4EO+tlpsVqb24=#0.7",
+   "stratum": "slow",
+   "i": 145,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 13904,
+   "name": "puffer/5kBPyyHkxVTD+tbc0rGa6QRogRcLpt4PFtJZsypqoB8=#1.7",
+   "stratum": "slow",
+   "i": 146,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13965,
+   "name": "puffer/rwnEftIhrFpz6fh7qNYvdO4B4JhEpU4qqbWkMhFngSI=#0.16",
+   "stratum": "slow",
+   "i": 147,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 14052,
+   "name": "puffer/0eQ5zgCnghfE5cKwev0rjb3B8Q02P074EGxxJO6WCdA=#1.6",
+   "stratum": "slow",
+   "i": 148,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 14233,
+   "name": "puffer/CIO2+97uvODUWZMVLLSkKr90AcBHZS1dm04nxPkNoa8=#0.38",
+   "stratum": "slow",
+   "i": 149,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 14354,
+   "name": "puffer/AEzcuq8O36JsSUluXGz83KcA7umSMip2eIevugjgdp0=#0.6",
+   "stratum": "slow",
+   "i": 150,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 14477,
+   "name": "puffer/+UtCyMySv28Ms/KUdywYxwijO6wvLZXKW/ltCirKwHY=#0.0",
+   "stratum": "slow",
+   "i": 151,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 14569,
+   "name": "puffer/dn7iiZ57Xs9MKxe1AfK/tf0RwQxlD8MOc7OaHR7iaV4=#0.64",
+   "stratum": "slow",
+   "i": 152,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 14582,
+   "name": "puffer/iTKJaMq+uoQBv742ta5fzV7sgGhtqz7yASiqLS25pmE=#1.54",
+   "stratum": "slow",
+   "i": 153,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 14789,
+   "name": "puffer/bQh3pqaQh+7vTbOMjebovFebiHKsKg7tu7acozJ+QqQ=#0.85",
+   "stratum": "slow",
+   "i": 154,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 14922,
+   "name": "puffer/uj7cPOSyY5N9/I7cYovZI1X7oGt794x35AsR5K8gVow=#0.11",
+   "stratum": "slow",
+   "i": 155,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 15052,
+   "name": "puffer/k+k/19tK4LQ43AWXTN+R71v7nxbeG6JXbnw90Uk7GjE=#0.4",
+   "stratum": "slow",
+   "i": 156,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 15213,
+   "name": "puffer/CUWRcUYYNKSSEu+3ObRGR07XYBztqlKw0nrMaaJ/vNc=#1.4",
+   "stratum": "slow",
+   "i": 157,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 15250,
+   "name": "puffer/WlsQQ5DbhRBg0+Qfpdx0Ld0dSn1ZuAtC6DOBwQcx8ok=#0.1",
+   "stratum": "slow",
+   "i": 158,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 15773,
+   "name": "puffer/j6M7f0zsbkWWZlpZcIKaqR8aFDI1ls9XJw1a63rlFCM=#0.21",
+   "stratum": "slow",
+   "i": 159,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 15844,
+   "name": "puffer/HPIertyy3txsfgDEPxVYn/eaLRC6PHvXFk7JlHpw+cM=#7.1",
+   "stratum": "slow",
+   "i": 160,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 15953,
+   "name": "puffer/Uf4iqW/RsUHuA6NY/7PqSUWwtaRBzDZyclS2Td4pULk=#0.9",
+   "stratum": "slow",
+   "i": 161,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 16003,
+   "name": "puffer/s55Ifp8F1X4VH3vdNXLRxKF/KWTMrVgDo9yY+Pgh+D4=#0.1",
+   "stratum": "slow",
+   "i": 162,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 16047,
+   "name": "puffer/V+aPNDaRykl3RGDTXKlvT5qijov/H2PHAT5by+jq8Ac=#0.0",
+   "stratum": "slow",
+   "i": 163,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 16065,
+   "name": "puffer/dYBIF2FdHB7CA5lWSVRQMHI3fCGTtL9QL8JV9gBZ71I=#0.7",
+   "stratum": "slow",
+   "i": 164,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 16105,
+   "name": "puffer/3SHBjS2WCHTOKm1KM/bjZ60SH9Vz6QA3AeJbMrJuepQ=#1.4",
+   "stratum": "slow",
+   "i": 165,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 16364,
+   "name": "puffer/maMrwK428jN2c9fEyA/NHgLfWofM07a/NVF2HvfO3v4=#7.0",
+   "stratum": "slow",
+   "i": 166,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 16454,
+   "name": "puffer/3Hx+qC/PMsydGVcLciqfcUSKZvaCoXnaZN3d3mKyjIY=#0.18",
+   "stratum": "slow",
+   "i": 167,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 16506,
+   "name": "puffer/LNQL1GNY1DG1XRgbmBzVNcQT6bSl6O+hTVnv0RydLas=#0.6",
+   "stratum": "slow",
+   "i": 168,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 16645,
+   "name": "puffer/2o5/YShLJ5+sIkzidZDznpqvsmnEIlbemcWDLHlJ1gQ=#4.1",
+   "stratum": "slow",
+   "i": 169,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 16725,
+   "name": "puffer/xt7cC7LZo7zL8Jy5fzTKUk7BP1xqftjhcnQhR7Bnrs8=#0.8",
+   "stratum": "slow",
+   "i": 170,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 16826,
+   "name": "puffer/ICnFmu4PQ8OFjlcEG0GPgEoSqdF3N9/wpuUvVztczIc=#0.57",
+   "stratum": "slow",
+   "i": 171,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 16902,
+   "name": "puffer/0wE4oiyNdrlOgPyKoMkLPjteLkYWJuTIY4ynOTX7ygM=#3.9",
+   "stratum": "slow",
+   "i": 172,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 16965,
+   "name": "puffer/8IvZRvVaTxdvovJkWJJ7nEA870Ak4KEsGIPCmXJm86c=#4.5",
+   "stratum": "slow",
+   "i": 173,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 17026,
+   "name": "puffer/Or9FY17U+4urUd2r7ErAvuFJzfaWpMBI/r90hZ4zZxM=#2.3",
+   "stratum": "slow",
+   "i": 174,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 17146,
+   "name": "puffer/JhkxDYbMdArysCfGkm4jAxRhoqe9vOYqJ6jsl8oDJm8=#0.2",
+   "stratum": "slow",
+   "i": 175,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 17173,
+   "name": "puffer/o1P+v4CzqjqHIS462j81LQrDAv9AR+OgoZWu1Iwo1AA=#0.35",
+   "stratum": "slow",
+   "i": 176,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 17218,
+   "name": "puffer/1A+NqF7pOk8bif/3ynMkm9RlWm2GlBFUKazRlfYRCUE=#0.11",
+   "stratum": "slow",
+   "i": 177,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 17357,
+   "name": "puffer/GHIIaoF/iqFFcWfFcZEzgU5hmSwQDfLp3rMz4Ui6oPo=#0.6",
+   "stratum": "slow",
+   "i": 178,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 17523,
+   "name": "puffer/b0DETuqI8ZY8eC+K4EU1HtJ4VhGvlYWuGBJQQQNdXpI=#4.0",
+   "stratum": "slow",
+   "i": 179,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 17603,
+   "name": "puffer/S2L+qMZkaKVFwYL3V3ANfNhfOEE2Z39HBOzTBXD2ZxE=#0.7",
+   "stratum": "slow",
+   "i": 180,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 17714,
+   "name": "puffer/pPd5t0sZsQFWD7tQL9OeoqDY4woLbfMvg/QzDH/FWYs=#0.29",
+   "stratum": "slow",
+   "i": 181,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 17811,
+   "name": "puffer/MCV+HnwjXIuruN+qZARR8dHtrJg/eSdonb5KDCV8dZc=#0.5",
+   "stratum": "slow",
+   "i": 182,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 17983,
+   "name": "puffer/V/l7xs+bIcT20iHoesS+J8E85l9puloPlm+oxko06NY=#0.90",
+   "stratum": "slow",
+   "i": 183,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 18038,
+   "name": "puffer/s2T+U4uBWLyiwP0HP/9BrX+0S8HpUuwK+dzDZ34yfRM=#0.0",
+   "stratum": "slow",
+   "i": 184,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 18391,
+   "name": "puffer/iYNc1jzRdju+4IcI9ws+ix/qq7+hxx0FdRYC7X019Mo=#1.36",
+   "stratum": "slow",
+   "i": 185,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 18409,
+   "name": "puffer/QxXy82MyTP0+TUEm/ppKFSN8Hg0WyQXE3D3mdaeURwA=#0.18",
+   "stratum": "slow",
+   "i": 186,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 18455,
+   "name": "puffer/0uxLg7VbmLkHQttIeucUzPHllR37M9rt9ElIzIMShBw=#0.71",
+   "stratum": "slow",
+   "i": 187,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 18577,
+   "name": "puffer/mIxNpzlnedHllghmerfIZGb2q8FynORPRHLmZJkfWXw=#5.2",
+   "stratum": "slow",
+   "i": 188,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 18749,
+   "name": "puffer/yT2agbK280rBHxbzACyN5yiNSsMDMzgrh0EygoHi95M=#0.2",
+   "stratum": "slow",
+   "i": 189,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 18802,
+   "name": "puffer/mxcMSqXMGsuiBpA0/HBcqeQscQa+8PD60lR3WYJsO3k=#0.5",
+   "stratum": "slow",
+   "i": 190,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 18896,
+   "name": "puffer/B6/dptkWk11KaioFQuPlbIoRUZL3ToPLUK8LW2+gTOg=#0.1",
+   "stratum": "slow",
+   "i": 191,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 19156,
+   "name": "puffer/cP9wCVcrldujvS6jyzrri5JKyhBiE9zZ4EiJA0UiUSM=#5.12",
+   "stratum": "slow",
+   "i": 192,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 19279,
+   "name": "puffer/dAXaVhIhYq6qbymQ4OpKa6f/6frMLxeKPEV0Fe9265c=#0.8",
+   "stratum": "slow",
+   "i": 193,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 19461,
+   "name": "puffer/3Y8g3ppIFDPHO99lbAvaQf5tr7Z/CExjlNBujZxeSO4=#0.23",
+   "stratum": "slow",
+   "i": 194,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 20060,
+   "name": "puffer/tjp+hN395OBPKmmpJztp14GYDZk3QaKVdTkThEN3NZU=#1.15",
+   "stratum": "slow",
+   "i": 195,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 20122,
+   "name": "puffer/heIOkvO8CPq1S2ghlRuoLwrHlPonan56ao8RtHFy6J0=#0.1",
+   "stratum": "slow",
+   "i": 196,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 20124,
+   "name": "puffer/FwlW3KOtC99H6yDjExkd0tknSy9OVGsNSBxdH+2tIYA=#0.1",
+   "stratum": "slow",
+   "i": 197,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 20223,
+   "name": "puffer/zSCKwQrAOn4vw1q2lqmn//cQokEL/YaL+u22eNYZREQ=#0.10",
+   "stratum": "slow",
+   "i": 198,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 20353,
+   "name": "puffer/ZN+ikHz15cKfPAjddW+ba9MFuVx4oWdVkoXY4oJBcuM=#0.12",
+   "stratum": "slow",
+   "i": 199,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 20386,
+   "name": "puffer/73jJPLJH/LXQ+DKP2UkKFp0pBcaDEdt0mW9Wu44ROSI=#0.0",
+   "stratum": "slow",
+   "i": 200,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 20430,
+   "name": "puffer/FIcw9ltOC2QTK/DzE9LSZSHd1gnCEhXq+8rXqv9VXq0=#0.21",
+   "stratum": "slow",
+   "i": 201,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 20514,
+   "name": "puffer/h+M8l0+/APcIU+u+p3pAlR30nYX9ehka4C89xZsaiJo=#1.3",
+   "stratum": "slow",
+   "i": 202,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 20570,
+   "name": "puffer/j4rrDkWsquqTLvMt0VI2IwuC6ZPUrT6Hv4iqsaFq9Dc=#5.32",
+   "stratum": "slow",
+   "i": 203,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 20587,
+   "name": "puffer/HlrNIJm82K+usjgKA4VzTmR8hiU1KnQKvln9iUsRyqs=#1.1",
+   "stratum": "slow",
+   "i": 204,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 20678,
+   "name": "puffer/poCEdT7wmPKop5HG2rvfo6s69OcCWuu6BA2NSihYXp8=#0.49",
+   "stratum": "slow",
+   "i": 205,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 20876,
+   "name": "puffer/uXA5kuHRUWMlf/sKu5IkUEnDY0B+MqaJ95ub86wl9Uw=#2.0",
+   "stratum": "slow",
+   "i": 206,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 20933,
+   "name": "puffer/zqdInuVVZW6u52s4R1VyCS9JJyu12rzbIcSAxOfvsrc=#0.11",
+   "stratum": "slow",
+   "i": 207,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 21090,
+   "name": "puffer/3vBMVur2gGs10FucqzgwogP/Vgmyoz8K3hUE51oeB48=#0.0",
+   "stratum": "slow",
+   "i": 208,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 21289,
+   "name": "puffer/yC0ALl+QCZ0klNCX82cR7JFpRZ81rBrcF70WwSHGqYo=#0.15",
+   "stratum": "slow",
+   "i": 209,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 21299,
+   "name": "puffer/TGFymEhbHKhWFXnlfHc1k5haMto8NcTisJWyqp0XXus=#1.0",
+   "stratum": "slow",
+   "i": 210,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 21335,
+   "name": "puffer/FfcJzUy6yY4zmdF4A14Tn0CecCiyUoU2xxpqcSsg4SU=#0.10",
+   "stratum": "slow",
+   "i": 211,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 21408,
+   "name": "puffer/+Axo06R3Scu9l4M4uYySXF2YwZSyN8+fD3CR1cVlMvc=#0.37",
+   "stratum": "slow",
+   "i": 212,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 21425,
+   "name": "puffer/c6YUGNQO85sJwjVnpBy/le7OvMFkCdTDk/EKNFqZZ8Y=#2.1",
+   "stratum": "slow",
+   "i": 213,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 21464,
+   "name": "puffer/C6iTQAJO52e8M7Z41qNzNQEYedUZSiCEL3iDzVD/Yk8=#4.43",
+   "stratum": "slow",
+   "i": 214,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 21468,
+   "name": "puffer/ja6CMJTx51WZFLKu+HJC0luWSrr885hCfGl4ekoXmeE=#0.24",
+   "stratum": "slow",
+   "i": 215,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 21496,
+   "name": "puffer/mdefI8F0HRISiTGC1BaEV7vj5mBvCfVK2jSL+zyD0Eg=#0.9",
+   "stratum": "slow",
+   "i": 216,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 21739,
+   "name": "puffer/3pATNWLtSAsuxAbPgAVx1ZLwZDHAVyKOF2adYsE/Kgw=#0.6",
+   "stratum": "slow",
+   "i": 217,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 21804,
+   "name": "puffer/UWUzXbz7NucI2PhMCkPcPRhib5oGF0otUlcCOHf+pxQ=#5.2",
+   "stratum": "slow",
+   "i": 218,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 21889,
+   "name": "puffer/V80QF6W6pp/TpdJtbf/2Q+4rF6e43UPBzVfUtNKj2P4=#0.0",
+   "stratum": "slow",
+   "i": 219,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 21946,
+   "name": "puffer/25udPSFRkPwSlrinQrMdZdOz4b1eNxns5Ni/3uNxNps=#1.3",
+   "stratum": "slow",
+   "i": 220,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 22053,
+   "name": "puffer/NBqSn2PA06+GCwjqQDqgB7ZY5prCD5xFMKGvDZzcmSo=#0.0",
+   "stratum": "slow",
+   "i": 221,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 22058,
+   "name": "puffer/D5QpqluuEKyCCla4nWfIoYVyuln0aIVBVBjp/2RkpuI=#1.0",
+   "stratum": "slow",
+   "i": 222,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 22081,
+   "name": "puffer/erZvISx51S02LxIislRqx2+D8i+DJOPPaUA6TemfRbk=#0.30",
+   "stratum": "slow",
+   "i": 223,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 22188,
+   "name": "puffer/ZQpPXxeA3zkAvtLgv511tYSQF/S6zfPxSHjXd7OfpKw=#0.28",
+   "stratum": "slow",
+   "i": 224,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 22453,
+   "name": "puffer/09Vs7KJbXWC7bioKRb2wzz1Tziqmc8b1gdykzcjDHPw=#0.16",
+   "stratum": "slow",
+   "i": 225,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 22457,
+   "name": "puffer/F/M4BjOgTxxnmo5YzRCNjsgDInMaUMeUkVT70fLqM8o=#0.3",
+   "stratum": "slow",
+   "i": 226,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 22810,
+   "name": "puffer/bostSt3tt7pw/TIzhJemyh+7nb5TKOgULkKRfCWFu/w=#0.3",
+   "stratum": "slow",
+   "i": 227,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 22832,
+   "name": "puffer/dO7vHXjZLWR/fIZZSxJynwa3g6hwF3NCiKPTjB4f02s=#0.11",
+   "stratum": "slow",
+   "i": 228,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 22839,
+   "name": "puffer/tmO/rgZW+/EVfTIoJQoZOLijPYyNGQbXZ0eKUQfNZHc=#0.9",
+   "stratum": "slow",
+   "i": 229,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 23163,
+   "name": "puffer/97MHa/OssFgCGO/IVC36NHiYaMfpcigzaZoGu4DY48w=#1.0",
+   "stratum": "slow",
+   "i": 230,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 23265,
+   "name": "puffer/luFHzNgyEUknJCN3V7DXgCIRXW3hXckAs9DHc0P+/NI=#2.2",
+   "stratum": "slow",
+   "i": 231,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 23337,
+   "name": "puffer/knhEphbSFMDl4B8Y9tr19Ls2mcU/RFBrY+yGYv681gA=#0.4",
+   "stratum": "slow",
+   "i": 232,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 23357,
+   "name": "puffer/LQSRjmNyRGM3CK8Xzzv8aV78/JF951PLoTFuuTCrf/s=#0.0",
+   "stratum": "slow",
+   "i": 233,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 23440,
+   "name": "puffer/SwvCDTRct4AgeOcHL8yds0Ek4/l/UsmjqikXY1AnQyw=#1.0",
+   "stratum": "slow",
+   "i": 234,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 23611,
+   "name": "puffer/O+g/fR6r1lsWxo/tYhBnQaLeBSZQpZI8+mXaqyOkTuw=#0.11",
+   "stratum": "slow",
+   "i": 235,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 23946,
+   "name": "puffer/vGJD+1GZ0ErDzqbiMhF9MRiN2fmBC2ZvwBHAOJRJ8Yw=#1.115",
+   "stratum": "slow",
+   "i": 236,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 23990,
+   "name": "puffer/dP8kCMwUaFLBtqAUuY4QwCGhaAXyAUQDqkqIEFUcziI=#10.1",
+   "stratum": "slow",
+   "i": 237,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 24005,
+   "name": "puffer/dTansmVmALg48TN7fTMM42Q26btS/8oofaxRIQgJut8=#0.0",
+   "stratum": "slow",
+   "i": 238,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 24142,
+   "name": "puffer/W0tZHD0hGfsLRLfX30Dx9yPojp54bb0FUNZJZKvcWTI=#0.12",
+   "stratum": "slow",
+   "i": 239,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 24207,
+   "name": "puffer/j70phRrKVcjY/2nu2TPZzpHUK5AblpFcYCdlgHvpixg=#0.2",
+   "stratum": "slow",
+   "i": 240,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 24229,
+   "name": "puffer/Gj9ICzEHCC0qworxjx+t9GQ/8NWLWPxex4N6vt99c30=#0.4",
+   "stratum": "slow",
+   "i": 241,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 24314,
+   "name": "puffer/+BFZbfLbpZ3nKzvK5UTpagSG+uQMnQFmZwYXsQI2mFE=#0.8",
+   "stratum": "slow",
+   "i": 242,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 24336,
+   "name": "puffer/CMXC1jfSap8bX6wgNir3UGSmeiZhcl5R1SGN8ujzAhU=#0.5",
+   "stratum": "slow",
+   "i": 243,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 24401,
+   "name": "puffer/O4/VokCEaiondagh/vHAJ6psMAc8eTulbelTnWrOq0s=#0.32",
+   "stratum": "slow",
+   "i": 244,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 24487,
+   "name": "puffer/O1y1+/ZAq7KcOVXu5kRL9lRK6UkghP2D2KesvCqig8k=#0.2",
+   "stratum": "slow",
+   "i": 245,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 24579,
+   "name": "puffer/JtSKSALXtirZjGn5zcMeEoAAWP3aypPUwVZ08Q4j+Pk=#3.9",
+   "stratum": "slow",
+   "i": 246,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 24671,
+   "name": "puffer/HYivKPfvbw2EbVjFsvSZC3zkw9TSPmqQEcMbnBSEWSY=#0.18",
+   "stratum": "slow",
+   "i": 247,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 24710,
+   "name": "puffer/KRpPzAL/4XZyH3SFD/cNofJPwxwRkWpMOBZJHY8JRH8=#1.10",
+   "stratum": "slow",
+   "i": 248,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 24729,
+   "name": "puffer/Db0M7BYHPPLZ4iWvFgaI7LwdjKkkEAR3C80UimWdDRQ=#0.28",
+   "stratum": "slow",
+   "i": 249,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 24907,
+   "name": "puffer/UjaTNV9y7lVsz7bre5ZhB6dLFcSeP5IzSDXJHrM0XMc=#0.17",
+   "stratum": "slow",
+   "i": 250,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 24947,
+   "name": "puffer/n665arETcB4nedSIy3usDUcY1oytmXVwwuxQ+0Xsg1M=#0.75",
+   "stratum": "slow",
+   "i": 251,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25033,
+   "name": "puffer/1bTQp5utzpjRxEaSa2449fsZCoporW5CxRtRn2GPJzA=#0.23",
+   "stratum": "slow",
+   "i": 252,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 25652,
+   "name": "puffer/b2jfiA64TlnMzl58iAyiscMkr2b50b7pZsQIg3OPW/Y=#0.14",
+   "stratum": "slow",
+   "i": 253,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25657,
+   "name": "puffer/iRSiDxqnqY8K7F9I21exE7PIlGUV4i4tksx2p9wv/CU=#0.0",
+   "stratum": "slow",
+   "i": 254,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25680,
+   "name": "puffer/L/Bmj5TCE96CtLsCQ1xXgoDciwGcCgRXlIApDhnGNUI=#0.6",
+   "stratum": "slow",
+   "i": 255,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 25712,
+   "name": "puffer/woVWrJtNZIvAizMCb6neIr5o50BdojJPI0Qpi7y7hFk=#0.0",
+   "stratum": "slow",
+   "i": 256,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25885,
+   "name": "puffer/Ef8v3+U0HO3qZCk2EWumBqZxzk1YHnqEma6bqhcHgSA=#1.0",
+   "stratum": "slow",
+   "i": 257,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 25946,
+   "name": "puffer/IOQWqGKTw4DtveE+NGflZMxg8Estp4y8posw1um6zL8=#9.5",
+   "stratum": "slow",
+   "i": 258,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 26067,
+   "name": "puffer/OBp51nKky1+dt9D49oThiSMGbAGoGiQES8WQeJLcDVE=#3.5",
+   "stratum": "slow",
+   "i": 259,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 26100,
+   "name": "puffer/yGADQn+8DLpFCt5lb0tHI4NsPdI4Ixg94Lf7SShaP2o=#0.7",
+   "stratum": "slow",
+   "i": 260,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 26123,
+   "name": "puffer/af/3kMDM94KqAil8q7zzBwZmtZ8Yd4J3JMfBezFarNs=#2.13",
+   "stratum": "slow",
+   "i": 261,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 26195,
+   "name": "puffer/lPWQ6r7uDOBETMITvsXC3xH15w62Y/F83GeJObB9AyI=#0.29",
+   "stratum": "slow",
+   "i": 262,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 26486,
+   "name": "puffer/sPQvx2uGh8+2ToMHAi/6oY+3MqgZOKd0oW02LfeHYXg=#0.9",
+   "stratum": "slow",
+   "i": 263,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 26645,
+   "name": "puffer/IkDgP8UV5ve9cmBX2VAPdDTMrBh57Rvg082SCoszWGc=#0.0",
+   "stratum": "slow",
+   "i": 264,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 26697,
+   "name": "puffer/qPsccvCd5fjM++n/fGMASWhVFI3Tzni1MYdA8TK/np8=#0.20",
+   "stratum": "slow",
+   "i": 265,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 26804,
+   "name": "puffer/wDyftxGEMMdwjCah+PxcKYBlOAHDVllWWpL+3pkSl28=#0.32",
+   "stratum": "slow",
+   "i": 266,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 27149,
+   "name": "puffer/cVMbxPBLH5cLfinFm2ZwR5fBUtXw+3jMt989twQFdSI=#0.5",
+   "stratum": "slow",
+   "i": 267,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 27209,
+   "name": "puffer/Z0dz7FWO79o55JV0tpHXMv0KSVPbgSI6nby5HHenXrw=#0.9",
+   "stratum": "slow",
+   "i": 268,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 27302,
+   "name": "puffer/rG3dAY2rfiZn95AiGfF24J83kVPtjkIl/oCiDQQgL7g=#0.1",
+   "stratum": "slow",
+   "i": 269,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 27479,
+   "name": "puffer/p28MsO5kA1JnrBgEni6RPNbYmUNC38+42lr3F2NUwNI=#0.7",
+   "stratum": "slow",
+   "i": 270,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 27513,
+   "name": "puffer//EbSEXq2pm2M/lFQyXKdM0l6DXNVKLJ9dU+yF7Q3U2o=#8.85",
+   "stratum": "slow",
+   "i": 271,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 27553,
+   "name": "puffer/ObicoOrqIFX/XZZQqqb+TmIBmT8NLcW3B0Wpgn5UfUA=#0.1",
+   "stratum": "slow",
+   "i": 272,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 27591,
+   "name": "puffer/aUu/sMlTWcd9MF5IPpTHs7Z4IYm1TMSNItVxgs/OOXI=#3.10",
+   "stratum": "slow",
+   "i": 273,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 27780,
+   "name": "puffer/Lw1/RxBDGZP6aTCLkzzkZRq+qS7XXCAnQHxizgu/cps=#5.7",
+   "stratum": "slow",
+   "i": 274,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 27818,
+   "name": "puffer/CSuJhUKgdMXOHc1CwTdIeYaacUcQkM4CMRlmXJWZfOc=#1.28",
+   "stratum": "slow",
+   "i": 275,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 27962,
+   "name": "puffer/uGvX6OVndj9QTkO3DPgxkruT/aKqUWR69wtV2G/NPHQ=#0.1",
+   "stratum": "slow",
+   "i": 276,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 27995,
+   "name": "puffer/KUoEraknIKeAynV80+KuLaN2G87B74XNmyey+hJpVkU=#0.105",
+   "stratum": "slow",
+   "i": 277,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 28041,
+   "name": "puffer/o+r6aIrM81v0WflH77S3Gow5F1JuG6POpdiB2bmphOM=#0.25",
+   "stratum": "slow",
+   "i": 278,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 28293,
+   "name": "puffer/0YF5cEyXoNmPi6U2fTSXDf1Po7B5HsBQ2pAn4DDDUp4=#0.67",
+   "stratum": "slow",
+   "i": 279,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 28473,
+   "name": "puffer/0sZDaoO2I8pGaj/pCp6mSgmEqviZcebRssnVU8lIVx4=#1.4",
+   "stratum": "slow",
+   "i": 280,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 28618,
+   "name": "puffer/0b3DPAIrP9zyUaflMzmGOcse04YJ6hB/ppeydHGqZOE=#0.17",
+   "stratum": "slow",
+   "i": 281,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 28672,
+   "name": "puffer/rvKhGVF15WAYMlpO+GACLQX69k5o648u7Pk2Ng0OX+o=#0.14",
+   "stratum": "slow",
+   "i": 282,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 28861,
+   "name": "puffer/T+9RO4xWqyqAa2ItB1ZkzfjYHLUGx+VPfOsYaXwPTug=#0.3",
+   "stratum": "slow",
+   "i": 283,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 29061,
+   "name": "puffer/sGr77myHmant+nJfhjSqa/LBn2jP/z1gu7CccsZelVk=#1.25",
+   "stratum": "slow",
+   "i": 284,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 29126,
+   "name": "puffer/8t5PVymbQJpfk7eaAlSQBdYeMNwGLhSCXbFxJQXBOb4=#0.9",
+   "stratum": "slow",
+   "i": 285,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 29163,
+   "name": "puffer/YyoCak1pOnIU/2YSLffOS2lgiJbYgwI1zcbgHp6kSs8=#0.37",
+   "stratum": "slow",
+   "i": 286,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 29243,
+   "name": "puffer/i45P9R8iMH7cGw17hMh/qekdm5asmaxs5q5uwUOm8n0=#1.0",
+   "stratum": "slow",
+   "i": 287,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 29293,
+   "name": "puffer/QpWHE7kdDJs4WoI4NxMp/aNBVb8Km/SUYN9X3GmXMj8=#6.8",
+   "stratum": "slow",
+   "i": 288,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 29298,
+   "name": "puffer/5Ha1AeJWPYCjzJJRHELnS78K4iFW0+OeIN6O2X37dIw=#0.2",
+   "stratum": "slow",
+   "i": 289,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 29299,
+   "name": "puffer/YZRZlAR0WNug1BKuf5m52bf2T0iRE0M4I+70beSM1IY=#4.33",
+   "stratum": "slow",
+   "i": 290,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 29367,
+   "name": "puffer/ScjwRUmVmgHPFSMaS7YyLGIwiejy8dKMKnTMQHcGWb4=#0.10",
+   "stratum": "slow",
+   "i": 291,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 29490,
+   "name": "puffer/1iO/CKl7dStN5x2eYxvakEzfFGCAroxH4Y2E4JCN31U=#0.10",
+   "stratum": "slow",
+   "i": 292,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 29539,
+   "name": "puffer/5ILFUql7nXH803HLrMaQ5TT1/TZXh+TAb6dP2uotQkw=#0.46",
+   "stratum": "slow",
+   "i": 293,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 29571,
+   "name": "puffer/fZSO7HdVa0TAICajV6bXfnEQBqtn4lZKoWFwhpMB8PU=#4.6",
+   "stratum": "slow",
+   "i": 294,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 29620,
+   "name": "puffer/i7zcsZSNXCC3Is0FcwLv86O5bIArGKfAe7L7BkhH/qU=#0.4",
+   "stratum": "slow",
+   "i": 295,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 29749,
+   "name": "puffer/vzNZnrv8YwpFotvNxYncwNQD1lu9GDIp839GhwmTwF4=#0.33",
+   "stratum": "slow",
+   "i": 296,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 29750,
+   "name": "puffer/jqg7ugkE7avf2ZwNQOYWanewSJDJTBWdfqggllHZ8KA=#3.0",
+   "stratum": "slow",
+   "i": 297,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 29821,
+   "name": "puffer/P+ButCNxXnogtUIbdDASUh5EygXEhbpda5VlDHqozVU=#0.44",
+   "stratum": "slow",
+   "i": 298,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 29838,
+   "name": "puffer/A+jFmPYeQldAq2XXcQ0+KuBTxTffftCtp+qSaMXh6YI=#0.19",
+   "stratum": "slow",
+   "i": 299,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 151,
+   "name": "puffer/uXarnz3nOrQCjqeHdL1YUWkdR74i5EicQ/1nVfW2lgU=#0.2",
+   "stratum": "normal",
+   "i": 300,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 191,
+   "name": "puffer/uk6C2vImPDdkVByoXrWPy/vs01l3h3+NcUlA7Z1iT2A=#0.80",
+   "stratum": "normal",
+   "i": 301,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 204,
+   "name": "puffer/ohLFktV8Xd4/om859f1G9CZCOWD8CM7QWG7ViCgFZCc=#0.13",
+   "stratum": "normal",
+   "i": 302,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 278,
+   "name": "puffer/m8pmnn6HCVtgOa9Yp4XU1qxQNbZA8Kaqp2kFPMCGN+A=#1.20",
+   "stratum": "normal",
+   "i": 303,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 337,
+   "name": "puffer/ZBhhot8Ar9Glm08CaJdgvMIyWvMUG8CRCSbto+ICIaw=#0.11",
+   "stratum": "normal",
+   "i": 304,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 557,
+   "name": "puffer/8or5Sbu86Wij0fsSIbsgl1cYPhfGoVCfbNFqEB5SWvo=#0.4",
+   "stratum": "normal",
+   "i": 305,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 650,
+   "name": "puffer/IymvAVns7gB7b8asljxtQivs0vtpxvvePycXFrPRntU=#0.36",
+   "stratum": "normal",
+   "i": 306,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 672,
+   "name": "puffer/Tk2L5MNbBQwXgJ8d0dVWVdnaVWwnGbr1vd4WQhP8jpI=#0.12",
+   "stratum": "normal",
+   "i": 307,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 689,
+   "name": "puffer/GXzzobJlmwfdB86aqEToKzghV8WszlxgWNZi0WWfMc4=#0.23",
+   "stratum": "normal",
+   "i": 308,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 854,
+   "name": "puffer/jSlksLAZfcnt7yZUVT68dmYRHTLVzQ79TiUljVhZFTw=#0.65",
+   "stratum": "normal",
+   "i": 309,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 990,
+   "name": "puffer/r2DM89K9ehQj0FAo2slr8NpIjc+c5eKqu5U/UMucD3E=#0.11",
+   "stratum": "normal",
+   "i": 310,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 1129,
+   "name": "puffer/e3rKia85FnIgem9cXqtmQQ/U19L+cuTg/Vszvgm7XL0=#0.42",
+   "stratum": "normal",
+   "i": 311,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 1193,
+   "name": "puffer/SLkJJxojlMX/dvi0pgZaV6ktFVMrGX8mCRO3xZaS6GE=#1.30",
+   "stratum": "normal",
+   "i": 312,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 1213,
+   "name": "puffer/49muDmLyq/RHr6Qf+hgzbaBAbekZLWgrJyp4ZFpIPV0=#0.146",
+   "stratum": "normal",
+   "i": 313,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 1278,
+   "name": "puffer/k9+lcPRby+N317/bPElgBkJ3x5v8lqF3opFd43pYh7k=#0.33",
+   "stratum": "normal",
+   "i": 314,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 1410,
+   "name": "puffer/DSA152nHiH9FAOpGznUz18arCUTpfWBXsNXTdnlMMGg=#0.11",
+   "stratum": "normal",
+   "i": 315,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 1460,
+   "name": "puffer/5cFeyvxB8H+F44zwKY4cJsEzTjWfZaVuU+Bgza7EkX0=#0.76",
+   "stratum": "normal",
+   "i": 316,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 1578,
+   "name": "puffer/CBN6Mc36nJxn8OqWcYgANChBlkDzRm3niOyZWvutmtA=#0.3",
+   "stratum": "normal",
+   "i": 317,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 1808,
+   "name": "puffer/wA53NOBl/eWXbW9+za1Yx9iBnDhE6YzPLHlwr97xZlM=#0.30",
+   "stratum": "normal",
+   "i": 318,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 1848,
+   "name": "puffer/73H0+fZcFvTr8bMXLN2eMda8NRp9Grw0uDMhDQMpK8E=#0.73",
+   "stratum": "normal",
+   "i": 319,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 1904,
+   "name": "puffer/F3TtaCinKB1wAM+slHbsENWudzTnyIyInTlToTiVELM=#0.38",
+   "stratum": "normal",
+   "i": 320,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 1954,
+   "name": "puffer/Jiy0POpxfFrJQbvTrdeIYzLwF4QsNY5IttCWkfTGkx4=#0.3",
+   "stratum": "normal",
+   "i": 321,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 2136,
+   "name": "puffer/Z0LochrWL2uVH2jLC3sHmYWQ7RvEh8qciVrW3q+TVe8=#0.17",
+   "stratum": "normal",
+   "i": 322,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 2198,
+   "name": "puffer/47iQkAc1Ay61MbjjlZahMgUdM9sNDZ4V7dQT5qyMgcg=#0.52",
+   "stratum": "normal",
+   "i": 323,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 2281,
+   "name": "puffer/JOrv6AmucrnVntekc0x8qlC3oYWi1fO7G3qjTunQsA4=#2.55",
+   "stratum": "normal",
+   "i": 324,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 2494,
+   "name": "puffer/GuuAV7WydzEkp1jKX5HHSc4nQiHWrlTGqv5qm0zZAk8=#0.4",
+   "stratum": "normal",
+   "i": 325,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 2559,
+   "name": "puffer/KpKBfG2NScnSSfaTRtsL5EFXf+cq8dKepp8iD3Loe6M=#0.8",
+   "stratum": "normal",
+   "i": 326,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 2646,
+   "name": "puffer/8gB/i81Gq57RWcyEa0IU08/4kqhGrEqJhgAH2nyIiDg=#0.7",
+   "stratum": "normal",
+   "i": 327,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 2652,
+   "name": "puffer/Te6ly0piEXHw3URYWzNPj9g3VvILmbkiQHIBDTUy58U=#0.41",
+   "stratum": "normal",
+   "i": 328,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 2731,
+   "name": "puffer/XvZblE0Pv7SDzrcx8KRfWHEj1v56kUWK+Sxace7LcjE=#0.58",
+   "stratum": "normal",
+   "i": 329,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 3245,
+   "name": "puffer/SYpLb2VGlrWKqTTqqnzJtv+11cBRDhz1i05nzvss8s8=#0.1",
+   "stratum": "normal",
+   "i": 330,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 3316,
+   "name": "puffer/evoKVQEj58f+t/DYBVSvJ0rFCNfn8kh543yr6u+cTfE=#0.17",
+   "stratum": "normal",
+   "i": 331,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 3454,
+   "name": "puffer/ZrTEsEG/YvzlxvapNor5eoM5Z5KMzk+pVJmx97jtYME=#0.27",
+   "stratum": "normal",
+   "i": 332,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 3485,
+   "name": "puffer/G683nfnlFixqP3C+3By+4Yd9GhPRzp4geH5oZ0oNzJo=#0.37",
+   "stratum": "normal",
+   "i": 333,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 3541,
+   "name": "puffer/55j/ttyhsXt+NIuDbN/IXtBEZh5UUvtGeUrHmyOgbpU=#1.34",
+   "stratum": "normal",
+   "i": 334,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 3599,
+   "name": "puffer/gen30TWlHTg4xdB4/ncny0Fr5eI1N0XKP6CMNCftoOg=#1.23",
+   "stratum": "normal",
+   "i": 335,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 3738,
+   "name": "puffer/DtzDic+5lQ+7TWL1OCo8lB6aCevp6PStxoEdgjbMUws=#0.29",
+   "stratum": "normal",
+   "i": 336,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 3766,
+   "name": "puffer/pe8Fdfu6lBhfNwD+Fbu69oAf+T3zZnMrmcMVAf1O9NY=#0.1",
+   "stratum": "normal",
+   "i": 337,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 3799,
+   "name": "puffer/tXcEdJIFEPoEbhP+ZMSLCA5uB2hCiNqDHbvgMChJhfQ=#0.9",
+   "stratum": "normal",
+   "i": 338,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 3843,
+   "name": "puffer/W+1l8XU5icmMRassQUvN2FfzLRqwmz8EVddQyD7XiZA=#0.28",
+   "stratum": "normal",
+   "i": 339,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 3917,
+   "name": "puffer/X2QX2GGDp//dNtVcZ1UJg+izDYD7GA/11fMBZZjOdr0=#0.85",
+   "stratum": "normal",
+   "i": 340,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 4048,
+   "name": "puffer/ojuqA8nvFAkRz21MMrpx2Yu04/KiBPomJ9lbG0waCBY=#0.143",
+   "stratum": "normal",
+   "i": 341,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 4224,
+   "name": "puffer/3GrcyYrxn8MwTFcdOqAQXUWMww2CTfQk0b0KJQ4RPe0=#0.13",
+   "stratum": "normal",
+   "i": 342,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 4325,
+   "name": "puffer/+sL9MGoTN9fTV3vxA0UYEO9TY6yvw0kcDiA/ZgdT6ow=#0.63",
+   "stratum": "normal",
+   "i": 343,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 4348,
+   "name": "puffer/1rlbFmg8tKCw2dCyvvv/WMKpt1h8Ike77DVlBvmqS5w=#2.1",
+   "stratum": "normal",
+   "i": 344,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 4443,
+   "name": "puffer/gcTDSI3OvV6kRskUcPlGCKf+qONztsKkgGIYXfkY3LI=#0.0",
+   "stratum": "normal",
+   "i": 345,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 4501,
+   "name": "puffer/76uTgQ8aKdDgYORfn9PDfQLzGOZSqC0FQxDpTFkyTpA=#1.28",
+   "stratum": "normal",
+   "i": 346,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 4525,
+   "name": "puffer/Rr///1P1Hgy3Dn9C7dfj+VW6LCbaz6kd2lfKWUUjhP8=#0.34",
+   "stratum": "normal",
+   "i": 347,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 4627,
+   "name": "puffer/f1VILEHS/UFuq5csXQuOyZU9a4pOZ1Ot0/NQufvmX74=#0.19",
+   "stratum": "normal",
+   "i": 348,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 4696,
+   "name": "puffer/gvfo0CGZi09d+uwNU62iJFqjDugfhqfmOdZdk5hp8S8=#1.57",
+   "stratum": "normal",
+   "i": 349,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 4739,
+   "name": "puffer/nkFqvQxldgho1oJHohbNG8LAeN1QtJNh5ISxo+KIP0Y=#0.70",
+   "stratum": "normal",
+   "i": 350,
+   "seed": 4
+  },
+  {
+   "set": "rp13",
+   "pos": 4898,
+   "name": "puffer/ks1UV4sbOi2NaNODtIcziYUfUi+xKvvaAo6CZcKUipM=#0.64",
+   "stratum": "normal",
+   "i": 351,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 4980,
+   "name": "puffer/yodeenYNpf7H0dR6ZkQS0mGJDVW/iBGgagZKGIJ1q3U=#3.132",
+   "stratum": "normal",
+   "i": 352,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 5160,
+   "name": "puffer/5JqSebzgoxwVufB0Oz3vgTmn+8N0grjRXf3fcsFRf2E=#0.1",
+   "stratum": "normal",
+   "i": 353,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 5161,
+   "name": "puffer/ogkyGG8dVWd9PsNH97cK29/T68gC8J3cOV2wf1avZnk=#0.31",
+   "stratum": "normal",
+   "i": 354,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 5338,
+   "name": "puffer/R5DAVi3z9Mg4Np8dxABLEtSj+VunK1df/rP8QgrBT/U=#0.31",
+   "stratum": "normal",
+   "i": 355,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 5428,
+   "name": "puffer/ekAXsqMjE6axGhZnVAM+e/buSQC8ho2uz4qF8iX/S74=#0.0",
+   "stratum": "normal",
+   "i": 356,
+   "seed": 3
+  },
+  {
+   "set": "rp13",
+   "pos": 5666,
+   "name": "puffer/emDlBQ3waoBVCUekxo/czKuHW1PoNpw/u966qPtr0Ug=#0.26",
+   "stratum": "normal",
+   "i": 357,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 5697,
+   "name": "puffer/ife/R8wfjenaf/R7Sgw6EqEM7xk1fHYbzsX+MkLgJkA=#0.11",
+   "stratum": "normal",
+   "i": 358,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 5767,
+   "name": "puffer/kDzldVRycnNEDGleB95xS/3YPpI7Fe2LQ5XWTiUr9VI=#0.17",
+   "stratum": "normal",
+   "i": 359,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 5851,
+   "name": "puffer/Oa9TV3yGa+HjR2dbPo1Kfun5KLlyGE5HiOX+5zT6xsU=#0.29",
+   "stratum": "normal",
+   "i": 360,
+   "seed": 1
+  },
+  {
+   "set": "rp13",
+   "pos": 5970,
+   "name": "puffer/h4b2R27e1cVajYwffcdG6jDyzzbAtDfs9V/AopB0rc0=#1.64",
+   "stratum": "normal",
+   "i": 361,
+   "seed": 0
+  },
+  {
+   "set": "rp13",
+   "pos": 5977,
+   "name": "puffer/KZReJ2jKTtWG1ORhbvYSFLDbPE0AyMm9KWlgrRSeOpc=#1.4",
+   "stratum": "normal",
+   "i": 362,
+   "seed": 2
+  },
+  {
+   "set": "rp13",
+   "pos": 5999,
+   "name": "puffer/AMost43ecp9DpdTTxtDqN/VyKJTcPq8vy8GE4RG67BA=#0.7",
+   "stratum": "normal",
+   "i": 363,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 101,
+   "name": "puffer/7K++0bN/HGJayBosS9Om0g3/4wTdLo8tbTF10NbioEE=#0.53",
+   "stratum": "normal",
+   "i": 364,
+   "seed": 1
+  },
+  {
+   "set": "rp9",
+   "pos": 124,
+   "name": "puffer/ELCop3PLghw1h544EjL3OT9YgaWA9er8mVpzwiw2e0o=#0.4",
+   "stratum": "normal",
+   "i": 365,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 230,
+   "name": "puffer/uB+GL3J8xu3MrNYYvPDUI1a5dQeDQ3rtBd5W0XH8MD8=#0.3",
+   "stratum": "normal",
+   "i": 366,
+   "seed": 0
+  },
+  {
+   "set": "rp9",
+   "pos": 239,
+   "name": "puffer/qByhpifP/j60JvA6XMLg3QPvVMUQuKAtPVmdaVKNqGg=#0.77",
+   "stratum": "normal",
+   "i": 367,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 273,
+   "name": "puffer/FuCsaZAyJ7Q0g7vdJ9MtH2wvVOqxM9gPcRw/i71O4zY=#0.38",
+   "stratum": "normal",
+   "i": 368,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 274,
+   "name": "puffer/wczfZvQ0v9YE/I2pgachSuhvlrmtRb9YQjVdqF1O8+o=#0.6",
+   "stratum": "normal",
+   "i": 369,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 293,
+   "name": "puffer/4BK/djjrY5+1MPnKYRGxrNkuwYiyrV4Bt86WCp7b/LA=#0.7",
+   "stratum": "normal",
+   "i": 370,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 318,
+   "name": "puffer/Fldg7gDfZxXjaVqSnOqt04E60YwPac8qoieMwuFFKWI=#1.5",
+   "stratum": "normal",
+   "i": 371,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 424,
+   "name": "puffer/pVdzkB7iBpZhDx2wf5nODmSOFcgNmsmDjnnRIXH5iQs=#2.8",
+   "stratum": "normal",
+   "i": 372,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 434,
+   "name": "puffer/LZRZbld/Pd8Dl7E++sUUbIzEkGWj7kQHkcnvoNF8KUA=#0.4",
+   "stratum": "normal",
+   "i": 373,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 531,
+   "name": "puffer/SF6surOkkpqQZlQhO2EJpDb07SACS8WEC/taQwzw0aY=#0.3",
+   "stratum": "normal",
+   "i": 374,
+   "seed": 1
+  },
+  {
+   "set": "rp9",
+   "pos": 687,
+   "name": "puffer/bu6YUv5wZXPl9KNCn/9+Xz6S+rhl5DYtRAoYxzF+guA=#0.10",
+   "stratum": "normal",
+   "i": 375,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 719,
+   "name": "puffer/XQjKHGniYkF36KMdyKQCAbfiI4J0TGuQEIe7qIQrEKc=#0.12",
+   "stratum": "normal",
+   "i": 376,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 734,
+   "name": "puffer/nHaAhUzFnfuBxLURaH3WKGIAwRZSjl4P9hd/O2W0gTk=#0.5",
+   "stratum": "normal",
+   "i": 377,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 798,
+   "name": "puffer/U3+eLz1YFgRsRA2xU3Yk6d+iip+trUhsxeZltg+sHkY=#0.0",
+   "stratum": "normal",
+   "i": 378,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 826,
+   "name": "puffer/nskHUccv7v2cH0eNAbfJVcIbHLs1afaDO0vIwymOlKA=#0.22",
+   "stratum": "normal",
+   "i": 379,
+   "seed": 1
+  },
+  {
+   "set": "rp9",
+   "pos": 827,
+   "name": "puffer/mOhe5T6mXSILFqthPgaE7VRynZbdE9GWmirNT/70yp4=#0.34",
+   "stratum": "normal",
+   "i": 380,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 921,
+   "name": "puffer/jZlaLyclMZGCh2hqmTI2mET5qXQhuEJX4EKvL9Ayfr8=#0.11",
+   "stratum": "normal",
+   "i": 381,
+   "seed": 1
+  },
+  {
+   "set": "rp9",
+   "pos": 1019,
+   "name": "puffer/GrDAbDu15BceaWNj82CoHUytBPBe1MnUB6fCq/0pHvs=#0.29",
+   "stratum": "normal",
+   "i": 382,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 1113,
+   "name": "puffer/GGCBuDHg/wt0xKKpe/LGWcalaa3OYwn8QzygKLcvkb0=#0.4",
+   "stratum": "normal",
+   "i": 383,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 1147,
+   "name": "puffer/DHP4GMhEiWVZ51zNyokSY6Cd1ZNqOuDF1jSlT61OWxU=#0.57",
+   "stratum": "normal",
+   "i": 384,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 1182,
+   "name": "puffer/Sabcg4LJG+79iGUazBeJrv4khWcPDFGzioLWQ7jRBes=#1.0",
+   "stratum": "normal",
+   "i": 385,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 1421,
+   "name": "puffer//JxWs/jdw7iwJgqMcZyZn0am30l8ICAnqm71TZLnsIQ=#0.10",
+   "stratum": "normal",
+   "i": 386,
+   "seed": 1
+  },
+  {
+   "set": "rp9",
+   "pos": 1435,
+   "name": "puffer/7G/c0FPug96UQ5LmhXK+uYsiIx1V5nvVXb4wk0bRBTk=#1.0",
+   "stratum": "normal",
+   "i": 387,
+   "seed": 0
+  },
+  {
+   "set": "rp9",
+   "pos": 1524,
+   "name": "puffer/DGErZVcZViwUYcHK5FYJfSqTJ0JgAIHkOpWJrVlj71U=#0.92",
+   "stratum": "normal",
+   "i": 388,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 1545,
+   "name": "puffer/pBU4qBP8dqeEc2dh6WSwaf91Wd0nLp2YrKZuORwcz7M=#0.127",
+   "stratum": "normal",
+   "i": 389,
+   "seed": 0
+  },
+  {
+   "set": "rp9",
+   "pos": 1615,
+   "name": "puffer//jQtu3mIegwbLrRrlM9wEinxuX1taOFx+TeydmgnWwA=#0.67",
+   "stratum": "normal",
+   "i": 390,
+   "seed": 0
+  },
+  {
+   "set": "rp9",
+   "pos": 1680,
+   "name": "puffer/Truyb/Q/gNVh+ZJ3c9G3c27mceQOLXBjZvLVRvqOlK8=#0.5",
+   "stratum": "normal",
+   "i": 391,
+   "seed": 0
+  },
+  {
+   "set": "rp9",
+   "pos": 1693,
+   "name": "puffer/kFBuRNgUKvQPupkVd/+igTAJbOg5Hf4sb75Apdmt3dg=#0.2",
+   "stratum": "normal",
+   "i": 392,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 1734,
+   "name": "puffer/32alr2tXd5ihg/whId3vKRLq+Jj5JaxjKM+1yjMH3Ns=#0.0",
+   "stratum": "normal",
+   "i": 393,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 1783,
+   "name": "puffer/jDspzhqntA8h5AQhR4yz1037DLdAZrebvu2UG8daJL0=#0.3",
+   "stratum": "normal",
+   "i": 394,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 1879,
+   "name": "puffer/UNGSAmt1opnuc+2hN+QSHmPR+2dCULxgoEUl6zNsx6c=#207.1",
+   "stratum": "normal",
+   "i": 395,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 1884,
+   "name": "puffer/TwXCD5EKLU6ECNXiA5xeaxRc6d1qODVlkS64NCZoXi4=#0.101",
+   "stratum": "normal",
+   "i": 396,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 1918,
+   "name": "puffer/S6BFfGRZSYpK1sPCEKKLbm5Ir6S4eitt4yw33tJEpVo=#1.17",
+   "stratum": "normal",
+   "i": 397,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 1998,
+   "name": "puffer/0gRaQRpbrknbL0pUFCe1KDFs51VwCETAfUAWsdBNKLw=#0.44",
+   "stratum": "normal",
+   "i": 398,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 2133,
+   "name": "puffer/RqIBzjb2c2knqdiKAlbwCkbBkm9C7DYiOAtgzst/Bk0=#0.41",
+   "stratum": "normal",
+   "i": 399,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 2158,
+   "name": "puffer/CDTzGgx/nh7RETgOWxrDxcgTE/zJjxSPQJzrKIR+xO4=#0.8",
+   "stratum": "normal",
+   "i": 400,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 2258,
+   "name": "puffer/5DUeKvexYuPAuZQRjQAuSReGWW22iTcrKdYnR64tsag=#0.112",
+   "stratum": "normal",
+   "i": 401,
+   "seed": 3
+  },
+  {
+   "set": "rp9",
+   "pos": 2259,
+   "name": "puffer/e+LlxDYVFvwqyut2NcONuYRtAFXzUMDMPqurSyLdEEk=#9.18",
+   "stratum": "normal",
+   "i": 402,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 2266,
+   "name": "puffer/2JUNK7xQmVdXmwbNpw0xs0+/Ml5v7r3wj4BavMuo2e4=#0.34",
+   "stratum": "normal",
+   "i": 403,
+   "seed": 1
+  },
+  {
+   "set": "rp9",
+   "pos": 2390,
+   "name": "puffer/kH8C6K4i5ExOW1Sb9fJiUCjquHqSseLGmoxOWJygX0M=#0.6",
+   "stratum": "normal",
+   "i": 404,
+   "seed": 0
+  },
+  {
+   "set": "rp9",
+   "pos": 2442,
+   "name": "puffer/I01iOvDrk8EIX3Hq1kPFjNgUFU2rOdCJpfK3JRrjOzw=#0.0",
+   "stratum": "normal",
+   "i": 405,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 2489,
+   "name": "puffer/XpWWviNqvktV/ZBbhqWOvrbSYXY59CY44PhgkmPrZ3Y=#0.15",
+   "stratum": "normal",
+   "i": 406,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 2509,
+   "name": "puffer/Tk7YM5tA8D8D6dbiG1NBmrWOjXByse/bL2cOds2dZ74=#0.2",
+   "stratum": "normal",
+   "i": 407,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 2669,
+   "name": "puffer/arBxGzcny8j04d8PoeACGxqvf6qXKtiEZXbDHziPSa8=#0.0",
+   "stratum": "normal",
+   "i": 408,
+   "seed": 4
+  },
+  {
+   "set": "rp9",
+   "pos": 2682,
+   "name": "puffer/813Jd/CTzeIB/eTfrcvg2XOjwtVbLzI3I6bNUMQXVQE=#0.3",
+   "stratum": "normal",
+   "i": 409,
+   "seed": 2
+  },
+  {
+   "set": "rp9",
+   "pos": 2878,
+   "name": "puffer/hKwGCTTauuAfK5v6IMdYIutyAy66mBljX/UCN6othjA=#0.3",
+   "stratum": "normal",
+   "i": 410,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 37,
+   "name": "puffer/T6PCkAkzjhdgwB4l2jEGgBsN6N0k5TfR+hEVa4fXZog=#0.1",
+   "stratum": "normal",
+   "i": 411,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 199,
+   "name": "puffer/dZTF/SbhB7VcmmEv9XM+UQZpguD7//aODvosFTHb5Y0=#1.10",
+   "stratum": "normal",
+   "i": 412,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 252,
+   "name": "puffer/XDjqZ0bjZ0WCmihgg04lACrf8IQYlNqTki+IXjf20jI=#0.9",
+   "stratum": "normal",
+   "i": 413,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 316,
+   "name": "puffer/SEgh/YhA38D+DjGAs6XAcQU0r+ZcLbpmiVIy5VdP/K4=#3.43",
+   "stratum": "normal",
+   "i": 414,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 563,
+   "name": "puffer/7TAJ0O1TG1NjK9Z9UFUe1r4g941y7FDP5hAlqNMIQVg=#0.7",
+   "stratum": "normal",
+   "i": 415,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 1164,
+   "name": "puffer/DkCC2hU/lRUympd51CMrCKvPh89mpMxCd238NJxFfkM=#0.11",
+   "stratum": "normal",
+   "i": 416,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 1167,
+   "name": "puffer/HzR70YFI0jEOGzBSXoVyl+qmAM+N08lxyKal0/ih6do=#0.3",
+   "stratum": "normal",
+   "i": 417,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 1217,
+   "name": "puffer/rjNp9EH+VzM93qHpgwpALccudsUmASWCd7LRAEYnGnY=#0.2",
+   "stratum": "normal",
+   "i": 418,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 1249,
+   "name": "puffer/OOkkFX3x0ZEzFCgwK91fjsRI6vk4ZvOWqrRiXbMYllM=#0.66",
+   "stratum": "normal",
+   "i": 419,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 1399,
+   "name": "puffer/deLpIV0/56LifTLoHcRmgom0ChznRQWbIa+gaR0S1PM=#0.2",
+   "stratum": "normal",
+   "i": 420,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 1441,
+   "name": "puffer/n9+xZF5CRc0SFSHdNTbKR/mHXReGQEYv89YIIVznElo=#0.5",
+   "stratum": "normal",
+   "i": 421,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 1484,
+   "name": "puffer/nQszd0bO7sptrVsCuEthp3EgBO9OwMQO78iZyFtpjjA=#2.12",
+   "stratum": "normal",
+   "i": 422,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 1698,
+   "name": "puffer/P1NB6sYWVLme/Fi1KNsUd0RmvTLVz0o28NJTW0g1FAg=#0.7",
+   "stratum": "normal",
+   "i": 423,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 1775,
+   "name": "puffer/f795sxEX4j5f57cYMYAThOWeOEy2mHJtvDa+v9Sjjos=#0.33",
+   "stratum": "normal",
+   "i": 424,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 1833,
+   "name": "puffer/1NmBxkxVZ4vD94abeJNtyw01/29g4ZYoDJ2BWp71g+0=#0.39",
+   "stratum": "normal",
+   "i": 425,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 1879,
+   "name": "puffer/u1kzWyf/TGbj+Oxac6ccfZg+UZFMSajA0cENYh8xsD4=#0.6",
+   "stratum": "normal",
+   "i": 426,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 2016,
+   "name": "puffer/T/9mjBRN5Qw1QVlmRBLLdrW81IgddeEXof2wineN4lg=#1.18",
+   "stratum": "normal",
+   "i": 427,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 2296,
+   "name": "puffer/DTexAMRKgkE1v3dsxfYc62jvHZJ2m/+MXR2DYHYzMFs=#0.8",
+   "stratum": "normal",
+   "i": 428,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 2653,
+   "name": "puffer/FF6DIbYaIttMH6oJvWaofL4JafkGG5mKuiWnKagYGeM=#0.12",
+   "stratum": "normal",
+   "i": 429,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 2747,
+   "name": "puffer/fYqlAXMm5S0gfwP45Mz+4vkeeIM7zBn9H1PI1V8KHMY=#1.1",
+   "stratum": "normal",
+   "i": 430,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 2772,
+   "name": "puffer/CTjSiR2gv/t+8BD62pOkzFG/k3XB5IzE1o3YcZJI4uc=#0.7",
+   "stratum": "normal",
+   "i": 431,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 3022,
+   "name": "puffer/FcZxUvoVU2zCEK2VhHVXu+hk69qHWSVY5adpVibXn7M=#0.27",
+   "stratum": "normal",
+   "i": 432,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 3221,
+   "name": "puffer/uPCiFg02nNjxXQG8qRIM7t3+/SRAe9E49UjNmM/j/xw=#0.4",
+   "stratum": "normal",
+   "i": 433,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 3243,
+   "name": "puffer/tGF7OpWtMlTS5sWOTS1YfUbEHz4AdYzbKZF9O/XcShc=#0.22",
+   "stratum": "normal",
+   "i": 434,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 3479,
+   "name": "puffer/8Pl9RMNf9EU69Vs7ygjlTibmfY1WFf1bYDs8mrYFEKg=#1.5",
+   "stratum": "normal",
+   "i": 435,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 3505,
+   "name": "puffer/GSDpBRDBGDK5vmvIs427WfJFGEKzx0bsAWpu9U6mc+M=#0.1",
+   "stratum": "normal",
+   "i": 436,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 3640,
+   "name": "puffer/sLI63VKdObJrb07gToHpbPx0DtQV2sRn9yw5uLA1XRs=#0.8",
+   "stratum": "normal",
+   "i": 437,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 3720,
+   "name": "puffer/f3ikEc3ykIGAjawY/lP1ysnTEJpbhlfrHzALSgg+7q8=#0.0",
+   "stratum": "normal",
+   "i": 438,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 3823,
+   "name": "puffer/jMH8asdminhd1+UObNBXGFMRy3q+/fpVkYQlFDc+lqA=#0.12",
+   "stratum": "normal",
+   "i": 439,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 3848,
+   "name": "puffer/0nqwKKsW61Chbx90Zf+SsU34Z/jE2kcVy3Vice9J6N8=#0.4",
+   "stratum": "normal",
+   "i": 440,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 3972,
+   "name": "puffer/zSfj/pV1f+A/Y7hMP064a8IS9dDVxCn2Gcte4tqzR38=#0.18",
+   "stratum": "normal",
+   "i": 441,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 3975,
+   "name": "puffer/5YDoO8Mc97Wo1TcrWfE5zirhBI2K06oWjNyivn8cKTU=#0.34",
+   "stratum": "normal",
+   "i": 442,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 4000,
+   "name": "puffer/LgFb+mVPn1kVELsxXVbR+n593sTJBf0uZXI10phIqLA=#0.77",
+   "stratum": "normal",
+   "i": 443,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 4127,
+   "name": "puffer/rt3wS1h3CuBhrPjTlMQjv2nNWFQIeWqUFUMAI5QCXuE=#1.11",
+   "stratum": "normal",
+   "i": 444,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 4215,
+   "name": "puffer/7FYB8KAyWvBDunDJyowdabEu4dfmj8P9QsTqkNIk51g=#0.10",
+   "stratum": "normal",
+   "i": 445,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 4301,
+   "name": "puffer/3p1+CH84mnNqlqV8HmPrDstPAyVyRycAVfmnqTSqLvw=#0.0",
+   "stratum": "normal",
+   "i": 446,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 4346,
+   "name": "puffer/lZkNW0f18CyLYU/ZACn4Uk3aJjwRPZHAbD6SxT4WexM=#1.46",
+   "stratum": "normal",
+   "i": 447,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 4487,
+   "name": "puffer/9DHBXH5d4NSPCzSgu9KnHoyYeX0n89cIMAN0Vb8R12c=#0.14",
+   "stratum": "normal",
+   "i": 448,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 4643,
+   "name": "puffer/uILejLZatBPQkp6EjCn14awHzhSyTHOnDBS5ta+6AtU=#0.0",
+   "stratum": "normal",
+   "i": 449,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 4645,
+   "name": "puffer/5eLHX4warCrMKBJg1FqIJajOo3DZp7OdpHmTTvbKqsM=#1.12",
+   "stratum": "normal",
+   "i": 450,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 4768,
+   "name": "puffer/2WwKnV/z4SjYyS3mIuDPdPEX89DWGG7Joq/stLbXlnE=#0.7",
+   "stratum": "normal",
+   "i": 451,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 4820,
+   "name": "puffer/4N+BurIiRH5lDmum4IF7lhTaBE75cQRyva60jfoywIE=#0.5",
+   "stratum": "normal",
+   "i": 452,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 5198,
+   "name": "puffer/XRGSFko3Ar2cVFIw6dn22t8fwZNm9tzuVBtZl0UEzMc=#0.4",
+   "stratum": "normal",
+   "i": 453,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 5306,
+   "name": "puffer/jUDaezdC/84BvALT8kiRd81vRT5fQ4/cFPA3kdqhRa8=#0.7",
+   "stratum": "normal",
+   "i": 454,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 5564,
+   "name": "puffer/R5CD1eYB3ePsjcH3+qa9P50fm0ymDzODkdX3qMTrjHw=#0.9",
+   "stratum": "normal",
+   "i": 455,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 5794,
+   "name": "puffer/+AXQ4f5AI+zBdyu2CNo3rh5IbT+d/14ZJtUuqu0EMQM=#0.2",
+   "stratum": "normal",
+   "i": 456,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 6099,
+   "name": "puffer/wzJJ/GL5dhiNp8WnKm2KaCP6xCbDCGGxPQIsqKuQTrE=#0.0",
+   "stratum": "normal",
+   "i": 457,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 6120,
+   "name": "puffer/WZGszlqosruKscefmjXPUMnMz/rB50sD8OxZTQw1/is=#0.78",
+   "stratum": "normal",
+   "i": 458,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 6202,
+   "name": "puffer/j+o77SBOHrSJ4rRhrmTRwJ/UJSj937NZtzrpPC98g8o=#0.58",
+   "stratum": "normal",
+   "i": 459,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 6208,
+   "name": "puffer/nXlSQ+A28gGPfa3kYYcp/V2XnhriDkidWXCE4j6aoQA=#0.12",
+   "stratum": "normal",
+   "i": 460,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 6548,
+   "name": "puffer/ENDBPJfn/Ilcj6PXIfjbLs/HjFrdVQLfACHZ/5Vpygk=#0.10",
+   "stratum": "normal",
+   "i": 461,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 6754,
+   "name": "puffer/2Dtz/4js1g5hJ7AV8ARaVSyeomvnAb1XiTQll8i5bSc=#0.18",
+   "stratum": "normal",
+   "i": 462,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 6878,
+   "name": "puffer/NoUJ5aIESnCG3qj+B20HOF8j+axb1ctV0pI52q0mBtU=#0.17",
+   "stratum": "normal",
+   "i": 463,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 6916,
+   "name": "puffer/uOSPXesfRRb7I9P4s7GrM2RAZZ0vtw52dJJu4sf6QSQ=#0.55",
+   "stratum": "normal",
+   "i": 464,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 7257,
+   "name": "puffer/BxlA45y67Z8n+7/p3AJeK5FJZSItCRJshUhJcLyQpRI=#0.25",
+   "stratum": "normal",
+   "i": 465,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 7348,
+   "name": "puffer/xzg90hpbyVd2yUgVOKm4FsXSoW5tCiN3jlPoSTZToSU=#0.24",
+   "stratum": "normal",
+   "i": 466,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 7471,
+   "name": "puffer/VACnJl2tTKhlru8N27m3sxt2nBOM11EvdkTMBvXfZJM=#0.0",
+   "stratum": "normal",
+   "i": 467,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 7502,
+   "name": "puffer/xVmD9Eq3YJWh9C+5XwT+BSJEzq/0KWKaUkMY+EL2WzI=#0.2",
+   "stratum": "normal",
+   "i": 468,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 7516,
+   "name": "puffer/K4Y0UzZaSJdx1ykNym12rpEX7C6V9KBAzYuVIZy/2mU=#0.5",
+   "stratum": "normal",
+   "i": 469,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 7545,
+   "name": "puffer/yIC2fGYmBAuqYgIFT5IKYwfLLlbMeIWI4KYCgzK5zgk=#0.47",
+   "stratum": "normal",
+   "i": 470,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 7568,
+   "name": "puffer/cPECv+ryu2CmI2GWhFkIucplJjFSru0EBVDAvAoN6KA=#0.26",
+   "stratum": "normal",
+   "i": 471,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 7586,
+   "name": "puffer/Mwy8JVYiWFE0syyNxI+V/XcZSrmdQqFc7VhiN7nIWnQ=#0.3",
+   "stratum": "normal",
+   "i": 472,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 7847,
+   "name": "puffer/CtI1XBmYOhvQJbiUhakDu3/ZuNPTQvz7vQg9R6DSi6E=#0.5",
+   "stratum": "normal",
+   "i": 473,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 7901,
+   "name": "puffer/PiVnH8+C5QugJ4mDW1pg3x6xXtK/63gPLdP5w/GDmk4=#0.24",
+   "stratum": "normal",
+   "i": 474,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 10028,
+   "name": "puffer/y5hGBXFRJxTUQYosiM3QTAtZRxhi37iQZ9JfuL50XF0=#0.5",
+   "stratum": "normal",
+   "i": 475,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 10074,
+   "name": "puffer/JSE95YJ2fAlQOE0nOanTebFqOdricMb+Bp5UkAdYwgU=#0.1",
+   "stratum": "normal",
+   "i": 476,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 10164,
+   "name": "puffer/DeJ//qCTRQ0Pu930HMA4JVyxSCCigo2JQbd2KIRNvRY=#0.0",
+   "stratum": "normal",
+   "i": 477,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 10224,
+   "name": "puffer/nJZNk3avPchY8c9AEpBRQSjV+xaMTjjT7W8p49M61HE=#0.33",
+   "stratum": "normal",
+   "i": 478,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 10245,
+   "name": "puffer/yuhQmRDkemYWs31MmhihUX060fN1NN56T2S4VHvdOBU=#0.27",
+   "stratum": "normal",
+   "i": 479,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 10691,
+   "name": "puffer/PZ3mzYq8e5/YteSOPvsuH1/uK08dgc8tP4d2tjr5kwk=#0.17",
+   "stratum": "normal",
+   "i": 480,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 10740,
+   "name": "puffer/BYSvJ4Ynciq5NhTlSFQASiWZeiONxpqGIkbquD4A3Hk=#0.58",
+   "stratum": "normal",
+   "i": 481,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 10833,
+   "name": "puffer/+9hFWNMkds5k7JiLSNlm3xl1cZi0/NavF47sl8GzBEA=#0.7",
+   "stratum": "normal",
+   "i": 482,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 10933,
+   "name": "puffer/GfLECrm0hRL8IlXzGzLcyKr3WRf9LskWFIWSPU3omWE=#0.14",
+   "stratum": "normal",
+   "i": 483,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 10961,
+   "name": "puffer/MNkZaP6ewouGs9yxuLI+ABbD2mnTDIZ5SRqeRs9I73M=#1.17",
+   "stratum": "normal",
+   "i": 484,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 11555,
+   "name": "puffer/eiX498e+fDqt3OmzbBfk5RGZoZwAgOlPMiWagTK9x50=#0.22",
+   "stratum": "normal",
+   "i": 485,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 11645,
+   "name": "puffer/GaP/IuzXWdZ363WHJvNqE6xMx7YlzzaPbTRXkzak/qw=#1.1",
+   "stratum": "normal",
+   "i": 486,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 11664,
+   "name": "puffer/iYd7TrgnCWYmywqoNEUr5OxiSAzlDbcWpPbWDsJMORA=#0.18",
+   "stratum": "normal",
+   "i": 487,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 11731,
+   "name": "puffer/BMYshNppd4FXbEjCxCY3SYpCP1UZyVe0T81E1N2prxY=#0.23",
+   "stratum": "normal",
+   "i": 488,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 11764,
+   "name": "puffer/yy7zqWn6jx5dO3sUHQLx/1dXAdqNQrOXaC6jgCBXf/g=#0.14",
+   "stratum": "normal",
+   "i": 489,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 11801,
+   "name": "puffer/xN7+Sh1HyVV/FjZ0i2BLz+J4DgC6ICazlNFFS0SsxpY=#0.11",
+   "stratum": "normal",
+   "i": 490,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 11849,
+   "name": "puffer/7XwFKWBOyxEo88SpLKe4LvguyzOx0aPV7ucut2XHnYE=#0.2",
+   "stratum": "normal",
+   "i": 491,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 11862,
+   "name": "puffer/GHZZ+yoc2/zULDFoVMWQAlFlK/eQyQYjKfJ4Uz+1yyQ=#0.4",
+   "stratum": "normal",
+   "i": 492,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 12091,
+   "name": "puffer/iwEXimAdw7WXL6xZylitdH6KmignmhOFp0HM0VYmLZs=#0.9",
+   "stratum": "normal",
+   "i": 493,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 12192,
+   "name": "puffer/CT7UIMo5KLQL2Tw6fRlPh8HJa/j664D2gPT+Aj4ZM1U=#0.12",
+   "stratum": "normal",
+   "i": 494,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 12306,
+   "name": "puffer/BMRLbcbZvewjxOPS2CKWyiJZ5h0Dpz9i7OqOyItfhI4=#0.0",
+   "stratum": "normal",
+   "i": 495,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 12510,
+   "name": "puffer/4jM5DcxCRt3pxYf8OgLS/tKy8CktWbFLzX3zdtIYow0=#0.8",
+   "stratum": "normal",
+   "i": 496,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 12567,
+   "name": "puffer/K4Mpy2rm3ywNhggDyfjztoZmU9w9cquMXo/ZawSUIyM=#0.80",
+   "stratum": "normal",
+   "i": 497,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 12751,
+   "name": "puffer/BJeNxfPUHYrS965lUqgNjICj8L/hIumRPRiQDh5E0vM=#0.0",
+   "stratum": "normal",
+   "i": 498,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 13233,
+   "name": "puffer/mA3znwKSuXQZj4FptZ7uQcV65DOpM4dScPwHtRIGY/E=#0.17",
+   "stratum": "normal",
+   "i": 499,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 13254,
+   "name": "puffer/Lb+dGQryLmmvUEtRsPza1UQ7Ff9fm70UEfrvEcTI1sU=#0.3",
+   "stratum": "normal",
+   "i": 500,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13374,
+   "name": "puffer/eWsnKBsE3Fm6aAmo2kaIC/nRjk5C1S4UeI0CboVW7Ks=#0.19",
+   "stratum": "normal",
+   "i": 501,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 13677,
+   "name": "puffer/ka2CiDYqGiv1SCntpmSA7aPE9O9eBoPDDqRn162GQCg=#0.0",
+   "stratum": "normal",
+   "i": 502,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 13726,
+   "name": "puffer/ej8UKxRxDn1wHUFpxP34NBWfMpXYl+rAk5+YgVlV3Hw=#0.0",
+   "stratum": "normal",
+   "i": 503,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 14068,
+   "name": "puffer/jJD2fyrBRyknlQ4BH7Bl0LF0haIfo4VUDRPIlFZ61c8=#0.18",
+   "stratum": "normal",
+   "i": 504,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 14125,
+   "name": "puffer/SxtosejWDZR9R8f2NnaPYeWoQgxMCxD3Ymb4+w1vKH0=#0.15",
+   "stratum": "normal",
+   "i": 505,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 14219,
+   "name": "puffer/heXPZKma4+JP8gP3GKbPHqZxx/jSJe+1j/khyKMbV9Y=#0.11",
+   "stratum": "normal",
+   "i": 506,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 14470,
+   "name": "puffer/+/6g8ss1ZLKubVaPgoi9rVDzpb4TGnZigKxm36X1xN4=#0.6",
+   "stratum": "normal",
+   "i": 507,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 14823,
+   "name": "puffer/EvwVAZ5J3jGuXKEyK5x52pCVfrjF6QJ6FqMiccxesAE=#0.8",
+   "stratum": "normal",
+   "i": 508,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 14999,
+   "name": "puffer/ZipcZ2UoPrAIEFVv9Fjloufpcf9gReZjHKaZQeSwXS4=#0.4",
+   "stratum": "normal",
+   "i": 509,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 15498,
+   "name": "puffer/bEMC9mN1WSNS8XOEy7r0EAgmcCT3IY/qjIAldCsxoDc=#0.18",
+   "stratum": "normal",
+   "i": 510,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 15554,
+   "name": "puffer/wOeeI5Lw8QAi7vCAJNygj19oZxlAF8IPIFYHwkQDBBk=#0.6",
+   "stratum": "normal",
+   "i": 511,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 15632,
+   "name": "puffer/hQYkAtXl66ZV6FghKuxlAGGgxETcSgdk/Ym5hzOQH3U=#0.3",
+   "stratum": "normal",
+   "i": 512,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 15690,
+   "name": "puffer/jCY03mtvXmqCrZRtEIPAwjkS3IjJe3dbzSZarLrBywo=#0.17",
+   "stratum": "normal",
+   "i": 513,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 15725,
+   "name": "puffer/22jfCRuSvHexpyH/AtV5+wQnAhstksE84zT/CN5/5XM=#0.1",
+   "stratum": "normal",
+   "i": 514,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 15732,
+   "name": "puffer/zS733jChF0adwTTndYdG0yjnsa1iCtG2TuwrYKIxldY=#0.5",
+   "stratum": "normal",
+   "i": 515,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 15829,
+   "name": "puffer/11j7I17wSN3Pgn+RGyiVUc0hnr6u0ZyrpIER2332LLc=#0.1",
+   "stratum": "normal",
+   "i": 516,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 15963,
+   "name": "puffer//uR4VhsV1ACznx5dvcHN9IVtKSxrgD6oX6s44GYrYME=#0.5",
+   "stratum": "normal",
+   "i": 517,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 16629,
+   "name": "puffer/GOXAhUQDWxn4bdVR4fVSfFJ8nmAb/dHCfJPPpNIuKlo=#0.21",
+   "stratum": "normal",
+   "i": 518,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 16767,
+   "name": "puffer/c0yaEnVRdxjcDfjU+7+FdFqudftmnTv86jTV+F1SDVU=#0.19",
+   "stratum": "normal",
+   "i": 519,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 16954,
+   "name": "puffer/DRcYGI8h7uDvIOd2SgiKNaTzR5oZAekszwmcHmFsbiw=#0.7",
+   "stratum": "normal",
+   "i": 520,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 17524,
+   "name": "puffer/1s9+aA7sCwtY2ZRhbXxjTQR29rBzOfztOVpDfdKlj9A=#0.7",
+   "stratum": "normal",
+   "i": 521,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 17549,
+   "name": "puffer/p92FZzB2NqNNCOuPJbxeSkefeTL5FHHCF+350yFGzv0=#0.57",
+   "stratum": "normal",
+   "i": 522,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 17662,
+   "name": "puffer/Bbi2a78xgW20gSBQz2RXTqHPCCmi0OdxlC7v6GJtIdA=#0.18",
+   "stratum": "normal",
+   "i": 523,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 17921,
+   "name": "puffer/1MorErQrcivVhqlPt9XD1XHJK9sHIE4WxcbQoEVArso=#0.148",
+   "stratum": "normal",
+   "i": 524,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 17982,
+   "name": "puffer/iVVtzToNH1HsoW08W7rR1iPgMFBlzOAZULecMbnhc+Y=#0.18",
+   "stratum": "normal",
+   "i": 525,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 18101,
+   "name": "puffer/FZMhKSpCAyAS+gEmWfG6rxO6C0lPUK+jV9x03DwbSlM=#0.0",
+   "stratum": "normal",
+   "i": 526,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 18329,
+   "name": "puffer/vWcXtHXIT8VizUggNEOPC7qMkVV33oxiND1wSahlcK4=#0.13",
+   "stratum": "normal",
+   "i": 527,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 18511,
+   "name": "puffer/SSgHqQ2YpbJY4KzM/MwEXCjQ7ws4yvP0+HCDdAgwXts=#0.23",
+   "stratum": "normal",
+   "i": 528,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 18543,
+   "name": "puffer/oY5wbGJlaI72i79ORbqlRgEAtuCSZU1FhTUrG1TuzRM=#0.9",
+   "stratum": "normal",
+   "i": 529,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 18661,
+   "name": "puffer/Pl4uJF2Q1TF/HRbXfn1Kmwsd2ETYs0ph/fv5g1LFPA8=#0.1",
+   "stratum": "normal",
+   "i": 530,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 18772,
+   "name": "puffer/CpIPLTmHt5nrgCbRY2F+IXjZh20bciGWZYts2HnIkwE=#0.2",
+   "stratum": "normal",
+   "i": 531,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 19074,
+   "name": "puffer/60Pvao1FlJPAjw/tgmEy1szMaarmtva+v6R7nZujF9M=#0.3",
+   "stratum": "normal",
+   "i": 532,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 19149,
+   "name": "puffer/IviIS2DSP85BuT/9SrqZYgoCGUrsnu+yqTPz2cK2wzQ=#0.2",
+   "stratum": "normal",
+   "i": 533,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 19403,
+   "name": "puffer/72oDar6O0YuD6vXWom0DIDlOkvHbAFor7Ts/27FKpYM=#0.1",
+   "stratum": "normal",
+   "i": 534,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 19443,
+   "name": "puffer/dVYi/NE0opUI+yn+EoVL4lzlaBqLQKLtXhqgpFj/9ZQ=#1.40",
+   "stratum": "normal",
+   "i": 535,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 19450,
+   "name": "puffer/kjRx3iKpOpHMHNPN2LdMKcKi2yGfQBhOTQuYF7Pf/NY=#0.16",
+   "stratum": "normal",
+   "i": 536,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 19576,
+   "name": "puffer/CXqDbGlhuPvWyrFfFvBZ/yDSv75ex/ijxjkVNowF7UQ=#0.4",
+   "stratum": "normal",
+   "i": 537,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 19926,
+   "name": "puffer/OQxge5TkQVLY+KoiNCSmmNwpA8WtVSP8LenEKKGsv8g=#0.71",
+   "stratum": "normal",
+   "i": 538,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 20061,
+   "name": "puffer/MEvvaBOMBLZWWrAEJq64Bx3WnSDs/U+JGshICwGeIks=#0.5",
+   "stratum": "normal",
+   "i": 539,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 20286,
+   "name": "puffer//tStV25Avj9dQEiHhPGQDwonBZ0M1IifNPMUeM3gnXE=#0.17",
+   "stratum": "normal",
+   "i": 540,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 20715,
+   "name": "puffer/WJsExUNrQjw9i6AkAPyX8Wgl74cz1dFkYea0BrPl/2Y=#0.9",
+   "stratum": "normal",
+   "i": 541,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 20753,
+   "name": "puffer/Ock79W9Lwn99pd+TUPAg/ZKNSAms5DrfRFSvr4rCa/Y=#0.9",
+   "stratum": "normal",
+   "i": 542,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 20882,
+   "name": "puffer/14c7xNYop14s8MSSiqC+14vVlt5t5QK9DnM/6P/iRvk=#0.82",
+   "stratum": "normal",
+   "i": 543,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 21125,
+   "name": "puffer/yyiAtyi3gg/+1iiEc22iOOfYM8GMF/KVEAANmPcuEvI=#0.5",
+   "stratum": "normal",
+   "i": 544,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 21305,
+   "name": "puffer/solrJRuio6/rBcm+FCBDGLUxRhlJiUrK5IMeZ6XOBH8=#0.17",
+   "stratum": "normal",
+   "i": 545,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 21727,
+   "name": "puffer/hCpIYallBRki0Rh5SHjQaUT/TJz3Gu2D9W+uWJuSkWU=#0.2",
+   "stratum": "normal",
+   "i": 546,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 21749,
+   "name": "puffer/L0izQZFxoU6FxrGZO3eFC8LMMlavIvnK+9BmL6iBru0=#0.11",
+   "stratum": "normal",
+   "i": 547,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 21767,
+   "name": "puffer/to39DtW2cqWdM89AphhqjbvKOMKfB+J91t5CqQfxHt0=#0.14",
+   "stratum": "normal",
+   "i": 548,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 21855,
+   "name": "puffer/ZmJoQwt6PKKt/OTBtoZp4lAbbK7rpW1Xb6N6JKRIM3I=#0.29",
+   "stratum": "normal",
+   "i": 549,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 21950,
+   "name": "puffer/Nbcyz3PtSpx2RTlS274TuoKsaN2jBRaIyxAm55ZM4DY=#0.5",
+   "stratum": "normal",
+   "i": 550,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 22043,
+   "name": "puffer/lpwVTsRiVgHzznxm3JabQrDwMBrenuDO1geBjVnBCpw=#1.28",
+   "stratum": "normal",
+   "i": 551,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 22224,
+   "name": "puffer/LecFguqCZxcYQh4QdCdcQdbLxkPer+0B1cWkhS1uCQM=#0.0",
+   "stratum": "normal",
+   "i": 552,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 22550,
+   "name": "puffer/tAyLW+KxgUXVEHht7aQdwGdBazrbJXBMdjznxQUjKV4=#0.27",
+   "stratum": "normal",
+   "i": 553,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 22739,
+   "name": "puffer/b+NzvW7dAqRGyXUNUxcAVinJfG5kkniqCigflDvkgW8=#0.67",
+   "stratum": "normal",
+   "i": 554,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 22764,
+   "name": "puffer/UVd1Q1dahBZeYcUns1y7K29iv6jVUJq5mtyjVb1fw3Y=#0.2",
+   "stratum": "normal",
+   "i": 555,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 23384,
+   "name": "puffer/0NiSIrMMQ7vIoloXOzrxSy5oIuZ1AmJcuV3eXYzkbNs=#0.22",
+   "stratum": "normal",
+   "i": 556,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 23466,
+   "name": "puffer/3JxSox6dn3arqb3/TV7klgIKTr27Oh0+dniQPbxZSoM=#0.2",
+   "stratum": "normal",
+   "i": 557,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 23583,
+   "name": "puffer/abXTqRrMsyF+fHnlwR+e72zTwsOzK/u4f1bV1rlzgRU=#0.34",
+   "stratum": "normal",
+   "i": 558,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 23619,
+   "name": "puffer/bPMk/XOUJTAWOaIyldRgCXGOe9pf/Hx3u5Hl8tfSuRc=#0.28",
+   "stratum": "normal",
+   "i": 559,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 23886,
+   "name": "puffer/Uzx1kwOWLJ/0cIX9dK6wtUsxy17bUKt/MrLGrHVm+Jo=#0.27",
+   "stratum": "normal",
+   "i": 560,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 23908,
+   "name": "puffer/nRrq+HGDEAmKtpsKBOyB23jr5p8LM/wQoeqMJnUO90w=#0.48",
+   "stratum": "normal",
+   "i": 561,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 24120,
+   "name": "puffer/WOVRnISNxrpb9UN0QTPuTTqWg+zyfu0zcDykU5Jrtk0=#0.22",
+   "stratum": "normal",
+   "i": 562,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 24306,
+   "name": "puffer/DxI4yiPMZWN4hid3Jpg/U4S8uPuLUXifWtHJ1SRiRWw=#0.3",
+   "stratum": "normal",
+   "i": 563,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 24365,
+   "name": "puffer/3OJNALPHmNOENFFAt6umbAi/P5d4AfpVOAQpaCNhCNg=#0.5",
+   "stratum": "normal",
+   "i": 564,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 24394,
+   "name": "puffer/Fn7mqOQVrz38bszunu1uepUc3Obi0FtjkiN2ldW2JGc=#0.4",
+   "stratum": "normal",
+   "i": 565,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 24570,
+   "name": "puffer/FHtdpA7BihjN4yeSTEMlAw2uKm+f1Pg4raAH1ClXCDM=#0.38",
+   "stratum": "normal",
+   "i": 566,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 24601,
+   "name": "puffer/l3lAVx3Lo8lM/125yZRJ54Ux68iPQZVnUZsYfDEpcgY=#0.44",
+   "stratum": "normal",
+   "i": 567,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 24655,
+   "name": "puffer/Bza5as9LkXZ0jYvv+/cj0pVUQ9QjUB5ru1QcZCtGByw=#0.21",
+   "stratum": "normal",
+   "i": 568,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 24847,
+   "name": "puffer/PZXCnGxfcOSmYCGK0sN/UH8mXE9sAJzOvIHsGxkVkV4=#0.0",
+   "stratum": "normal",
+   "i": 569,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25148,
+   "name": "puffer/o2Wf4rYDbJUuGpePs9jbuveFK0H518hY0hr+MUalU2c=#0.8",
+   "stratum": "normal",
+   "i": 570,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 25235,
+   "name": "puffer/weqrxQg5znB9GmCVuGID5wslv//Av55rWcaEb2u5DMA=#0.140",
+   "stratum": "normal",
+   "i": 571,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 25392,
+   "name": "puffer/GGGWJUoAwJB/kCgt4nA7DePn5ZJkO1cgR8c00axxlwc=#0.42",
+   "stratum": "normal",
+   "i": 572,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25412,
+   "name": "puffer/Eg1NGgRW2cOemKq3lYx3RpPoQ3mdMLfdEmMfFNyCcHA=#0.0",
+   "stratum": "normal",
+   "i": 573,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25469,
+   "name": "puffer/Xh4zhD8MzSdZ0g6RkOwbE+jiW1K0xx8X5TbrFDHt4f4=#1.3",
+   "stratum": "normal",
+   "i": 574,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 25779,
+   "name": "puffer/6lbMTTYcL4ESPEYm/ai7H6EBxj066snMmvxYth4mH1o=#0.3",
+   "stratum": "normal",
+   "i": 575,
+   "seed": 4
+  },
+  {
+   "set": "train6",
+   "pos": 25857,
+   "name": "puffer/89KV1mi+XeFKuA6j7rN+jahxzt3AnCkA0icrBFyKVag=#0.13",
+   "stratum": "normal",
+   "i": 576,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 25966,
+   "name": "puffer/lzLav3/Uvlrs3zbX+Vk+U9uJIPZ8zksC0rAdSYZMBBw=#0.33",
+   "stratum": "normal",
+   "i": 577,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 25983,
+   "name": "puffer/zVtRHUPdiMd9ZTcxoQio2nMgJptandfUvxXNNng8TUk=#0.14",
+   "stratum": "normal",
+   "i": 578,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 26011,
+   "name": "puffer/KrTzSg0NW3SBwBrDyswRxV5Ggc7fLBZ0RFdXfBJWZn8=#0.61",
+   "stratum": "normal",
+   "i": 579,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 26313,
+   "name": "puffer/LGda0XWsFcflB1KRjgt8Sn5DxGCInT+ij/rjT9rWFXs=#0.30",
+   "stratum": "normal",
+   "i": 580,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 26357,
+   "name": "puffer/mEjOvss7Ka3whOc4vua/XKW33TxGG0RVMmp8ssRlwXU=#0.53",
+   "stratum": "normal",
+   "i": 581,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 26852,
+   "name": "puffer/0VSH4iBLKN/YKHp23BLZFQFpmkJUFPC5yie9BxlnvLs=#0.2",
+   "stratum": "normal",
+   "i": 582,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 26901,
+   "name": "puffer/9K6/1/HWbGs6IRu5cT515DBIgtvGQBY90u1F8/J2isU=#0.5",
+   "stratum": "normal",
+   "i": 583,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 27083,
+   "name": "puffer/IiLBJ3IfopV2m+/ew/lUY+jW3082joVrCe93GRris+Y=#0.14",
+   "stratum": "normal",
+   "i": 584,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 27101,
+   "name": "puffer/B7RGs29/5yhO1c5kzNXRFaQ8F3udmpfScq2yXo4uRJE=#0.29",
+   "stratum": "normal",
+   "i": 585,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 27468,
+   "name": "puffer/ItnbvsMbnYO25gv3AFFOAPHKKHMC1udceH6Xv90sLM4=#0.1",
+   "stratum": "normal",
+   "i": 586,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 28142,
+   "name": "puffer/88uWHsRX/7wxMnIgya7wHZ0zGxai/H4xMwj3FLtZXNo=#1.17",
+   "stratum": "normal",
+   "i": 587,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 28292,
+   "name": "puffer/tyeOsy6Kjoscx9ke6LUNSI3YvKKwKRelhtp69e0Xv0I=#0.11",
+   "stratum": "normal",
+   "i": 588,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 28505,
+   "name": "puffer/SrUJMfdFtLEofOw31/B84TZQtStgOzAOg6ek20MZcZk=#0.4",
+   "stratum": "normal",
+   "i": 589,
+   "seed": 0
+  },
+  {
+   "set": "train6",
+   "pos": 28523,
+   "name": "puffer/4nwniCy4hoK1aKEPUADA0AXXNZ2Xg8EzmAxpA3fX1Rc=#0.40",
+   "stratum": "normal",
+   "i": 590,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 28602,
+   "name": "puffer/FJKyv+qNg1qN6jgejPsiL4+N1AGEKISeHps+ELUv3o8=#0.1",
+   "stratum": "normal",
+   "i": 591,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 28737,
+   "name": "puffer/HcLBy/kizr0kIHg2uo/r3GGKeJNDcCnu4ILoSBO1k14=#0.0",
+   "stratum": "normal",
+   "i": 592,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 28847,
+   "name": "puffer/ChjjkWQ6ttctcrjnk0Ek5mWPikt6THSOwg9CEbnyrx4=#8.16",
+   "stratum": "normal",
+   "i": 593,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 28918,
+   "name": "puffer/9QvlSRh4JS39PMphwehpFBeZizxFjQsOSEiWKDDtGik=#1.18",
+   "stratum": "normal",
+   "i": 594,
+   "seed": 3
+  },
+  {
+   "set": "train6",
+   "pos": 29131,
+   "name": "puffer/+kWvjS4Wa8cT/Rt5KuLk0a3jritbKTXgXPjPPoAq3Dg=#0.17",
+   "stratum": "normal",
+   "i": 595,
+   "seed": 1
+  },
+  {
+   "set": "train6",
+   "pos": 29132,
+   "name": "puffer/yaQz+QoiFzRuhPhlHNHtLQkF22tQ0B8tMvo1DGF/hw8=#0.90",
+   "stratum": "normal",
+   "i": 596,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 29147,
+   "name": "puffer/uxxVGd7zC3yreClObT2LFH5D6gBomwH8JShaKH6VH4s=#0.2",
+   "stratum": "normal",
+   "i": 597,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 29207,
+   "name": "puffer/O4xCUbLgJSxnhiGwHtWLzVhMNflLd3bqQMicqhx6qgY=#0.1",
+   "stratum": "normal",
+   "i": 598,
+   "seed": 2
+  },
+  {
+   "set": "train6",
+   "pos": 29869,
+   "name": "puffer/X62t2JyJikKFmkm2XTB2hlO0zbxiGHdm1R9A49BxEr8=#0.2",
+   "stratum": "normal",
+   "i": 599,
+   "seed": 4
+  }
+ ]
+}
