@@ -1,0 +1,1120 @@
+{
+ "variant": "r19g_m0",
+ "PASS": false,
+ "target": {
+  "a_no_76_cell_informational_losses": false,
+  "informational_losses": [
+   {
+    "metric": "delivered_bitrate_kbps",
+    "comparator": "fugu",
+    "ml_advantage": -42.86858544000023,
+    "ci95": [
+     -56.36092980319754,
+     -29.202199742015075
+    ]
+   },
+   {
+    "metric": "vmaf_p5",
+    "comparator": "fugu",
+    "ml_advantage": -0.31472024999999965,
+    "ci95": [
+     -0.5043113392258336,
+     -0.12129325668007276
+    ]
+   },
+   {
+    "metric": "total_bytes",
+    "comparator": "dashjs_bola",
+    "ml_advantage": -272858.17425,
+    "ci95": [
+     -479772.51011402777,
+     -75638.4840514
+    ]
+   },
+   {
+    "metric": "ssim_db_abs_change",
+    "comparator": "fugu",
+    "ml_advantage": -0.015830157142857154,
+    "ci95": [
+     -0.0208335293205672,
+     -0.010685447095869785
+    ]
+   }
+  ],
+  "b_no_comparator_better_on_excluded_cells": true,
+  "excluded_cells": {
+   "dashjs_bola:rebuffer_ratio": {
+    "advantage": 0.0004613678291774091,
+    "z": 2.1499415698435023,
+    "ci95": [
+     2.7634560667932986e-05,
+     0.0008747313439625372
+    ],
+    "comparator_significantly_better": false
+   },
+   "fugu:vmaf_mean": {
+    "advantage": 0.4147576600000014,
+    "z": 10.87287323435917,
+    "ci95": [
+     0.33955291102551494,
+     0.4904980866669158
+    ],
+    "comparator_significantly_better": false
+   }
+  },
+  "c_80_cell_crosscheck_clean": false,
+  "secondary_cells_checked": 76,
+  "R19_TARGET_MET": false
+ },
+ "criterion": {
+  "gate_holds": false,
+  "all_z_ge_4": true,
+  "not_worse_than_R15": true
+ },
+ "analysis14_sha256": "19fbb1887094aec97f8317747ae72c9750a47d469c4044195d8ee4e5d10dd240",
+ "B": 10000,
+ "seed": 14050,
+ "gate": {
+  "gate_holds": false,
+  "primary_all_rejected": true,
+  "secondary_ok": false,
+  "primary_z": {
+   "dashjs_throughput:yin_qoe_bitrate": 28.92268930664333,
+   "dashjs_throughput:rebuffer_ratio": 6.845536380499401,
+   "dashjs_throughput:vmaf_mean": 33.872811413037205,
+   "dashjs_bola:yin_qoe_bitrate": 30.814875648528755,
+   "dashjs_bola:vmaf_mean": 41.32431521462751,
+   "robustmpc:yin_qoe_bitrate": 56.76033453053496,
+   "robustmpc:rebuffer_ratio": 32.68635292002708,
+   "robustmpc:vmaf_mean": 35.19814399972229,
+   "fugu:yin_qoe_bitrate": 13.025521555176256,
+   "fugu:rebuffer_ratio": 38.617613801007664
+  },
+  "min_z": 6.845536380499401,
+  "family_size": 80,
+  "secondary_violations": 2,
+  "violations": [
+   {
+    "where": "pooled",
+    "metric": "startup_time_s",
+    "comparator": "dashjs_throughput",
+    "ml_advantage": -0.040032976000000005,
+    "p": 1.1058220401330513e-06,
+    "p_bootstrap": 9.999000099990002e-05,
+    "p_holm": 8.84657632106441e-05,
+    "reject": true
+   },
+   {
+    "where": "pooled",
+    "metric": "startup_time_s",
+    "comparator": "dashjs_bola",
+    "ml_advantage": -0.040032976000000005,
+    "p": 1.1058220401330513e-06,
+    "p_bootstrap": 9.999000099990002e-05,
+    "p_holm": 8.84657632106441e-05,
+    "reject": true
+   }
+  ]
+ },
+ "paired_primary": [
+  {
+   "comparator": "dashjs_throughput",
+   "metric": "yin_qoe_bitrate",
+   "diff_advantage_mean": 16.881249635,
+   "ci95": [
+    15.250158374735085,
+    18.54019016118362
+   ],
+   "p_worse": 1.0,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "dashjs_throughput",
+   "metric": "rebuffer_ratio",
+   "diff_advantage_mean": -2.3485288238436902e-05,
+   "ci95": [
+    -0.0001064487875396615,
+    2.965706234421784e-05
+   ],
+   "p_worse": 0.32936706329367066,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "dashjs_throughput",
+   "metric": "vmaf_mean",
+   "diff_advantage_mean": 0.03536486500000065,
+   "ci95": [
+    0.03148024508256622,
+    0.03956620817607626
+   ],
+   "p_worse": 1.0,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "dashjs_bola",
+   "metric": "yin_qoe_bitrate",
+   "diff_advantage_mean": 16.881249635,
+   "ci95": [
+    15.250158374735085,
+    18.54019016118362
+   ],
+   "p_worse": 1.0,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "dashjs_bola",
+   "metric": "vmaf_mean",
+   "diff_advantage_mean": 0.03536486500000065,
+   "ci95": [
+    0.03148024508256622,
+    0.03956620817607626
+   ],
+   "p_worse": 1.0,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "robustmpc",
+   "metric": "yin_qoe_bitrate",
+   "diff_advantage_mean": 16.881249635,
+   "ci95": [
+    15.250158374735085,
+    18.54019016118362
+   ],
+   "p_worse": 1.0,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "robustmpc",
+   "metric": "rebuffer_ratio",
+   "diff_advantage_mean": -2.3485288238436896e-05,
+   "ci95": [
+    -0.00010644878753966149,
+    2.965706234421784e-05
+   ],
+   "p_worse": 0.32936706329367066,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "robustmpc",
+   "metric": "vmaf_mean",
+   "diff_advantage_mean": 0.03536486500000065,
+   "ci95": [
+    0.03148024508256622,
+    0.03956620817607626
+   ],
+   "p_worse": 1.0,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "fugu",
+   "metric": "yin_qoe_bitrate",
+   "diff_advantage_mean": 16.881249635,
+   "ci95": [
+    15.250158374735085,
+    18.54019016118362
+   ],
+   "p_worse": 1.0,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  },
+  {
+   "comparator": "fugu",
+   "metric": "rebuffer_ratio",
+   "diff_advantage_mean": -2.3485288238436902e-05,
+   "ci95": [
+    -0.00010644878753966153,
+    2.9657062344217842e-05
+   ],
+   "p_worse": 0.32936706329367066,
+   "p_worse_holm": 1.0,
+   "significantly_worse": false
+  }
+ ],
+ "paired_primary_n_significantly_worse": 0,
+ "paired_all_metrics": {
+  "pooled": {
+   "n": 4000,
+   "n_recordings": 3625,
+   "metrics": {
+    "yin_qoe_bitrate": {
+     "mean_diff": 16.881249635,
+     "ci95": [
+      15.250158374735085,
+      18.54019016118362
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 4000
+    },
+    "rebuffer_ratio": {
+     "mean_diff": 2.3485288238436902e-05,
+     "ci95": [
+      -2.9657062344217842e-05,
+      0.0001064487875396615
+     ],
+     "p_variant_worse": 0.32936706329367066,
+     "lower_better": true,
+     "n": 4000
+    },
+    "vmaf_mean": {
+     "mean_diff": 0.03536486500000065,
+     "ci95": [
+      0.03148024508256622,
+      0.03956620817607626
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 4000
+    },
+    "p1203_o46": {
+     "mean_diff": 0.0029673773411757996,
+     "ci95": [
+      0.002452373995959441,
+      0.0034210625751730332
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 4000
+    },
+    "stall_count": {
+     "mean_diff": 0.00075,
+     "ci95": [
+      -0.0009985084794780364,
+      0.0027315789188008264
+     ],
+     "p_variant_worse": 0.2501749825017498,
+     "lower_better": true,
+     "n": 4000
+    },
+    "stall_duration_s": {
+     "mean_diff": 0.0037666727499999983,
+     "ci95": [
+      -0.003231755998504117,
+      0.015183409140765393
+     ],
+     "p_variant_worse": 0.3180681931806819,
+     "lower_better": true,
+     "n": 4000
+    },
+    "startup_time_s": {
+     "mean_diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 4000
+    },
+    "delivered_bitrate_kbps": {
+     "mean_diff": 16.433413440000034,
+     "ci95": [
+      14.964159234664667,
+      17.956623529727892
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 4000
+    },
+    "switch_count": {
+     "mean_diff": -0.1275,
+     "ci95": [
+      -0.13989507869098175,
+      -0.11583976480219646
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 4000
+    },
+    "switch_magnitude_rungs": {
+     "mean_diff": 0.0005,
+     "ci95": [
+      -0.006508175905911432,
+      0.00783367120046482
+     ],
+     "p_variant_worse": 0.46135386461353867,
+     "lower_better": true,
+     "n": 4000
+    },
+    "switch_magnitude_kbps": {
+     "mean_diff": -1.44125,
+     "ci95": [
+      -9.631252594182008,
+      6.132644635715206
+     ],
+     "p_variant_worse": 0.6313368663133687,
+     "lower_better": true,
+     "n": 4000
+    },
+    "yin_qoe_vmaf": {
+     "mean_diff": 0.03452667950000103,
+     "ci95": [
+      0.012310229645956352,
+      0.04848683447210762
+     ],
+     "p_variant_worse": 0.9966003399660034,
+     "lower_better": false,
+     "n": 4000
+    },
+    "worst_stall_s": {
+     "mean_diff": 0.002668083749999999,
+     "ci95": [
+      -0.006530457952377981,
+      0.017159769889171887
+     ],
+     "p_variant_worse": 0.3992600739926007,
+     "lower_better": true,
+     "n": 4000
+    },
+    "worst_segment_vmaf": {
+     "mean_diff": -0.0025187500000000006,
+     "ci95": [
+      -0.007507498194962559,
+      0.0
+     ],
+     "p_variant_worse": 0.13208679132086792,
+     "lower_better": false,
+     "n": 4000
+    },
+    "vmaf_p5": {
+     "mean_diff": 0.08527124999999963,
+     "ci95": [
+      0.07387285037633388,
+      0.09674588217134698
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 4000
+    },
+    "worst_segment_bitrate_kbps": {
+     "mean_diff": 0.00035500000000001817,
+     "ci95": [
+      -0.13607283611873283,
+      0.1445909204915977
+     ],
+     "p_variant_worse": 0.5271472852714728,
+     "lower_better": false,
+     "n": 4000
+    },
+    "worst_switch_step_rungs": {
+     "mean_diff": 0.1285,
+     "ci95": [
+      0.11727928058106943,
+      0.14006024096385541
+     ],
+     "p_variant_worse": 9.999000099990002e-05,
+     "lower_better": true,
+     "n": 4000
+    },
+    "redownload_bytes": {
+     "mean_diff": -189061.244,
+     "ci95": [
+      -198900.05441000988,
+      -179272.9432255844
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 4000
+    },
+    "total_bytes": {
+     "mean_diff": 6870.05675,
+     "ci95": [
+      -5782.730494243535,
+      19920.07285941628
+     ],
+     "p_variant_worse": 0.1518848115188481,
+     "lower_better": true,
+     "n": 4000
+    },
+    "ssim_db_mean": {
+     "mean_diff": 0.01994918449999999,
+     "ci95": [
+      0.018197706392726457,
+      0.021760753084879424
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 4000
+    },
+    "ssim_db_abs_change": {
+     "mean_diff": -0.001444545918367342,
+     "ci95": [
+      -0.001688656024306253,
+      -0.0011645515825316935
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 4000
+    },
+    "puffer_objective": {
+     "mean_diff": 0.019858170400000177,
+     "ci95": [
+      0.01480957273713621,
+      0.023400437295384727
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 4000
+    },
+    "ssim_db_switch_part": {
+     "mean_diff": 0.0001515571428571418,
+     "ci95": [
+      -3.20363164889916e-05,
+      0.0003921004380534091
+     ],
+     "p_variant_worse": 0.06329367063293671,
+     "lower_better": true,
+     "n": 4000
+    }
+   }
+  },
+  "slow": {
+   "n": 2000,
+   "n_recordings": 1693,
+   "metrics": {
+    "yin_qoe_bitrate": {
+     "mean_diff": 1.8516851299999995,
+     "ci95": [
+      0.4035813164810394,
+      3.183487168444921
+     ],
+     "p_variant_worse": 0.9911008899110089,
+     "lower_better": false,
+     "n": 2000
+    },
+    "rebuffer_ratio": {
+     "mean_diff": 5.128773552558997e-05,
+     "ci95": [
+      -5.900367080120482e-05,
+      0.00021455163361764555
+     ],
+     "p_variant_worse": 0.2903709629037096,
+     "lower_better": true,
+     "n": 2000
+    },
+    "vmaf_mean": {
+     "mean_diff": 0.006244390000000017,
+     "ci95": [
+      0.0025066746614674108,
+      0.011658156950327068
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "p1203_o46": {
+     "mean_diff": 0.0003047888599202826,
+     "ci95": [
+      -1.232530311312651e-05,
+      0.0006399597515622706
+     ],
+     "p_variant_worse": 0.9703029697030296,
+     "lower_better": false,
+     "n": 2000
+    },
+    "stall_count": {
+     "mean_diff": -0.0005,
+     "ci95": [
+      -0.0030105368790767687,
+      0.0014910536779324055
+     ],
+     "p_variant_worse": 0.7414258574142586,
+     "lower_better": true,
+     "n": 2000
+    },
+    "stall_duration_s": {
+     "mean_diff": 0.007981914499999996,
+     "ci95": [
+      -0.006414900705645171,
+      0.03062158030440706
+     ],
+     "p_variant_worse": 0.2853714628537146,
+     "lower_better": true,
+     "n": 2000
+    },
+    "startup_time_s": {
+     "mean_diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 2000
+    },
+    "delivered_bitrate_kbps": {
+     "mean_diff": 2.264704720000004,
+     "ci95": [
+      1.4508868920549798,
+      3.1813939940592024
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "switch_count": {
+     "mean_diff": -0.017,
+     "ci95": [
+      -0.026890244844663864,
+      -0.00810906776126161
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 2000
+    },
+    "switch_magnitude_rungs": {
+     "mean_diff": 0.004,
+     "ci95": [
+      -0.007909437702185143,
+      0.017694970549134426
+     ],
+     "p_variant_worse": 0.28217178282171784,
+     "lower_better": true,
+     "n": 2000
+    },
+    "switch_magnitude_kbps": {
+     "mean_diff": 1.1875,
+     "ci95": [
+      -12.007327199763623,
+      14.325242386436475
+     ],
+     "p_variant_worse": 0.41745825417458254,
+     "lower_better": true,
+     "n": 2000
+    },
+    "yin_qoe_vmaf": {
+     "mean_diff": -0.009857318999999936,
+     "ci95": [
+      -0.0516908568080354,
+      0.016301883457705484
+     ],
+     "p_variant_worse": 0.3731626837316268,
+     "lower_better": false,
+     "n": 2000
+    },
+    "worst_stall_s": {
+     "mean_diff": 0.006054685499999998,
+     "ci95": [
+      -0.01238217227454841,
+      0.03450476777164478
+     ],
+     "p_variant_worse": 0.39486051394860516,
+     "lower_better": true,
+     "n": 2000
+    },
+    "worst_segment_vmaf": {
+     "mean_diff": -0.005037500000000001,
+     "ci95": [
+      -0.014867191342843093,
+      0.0
+     ],
+     "p_variant_worse": 0.13788621137886212,
+     "lower_better": false,
+     "n": 2000
+    },
+    "vmaf_p5": {
+     "mean_diff": 0.009484499999999979,
+     "ci95": [
+      -0.0017770753023570584,
+      0.020912762047638717
+     ],
+     "p_variant_worse": 0.947005299470053,
+     "lower_better": false,
+     "n": 2000
+    },
+    "worst_segment_bitrate_kbps": {
+     "mean_diff": -0.09982199999999998,
+     "ci95": [
+      -0.2981355862477275,
+      0.0
+     ],
+     "p_variant_worse": 0.13588641135886412,
+     "lower_better": false,
+     "n": 2000
+    },
+    "worst_switch_step_rungs": {
+     "mean_diff": 0.0165,
+     "ci95": [
+      0.01046337817638266,
+      0.023325099784073808
+     ],
+     "p_variant_worse": 9.999000099990002e-05,
+     "lower_better": true,
+     "n": 2000
+    },
+    "redownload_bytes": {
+     "mean_diff": -14756.8055,
+     "ci95": [
+      -19909.209119677973,
+      -10017.783957772233
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 2000
+    },
+    "total_bytes": {
+     "mean_diff": 10184.687,
+     "ci95": [
+      3209.2224849765785,
+      18195.42726667391
+     ],
+     "p_variant_worse": 0.0014998500149985001,
+     "lower_better": true,
+     "n": 2000
+    },
+    "ssim_db_mean": {
+     "mean_diff": 0.002833001999999997,
+     "ci95": [
+      0.0017993433223601892,
+      0.0040061887875249376
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "ssim_db_abs_change": {
+     "mean_diff": 0.0001589285714285721,
+     "ci95": [
+      -0.00018065220050702326,
+      0.0006321420767856586
+     ],
+     "p_variant_worse": 0.23947605239476052,
+     "lower_better": true,
+     "n": 2000
+    },
+    "puffer_objective": {
+     "mean_diff": -0.0005155137999999902,
+     "ci95": [
+      -0.009464078597738585,
+      0.005158670652976569
+     ],
+     "p_variant_worse": 0.47085291470852914,
+     "lower_better": false,
+     "n": 2000
+    },
+    "ssim_db_switch_part": {
+     "mean_diff": 0.0003152581632653062,
+     "ci95": [
+      1.7261052688941402e-05,
+      0.0007711421011422362
+     ],
+     "p_variant_worse": 0.0150984901509849,
+     "lower_better": true,
+     "n": 2000
+    }
+   }
+  },
+  "normal": {
+   "n": 2000,
+   "n_recordings": 1953,
+   "metrics": {
+    "yin_qoe_bitrate": {
+     "mean_diff": 31.910814140000003,
+     "ci95": [
+      29.131609790907703,
+      34.68638626907258
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "rebuffer_ratio": {
+     "mean_diff": -4.317159048716168e-06,
+     "ci95": [
+      -1.5390824890518356e-05,
+      2.40903440382261e-06
+     ],
+     "p_variant_worse": 0.7682231776822318,
+     "lower_better": true,
+     "n": 2000
+    },
+    "vmaf_mean": {
+     "mean_diff": 0.06448534000000129,
+     "ci95": [
+      0.05831368204613959,
+      0.07073137593158872
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "p1203_o46": {
+     "mean_diff": 0.005629965822431316,
+     "ci95": [
+      0.0047036415171252954,
+      0.006451218561413707
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "stall_count": {
+     "mean_diff": 0.002,
+     "ci95": [
+      0.0,
+      0.00501002004008016
+     ],
+     "p_variant_worse": 0.1382861713828617,
+     "lower_better": true,
+     "n": 2000
+    },
+    "stall_duration_s": {
+     "mean_diff": -0.0004485690000000003,
+     "ci95": [
+      -0.0015901081622433646,
+      0.00024129212362911134
+     ],
+     "p_variant_worse": 0.7682231776822318,
+     "lower_better": true,
+     "n": 2000
+    },
+    "startup_time_s": {
+     "mean_diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 2000
+    },
+    "delivered_bitrate_kbps": {
+     "mean_diff": 30.602122160000064,
+     "ci95": [
+      27.93382602962654,
+      33.26405650345706
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "switch_count": {
+     "mean_diff": -0.238,
+     "ci95": [
+      -0.2583712337621875,
+      -0.21787086031063435
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 2000
+    },
+    "switch_magnitude_rungs": {
+     "mean_diff": -0.003,
+     "ci95": [
+      -0.010050251256281407,
+      0.00200300450676014
+     ],
+     "p_variant_worse": 0.875012498750125,
+     "lower_better": true,
+     "n": 2000
+    },
+    "switch_magnitude_kbps": {
+     "mean_diff": -4.07,
+     "ci95": [
+      -13.98829245553643,
+      2.3393574297188753
+     ],
+     "p_variant_worse": 0.827917208279172,
+     "lower_better": true,
+     "n": 2000
+    },
+    "yin_qoe_vmaf": {
+     "mean_diff": 0.078910678000002,
+     "ci95": [
+      0.0713813688497617,
+      0.08662943085515293
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "worst_stall_s": {
+     "mean_diff": -0.000718518,
+     "ci95": [
+      -0.002371174762143215,
+      0.0002114297108673981
+     ],
+     "p_variant_worse": 0.7682231776822318,
+     "lower_better": true,
+     "n": 2000
+    },
+    "worst_segment_vmaf": {
+     "mean_diff": 0.0,
+     "ci95": [
+      0.0,
+      0.0
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "vmaf_p5": {
+     "mean_diff": 0.16105799999999929,
+     "ci95": [
+      0.1422812248194568,
+      0.18039635426280778
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "worst_segment_bitrate_kbps": {
+     "mean_diff": 0.10053200000000001,
+     "ci95": [
+      0.0,
+      0.30280722891566264
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "worst_switch_step_rungs": {
+     "mean_diff": 0.2405,
+     "ci95": [
+      0.22082380647521493,
+      0.26095672201413905
+     ],
+     "p_variant_worse": 9.999000099990002e-05,
+     "lower_better": true,
+     "n": 2000
+    },
+    "redownload_bytes": {
+     "mean_diff": -363365.6825,
+     "ci95": [
+      -377904.0477039912,
+      -348828.0731163466
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 2000
+    },
+    "total_bytes": {
+     "mean_diff": 3555.4265,
+     "ci95": [
+      -20694.231310920448,
+      28143.640947391716
+     ],
+     "p_variant_worse": 0.3935606439356064,
+     "lower_better": true,
+     "n": 2000
+    },
+    "ssim_db_mean": {
+     "mean_diff": 0.03706536699999999,
+     "ci95": [
+      0.033937946909197436,
+      0.040229572398524364
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "ssim_db_abs_change": {
+     "mean_diff": -0.003048020408163255,
+     "ci95": [
+      -0.0033793561119345324,
+      -0.0027193597402410032
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": true,
+     "n": 2000
+    },
+    "puffer_objective": {
+     "mean_diff": 0.040231854600000345,
+     "ci95": [
+      0.03683083408252195,
+      0.043641846002496834
+     ],
+     "p_variant_worse": 1.0,
+     "lower_better": false,
+     "n": 2000
+    },
+    "ssim_db_switch_part": {
+     "mean_diff": -1.2143877551022599e-05,
+     "ci95": [
+      -0.0001988370796863194,
+      0.00016988587981519215
+     ],
+     "p_variant_worse": 0.5421457854214579,
+     "lower_better": true,
+     "n": 2000
+    }
+   }
+  }
+ },
+ "startup": {
+  "pooled": {
+   "n": 4000,
+   "variant": {
+    "dashjs_throughput": {
+     "ml_advantage_s": -0.040032976000000005,
+     "ci95": [
+      -0.05787867519563213,
+      -0.024936738399211636
+     ]
+    },
+    "dashjs_bola": {
+     "ml_advantage_s": -0.040032976000000005,
+     "ci95": [
+      -0.05787867519563213,
+      -0.024936738399211636
+     ]
+    }
+   },
+   "R15": {
+    "dashjs_throughput": {
+     "ml_advantage_s": -0.040032976000000005,
+     "ci95": [
+      -0.05787867519563213,
+      -0.024936738399211636
+     ]
+    },
+    "dashjs_bola": {
+     "ml_advantage_s": -0.040032976000000005,
+     "ci95": [
+      -0.05787867519563213,
+      -0.024936738399211636
+     ]
+    }
+   },
+   "mean_startup_s": {
+    "variant": 0.6460436367499999,
+    "R15": 0.6460436367499999,
+    "dashjs_throughput": 0.60601066075,
+    "dashjs_bola": 0.60601066075
+   }
+  },
+  "slow": {
+   "n": 2000,
+   "variant": {
+    "dashjs_throughput": {
+     "ml_advantage_s": -0.08045986299999999,
+     "ci95": [
+      -0.11599941944397033,
+      -0.05039524502643445
+     ]
+    },
+    "dashjs_bola": {
+     "ml_advantage_s": -0.08045986299999999,
+     "ci95": [
+      -0.11599941944397033,
+      -0.05039524502643445
+     ]
+    }
+   },
+   "R15": {
+    "dashjs_throughput": {
+     "ml_advantage_s": -0.08045986299999999,
+     "ci95": [
+      -0.11599941944397033,
+      -0.05039524502643445
+     ]
+    },
+    "dashjs_bola": {
+     "ml_advantage_s": -0.08045986299999999,
+     "ci95": [
+      -0.11599941944397033,
+      -0.05039524502643445
+     ]
+    }
+   },
+   "mean_startup_s": {
+    "variant": 1.151209446,
+    "R15": 1.151209446,
+    "dashjs_throughput": 1.0707495829999998,
+    "dashjs_bola": 1.0707495829999998
+   }
+  },
+  "normal": {
+   "n": 2000,
+   "variant": {
+    "dashjs_throughput": {
+     "ml_advantage_s": 0.0003939110000000001,
+     "ci95": [
+      1.6665998998497763e-05,
+      0.0009708364183623541
+     ]
+    },
+    "dashjs_bola": {
+     "ml_advantage_s": 0.0003939110000000001,
+     "ci95": [
+      1.6665998998497763e-05,
+      0.0009708364183623541
+     ]
+    }
+   },
+   "R15": {
+    "dashjs_throughput": {
+     "ml_advantage_s": 0.0003939110000000001,
+     "ci95": [
+      1.6665998998497763e-05,
+      0.0009708364183623541
+     ]
+    },
+    "dashjs_bola": {
+     "ml_advantage_s": 0.0003939110000000001,
+     "ci95": [
+      1.6665998998497763e-05,
+      0.0009708364183623541
+     ]
+    }
+   },
+   "mean_startup_s": {
+    "variant": 0.1408778275,
+    "R15": 0.1408778275,
+    "dashjs_throughput": 0.1412717385,
+    "dashjs_bola": 0.1412717385
+   }
+  }
+ },
+ "windows": {
+  "windows": 4000,
+  "changed_vs_R15": 1438,
+  "changed_slow": 47,
+  "segment0_abandoned_variant": 0,
+  "segment0_abandoned_dashjs_throughput": 111,
+  "variant_abandons_not_dashjs": [],
+  "dashjs_abandons_not_variant": [
+   66,
+   111,
+   123,
+   125,
+   164,
+   187,
+   191,
+   237,
+   256,
+   273,
+   274,
+   292,
+   338,
+   352,
+   370,
+   424,
+   469,
+   495,
+   519,
+   577
+  ],
+  "changed_without_seg0_abandon": 1438,
+  "changed_ids_head": [
+   0,
+   1,
+   3,
+   5,
+   8,
+   11,
+   12,
+   13,
+   14,
+   15
+  ]
+ }
+}
