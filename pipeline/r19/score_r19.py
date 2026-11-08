@@ -86,6 +86,28 @@ def primary_cells(A, ml, base, comps, ids, boot):
     return out
 
 
+NI_MARGINS = {"startup_time_s": 0.25, "stall_count": 0.05, "vmaf_p5": 1.0}  # DECISIONS 2026-11-08 10:20/10:40: confirmatory non-inferiority cells, pooled, vs each comparator
+NI_COMPS = (("dashjs_throughput", "dashjs_throughput"), ("dashjs_bola", "dashjs_bola"), ("robustmpc", "released_robustmpc"), ("fugu", "released_fugu"))
+
+
+def ni_bar(A, ml, comps, ids, boot):
+    """12 non-inferiority cells (3 metrics x 4 comparators), pooled. ML advantage d (positive = ML better); a cell passes when the one-sided 95% bootstrap lower bound of d is above
+    -margin; the verdict uses Holm over the 12 (p = (1 + #{boot mean + margin <= 0}) / (B + 1))."""
+    cells, diffs = [], []
+    for cname, key in NI_COMPS:
+        for m, mg in NI_MARGINS.items():
+            diffs.append(A.advantage(vec(A, ml, ids, m), vec(A, comps[key], ids, m), m))
+            cells.append((cname, m, mg))
+    out = []
+    for (c, m, mg), d, bm in zip(cells, diffs, boot.means_many(diffs)):
+        out.append({"comparator": c, "metric": m, "margin": mg, "advantage": float(d.mean()), "lower95_onesided": float(np.quantile(bm, 0.05)), "headroom": float(np.quantile(bm, 0.05) + mg),
+                    "p_inferior": (1 + int(np.sum(bm + mg <= 0.0))) / (len(bm) + 1)})
+    adj, rej = A.holm([o["p_inferior"] for o in out], ALPHA)
+    for o, a, r in zip(out, adj, rej):
+        o["p_holm"], o["noninferior_holm"], o["noninferior_95"] = a, bool(a <= ALPHA), bool(o["lower95_onesided"] > -o["margin"])
+    return {"cells": out, "all_noninferior_holm": all(o["noninferior_holm"] for o in out), "all_noninferior_95": all(o["noninferior_95"] for o in out)}
+
+
 def all_metrics(A, ml, base, ids, b):
     metrics = [*A.PRIMARY, *A.SECONDARY, *A.DESCRIPTIVE_SECONDARY]
     res = {}
@@ -153,6 +175,10 @@ def md(r):
     L += [f"| {k} | {z:.2f} |" for k, z in r["gate"]["primary_z"].items()]
     L += ["", "## analysis14 80-cell cross-check violations", ""]
     L += [f"- {x['where']} {x['metric']} vs {x['comparator']}: ML advantage {x['ml_advantage']:.4g}, p_holm {x['p_holm']:.3g}" for x in r["gate"]["violations"]] or ["- none"]
+    ni = r["NI_bar"]
+    L += ["", f"## Confirmatory non-inferiority bar (12 cells, one-sided 95% lower bound, Holm 12): {'MET' if ni['all_noninferior_holm'] else 'NOT MET'}; dev-ready (minimum criterion + bar): {r['DEV_READY']}", "",
+          "| comparator | metric | margin | ML advantage | lower 95% bound | headroom (bound + margin) | Holm p | non-inferior |", "|---|---|---|---|---|---|---|---|"]
+    L += [f"| {o['comparator']} | {o['metric']} | {o['margin']} | {o['advantage']:.4g} | {o['lower95_onesided']:.4g} | {o['headroom']:.4g} | {o['p_holm']:.4f} | {o['noninferior_holm']} |" for o in ni["cells"]]
     t = r["target"]
     L += ["", "## R19 target (DECISIONS 'R19 goal widened'; stricter than the minimum criterion)", "",
           f"**{'MET' if t['R19_TARGET_MET'] else 'NOT MET'}**: (a) no 76-cell informational loss: {t['a_no_76_cell_informational_losses']}; (b) no comparator better on the excluded cells: {t['b_no_comparator_better_on_excluded_cells']}; "
@@ -208,11 +234,12 @@ def main():
     target = {"a_no_76_cell_informational_losses": not losses, "informational_losses": losses, "b_no_comparator_better_on_excluded_cells": not any(e["comparator_significantly_better"] for e in exc.values()),
               "excluded_cells": exc, "c_80_cell_crosscheck_clean": cc["n_violations"] == 0, "secondary_cells_checked": g["secondary_cells_checked"]}
     target["R19_TARGET_MET"] = False
+    ni = ni_bar(A, ml, comps, ids, boot)
     crit = {"gate_holds": bool(g["gate_holds"]), "all_z_ge_4": bool(len(z) == 10 and min(z.values()) >= Z_BAR),
             "not_worse_than_R15": not any(p["significantly_worse_tol"] for p in prim)}
     crit_strict = {**crit, "not_worse_than_R15": not any(p["significantly_worse"] for p in prim)}
     target["R19_TARGET_MET"] = bool(all(crit.values()) and target["a_no_76_cell_informational_losses"] and target["b_no_comparator_better_on_excluded_cells"] and target["c_80_cell_crosscheck_clean"])
-    r = {"variant": v, "PASS": all(crit.values()), "PASS_strict_old_rule": all(crit_strict.values()), "criterion_strict": crit_strict, "target": target, "criterion": crit, "analysis14_sha256": A14, "B": b, "seed": SEED,
+    r = {"variant": v, "PASS": all(crit.values()), "NI_bar": ni, "DEV_READY": bool(all(crit.values()) and ni["all_noninferior_holm"]), "PASS_strict_old_rule": all(crit_strict.values()), "criterion_strict": crit_strict, "target": target, "criterion": crit, "analysis14_sha256": A14, "B": b, "seed": SEED,
          "gate": {"gate_holds": bool(g["gate_holds"]), "primary_all_rejected": g["primary_all_rejected"], "secondary_ok": bool(g["secondary_ok"]), "primary_z": z,
                   "min_z": min(z.values()), "family_size": cc["family_size"], "secondary_violations": cc["n_violations"], "violations": cc["violations"]},
          "paired_primary": prim, "paired_primary_n_significantly_worse": sum(p["significantly_worse_tol"] for p in prim), "paired_primary_n_significantly_worse_strict": sum(p["significantly_worse"] for p in prim),
