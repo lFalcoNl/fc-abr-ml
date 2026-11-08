@@ -8,9 +8,9 @@ set -u
 LIST=${1:?json list of draw18 window ids}; TAG=${2:?tag}; PLAYS=${3:-60}
 export PYTHONDONTWRITEBYTECODE=1 RD14_ML=fcabr RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media}
 BASE=srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch
-R19F=r19f; R19C3=r19m_c3
+R19F=${R19F:-r19f}; R19C3=r19m_c3                              # R19F / TREE_F override: serve another variant in the ml slot (e.g. R19F=r19n, tree 4c6f982e...)
 TREE_BASE=b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1
-TREE_F=bbf0fb9ed9545d2f4e01b65e22bea6344834f6957d3bd47419cd6a6d2c3e6278      # pipeline/r19/freeze/r19f/IDENTITY_r19f.json
+TREE_F=${TREE_F:-bbf0fb9ed9545d2f4e01b65e22bea6344834f6957d3bd47419cd6a6d2c3e6278}      # pipeline/r19/freeze/r19f/IDENTITY_r19f.json
 TREE_C3=413d46dde20ec7184e48bf7dc27b2a92d0a2f9506fc186a25ffef4a6ff388fc1     # pipeline/r19/freeze/r19m_c3/IDENTITY_r19m_c3.json
 export RD14_FCABR_CONFIG=$R19F                              # the unlabeled ML slot (ml) serves R19f
 export RD14_ML_CONFIGS="{\"c3\":\"$R19C3\",\"r15\":\"$BASE\"}"
