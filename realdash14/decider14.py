@@ -263,8 +263,6 @@ def handle(conn: socket.socket) -> None:
                 meta_sent = True
             if body["path"] == "/decide" and hasattr(ms, "fast_switch"):         # R15 N3 (fcabr): this decision's dash.js fastSwitch setting (HANDOFF_W1); ML arm only
                 reply["fast_switch"] = bool(ms.fast_switch)
-            if body["path"] == "/decide" and hasattr(ms, "policy") and hasattr(ms.policy, "_orig_last"):     # R19 (fix C): did the first-observation replacement fire at this decision? (diagnostic only)
-                reply["dbg"] = {"fix_c": ms.policy._orig_last is not None, "k": getattr(getattr(ms, "session", None), "_index", None)}
             if body["path"] == "/progress":
                 reply["prob"] = probs[-1] if len(probs) > n0 else None
             if LOG is not None:

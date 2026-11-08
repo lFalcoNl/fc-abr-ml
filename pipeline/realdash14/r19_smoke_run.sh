@@ -1,38 +1,37 @@
 #!/bin/sh
-# R19 browser SMOKE TEST on R18 draw windows (development data; not a gate run, no significance claims).
-# Arms: ml = R19d_f15 (fix A in the page + fix C + lock mirror + ramp weights, tree 3a460e86...), ml_r15 = frozen R15 (second ML slot, no fix A), ThroughputRule, BOLA, RobustMPC, Fugu.
-# All six arms of a window play interleaved in ONE play14 invocation per window (seeded order sha256("19:" + id)). R19 fixes B0/B1 are in arms.js / player.html for all arms as documented in pipeline/r19/BROWSER_SMOKE.md.
+# R19 browser SMOKE TEST on R18 draw windows (development data; not a gate run, no significance claims). The harness is the R18 kit, unchanged (no fix A, no B1, no B0).
+# Arms: ml = R19f (tree bbf0fb9e), ml_c3 = R19m_c3 (tree 413d46dd), ThroughputRule, BOLA, RobustMPC, Fugu; optional ml_r15 (frozen R15) via R19S_ARMS.
+# Only the served configs and the identity table differ from R18. All arms of a window play interleaved in ONE play14 invocation per window (seeded order sha256("19:" + id)).
 #   RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r19_smoke_run.sh WINDOWS_JSON TAG [PLAY_S]
-# WINDOWS_JSON: list of draw18 window ids (list ids 0..3999). No rows are pushed (no --push-branch): rows stay in realdash14/runs/r19smoke/.
+# No rows are pushed (no --push-branch): rows stay in realdash14/runs/r19smoke/.
 set -u
 LIST=${1:?json list of draw18 window ids}; TAG=${2:?tag}; PLAYS=${3:-60}
 export PYTHONDONTWRITEBYTECODE=1 RD14_ML=fcabr RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media}
 BASE=srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch
-R19=r19d_f15
+R19F=r19f; R19C3=r19m_c3
 TREE_BASE=b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1
-TREE_R19_PREFIX=3a460e86                                   # DECISIONS 2026-11-08 04:45 (UTC+2): R19d tree 3a460e86; the full hash is read from the tree and logged
-export RD14_FCABR_CONFIG=$R19                              # the unlabeled ML slot (ml) serves R19d_f15
-export RD14_ML_CONFIGS="{\"r15\":\"$BASE\"}"               # second ML slot (ml_r15): R15, unchanged
-export RD14_FIXA_SLOTS=ml                                  # the page applies fix A to the unlabeled slot only
-export RD14_B1=${RD14_B1:-1}
-ARMS=${R19S_ARMS:-ml,ml_r15,dashjs_throughput,dashjs_bola,robustmpc,fugu}
+TREE_F=bbf0fb9ed9545d2f4e01b65e22bea6344834f6957d3bd47419cd6a6d2c3e6278      # pipeline/r19/freeze/r19f/IDENTITY_r19f.json
+TREE_C3=413d46dde20ec7184e48bf7dc27b2a92d0a2f9506fc186a25ffef4a6ff388fc1     # pipeline/r19/freeze/r19m_c3/IDENTITY_r19m_c3.json
+export RD14_FCABR_CONFIG=$R19F                              # the unlabeled ML slot (ml) serves R19f
+export RD14_ML_CONFIGS="{\"c3\":\"$R19C3\",\"r15\":\"$BASE\"}"
+ARMS=${R19S_ARMS:-ml,ml_c3,dashjs_throughput,dashjs_bola,robustmpc,fugu}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 python3 -I realdash14/sealed_guard.py || { echo "R19S_FAILED sealed_guard"; exit 1; }
-# identity check: the frozen BASE of each served config must verify and the tree sha must be the registered one (R15: full sha; R19d_f15: prefix 3a460e86)
-python3 -I - "$R19" "$BASE" "$TREE_BASE" "$TREE_R19_PREFIX" <<'PY' | tee /tmp/r19s_identity.txt | grep -q "IDENTITY OK" || { echo "R19S_FAILED identity"; cat /tmp/r19s_identity.txt; exit 1; }
+# identity check: the frozen BASE of every served config must verify and the tree sha must equal the registered one (IDENTITY_r19f.json / IDENTITY_r19m_c3.json)
+python3 -I - "$BASE" "$TREE_BASE" "$R19F" "$TREE_F" "$R19C3" "$TREE_C3" <<'PY' | tee /tmp/r19s_identity.txt | grep -q "IDENTITY OK" || { echo "R19S_FAILED identity"; cat /tmp/r19s_identity.txt; exit 1; }
 import sys
 sys.path.insert(0, "pipeline/r14/fcabr")
 from fcabr.frozen import verify
 from fcabr.variants import named
-r19, base, tree_base, pre = sys.argv[1:5]
+a = sys.argv[1:]
 ok = True
-for n, want in ((base, tree_base), (r19, pre)):
+for n, want in zip(a[0::2], a[1::2]):
     r = named.resolve(n)
     b = n if r is None else r[0].load_variant(r[1]).base
     bad = verify(b)
     h = named.tree_sha256(n)
-    good = not bad and h.startswith(want)
+    good = not bad and h == want
     ok &= good
     print(("OK " if good else "MISMATCH "), n, h, bad[:3])
 print("IDENTITY OK" if ok else "IDENTITY FAIL")
