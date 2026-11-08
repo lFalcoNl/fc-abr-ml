@@ -1103,3 +1103,16 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **R19m** = R19k + regime guard: apply the capacity trigger only if the first-download goodput ≥ forecast.regime_slow_median_kbps (6000 kbps, an existing config constant; no new free parameter).
   - Same candidates x ∈ {1, 1.5, 2, 3}, same half-A rule vs r19g_m0, then half B and full.
   - If selected: R19l = R19m + fix A + fix C + lock mirror, to test whether the ramp gain offsets the abandon cost under do-no-harm.
+
+## 2026-11-08 09:20 (UTC+2) OWNER DECISION: 0.5 VMAF tolerance in the do-no-harm check
+- The owner answered the open question of 03:45: allow a 0.5 VMAF tolerance.
+- **The do-no-harm criterion for R19 dev checks becomes:**
+  - for the 3 vmaf_mean primary cells: non-inferiority vs R15 with margin 0.5 VMAF, i.e. a one-sided test that R19−R15 > −0.5, Holm over the 10 cells;
+  - for the other 7 primary cells (Yin QoE, rebuffer ratio): unchanged, no margin.
+- **Disclosure (must appear in the paper):** this margin was set after seeing R19a–R19h dev results, at the owner's decision. Dev checks are not evidence.
+- **Effect on the confirmatory test:** none on its bar. It keeps R18's bar (all 10 primaries, gate_holds, z thresholds); the margin is only a dev-stage do-no-harm screen vs R15.
+- Every earlier variant is re-scored under the new rule and reported; no result is hidden.
+- **Final-candidate selection rule (stated now, before R19m/R19l results):**
+  - Among the variants that pass the minimum criterion (with the margin), pick the one that meets the most R19 target conditions (a), (b), (c).
+  - Ties: fewer informational losses, then fewer levers.
+  - The chosen variant goes to the confirmatory phase: browser fix B and fix A port, a browser smoke test on dev windows, a new prereg, an independent review, freeze, a fresh never-read draw (one draw), then the full browser and simulator test if limits allow.
