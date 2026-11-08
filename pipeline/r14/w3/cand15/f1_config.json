@@ -1,0 +1,160 @@
+{
+ "what": "F1 calibration of the planner's nominal capacity quantile (tau_cal) vs actual browser download times, slow windows",
+ "source": "browser14/results/d2_replay_ml.json.gz + W1 precheck logs; slow list precheck240_slow.json",
+ "taus_grid": [
+  0.01,
+  0.02,
+  0.05,
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8,
+  0.9,
+  0.95,
+  0.98,
+  0.99
+ ],
+ "n_windows": 117,
+ "n_decisions_all_gaps": 4971,
+ "nominal_exceedance_b2b": {
+  "n": 4613,
+  "by_tau": {
+   "0.01": 0.033,
+   "0.02": 0.0587,
+   "0.05": 0.1073,
+   "0.1": 0.1693,
+   "0.2": 0.2621,
+   "0.3": 0.3393,
+   "0.4": 0.4134,
+   "0.5": 0.488,
+   "0.6": 0.5675,
+   "0.7": 0.6555,
+   "0.8": 0.7479,
+   "0.9": 0.8574,
+   "0.95": 0.9202,
+   "0.98": 0.9634,
+   "0.99": 0.9809
+  }
+ },
+ "tau_b2b": {
+  "P10eff": {
+   "target_exceedance": 0.1,
+   "tau_cal": 0.0455,
+   "reachable": true,
+   "in_sample_exceedance": 0.0984,
+   "crossfit": [
+    {
+     "fold_heldout": 0,
+     "n_train": 2574,
+     "n_test": 2039,
+     "tau_fit_on_other_fold": 0.0475,
+     "exceedance_heldout": 0.1054
+    },
+    {
+     "fold_heldout": 1,
+     "n_train": 2039,
+     "n_test": 2574,
+     "tau_fit_on_other_fold": 0.0434,
+     "exceedance_heldout": 0.0925
+    }
+   ]
+  },
+  "P05eff": {
+   "target_exceedance": 0.05,
+   "tau_cal": 0.0166,
+   "reachable": true,
+   "in_sample_exceedance": 0.0488,
+   "crossfit": [
+    {
+     "fold_heldout": 0,
+     "n_train": 2574,
+     "n_test": 2039,
+     "tau_fit_on_other_fold": 0.0167,
+     "exceedance_heldout": 0.0481
+    },
+    {
+     "fold_heldout": 1,
+     "n_train": 2039,
+     "n_test": 2574,
+     "tau_fit_on_other_fold": 0.0165,
+     "exceedance_heldout": 0.0493
+    }
+   ]
+  }
+ },
+ "nominal_exceedance_all": {
+  "n": 4971,
+  "by_tau": {
+   "0.01": 0.0416,
+   "0.02": 0.0682,
+   "0.05": 0.1165,
+   "0.1": 0.1786,
+   "0.2": 0.2704,
+   "0.3": 0.3476,
+   "0.4": 0.42,
+   "0.5": 0.4929,
+   "0.6": 0.5687,
+   "0.7": 0.654,
+   "0.8": 0.7441,
+   "0.9": 0.8536,
+   "0.95": 0.9181,
+   "0.98": 0.962,
+   "0.99": 0.9797
+  }
+ },
+ "tau_all": {
+  "P10eff": {
+   "target_exceedance": 0.1,
+   "tau_cal": 0.0398,
+   "reachable": true,
+   "in_sample_exceedance": 0.0982,
+   "crossfit": [
+    {
+     "fold_heldout": 0,
+     "n_train": 2804,
+     "n_test": 2167,
+     "tau_fit_on_other_fold": 0.0413,
+     "exceedance_heldout": 0.1043
+    },
+    {
+     "fold_heldout": 1,
+     "n_train": 2167,
+     "n_test": 2804,
+     "tau_fit_on_other_fold": 0.0381,
+     "exceedance_heldout": 0.0949
+    }
+   ]
+  },
+  "P05eff": {
+   "target_exceedance": 0.05,
+   "tau_cal": 0.0131,
+   "reachable": true,
+   "in_sample_exceedance": 0.0487,
+   "crossfit": [
+    {
+     "fold_heldout": 0,
+     "n_train": 2804,
+     "n_test": 2167,
+     "tau_fit_on_other_fold": 0.0134,
+     "exceedance_heldout": 0.0485
+    },
+    {
+     "fold_heldout": 1,
+     "n_train": 2167,
+     "n_test": 2804,
+     "tau_fit_on_other_fold": 0.0128,
+     "exceedance_heldout": 0.0485
+    }
+   ]
+  }
+ },
+ "tau_cal": {
+  "P10eff": 0.0455,
+  "P05eff": 0.0166
+ },
+ "tau_cal_population": "slow windows, back-to-back requests (gap <= 1 s)"
+}
