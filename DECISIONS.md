@@ -1051,3 +1051,19 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Conclusion: in this design every segment-0 abandon costs about 4 VMAF in that window through dash.js's 10 s ABANDON_LOAD up-switch lock. A cheap subset does not exist.
 - **Decision:** giving the ML arm a shorter dash.js abandonLoadTimeout than the comparators is REJECTED. It breaks the identical-player-settings rule (arms.js) and would be an unfair advantage. Changing it for all arms is also rejected, because the comparators must run default dash.js.
 - **Open owner question (not decided by the coordinator):** the do-no-harm vs R15 criterion has no margin. With n=4000 it flags a pooled loss of about 0.1 VMAF, far below a perceptible difference. Removing the startup weak spot seems to cost that much unavoidably. Adding a margin now would be post hoc, so only the owner can decide it, with disclosure. Until then the loop continues under the fixed criterion: R19d (ramp) is running.
+
+## 2026-11-08 04:45 (UTC+2) R19d and R19f dev checks; R19g registered
+- **R19d** (ramp factor 1.5 on r19c; tree 3a460e86; half-A candidates {1.5,2,3,4}, all passed the rule, smallest selected):
+  - gate True; min z 7.51.
+  - Do-no-harm FAILS: vmaf -0.098, Holm p 0.001 (half A and half B also fail).
+  - Target (a): 4 informational losses (ssim_db_mean vs Fugu removed).
+- **R19f** (R15 + ramp 1.5, no fix A; tree bbf0fb9e):
+  - Do-no-harm HOLDS: 0/10 primary cells worse; vmaf +0.010, Yin +4.6, delivered bitrate +4.5 kbps.
+  - gate_holds False, only on the known startup cells (-0.040 s).
+  - Target (a): 4 losses: delivered -54.8, vmaf_p5 -0.371, total_bytes -2.98e5, ssim_abs_change -0.017 vs Fugu/BOLA.
+- **Findings:**
+  - Fix A itself worsens vmaf_p5 vs Fugu (R15 -0.40 → about -0.92).
+  - The ramp lever as specified is nearly inert (189 windows changed); something else holds the early ramp back.
+- **Next:**
+  1. An exact replay probe of k=1..8 decisions in about 10 normal windows, which per-scenario term pins the plateau. Diagnostic only, no new arm.
+  2. Then R19g: scenario weights (0,0.2,0.8) for k≤8 when the forecaster's median-scenario capacity exceeds factor × top bitrate, factor {2,3} tuned on half A with the same rule. It is built on R19f, because R19f is the only base that passes do-no-harm; the startup issue stays open pending the owner's question of 03:45.
