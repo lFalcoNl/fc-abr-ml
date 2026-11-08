@@ -1067,3 +1067,9 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Next:**
   1. An exact replay probe of k=1..8 decisions in about 10 normal windows, which per-scenario term pins the plateau. Diagnostic only, no new arm.
   2. Then R19g: scenario weights (0,0.2,0.8) for k≤8 when the forecaster's median-scenario capacity exceeds factor × top bitrate, factor {2,3} tuned on half A with the same rule. It is built on R19f, because R19f is the only base that passes do-no-harm; the startup issue stays open pending the owner's question of 03:45.
+
+## 2026-11-08 04:50 (UTC+2) Ramp probe result; R19g shaped to the switch cost (stated before its runs)
+- **Probe** (claude/r19-sim 3d482804, PROBE_RAMP.json; 8 half-A normal windows):
+  - At k=1..2 in fast windows, the top rung wins by +61..70 VMAF in every scenario, including q05. The first-step switch cost (9.7/dB, 72-79 for 2→7) exceeds that gap.
+  - The ramp is therefore pinned by the switch cost, not by the risk weights. This explains why R19d was inert.
+- **R19g** (on r19f): while last == first rung, k ≤ 8, and the session is fast (segment-0 goodput > 1.5x the top rung's mean bitrate), the first-step switch cost is multiplied by m. Everything else equals r19f. Pre-stated m ∈ {0, 0.25, 0.5, 0.75}, half-A rule as before (base r19f), then half B and the full run. This follows the 04:45 instruction to shape R19g to the pinning term.
