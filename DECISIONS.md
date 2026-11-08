@@ -1165,3 +1165,21 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Fix A is dropped. The startup gap (about 40 ms sim, 70 ms browser) is handled by the 0.25 s NI margin and reported.
   - Fix B is not needed for the bar. To keep the harness identical to R18, B1 is not applied; B0 timing logs may be added only if they do not change arm behaviour.
   - The vmaf_p5-tail lever (abandon threshold T) is not run.
+
+## 2026-11-08 12:30 (UTC+2) Browser smoke: the ramp trigger does not transfer; R19n registered
+- **Smoke** (claude/r19-browser 7a3ca251, BROWSER_SMOKE.md; 40 dev windows, unchanged R18 harness; R19f and R19m_c3 as ML slots):
+  - Identity OK; no harness errors except 3 Fugu timeouts.
+  - Requested first rung is equal across arms 40/40. Delivered first rung differs only in the 7 windows where dash.js abandons segment 0.
+  - Startup medians are within about 20-40 ms of Thr/BOLA in normal and other-slow windows; in the abandon-slow windows the gap is about 1-1.5 s, as expected without fix A.
+- **Key finding:** the ramp trigger (first-download goodput > 1.5x top rung) fired in 1/40 browser windows (0 of 15 normal), against about 69% of normal windows in the simulator.
+  - Cause: the simulator runs with first_dl=False (no TCP slow start or ttfb on segment 0), while the browser's first download is cold-connection-limited.
+  - So in the browser both candidates behave almost exactly like R15, and the simulator gains would not transfer.
+- **Decision: R19n** = R19m_c3 levers, with the trigger evaluated on a warm-connection download.
+  - At k=2, use segment-1 goodput (and the forecaster's capacity read after 2 downloads), with the same thresholds (1.5x top, or capacity > 3x top with goodput ≥ 6000 kbps).
+  - The ramp levers then act for 2 ≤ k ≤ 8, while still on the start rung.
+  - No new free parameters.
+- **Checks:**
+  1. Simulator dev check under the full bar.
+  2. Trigger firing rate in the simulator vs the browser on the same 40 smoke windows (browser rerun of the ML slot only).
+  3. Additional dev information: score R15's R18 browser data (unsealed) under the 12-cell NI bar, to learn whether the browser NI cells are at risk.
+- The R19f vs R19m choice is superseded: neither transfers to the browser.
