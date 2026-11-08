@@ -1,0 +1,515 @@
+{
+ "variant": "r19l",
+ "spots": {
+  "delivered_bitrate_kbps vs released_fugu": {
+   "pooled": {
+    "n": 4000,
+    "ml_mean": 4175.45414208,
+    "comp_mean": 4214.15322864,
+    "ml_advantage": -38.699086560000204,
+    "share_windows_ml_worse": 0.284,
+    "share_windows_ml_better": 0.716,
+    "deficit_share_of_worst_10pct_windows": 0.7305156380326144,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.3276294550000016,
+     "delivered_bitrate_kbps": -38.699086560000204,
+     "vmaf_p5": -0.7982262499999997,
+     "worst_segment_vmaf": 0.77029375,
+     "switch_count": 8.9765,
+     "switch_magnitude_rungs": 10.95725,
+     "ssim_db_abs_change": -0.015872495408163278,
+     "redownload_bytes": 2037986.164,
+     "total_bytes": 3609241.625,
+     "stall_count": 3.308,
+     "stall_duration_s": 6.02453645525,
+     "rebuffer_ratio": 0.03537670468308838,
+     "startup_time_s": 0.040032976000000005
+    }
+   },
+   "slow": {
+    "n": 2000,
+    "ml_mean": 2581.84700152,
+    "comp_mean": 2632.13643212,
+    "ml_advantage": -50.28943060000004,
+    "share_windows_ml_worse": 0.381,
+    "share_windows_ml_better": 0.619,
+    "deficit_share_of_worst_10pct_windows": 0.6172441470032545,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.7474315500000003,
+     "delivered_bitrate_kbps": -50.28943060000004,
+     "vmaf_p5": -0.8096975000000001,
+     "worst_segment_vmaf": 1.6898700000000004,
+     "switch_count": 14.075,
+     "switch_magnitude_rungs": 17.6875,
+     "ssim_db_abs_change": 0.058612883673469424,
+     "redownload_bytes": 4015000.5,
+     "total_bytes": 6772552.985,
+     "stall_count": 6.49,
+     "stall_duration_s": 11.9654547175,
+     "rebuffer_ratio": 0.06996278264679104,
+     "startup_time_s": 0.08045986299999999
+    }
+   },
+   "normal": {
+    "n": 2000,
+    "ml_mean": 5769.061282639999,
+    "comp_mean": 5796.17002516,
+    "ml_advantage": -27.10874252000037,
+    "share_windows_ml_worse": 0.187,
+    "share_windows_ml_better": 0.813,
+    "deficit_share_of_worst_10pct_windows": 0.8214244348854526,
+    "related_ml_advantage": {
+     "vmaf_mean": -0.09217263999999704,
+     "delivered_bitrate_kbps": -27.10874252000037,
+     "vmaf_p5": -0.7867549999999994,
+     "worst_segment_vmaf": -0.1492825,
+     "switch_count": 3.878,
+     "switch_magnitude_rungs": 4.227,
+     "ssim_db_abs_change": -0.09035787448979599,
+     "redownload_bytes": 60971.828,
+     "total_bytes": 445930.265,
+     "stall_count": 0.126,
+     "stall_duration_s": 0.08361819299999997,
+     "rebuffer_ratio": 0.0007906267193857036,
+     "startup_time_s": -0.0003939110000000001
+    }
+   }
+  },
+  "vmaf_p5 vs released_fugu": {
+   "pooled": {
+    "n": 4000,
+    "ml_mean": 84.27312724999999,
+    "comp_mean": 85.0713535,
+    "ml_advantage": -0.7982262499999997,
+    "share_windows_ml_worse": 0.34425,
+    "share_windows_ml_better": 0.1965,
+    "deficit_share_of_worst_10pct_windows": 0.7099595500440615,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.3276294550000016,
+     "delivered_bitrate_kbps": -38.699086560000204,
+     "vmaf_p5": -0.7982262499999997,
+     "worst_segment_vmaf": 0.77029375,
+     "switch_count": 8.9765,
+     "switch_magnitude_rungs": 10.95725,
+     "ssim_db_abs_change": -0.015872495408163278,
+     "redownload_bytes": 2037986.164,
+     "total_bytes": 3609241.625,
+     "stall_count": 3.308,
+     "stall_duration_s": 6.02453645525,
+     "rebuffer_ratio": 0.03537670468308838,
+     "startup_time_s": 0.040032976000000005
+    }
+   },
+   "slow": {
+    "n": 2000,
+    "ml_mean": 73.98345549999999,
+    "comp_mean": 74.79315299999999,
+    "ml_advantage": -0.8096975000000001,
+    "share_windows_ml_worse": 0.515,
+    "share_windows_ml_better": 0.389,
+    "deficit_share_of_worst_10pct_windows": 0.5767348280286274,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.7474315500000003,
+     "delivered_bitrate_kbps": -50.28943060000004,
+     "vmaf_p5": -0.8096975000000001,
+     "worst_segment_vmaf": 1.6898700000000004,
+     "switch_count": 14.075,
+     "switch_magnitude_rungs": 17.6875,
+     "ssim_db_abs_change": 0.058612883673469424,
+     "redownload_bytes": 4015000.5,
+     "total_bytes": 6772552.985,
+     "stall_count": 6.49,
+     "stall_duration_s": 11.9654547175,
+     "rebuffer_ratio": 0.06996278264679104,
+     "startup_time_s": 0.08045986299999999
+    }
+   },
+   "normal": {
+    "n": 2000,
+    "ml_mean": 94.56279899999998,
+    "comp_mean": 95.34955399999997,
+    "ml_advantage": -0.7867549999999994,
+    "share_windows_ml_worse": 0.1735,
+    "share_windows_ml_better": 0.004,
+    "deficit_share_of_worst_10pct_windows": 0.8884330699883132,
+    "related_ml_advantage": {
+     "vmaf_mean": -0.09217263999999704,
+     "delivered_bitrate_kbps": -27.10874252000037,
+     "vmaf_p5": -0.7867549999999994,
+     "worst_segment_vmaf": -0.1492825,
+     "switch_count": 3.878,
+     "switch_magnitude_rungs": 4.227,
+     "ssim_db_abs_change": -0.09035787448979599,
+     "redownload_bytes": 60971.828,
+     "total_bytes": 445930.265,
+     "stall_count": 0.126,
+     "stall_duration_s": 0.08361819299999997,
+     "rebuffer_ratio": 0.0007906267193857036,
+     "startup_time_s": -0.0003939110000000001
+    }
+   }
+  },
+  "ssim_db_abs_change vs released_fugu": {
+   "pooled": {
+    "n": 4000,
+    "ml_mean": 0.6884770673469388,
+    "comp_mean": 0.6726045719387755,
+    "ml_advantage": -0.015872495408163278,
+    "share_windows_ml_worse": 0.672,
+    "share_windows_ml_better": 0.328,
+    "deficit_share_of_worst_10pct_windows": 0.20880193223628993,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.3276294550000016,
+     "delivered_bitrate_kbps": -38.699086560000204,
+     "vmaf_p5": -0.7982262499999997,
+     "worst_segment_vmaf": 0.77029375,
+     "switch_count": 8.9765,
+     "switch_magnitude_rungs": 10.95725,
+     "ssim_db_abs_change": -0.015872495408163278,
+     "redownload_bytes": 2037986.164,
+     "total_bytes": 3609241.625,
+     "stall_count": 3.308,
+     "stall_duration_s": 6.02453645525,
+     "rebuffer_ratio": 0.03537670468308838,
+     "startup_time_s": 0.040032976000000005
+    }
+   },
+   "slow": {
+    "n": 2000,
+    "ml_mean": 0.6645158785714286,
+    "comp_mean": 0.723128762244898,
+    "ml_advantage": 0.058612883673469424,
+    "share_windows_ml_worse": 0.3965,
+    "share_windows_ml_better": 0.6035,
+    "deficit_share_of_worst_10pct_windows": 0.4927186077113505,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.7474315500000003,
+     "delivered_bitrate_kbps": -50.28943060000004,
+     "vmaf_p5": -0.8096975000000001,
+     "worst_segment_vmaf": 1.6898700000000004,
+     "switch_count": 14.075,
+     "switch_magnitude_rungs": 17.6875,
+     "ssim_db_abs_change": 0.058612883673469424,
+     "redownload_bytes": 4015000.5,
+     "total_bytes": 6772552.985,
+     "stall_count": 6.49,
+     "stall_duration_s": 11.9654547175,
+     "rebuffer_ratio": 0.06996278264679104,
+     "startup_time_s": 0.08045986299999999
+    }
+   },
+   "normal": {
+    "n": 2000,
+    "ml_mean": 0.7124382561224493,
+    "comp_mean": 0.6220803816326532,
+    "ml_advantage": -0.09035787448979599,
+    "share_windows_ml_worse": 0.9475,
+    "share_windows_ml_better": 0.0525,
+    "deficit_share_of_worst_10pct_windows": 0.11376865288776729,
+    "related_ml_advantage": {
+     "vmaf_mean": -0.09217263999999704,
+     "delivered_bitrate_kbps": -27.10874252000037,
+     "vmaf_p5": -0.7867549999999994,
+     "worst_segment_vmaf": -0.1492825,
+     "switch_count": 3.878,
+     "switch_magnitude_rungs": 4.227,
+     "ssim_db_abs_change": -0.09035787448979599,
+     "redownload_bytes": 60971.828,
+     "total_bytes": 445930.265,
+     "stall_count": 0.126,
+     "stall_duration_s": 0.08361819299999997,
+     "rebuffer_ratio": 0.0007906267193857036,
+     "startup_time_s": -0.0003939110000000001
+    }
+   }
+  },
+  "ssim_db_mean vs released_fugu": {
+   "pooled": {
+    "n": 4000,
+    "ml_mean": 18.890105786,
+    "comp_mean": 18.8788691675,
+    "ml_advantage": 0.01123661849999964,
+    "share_windows_ml_worse": 0.276,
+    "share_windows_ml_better": 0.724,
+    "deficit_share_of_worst_10pct_windows": 0.737668087106805,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.3276294550000016,
+     "delivered_bitrate_kbps": -38.699086560000204,
+     "vmaf_p5": -0.7982262499999997,
+     "worst_segment_vmaf": 0.77029375,
+     "switch_count": 8.9765,
+     "switch_magnitude_rungs": 10.95725,
+     "ssim_db_abs_change": -0.015872495408163278,
+     "redownload_bytes": 2037986.164,
+     "total_bytes": 3609241.625,
+     "stall_count": 3.308,
+     "stall_duration_s": 6.02453645525,
+     "rebuffer_ratio": 0.03537670468308838,
+     "startup_time_s": 0.040032976000000005
+    }
+   },
+   "slow": {
+    "n": 2000,
+    "ml_mean": 17.504554737000003,
+    "comp_mean": 17.469537741,
+    "ml_advantage": 0.035016996000000036,
+    "share_windows_ml_worse": 0.3645,
+    "share_windows_ml_better": 0.6355,
+    "deficit_share_of_worst_10pct_windows": 0.6434818332548673,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.7474315500000003,
+     "delivered_bitrate_kbps": -50.28943060000004,
+     "vmaf_p5": -0.8096975000000001,
+     "worst_segment_vmaf": 1.6898700000000004,
+     "switch_count": 14.075,
+     "switch_magnitude_rungs": 17.6875,
+     "ssim_db_abs_change": 0.058612883673469424,
+     "redownload_bytes": 4015000.5,
+     "total_bytes": 6772552.985,
+     "stall_count": 6.49,
+     "stall_duration_s": 11.9654547175,
+     "rebuffer_ratio": 0.06996278264679104,
+     "startup_time_s": 0.08045986299999999
+    }
+   },
+   "normal": {
+    "n": 2000,
+    "ml_mean": 20.275656835000003,
+    "comp_mean": 20.288200594000003,
+    "ml_advantage": -0.012543759000000746,
+    "share_windows_ml_worse": 0.1875,
+    "share_windows_ml_better": 0.8125,
+    "deficit_share_of_worst_10pct_windows": 0.7924984902689167,
+    "related_ml_advantage": {
+     "vmaf_mean": -0.09217263999999704,
+     "delivered_bitrate_kbps": -27.10874252000037,
+     "vmaf_p5": -0.7867549999999994,
+     "worst_segment_vmaf": -0.1492825,
+     "switch_count": 3.878,
+     "switch_magnitude_rungs": 4.227,
+     "ssim_db_abs_change": -0.09035787448979599,
+     "redownload_bytes": 60971.828,
+     "total_bytes": 445930.265,
+     "stall_count": 0.126,
+     "stall_duration_s": 0.08361819299999997,
+     "rebuffer_ratio": 0.0007906267193857036,
+     "startup_time_s": -0.0003939110000000001
+    }
+   }
+  },
+  "total_bytes vs dashjs_bola": {
+   "pooled": {
+    "n": 4000,
+    "ml_mean": 52336821.52875,
+    "comp_mean": 52048875.22825,
+    "ml_advantage": -287946.3005,
+    "share_windows_ml_worse": 0.346,
+    "share_windows_ml_better": 0.2565,
+    "deficit_share_of_worst_10pct_windows": 0.6668300320093417,
+    "related_ml_advantage": {
+     "vmaf_mean": 4.101932615,
+     "delivered_bitrate_kbps": 310.70236792,
+     "vmaf_p5": 14.598165499999999,
+     "worst_segment_vmaf": 17.936900500000004,
+     "switch_count": 2.73575,
+     "switch_magnitude_rungs": 6.43425,
+     "ssim_db_abs_change": 0.21493589081632652,
+     "redownload_bytes": 2776732.406,
+     "total_bytes": -287946.3005,
+     "stall_count": 0.1565,
+     "stall_duration_s": 0.02830638225,
+     "rebuffer_ratio": 0.0004497960675882124,
+     "startup_time_s": 0.0
+    }
+   },
+   "slow": {
+    "n": 2000,
+    "ml_mean": 32450785.8205,
+    "comp_mean": 31637858.2905,
+    "ml_advantage": -812927.53,
+    "share_windows_ml_worse": 0.645,
+    "share_windows_ml_better": 0.3415,
+    "deficit_share_of_worst_10pct_windows": 0.44614090845118076,
+    "related_ml_advantage": {
+     "vmaf_mean": 7.80709602,
+     "delivered_bitrate_kbps": 582.29987532,
+     "vmaf_p5": 26.931421999999998,
+     "worst_segment_vmaf": 32.878006500000005,
+     "switch_count": 4.967,
+     "switch_magnitude_rungs": 11.2825,
+     "ssim_db_abs_change": 0.38978837244897957,
+     "redownload_bytes": 4937014.052,
+     "total_bytes": -812927.53,
+     "stall_count": 0.2885,
+     "stall_duration_s": 0.0442541235,
+     "rebuffer_ratio": 0.0007779198547060382,
+     "startup_time_s": 0.0
+    }
+   },
+   "normal": {
+    "n": 2000,
+    "ml_mean": 72222857.237,
+    "comp_mean": 72459892.166,
+    "ml_advantage": 237034.929,
+    "share_windows_ml_worse": 0.047,
+    "share_windows_ml_better": 0.1715,
+    "deficit_share_of_worst_10pct_windows": 1.0,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.3967692099999996,
+     "delivered_bitrate_kbps": 39.104860519999974,
+     "vmaf_p5": 2.2649090000000007,
+     "worst_segment_vmaf": 2.9957945,
+     "switch_count": 0.5045,
+     "switch_magnitude_rungs": 1.586,
+     "ssim_db_abs_change": 0.04008340918367346,
+     "redownload_bytes": 616450.76,
+     "total_bytes": 237034.929,
+     "stall_count": 0.0245,
+     "stall_duration_s": 0.012358641000000005,
+     "rebuffer_ratio": 0.0001216722804703867,
+     "startup_time_s": 0.0
+    }
+   }
+  },
+  "rebuffer_ratio vs dashjs_bola": {
+   "pooled": {
+    "n": 4000,
+    "ml_mean": 0.004029222088794562,
+    "comp_mean": 0.0044790181563827735,
+    "ml_advantage": 0.0004497960675882124,
+    "share_windows_ml_worse": 0.06675,
+    "share_windows_ml_better": 0.249,
+    "deficit_share_of_worst_10pct_windows": 1.0,
+    "related_ml_advantage": {
+     "vmaf_mean": 4.101932615,
+     "delivered_bitrate_kbps": 310.70236792,
+     "vmaf_p5": 14.598165499999999,
+     "worst_segment_vmaf": 17.936900500000004,
+     "switch_count": 2.73575,
+     "switch_magnitude_rungs": 6.43425,
+     "ssim_db_abs_change": 0.21493589081632652,
+     "redownload_bytes": 2776732.406,
+     "total_bytes": -287946.3005,
+     "stall_count": 0.1565,
+     "stall_duration_s": 0.02830638225,
+     "rebuffer_ratio": 0.0004497960675882124,
+     "startup_time_s": 0.0
+    }
+   },
+   "slow": {
+    "n": 2000,
+    "ml_mean": 0.00803502091673951,
+    "comp_mean": 0.008812940771445546,
+    "ml_advantage": 0.0007779198547060382,
+    "share_windows_ml_worse": 0.132,
+    "share_windows_ml_better": 0.474,
+    "deficit_share_of_worst_10pct_windows": 0.9854836556985823,
+    "related_ml_advantage": {
+     "vmaf_mean": 7.80709602,
+     "delivered_bitrate_kbps": 582.29987532,
+     "vmaf_p5": 26.931421999999998,
+     "worst_segment_vmaf": 32.878006500000005,
+     "switch_count": 4.967,
+     "switch_magnitude_rungs": 11.2825,
+     "ssim_db_abs_change": 0.38978837244897957,
+     "redownload_bytes": 4937014.052,
+     "total_bytes": -812927.53,
+     "stall_count": 0.2885,
+     "stall_duration_s": 0.0442541235,
+     "rebuffer_ratio": 0.0007779198547060382,
+     "startup_time_s": 0.0
+    }
+   },
+   "normal": {
+    "n": 2000,
+    "ml_mean": 2.3423260849614616e-05,
+    "comp_mean": 0.0001450955413200013,
+    "ml_advantage": 0.0001216722804703867,
+    "share_windows_ml_worse": 0.0015,
+    "share_windows_ml_better": 0.024,
+    "deficit_share_of_worst_10pct_windows": 1.0,
+    "related_ml_advantage": {
+     "vmaf_mean": 0.3967692099999996,
+     "delivered_bitrate_kbps": 39.104860519999974,
+     "vmaf_p5": 2.2649090000000007,
+     "worst_segment_vmaf": 2.9957945,
+     "switch_count": 0.5045,
+     "switch_magnitude_rungs": 1.586,
+     "ssim_db_abs_change": 0.04008340918367346,
+     "redownload_bytes": 616450.76,
+     "total_bytes": 237034.929,
+     "stall_count": 0.0245,
+     "stall_duration_s": 0.012358641000000005,
+     "rebuffer_ratio": 0.0001216722804703867,
+     "startup_time_s": 0.0
+    }
+   }
+  }
+ },
+ "rung_share_by_stratum": {
+  "slow": {
+   "ml": [
+    0.02905,
+    0.07664,
+    0.11345,
+    0.07879,
+    0.16181,
+    0.36938,
+    0.04164,
+    0.12924
+   ],
+   "fugu": [
+    0.02644,
+    0.07915,
+    0.11067,
+    0.09957,
+    0.17524,
+    0.22137,
+    0.09423,
+    0.19333
+   ],
+   "bola": [
+    0.12258,
+    0.11461,
+    0.09635,
+    0.13648,
+    0.18173,
+    0.1666,
+    0.06427,
+    0.11738
+   ]
+  },
+  "normal": {
+   "ml": [
+    0.00036,
+    1e-05,
+    0.02051,
+    0.0003,
+    0.00261,
+    0.01978,
+    0.01427,
+    0.94216
+   ],
+   "fugu": [
+    0.0,
+    0.0,
+    0.02018,
+    0.00025,
+    0.0009,
+    0.00314,
+    0.04227,
+    0.93326
+   ],
+   "bola": [
+    0.00481,
+    0.00208,
+    0.02171,
+    0.00581,
+    0.00364,
+    0.00638,
+    0.01092,
+    0.94465
+   ]
+  }
+ }
+}

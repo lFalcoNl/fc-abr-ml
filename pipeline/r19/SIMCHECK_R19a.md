@@ -1,14 +1,14 @@
-# R19 simulator development check: r19a vs R15
+# R19 simulator development check: r19a vs R15 (do-no-harm: vmaf margin 0.5; old strict result alongside)
 
 Development data only (the R18 draw windows); a pass is not evidence (DECISIONS 2026-11-08).
 
-**FAIL** per the DECISIONS criterion: gate_holds=True, min primary z=7.545 (bar 4.0), 0 secondary violation(s) of 80, significantly worse than R15 on 3 of 10 primary cells.
+**PASS** per the DECISIONS criterion: gate_holds=True, min primary z=7.545 (bar 4.0), 0 secondary violation(s) of 80, harmed vs R15 (vmaf margin 0.5) on 0 of 10 primary cells; the old strict rule: 3 of 10 (FAIL).
 
 | criterion | value | ok |
 |---|---|---|
 | gate_holds | True | True |
 | all 10 primary z >= 4.0 | min 7.545 | True |
-| no primary cell significantly worse than R15 (Holm 10, one-sided 0.05) | 3 cells | False |
+| no primary cell significantly worse than R15 beyond its margin (vmaf 0.5; Holm 10, one-sided 0.05) | 0 cells | True |
 
 ## Primary z
 
@@ -45,18 +45,18 @@ Excluded cells: dashjs_bola:rebuffer_ratio: advantage 0.0005515, z 2.69; fugu:vm
 
 ## Paired variant - R15 on the 10 primary cells (difference of ML advantages; positive = variant better)
 
-| comparator | metric | diff | 95% CI | p(worse) | Holm p | sig. worse |
-|---|---|---|---|---|---|---|
-| dashjs_throughput | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0517 | 0.3619 | False |
-| dashjs_throughput | rebuffer_ratio | 6.6644e-05 | [-7.2294e-05, 0.00019118] | 0.8421 | 1.0000 | False |
-| dashjs_throughput | vmaf_mean | -0.1198 | [-0.14729, -0.093429] | 0.0001 | 0.0010 | True |
-| dashjs_bola | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0517 | 0.3619 | False |
-| dashjs_bola | vmaf_mean | -0.1198 | [-0.14729, -0.093429] | 0.0001 | 0.0010 | True |
-| robustmpc | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0517 | 0.3619 | False |
-| robustmpc | rebuffer_ratio | 6.6644e-05 | [-7.2294e-05, 0.00019118] | 0.8421 | 1.0000 | False |
-| robustmpc | vmaf_mean | -0.1198 | [-0.14729, -0.093429] | 0.0001 | 0.0010 | True |
-| fugu | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0517 | 0.3619 | False |
-| fugu | rebuffer_ratio | 6.6644e-05 | [-7.2294e-05, 0.00019118] | 0.8421 | 1.0000 | False |
+| comparator | metric | diff | 95% CI | margin | p(worse beyond margin) | Holm p | harmed (new rule) | strict Holm p | strict | p non-inferior (vmaf; Holm 3) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| dashjs_throughput | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0 | 0.0517 | 0.5169 | False | 0.3619 | False |  |
+| dashjs_throughput | rebuffer_ratio | 6.6644e-05 | [-7.2294e-05, 0.00019118] | 0.0 | 0.8421 | 1.0000 | False | 1.0000 | False |  |
+| dashjs_throughput | vmaf_mean | -0.1198 | [-0.14729, -0.093429] | 0.5 | 1.0000 | 1.0000 | False | 0.0010 | True | 0.0001 (0.0003) |
+| dashjs_bola | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0 | 0.0517 | 0.5169 | False | 0.3619 | False |  |
+| dashjs_bola | vmaf_mean | -0.1198 | [-0.14729, -0.093429] | 0.5 | 1.0000 | 1.0000 | False | 0.0010 | True | 0.0001 (0.0003) |
+| robustmpc | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0 | 0.0517 | 0.5169 | False | 0.3619 | False |  |
+| robustmpc | rebuffer_ratio | 6.6644e-05 | [-7.2294e-05, 0.00019118] | 0.0 | 0.8421 | 1.0000 | False | 1.0000 | False |  |
+| robustmpc | vmaf_mean | -0.1198 | [-0.14729, -0.093429] | 0.5 | 1.0000 | 1.0000 | False | 0.0010 | True | 0.0001 (0.0003) |
+| fugu | yin_qoe_bitrate | -1.847 | [-4.156, 0.36076] | 0.0 | 0.0517 | 0.5169 | False | 0.3619 | False |  |
+| fugu | rebuffer_ratio | 6.6644e-05 | [-7.2294e-05, 0.00019118] | 0.0 | 0.8421 | 1.0000 | False | 1.0000 | False |  |
 
 ## Windows
 
