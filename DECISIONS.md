@@ -1131,3 +1131,18 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - It has the fewest levers among the 4-loss variants (R19h and R19l add the cost waiver and the capacity trigger).
   - It passes on the full run and on both halves (z 7.51 / 6.72 / 4.14).
   - This is provisional until the owner settles the confirmatory bar (the proposal of 10:10: primaries unchanged, key secondaries non-inferior within practical margins).
+
+## 2026-11-08 10:40 (UTC+2) OWNER DECISION: R19 confirmatory bar (to be frozen in the R19 prereg before any fresh draw)
+- **Motivation (disclosed):**
+  - R18 failed on 40–70 ms of startup time. A margin-0 "no comparator significantly better" rule over 80 secondaries flags practically irrelevant gaps at n=4000.
+  - R18 stays a FAIL under its own bar and is reported as such.
+- **Bar:**
+  1. **Primaries (unchanged from R18):** all 10 one-sided superiority cells Holm-rejected; browser z ≥ 2.81 and simulator z ≥ 4 on every one.
+  2. **Key secondaries, non-inferiority vs each of the 4 comparators, pooled:**
+     - startup_time_s: R19 at most 0.25 s worse;
+     - stall_count: at most 0.05 per session worse;
+     - vmaf_p5: at most 1.0 VMAF worse.
+     - Test: one-sided 95% (lower bound of the bootstrap CI of the R19 advantage > −margin), Holm over the 12 cells.
+  3. **All other secondaries:** reported in full (wins and losses), with no pass/fail role.
+  - Margins are justified by practical relevance: startup well under perceptual and abandonment thresholds; VMAF 1 point far below the about 6-point JND.
+- **Dev-readiness rule (simulator, R18 windows):** a candidate goes to the confirmatory phase only if, on the full dev 4000, it passes the minimum criterion of 09:20 AND the bar above with every non-inferiority lower bound inside its margin. Otherwise the loop continues.
