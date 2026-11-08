@@ -102,6 +102,16 @@ def main():
         assert set(res["paired"]) == {"pooled", "slow", "normal"} and res["paired"]["pooled"]["n"] == N and {"vmaf_mean", "startup_time_s", "stall_count", "vmaf_p5"} <= set(res["paired"]["pooled"]["metrics"])
         assert res["paired"]["slow"]["n"] == N // 2 and a["ni_stall_vs_bola_power"]
         S.markdown(res)
+        # M4: a missing NI metric in the ML rows must refuse, never pass with an all-zero bootstrap
+        broken = make_rows(A, "ml", 1)
+        for r in broken.values():
+            r["m"].pop("vmaf_p5", None)
+            (r["m"].get("primary") or {}).pop("vmaf_p5", None)
+        try:
+            run_score(A, broken, make_rows(A, "r15", 2), base)
+            raise SystemExit("M4: a missing vmaf_p5 in every ML window did not refuse")
+        except S.BAR.NIIncomplete as e:
+            print("M4: missing NI metric refused:", str(e)[:80])
         print("clean: min z", round(a["min_z"], 2), "| NI", a["bar"]["ni_pass"], "| r15 slot (descriptive) bar", res["arms"]["r15"]["sim_bar_pass"])
         # NI failure
         res = run_score(A, make_rows(A, "ml", 1, startup_extra=0.6), make_rows(A, "r15", 2), base)

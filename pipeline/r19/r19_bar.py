@@ -26,13 +26,29 @@ def vec(A, rows, ids, m):
     return np.array([np.nan if (x := A._metric(rows[i]["m"], m)) is None else x for i in ids], dtype=float)
 
 
+class NIIncomplete(ValueError):
+    """A non-inferiority input vector is missing or non-finite on a window of `ids` (M4): the NI bar is REFUSED, never passed."""
+
+
+def assert_complete(v, ids, what: str) -> None:
+    """M4: the vector must be finite on every window of `ids` (n_valid == len(ids))."""
+    n_valid = int(np.isfinite(v).sum())
+    if len(v) != len(ids) or n_valid != len(ids):
+        raise NIIncomplete(f"{what}: {n_valid} finite values for {len(ids)} windows (missing or non-finite metric)")
+
+
 def ni_bar(A, ml, comps, ids, boot, alpha: float = ALPHA) -> dict:
     """12 non-inferiority cells.  ml: {i: {"m": score}}; comps: {analysis-name: {i: {"m": score}}} keyed dashjs_throughput / dashjs_bola /
     released_robustmpc / released_fugu; boot: analysis14.Boot over the recordings of `ids`.  Returns {"cells", "all_noninferior_holm", "all_noninferior_95"}."""
     cells, diffs = [], []
+    if not len(ids):
+        raise NIIncomplete("ni_bar: no windows")
     for cname, key in NI_COMPS:
         for m, mg in NI_MARGINS.items():
-            diffs.append(A.advantage(vec(A, ml, ids, m), vec(A, comps[key], ids, m), m))
+            vm, vc = vec(A, ml, ids, m), vec(A, comps[key], ids, m)
+            assert_complete(vm, ids, f"ML {m}")                  # M4: a missing metric must never pass as an all-zero bootstrap
+            assert_complete(vc, ids, f"{cname} {m}")
+            diffs.append(A.advantage(vm, vc, m))
             cells.append((cname, m, mg))
     out = []
     for (c, m, mg), d, bm in zip(cells, diffs, boot.means_many(diffs)):
