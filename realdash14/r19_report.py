@@ -6,7 +6,7 @@ Branches claude/r19-K (original), claude/r19R-K (reassigned), claude/r19H-K (re-
 branch on which no arm still needs a re-play. A branch holding an IDENTITY_FAIL is void for its whole slice.
 Per (window, arm): ok | HARNESS (exact pre-playback messages / a log with zero media requests, attempts < 3: re-play) | HARNESS_PERSIST (attempts >= 3: final, complete case) | ARM (never re-played; "player error", "produced no
 result", Fugu 1100 s timeout, torn logs of a started session) | UNCLASSIFIED (refuse) | IDENTITY_FAIL (ML (config, tree_sha256, frozen_verified) != its table entry: never ARM, never imputed, voids the slice) | MISSING (never played:
-listed for re-play). verdict_input is OK only if every one of the expect x len(arms) (window, arm) pairs is a row or a classified failure, exactly one Chrome/torch identity value exists, row_sha256 matches and the ML first-rung
+listed for re-play). verdict_input is OK only if every one of the expect x len(arms) (window, arm) pairs is a row or a classified failure, exactly one Chrome/torch identity value exists, every used log is vouched for by a row_sha256 (an unmatched log is ignored and its window is MISSING -> refused or re-played; counted as row_sha256.unmatched_logs_ignored) and the ML first-rung
 deviates on <= 2% of windows. replay_sessions.json = {window: [arms]} (HARNESS + MISSING only) for r19_run.sh R19_REPLAY_LIST."""
 import argparse, collections, gzip, hashlib, json, subprocess, sys
 from pathlib import Path
@@ -72,7 +72,7 @@ def load_sessions(src, n, tmp, score_fn, prefixes=PREFIXES):
                 h = hashlib.sha256(json.dumps(win).encode()).hexdigest()
                 m = next((r for r in rows_all.get(win["i"], []) if r.get("row_sha256") == h), None)
                 if m is None:
-                    UNMATCHED[0] += 1; continue                                 # a log that no row of the file vouches for (damaged/torn copy): not used; the window is re-played if no verified copy exists
+                    UNMATCHED[0] += 1; bad += 1; continue                                 # a log that no row of the file vouches for (damaged/torn copy): not used; the window is re-played if no verified copy exists
                 chk += 1; used[win["i"]] = (m, win)
         for i, r in rows.items():
             if i in used: r = used[i][0]
@@ -88,7 +88,7 @@ def load_sessions(src, n, tmp, score_fn, prefixes=PREFIXES):
                     scores[(pf, k, win["i"], slot)] = sc
                 else: d[(win["i"], slot)] = {"status": "FAIL", "error": "unscorable log", "started": started, "zero_media": (not started and not reqs), "attempts": None}
         sess[(pf, k)] = d
-    return sess, scores, names, {"branches": branches, "row_sha256": {"checked": chk, "mismatch": int(bad)}, "envs": sorted(envs)}
+    return sess, scores, names, {"branches": branches, "row_sha256": {"checked": chk, "unmatched_logs_ignored": int(bad)}, "envs": sorted(envs)}
 
 
 def assemble(sess, scores, names, ident, expect, n, draw=None, prefixes=PREFIXES, branches=None):
@@ -163,7 +163,11 @@ def load_draw(draw_dir, expect):
     ws = dj["windows"]
     if len(ws) != expect or [int(w["i"]) for w in ws] != list(range(expect)): raise SystemExit(f"draw19.json: windows are not exactly 0..{expect - 1}")
     meta = {int(w["i"]): {"stratum": w["stratum"], "month": w.get("month")} for w in ws}
-    return meta, natural_slow_share(rec), {f: sha(d / f) for f in ("draw19.json", "DRAW19.json", "draw19_windows.sha256")}
+    shas = {f: sha(d / f) for f in ("draw19.json", "DRAW19.json", "draw19_windows.sha256")}
+    npz = (d / "draw19_windows.sha256").read_text().split()[0]
+    if dj.get("npz_sha256") != npz: raise SystemExit("draw19.json npz_sha256 != draw19_windows.sha256")
+    shas["draw19_windows.npz"] = npz                                              # M2: the npz sha the launch line pins (declared by the draw, equal in both files)
+    return meta, natural_slow_share(rec), shas
 
 
 def main(argv=None, src=None, score_fn=None):
@@ -179,7 +183,6 @@ def main(argv=None, src=None, score_fn=None):
     prov["tips"] = {v["branch"]: v["tip"] for v in meta["branches"].values() if v["tip"]}; prov["branches_missing_count"] = sum(1 for v in meta["branches"].values() if not v["tip"]); prov["duplicate_window_rows"] = DUP[0]; prov["unmatched_logs"] = UNMATCHED[0]; prov["dup_policy"] = DUP_POLICY; prov["row_sha256"] = meta["row_sha256"]; prov["env_values"] = meta["envs"]
     windows, lines, part, replay, reasons = assemble(sess, scores, names, ident, a.expect, a.n, draw)
     prov.update(part)
-    if meta["row_sha256"]["mismatch"]: reasons.append("row_sha256 mismatch")
     if len(meta["envs"]) != 1 or "null" in meta["envs"]: reasons.append("Chrome/torch identity not a single value")
     prov["verdict_input"] = "REFUSED" if reasons else "OK"; prov["refusal_reasons"] = reasons
     with gzip.open(out / "scores.jsonl.gz", "wt") as fh:

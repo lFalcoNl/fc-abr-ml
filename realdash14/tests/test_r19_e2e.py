@@ -4,6 +4,12 @@ import gzip, hashlib, json, sys
 from pathlib import Path
 import numpy as np
 import pytest
+try:
+    import torch  # noqa: F401
+except ImportError:                                         # analysis / gate never run torch; a bare environment may lack it
+    from unittest import mock
+    for _m in ("torch", "torch.nn", "torch.nn.functional", "torch.optim", "torch.utils", "torch.utils.data"):
+        sys.modules[_m] = mock.MagicMock()
 ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT / "realdash14"), str(ROOT / "pipeline" / "r14"), str(ROOT / "pipeline" / "r14" / "fcabr"), str(ROOT / "pipeline" / "r14" / "w4")]
 import r19_identity as ID  # noqa: E402
@@ -60,7 +66,8 @@ def build(tmp, ident=None, nw=NW, ns=NS, mutate=None, seed=5):
         ref = f"origin/claude/r19-{k}"; rel = f"realdash14/runs/r19/r19_{k}.jsonl"
         files[(ref, rel)] = ("\n".join(json.dumps(r) for r in rows) + "\n").encode(); files[(ref, rel + ".logs.jsonl.gz")] = lg
     d = tmp / "draw"; d.mkdir(exist_ok=True)
-    (d / "draw19.json").write_text(json.dumps({"source": "synthetic", "n": nw, "windows": [{"i": i, "stratum": "slow" if i % 2 == 0 else "normal", "month": f"2022-0{1 + i % 4}", "name": f"rec{i // 2}#{i % 2}"} for i in range(nw)]}))
+    NPZ = "ab" * 32; (d / "draw19_windows.sha256").write_text(f"{NPZ}  draw19_windows.npz\n")
+    (d / "draw19.json").write_text(json.dumps({"source": "synthetic", "n": nw, "npz_sha256": NPZ, "windows": [{"i": i, "stratum": "slow" if i % 2 == 0 else "normal", "month": f"2022-0{1 + i % 4}", "name": f"rec{i // 2}#{i % 2}"} for i in range(nw)]}))
     (d / "DRAW19.json").write_text(json.dumps({"months": {"2022-01": {"eligible_slow_all": 300, "eligible_normal_all": 700}, "2022-02x": {"eligible_slow_all": 9999, "eligible_normal_all": 1}}}))
     return FakeSrc(files), (lambda win, slot: json.loads(json.dumps(fake[tuple(win["logs"][slot]["fake"])]))), d
 
@@ -95,7 +102,7 @@ def test_identity_matches_the_frozen_package_byte_for_byte():
 def test_clean_report_interface_for_the_verdict(clean):
     out, prov, idf, _ = clean
     assert prov["verdict_input"] == "OK" and prov["n_expected_sessions"] == NW * 5 and prov["arms"] == ID.arms(TABLE1) and prov["natural_slow_share"] == pytest.approx(0.3)
-    assert prov["identity_table_sha256"] == ID.table_sha(idf) and set(prov["draw_files_sha256"]) == {"draw19.json", "DRAW19.json", "draw19_windows.sha256"}
+    assert prov["identity_table_sha256"] == ID.table_sha(idf) and set(prov["draw_files_sha256"]) == {"draw19.json", "DRAW19.json", "draw19_windows.sha256", "draw19_windows.npz"}
     for k in ("report_commit", "input_hashes", "tips", "row_sha256", "env_values", "per_arm", "causes", "classes", "ml_first_rung", "replay_sessions", "dup_policy"): assert k in prov, k
     w = json.loads((out / "windows.json").read_text()); assert len(w) == NW and set(w[0]) >= {"i", "name", "recording", "slice", "source", "stratum", "month", "arms"} and w[5]["source"] == "claude/r19-1"
     assert all(set(x["arms"]) == set(ID.arms(TABLE1)) and all(a["status"] == "ok" for a in x["arms"].values()) for x in w)
