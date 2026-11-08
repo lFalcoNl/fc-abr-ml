@@ -1146,3 +1146,22 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   3. **All other secondaries:** reported in full (wins and losses), with no pass/fail role.
   - Margins are justified by practical relevance: startup well under perceptual and abandonment thresholds; VMAF 1 point far below the about 6-point JND.
 - **Dev-readiness rule (simulator, R18 windows):** a candidate goes to the confirmatory phase only if, on the full dev 4000, it passes the minimum criterion of 09:20 AND the bar above with every non-inferiority lower bound inside its margin. Otherwise the loop continues.
+
+## 2026-11-08 10:55 (UTC+2) NI bar scored; clarification of dev-readiness; final candidate
+- **NI scoring** (claude/r19-sim 66821d40, NI_BAR.md): the only binding cell is vmaf_p5 vs Fugu.
+  - R15: lower bound -0.558, MET.
+  - All fix-A variants: NOT MET (R19d_f15 -1.12, R19h -1.06), except R19l -0.997 at the registered seed, which is not robust (4 of 6 seeds fall below the margin).
+  - No-abandon variants R19f, R19g_m0, R19i and R19m_c3: MET with large headroom (startup lower bound -0.055 s vs margin 0.25 s).
+- **Clarification (disclosed; written after the NI scores were seen):** the owner-approved bar of 10:40 says other secondaries have "no pass/fail role". So it REPLACES the R18 80-cell zero-margin secondary rule (gate_holds); it does not sit on top. The 10:40 dev-readiness line referred to "the minimum criterion of 09:20", which includes gate_holds; that was inconsistent with the bar.
+  - Corrected dev-readiness rule: all 10 primaries Holm-rejected with z ≥ 4 on the full dev 4000, AND do-no-harm vs R15 (09:20 rule), AND the 12-cell NI bar met.
+  - The 80-cell family is reported in full.
+- **Ready under the corrected rule:** R19f, R19g_m0, R19i and R19m_c3 (the fix-A variants are not).
+- **Selection by the 09:20 rule:**
+  - Target counts: every ready variant meets (b) only; (a) and (c) fail. All have 4 informational losses.
+  - Fewer levers → **R19f** (R15 + early-ramp risk weights 1.5; tree bbf0fb9e).
+  - R19f vs R15: VMAF +0.010, Yin +4.6, delivered +4.5 kbps, no harm; min primary z 7.09.
+- **Note for the owner:** R19m_c3 is materially better than R19f (vs R15: VMAF +0.056, delivered +24.6 kbps, vmaf_p5 +0.151) but has 3 levers. An owner override to R19m_c3 is possible before the prereg freeze, with disclosure.
+- **Consequences:**
+  - Fix A is dropped. The startup gap (about 40 ms sim, 70 ms browser) is handled by the 0.25 s NI margin and reported.
+  - Fix B is not needed for the bar. To keep the harness identical to R18, B1 is not applied; B0 timing logs may be added only if they do not change arm behaviour.
+  - The vmaf_p5-tail lever (abandon threshold T) is not run.
