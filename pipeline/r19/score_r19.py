@@ -1,0 +1,198 @@
+"""R19 simulator development-check scorer (DECISIONS 2026-11-08 R19 startup fix: dev-check criterion; development loop policy).
+
+  python3 -I score_r19.py VARIANT [--b 10000]         VARIANT = fcabr variant name of the ML arm (r19a, r19b, ...); rows from cand15/runs/m/conf_r19_<VARIANT>/
+
+Comparator and R15 rows are the R18 rows (branches r18-sim-s0..s3; reused after r19_sim.py repro showed them bit-identical). Steps:
+  1. analysis14 (git origin/main, sha 19fbb188 asserted by score_gate14) gate, B 10000, seed 14050, arms ml / dashjs_throughput / dashjs_bola / robustmpc / fugu;
+     the 80-cell analysis14 cross-check (gate.json analysis14_gate_crosscheck); primary z.
+  2. paired R19 - R15 (ML arm minus R15 arm on the same 4000 windows, recording-clustered bootstrap Boot(b, seed) like analysis14):
+     (a) the 10 primary cells: difference of the ML advantage over the cell's comparator (positive = the variant is better), one-sided p that the variant is
+         WORSE, p = (1 + #{bootstrap mean >= 0}) / (B + 1) (analysis14's convention), Holm over the 10 at alpha 0.05;
+     (b) every analysis14 metric (primary + secondary + descriptive), pooled / slow / normal: mean variant - R15, 95% CI, one-sided p (variant worse).
+  3. PASS (DECISIONS 2026-11-08) = gate_holds AND all 10 primary z >= 4 AND no Holm rejection in (a).
+  4. startup_time_s: ML advantage over dashjs_throughput / dashjs_bola (pooled, slow, normal) for the variant and for R15; windows changed vs R15.
+Writes pipeline/r19/SIMCHECK_<Variant>.json/.md (+ results/<variant>/gate.json, GATE.md).
+"""
+import gzip
+import json
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+W3 = ROOT / "pipeline" / "r14" / "w3"
+G = W3 / "gate14"
+sys.path[:0] = [str(HERE), str(W3 / "r18"), str(G)]
+import r19_sim as S  # noqa: E402
+import score_gate14 as SG  # noqa: E402
+from score_r18_sim import A14, SEED, write_cand  # noqa: E402
+
+N = 4000
+ALPHA = 0.05
+Z_BAR = 4.0
+
+
+def cand_name(v):
+    return f"R19_{v}_none_j0"
+
+
+def window_order(rows):
+    return sorted(rows)
+
+
+def vec(A, rows, ids, m):
+    return np.array([np.nan if (x := A._metric(rows[i]["m"], m)) is None else x for i in ids], dtype=float)
+
+
+def primary_cells(A, ml, base, comps, ids, boot):
+    """Paired variant - R15 on the 10 primary cells (difference of ML advantages; positive = variant better)."""
+    spec = A.default_tests()
+    diffs, meta = [], []
+    for t in spec:
+        c, m = t["comparator"], t["metric"]
+        key = {"robustmpc": "released_robustmpc", "fugu": "released_fugu"}.get(c, c)
+        cv = vec(A, comps[key], ids, m)
+        a_new = A.advantage(vec(A, ml, ids, m), cv, m)
+        a_old = A.advantage(vec(A, base, ids, m), cv, m)
+        diffs.append(a_new - a_old)
+        meta.append((c, m))
+    out = []
+    for (c, m), d, bm in zip(meta, diffs, boot.means_many(diffs)):
+        out.append({"comparator": c, "metric": m, "diff_advantage_mean": float(d.mean()), "ci95": A._ci(bm),
+                    "p_worse": (1 + int(np.sum(bm >= 0.0))) / (len(bm) + 1)})
+    adj, rej = A.holm([o["p_worse"] for o in out], ALPHA)
+    for o, a, r in zip(out, adj, rej):
+        o["p_worse_holm"], o["significantly_worse"] = a, bool(r)
+    return out
+
+
+def all_metrics(A, ml, base, ids, b):
+    metrics = [*A.PRIMARY, *A.SECONDARY, *A.DESCRIPTIVE_SECONDARY]
+    res = {}
+    for s in ("pooled", "slow", "normal"):
+        sel = [i for i in ids if s == "pooled" or ml[i]["stratum"] == s]
+        boot = A.Boot([A.recording_of(ml[i]) for i in sel], b, SEED)
+        jobs, names = [], []
+        for m in metrics:
+            d = vec(A, ml, sel, m) - vec(A, base, sel, m)
+            if np.isnan(d).all():
+                continue
+            jobs.append(d)
+            names.append(m)
+        res[s] = {"n": len(sel), "n_recordings": boot.k, "metrics": {}}
+        for m, d, bm in zip(names, jobs, boot.means_many(jobs)):
+            ok = ~np.isnan(d)
+            # one-sided p that the variant is WORSE: higher-better metric -> worse = negative difference -> P(boot mean >= 0); lower-better -> P(boot mean <= 0)
+            worse = (1 + int(np.sum(bm >= 0.0))) / (len(bm) + 1) if m not in A.LOWER_BETTER else (1 + int(np.sum(bm <= 0.0))) / (len(bm) + 1)
+            res[s]["metrics"][m] = {"mean_diff": float(np.nanmean(d)), "ci95": A._ci(bm), "p_variant_worse": worse, "lower_better": m in A.LOWER_BETTER,
+                                    "n": int(ok.sum())}
+    return res
+
+
+def startup(A, ml, base, comps, ids, b):
+    out = {}
+    for s in ("pooled", "slow", "normal"):
+        sel = [i for i in ids if s == "pooled" or ml[i]["stratum"] == s]
+        boot = A.Boot([A.recording_of(ml[i]) for i in sel], b, SEED)
+        d, names = [], []
+        for arm_name, rows in (("variant", ml), ("R15", base)):
+            for c in ("dashjs_throughput", "dashjs_bola"):
+                d.append(A.advantage(vec(A, rows, sel, "startup_time_s"), vec(A, comps[c], sel, "startup_time_s"), "startup_time_s"))
+                names.append((arm_name, c))
+        out[s] = {"n": len(sel)}
+        for (arm_name, c), x, bm in zip(names, d, boot.means_many(d)):
+            out[s].setdefault(arm_name, {})[c] = {"ml_advantage_s": float(x.mean()), "ci95": A._ci(bm)}
+        out[s]["mean_startup_s"] = {"variant": float(np.mean(vec(A, ml, sel, "startup_time_s"))), "R15": float(np.mean(vec(A, base, sel, "startup_time_s"))),
+                                    "dashjs_throughput": float(np.mean(vec(A, comps["dashjs_throughput"], sel, "startup_time_s"))),
+                                    "dashjs_bola": float(np.mean(vec(A, comps["dashjs_bola"], sel, "startup_time_s")))}
+    return out
+
+
+def changed(ml, base, thr):
+    ids = sorted(ml)
+    ch = [i for i in ids if ml[i]["m"] != base[i]["m"] or ml[i]["st"] != base[i]["st"]]
+    seg0 = [i for i in ids if ml[i]["st"]["first_rung"] != base[i]["st"]["first_rung"]]
+    dj = [i for i in ids if thr[i]["st"]["first_rung"] == 0]
+    return {"windows": len(ids), "changed_vs_R15": len(ch), "changed_slow": sum(ml[i]["stratum"] == "slow" for i in ch),
+            "segment0_abandoned_variant": len(seg0), "segment0_abandoned_dashjs_throughput": len(dj),
+            "variant_abandons_not_dashjs": sorted(set(seg0) - set(dj))[:20], "dashjs_abandons_not_variant": sorted(set(dj) - set(seg0))[:20],
+            "changed_without_seg0_abandon": len(set(ch) - set(seg0)), "changed_ids_head": ch[:10]}
+
+
+def md(r):
+    v = r["variant"]
+    L = [f"# R19 simulator development check: {v} vs R15", "",
+         "Development data only (the R18 draw windows); a pass is not evidence (DECISIONS 2026-11-08).", "",
+         f"**{'PASS' if r['PASS'] else 'FAIL'}** per the DECISIONS criterion: gate_holds={r['gate']['gate_holds']}, min primary z={r['gate']['min_z']:.3f} (bar {Z_BAR}), "
+         f"{r['gate']['secondary_violations']} secondary violation(s) of {r['gate']['family_size']}, significantly worse than R15 on {r['paired_primary_n_significantly_worse']} of 10 primary cells.", "",
+         "| criterion | value | ok |", "|---|---|---|",
+         f"| gate_holds | {r['gate']['gate_holds']} | {r['criterion']['gate_holds']} |",
+         f"| all 10 primary z >= {Z_BAR} | min {r['gate']['min_z']:.3f} | {r['criterion']['all_z_ge_4']} |",
+         f"| no primary cell significantly worse than R15 (Holm 10, one-sided 0.05) | {r['paired_primary_n_significantly_worse']} cells | {r['criterion']['not_worse_than_R15']} |", "",
+         "## Primary z", "", "| cell | z |", "|---|---|"]
+    L += [f"| {k} | {z:.2f} |" for k, z in r["gate"]["primary_z"].items()]
+    L += ["", "## analysis14 80-cell cross-check violations", ""]
+    L += [f"- {x['where']} {x['metric']} vs {x['comparator']}: ML advantage {x['ml_advantage']:.4g}, p_holm {x['p_holm']:.3g}" for x in r["gate"]["violations"]] or ["- none"]
+    L += ["", "## Paired variant - R15 on the 10 primary cells (difference of ML advantages; positive = variant better)", "",
+          "| comparator | metric | diff | 95% CI | p(worse) | Holm p | sig. worse |", "|---|---|---|---|---|---|---|"]
+    L += [f"| {c['comparator']} | {c['metric']} | {c['diff_advantage_mean']:.5g} | [{c['ci95'][0]:.5g}, {c['ci95'][1]:.5g}] | {c['p_worse']:.4f} | {c['p_worse_holm']:.4f} | {c['significantly_worse']} |"
+          for c in r["paired_primary"]]
+    L += ["", "## Windows", "", "```", json.dumps(r["windows"], indent=1), "```", "", "## startup_time_s: ML advantage over dash.js arms (positive = ML starts faster)", "",
+          "| stratum | arm | vs Thr (s) | 95% CI | vs BOLA (s) | 95% CI |", "|---|---|---|---|---|---|"]
+    for s, t in r["startup"].items():
+        for a in ("variant", "R15"):
+            x, y = t[a]["dashjs_throughput"], t[a]["dashjs_bola"]
+            L.append(f"| {s} | {a} | {x['ml_advantage_s']:.4f} | [{x['ci95'][0]:.4f}, {x['ci95'][1]:.4f}] | {y['ml_advantage_s']:.4f} | [{y['ci95'][0]:.4f}, {y['ci95'][1]:.4f}] |")
+    L += ["", "Mean startup (s): " + json.dumps({s: t["mean_startup_s"] for s, t in r["startup"].items()}), "",
+          "## Paired variant - R15, every metric (mean variant - R15; p = one-sided that the variant is worse)", ""]
+    for s, t in r["paired_all_metrics"].items():
+        L += [f"### {s} (n={t['n']}, recordings={t['n_recordings']})", "", "| metric | mean diff | 95% CI | p(worse) |", "|---|---|---|---|"]
+        L += [f"| {m} | {x['mean_diff']:.5g} | [{x['ci95'][0]:.5g}, {x['ci95'][1]:.5g}] | {x['p_variant_worse']:.4f} |" for m, x in t["metrics"].items()] + [""]
+    return "\n".join(L)
+
+
+def main():
+    v = sys.argv[1]
+    b = int(sys.argv[sys.argv.index("--b") + 1]) if "--b" in sys.argv else 10000
+    ml = S.load_rows(S.C / "runs" / "m" / f"conf_r19_{v}", v)
+    base = S.load_rows(S.R18ROWS, S.R15)
+    comps = {a: S.load_rows(S.R18ROWS, a) for a in S.COMPS}
+    ids = sorted(base)
+    assert len(ids) == N and set(ml) == set(ids) and all(set(c) == set(ids) for c in comps.values()), "row sets differ"
+    name = cand_name(v)
+    write_cand(name, ml, comps, N)
+    subprocess.run([sys.executable, "-I", str(G / "score_gate14.py"), "--cand", name, "--expect-n", str(N), "--b", str(b), "--analysis-commit", "origin/main",
+                    "--title", f"R19 simulator development check ({v}, none_j0, {N} windows)"], cwd=G, check=True)
+    d = G / "results" / name
+    g = json.loads((d / "gate.json").read_text())
+    assert g["analysis14_sha256"] == A14
+    A, _ = SG.load_analysis("origin/main", d)
+    boot = A.Boot([A.recording_of(ml[i]) for i in ids], b, SEED)
+    prim = primary_cells(A, ml, base, comps, ids, boot)
+    z = g["primary_z"]
+    cc = g["analysis14_gate_crosscheck"]
+    crit = {"gate_holds": bool(g["gate_holds"]), "all_z_ge_4": bool(len(z) == 10 and min(z.values()) >= Z_BAR),
+            "not_worse_than_R15": not any(p["significantly_worse"] for p in prim)}
+    r = {"variant": v, "PASS": all(crit.values()), "criterion": crit, "analysis14_sha256": A14, "B": b, "seed": SEED,
+         "gate": {"gate_holds": bool(g["gate_holds"]), "primary_all_rejected": g["primary_all_rejected"], "secondary_ok": bool(g["secondary_ok"]), "primary_z": z,
+                  "min_z": min(z.values()), "family_size": cc["family_size"], "secondary_violations": cc["n_violations"], "violations": cc["violations"]},
+         "paired_primary": prim, "paired_primary_n_significantly_worse": sum(p["significantly_worse"] for p in prim),
+         "paired_all_metrics": all_metrics(A, ml, base, ids, b), "startup": startup(A, ml, base, comps, ids, b),
+         "windows": changed(ml, base, comps["dashjs_throughput"])}
+    out = HERE / f"SIMCHECK_R19{v[3:]}"
+    out.with_suffix(".json").write_text(json.dumps(r, indent=1) + "\n")
+    out.with_suffix(".md").write_text(md(r))
+    rd = HERE / "results" / v
+    rd.mkdir(parents=True, exist_ok=True)
+    for f in ("gate.json", "GATE.md"):
+        shutil.copy(d / f, rd / f)
+    print(json.dumps({"PASS": r["PASS"], **crit, "min_z": r["gate"]["min_z"], "secondary_violations": cc["n_violations"],
+                      "worse_cells": r["paired_primary_n_significantly_worse"]}))
+
+
+if __name__ == "__main__":
+    main()
