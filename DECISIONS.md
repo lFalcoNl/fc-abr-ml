@@ -1211,3 +1211,16 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   4. Freeze.
   5. One draw.
   6. Full browser + simulator run, if usage limits allow.
+
+## 2026-11-08 13:50 (UTC+2) R19 prereg draft: coordinator decisions on the open questions (pre-data, before freeze)
+- **Draft:** claude/r19-prereg 4cdeaf7c (R19_PREREG.md, FRESH_DATA.md).
+- **Fresh data:** 21 complete Puffer months 2025-01..2026-10 (minus 2025-12) are month-disjoint from everything used. Listing only; no window data fetched.
+- **Q1, N:** browser and simulator N = **6,000** windows (10 months × 300 slow + 300 normal).
+  - Power for the tightest NI cell (browser stall_count vs BOLA) is 0.77 at 4,000 and 0.90 at 6,000 (at R15's stall effect).
+  - Cost is offset by Q3.
+- **Q2, pool:** accept the 2025–26 pool. A header-only range read of one 2025 file is allowed to verify schema compatibility (column names only; no rows).
+- **Q3, R15 slot:** dropped from the BROWSER run to save cost: 6,000 × 5 arms = 30,000 sessions, versus R18's 20,000. It is kept in the SIMULATOR run (cheap), as a descriptive arm, per the owner's rule to compare with R15 in every simulation.
+- **Q4, NI cells:** binding in both runs.
+- **Q5:** 10-of-21 seeded sample plus 2 reserve months, as drafted.
+- **Q6:** bootstrap seed 19050 and arm-order prefix "19:" accepted.
+- **Next:** the prereg is updated, then an independent review (a new session that has seen no R19 dev outcome beyond the prereg), then the freeze.
