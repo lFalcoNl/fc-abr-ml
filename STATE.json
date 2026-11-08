@@ -1,9 +1,9 @@
 {
- "updated_utc": "2026-11-03T20:36Z",
+ "updated_utc": "2026-11-03T21:11Z",
  "controller": "session_01N7LgNujEPt2h6HbLCt3xfW (Opus 5.5, ultracode)",
  "goal": "Owner (2026-11-03): ML significantly winning in the metrics, with results worth a published paper. Operationally: a frozen ML candidate that passes pre-registered, never-read-data tests against the professional pool in the simulator AND the real browser (RP13 or a successor), with the audit's fairness/statistics findings resolved, and the paper + artifact package complete. Constraint: wins are proven only by registered looks; a failed look is reported, never rerun; an improved candidate needs a new registration on a new never-read week.",
- "phase": "3-R14 development (owner: win significantly; RP13 data burned for dev)",
- "current_milestone": "R14 tracks: T1 real-browser trigger recalibration on burned RP13 data; T2 released-code comparator pool + dev margins; T3 PREREG_R14 claims + power; T4 R14 look (owner yes). Fable session resumed 20:10Z. D4 scoring rerunning detached.",
+ "phase": "R14 real-world (PLAN_REALWORLD.md)",
+ "current_milestone": "W1 harness (fresh Sonnet session after Fable handoff), W2 metrics (session_01DiwyE3hRXofNpQVnLDmK7s, Sonnet), W3 ML (session_01DiwyE4e6dnFJUcwPwZBN52, Opus), W4 prereg later (Opus). Fable session writing HANDOFF_W1.md, then archived.",
  "completed": [
   "Amendment RP13-1 registered before any window (691ca83)",
   "pre-registration hash manifests + GitHub push-event evidence (2cdf4f7, 0fa9026)",
@@ -19,112 +19,27 @@
   "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)"
  ],
  "live_sessions": {
-  "r14_fable": "session_01DiwyE24NoSTbHSzsEbVvJB (T2, T3)",
-  "r14_t1": "session_01DiwyE4e6dnFJUcwPwZBN52 (T1 trigger, branch claude/r14-t1)"
+  "w1_harness": "session_01DiwyE2XRVe9BGL64DKtF3w (Sonnet, from HANDOFF_W1.md @87099187)",
+  "w2_metrics": "session_01DiwyE3hRXofNpQVnLDmK7s (Sonnet)",
+  "w3_ml": "session_01DiwyE4e6dnFJUcwPwZBN52 (Opus)",
+  "fable_r14": "archived 21:10Z after handoff 87099187 (total cost ~$176)"
  },
- "detached_jobs": [
-  "d4 slice 0 (dev_slice.sh d4 0 9 4; log pipeline/r14/dev_queue/d4_slice0.log in the r14 worktree)",
-  "keep-alive wait for D4 completion"
- ],
+ "detached_jobs": [],
  "scheduled": [
   "3-hourly report trig_015F1aftGsG5fBpu6bpW8gEb re-enabled 20:10Z",
   "hourly check-in via send_later"
  ],
- "next_action": "commit D4 verdict when its scoring ends (LEDGER dev_result); monitor the Fable session (it owns T1-T3); hourly check-ins; report every 3 h",
+ "next_action": "event-driven: relay milestones from W1/W2/W3; 3-hourly report; when W1's pilot margins and W3's candidate are in, start W4 (Opus, short) for power analysis + PREREG_R14; freeze/draw/launch need the owner (pre-approval suspended)",
  "last_checkin": "2026-11-03T05:03Z",
- "fable_session": {
-  "session": "session_01DiwyE24NoSTbHSzsEbVvJB",
-  "branch": "claude/r14-fable",
-  "resumed_utc": "2026-11-03T20:12Z",
-  "tracks": {
-   "T1": "real-browser trigger recalibration on burned RP13 data (LEDGER hypothesis before training)",
-   "T2": "released-code comparator pool + adapter + dev margins",
-   "T3": "PREREG_R14 claims (QoE_lin, rebuffer_s vs each comparator, Holm) + power from T2 margins x RP13 shrinkage",
-   "phaseB": "review fixes H1-H3/M1-M5/lows then TESTS.md rerun"
-  },
-  "done": [
-   "Phase A AUDIT_R14F.md (98 findings)",
-   "Phase B tooling T1-T5 + 29-command TESTS.md sweep",
-   "R14F-dev-1 planner ablation (descriptive; trigger carries the gains)",
-   "R14F-dev-2 variants: all REJECT, r11c stays"
-  ],
-  "extra_keys_from_session": {
-   "open_failures": [
-    "publication workflow wf_8d41e1e2-890: related-work verification, paper sections and critic failed on the usage limit; to rerun after the audit",
-    "RP13: 0/6000 at relaunch 05:27Z (previous run lost to the usage limit)",
-    "ghost mirror push blocked: add_repo ghostCODERWEB/fc-abr denied by the auto-mode classifier in the Fable session"
-   ]
-  },
-  "updated_utc": "2026-11-03T21:09Z",
-  "check_in_trigger": "trig_011upqwNBoHLe7iyePv24aKy (hourly, :17)",
-  "d4_watcher": "background bash polls origin/main every 5 min for the D4 dev_result line; also the keep-alive wait",
-  "last_owner_report_utc": "2026-11-03T20:21Z",
-  "next": [
-   "commit agents' outputs as they land",
-   "T1: append the LEDGER hypothesis line, then launch the recalibration (runner sessions for CPU)",
-   "T2: implement the chosen pool + adapter + defaults table + gate enforcement + PREREG pool section + AUDIT pool audit table",
-   "T3: owner decisions on n and per-seed rule",
-   "browser pilot on the burned RP13 week or rp9 once the pool exists"
-  ],
-  "owner_preapproval_20:40Z": {
-   "what": "freeze, draw of a never-read week, browser launch (M=50)",
-   "conditions": [
-    "every self-test passes: gate, comparator vendoring + upstream-diff test, harness, claim14, keeper/kill, import-graph",
-    "lock checks OK: rp10, s11, r13 and the new r14",
-    "prereg14_check.py reports no TODO or gap",
-    "T1 decision (ACCEPT/REJECT from session_01DiwyE4e6dnFJUcwPwZBN52) recorded before the freeze"
-   ],
-   "then": [
-    "freeze",
-    "commit draw seed",
-    "draw",
-    "build + commit week cache",
-    "simulator looks",
-    "launch 50-machine browser look (hand off / archive so 49 slots are free; coordinator plays m0)"
-   ],
-   "rules": "log each step in LEDGER/DECISIONS; one line to the coordinator per step; any failed condition -> no freeze; a FAILED simulator look -> no browser launch without the owner"
-  },
-  "HOLD": {
-   "utc": "2026-11-03T20:59Z",
-   "what": "R14 freeze, draw and launch on HOLD; the owner's 20:40Z pre-approval is SUSPENDED (coordinator 20:58Z; PLAN_REALWORLD.md on main d838bd82: unmodified dash.js player for every arm, ML in-browser via the custom ABR-rule API, comparators dash.js Dynamic, dash.js BOLA, RobustMPC, Fugu from released code, VMAF metrics)",
-   "carry_over_work_running": [
-    "T2 part A: Puffer vendoring (manifest, upstream-diff test, C++ shim, released14.py) + tests",
-    "T4: committed week cache command + worker pre-setup brief",
-    "RP13-week window cache build (CPU)"
-   ],
-   "paused": [
-    "Sabre BOLA side track (not in the new plan's pool; partial files on disk; resume if the owner keeps the current R14 plan)"
-   ],
-   "not_to_do": [
-    "freeze",
-    "draw",
-    "launch",
-    "sim looks"
-   ]
-  },
-  "T2_partA_done": {
-   "commit": "3df21c50",
-   "what": "vendor14.py + manifest14.json (108 files) + test_vendor14 (--online ok); puffer_shim C++ adapter (4 arms, selftest OK); released14.py PufferArm/build_released/fetch_none/bind_sim; comparator_defaults14.json (registered: fugu, bba, mpc, robustmpc); 13 tests pass; parity on 200 rp9 windows",
-   "tarballs": "third_party/npm/dashjs-5.2.1.tgz (26 MB) and puffer-models/bbr-20220115-1.tar.gz (8 MB) are NOT in git (.gitignore *.tgz/*.tar.gz); re-fetched by `python pipeline/r14/vendor14.py fetch` and verified by sha256 (`verify`)",
-   "wiring_pending": [
-    "from_findings14.rule_for 'none' -> released14.fetch_none; _init/_one build_released + bind_sim; arms_def released arms, old arms desc_*",
-    "claim14.comparators() = released14.registered(); gate_r14.pool_specs via build_released; gate refuses table/manifest hash != lock",
-    "realplayer14/control.py make_policy/bind; player.html rule 'none'",
-    "rp14_machine_setup.sh: apt libyaml-cpp-dev nlohmann-json3-dev cmake g++; released14.py build; vendor14.py fetch+verify",
-    "lock_r14 covers manifest14.json, puffer_shim/** (not build/), comparator_defaults14.json, released14.py"
-   ]
-  },
-  "T1_decision": {
-   "verdict": "REJECT (T1 session_01DiwyE4e6dnFJUcwPwZBN52, 21:00Z)",
-   "candidate": "r11c stays the R14 candidate",
-   "evidence": "CV pick (thr x2.0, steady test from second 3, margin 1 s) cuts held-out false abandonments 258->158 on r10b_obs but misses rise 2->3 and 2->19 on r11c_pilot (censored, upper bound); RP13 logs have no per-second progress (descriptive: 0.263 abandons/window real vs 0.195 sim replay)",
-   "commits": "claude/r14-t1 36a5100; LEDGER dev_result 46c31ca on main"
-  },
-  "rp13_week_cache": "datasets/puffer/windows6_rp13.npz (+.json), commit ba219389, 6000 windows, sha256 90dceff0...16c9f7; T1 session informed",
-  "carry_over_work_running": [
-   "T4: committed week cache command + worker pre-setup brief (sonnet)"
-  ],
-  "D4": "landed 21:04Z on main (26869652): no effect, not accepted; r11c stays",
-  "ENDED": "2026-11-03 21:10Z: owner switched to PLAN_REALWORLD; work handed to a fresh session via pipeline/r14f/HANDOFF_W1.md; T4 agent stopped mid-way; hourly check-in deleted; nothing frozen, drawn or launched"
+ "updated": "2026-11-04T01:03Z",
+ "r14_realworld": {
+  "W1": "session_01DiwyE2XRVe9BGL64DKtF3w resumed 01:02Z: pilot starting; replay parity 0 differences (RobustMPC 265/265, Fugu 299/299, ML 270/270)",
+  "W2": "done ab26f35 (archived)",
+  "W3": "session_01DiwyE4e6dnFJUcwPwZBN52 resumed 01:02Z: round 3 (grid 15cfd12e) + retrain; runners 1-4 resumed (54/64, 16/32, 12, 16/36 parts)",
+  "W4": "done c5448f2 (archived)",
+  "media": "r14-media 75084ad; vmaf_table 1c9dc20; ssim_table 9bbf3532",
+  "browser": "Chrome for Testing 141 (owner-approved) 2c59745f",
+  "audit_workflow": "wf_316d04fd-9f1 resumed 01:02Z (task wtcjgor3o)",
+  "pause": "owner pause 00:27Z-01:01Z, clean restart done"
  }
 }
