@@ -991,3 +991,21 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Each iteration (R19a, R19b, ...) is a new variant on top of R15. R15 itself is never changed. Each iteration is logged here with its change and its dev-check result before the next starts. The PASS criterion of the 2026-11-08 entry is fixed for every iteration.
 - All iterations use the R18 windows as development data, so repeated tuning on them overfits. That is why the dev check is never evidence. The number of iterations will be disclosed in the paper.
 - The confirmatory full-scale test happens only after a dev PASS. It needs a new pre-registration (frozen candidate, same bar as R18, disclosure of the design history) and a fresh never-read Puffer draw (one draw), with an independent review before freeze. Browser fix B must be in place and checked with a short browser timing smoke test on dev windows before the full run.
+
+## 2026-11-08 R19 goal widened (owner): remove every R15 weak spot, not only startup
+- The owner wants a controller worth publishing: it should pass all comparisons, not only the registered gate. The dev-check criterion of the 2026-11-08 entry stays the minimum. On top of it, the **R19 target** (stricter; dev only) adds three conditions, all on the simulator R18 windows:
+  - (a) no loss in the 76-cell informational family (w3_secondary_losses_informational empty);
+  - (b) no comparator significantly better on the 2 descriptive excluded cells (BOLA rebuffer_ratio, Fugu vmaf_mean);
+  - (c) the 80-cell cross-check is clean.
+- **Known R15 weak spots to remove:**
+  - Simulator:
+    - pooled startup vs ThroughputRule/BOLA (binding);
+    - delivered_bitrate_kbps vs Fugu;
+    - vmaf_p5 vs Fugu;
+    - ssim_db_abs_change vs Fugu;
+    - total_bytes vs BOLA.
+  - Browser:
+    - startup vs ThroughputRule/BOLA (binding, plus about 23 ms first-frame latency in the service path);
+    - delivered bitrate vs Fugu (−61.7 kbps);
+    - BOLA rebuffer is a tie (z 0.6), not a win.
+- Some of these may be true trade-offs (Fugu buys bitrate/VMAF tails with more stalls). If after iterations a weak spot cannot be removed without losing a primary or a stall result, it is reported as a trade-off, never hidden. The target never replaces the registered bar for the confirmatory test.
