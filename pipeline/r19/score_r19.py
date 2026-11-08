@@ -48,8 +48,14 @@ def vec(A, rows, ids, m):
     return np.array([np.nan if (x := A._metric(rows[i]["m"], m)) is None else x for i in ids], dtype=float)
 
 
+VMAF_MARGIN = 0.5  # DECISIONS 2026-11-08 09:20: non-inferiority margin of the vmaf_mean cells in the do-no-harm rule (other cells: 0)
+
+
 def primary_cells(A, ml, base, comps, ids, boot):
-    """Paired variant - R15 on the 10 primary cells (difference of ML advantages; positive = variant better)."""
+    """Paired variant - R15 on the 10 primary cells (difference of ML advantages; positive = variant better).
+    strict: one-sided p that the variant is worse (margin 0), Holm over 10 (the rule before the 09:20 decision, kept alongside).
+    tolerant (the rule now): the same test with margin 0.5 on the vmaf_mean cells, 0 on the others, Holm over 10: a cell is 'harmed' when the variant is significantly worse
+    than -margin. For the vmaf cells the non-inferiority p (H0: diff <= -0.5; small = non-inferior) is reported next to it, with its Holm over the 3 vmaf cells."""
     spec = A.default_tests()
     diffs, meta = [], []
     for t in spec:
@@ -62,11 +68,21 @@ def primary_cells(A, ml, base, comps, ids, boot):
         meta.append((c, m))
     out = []
     for (c, m), d, bm in zip(meta, diffs, boot.means_many(diffs)):
-        out.append({"comparator": c, "metric": m, "diff_advantage_mean": float(d.mean()), "ci95": A._ci(bm),
-                    "p_worse": (1 + int(np.sum(bm >= 0.0))) / (len(bm) + 1)})
+        mg = VMAF_MARGIN if m == "vmaf_mean" else 0.0
+        e = {"comparator": c, "metric": m, "margin": mg, "diff_advantage_mean": float(d.mean()), "ci95": A._ci(bm), "p_worse": (1 + int(np.sum(bm >= 0.0))) / (len(bm) + 1),
+             "p_worse_tol": (1 + int(np.sum(bm + mg >= 0.0))) / (len(bm) + 1)}
+        if m == "vmaf_mean":
+            e["p_noninferior"] = (1 + int(np.sum(bm + mg <= 0.0))) / (len(bm) + 1)
+        out.append(e)
     adj, rej = A.holm([o["p_worse"] for o in out], ALPHA)
-    for o, a, r in zip(out, adj, rej):
+    adj_t, rej_t = A.holm([o["p_worse_tol"] for o in out], ALPHA)
+    vi = [i for i, o in enumerate(out) if "p_noninferior" in o]
+    adj_ni, _ = A.holm([out[i]["p_noninferior"] for i in vi], ALPHA)
+    for o, a, r, at, rt in zip(out, adj, rej, adj_t, rej_t):
         o["p_worse_holm"], o["significantly_worse"] = a, bool(r)
+        o["p_worse_tol_holm"], o["significantly_worse_tol"] = at, bool(rt)
+    for i, a in zip(vi, adj_ni):
+        out[i]["p_noninferior_holm3"] = a
     return out
 
 
@@ -125,14 +141,14 @@ def changed(ml, base, thr):
 
 def md(r):
     v = r["variant"]
-    L = [f"# R19 simulator development check: {v} vs R15", "",
+    L = [f"# R19 simulator development check: {v} vs R15 (do-no-harm: vmaf margin 0.5; old strict result alongside)", "",
          "Development data only (the R18 draw windows); a pass is not evidence (DECISIONS 2026-11-08).", "",
          f"**{'PASS' if r['PASS'] else 'FAIL'}** per the DECISIONS criterion: gate_holds={r['gate']['gate_holds']}, min primary z={r['gate']['min_z']:.3f} (bar {Z_BAR}), "
-         f"{r['gate']['secondary_violations']} secondary violation(s) of {r['gate']['family_size']}, significantly worse than R15 on {r['paired_primary_n_significantly_worse']} of 10 primary cells.", "",
+         f"{r['gate']['secondary_violations']} secondary violation(s) of {r['gate']['family_size']}, harmed vs R15 (vmaf margin 0.5) on {r['paired_primary_n_significantly_worse']} of 10 primary cells; the old strict rule: {r['paired_primary_n_significantly_worse_strict']} of 10 ({'PASS' if r['PASS_strict_old_rule'] else 'FAIL'}).", "",
          "| criterion | value | ok |", "|---|---|---|",
          f"| gate_holds | {r['gate']['gate_holds']} | {r['criterion']['gate_holds']} |",
          f"| all 10 primary z >= {Z_BAR} | min {r['gate']['min_z']:.3f} | {r['criterion']['all_z_ge_4']} |",
-         f"| no primary cell significantly worse than R15 (Holm 10, one-sided 0.05) | {r['paired_primary_n_significantly_worse']} cells | {r['criterion']['not_worse_than_R15']} |", "",
+         f"| no primary cell significantly worse than R15 beyond its margin (vmaf 0.5; Holm 10, one-sided 0.05) | {r['paired_primary_n_significantly_worse']} cells | {r['criterion']['not_worse_than_R15']} |", "",
          "## Primary z", "", "| cell | z |", "|---|---|"]
     L += [f"| {k} | {z:.2f} |" for k, z in r["gate"]["primary_z"].items()]
     L += ["", "## analysis14 80-cell cross-check violations", ""]
@@ -144,8 +160,8 @@ def md(r):
     L += [f"- {x['metric']} vs {x['comparator']}: {x['ml_advantage']:.5g} [{x['ci95'][0]:.5g}, {x['ci95'][1]:.5g}]" for x in t["informational_losses"]] or ["- none"]
     L += ["", "Excluded cells: " + "; ".join(f"{k}: advantage {e['advantage']:.5g}, z {e['z']:.2f}" for k, e in t["excluded_cells"].items())]
     L += ["", "## Paired variant - R15 on the 10 primary cells (difference of ML advantages; positive = variant better)", "",
-          "| comparator | metric | diff | 95% CI | p(worse) | Holm p | sig. worse |", "|---|---|---|---|---|---|---|"]
-    L += [f"| {c['comparator']} | {c['metric']} | {c['diff_advantage_mean']:.5g} | [{c['ci95'][0]:.5g}, {c['ci95'][1]:.5g}] | {c['p_worse']:.4f} | {c['p_worse_holm']:.4f} | {c['significantly_worse']} |"
+          "| comparator | metric | diff | 95% CI | margin | p(worse beyond margin) | Holm p | harmed (new rule) | strict Holm p | strict | p non-inferior (vmaf; Holm 3) |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+    L += [f"| {c['comparator']} | {c['metric']} | {c['diff_advantage_mean']:.5g} | [{c['ci95'][0]:.5g}, {c['ci95'][1]:.5g}] | {c['margin']} | {c['p_worse_tol']:.4f} | {c['p_worse_tol_holm']:.4f} | {c['significantly_worse_tol']} | {c['p_worse_holm']:.4f} | {c['significantly_worse']} | {('%.4f (%.4f)' % (c['p_noninferior'], c['p_noninferior_holm3'])) if 'p_noninferior' in c else ''} |"
           for c in r["paired_primary"]]
     L += ["", "## Windows", "", "```", json.dumps(r["windows"], indent=1), "```", "", "## startup_time_s: ML advantage over dash.js arms (positive = ML starts faster)", "",
           "| stratum | arm | vs Thr (s) | 95% CI | vs BOLA (s) | 95% CI |", "|---|---|---|---|---|---|"]
@@ -193,12 +209,13 @@ def main():
               "excluded_cells": exc, "c_80_cell_crosscheck_clean": cc["n_violations"] == 0, "secondary_cells_checked": g["secondary_cells_checked"]}
     target["R19_TARGET_MET"] = False
     crit = {"gate_holds": bool(g["gate_holds"]), "all_z_ge_4": bool(len(z) == 10 and min(z.values()) >= Z_BAR),
-            "not_worse_than_R15": not any(p["significantly_worse"] for p in prim)}
+            "not_worse_than_R15": not any(p["significantly_worse_tol"] for p in prim)}
+    crit_strict = {**crit, "not_worse_than_R15": not any(p["significantly_worse"] for p in prim)}
     target["R19_TARGET_MET"] = bool(all(crit.values()) and target["a_no_76_cell_informational_losses"] and target["b_no_comparator_better_on_excluded_cells"] and target["c_80_cell_crosscheck_clean"])
-    r = {"variant": v, "PASS": all(crit.values()), "target": target, "criterion": crit, "analysis14_sha256": A14, "B": b, "seed": SEED,
+    r = {"variant": v, "PASS": all(crit.values()), "PASS_strict_old_rule": all(crit_strict.values()), "criterion_strict": crit_strict, "target": target, "criterion": crit, "analysis14_sha256": A14, "B": b, "seed": SEED,
          "gate": {"gate_holds": bool(g["gate_holds"]), "primary_all_rejected": g["primary_all_rejected"], "secondary_ok": bool(g["secondary_ok"]), "primary_z": z,
                   "min_z": min(z.values()), "family_size": cc["family_size"], "secondary_violations": cc["n_violations"], "violations": cc["violations"]},
-         "paired_primary": prim, "paired_primary_n_significantly_worse": sum(p["significantly_worse"] for p in prim),
+         "paired_primary": prim, "paired_primary_n_significantly_worse": sum(p["significantly_worse_tol"] for p in prim), "paired_primary_n_significantly_worse_strict": sum(p["significantly_worse"] for p in prim),
          "paired_all_metrics": all_metrics(A, ml, base, ids, b), "startup": startup(A, ml, base, comps, ids, b),
          "windows": changed(ml, base, comps["dashjs_throughput"])}
     out = HERE / f"SIMCHECK_R19{v[3:]}{'_half' + half if half else ''}"
@@ -209,7 +226,7 @@ def main():
     for f in ("gate.json", "GATE.md"):
         shutil.copy(d / f, rd / f)
     print(json.dumps({"PASS": r["PASS"], **crit, "min_z": r["gate"]["min_z"], "secondary_violations": cc["n_violations"], "target_met": target["R19_TARGET_MET"], "n_informational_losses": len(losses),
-                      "worse_cells": r["paired_primary_n_significantly_worse"]}))
+                      "worse_cells": r["paired_primary_n_significantly_worse"], "PASS_strict_old": r["PASS_strict_old_rule"], "worse_cells_strict": r["paired_primary_n_significantly_worse_strict"]}))
 
 
 if __name__ == "__main__":
