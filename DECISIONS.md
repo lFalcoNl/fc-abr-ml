@@ -1260,3 +1260,7 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Simulator preflight on e2388701:** PASS. PREFLIGHT 8 rows 0 differ; PREFLIGHT_DEV r19n 20 rows 0 differ; r15 20 rows 0 differ.
 - **Next:** ONE draw (draw19.py --go, seed 19, N=6000) on a fresh container. Re-run --check-listing first, which must MATCH LISTING19 sha 928c698c. The draw files are committed to claude/r19-kit; their shas go into the launch line.
 - From now on no claim, bar, size or rule changes. Nobody reads an R19 outcome before "R19 verdict unblocked" is written here.
+
+## 2026-11-08 22:00 (UTC+2) R19 draw: operational note (no data read)
+- draw19.py --go exceeded the 2 h tool-call cap twice (each run reached about 66 of 70 first-week days). Each time it was re-run under the registered restart rule: DRAW19.json was reused and the month order was identical, "RESTART 1" was logged, and no draw19.json was written.
+- **Decision:** if run 3 also times out, the SAME command runs as a detached process, watched by tracked waits. A death before draw19.json exists is a crash under the restart rule. No code or parameter changes.
