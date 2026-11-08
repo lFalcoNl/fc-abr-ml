@@ -1264,3 +1264,16 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 ## 2026-11-08 22:00 (UTC+2) R19 draw: operational note (no data read)
 - draw19.py --go exceeded the 2 h tool-call cap twice (each run reached about 66 of 70 first-week days). Each time it was re-run under the registered restart rule: DRAW19.json was reused and the month order was identical, "RESTART 1" was logged, and no draw19.json was written.
 - **Decision:** if run 3 also times out, the SAME command runs as a detached process, watched by tracked waits. A death before draw19.json exists is a crash under the restart rule. No code or parameter changes.
+
+## 2026-11-09 00:00 (UTC+2) R19 DRAW DONE; R19 LAUNCH LINE
+- **Draw** (one draw, seed 19; run 3 completed rc 0 after two restarts under the restart rule, logged in DRAW19.json):
+  - claude/r19-kit 4991f865 + 988e0623; files are byte-identical at pipeline/r19/draw and pipeline/r14/w3/r19/draw.
+  - n = 6000 (3000 slow / 3000 normal), 5139 recordings, 0 overlap with the R18 draw recordings.
+  - Months in seed order: 2025-02, 2026-06, 2025-04, 2026-09, 2025-07, 2026-02, 2025-06, 2025-09, 2025-05, 2025-10. Each gives 300+300.
+  - No shortfall; no reserve used. natural_slow_share 0.04015.
+- **LAUNCH LINE (registered):**
+  - kit = claude/r19-kit 988e062347236d34910d6d20672cc2357738de52
+  - R19_DRAW19_JSON_SHA256 = cd9a1ff22d9e8751647e704cfe90842cd44d8ef6e47485038c9d08dd783a768e
+  - R19_DRAW19_NPZ_SHA256 = 9d1c1df2d7c629ab33a345c85bc3bfa184ace8e836983dcf1b29b2d890190305
+  - Browser: `r19_run.sh K 60` for K = 0..59 (pipeline/r19/ops/WORKER_SETUP.md §B). Simulator: conf_r19 run on the same draw, in 4 shards.
+- Blind: nobody reads rows, logs or scores before "R19 verdict unblocked".
