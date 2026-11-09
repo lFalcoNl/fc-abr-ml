@@ -18,3 +18,6 @@ Rows go to claude/r19R-S. Same kit, same draw, same slice rule (list id % 60 == 
 - 58: worker 28 declined (nothing run); 58 → worker 45 (session_01HMsBgVNBd5kW8yYKykiLou), 05:07
 - 5 → worker 13 (session_01HMsBgZErTRCBH35Dbaqif7), 05:07
 - spares done: 32, 37
+
+## Replays (r19H, WORKER_SETUP §D), 2026-11-09 14:45 UTC+2
+w2: 0–3 · w14: 4–7 · w17: 8–11 · w21: 12–15 · w24: 16–19 · w25: 20–23 · w31: 24–27 · w32: 28–31 · w34: 32–35 · w37: 36–39 · w38: 40–43 · w39: 44–47 · w40: 48–51 · w7: 52–55 · w9: 56–59
