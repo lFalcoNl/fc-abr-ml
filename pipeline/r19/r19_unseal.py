@@ -13,6 +13,7 @@ from pathlib import Path
 
 OUTPUTS = {"verdict": ("r19_verdict.json", "UNSEAL_ONCE_MARKER.json"), "sim": ("CONF19_SIM.json", "CONF19_SIM.md")}
 SKIP = {".git", "node_modules", "__pycache__"}
+SEARCH = ("pipeline/r19", "pipeline/r14/w3/r19")      # plus the --out dir (checked separately)
 
 
 def branch_of(kind: str) -> str:
@@ -33,9 +34,10 @@ def unblocked_line(root) -> str | None:
 def existing_outputs(kind: str, root, out_dir) -> list[str]:
     names = set(OUTPUTS[kind])
     found = [str(Path(out_dir) / n) for n in names if (Path(out_dir) / n).exists()]
-    for dp, dns, fns in os.walk(root):
-        dns[:] = [d for d in dns if d not in SKIP]
-        found += [str(Path(dp) / n) for n in fns if n in names]
+    for sub in SEARCH:                                       # post-freeze guard fix (DECISIONS 2026-11-09 16:20): R19 paths only; R18's committed marker etc. are ignored
+        for dp, dns, fns in os.walk(Path(root) / sub):
+            dns[:] = [d for d in dns if d not in SKIP]
+            found += [str(Path(dp) / n) for n in fns if n in names]
     return sorted(set(found))
 
 
