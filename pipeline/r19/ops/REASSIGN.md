@@ -14,3 +14,4 @@ Rows go to claude/r19R-S. Same kit, same draw, same slice rule (list id % 60 == 
 - 57 → worker 11 (session_01HMsBgZUg9xp31bLrzLGytG), 05:06
 - 58 → worker 28 (session_01HMsBgYHQhtWGuhpFmMRWCx), 05:06
 - 59 → worker 46 (session_01HMsBgXPypeGVZLBK641Bfy), 05:06
+- 5: own worker held its run for a human go-ahead and was archived unstarted (no claude/r19-5 rows); slice 5 → next worker that reports done
