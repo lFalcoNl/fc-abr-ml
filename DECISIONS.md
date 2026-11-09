@@ -1399,3 +1399,11 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - author details are placeholders;
   - 2–4 Ukrainian subject-matter sources need adding;
   - 4 DOIs carried over from the earlier paper have not been re-verified.
+
+## 2026-11-10 01:15 (UTC+2) R19 independent audit: interim record (checks 2, 3, 4, 8 done; 1, 5, 6, 7, 9–12 pending)
+- Audit per pipeline/r19/AUDIT_R19_HANDOFF.md §4, read-only agents, nothing unsealed or re-run. Interim result in pipeline/r19/AUDIT_R19_RESULT.md.
+- Check 2: simulator PASS reproduces exactly with independent code (0.0 difference on every z, NI bound and Holm p); no pre-fix Fugu rows.
+- Check 3: event order correct; prereg and r19_bar.py byte-identical freeze→unseal; post-freeze diffs touch no statistic; markers contain no outcome; no rows after verdict unblocked.
+- Check 4: bar legitimate as registered; MAJOR: margins set after R18/dev numbers were known and R15 meets them; browser startup p99 −1.18 s vs Thr (significant); effects small at the natural mix. Refuter pending.
+- Check 8: ~335 article numbers, 0 mismatches; disclosure gaps (replays, Fugu caveats, excluded cells, tail violations) and over-claims listed with exact fixes.
+- No blocker so far. Go/no-go not decided. Weekly usage limit reached; agents are resumable.
