@@ -1,0 +1,224 @@
+{
+ "report_commit": "fa87dddcb54af4bf47d4b4c2a0eed6334626f72a",
+ "command": "realdash14/r19_report.py --out /tmp/claude-0/-home-user-fc-abr-ml/2c96129c-b5cd-5870-9230-dac23c12d1a6/scratchpad/report --n 60 --expect 6000 --draw-dir pipeline/r19/draw",
+ "n_expected_windows": 6000,
+ "arms": [
+  "ml",
+  "dashjs_throughput",
+  "dashjs_bola",
+  "robustmpc",
+  "fugu"
+ ],
+ "n_expected_sessions": 30000,
+ "identity_table": {
+  "ml": {
+   "config": "r19n",
+   "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
+   "frozen_verified": true
+  }
+ },
+ "identity_table_sha256": "54e484419dc26764724cd400a4e633a0d00449eb483f5b31aec2fa55a1eed667",
+ "draw_files_sha256": {
+  "draw19.json": "cd9a1ff22d9e8751647e704cfe90842cd44d8ef6e47485038c9d08dd783a768e",
+  "DRAW19.json": "02b2ed3ebfe8f3f8a8c83a418f8bfe728af6c8ba344352aa60ed1f077114e237",
+  "draw19_windows.sha256": "cde7364fbf1bc8d689a9737e98cfbb3817464b24994569619d5db73461678f2c",
+  "draw19_windows.npz": "9d1c1df2d7c629ab33a345c85bc3bfa184ace8e836983dcf1b29b2d890190305"
+ },
+ "natural_slow_share": 0.04015,
+ "input_hashes": {
+  "realdash14/r19_report.py": "170382a5c96534891444e5f6c6f5a604d1eff3143b611dfbc2ff6a3238cb6898",
+  "realdash14/r19_verdict.py": "0363aef40e2f0c4090ebb4df735acc97fb7e1b5d74103e7f67ab2f0b23360096",
+  "realdash14/r19_identity.py": "9d422bbf5652402268f36425e8d4bd0c248231d3251837011901e87657a4a98b",
+  "realdash14/score_rows.py": "0459f6d78b8b37f0d3d8a38d3f9e5f54d3e19f1cbbd2861b33dff1fe1a953319",
+  "pipeline/r14/metrics/score_session.py": "2c77ea26c7aa60e40be90d1bff4251d719502b67e7a63905194af02f11bc8557",
+  "realdash14/onscreen.py": "d57cb66ab35d6f2c91b4edc4b57637e7eca093e93932abe56cb0d45a6533a111",
+  "pipeline/r14/media/vmaf_table.json": "c6f41c3ba249f9f054ccd70a34e47390563410710136c59522f1b6ea5364567e",
+  "pipeline/r14/media/ssim_table.json": "fe90b2f6f4d7f29eb1199c5a01408694f6201d09771e01f48333a2c02e317494"
+ },
+ "tips": {
+  "claude/r19-0": "d2f77902d7e2f32af50b7e2b13caa959fd547302",
+  "claude/r19-1": "9e456b07955ced1ff6bf715748ddd70afb51e022",
+  "claude/r19-2": "90da92ad0afcf6aae513ba2dc676ff12943b458f",
+  "claude/r19-3": "c0dbd99dc098b879bddc64b3c1322cf1616a8764",
+  "claude/r19-4": "d10c7deed1de45fa96e95d87c38e87341d8d7f10",
+  "claude/r19-6": "09d607c68d0655555c074bda76b23933a0e6591a",
+  "claude/r19-7": "88b9f3766b5eca8dbc26cdb25c175ed717f7b3e7",
+  "claude/r19-8": "7e3f5d4ca6aae323b449c814aaf6f6aeeb0d5557",
+  "claude/r19-9": "28e6acb2b4f5faaa87616aa165c4642a2c7cb5e2",
+  "claude/r19-10": "758b4e280663355906d49852bea6b02bf57f75aa",
+  "claude/r19-11": "cb11deefa5c8c04dd3f186e217812404e5f74028",
+  "claude/r19-12": "a5af93dee9e3039a720c530a044f8980df8dab79",
+  "claude/r19-13": "713d2f6f79eed26dad2ddef704b950b28b1ffb69",
+  "claude/r19-14": "245ef36ccb54d6497dfef872515a5c9f1e98161b",
+  "claude/r19-15": "eb46729417f3fdc75121cbea9eb74802ecc43686",
+  "claude/r19-16": "3f6c294db8f90e2e408c9ab102716cecbfd8bf0c",
+  "claude/r19-17": "6fa8e0a6493b8629125ba4bedafb7b64381ffea9",
+  "claude/r19-18": "a07a964803717b99e66926c6b8f89fa8d0ce41ea",
+  "claude/r19-19": "5c1b67b2cb416b1f304e54ceb009a945c0f7f038",
+  "claude/r19-20": "3ff659928094b3664d9fb8b1f65b22226bfe56fd",
+  "claude/r19-21": "2a98e19de1e0b95a6540476dfa5ab9e670443f5f",
+  "claude/r19-22": "bf98e018aafd47604a6a31c3e6fc6d5c1d4c194c",
+  "claude/r19-23": "b3bcce23560e16b69ff36557dceba402c97594b6",
+  "claude/r19-24": "5f53a6f349ee4e512149740e1f2db4ceef5bd45b",
+  "claude/r19-25": "0725c3cd0a1a5b9c829d75d39b5581e7abb91abb",
+  "claude/r19-26": "c90dfae58a2dcc1e8c4348600939f2f2755b7220",
+  "claude/r19-27": "458472527b65b096c3e2000933344b3e1f951985",
+  "claude/r19-28": "c4b0457979a27039373bed05237a4936916895d1",
+  "claude/r19-29": "27d837d8706d986102a9d20395189d72ef8c7dae",
+  "claude/r19-30": "c9857581e4f3020ec85b6e55630a91311e78c4b3",
+  "claude/r19-31": "97c279e95ea35f4894379e139a0323f6b23d7810",
+  "claude/r19-32": "fc638e6ddefeb3c137cf9f0716c33ab8fdd99aac",
+  "claude/r19-33": "317e2ee928d8f680b7397895ce3b10d1308f9ef1",
+  "claude/r19-34": "04c3a065715387f9b0ab504fae9868e897694fa0",
+  "claude/r19-35": "25f33f28871dc37fce70a8dfac9ad742203cd21d",
+  "claude/r19-36": "3277d361a8cae80e9d9b39a4b8d9c064723241b0",
+  "claude/r19-37": "a025c12ca0b0c59560978aee9be47ae2386aa4f1",
+  "claude/r19-38": "1ed12c2497e2e849514d049ed37cd671c76a8597",
+  "claude/r19-39": "a3726f50b7e527342ee32d7e20a22654cde70793",
+  "claude/r19-40": "baf991594196719117a9fd9d4edf83dac5adcf24",
+  "claude/r19-41": "492e15779b23c680f4692bc722f2a61199d219d4",
+  "claude/r19-42": "0a1b993947b65040d6e9e2a3d9bfb009e218ab76",
+  "claude/r19-43": "ce0190168bf3f19e324ea6afcfe8833f6b715233",
+  "claude/r19-44": "b18ce8bd6e0ec0618d1d849a52d8015aa4677a8f",
+  "claude/r19-45": "d657707f4f030ba65a101d1187c9f28b5ebfbf1e",
+  "claude/r19-46": "cb0f7b786552fe4cd32fb228c17ab3b618741ad9",
+  "claude/r19-47": "e1d629b597ad030ca0d7909f45d8127e388e2a6a",
+  "claude/r19R-5": "0e8d612229f7515f3f857f553d04085b943b4a43",
+  "claude/r19R-48": "0f5c26db81550bfeb767951a390d9f4cb858ae43",
+  "claude/r19R-49": "50f18b9f364a46d249e496f6c0d307a8944a652f",
+  "claude/r19R-50": "607e8702961883c127f3cddc1e87149d7aca0a1f",
+  "claude/r19R-51": "96d6cf6b756a0e67871b09c48179bb17652808af",
+  "claude/r19R-52": "e54374427652346c84b1a711dd5bb6419f73233c",
+  "claude/r19R-53": "d5a2a93795e04c3f7461b5f1a73246e80ebc07d5",
+  "claude/r19R-54": "3a404d404c95b1ac20a168b9372e1747e39a7efe",
+  "claude/r19R-55": "0cfb4d033fa1a2a73ed754f62895b2e7c8660068",
+  "claude/r19R-56": "e7c55f960b79a111169d5f9f2b8f73046dbad80b",
+  "claude/r19R-57": "94a60bf960cabc36a6961920ec663bd73b5e6f9a",
+  "claude/r19R-58": "b258f6095db57d18d95feb57b94bbf62afeefdc0",
+  "claude/r19R-59": "3b57437861d0815191afef28ccfbfbcd5d4defd0",
+  "claude/r19H-0": "c62573177d3ad7668db5e1ef4bf9aa79979a59e6",
+  "claude/r19H-1": "2aa099eb6a1d0414896a78ff978936de0cfd6237",
+  "claude/r19H-2": "8b005dd06abe50fc0f307889ab6f6fd11619e953",
+  "claude/r19H-3": "48e53913e566d4b4df986dba36ec90e4f82453bc",
+  "claude/r19H-4": "ea2b86c7f72b30051f099e73424b3609d2c48aaf",
+  "claude/r19H-5": "1e791e0ee1aa972a1f2738d0930113a4b00577b7",
+  "claude/r19H-6": "a0435b0a0ba08dbb9f0aa3853b04b2503e6f7a13",
+  "claude/r19H-7": "dd8dd16ff5a91e25e225448fc2838f4d10284619",
+  "claude/r19H-8": "35d86313a2718cf41b4e4d759df9bcd08ed1fa77",
+  "claude/r19H-9": "2d99918a8d1f5232c5910ada989c1b7d727eb88c",
+  "claude/r19H-10": "70408335ccb0e780166af63ddfc2fd41a596c140",
+  "claude/r19H-11": "5194d578f6a75788e14ad83125539234daa2adc2",
+  "claude/r19H-12": "4666393bb77494a12e799658035f55d95aff69f8",
+  "claude/r19H-13": "8bca6071219fbfd6c21767ab99844affcd3a6ec3",
+  "claude/r19H-14": "ea5aa2d2a0b1fd92989a9fbfd1347022bea284db",
+  "claude/r19H-15": "5e6ffb78d803f701879c23524e9424d463c2d1ba",
+  "claude/r19H-16": "507d58ed5a24b9f0cbbb05d68a54c7118fc9a30f",
+  "claude/r19H-17": "ed04903d9806cd91e20ca4f269401ed2197407a4",
+  "claude/r19H-18": "d1e91dd47f37ba2211e870e40c03fb052e03e260",
+  "claude/r19H-19": "39029ef8a5782e4297a6f6cf1ce2474cf71cfb3a",
+  "claude/r19H-20": "592521ea94ab3841415bf16fd5809522fc9c23ec",
+  "claude/r19H-21": "ce580d2895df9d068fe9815afa3deeec992973cc",
+  "claude/r19H-22": "33b6cabc7d49074d1f7fe54fc2e0bece33eb8139",
+  "claude/r19H-23": "bacca39aed88e5df077ba0e7c329568a4c9daa80",
+  "claude/r19H-24": "f6bf8e5e33599df0c2d18e173482f0eb1de1f188",
+  "claude/r19H-25": "426fc3526c14a8d73e614edf819443c931488359",
+  "claude/r19H-26": "9fb1968b8e9f0e49d0fc87eef71cca4e90e1ae15",
+  "claude/r19H-27": "7af2cd2ff6fab5c3ba0bfc518056839e0a9fe0e8",
+  "claude/r19H-28": "34e235020e916ed04bb038431066f720b2f91dbe",
+  "claude/r19H-29": "9b340897b366de0e970a3ac6f44c11bdfea6433c",
+  "claude/r19H-30": "6ee1c8e1f5427ea187ba72ea74c1996439864d52",
+  "claude/r19H-31": "53830f021d14040b61f85b23150e1cabe463a115",
+  "claude/r19H-32": "e5071218ba6f29af8507359d4fb1a9aaf1d74edd",
+  "claude/r19H-33": "9e4e88106f911109736c233e2735e203c45bca2d",
+  "claude/r19H-34": "2b1abdc24accbdd186c1c0ce7483e82d5d3fbaa5",
+  "claude/r19H-35": "a08b135821a44a7f013f1d13ec27fec399a5234b",
+  "claude/r19H-36": "78d04efeb4e39b02a32821a92fc62a728b60fc78",
+  "claude/r19H-37": "2d6cb4b881af86abc914be0806721806235196bf",
+  "claude/r19H-38": "f34c0a4037978e4db26308b8193df023dfee323d",
+  "claude/r19H-39": "4914ed3c3e75c6588dfdee4f8f565c2d664211ae",
+  "claude/r19H-40": "dea828099a6799752218d08ab51ce4fb6c45cba5",
+  "claude/r19H-41": "f133bc993b84715e39eae6f379048794c8f3467b",
+  "claude/r19H-42": "ea3867a4ec434662183e331a9c4c85be2e8c7507",
+  "claude/r19H-43": "c5cfa62ad6348d1f1029f2aa2190a00db653a732",
+  "claude/r19H-44": "338b300c24ed2edc01b2c44005a88f8c70c169a6",
+  "claude/r19H-45": "df290de190c9daa05fd050d67534129b57490252",
+  "claude/r19H-46": "050525eaf5ef07cb13b09c1e44864ef44fb44ef2",
+  "claude/r19H-47": "a54fe5ef242714bc0c7fe58ee4771f60784bbf07",
+  "claude/r19H-48": "9fe6b33dd8bda2760732f4418e0f4a713aea4552",
+  "claude/r19H-49": "5f7327fd62ca6fe32f4f757bbb417bc4725ac155",
+  "claude/r19H-50": "7a5e4b32d674b3cbdaf34823f58126b93db28283",
+  "claude/r19H-51": "fdd73881c284399d81f29524896fd6081cbf6fce",
+  "claude/r19H-52": "9f5935ddf3d745b553886c1693b0c4a4facf78c3",
+  "claude/r19H-53": "f86cefccae968454fcc590c057efe824214e25e3",
+  "claude/r19H-54": "fabf5eda2c8c94c60cc465edfc414437d7edf90f",
+  "claude/r19H-55": "3ab4ebde8e6306a053e5e191506c75e6825ee909",
+  "claude/r19H-56": "369c41de576a0a919a778e1c03da4d5899ba9f1b",
+  "claude/r19H-57": "d8350555c207639fad735d4e45416a5946c0f587",
+  "claude/r19H-58": "4d418e3056515ee9c7d25a0ae550012fb9920879",
+  "claude/r19H-59": "d55e18a4e59c92af449b8eeae68552fd05152da9"
+ },
+ "branches_missing_count": 60,
+ "duplicate_window_rows": 0,
+ "unmatched_logs": 0,
+ "dup_policy": "first",
+ "row_sha256": {
+  "checked": 6000,
+  "unmatched_logs_ignored": 0
+ },
+ "env_values": [
+  "{\"chrome_sha256\": \"71a7c79ad74d531aae2c642228c14b2c0e80721f58e10df28a2b622e07ca21cc\", \"chrome_version\": \"Google Chrome for Testing 141.0.7390.37\", \"torch_build_sha\": \"9d29e9e1a046894a\", \"torch_git\": \"5c4886908584029761b579af026dcfb627c84070\", \"torch_version\": \"2.14.1+cu130\"}"
+ ],
+ "classes": {
+  "ARM": 35
+ },
+ "per_arm": {
+  "ml": {
+   "ok": 5997,
+   "ARM": 3
+  },
+  "dashjs_throughput": {
+   "ok": 6000
+  },
+  "dashjs_bola": {
+   "ok": 6000
+  },
+  "robustmpc": {
+   "ok": 5998,
+   "ARM": 2
+  },
+  "fugu": {
+   "ok": 5970,
+   "ARM": 30
+  }
+ },
+ "causes": {
+  "ml": {
+   "ARM:did not finish (timeout)": 3
+  },
+  "dashjs_throughput": {},
+  "dashjs_bola": {},
+  "robustmpc": {
+   "ARM:did not finish (timeout)": 2
+  },
+  "fugu": {
+   "ARM:did not finish (timeout)": 30
+  }
+ },
+ "unclassified": [],
+ "identity_failures": [],
+ "void_branches": [],
+ "ml_first_rung": {
+  "ml": {
+   "modal": 2,
+   "deviating": 0,
+   "n": 5997
+  }
+ },
+ "ml_first_rung_deviation_pct_of_windows": {
+  "ml": 0.0
+ },
+ "ml_cross_slot_first_rung_mismatch_windows": 0,
+ "replay_sessions": {},
+ "verdict_input": "OK",
+ "refusal_reasons": []
+}
