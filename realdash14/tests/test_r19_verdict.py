@@ -340,10 +340,10 @@ def test_m5_unseal_guard_decisions_line_outputs_and_pushed_marker(tmp_path):
     assert not UN.remote_marker_exists("verdict", work)
     (work / "DECISIONS.md").write_text("# D\n## 2026-11-09 10:00 R19 verdict unblocked (both runs complete)\n")
     git("commit", "-q", "-am", "unblock", cwd=work); git("push", "-q", "origin", "main", cwd=work)
-    (work / "realdash14").mkdir(); (work / "realdash14" / "r19_verdict.json").write_text("{}")      # 2. an earlier output anywhere in the repo
+    (work / "pipeline/r19/results/browser").mkdir(parents=True); (work / "pipeline/r19/results/browser/r19_verdict.json").write_text("{}")      # 2. an earlier R19 output under pipeline/r19
     with pytest.raises(SystemExit, match="already exists"):
         UN.guard("verdict", work, out, "cmd")
-    (work / "realdash14" / "r19_verdict.json").unlink()
+    (work / "pipeline/r19/results/browser/r19_verdict.json").unlink()
     m = UN.guard("verdict", work, out, "cmd")                                                    # 3. first unseal: marker committed AND pushed
     assert m.is_file() and UN.remote_marker_exists("verdict", work)
     assert git("ls-remote", "--heads", str(bare), "claude/r19-unsealed-verdict").stdout.strip()
@@ -388,3 +388,17 @@ def test_m8_real_r19_report_output_through_the_verdict(tmp_path, monkeypatch):
     res = json.loads((o / "r19_verdict.json").read_text())
     assert rc == 0 and set(res["arms"]) == {"ml"} and len(res["arms"]["ml"]["primary_z"]) == 10 and len(res["arms"]["ml"]["ni"]["cells"]) == 12
     assert res["provenance"]["draw_files_sha256"]["draw19.json"] == launch["draw19.json"] and res["arms"]["ml"]["bar"]["kind"] == "browser"
+
+
+def test_unseal_search_limited_to_r19_paths(tmp_path):
+    """DECISIONS 2026-11-09 16:20: R18's committed marker (and other non-R19 files) are ignored; an R19 marker/output (pipeline/r19, pipeline/r14/w3/r19, --out) still refuses."""
+    import r19_unseal as UN
+    root, out = tmp_path / "repo", tmp_path / "out"; root.mkdir()
+    for rel in ("pipeline/r18/results/browser/UNSEAL_ONCE_MARKER.json", "pipeline/r18/results/browser/r19_verdict.json", "realdash14/r19_verdict.json", "other/CONF19_SIM.json"):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True); (root / rel).write_text("{}")
+    assert UN.existing_outputs("verdict", root, out) == [] and UN.existing_outputs("sim", root, out) == []
+    for kind, rel in (("verdict", "pipeline/r19/results/browser/UNSEAL_ONCE_MARKER.json"), ("verdict", "pipeline/r19/x/r19_verdict.json"), ("sim", "pipeline/r14/w3/r19/CONF19_SIM.md")):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True); (root / rel).write_text("{}")
+        assert UN.existing_outputs(kind, root, out) == [str(root / rel)]; (root / rel).unlink()
+    out.mkdir(); (out / "r19_verdict.json").write_text("{}")
+    assert UN.existing_outputs("verdict", root, out) == [str(out / "r19_verdict.json")]
