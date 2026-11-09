@@ -402,3 +402,63 @@ def test_unseal_search_limited_to_r19_paths(tmp_path):
         assert UN.existing_outputs(kind, root, out) == [str(root / rel)]; (root / rel).unlink()
     out.mkdir(); (out / "r19_verdict.json").write_text("{}")
     assert UN.existing_outputs("verdict", root, out) == [str(out / "r19_verdict.json")]
+
+
+def _armed_origin(tmp):
+    """scratch origin with the unblock line and an aborted first attempt (claude/r19-unsealed-verdict); -> (git, bare, work, aborted_tip)."""
+    import r19_unseal as UN
+    git, bare, work = _scratch_origin(tmp)
+    (work / "DECISIONS.md").write_text("# D\n## 2026-11-09 10:00 R19 verdict unblocked (both runs complete)\n")
+    git("commit", "-q", "-am", "unblock", cwd=work); git("push", "-q", "origin", "main", cwd=work)
+    UN.guard("verdict", work, tmp / "out1", "cmd")                                                # the aborted attempt: marker pushed to claude/r19-unsealed-verdict
+    tip = git("ls-remote", "--heads", str(bare), "claude/r19-unsealed-verdict").stdout.split()[0]
+    return git, bare, work, tip
+
+
+def _fresh_clone(git, bare, tmp, name):
+    c = tmp / name; git("clone", "-q", str(bare), str(c)); return c
+
+
+def test_rearm_listed_sha_passes_once_to_marker_2(tmp_path):
+    import r19_unseal as UN
+    git, bare, work, tip = _armed_origin(tmp_path)
+    c = _fresh_clone(git, bare, tmp_path, "c1")
+    with pytest.raises(SystemExit, match="claude/r19-unsealed-verdict"):                         # unlisted sha refuses
+        UN.guard("verdict", c, tmp_path / "o", "cmd")
+    (work / "DECISIONS.md").write_text((work / "DECISIONS.md").read_text() + f"## 2026-11-09 16:35 x\n- **R19 unseal re-armed: {tip[:8]}** (aborted)\n")
+    git("commit", "-q", "-am", "rearm", cwd=work); git("push", "-q", "origin", "main", cwd=work)
+    m = UN.guard("verdict", c, tmp_path / "o", "cmd")                                            # the listed sha is accepted ONCE ...
+    assert m.is_file() and UN.remote_marker_exists("verdict", c) and UN.LAST["rearm"] == tip
+    assert git("ls-remote", "--heads", str(bare), "claude/r19-unsealed-verdict-2").stdout.strip()
+    assert git("ls-remote", "--heads", str(bare), "claude/r19-unsealed-verdict").stdout.split()[0] == tip      # the old marker branch is untouched
+    c2 = _fresh_clone(git, bare, tmp_path, "c2")
+    with pytest.raises(SystemExit, match="verdict-2"):                                            # ... an existing -2 marker refuses (listed sha or not)
+        UN.guard("verdict", c2, tmp_path / "o2", "cmd")
+
+
+def test_rearm_refuses_with_an_existing_output_and_for_sim(tmp_path):
+    import r19_unseal as UN
+    git, bare, work, tip = _armed_origin(tmp_path)
+    (work / "DECISIONS.md").write_text((work / "DECISIONS.md").read_text() + f"- **R19 unseal re-armed: {tip[:8]}**\n")
+    git("commit", "-q", "-am", "rearm", cwd=work); git("push", "-q", "origin", "main", cwd=work)
+    c = _fresh_clone(git, bare, tmp_path, "c3"); (c / "pipeline/r19/results/browser").mkdir(parents=True); (c / "pipeline/r19/results/browser/r19_verdict.json").write_text("{}")
+    with pytest.raises(SystemExit, match="already exists"):                                       # a verdict output in R19 paths refuses even with a listed sha
+        UN.guard("verdict", c, tmp_path / "o", "cmd")
+    UN.guard("sim", c, tmp_path / "o3", "cmd")                                                   # sim has no marker branch and no re-arm: normal path
+    c4 = _fresh_clone(git, bare, tmp_path, "c4")
+    with pytest.raises(SystemExit, match="claude/r19-unsealed-sim"):                              # a re-arm line never applies to the sim marker
+        UN.guard("sim", c4, tmp_path / "o4", "cmd")
+
+
+def test_rearm_home_marker_accepted_only_for_the_listed_attempt(tmp_path):
+    import r19_unseal as UN
+    git, bare, work, tip = _armed_origin(tmp_path)
+    utc = json.loads(git("show", f"{tip}:pipeline/r19/unseal/verdict.json", cwd=work).stdout)["utc"]
+    hm = tmp_path / "home"; hm.write_text(json.dumps({"utc": utc}))
+    (work / "DECISIONS.md").write_text((work / "DECISIONS.md").read_text() + f"- **R19 unseal re-armed: {tip[:8]}**\n")
+    git("commit", "-q", "-am", "rearm", cwd=work); git("push", "-q", "origin", "main", cwd=work)
+    c = _fresh_clone(git, bare, tmp_path, "c5")
+    assert not UN.home_marker_ok(c, hm)                                                          # before the guard accepted a re-arm
+    UN.guard("verdict", c, tmp_path / "o", "cmd")
+    assert UN.home_marker_ok(c, hm)
+    other = tmp_path / "other"; other.write_text(json.dumps({"utc": "2000-01-01T00:00:00Z"})); assert not UN.home_marker_ok(c, other)
