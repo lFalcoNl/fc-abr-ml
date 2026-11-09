@@ -27,3 +27,8 @@ Rules:
 - if a command is denied, send `R19-K BLOCKED <command>` and stop;
 - if a stop hook asks you to commit, don't;
 - keep replies very short.
+
+## C. Reassigned slice (when the coordinator sends "R19 REASSIGN S" after your own slice reported R19_RUN_DONE)
+This is part of the registered procedure (DECISIONS 2026-11-09 05:00; pipeline/r19/ops/REASSIGN.md). Slices whose own worker never started are played by a finished worker.
+The run line is section B's line with three changes: `R19_BR=r19R` is added in front, the slice number is S instead of your K, and the output file is /tmp/r19runR_S.out. Rows go to claude/r19R-S.
+Run it the same way as section B (pieces of ≤ 2 h, rerun on a cut, at most 6 pieces). Report `R19R-S done` / `R19R-S FAILED <reason>` / `R19R-S stuck`. All the other rules of section B apply.
