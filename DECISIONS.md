@@ -1301,3 +1301,8 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - **Counts:** 6000 for each of the 6 arms.
 - Preflight PASS. Fugu R18 reproduction on 20 windows: 0 differ. x1 blobs bff160eb / 09fc9984 / 686b74df, from afe3fcdf.
 - No score was computed or read. Simulator scoring waits for the joint unblock after the browser run.
+
+## 2026-11-09 05:00 (UTC+2) R19 browser: slices 48–59 reassigned (operational)
+- The 12 worker sessions for slices 48–59 never left PENDING because of the platform's concurrent-session limit. They were archived unstarted so they cannot start late and duplicate a slice.
+- These slices will be played by workers that finish their own slice, on reassign branches claude/r19R-S, using the kit's registered r19R mechanism (pipeline/r19/ops/REASSIGN.md).
+- Same kit, draw, slice rule and arms. No design change.
