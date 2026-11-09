@@ -1336,3 +1336,14 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - All other guard rules are unchanged: the unblock line, the remote marker branch, and refusing if an output exists.
   - A unit test is required (the R18 marker is ignored; an R19 marker still refuses). FREEZE_MANIFEST is regenerated.
   - The unseal then runs from that new kit commit, once.
+
+## 2026-11-09 16:35 (UTC+2) R19 unseal aborted before computation; one documented re-arm
+- **What happened:** the browser unseal on kit 0fbbcc50 passed its guard and pushed marker branch claude/r19-unsealed-verdict (tip 485c56a7). r19_verdict.py then crashed on `import torch` (ModuleNotFoundError) before any analysis.
+  - The only output was the accounting line "6000 windows x 5 arms accounted; ARM failures 35, HARNESS_PERSIST 0".
+  - No verdict file exists. No outcome value was computed, read or printed.
+- **R19 unseal re-armed: 485c56a7** (the aborted, no-output attempt above).
+- **Ruling:**
+  - The marker branch is NOT deleted; it stays as the audit record of the aborted attempt.
+  - A minimal disclosed guard change in r19_unseal.py: an existing marker whose commit sha is listed in DECISIONS on origin/main as "R19 unseal re-armed: <sha>" is accepted ONCE. The new run's marker goes to claude/r19-unsealed-verdict-2.
+  - All other guard rules stay: no verdict output may exist anywhere in R19 paths, the unblock line is required, and any second re-arm or a -2 marker refuses. The same applies to the local home marker carrying that sha. Unit test required.
+  - Before the run, a dependency check (`import fcabr.analysis` and the simulator scorer's imports) must pass in the run environment.
