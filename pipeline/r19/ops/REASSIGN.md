@@ -5,3 +5,4 @@ Rows go to claude/r19R-S. Same kit, same draw, same slice rule (list id % 60 == 
 - 48 → worker 8 (session_01HMsBgY2QKM5Ey5PVLbdBYo), 05:03 UTC+2
 - 49 → worker 9 (session_01HMsBgXWWEPEbjFFkAwM2dU), 05:03
 - 50 → worker 27 (session_01HMsBgWqde54y8kuHkSLZfJ), 05:03
+- 51 → worker 7 (session_01HMsBgZGY9gTvTmsBdjNWDX), 05:04
