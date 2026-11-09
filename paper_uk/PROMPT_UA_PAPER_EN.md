@@ -62,6 +62,12 @@ defensible, every number traceable, and the novelty must be real.
    «перевершує за всіма метриками». The old 80-cell gate was FALSE and must be reported honestly as
    an informational result.
 5. **Commit** the article and figures to a new branch `claude/paper-uk-r19` and record a line in `DECISIONS.md`.
+6. **Compare only against what was actually tested.** Every comparison (tables, figures, percentages,
+   behaviour timelines, text) uses ONLY the arms measured in R19: **ThroughputRule (dash.js), BOLA
+   (dash.js), RobustMPC, Fugu**, plus **R15** as the predecessor (simulator, descriptive).
+   - Untested methods (Kairos, BayesMPC, Pensieve, OSCAR, Xatu, CausalSim) may appear **only** in the
+     literature review, as context, never as a comparison.
+   - Never write or imply that R19n is better than any untested method.
 
 ## Required structure (МОН requirements for фахові видання)
 
@@ -72,7 +78,8 @@ defensible, every number traceable, and the novelty must be real.
 3. **Аналіз останніх досліджень і публікацій**:
    - BOLA, MPC/RobustMPC (Yin 2015), Pensieve (Mao 2017), Fugu/Puffer (Yan 2020), CausalSim,
      Kairos (2025, MPC with quantile throughput prediction), BayesMPC, OSCAR, Xatu;
-   - for each, one sentence on what it solved and what it left open.
+   - for each, one sentence on what it solved and what it left open;
+   - this section is context only: no performance comparison with untested methods.
 4. **Виділення невирішених раніше частин загальної проблеми**: three gaps. There is no confirmed
    simultaneous advantage over strong baselines, no pre-registered evaluation, and gains are lost between simulator and browser.
 5. **Мета статті та завдання дослідження** (numbered task list).
@@ -102,7 +109,7 @@ defensible, every number traceable, and the novelty must be real.
    7. Історія розробки: how many variants were tried, what worked and what failed (see below).
    8. Обмеження та загрози валідності.
 9. **Висновки і перспективи подальших досліджень** (numbered conclusions with numbers; future work:
-   Kairos and BayesMPC comparators, a field trial, ablation, extension to Scopus).
+   a wider set of comparators in a new pre-registered round, a field trial, ablation, extension to Scopus).
 10. **Список використаних джерел** in ДСТУ 8302:2015, plus **References** in APA with transliteration
     (KMU 2010 standard) for Cyrillic sources. Use 25–40 sources and verify every DOI.
 11. Extended English abstract (Abstract, 1800+ characters) and English keywords.
@@ -161,7 +168,7 @@ defensible, every number traceable, and the novelty must be real.
 
 ## Tables
 
-- Table 1: comparison with prior work: Fugu, Kairos, BayesMPC, RobustMPC, BOLA, Pensieve, R19n.
+- Table 1: characteristics of the tested algorithms only (ThroughputRule, BOLA, RobustMPC, Fugu, R15, R19n).
   - Columns: forecast type, constraint type, evaluated in a real browser, pre-registration, sealed data.
 - Table 2: the R19 bar and design (N = 6000 + 6000, B = 10000, seed 19050, thresholds, margins).
 - Table 3: browser results, primary hypotheses (means, % improvement, 95% CI, z, Holm p).
@@ -205,7 +212,7 @@ engineering narrative («ітеративна інженерна методол�
 ## Limitations (mandatory, constructive)
 
 - Emulation with real traces and a real player, not a field trial with users.
-- Comparators: four widely used ones. Kairos, BayesMPC and Pensieve were not tested; this is planned.
+- Comparators: four widely used ones (ThroughputRule, BOLA, RobustMPC, Fugu); conclusions apply to these only.
 - Trade-offs:
   - startup about 70 ms (≈ 5.6%) slower than ThroughputRule and BOLA, within the margin;
   - about 0.8% more data than BOLA;
