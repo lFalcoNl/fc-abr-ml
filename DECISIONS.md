@@ -1386,3 +1386,16 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - switch_count −0.20; worst_switch_step_rungs +0.22 (worse); total_bytes +185 kB (worse).
 - Verified by the coordinator against the committed r19_verdict.json and CONF19_SIM.json.
 - To disclose in the paper: the post-freeze tooling fixes (84f93b7b and guard fixes 1–3), three aborted pre-computation unseal attempts, the scipy retry, and gate_holds False.
+
+## 2026-11-09 21:40 (UTC+2) Ukrainian R19n article drafted on claude/paper-uk-r19 (ef3f00bc)
+- Files: paper_uk/stattia_r19n_uk.{md,docx}, 16 figures with their scripts, 8 tables, and NUMBERS_TRACE.md.
+- All 104 numbers in the article are traced to r19_verdict.json, gate_ml.json, CONF19_SIM.json, gate_r19n/gate.json, gate_r15/gate.json and DECISIONS.md.
+- Comparisons are limited to ThroughputRule, BOLA, RobustMPC and Fugu, plus R15 as a descriptive simulator comparison.
+- No sealed path was read and no confirmatory analysis was re-run. The coordinator checked the diff paths for sealed patterns and found none.
+- Correction for the record: the code does not implement R19n's "chance constraint" as a hard rule (no stall on the 10th-percentile curve), as the prompt and my earlier summaries said. It is a penalty form: the planner works over P05/P20/P50 capacity scenarios with a stall penalty of 40 per second and a weight of 0.5 on P05. The article describes it this way.
+- Variant count: 14 labels (R19a–R19n); 13 were run (R19j never was) and 12 had a full development check.
+- Open items:
+  - length is 32 pages against a 12–20 target;
+  - author details are placeholders;
+  - 2–4 Ukrainian subject-matter sources need adding;
+  - 4 DOIs carried over from the earlier paper have not been re-verified.
