@@ -1306,3 +1306,15 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - The 12 worker sessions for slices 48–59 never left PENDING because of the platform's concurrent-session limit. They were archived unstarted so they cannot start late and duplicate a slice.
 - These slices will be played by workers that finish their own slice, on reassign branches claude/r19R-S, using the kit's registered r19R mechanism (pipeline/r19/ops/REASSIGN.md).
 - Same kit, draw, slice rule and arms. No design change.
+
+## 2026-11-09 14:30 (UTC+2) R19 completeness check (blind): reassigned-row filename mismatch and replays
+- **Blind check:** counts only, no metric read (session report).
+  - 4,606 of 6,000 windows have a verified pair.
+  - No identity or harness failures, no duplicates.
+  - 27 ARM failures (timeouts; imputed per §4).
+  - About 2 windows per original slice are MISSING (about 94 windows) and need replays (r19H, registered).
+- **Kit omission:** the REASSIGN line set R19_BR=r19R but not R19_TAGX=R, so the reassigned slices (5, 48–59; 1,300 windows) saved their rows as `r19_S.jsonl` on the claude/r19R-S branches. r19_report.py expects `r19R_S.jsonl` there and skips them.
+- **Ruling:** a minimal I/O fix in r19_report.py. For r19R branches, read `r19_{k}.jsonl` (+logs) of that slice only, ignoring any other slice's file carried on the branch. The verified-pair rule and all checks are unchanged. Unit test required.
+  - Committed to claude/r19-kit as a separate, disclosed post-freeze tooling commit.
+  - It does not touch arms, rows, the bar or the statistics, and it is outcome-blind.
+- **Next:** rerun the blind report, write the replay list, play the replays (r19H), then verify.
