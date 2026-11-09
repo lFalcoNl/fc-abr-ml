@@ -3,3 +3,5 @@ A worker that reported `R19-N done` is given ONE missing slice S. It runs, as ON
 cd /home/user/fc-abr-ml && git merge-base --is-ancestor 988e062347236d34910d6d20672cc2357738de52 HEAD && R19_BR=r19R R19_DRAW19_JSON_SHA256=cd9a1ff22d9e8751647e704cfe90842cd44d8ef6e47485038c9d08dd783a768e R19_DRAW19_NPZ_SHA256=9d1c1df2d7c629ab33a345c85bc3bfa184ace8e836983dcf1b29b2d890190305 RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r19_run.sh S 60 > /tmp/r19runR_S.out 2>&1; grep -h "R19_" /tmp/r19runR_S.out | tail -5
 Rows go to claude/r19R-S. Same kit, same draw, same slice rule (list id % 60 == S); only the worker session differs. Assignment log below (appended by the coordinator).
 - 48 → worker 8 (session_01HMsBgY2QKM5Ey5PVLbdBYo), 05:03 UTC+2
+- 49 → worker 9 (session_01HMsBgXWWEPEbjFFkAwM2dU), 05:03
+- 50 → worker 27 (session_01HMsBgWqde54y8kuHkSLZfJ), 05:03
