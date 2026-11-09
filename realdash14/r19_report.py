@@ -15,6 +15,7 @@ sys.path.insert(0, str(ROOT / "realdash14"))
 import r19_identity as ID  # noqa: E402
 from screen_report import classify, choose_source, git, show, sha  # noqa: E402
 PREFIXES = ("r19", "r19R", "r19H")
+ROW_STEM = {"r19R": "r19"}      # post-freeze tooling fix (DECISIONS 2026-11-09 14:30): reassigned-slice rows are saved as r19_K.jsonl on claude/r19R-K (REASSIGN line has no R19_TAGX); only slice K's own file is read
 import os
 DUP_POLICY = os.environ.get("R19_DUP_POLICY", "first")      # a re-played window never replaces its first complete copy (R17 K1; registered 2026-11-07): first = binding, last = sensitivity
 DUP = [0]; UNMATCHED = [0]
@@ -57,7 +58,7 @@ def load_sessions(src, n, tmp, score_fn, prefixes=PREFIXES):
     sess, scores, names, envs, chk, bad = {}, {}, {}, set(), 0, 0
     for (pf, k), bi in branches.items():
         if not bi["tip"]: continue
-        ref = f"origin/{bi['branch']}"; rel = f"realdash14/runs/r19/{pf}_{k}.jsonl"; rb, lb = src.show(ref, rel), src.show(ref, rel + ".logs.jsonl.gz")
+        ref = f"origin/{bi['branch']}"; rel = f"realdash14/runs/r19/{ROW_STEM.get(pf, pf)}_{k}.jsonl"; rb, lb = src.show(ref, rel), src.show(ref, rel + ".logs.jsonl.gz")
         if rb is None: continue
         d = {}; rows = {}; rows_all = collections.defaultdict(list)
         for l in rb.decode().splitlines():
