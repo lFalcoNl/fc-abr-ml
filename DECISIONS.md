@@ -1295,3 +1295,9 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Before running, the runner must reproduce R18's Fugu rows bit-identically on the first 20 R18-draw windows.
   - The blob shas of the copied files go into this log in the completion message.
   - Disclosed as a post-freeze kit omission. It is fixed with pinned, previously used code, and it is outcome-blind.
+
+## 2026-11-09 03:35 (UTC+2) R19 simulator rows complete (blind)
+- **Branch r19-sim:** 745faec7 (r19n, r15, Thr, BOLA, RobustMPC) + ba313d26 (Fugu + x1 helper files).
+- **Counts:** 6000 for each of the 6 arms.
+- Preflight PASS. Fugu R18 reproduction on 20 windows: 0 differ. x1 blobs bff160eb / 09fc9984 / 686b74df, from afe3fcdf.
+- No score was computed or read. Simulator scoring waits for the joint unblock after the browser run.
