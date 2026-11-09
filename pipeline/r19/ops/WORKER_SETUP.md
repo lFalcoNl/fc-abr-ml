@@ -32,3 +32,9 @@ Rules:
 This is part of the registered procedure (DECISIONS 2026-11-09 05:00; pipeline/r19/ops/REASSIGN.md). Slices whose own worker never started are played by a finished worker.
 The run line is section B's line with three changes: `R19_BR=r19R` is added in front, the slice number is S instead of your K, and the output file is /tmp/r19runR_S.out. Rows go to claude/r19R-S.
 Run it the same way as section B (pieces of ≤ 2 h, rerun on a cut, at most 6 pieces). Report `R19R-S done` / `R19R-S FAILED <reason>` / `R19R-S stuck`. All the other rules of section B apply.
+
+## D. Replays (when the coordinator sends "R19 REPLAY S1 S2 ...", a list of slice numbers)
+This is the registered re-play procedure (prereg §4; DECISIONS 2026-11-09 14:30): windows that the blind completeness check found never fully played are played again, whole windows, on claude/r19H-S.
+For EACH slice S in the list, one after another, run ONE Bash call (run_in_background true, timeout 7200000):
+cd /home/user/fc-abr-ml && git fetch -q origin main && git show origin/main:pipeline/r19/ops/replay/S.json > /tmp/replay_S.json && R19_BR=r19H R19_TAGX=H R19_REPLAY_LIST=/tmp/replay_S.json R19_DRAW19_JSON_SHA256=cd9a1ff22d9e8751647e704cfe90842cd44d8ef6e47485038c9d08dd783a768e R19_DRAW19_NPZ_SHA256=9d1c1df2d7c629ab33a345c85bc3bfa184ace8e836983dcf1b29b2d890190305 RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r19_run.sh S 60 > /tmp/r19runH_S.out 2>&1; grep -h "R19_" /tmp/r19runH_S.out | tail -3
+(S is the slice number; never the letter.) If it ends without R19_RUN_DONE, rerun that same line. After all slices of your list: report ONE line `R19H done S1 S2 ...` or `R19H FAILED S <reason>`. All the section B rules apply (blind, no own commits).
