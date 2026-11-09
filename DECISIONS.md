@@ -1327,3 +1327,12 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - verdict_input OK. Launch shas checked.
 - **Simulator rows:** complete (r19-sim ba313d26; 6 arms × 6,000).
 - **R19 verdict unblocked.** The browser verdict (r19_verdict.py --mode unseal) and the simulator score (score_r19_sim.py --unblocked) may now each be run ONCE, from a clean checkout of the kit, under the registered bar (DECISIONS 2026-11-08 10:40/10:55/17:50). Nothing may change after this line.
+
+## 2026-11-09 16:20 (UTC+2) R19 unseal guard defect: ruling (nothing unsealed)
+- The single-look guard in `r19_unseal.py` (`existing_outputs`) refused, because it walks the whole repo and found R18's committed `pipeline/r18/results/browser/UNSEAL_ONCE_MARKER.json`.
+  - No R19 marker exists (no claude/r19-unsealed-* branch).
+  - Nothing was computed or read.
+- **Ruling:** a minimal post-freeze guard fix, disclosed. `existing_outputs` searches only R19 locations: `pipeline/r19/**`, the `--out` directory, and `pipeline/r14/w3/r19/**` for CONF19_SIM. R18 and other rounds' files are ignored.
+  - All other guard rules are unchanged: the unblock line, the remote marker branch, and refusing if an output exists.
+  - A unit test is required (the R18 marker is ignored; an R19 marker still refuses). FREEZE_MANIFEST is regenerated.
+  - The unseal then runs from that new kit commit, once.
