@@ -171,3 +171,17 @@ def test_order_seed_and_prefix_reproduce_the_run_script():
     import play14                                                                              # the same permutation play14 draws for --order-hash-prefix 19: --id-offset 0
     o = play14.hash_order(ID.arms(TABLE1), 123, "19:")
     assert sorted(o) == sorted(ID.arms(TABLE1)) and o == play14.hash_order(ID.arms(TABLE1), 123, "19:") and o != play14.hash_order(ID.arms(TABLE1), 123, "18:")
+
+
+def test_r19R_branch_rows_are_read_as_r19_K_of_that_slice_only(tmp_path):
+    """DECISIONS 2026-11-09 14:30: claude/r19R-K carries r19_K.jsonl (+logs); another slice's file on that branch is ignored; the verified-pair rule still applies."""
+    src, sf, d = build(tmp_path); files = {}
+    for (ref, rel), v in src.files.items(): files[(ref.replace("claude/r19-", "claude/r19R-"), rel)] = v
+    for k in range(NS):                                   # decoy: a foreign slice's file on every r19R branch (must not be read) and no r19R_K file
+        other = (k + 1) % NS; files[(f"origin/claude/r19R-{k}", f"realdash14/runs/r19/r19_{other}.jsonl")] = b"not json\n"
+    rsrc = FakeSrc(files); out = tmp_path / "rep"
+    prov = R.main(["--out", str(out), "--n", str(NS), "--expect", str(NW), "--draw-dir", str(d), "--identity", str(table_file(tmp_path))], src=rsrc, score_fn=sf)
+    assert prov["verdict_input"] == "OK" and prov["row_sha256"]["unmatched_logs_ignored"] == 0 and (out / "replay_sessions.json").read_text() == "{}"
+    files2 = {kk: (v[:-20] if kk[1].endswith(".logs.jsonl.gz") and kk[0].endswith("-0") else v) for kk, v in files.items()}   # torn log of slice 0: unverified pair -> MISSING, not used
+    out2 = tmp_path / "rep2"; prov2 = R.main(["--out", str(out2), "--n", str(NS), "--expect", str(NW), "--draw-dir", str(d), "--identity", str(table_file(tmp_path))], src=FakeSrc(files2), score_fn=sf)
+    assert prov2["verdict_input"] == "REFUSED"
