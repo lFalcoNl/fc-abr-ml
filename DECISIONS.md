@@ -1370,3 +1370,19 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Ruling: retry the install once with `--only-binary=:all:` and a 900 s timeout. If it still fails, stop and report to the owner.
 - Ruling: the simulator scorer has no `--out` option, so it is run as frozen. Its outputs (pipeline/r14/w3/r19/CONF19_SIM.{json,md}) are then copied unchanged into pipeline/r19/results/sim. No code change.
 - None of this changes a claim, bar, size or rule. It is still one look per arm.
+
+## 2026-11-09 17:35 UTC+2 — R19 VERDICT: PASS (browser and simulator)
+- This was a single look, recorded on claude/r19-results d95e2a76. Markers: claude/r19-unsealed-verdict-3 (ad3a5f3a) and claude/r19-unsealed-sim-2 (94630b64). The pre-unseal checks all passed: scipy installed on the ruled retry, IMPORTS OK, 6000/6000 rows verified, VERIFY PASS.
+- **Browser (binding):** browser_bar_pass True.
+  - Primaries: all 10 Holm-rejected; min z 8.24 (dashjs_throughput:rebuffer_ratio) against a bar of 2.81.
+  - NI: all 12 pass. Tightest cells: fugu vmaf_p5 lower95 0.755 (margin 1.0) and dashjs_bola stall_count lower95 0.066 (margin 0.05).
+  - Sensitivities: complete-case, symmetric worst-arm imputation and the Fugu whole-window drop all pass.
+- **Simulator:** sim_bar_pass True.
+  - r19n: min z 11.42 against a bar of 4.0; NI all pass. Tightest NI cell: fugu vmaf_p5 lower95 −0.565 (margin 1.0).
+  - R15 slot (descriptive): min z 11.00.
+- **gate_holds (80-cell, informational only per 31f0925a):** False in both settings. This must be disclosed.
+- **R19n − R15 in the simulator (descriptive, n=6000):**
+  - yin_qoe_bitrate +29.1 [27.2, 31.1]; vmaf_mean +0.061; startup unchanged.
+  - switch_count −0.20; worst_switch_step_rungs +0.22 (worse); total_bytes +185 kB (worse).
+- Verified by the coordinator against the committed r19_verdict.json and CONF19_SIM.json.
+- To disclose in the paper: the post-freeze tooling fixes (84f93b7b and guard fixes 1–3), three aborted pre-computation unseal attempts, the scipy retry, and gate_holds False.
