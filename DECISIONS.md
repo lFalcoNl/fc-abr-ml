@@ -1318,3 +1318,12 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Committed to claude/r19-kit as a separate, disclosed post-freeze tooling commit.
   - It does not touch arms, rows, the bar or the statistics, and it is outcome-blind.
 - **Next:** rerun the blind report, write the replay list, play the replays (r19H), then verify.
+
+## 2026-11-09 16:10 (UTC+2) R19 verdict unblocked
+- **Blind completeness** (kit 84f93b7b; branches r19, r19R and r19H, all 60 slices): VERIFY PASS.
+  - 6,000 of 6,000 windows have a verified (row, log) pair; MISSING 0.
+  - 0 IDENTITY failures, 0 HARNESS failures, HARNESS_PERSIST 0%, 0 duplicates.
+  - 35 ARM failures, all timeouts (ml 3, robustmpc 2, fugu 30), imputed per prereg §4.
+  - verdict_input OK. Launch shas checked.
+- **Simulator rows:** complete (r19-sim ba313d26; 6 arms × 6,000).
+- **R19 verdict unblocked.** The browser verdict (r19_verdict.py --mode unseal) and the simulator score (score_r19_sim.py --unblocked) may now each be run ONCE, from a clean checkout of the kit, under the registered bar (DECISIONS 2026-11-08 10:40/10:55/17:50). Nothing may change after this line.
