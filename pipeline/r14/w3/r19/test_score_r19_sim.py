@@ -6,6 +6,7 @@ never change the binding result; the paired R19n - R15 table covers every metric
 import hashlib
 import json
 import shutil
+import os
 import subprocess
 import sys
 import tempfile
@@ -24,7 +25,7 @@ B = 1000
 
 
 def refuses(argv):
-    r = subprocess.run([sys.executable, "-I", str(HERE / "score_r19_sim.py"), *argv], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-I", str(HERE / "score_r19_sim.py"), *argv], capture_output=True, text=True, env={**os.environ, "R19_TEST": "1"})   # guard fix 3: the self-test never writes or pushes a marker
     assert r.returncode != 0
     return (r.stderr.strip().splitlines() or [""])[-1]
 
@@ -59,6 +60,7 @@ def run_score(A, ml, r15, base):
 
 
 def main():
+    os.environ["R19_TEST"] = "1"
     print("no flag:", refuses([])[:90])
     print("flag, no DECISIONS line:", refuses(["--unblocked"])[:90])
     # identity table = single source

@@ -19,6 +19,7 @@ SEARCH = ("pipeline/r19", "pipeline/r14/w3/r19")      # plus the --out dir (chec
 
 REARM_RE = re.compile(r"R19 unseal re-armed: ([0-9a-f]{7,40})")      # post-freeze guard fix 2 (DECISIONS 2026-11-09 16:35): one documented re-arm of the aborted verdict unseal
 LAST = {"rearm": None}
+PROJECT_REMOTE_RE = r"(^|[/:])lfalconl/fc-abr-ml(\.git)?/?$"
 
 
 def branch_of(kind: str, suffix: str = "") -> str:
@@ -59,14 +60,26 @@ def remote_tip(root, branch: str):
     return (r.stdout.split() or [None])[0]
 
 
-def home_marker_ok(root, hm: Path) -> bool:
-    """The home marker is accepted only when this run was re-armed (guard just accepted a listed sha) and the home marker is the one written by that aborted attempt (same utc as the marker file at that sha)."""
+def marker_chain(kind: str) -> list:
+    """claude/r19-unsealed-<kind>, then -2, -3 ... : each documented re-arm moves to the next name (guard fix 3, DECISIONS 2026-11-09 16:50)."""
+    return [branch_of(kind)] + [branch_of(kind, f"-{n}") for n in range(2, 10)]
+
+
+def project_remote_ok(root) -> bool:
+    """origin must be the project remote (guard fix 3). R19_PROJECT_REMOTE_RE overrides the pattern (unit tests with a local bare origin only)."""
+    url = _git(root, "remote", "get-url", "origin", check=False).stdout.strip()
+    return bool(re.search(os.environ.get("R19_PROJECT_REMOTE_RE") or PROJECT_REMOTE_RE, url, re.I))
+
+
+def home_marker_ok(root, hm: Path, kind: str = "verdict") -> bool:
+    """The home marker is accepted only when this run was re-armed (the guard just accepted a listed sha) and the home marker records the same kind and command as the re-armed marker (guard fix 3; not utc)."""
     rs = LAST["rearm"]
     if rs is None:
         return False
-    old = _git(root, "show", f"{rs}:pipeline/r19/unseal/verdict.json", check=False).stdout
+    old = _git(root, "show", f"{rs}:pipeline/r19/unseal/{kind}.json", check=False).stdout
     try:
-        return json.loads(Path(hm).read_text())["utc"] == json.loads(old)["utc"]
+        o = json.loads(old)
+        return o["kind"] == kind and bool(o.get("command")) and json.loads(Path(hm).read_text())["command"] == o["command"]
     except Exception:
         return False
 
@@ -86,14 +99,20 @@ def guard(kind: str, root, out_dir, command: str = "") -> Path:
     ex = existing_outputs(kind, root, out_dir)
     if ex:
         raise SystemExit(f"UNSEAL REFUSED: {kind} output already exists (single look): {ex[:3]}")
-    LAST["rearm"] = None; branch = branch_of(kind); tip = remote_tip(root, branch)
-    if tip:
-        listed = [x for x in rearmed_shas(root) if kind == "verdict" and tip.startswith(x)]
-        if not listed:
-            raise SystemExit(f"UNSEAL REFUSED: origin already has {branch_of(kind)} (the unseal was started before: single look)")
-        if remote_tip(root, branch_of(kind, "-2")):
-            raise SystemExit(f"UNSEAL REFUSED: origin already has {branch_of(kind, '-2')} (the one documented re-arm of {tip[:8]} is used)")
-        branch = branch_of(kind, "-2"); LAST["rearm"] = tip
+    LAST["rearm"] = None; names = marker_chain(kind); existing = [(n, t) for n in names if (t := remote_tip(root, n))]
+    if not existing:
+        branch = names[0]
+    else:
+        last_b, last_t = existing[-1]
+        if not [x for x in rearmed_shas(root) if last_t.startswith(x)]:
+            raise SystemExit(f"UNSEAL REFUSED: origin already has {last_b} (the unseal was started before: single look; no 'R19 unseal re-armed: {last_t[:8]}' line on origin/main)")
+        if names.index(last_b) + 1 >= len(names):
+            raise SystemExit(f"UNSEAL REFUSED: no further marker name after {last_b}")
+        branch = names[names.index(last_b) + 1]; LAST["rearm"] = last_t
+    if os.environ.get("R19_TEST") == "1":                                  # guard fix 3: kit tests never write or push a marker
+        raise SystemExit(f"UNSEAL REFUSED: R19_TEST=1 (guard checks passed for {branch}; no marker written, nothing pushed, not proceeding)")
+    if not project_remote_ok(root):
+        raise SystemExit("UNSEAL REFUSED: origin is not the project remote (no marker written, nothing pushed)")
     marker = root / "pipeline" / "r19" / "unseal" / f"{kind}.json"
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(json.dumps({"kind": kind, "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": command, "unblocked_line": line,
