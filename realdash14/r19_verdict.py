@@ -241,7 +241,7 @@ def main(argv=None, *, _b=B, _guard=True, _expect=N, _unseal_guard=None, _root=R
     # M5: unblocked line on origin/main, no earlier r19_verdict.json / marker anywhere, no origin claude/r19-unsealed-verdict; the marker is committed and pushed BEFORE any value is computed
     (_unseal_guard or UN.guard)("verdict", _root, out, " ".join(sys.argv))
     for m_ in (om, hm):
-        if m_.exists(): print(f"UNSEAL REFUSED: {m_} exists (single look)"); sys.exit(3)
+        if m_.exists() and not (m_ == hm and UN.home_marker_ok(_root, hm)): print(f"UNSEAL REFUSED: {m_} exists (single look)"); sys.exit(3)      # the home marker of the one documented re-armed attempt is accepted (DECISIONS 2026-11-09 16:35)
     mk = json.dumps({"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": " ".join(sys.argv), "home_marker": str(hm)}); om.write_text(mk); hm.parent.mkdir(parents=True, exist_ok=True); hm.write_text(mk)
     res = run_unseal(rep, out, ident, prov, wins, scores, _b, _expect)
     res["verdict"]["home_marker"] = str(hm); res["verdict"]["launch_shas"] = launch                  # minor 8: R19_HOME_MARKER recorded like dup_policy

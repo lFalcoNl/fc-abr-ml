@@ -7,6 +7,7 @@ Then it writes the marker pipeline/r19/unseal/<kind>.json, COMMITS only that fil
 If the push fails the unseal is refused.  A second unseal (any container, any --out) therefore stops at 3.  Nothing here reads a row or an outcome."""
 import json
 import os
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -16,8 +17,12 @@ SKIP = {".git", "node_modules", "__pycache__"}
 SEARCH = ("pipeline/r19", "pipeline/r14/w3/r19")      # plus the --out dir (checked separately)
 
 
-def branch_of(kind: str) -> str:
-    return f"claude/r19-unsealed-{kind}"
+REARM_RE = re.compile(r"R19 unseal re-armed: ([0-9a-f]{7,40})")      # post-freeze guard fix 2 (DECISIONS 2026-11-09 16:35): one documented re-arm of the aborted verdict unseal
+LAST = {"rearm": None}
+
+
+def branch_of(kind: str, suffix: str = "") -> str:
+    return f"claude/r19-unsealed-{kind}{suffix}"
 
 
 def _git(root, *a, check=True):
@@ -41,6 +46,31 @@ def existing_outputs(kind: str, root, out_dir) -> list[str]:
     return sorted(set(found))
 
 
+def rearmed_shas(root) -> set:
+    """Shas listed in DECISIONS on origin/main as 'R19 unseal re-armed: <sha>' (already fetched by unblocked_line)."""
+    txt = _git(root, "show", "origin/main:DECISIONS.md", check=False).stdout
+    return set(REARM_RE.findall(txt))
+
+
+def remote_tip(root, branch: str):
+    r = _git(root, "ls-remote", "--heads", "origin", branch, check=False)
+    if r.returncode != 0:
+        raise SystemExit(f"UNSEAL REFUSED: cannot read origin to check {branch}: {r.stderr.strip()[-200:]}")
+    return (r.stdout.split() or [None])[0]
+
+
+def home_marker_ok(root, hm: Path) -> bool:
+    """The home marker is accepted only when this run was re-armed (guard just accepted a listed sha) and the home marker is the one written by that aborted attempt (same utc as the marker file at that sha)."""
+    rs = LAST["rearm"]
+    if rs is None:
+        return False
+    old = _git(root, "show", f"{rs}:pipeline/r19/unseal/verdict.json", check=False).stdout
+    try:
+        return json.loads(Path(hm).read_text())["utc"] == json.loads(old)["utc"]
+    except Exception:
+        return False
+
+
 def remote_marker_exists(kind: str, root) -> bool:
     r = _git(root, "ls-remote", "--heads", "origin", branch_of(kind), check=False)
     if r.returncode != 0:
@@ -56,18 +86,24 @@ def guard(kind: str, root, out_dir, command: str = "") -> Path:
     ex = existing_outputs(kind, root, out_dir)
     if ex:
         raise SystemExit(f"UNSEAL REFUSED: {kind} output already exists (single look): {ex[:3]}")
-    if remote_marker_exists(kind, root):
-        raise SystemExit(f"UNSEAL REFUSED: origin already has {branch_of(kind)} (the unseal was started before: single look)")
+    LAST["rearm"] = None; branch = branch_of(kind); tip = remote_tip(root, branch)
+    if tip:
+        listed = [x for x in rearmed_shas(root) if kind == "verdict" and tip.startswith(x)]
+        if not listed:
+            raise SystemExit(f"UNSEAL REFUSED: origin already has {branch_of(kind)} (the unseal was started before: single look)")
+        if remote_tip(root, branch_of(kind, "-2")):
+            raise SystemExit(f"UNSEAL REFUSED: origin already has {branch_of(kind, '-2')} (the one documented re-arm of {tip[:8]} is used)")
+        branch = branch_of(kind, "-2"); LAST["rearm"] = tip
     marker = root / "pipeline" / "r19" / "unseal" / f"{kind}.json"
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.write_text(json.dumps({"kind": kind, "utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": command, "unblocked_line": line,
-                                  "head": _git(root, "rev-parse", "HEAD").stdout.strip()}, indent=1) + "\n")
+                                  "head": _git(root, "rev-parse", "HEAD").stdout.strip(), "rearm_of": LAST["rearm"]}, indent=1) + "\n")
     _git(root, "add", "-f", "--", str(marker))
     c = _git(root, "-c", "user.name=r19-unseal", "-c", "user.email=r19-unseal@localhost", "commit", "-q", "--only", "-m", f"R19 unseal started: {kind}", "--", str(marker), check=False)
     if c.returncode != 0:
         marker.unlink(missing_ok=True)
         raise SystemExit(f"UNSEAL REFUSED: cannot commit the marker: {c.stderr.strip()[-200:]}")
-    p = _git(root, "push", "origin", f"HEAD:refs/heads/{branch_of(kind)}", check=False)
+    p = _git(root, "push", "origin", f"HEAD:refs/heads/{branch}", check=False)
     if p.returncode != 0:
-        raise SystemExit(f"UNSEAL REFUSED: marker push to origin {branch_of(kind)} failed (no unseal without a recorded marker): {p.stderr.strip()[-200:]}")
+        raise SystemExit(f"UNSEAL REFUSED: marker push to origin {branch} failed (no unseal without a recorded marker): {p.stderr.strip()[-200:]}")
     return marker
