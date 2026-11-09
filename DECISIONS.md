@@ -1283,3 +1283,15 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Fix: a fully substituted line was sent to workers 0–47, guarded by a pgrep check so a correctly running slice is not doubled. WORKER_SETUP.md was clarified.
 - Capacity: workers 48–59 and the simulator session stayed PENDING. The simulator was consolidated into one session (all 4 shards, same registered command). Six finished helper sessions and three unstarted simulator sessions were archived.
 - None of this changes the registered design.
+
+## 2026-11-09 02:45 (UTC+2) R19 simulator: missing comparator dependency (kit omission), ruling
+- **Status:**
+  - Simulator rows done for r19n, r15, dashjs_throughput, dashjs_bola and released_robustmpc: 6000 each (branch r19-sim 745faec7). Preflight passed.
+  - The Fugu rows fail: `run_fugu_c.py` imports `simtcp_clock`/`simtcp_r1` from `pipeline/r14/x1/`, which the frozen kit does not carry.
+  - No score has been read.
+- **Ruling:**
+  - The missing files are the released-Fugu comparator's network-clock helpers. They are not part of R19n, the bar or the data.
+  - Use them byte-identical from `claude/r18-simscore` afe3fcdf: the same code that produced the R18 Fugu rows and the R19 dev Fugu rows (bit-identical on REPRO20).
+  - Before running, the runner must reproduce R18's Fugu rows bit-identically on the first 20 R18-draw windows.
+  - The blob shas of the copied files go into this log in the completion message.
+  - Disclosed as a post-freeze kit omission. It is fixed with pinned, previously used code, and it is outcome-blind.
