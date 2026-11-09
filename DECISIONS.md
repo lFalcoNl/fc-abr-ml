@@ -1363,3 +1363,10 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   4. Guard unit tests use the three real marker files (485c56a7, 5fcd8d70, af84a055) as fixtures.
   5. Before the real runs, ONLY the guard unit tests are run, and never any command that reaches run_unseal or the scorer on real rows. The real runs are each done once, from a clean worktree with origin = project remote.
 - If anything fails again before computation, the run stops and the owner is informed before any further re-arm.
+
+## 2026-11-09 17:00 UTC+2 — R19 unseal session: operational pause before any computation
+- The unseal session stopped at step 1: `pip install scipy` timed out at 100–120 s with no output. Nothing was computed, no marker was created and nothing was pushed. Kit checks passed (HEAD fa87dddc, FREEZE_MANIFEST MATCH, origin OK, no ~/.r19_unsealed).
+- Coordinator check: here, `pip download scipy` (1.18.1 wheel, 35 MB) took 38 s. The session's timeout was too short, so this is an environment issue, not a kit defect.
+- Ruling: retry the install once with `--only-binary=:all:` and a 900 s timeout. If it still fails, stop and report to the owner.
+- Ruling: the simulator scorer has no `--out` option, so it is run as frozen. Its outputs (pipeline/r14/w3/r19/CONF19_SIM.{json,md}) are then copied unchanged into pipeline/r19/results/sim. No code change.
+- None of this changes a claim, bar, size or rule. It is still one look per arm.
