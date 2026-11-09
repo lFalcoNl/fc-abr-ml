@@ -1347,3 +1347,19 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - A minimal disclosed guard change in r19_unseal.py: an existing marker whose commit sha is listed in DECISIONS on origin/main as "R19 unseal re-armed: <sha>" is accepted ONCE. The new run's marker goes to claude/r19-unsealed-verdict-2.
   - All other guard rules stay: no verdict output may exist anywhere in R19 paths, the unblock line is required, and any second re-arm or a -2 marker refuses. The same applies to the local home marker carrying that sha. Unit test required.
   - Before the run, a dependency check (`import fcabr.analysis` and the simulator scorer's imports) must pass in the run environment.
+
+## 2026-11-09 16:50 (UTC+2) R19 unseal: two further aborted attempts, findings and ruling (nothing computed on real data)
+- **Browser, attempt 2 (kit 558d504f):** the guard accepted the re-arm of 485c56a7 and pushed claude/r19-unsealed-verdict-2 (5fcd8d70). r19_verdict.py then refused (rc 3) on the local home marker, before run_unseal.
+  - Bug in guard fix 2: the home marker was matched by its utc, which differs by 2 s from the guard marker of the same aborted attempt.
+  - No verdict was computed.
+- **Simulator marker claude/r19-unsealed-sim (af84a055):** a test artefact.
+  - The kit's own self-test (test_score_r19_sim.py) was run in a scratch clone whose origin was the real remote. It invokes score_r19_sim.py --unblocked on its synthetic fixtures (60 windows), so the real guard pushed a real marker.
+  - Its printed output ("clean: min z 102.83 | NI True", "missing NI metric refused … 60 windows") is identical to the synthetic test output recorded before the freeze (2026-11-08, TEST_SCORE_R19_OK, min z 102.83). The real r19-sim rows were not present in that clone.
+  - Conclusion: the real simulator data was not scored.
+- **Ruling (one final set of disclosed guard fixes):**
+  1. **R19 unseal re-armed: 5fcd8d70** (browser, the next marker is claude/r19-unsealed-verdict-3) and **R19 unseal re-armed: af84a055** (simulator, the next marker is claude/r19-unsealed-sim-2). Each is accepted once.
+  2. The home-marker check matches by the recorded `command`/`kind` of the listed re-armed marker, not by utc.
+  3. The kit tests may never push to a real remote. The guard refuses to push when R19_TEST=1 or when the remote URL is not the project origin; the scorer self-test sets R19_TEST=1.
+  4. Guard unit tests use the three real marker files (485c56a7, 5fcd8d70, af84a055) as fixtures.
+  5. Before the real runs, ONLY the guard unit tests are run, and never any command that reaches run_unseal or the scorer on real rows. The real runs are each done once, from a clean worktree with origin = project remote.
+- If anything fails again before computation, the run stops and the owner is informed before any further re-arm.
