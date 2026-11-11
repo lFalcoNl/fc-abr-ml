@@ -27,7 +27,7 @@ def bars(ax, vals, lo, hi, ylabel):
         ax.bar(x[i], vals[i], color=GREY[a], edgecolor="0.1", hatch=HATCH[a], lw=0.7, width=0.7)
     ax.errorbar(x, vals, yerr=[lo, hi], fmt="none", ecolor="0", lw=1.0, capsize=3)
     for xi, v, h in zip(x, vals, hi):
-        ax.annotate( (f"{v:.0f}" if v >= 100 else f"{v:.1f}" if v >= 10 else f"{v:.2f}").replace(".", ","), (xi, v + h), xytext=(0, 2), textcoords="offset points", ha="center", va="bottom", fontsize=8.5)
+        ax.annotate( (f"{v:.0f}" if v >= 100 else f"{v:.1f}" if v >= 10 else f"{v:.2f}" if v >= 0.1 else f"{v:.3f}").replace(".", ","), (xi, v + h), xytext=(0, 2), textcoords="offset points", ha="center", va="bottom", fontsize=8.5)
     ax.set_xticks(x)
     ax.set_xticklabels([SHORT[a] for a in ARMS], rotation=35, ha="right")
     ax.set_title(ylabel, fontsize=10)
@@ -51,7 +51,7 @@ def fig2_primary_z() -> None:
 
 
 def fig3_arm_means() -> None:
-    mets = [("yin_qoe_bitrate", "QoE (Інь), ум. од. (більше — краще)"), ("vmaf_mean", "VMAF, бали (більше — краще)"), ("stall_count", "Зупинок на сеанс (менше — краще)"), ("switch_count", "Перемикань на сеанс (менше — краще)")]
+    mets = [("yin_qoe_bitrate", "QoE (Інь), ум. од. (більше = краще)"), ("vmaf_mean", "VMAF, бали (більше = краще)"), ("stall_count", "Зупинок на сеанс (менше = краще)"), ("switch_count", "Перемикань на сеанс (менше = краще)")]
     fig, axs = plt.subplots(2, 2, figsize=(6.6, 5.4))
     for ax, (m, lab) in zip(axs.ravel(), mets):
         A = BM[m]["arms"]
@@ -69,12 +69,30 @@ def fig4_natural_mix() -> None:
     """All five algorithms at the natural network mix (4 % slow): per-arm means from data/natural_mix_arms.json."""
     nm = load("natural_mix_arms.json")["metrics"]
     fig, axs = plt.subplots(1, 2, figsize=(6.6, 3.3))
-    for ax, (m, lab, ylim) in zip(axs, (("yin_qoe_bitrate", "QoE (Інь), ум. од. (більше — краще)", 5000), ("stall_count", "Зупинок на сеанс (менше — краще)", 0))):
+    for ax, (m, lab, ylim) in zip(axs, (("yin_qoe_bitrate", "QoE (Інь), ум. од. (більше = краще)", 5000), ("stall_count", "Зупинок на сеанс (менше = краще)", 0))):
         v = [nm[m][a]["natural_mean"] for a in ARMS]
         bars(ax, v, [nm[m][a]["natural_mean"] - nm[m][a]["natural_ci95"][0] for a in ARMS], [nm[m][a]["natural_ci95"][1] - nm[m][a]["natural_mean"] for a in ARMS], lab)
         ax.set_ylim(ylim, 5650 if ylim else ax.get_ylim()[1])
     fig.tight_layout(w_pad=2.0)
     save(fig, "fig04_natural_mix")
+
+
+def fig10_strata() -> None:
+    """All five algorithms in slow and in normal networks (registered strata, 3000 windows each)."""
+    nm = load("natural_mix_arms.json")["metrics"]
+    fig, axs = plt.subplots(2, 2, figsize=(6.6, 5.6))
+    for r, (st, name) in enumerate((("slow", "Повільні мережі"), ("normal", "Нормальні мережі"))):
+        for c, (m, lab) in enumerate((("yin_qoe_bitrate", "QoE (Інь), ум. од. (більше = краще)"), ("stall_count", "Зупинок на сеанс (менше = краще)"))):
+            ax = axs[r, c]
+            v = [nm[m][a][st + "_mean"] for a in ARMS]
+            bars(ax, v, [nm[m][a][st + "_mean"] - nm[m][a][st + "_ci95"][0] for a in ARMS], [nm[m][a][st + "_ci95"][1] - nm[m][a][st + "_mean"] for a in ARMS], lab if r == 0 else "")
+            if c == 0:
+                ax.set_ylabel(name, fontsize=11, fontweight="bold")
+            if m == "yin_qoe_bitrate":
+                lo = min(v) * 0.93
+                ax.set_ylim(lo, lo + (max(v) - lo) * 1.25)
+    fig.tight_layout(h_pad=1.6, w_pad=1.6)
+    save(fig, "fig05_strata")
 
 
 def fig5_months() -> None:
@@ -133,7 +151,7 @@ def fig7_heatmap() -> None:
                 fc, hat, tc, word = "0.88", "", "0", "різниця незначуща"
             ax.add_patch(plt.Rectangle((j, i), 1, 1, facecolor=fc, edgecolor="0.1", hatch=hat, lw=0.6))
             if word is None:
-                ax.text(j + 0.5, i + 0.5, "—", ha="center", va="center", fontsize=13, color="0.3")
+                ax.text(j + 0.5, i + 0.5, "не порівнюється", ha="center", va="center", fontsize=8.5, color="0.3")
                 continue
             box = dict(facecolor="white", edgecolor="none", pad=1.5) if hat else None
             ax.text(j + 0.5, i + 0.34, fmt(A[c]["mean"] * k, d), ha="center", va="center", fontsize=11, color=tc, bbox=box)
@@ -209,7 +227,7 @@ if __name__ == "__main__":
     fig2_primary_z()
     fig3_arm_means()
     fig4_natural_mix()
-    fig5_months()
+    fig10_strata()
     fig6_tails()
     fig7_heatmap()
     fig8_timeline()
