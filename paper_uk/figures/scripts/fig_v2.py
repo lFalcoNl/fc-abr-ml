@@ -171,57 +171,32 @@ def fig7_heatmap() -> None:
     save(fig, "fig07_heatmap")
 
 
-def _session(ev, ladder):
-    t0 = next(e["t"] for e in ev if e["type"] == "play_request")
-    segs = sorted(((e["t"] - t0) / 1000, ladder[e["rung"]] / 1000) for e in ev if e["type"] == "segment_loaded")
-    first = next((e["t"] for e in ev if e["type"] == "first_frame"), None)
-    stalls, st = [], None
-    for e in ev:
-        if first is None or e["t"] <= first:
-            continue
-        if e["type"] == "waiting" and st is None:
-            st = e["t"]
-        elif e["type"] == "playing" and st is not None:
-            stalls.append(((st - t0) / 1000, (e["t"] - t0) / 1000))
-            st = None
-    return segs, stalls
-
-
-def fig8_timeline() -> None:
-    """Playback timeline: in every row the grey area is the channel capacity and the black line is the video
-    bitrate the algorithm downloaded, so one can see how each algorithm follows the same channel. Stalls = hatched bands."""
-    tl = json.loads((DATA / "timelines.json").read_text())["sessions"]
-    ladder = [145, 365, 730, 1100, 2000, 3000, 4500, 6000]
-    for key, stem in (("slow", "fig08_timeline_slow"), ("drop", "fig09_timeline_drop")):
-        s = tl[key]
-        cap = np.minimum(np.array(s["cap_kbps"][:106]) / 1000, 7.0)
-        fig, axs = plt.subplots(len(ARMS), 1, figsize=(6.8, 1.25 * len(ARMS) + 0.9), sharex=True)
-        for ax, a in zip(axs, ARMS):
-            segs, stalls = _session(s["arms"][a]["events"], ladder)
-            ax.fill_between(np.arange(len(cap)), cap, step="post", color="0.85", lw=0, label="пропускна здатність каналу")
-            ts = [x[0] for x in segs] + [105]
-            rs = [x[1] for x in segs] + [segs[-1][1]]
-            ax.step(ts, rs, where="post", color="0", lw=1.8, label="бітрейт відео")
-            for n, (a0, a1) in enumerate(stalls):
-                ax.axvspan(a0, max(a1, a0 + 1.0), facecolor="white", edgecolor="0", hatch="xxxx", lw=0.8, label="зупинка відтворення" if n == 0 else None)
-            nsw = sum(1 for p, q in zip(rs[:-1], rs[1:-1]) if p != q)
-            dur = sum(b - a for a, b in stalls)
-            mean = float(np.mean([x[1] for x in segs]))
-            info = f"середній бітрейт {mean:.1f} Мбіт/с · змін якості {nsw} · зупинок {len(stalls)}" + ((f" ({dur:.1f} с)" if dur >= 0.1 else " (менше 0,1 с)") if stalls else "")
-            ax.set_title(f"{LABEL[a]}: " + info.replace(".", ","), fontsize=9.5, loc="left", pad=3, fontweight="bold" if a == "ml" else "normal")
-            ax.set_ylim(0, 7.0)
-            ax.set_yticks([0, 3, 6])
-            ax.set_xlim(0, 105)
-            ax.set_ylabel("Мбіт/с", fontsize=9)
-        axs[-1].set_xlabel("Час від початку сеансу, с")
-        hs, ls = [], []
-        for ax in axs:
-            for h, l in zip(*ax.get_legend_handles_labels()):
-                if l not in ls:
-                    hs.append(h); ls.append(l)
-        fig.tight_layout(rect=(0, 0, 1, 0.94), h_pad=0.6)
-        fig.legend(hs, ls, frameon=False, loc="upper center", ncol=3, fontsize=9)
-        save(fig, stem)
+def fig8_avg_timeline() -> None:
+    """Average playback over time, slow and normal networks separately: mean video bitrate, mean buffer level and
+    the cumulative number of stalls per session (all 3000 windows of a stratum, browser)."""
+    d = load("avg_timelines.json")
+    t = np.array(d["t_s"])
+    sty = {"ml": ("-", 2.6, "0.0"), "dashjs_throughput": ("--", 1.4, "0.25"), "dashjs_bola": ("-.", 1.4, "0.25"), "robustmpc": (":", 1.6, "0.25"), "fugu": ((0, (5, 1, 1, 1, 1, 1)), 1.4, "0.45")}
+    rows = [("bitrate", "Бітрейт відео, Мбіт/с"), ("buffer", "Запас у буфері, с"), ("cum_stalls", "Зупинок від початку, шт.")]
+    fig, axs = plt.subplots(3, 2, figsize=(7.0, 7.0), sharex=True)
+    for c, (st, name) in enumerate((("slow", "Повільні мережі"), ("normal", "Нормальні мережі"))):
+        for r, (k, lab) in enumerate(rows):
+            ax = axs[r, c]
+            for a in ARMS:
+                ls, lw, col = sty[a]
+                ax.plot(t, d["strata"][st][a][k], ls=ls, lw=lw, color=col, label=LABEL[a])
+            ax.set_ylim(0, None)
+            ax.grid(color="0.92", lw=0.6)
+            if c == 0:
+                ax.set_ylabel(lab)
+            if r == 0:
+                ax.set_title(name, fontsize=11, fontweight="bold")
+        axs[2, c].set_xlabel("Час від початку сеансу, с")
+        axs[2, c].set_xlim(0, 100)
+    h, l = axs[0, 0].get_legend_handles_labels()
+    fig.tight_layout(rect=(0, 0, 1, 0.95), h_pad=1.0, w_pad=1.5)
+    fig.legend(h, l, frameon=False, loc="upper center", ncol=5, fontsize=9, handlelength=2.6)
+    save(fig, "fig08_avg_timeline")
 
 
 if __name__ == "__main__":
@@ -231,4 +206,4 @@ if __name__ == "__main__":
     fig10_strata()
     fig6_tails()
     fig7_heatmap()
-    fig8_timeline()
+    fig8_avg_timeline()
