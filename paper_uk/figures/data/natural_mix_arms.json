@@ -1,0 +1,194 @@
+{
+ "method": "Per-arm means re-weighted to the natural mix (slow share 0.04015): weighted mean of per-window values from the committed R19 browser logs, scored with the kit scorer; failed sessions imputed by the registered rule (R19n worst, comparator best in the window); 95% CI from a recording-clustered bootstrap, B=2000, seed 19050. Descriptive; pooled means and natural-mix advantages reproduce gate_ml.json.",
+ "natural_share_slow": 0.04015,
+ "metrics": {
+  "yin_qoe_bitrate": {
+   "ml": {
+    "natural_mean": 5514.403153642876,
+    "natural_ci95": [
+     5498.672761261232,
+     5529.170841675156
+    ],
+    "slow_mean": 2268.3456758169955,
+    "normal_mean": 5650.183960784314
+   },
+   "dashjs_throughput": {
+    "natural_mean": 5478.631547124116,
+    "natural_ci95": [
+     5457.896950978969,
+     5499.3459942543
+    ],
+    "slow_mean": 1727.7404235294114,
+    "normal_mean": 5635.529269281044
+   },
+   "dashjs_bola": {
+    "natural_mean": 5457.070391869084,
+    "natural_ci95": [
+     5433.75274953694,
+     5479.405429590022
+    ],
+    "slow_mean": 1611.7215790849657,
+    "normal_mean": 5617.91922745098
+   },
+   "robustmpc": {
+    "natural_mean": 5205.1536131059165,
+    "natural_ci95": [
+     5184.000253936367,
+     5224.830813347294
+    ],
+    "slow_mean": 1400.733970156859,
+    "normal_mean": 5364.290403921569
+   },
+   "fugu": {
+    "natural_mean": 5346.8753571574825,
+    "natural_ci95": [
+     5330.382513456012,
+     5361.402641691744
+    ],
+    "slow_mean": 1546.544936601306,
+    "normal_mean": 5505.841098039215
+   }
+  },
+  "stall_count": {
+   "ml": {
+    "natural_mean": 0.044886083333333326,
+    "natural_ci95": [
+     0.03800961320298079,
+     0.05210829056630788
+    ],
+    "slow_mean": 1.0223333333333333,
+    "normal_mean": 0.004
+   },
+   "dashjs_throughput": {
+    "natural_mean": 0.10000123333333333,
+    "natural_ci95": [
+     0.08788413892987304,
+     0.11216294289627762
+    ],
+    "slow_mean": 1.5583333333333333,
+    "normal_mean": 0.039
+   },
+   "dashjs_bola": {
+    "natural_mean": 0.08121765,
+    "natural_ci95": [
+     0.07161748608080433,
+     0.09126622151427946
+    ],
+    "slow_mean": 1.218,
+    "normal_mean": 0.033666666666666664
+   },
+   "robustmpc": {
+    "natural_mean": 0.2043858,
+    "natural_ci95": [
+     0.1846941317953743,
+     0.22627090797306693
+    ],
+    "slow_mean": 3.441,
+    "normal_mean": 0.069
+   },
+   "fugu": {
+    "natural_mean": 0.40456709999999996,
+    "natural_ci95": [
+     0.3659679317268908,
+     0.4468265062837093
+    ],
+    "slow_mean": 6.849,
+    "normal_mean": 0.135
+   }
+  },
+  "vmaf_mean": {
+   "ml": {
+    "natural_mean": 96.84749822713364,
+    "natural_ci95": [
+     96.81256789261964,
+     96.87912167050105
+    ],
+    "slow_mean": 88.59161848366013,
+    "normal_mean": 97.19283715686274
+   },
+   "dashjs_throughput": {
+    "natural_mean": 96.541374905383,
+    "natural_ci95": [
+     96.47958574503991,
+     96.60182544124098
+    ],
+    "slow_mean": 83.03503335947713,
+    "normal_mean": 97.10633777777777
+   },
+   "dashjs_bola": {
+    "natural_mean": 96.33480759589278,
+    "natural_ci95": [
+     96.25041826680292,
+     96.41410775392687
+    ],
+    "slow_mean": 80.7461079869281,
+    "normal_mean": 96.98687436601305
+   },
+   "robustmpc": {
+    "natural_mean": 96.34507453298374,
+    "natural_ci95": [
+     96.27619390688375,
+     96.40679193352815
+    ],
+    "slow_mean": 83.70265455398693,
+    "normal_mean": 96.87390003921568
+   },
+   "fugu": {
+    "natural_mean": 96.82257106252648,
+    "natural_ci95": [
+     96.78642580096425,
+     96.85453353555445
+    ],
+    "slow_mean": 87.27335952941176,
+    "normal_mean": 97.22200935294119
+   }
+  },
+  "startup_time_s": {
+   "ml": {
+    "natural_mean": 0.6813281677200068,
+    "natural_ci95": [
+     0.6674685320616446,
+     0.6956362464664805
+    ],
+    "slow_mean": 1.9040216999999875,
+    "normal_mean": 0.6301835666666743
+   },
+   "dashjs_throughput": {
+    "natural_mean": 0.6474567658833562,
+    "natural_ci95": [
+     0.633796925871739,
+     0.6609565595826127
+    ],
+    "slow_mean": 1.7996130333333504,
+    "normal_mean": 0.5992627000000232
+   },
+   "dashjs_bola": {
+    "natural_mean": 0.6475862830050145,
+    "natural_ci95": [
+     0.6339806008750264,
+     0.6611371451250896
+    ],
+    "slow_mean": 1.8033417000000063,
+    "normal_mean": 0.5992416666666814
+   },
+   "robustmpc": {
+    "natural_mean": 0.8223771714966548,
+    "natural_ci95": [
+     0.8087090933367302,
+     0.8360208927021131
+    ],
+    "slow_mean": 2.04469386666671,
+    "normal_mean": 0.7712483333333192
+   },
+   "fugu": {
+    "natural_mean": 0.8695288950400167,
+    "natural_ci95": [
+     0.8554318713585325,
+     0.8842695130756367
+    ],
+    "slow_mean": 2.0447119000000002,
+    "normal_mean": 0.8203716333333507
+   }
+  }
+ }
+}
