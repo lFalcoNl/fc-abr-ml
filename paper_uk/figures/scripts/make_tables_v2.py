@@ -18,7 +18,7 @@ def dig(m):
 def ci(c, d): return f"[{f(c[0], d)}; {f(c[1], d)}]"
 
 def t3():
-    rows = ["| № | Порівняння | Показник | R19n | Алгоритм порівняння | Перевага [95 % ДІ] | Нормована перевага, браузер | Нормована перевага, симулятор | Перевага за природної суміші [95 % ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| № | Порівняння | Показник | R19n | Алгоритм порівняння | Перевага [95 % ДІ] | Запас надійності, браузер | Запас надійності, симулятор | Перевага за природної суміші [95 % ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
     for i, p in enumerate(BA["primary"], 1):
         c, m = p["comparator"], p["metric"]; d = dig(m); n = NM[m][c]
         rows.append(f"| P{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
@@ -54,7 +54,7 @@ def t5():
 
 def t6():
     t = BA["secondary"]["tails"]; arms = ["ml"] + COMPS
-    ua = {"startup_time_s_p90": "Запуск, 90-й перцентиль, с", "startup_time_s_p99": "Запуск, 99-й перцентиль, с", "startup_time_s_max": "Запуск, максимум, с", "stall_duration_s_p90": "Тривалість зупинок, 90-й перц., с", "stall_duration_s_p99": "Тривалість зупинок, 99-й перц., с", "stall_duration_s_max": "Тривалість зупинок, максимум, с"}
+    ua = {"startup_time_s_p90": "Запуск у найгірших 10 % сеансів, с", "startup_time_s_p99": "Запуск у найгіршому 1 % сеансів, с", "startup_time_s_max": "Запуск, найдовший, с", "stall_duration_s_p90": "Зупинки в найгірших 10 % сеансів, с", "stall_duration_s_p99": "Зупинки в найгіршому 1 % сеансів, с", "stall_duration_s_max": "Зупинки, найдовші, с"}
     rows = ["| Показник | R19n | ThroughputRule | BOLA | RobustMPC | Fugu | Різниця з ThroughputRule [95 % ДІ] | Різниця з BOLA [95 % ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for k, name in ua.items():
         adv = t[k]["ml_advantage"]
