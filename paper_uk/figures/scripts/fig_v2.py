@@ -66,21 +66,14 @@ def fig3_arm_means() -> None:
 
 
 def fig4_natural_mix() -> None:
-    nm = BA["natural_mix"]["metrics"]
-    fig, axs = plt.subplots(1, 2, figsize=(7.0, 3.7))
-    x = np.arange(len(COMPS))
-    for ax, (m, lab) in zip(axs, (("yin_qoe_bitrate", "На скільки QoE у R19n вища, ум. од."), ("stall_count", "На скільки менше зупинок у R19n, шт. на сеанс"))):
-        for j, (src, col, hat, name) in enumerate(((BM[m]["ml_advantage"], "0.25", "", "вибірка: 50 % повільних мереж"), (nm[m], "0.88", "///", "природна суміш: 4 % повільних"))):
-            mean = np.array([src[c]["mean"] for c in COMPS])
-            ax.bar(x + (j - 0.5) * 0.38, mean, width=0.38, color=col, hatch=hat, edgecolor="0.1", lw=0.6, label=name)
-            ax.errorbar(x + (j - 0.5) * 0.38, mean, yerr=[mean - [src[c]["ci95"][0] for c in COMPS], [src[c]["ci95"][1] for c in COMPS] - mean], fmt="none", ecolor="0", lw=0.9, capsize=2.5)
-        ax.set_xticks(x)
-        ax.set_xticklabels(["R19n проти\n" + SHORT[c] for c in COMPS], rotation=35, ha="right", fontsize=8.5)
-        ax.set_title(lab, fontsize=10)
-        ax.axhline(0, color="0", lw=0.8)
-    h, l = axs[0].get_legend_handles_labels()
-    fig.tight_layout(rect=(0, 0, 1, 0.88), w_pad=2.5)
-    fig.legend(h, l, frameon=False, loc="upper center", ncol=2)
+    """All five algorithms at the natural network mix (4 % slow): per-arm means from data/natural_mix_arms.json."""
+    nm = load("natural_mix_arms.json")["metrics"]
+    fig, axs = plt.subplots(1, 2, figsize=(6.6, 3.3))
+    for ax, (m, lab, ylim) in zip(axs, (("yin_qoe_bitrate", "QoE (Інь), ум. од. (більше — краще)", 5000), ("stall_count", "Зупинок на сеанс (менше — краще)", 0))):
+        v = [nm[m][a]["natural_mean"] for a in ARMS]
+        bars(ax, v, [nm[m][a]["natural_mean"] - nm[m][a]["natural_ci95"][0] for a in ARMS], [nm[m][a]["natural_ci95"][1] - nm[m][a]["natural_mean"] for a in ARMS], lab)
+        ax.set_ylim(ylim, 5650 if ylim else ax.get_ylim()[1])
+    fig.tight_layout(w_pad=2.0)
     save(fig, "fig04_natural_mix")
 
 
