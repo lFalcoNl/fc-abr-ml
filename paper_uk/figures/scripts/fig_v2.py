@@ -44,7 +44,7 @@ def fig2_primary_z() -> None:
     ax.axvline(SML["bar"]["primaries"]["zbar"], color="0", ls=":", lw=1.2)
     ax.set_yticks(y)
     ax.set_yticklabels([f"{LABEL[k.split(':')[0]]}: {PRIM_UA[k.split(':')[1]]}" for k in keys])
-    ax.set_xlabel("Нормована перевага R19n (перевага, поділена на її похибку)")
+    ax.set_xlabel("У скільки разів перевага R19n більша за свою похибку")
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2)
     fig.tight_layout()
     save(fig, "fig02_primary_z")
@@ -119,7 +119,7 @@ def fig5_months() -> None:
 def fig6_tails() -> None:
     t = BA["secondary"]["tails"]
     fig, axs = plt.subplots(1, 2, figsize=(6.6, 3.2))
-    for ax, (k, lab) in zip(axs, (("startup_time_s_p99", "Час запуску, 99-й перцентиль, с"), ("stall_duration_s_p99", "Тривалість зупинок, 99-й перц., с"))):
+    for ax, (k, lab) in zip(axs, (("startup_time_s_p99", "Запуск у найгіршому 1 % сеансів, с"), ("stall_duration_s_p99", "Зупинки в найгіршому 1 % сеансів, с"))):
         A = t[k]["arms"]
         v = [A[a]["value"] for a in ARMS]
         bars(ax, v, [A[a]["value"] - A[a]["ci95"][0] for a in ARMS], [A[a]["ci95"][1] - A[a]["value"] for a in ARMS], lab)
