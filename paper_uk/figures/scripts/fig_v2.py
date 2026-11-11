@@ -26,9 +26,12 @@ def bars(ax, vals, lo, hi, ylabel):
     for i, a in enumerate(ARMS):
         ax.bar(x[i], vals[i], color=GREY[a], edgecolor="0.1", hatch=HATCH[a], lw=0.7, width=0.7)
     ax.errorbar(x, vals, yerr=[lo, hi], fmt="none", ecolor="0", lw=1.0, capsize=3)
+    for xi, v, h in zip(x, vals, hi):
+        ax.annotate( (f"{v:.0f}" if v >= 100 else f"{v:.1f}" if v >= 10 else f"{v:.2f}").replace(".", ","), (xi, v + h), xytext=(0, 2), textcoords="offset points", ha="center", va="bottom", fontsize=8.5)
     ax.set_xticks(x)
     ax.set_xticklabels([SHORT[a] for a in ARMS], rotation=35, ha="right")
-    ax.set_ylabel(ylabel)
+    ax.set_title(ylabel, fontsize=10)
+    ax.set_ylim(ax.get_ylim()[0], max(v + h for v, h in zip(vals, hi)) * 1.12)
 
 
 def fig2_primary_z() -> None:
@@ -48,16 +51,16 @@ def fig2_primary_z() -> None:
 
 
 def fig3_arm_means() -> None:
-    mets = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("vmaf_mean", "VMAF, середнє, бали"), ("stall_count", "Зупинок на сеанс"), ("switch_count", "Перемикань на сеанс")]
+    mets = [("yin_qoe_bitrate", "QoE (Інь), ум. од. (більше — краще)"), ("vmaf_mean", "VMAF, бали (більше — краще)"), ("stall_count", "Зупинок на сеанс (менше — краще)"), ("switch_count", "Перемикань на сеанс (менше — краще)")]
     fig, axs = plt.subplots(2, 2, figsize=(6.6, 5.4))
     for ax, (m, lab) in zip(axs.ravel(), mets):
         A = BM[m]["arms"]
         v = [A[a]["mean"] for a in ARMS]
         bars(ax, v, [A[a]["mean"] - A[a]["ci95"][0] for a in ARMS], [A[a]["ci95"][1] - A[a]["mean"] for a in ARMS], lab)
         if m == "yin_qoe_bitrate":
-            ax.set_ylim(3000, 4100)
+            ax.set_ylim(3000, 4200)
         if m == "vmaf_mean":
-            ax.set_ylim(86, 94)
+            ax.set_ylim(86, 94.5)
     fig.tight_layout(h_pad=1.6, w_pad=1.6)
     save(fig, "fig03_arm_means")
 
@@ -113,85 +116,96 @@ def fig6_tails() -> None:
 
 
 def fig7_heatmap() -> None:
-    mets = ["yin_qoe_bitrate", "p1203_o46", "vmaf_mean", "vmaf_p5", "rebuffer_ratio", "stall_count", "stall_duration_s", "switch_count", "startup_time_s", "delivered_bitrate_kbps", "total_bytes"]
-    fig, ax = plt.subplots(figsize=(6.2, 4.6))
-    for i, m in enumerate(mets):
-        for j, c in enumerate(COMPS):
+    """Six main metrics: the value of each algorithm and by how many percent R19n is better or worse."""
+    rows = [("yin_qoe_bitrate", "QoE (Інь), ум. од.", 0, 1), ("vmaf_mean", "VMAF, бали", 1, 1), ("stall_count", "Зупинок на сеанс", 2, 1),
+            ("switch_count", "Перемикань на сеанс", 1, 1), ("startup_time_s", "Час запуску, с", 2, 1), ("total_bytes", "Обсяг даних, МБ", 1, 1e-6)]
+    fmt = lambda x, d: f"{x:.{d}f}".replace(".", ",")
+    fig, ax = plt.subplots(figsize=(8.4, 4.4))
+    for i, (m, name, d, k) in enumerate(rows):
+        A = BM[m]["arms"]
+        ax.add_patch(plt.Rectangle((0, i), 1, 1, facecolor="white", edgecolor="0.1", lw=0.6))
+        ax.text(0.5, i + 0.5, fmt(A["ml"]["mean"] * k, d), ha="center", va="center", fontsize=12, fontweight="bold")
+        for j, c in enumerate(COMPS, 1):
             a = BM[m]["ml_advantage"][c]
-            p = 100 * a["mean"] / (abs(BM[m]["arms"][c]["mean"]) or 1.0)
+            p = abs(100 * a["mean"] / A[c]["mean"])
             lo, hi = a["ci95"]
-            artefact = m == "startup_time_s" and c in ("robustmpc", "fugu")
-            if artefact:
-                fc, hat, tc, txt = "white", "", "0", "артефакт"
+            if m == "startup_time_s" and c in ("robustmpc", "fugu"):
+                fc, hat, tc, word = "white", "", "0", "артефакт стенда"
             elif lo > 0:
-                fc, hat, tc, txt = "0.35", "", "white", f"{p:+.1f} %".replace(".", ",")
+                fc, hat, tc, word = "0.30", "", "white", f"краще на {fmt(p, 1)} %"
             elif hi < 0:
-                fc, hat, tc, txt = "white", "////", "0", f"{p:+.1f} %".replace(".", ",").replace("-", "−")
+                fc, hat, tc, word = "white", "////", "0", f"гірше на {fmt(p, 1)} %"
             else:
-                fc, hat, tc, txt = "0.88", "", "0", f"{p:+.1f} %".replace(".", ",").replace("-", "−")
-            ax.add_patch(plt.Rectangle((j, i), 1, 1, facecolor=fc, edgecolor="0.1", hatch=hat, lw=0.5))
-            ax.text(j + 0.5, i + 0.5, txt, ha="center", va="center", fontsize=9, color=tc, bbox=dict(facecolor="white", edgecolor="none", pad=1.0) if hat else None)
-    ax.set_xlim(0, 4)
-    ax.set_ylim(len(mets), 0)
-    ax.set_xticks(np.arange(4) + 0.5)
-    ax.set_xticklabels([LABEL[c] for c in COMPS])
+                fc, hat, tc, word = "0.88", "", "0", "різниця незначуща"
+            ax.add_patch(plt.Rectangle((j, i), 1, 1, facecolor=fc, edgecolor="0.1", hatch=hat, lw=0.6))
+            box = dict(facecolor="white", edgecolor="none", pad=1.5) if hat else None
+            ax.text(j + 0.5, i + 0.34, fmt(A[c]["mean"] * k, d), ha="center", va="center", fontsize=11, color=tc, bbox=box)
+            ax.text(j + 0.5, i + 0.70, word, ha="center", va="center", fontsize=9, color=tc, bbox=box)
+    ax.set_xlim(0, 5)
+    ax.set_ylim(len(rows), 0)
+    ax.set_xticks(np.arange(5) + 0.5)
+    ax.set_xticklabels(["R19n"] + [LABEL[c] for c in COMPS], fontsize=10.5)
     ax.xaxis.tick_top()
-    ax.set_yticks(np.arange(len(mets)) + 0.5)
-    ax.set_yticklabels([METRIC_UA[m].replace(" (rebuffer ratio)", "").replace("QoE (Yin, бітрейт)", "QoE (Інь)") for m in mets])
-    for s in ax.spines.values():
-        s.set_visible(False)
+    ax.set_yticks(np.arange(len(rows)) + 0.5)
+    ax.set_yticklabels([r[1] for r in rows], fontsize=10.5)
+    for sp in ax.spines.values():
+        sp.set_visible(False)
     ax.tick_params(length=0)
     fig.tight_layout()
     save(fig, "fig07_heatmap")
 
 
+def _session(ev, ladder):
+    t0 = next(e["t"] for e in ev if e["type"] == "play_request")
+    segs = sorted(((e["t"] - t0) / 1000, ladder[e["rung"]] / 1000) for e in ev if e["type"] == "segment_loaded")
+    first = next((e["t"] for e in ev if e["type"] == "first_frame"), None)
+    stalls, st = [], None
+    for e in ev:
+        if first is None or e["t"] <= first:
+            continue
+        if e["type"] == "waiting" and st is None:
+            st = e["t"]
+        elif e["type"] == "playing" and st is not None:
+            stalls.append(((st - t0) / 1000, (e["t"] - t0) / 1000))
+            st = None
+    return segs, stalls
+
+
 def fig8_timeline() -> None:
-    """Playback timelines: one row per algorithm (rung shown over time, stalls as black bands), two network windows."""
+    """Playback timeline: in every row the grey area is the channel capacity and the black line is the video
+    bitrate the algorithm downloaded, so one can see how each algorithm follows the same channel. Stalls = hatched bands."""
     tl = json.loads((DATA / "timelines.json").read_text())["sessions"]
-    cols = [("slow", "Повільна мережа"), ("drop", "Різке падіння швидкості")]
-    arms = [a for a in ARMS if all(a in tl[k]["arms"] for k, _ in cols)]
     ladder = [145, 365, 730, 1100, 2000, 3000, 4500, 6000]
-    fig, axs = plt.subplots(len(arms) + 1, 2, figsize=(6.8, 1.15 * (len(arms) + 1) + 0.6), sharex="col")
-    for j, (key, title) in enumerate(cols):
+    for key, stem in (("slow", "fig08_timeline_slow"), ("drop", "fig09_timeline_drop")):
         s = tl[key]
-        cap = np.array(s["cap_kbps"][:110]) / 1000
-        ax = axs[0, j]
-        ax.fill_between(np.arange(len(cap)), cap, step="post", color="0.75", ec="0.3", lw=0.6)
-        ax.axhline(6, color="0", ls=":", lw=0.9)
-        ax.set_yscale("log")
-        ax.set_title(f"{title} (вікно {s['i']})", fontsize=10)
-        if j == 0:
-            ax.set_ylabel("Канал,\nМбіт/с", fontsize=9)
-        for i, a in enumerate(arms, 1):
-            ev = s["arms"][a]["events"]
-            t0 = next(e["t"] for e in ev if e["type"] == "play_request")
-            segs = sorted(((e["t"] - t0) / 1000, ladder[e["rung"]] / 1000) for e in ev if e["type"] == "segment_loaded")
-            first = next((e["t"] for e in ev if e["type"] == "first_frame"), None)
-            stalls, st = [], None
-            for e in ev:
-                if first is None or e["t"] <= first:
-                    continue
-                if e["type"] == "waiting" and st is None:
-                    st = e["t"]
-                elif e["type"] == "playing" and st is not None:
-                    stalls.append(((st - t0) / 1000, (e["t"] - t0) / 1000))
-                    st = None
-            ax = axs[i, j]
+        cap = np.minimum(np.array(s["cap_kbps"][:106]) / 1000, 7.0)
+        fig, axs = plt.subplots(len(ARMS), 1, figsize=(6.8, 1.25 * len(ARMS) + 0.9), sharex=True)
+        for ax, a in zip(axs, ARMS):
+            segs, stalls = _session(s["arms"][a]["events"], ladder)
+            ax.fill_between(np.arange(len(cap)), cap, step="post", color="0.85", lw=0, label="пропускна здатність каналу")
             ts = [x[0] for x in segs] + [105]
             rs = [x[1] for x in segs] + [segs[-1][1]]
-            ax.fill_between(ts, rs, step="post", color="0.55" if a != "ml" else "0.2", lw=0)
-            for a0, a1 in stalls:
-                ax.axvspan(a0, max(a1, a0 + 0.8), color="0", ymin=0, ymax=1)
+            ax.step(ts, rs, where="post", color="0", lw=1.8, label="бітрейт відео")
+            for n, (a0, a1) in enumerate(stalls):
+                ax.axvspan(a0, max(a1, a0 + 1.0), facecolor="white", edgecolor="0", hatch="xxxx", lw=0.8, label="зупинка відтворення" if n == 0 else None)
             nsw = sum(1 for p, q in zip(rs[:-1], rs[1:-1]) if p != q)
-            ax.text(0.99, 0.9, f"перемикань: {nsw}; зупинок: {len(stalls)}", transform=ax.transAxes, ha="right", va="top", fontsize=8, bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
-            ax.set_ylim(0, 6.6)
+            dur = sum(b - a for a, b in stalls)
+            mean = float(np.mean([x[1] for x in segs]))
+            info = f"середній бітрейт {mean:.1f} Мбіт/с · змін якості {nsw} · зупинок {len(stalls)}" + ((f" ({dur:.1f} с)" if dur >= 0.1 else " (менше 0,1 с)") if stalls else "")
+            ax.set_title(f"{LABEL[a]}: " + info.replace(".", ","), fontsize=9.5, loc="left", pad=3, fontweight="bold" if a == "ml" else "normal")
+            ax.set_ylim(0, 7.0)
             ax.set_yticks([0, 3, 6])
             ax.set_xlim(0, 105)
-            if j == 0:
-                ax.set_ylabel(LABEL[a].replace("ThroughputRule", "Throughput\nRule").replace("RobustMPC", "Robust\nMPC") + "\nМбіт/с", fontsize=9)
-        axs[-1, j].set_xlabel("Час від початку сеансу, с")
-    fig.tight_layout(h_pad=0.5, w_pad=1.2)
-    save(fig, "fig08_timeline")
+            ax.set_ylabel("Мбіт/с", fontsize=9)
+        axs[-1].set_xlabel("Час від початку сеансу, с")
+        hs, ls = [], []
+        for ax in axs:
+            for h, l in zip(*ax.get_legend_handles_labels()):
+                if l not in ls:
+                    hs.append(h); ls.append(l)
+        fig.tight_layout(rect=(0, 0, 1, 0.94), h_pad=0.6)
+        fig.legend(hs, ls, frameon=False, loc="upper center", ncol=3, fontsize=9)
+        save(fig, stem)
 
 
 if __name__ == "__main__":
