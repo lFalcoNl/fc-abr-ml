@@ -130,7 +130,7 @@ def fig7_heatmap() -> None:
             p = abs(100 * a["mean"] / A[c]["mean"])
             lo, hi = a["ci95"]
             if m == "startup_time_s" and c in ("robustmpc", "fugu"):
-                fc, hat, tc, word = "white", "", "0", "артефакт стенда"
+                fc, hat, tc, word = "white", "", "0", None
             elif lo > 0:
                 fc, hat, tc, word = "0.30", "", "white", f"краще на {fmt(p, 1)} %"
             elif hi < 0:
@@ -138,6 +138,9 @@ def fig7_heatmap() -> None:
             else:
                 fc, hat, tc, word = "0.88", "", "0", "різниця незначуща"
             ax.add_patch(plt.Rectangle((j, i), 1, 1, facecolor=fc, edgecolor="0.1", hatch=hat, lw=0.6))
+            if word is None:
+                ax.text(j + 0.5, i + 0.5, "—", ha="center", va="center", fontsize=13, color="0.3")
+                continue
             box = dict(facecolor="white", edgecolor="none", pad=1.5) if hat else None
             ax.text(j + 0.5, i + 0.34, fmt(A[c]["mean"] * k, d), ha="center", va="center", fontsize=11, color=tc, bbox=box)
             ax.text(j + 0.5, i + 0.70, word, ha="center", va="center", fontsize=9, color=tc, bbox=box)
