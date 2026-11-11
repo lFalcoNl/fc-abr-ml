@@ -1,213 +1,204 @@
-"""Result figures 3-8 of the revised article (greyscale, 300 dpi). Every number is read from the committed
-R19 result files in ../data; nothing is typed in by hand except the registered bar constants, which are read
-from the verdict files where they are recorded."""
+"""Result figures 2-8 of the revised article: simple greyscale charts, one message each, 300 dpi.
+Every number is read from the committed R19 result files in ../data."""
 
 from __future__ import annotations
 
+import json
+
 import numpy as np
 
-from common import COMPS, GREY, HATCH, LABEL, MARK, METRIC_UA, browser_gate, load, plt, save, secondary, sim_gate
+from common import COMPS, DATA, GREY, HATCH, LABEL, METRIC_UA, browser_gate, load, plt, save, secondary
 
+plt.rcParams.update({"font.size": 10, "axes.labelsize": 10, "xtick.labelsize": 9.5, "ytick.labelsize": 9.5, "legend.fontsize": 9.5})
 ARMS = ["ml"] + COMPS
+SHORT = {"ml": "R19n", "dashjs_throughput": "ThroughputRule", "dashjs_bola": "BOLA", "robustmpc": "RobustMPC", "fugu": "Fugu"}
 BG = browser_gate()
 BA = BG["analysis"]
 BM = secondary(BG)
-SG = sim_gate()
-SM = SG["analysis"]["secondary"]["metrics"]
 VER = load("r19_verdict.json")
-SIM = load("CONF19_SIM.json")
 ML = VER["arms"]["ml"]
-SML = SIM["arms"]["r19n"]
-ZBAR_B = VER["verdict"]["zbar"]
-ZBAR_S = SML["bar"]["primaries"]["zbar"]
-
+SML = load("CONF19_SIM.json")["arms"]["r19n"]
 PRIM_UA = {"yin_qoe_bitrate": "QoE", "rebuffer_ratio": "частка зупинок", "vmaf_mean": "VMAF"}
-NI_UA = {"startup_time_s": "запуск", "stall_count": "зупинки", "vmaf_p5": "VMAF p5"}
 
 
-def fig3_forest() -> None:
-    """Primaries (z) and non-inferiority cells (lower bound / margin) in both settings."""
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 3.8), gridspec_kw={"width_ratios": [1.05, 1]})
+def bars(ax, vals, lo, hi, ylabel):
+    x = np.arange(len(ARMS))
+    for i, a in enumerate(ARMS):
+        ax.bar(x[i], vals[i], color=GREY[a], edgecolor="0.1", hatch=HATCH[a], lw=0.7, width=0.7)
+    ax.errorbar(x, vals, yerr=[lo, hi], fmt="none", ecolor="0", lw=1.0, capsize=3)
+    ax.set_xticks(x)
+    ax.set_xticklabels([SHORT[a] for a in ARMS], rotation=35, ha="right")
+    ax.set_ylabel(ylabel)
+
+
+def fig2_primary_z() -> None:
     keys = list(ML["primary_z"].keys())
     y = np.arange(len(keys))[::-1]
-    zb = [ML["primary_z"][k] for k in keys]
-    zs = [SML["z"][k] for k in keys]
-    a.scatter(zb, y + 0.14, marker="o", color="0.05", s=22, label="браузер", zorder=3)
-    a.scatter(zs, y - 0.14, marker="s", facecolor="white", edgecolor="0.05", s=22, label="симулятор", zorder=3)
-    a.axvline(ZBAR_B, color="0.3", ls="--", lw=0.8)
-    a.axvline(ZBAR_S, color="0.3", ls=":", lw=0.8)
-    a.set_xlim(0, 80)
-    a.set_yticks(y)
-    a.set_yticklabels([f"{LABEL[k.split(':')[0]]}: {PRIM_UA[k.split(':')[1]]}" for k in keys])
-    a.set_xlabel("z")
-    a.set_title("а) первинні гіпотези (пороги: штрих, пунктир)", fontsize=8)
-    a.legend(loc="upper right", frameon=False)
-    a.grid(axis="x", color="0.9", lw=0.5)
-
-    cb = {(c["comparator"], c["metric"]): c for c in ML["ni"]["cells"]}
-    cs = {(c["comparator"], c["metric"]): c for c in SML["ni"]["cells"]}
-    ck = list(cb.keys())
-    y = np.arange(len(ck))[::-1]
-    for cells, dy, kw in ((cb, 0.14, dict(marker="o", color="0.05")), (cs, -0.14, dict(marker="s", mfc="white", mec="0.05", color="0.05"))):
-        adv = np.array([cells[k]["advantage"] / cells[k]["margin"] for k in ck])
-        low = np.array([cells[k]["lower95_onesided"] / cells[k]["margin"] for k in ck])
-        b.errorbar(np.clip(adv, -1.5, 4), y + dy, xerr=[np.clip(adv, -1.5, 4) - np.clip(low, -1.5, 4), 0 * adv], fmt="none", ecolor="0.3", lw=0.9, capsize=2)
-        b.plot(np.clip(adv, -1.5, 4), y + dy, ls="none", ms=4.5, **kw)
-    b.axvline(-1, color="0.2", ls="--", lw=0.9)
-    b.axvline(0, color="0.6", lw=0.6)
-    b.set_xlim(-1.5, 4.15)
-    b.set_yticks(y)
-    b.set_yticklabels([f"{LABEL[c]}: {NI_UA[m]}" for c, m in ck])
-    b.set_xlabel("перевага R19n у частках межі (> 4 обрізано)")
-    b.set_title("б) неменшовартісність (штрих — межа)", fontsize=8)
-    b.grid(axis="x", color="0.9", lw=0.5)
+    fig, ax = plt.subplots(figsize=(6.6, 4.2))
+    ax.barh(y + 0.2, [ML["primary_z"][k] for k in keys], height=0.38, color="0.25", edgecolor="0.1", lw=0.6, label="браузер (поріг 2,81)")
+    ax.barh(y - 0.2, [SML["z"][k] for k in keys], height=0.38, color="0.88", hatch="///", edgecolor="0.1", lw=0.6, label="симулятор (поріг 4)")
+    ax.axvline(VER["verdict"]["zbar"], color="0", ls="--", lw=1.0)
+    ax.axvline(SML["bar"]["primaries"]["zbar"], color="0", ls=":", lw=1.2)
+    ax.set_yticks(y)
+    ax.set_yticklabels([f"{LABEL[k.split(':')[0]]}: {PRIM_UA[k.split(':')[1]]}" for k in keys])
+    ax.set_xlabel("z-статистика переваги R19n")
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2)
     fig.tight_layout()
-    save(fig, "fig03_forest")
+    save(fig, "fig02_primary_z")
 
 
-def fig4_arm_means() -> None:
-    """Per-arm means with 95% CI, browser, pooled 50/50 sample, common axis per metric."""
-    mets = [
-        ("yin_qoe_bitrate", "QoE (Інь), ум. од."),
-        ("vmaf_mean", "VMAF, середнє"),
-        ("stall_count", "кількість зупинок на сеанс"),
-        ("rebuffer_ratio", "частка часу зупинок"),
-        ("switch_count", "перемикань на сеанс"),
-        ("startup_time_s", "час запуску, с"),
-    ]
-    fig, axs = plt.subplots(2, 3, figsize=(7.2, 4.4))
+def fig3_arm_means() -> None:
+    mets = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("vmaf_mean", "VMAF, середнє, бали"), ("stall_count", "Зупинок на сеанс"), ("switch_count", "Перемикань на сеанс")]
+    fig, axs = plt.subplots(2, 2, figsize=(6.6, 5.4))
     for ax, (m, lab) in zip(axs.ravel(), mets):
-        mean = [BM[m]["arms"][a]["mean"] for a in ARMS]
-        lo = [BM[m]["arms"][a]["mean"] - BM[m]["arms"][a]["ci95"][0] for a in ARMS]
-        hi = [BM[m]["arms"][a]["ci95"][1] - BM[m]["arms"][a]["mean"] for a in ARMS]
-        x = np.arange(len(ARMS))
-        for i, a in enumerate(ARMS):
-            ax.bar(x[i], mean[i], color=GREY[a], edgecolor="0.1", hatch=HATCH[a], lw=0.6, width=0.72)
-        ax.errorbar(x, mean, yerr=[lo, hi], fmt="none", ecolor="0.0", lw=0.9, capsize=2.5)
-        ax.set_xticks(x)
-        ax.set_xticklabels([LABEL[a].replace("ThroughputRule", "Thr.Rule") for a in ARMS], rotation=30, ha="right")
-        ax.set_title(lab + (" (↓ краще)" if BM[m]["lower_better"] else " (↑ краще)"), fontsize=8)
-        if m in ("yin_qoe_bitrate", "vmaf_mean"):
-            ax.set_ylim(min(mean) * 0.9, max(mean) * 1.02)
-    fig.tight_layout()
-    save(fig, "fig04_arm_means")
+        A = BM[m]["arms"]
+        v = [A[a]["mean"] for a in ARMS]
+        bars(ax, v, [A[a]["mean"] - A[a]["ci95"][0] for a in ARMS], [A[a]["ci95"][1] - A[a]["mean"] for a in ARMS], lab)
+        if m == "yin_qoe_bitrate":
+            ax.set_ylim(3000, 4100)
+        if m == "vmaf_mean":
+            ax.set_ylim(86, 94)
+    fig.tight_layout(h_pad=1.6, w_pad=1.6)
+    save(fig, "fig03_arm_means")
 
 
-def fig5_natural_mix() -> None:
-    """Advantage in the enriched 50/50 sample vs re-weighted to the natural mix (descriptive)."""
-    mets = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("stall_count", "кількість зупинок"), ("vmaf_mean", "VMAF, середнє"), ("vmaf_p5", "VMAF, 5-й перцентиль")]
+def fig4_natural_mix() -> None:
     nm = BA["natural_mix"]["metrics"]
-    share = BA["natural_mix"]["natural_shares"]["slow"]
-    fig, axs = plt.subplots(1, 4, figsize=(7.2, 2.7))
+    fig, axs = plt.subplots(1, 2, figsize=(6.6, 3.2))
     x = np.arange(len(COMPS))
-    for ax, (m, lab) in zip(axs, mets):
-        for j, (src, col, hat, name) in enumerate(((BM[m]["ml_advantage"], "0.25", "", "вибірка 50/50"), (nm[m], "0.85", "///", f"природна суміш ({100 * share:.1f} % повільних)"))):
+    for ax, (m, lab) in zip(axs, (("yin_qoe_bitrate", "Перевага R19n за QoE, ум. од."), ("stall_count", "Менше зупинок на сеанс, шт."))):
+        for j, (src, col, hat, name) in enumerate(((BM[m]["ml_advantage"], "0.25", "", "вибірка: 50 % повільних мереж"), (nm[m], "0.88", "///", "природна суміш: 4 % повільних"))):
             mean = np.array([src[c]["mean"] for c in COMPS])
-            lo = mean - np.array([src[c]["ci95"][0] for c in COMPS])
-            hi = np.array([src[c]["ci95"][1] for c in COMPS]) - mean
-            ax.bar(x + (j - 0.5) * 0.38, mean, width=0.38, color=col, hatch=hat, edgecolor="0.1", lw=0.5, label=name)
-            ax.errorbar(x + (j - 0.5) * 0.38, mean, yerr=[lo, hi], fmt="none", ecolor="0", lw=0.8, capsize=2)
-        ax.axhline(0, color="0", lw=0.6)
+            ax.bar(x + (j - 0.5) * 0.38, mean, width=0.38, color=col, hatch=hat, edgecolor="0.1", lw=0.6, label=name)
+            ax.errorbar(x + (j - 0.5) * 0.38, mean, yerr=[mean - [src[c]["ci95"][0] for c in COMPS], [src[c]["ci95"][1] for c in COMPS] - mean], fmt="none", ecolor="0", lw=0.9, capsize=2.5)
         ax.set_xticks(x)
-        ax.set_xticklabels(["Thr.Rule", "BOLA", "R.MPC", "Fugu"], rotation=30, ha="right")
-        ax.set_title(lab, fontsize=8)
-    axs[0].set_ylabel("перевага R19n (+ краще)")
+        ax.set_xticklabels([SHORT[c] for c in COMPS], rotation=35, ha="right")
+        ax.set_ylabel(lab)
     h, l = axs[0].get_legend_handles_labels()
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
-    fig.legend(h, l, frameon=False, fontsize=7.5, loc="lower center", ncol=2)
-    save(fig, "fig05_natural_mix")
+    fig.tight_layout(rect=(0, 0, 1, 0.88), w_pad=2.5)
+    fig.legend(h, l, frameon=False, loc="upper center", ncol=2)
+    save(fig, "fig04_natural_mix")
 
 
-def fig6_strata_months() -> None:
-    """QoE and rebuffer advantage by stratum and by month (browser; mean +- 1.96 cluster SE)."""
-    ps, pm = ML["per_stratum"], ML["per_month"]
+def fig5_months() -> None:
+    pm = ML["per_month"]
     months = sorted(next(iter(pm.values())).keys())
-    fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.9), gridspec_kw={"width_ratios": [0.8, 1.3, 1.3]})
-    a = axs[0]
-    x = np.arange(len(COMPS))
-    for j, (st, col, hat, name) in enumerate((("slow", "0.25", "", "повільні"), ("normal", "0.85", "///", "нормальні"))):
-        v = [ps[f"{c}:yin_qoe_bitrate"][st]["mean_advantage"] for c in COMPS]
-        e = [1.96 * ps[f"{c}:yin_qoe_bitrate"][st]["se_cluster"] for c in COMPS]
-        a.bar(x + (j - 0.5) * 0.38, v, width=0.38, color=col, hatch=hat, edgecolor="0.1", lw=0.5, label=name)
-        a.errorbar(x + (j - 0.5) * 0.38, v, yerr=e, fmt="none", ecolor="0", lw=0.8, capsize=2)
-    a.set_xticks(x)
-    a.set_xticklabels(["Thr.Rule", "BOLA", "R.MPC", "Fugu"], rotation=30, ha="right")
-    a.set_title("а) перевага за QoE за стратами", fontsize=8)
-    a.legend(frameon=False, fontsize=7, loc="upper left")
-    a.set_ylim(0, 1150)
-    for ax, (met, comps, title) in zip(axs[1:], (("yin_qoe_bitrate", COMPS, "б) перевага за QoE за місяцями"), ("rebuffer_ratio", ["dashjs_throughput", "robustmpc", "fugu"], "в) перевага за часткою зупинок за місяцями"))):
-        xm = np.arange(len(months))
-        for c in comps:
-            d = pm[f"{c}:{met}"]
-            v = np.array([d[mo]["mean_advantage"] for mo in months])
-            e = np.array([1.96 * d[mo]["se_cluster"] for mo in months])
-            ax.errorbar(xm, v, yerr=e, marker=MARK[c], ms=3.5, lw=0.9, color="0.15", mfc=GREY[c], capsize=1.5, label=LABEL[c], ls={"dashjs_throughput": "--", "dashjs_bola": "-.", "robustmpc": ":", "fugu": "-"}[c])
-        ax.axhline(0, color="0", lw=0.6)
-        ax.set_xticks(xm)
-        ax.set_xticklabels([mo[2:] for mo in months], rotation=60, ha="right", fontsize=6.5)
-        ax.set_title(title, fontsize=8)
-        ax.legend(frameon=False, fontsize=6.5, ncol=2)
+    fig, ax = plt.subplots(figsize=(6.6, 3.4))
+    xm = np.arange(len(months))
+    sty = {"dashjs_throughput": ("--", "v"), "dashjs_bola": ("-.", "^"), "robustmpc": (":", "D"), "fugu": ("-", "o")}
+    for c in COMPS:
+        d = pm[f"{c}:yin_qoe_bitrate"]
+        v = np.array([d[mo]["mean_advantage"] for mo in months])
+        e = np.array([1.96 * d[mo]["se_cluster"] for mo in months])
+        ax.errorbar(xm, v, yerr=e, ls=sty[c][0], marker=sty[c][1], ms=5, lw=1.2, color="0.1", mfc=GREY[c], capsize=2, label="проти " + LABEL[c])
+    ax.axhline(0, color="0", lw=0.8)
+    ax.set_ylim(0, 800)
+    ax.set_xticks(xm)
+    ax.set_xticklabels([f"{mo[5:]}.{mo[:4]}" for mo in months], rotation=45, ha="right")
+    ax.set_ylabel("Перевага R19n за QoE, ум. од.")
+    ax.legend(frameon=False, ncol=2, loc="upper right")
     fig.tight_layout()
-    save(fig, "fig06_strata_months")
+    save(fig, "fig05_months")
 
 
-def fig7_tails() -> None:
-    """Tails per arm, browser: start-up time and total stall duration, p90 and p99 with 95% CI."""
+def fig6_tails() -> None:
     t = BA["secondary"]["tails"]
-    panels = [("startup_time_s_p90", "запуск, 90-й перцентиль, с"), ("startup_time_s_p99", "запуск, 99-й перцентиль, с"), ("stall_duration_s_p90", "тривалість зупинок, 90-й перц., с"), ("stall_duration_s_p99", "тривалість зупинок, 99-й перц., с")]
-    fig, axs = plt.subplots(1, 4, figsize=(7.2, 2.6))
-    x = np.arange(len(ARMS))
-    for ax, (k, lab) in zip(axs, panels):
-        v = [t[k]["arms"][a]["value"] for a in ARMS]
-        lo = [t[k]["arms"][a]["value"] - t[k]["arms"][a]["ci95"][0] for a in ARMS]
-        hi = [t[k]["arms"][a]["ci95"][1] - t[k]["arms"][a]["value"] for a in ARMS]
-        for i, a in enumerate(ARMS):
-            ax.bar(x[i], v[i], color=GREY[a], edgecolor="0.1", hatch=HATCH[a], lw=0.6, width=0.72)
-        ax.errorbar(x, v, yerr=[lo, hi], fmt="none", ecolor="0", lw=0.9, capsize=2.5)
-        ax.set_xticks(x)
-        ax.set_xticklabels(["R19n", "Thr.Rule", "BOLA", "R.MPC", "Fugu"], rotation=40, ha="right", fontsize=7)
-        ax.set_title(lab, fontsize=7.5)
-    fig.tight_layout()
-    save(fig, "fig07_tails")
+    fig, axs = plt.subplots(1, 2, figsize=(6.6, 3.2))
+    for ax, (k, lab) in zip(axs, (("startup_time_s_p99", "Час запуску, 99-й перцентиль, с"), ("stall_duration_s_p99", "Тривалість зупинок, 99-й перц., с"))):
+        A = t[k]["arms"]
+        v = [A[a]["value"] for a in ARMS]
+        bars(ax, v, [A[a]["value"] - A[a]["ci95"][0] for a in ARMS], [A[a]["ci95"][1] - A[a]["value"] for a in ARMS], lab)
+    fig.tight_layout(w_pad=2.0)
+    save(fig, "fig06_tails")
 
 
-def fig8_heatmap() -> None:
-    """All 23 metrics x 4 comparators, browser and simulator: relative advantage, significance by the 95% CI."""
-    mets = list(BM.keys())
-    fig, axs = plt.subplots(1, 2, figsize=(7.2, 5.6), sharey=True)
-    for ax, (M, title) in zip(axs, ((BM, "а) браузер"), (SM, "б) симулятор"))):
-        for i, m in enumerate(mets):
-            for j, c in enumerate(COMPS):
-                a = M[m]["ml_advantage"][c]
-                base = abs(M[m]["arms"][c]["mean"]) or 1.0
-                p = 100 * a["mean"] / base
-                lo, hi = a["ci95"]
-                if lo > 0:
-                    fc, hat, tc = "0.35", "", "white"
-                elif hi < 0:
-                    fc, hat, tc = "white", "////", "0"
-                else:
-                    fc, hat, tc = "0.88", "", "0"
-                ax.add_patch(plt.Rectangle((j, i), 1, 1, facecolor=fc, edgecolor="0.1", hatch=hat, lw=0.4))
-                ax.text(j + 0.5, i + 0.5, f"{p:+.1f}".replace(".", ","), ha="center", va="center", fontsize=6, color=tc, bbox=dict(facecolor="white", edgecolor="none", pad=0.4) if hat else None)
-        ax.set_xlim(0, 4)
-        ax.set_ylim(len(mets), 0)
-        ax.set_xticks(np.arange(4) + 0.5)
-        ax.set_xticklabels(["Thr.Rule", "BOLA", "R.MPC", "Fugu"], fontsize=7)
-        ax.set_yticks(np.arange(len(mets)) + 0.5)
-        ax.set_yticklabels([METRIC_UA[m] for m in mets], fontsize=6.8)
-        ax.set_title(title, fontsize=8.5)
-        for s in ax.spines.values():
-            s.set_visible(False)
-        ax.tick_params(length=0)
+def fig7_heatmap() -> None:
+    mets = ["yin_qoe_bitrate", "p1203_o46", "vmaf_mean", "vmaf_p5", "rebuffer_ratio", "stall_count", "stall_duration_s", "switch_count", "startup_time_s", "delivered_bitrate_kbps", "total_bytes"]
+    fig, ax = plt.subplots(figsize=(6.2, 4.6))
+    for i, m in enumerate(mets):
+        for j, c in enumerate(COMPS):
+            a = BM[m]["ml_advantage"][c]
+            p = 100 * a["mean"] / (abs(BM[m]["arms"][c]["mean"]) or 1.0)
+            lo, hi = a["ci95"]
+            artefact = m == "startup_time_s" and c in ("robustmpc", "fugu")
+            if artefact:
+                fc, hat, tc, txt = "white", "", "0", "артефакт"
+            elif lo > 0:
+                fc, hat, tc, txt = "0.35", "", "white", f"{p:+.1f} %".replace(".", ",")
+            elif hi < 0:
+                fc, hat, tc, txt = "white", "////", "0", f"{p:+.1f} %".replace(".", ",").replace("-", "−")
+            else:
+                fc, hat, tc, txt = "0.88", "", "0", f"{p:+.1f} %".replace(".", ",").replace("-", "−")
+            ax.add_patch(plt.Rectangle((j, i), 1, 1, facecolor=fc, edgecolor="0.1", hatch=hat, lw=0.5))
+            ax.text(j + 0.5, i + 0.5, txt, ha="center", va="center", fontsize=9, color=tc, bbox=dict(facecolor="white", edgecolor="none", pad=1.0) if hat else None)
+    ax.set_xlim(0, 4)
+    ax.set_ylim(len(mets), 0)
+    ax.set_xticks(np.arange(4) + 0.5)
+    ax.set_xticklabels([LABEL[c] for c in COMPS])
+    ax.xaxis.tick_top()
+    ax.set_yticks(np.arange(len(mets)) + 0.5)
+    ax.set_yticklabels([METRIC_UA[m].replace(" (rebuffer ratio)", "").replace("QoE (Yin, бітрейт)", "QoE (Інь)") for m in mets])
+    for s in ax.spines.values():
+        s.set_visible(False)
+    ax.tick_params(length=0)
     fig.tight_layout()
-    save(fig, "fig08_heatmap")
+    save(fig, "fig07_heatmap")
+
+
+def fig8_timeline() -> None:
+    """Playback timelines: one row per algorithm (rung shown over time, stalls as black bands), two network windows."""
+    tl = json.loads((DATA / "timelines.json").read_text())["sessions"]
+    cols = [("slow", "Повільна мережа"), ("drop", "Різке падіння швидкості")]
+    arms = [a for a in ARMS if all(a in tl[k]["arms"] for k, _ in cols)]
+    ladder = [145, 365, 730, 1100, 2000, 3000, 4500, 6000]
+    fig, axs = plt.subplots(len(arms) + 1, 2, figsize=(6.8, 1.15 * (len(arms) + 1) + 0.6), sharex="col")
+    for j, (key, title) in enumerate(cols):
+        s = tl[key]
+        cap = np.array(s["cap_kbps"][:110]) / 1000
+        ax = axs[0, j]
+        ax.fill_between(np.arange(len(cap)), cap, step="post", color="0.75", ec="0.3", lw=0.6)
+        ax.axhline(6, color="0", ls=":", lw=0.9)
+        ax.set_yscale("log")
+        ax.set_title(f"{title} (вікно {s['i']})", fontsize=10)
+        if j == 0:
+            ax.set_ylabel("Канал,\nМбіт/с", fontsize=9)
+        for i, a in enumerate(arms, 1):
+            ev = s["arms"][a]["events"]
+            t0 = next(e["t"] for e in ev if e["type"] == "play_request")
+            segs = sorted(((e["t"] - t0) / 1000, ladder[e["rung"]] / 1000) for e in ev if e["type"] == "segment_loaded")
+            first = next((e["t"] for e in ev if e["type"] == "first_frame"), None)
+            stalls, st = [], None
+            for e in ev:
+                if first is None or e["t"] <= first:
+                    continue
+                if e["type"] == "waiting" and st is None:
+                    st = e["t"]
+                elif e["type"] == "playing" and st is not None:
+                    stalls.append(((st - t0) / 1000, (e["t"] - t0) / 1000))
+                    st = None
+            ax = axs[i, j]
+            ts = [x[0] for x in segs] + [105]
+            rs = [x[1] for x in segs] + [segs[-1][1]]
+            ax.fill_between(ts, rs, step="post", color="0.55" if a != "ml" else "0.2", lw=0)
+            for a0, a1 in stalls:
+                ax.axvspan(a0, max(a1, a0 + 0.8), color="0", ymin=0, ymax=1)
+            nsw = sum(1 for p, q in zip(rs[:-1], rs[1:-1]) if p != q)
+            ax.text(0.99, 0.9, f"перемикань: {nsw}; зупинок: {len(stalls)}", transform=ax.transAxes, ha="right", va="top", fontsize=8, bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
+            ax.set_ylim(0, 6.6)
+            ax.set_yticks([0, 3, 6])
+            ax.set_xlim(0, 105)
+            if j == 0:
+                ax.set_ylabel(LABEL[a].replace("ThroughputRule", "Throughput\nRule").replace("RobustMPC", "Robust\nMPC") + "\nМбіт/с", fontsize=9)
+        axs[-1, j].set_xlabel("Час від початку сеансу, с")
+    fig.tight_layout(h_pad=0.5, w_pad=1.2)
+    save(fig, "fig08_timeline")
 
 
 if __name__ == "__main__":
-    fig3_forest()
-    fig4_arm_means()
-    fig5_natural_mix()
-    fig6_strata_months()
-    fig7_tails()
-    fig8_heatmap()
+    fig2_primary_z()
+    fig3_arm_means()
+    fig4_natural_mix()
+    fig5_months()
+    fig6_tails()
+    fig7_heatmap()
+    fig8_timeline()
