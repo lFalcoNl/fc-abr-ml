@@ -34,20 +34,28 @@ def bars(ax, vals, lo, hi, ylabel):
     ax.set_ylim(ax.get_ylim()[0], max(v + h for v, h in zip(vals, hi)) * 1.12)
 
 
-def fig2_primary_z() -> None:
-    keys = list(ML["primary_z"].keys())
-    y = np.arange(len(keys))[::-1]
-    fig, ax = plt.subplots(figsize=(6.6, 4.2))
-    ax.barh(y + 0.2, [ML["primary_z"][k] for k in keys], height=0.38, color="0.25", edgecolor="0.1", lw=0.6, label="браузер (поріг 2,81)")
-    ax.barh(y - 0.2, [SML["z"][k] for k in keys], height=0.38, color="0.88", hatch="///", edgecolor="0.1", lw=0.6, label="симулятор (поріг 4)")
-    ax.axvline(VER["verdict"]["zbar"], color="0", ls="--", lw=1.0)
-    ax.axvline(SML["bar"]["primaries"]["zbar"], color="0", ls=":", lw=1.2)
-    ax.set_yticks(y)
-    ax.set_yticklabels([f"{LABEL[k.split(':')[0]]}: {PRIM_UA[k.split(':')[1]]}" for k in keys])
-    ax.set_xlabel("У скільки разів перевага R19n більша за свою похибку")
-    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2)
-    fig.tight_layout()
-    save(fig, "fig02_primary_z")
+def fig2_advantage() -> None:
+    """By how many percent R19n is better than each algorithm on the three primary metrics (browser, 6000 windows),
+    with the 95% confidence interval. Light hatched bars: the two cells the protocol keeps descriptive."""
+    from common import pct
+    panels = [("yin_qoe_bitrate", "QoE вища на, %"), ("vmaf_mean", "VMAF вищий на, %"), ("rebuffer_ratio", "Час зупинок менший на, %")]
+    desc = {("dashjs_bola", "rebuffer_ratio"), ("fugu", "vmaf_mean")}
+    fig, axs = plt.subplots(1, 3, figsize=(7.4, 3.3))
+    x = np.arange(len(COMPS))
+    for ax, (m, title) in zip(axs, panels):
+        for k, c in enumerate(COMPS):
+            v, lo, hi = pct(BM, m, c)
+            d = (c, m) in desc
+            ax.bar(k, v, width=0.68, color="0.9" if d else "0.3", hatch="///" if d else "", edgecolor="0.1", lw=0.7)
+            ax.errorbar(k, v, yerr=[[v - lo], [hi - v]], fmt="none", ecolor="0", lw=1.0, capsize=3)
+            ax.annotate(("+" if v > 0 else "") + f"{v:.1f}".replace(".", ","), (k, hi), xytext=(0, 2), textcoords="offset points", ha="center", va="bottom", fontsize=8.5)
+        ax.axhline(0, color="0", lw=0.9)
+        ax.set_xticks(x)
+        ax.set_xticklabels([SHORT[c] for c in COMPS], rotation=35, ha="right")
+        ax.set_title(title, fontsize=10)
+        ax.set_ylim(min(0, ax.get_ylim()[0]), ax.get_ylim()[1] * 1.12)
+    fig.tight_layout(w_pad=1.6)
+    save(fig, "fig04_advantage")
 
 
 def fig3_arm_means() -> None:
@@ -116,15 +124,30 @@ def fig5_months() -> None:
     save(fig, "fig05_months")
 
 
-def fig6_tails() -> None:
-    t = BA["secondary"]["tails"]
-    fig, axs = plt.subplots(1, 2, figsize=(6.6, 3.2))
-    for ax, (k, lab) in zip(axs, (("startup_time_s_p99", "Запуск у найгіршому 1 % сеансів, с"), ("stall_duration_s_p99", "Зупинки в найгіршому 1 % сеансів, с"))):
-        A = t[k]["arms"]
-        v = [A[a]["value"] for a in ARMS]
-        bars(ax, v, [A[a]["value"] - A[a]["ci95"][0] for a in ARMS], [A[a]["ci95"][1] - A[a]["value"] for a in ARMS], lab)
-    fig.tight_layout(w_pad=2.0)
-    save(fig, "fig06_tails")
+def fig6_session_shares() -> None:
+    """Share of sessions with stalls and with a slow start, by algorithm (browser; data/session_shares.json)."""
+    d = load("session_shares.json")["shares"]
+    groups = [("Сеанси із зупинками, %", [("any_stall", "хоча б одна\nзупинка"), ("stall_over_2s", "зупинки разом\nпонад 2 с"), ("stall_over_10s", "зупинки разом\nпонад 10 с")]),
+              ("Сеанси з повільним запуском, %", [("startup_over_2s", "запуск\nпонад 2 с"), ("startup_over_5s", "запуск\nпонад 5 с")])]
+    fig, axs = plt.subplots(1, 2, figsize=(7.6, 3.6), gridspec_kw={"width_ratios": [3, 2]})
+    w = 0.16
+    for ax, (title, keys) in zip(axs, groups):
+        for g, (k, lab) in enumerate(keys):
+            for j, a in enumerate(ARMS):
+                v = 100 * d[k][a]["share"]
+                lo, hi = (100 * q for q in d[k][a]["ci95"])
+                xx = g + (j - 2) * w
+                ax.bar(xx, v, width=w, color=GREY[a], hatch=HATCH[a], edgecolor="0.1", lw=0.6, label=LABEL[a] if g == 0 else None)
+                ax.errorbar(xx, v, yerr=[[v - lo], [hi - v]], fmt="none", ecolor="0", lw=0.8, capsize=1.5)
+                ax.annotate(f"{v:.0f}" if v >= 10 else f"{v:.1f}".replace(".", ","), (xx, hi), xytext=(0, 1.5), textcoords="offset points", ha="center", va="bottom", fontsize=6.8)
+        ax.set_xticks(range(len(keys)))
+        ax.set_xticklabels([lab for _, lab in keys], fontsize=9)
+        ax.set_title(title, fontsize=10)
+        ax.set_ylim(0, ax.get_ylim()[1] * 1.08)
+    h, l = axs[0].get_legend_handles_labels()
+    fig.tight_layout(rect=(0, 0, 1, 0.9), w_pad=1.5)
+    fig.legend(h, l, frameon=False, loc="upper center", ncol=5, fontsize=9)
+    save(fig, "fig08_session_shares")
 
 
 def fig7_heatmap() -> None:
@@ -207,10 +230,10 @@ def fig8_avg_timeline() -> None:
 
 
 if __name__ == "__main__":
-    fig2_primary_z()
+    fig2_advantage()
     fig3_arm_means()
     fig4_natural_mix()
     fig10_strata()
-    fig6_tails()
+    fig6_session_shares()
     fig7_heatmap()
     fig8_avg_timeline()
