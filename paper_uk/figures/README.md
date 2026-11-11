@@ -1,19 +1,27 @@
-# Figures and tables of `stattia_r19n_uk.md`
+# Figures and tables of `stattia_r19n_uk.md` (revised after the R19 audit)
 
-Run from the repository root, in this order (matplotlib, numpy, python-docx, pandoc; DejaVu Sans):
+The article is assembled from `src/article_src.md` (text with `[@key]` citations and `{{PLACEHOLDERS}}`),
+`src/refs.json` (references in two styles) and `src/fills.json` (values that come from the descriptive analysis).
 
-1. `python3 paper_uk/figures/scripts/extract_data.py` — copies the committed R19 result files from
-   `claude/r19-results` d95e2a76 and extracts the simulator per-window rows (`r19-sim` ba313d26) and three
-   browser sessions of slice 0 (`claude/r19-0` d2f77902) into `data/`. Refuses any sealed/protected path.
-2. `cd paper_uk/figures/scripts && python3 fig_blocks.py && python3 fig_history.py && python3 fig_results.py && python3 fig_behaviour.py`
-   — Fig. 1–16 as PNG (300 dpi) and SVG in `paper_uk/figures/`.
-3. `python3 make_tables.py` — Tables 3–7 written into the article between the `BEGIN/END Tn` markers.
-4. `python3 trace_numbers.py` — `paper_uk/NUMBERS_TRACE.md`.
-5. `python3 paper_uk/build_docx.py` — `paper_uk/stattia_r19n_uk.docx`.
+1. `cd paper_uk/figures/scripts && python3 fig_v2.py` writes Fig. 2-8 (PNG 300 dpi and SVG, greyscale) from the files in
+   `figures/data/`. Fig. 1 (`fig01_architecture`) is from `fig_blocks.py`.
+2. `python3 paper_uk/src/build_article.py` numbers the citations by first appearance, fills the placeholders and
+   writes the tables (`make_tables_v2.py`) into `stattia_r19n_uk.md`.
+3. `python3 paper_uk/build_docx.py` writes `stattia_r19n_uk.docx`.
 
-| Fig. | File | Script |
+| Fig. | File | Data |
 |---|---|---|
-| 1, 2, 3, 16 | fig01_architecture, fig02_controller, fig03_pipeline, fig16_data_roles | fig_blocks.py |
-| 4 | fig04_timeline | fig_history.py |
-| 5–12 | fig05…fig12 | fig_results.py |
-| 13–15 | fig13_timeline_slow, fig14_timeline_normal, fig15_timeline_drop | fig_behaviour.py |
+| 2 | fig02_primary_z | r19_verdict.json, CONF19_SIM.json |
+| 3 | fig03_arm_means | gate_ml.json |
+| 4 | fig04_natural_mix | natural_mix_arms.json |
+| 5 | fig05_strata | natural_mix_arms.json |
+| 6 | fig06_tails | gate_ml.json |
+| 7 | fig07_heatmap | gate_ml.json |
+| 8 | fig08_avg_timeline | avg_timelines.json |
+
+Descriptive files added after the audit (no unsealing, no re-run; computed from the committed R19 browser rows and logs):
+`data/descriptive_r19.json` (trigger firing rate by replay, achieved power, tails, fastSwitch replacements, decision
+latency; scripts in `scripts/descriptive/`, summary in `src/DESCRIPTIVE_R19.md`), `data/natural_mix_arms.json` (per-arm
+means at the natural mix and by stratum; pooled means and natural-mix advantages reproduce gate_ml.json exactly) and
+`data/avg_timelines.json` (`scripts/avg_timeline_data.py`). `NUMBERS_TRACE.md` describes the earlier draft and has not
+been regenerated for this revision.
