@@ -130,9 +130,9 @@ def fig6_tails() -> None:
 def fig7_heatmap() -> None:
     """Six main metrics: the value of each algorithm and by how many percent R19n is better or worse."""
     rows = [("yin_qoe_bitrate", "QoE (Інь), ум. од.", 0, 1), ("vmaf_mean", "VMAF, бали", 1, 1), ("stall_count", "Зупинок на сеанс", 2, 1),
-            ("switch_count", "Перемикань на сеанс", 1, 1), ("startup_time_s", "Час запуску, с", 2, 1), ("total_bytes", "Обсяг даних, МБ", 1, 1e-6)]
+            ("switch_count", "Перемикань на сеанс", 1, 1), ("total_bytes", "Обсяг даних, МБ", 1, 1e-6)]
     fmt = lambda x, d: f"{x:.{d}f}".replace(".", ",")
-    fig, ax = plt.subplots(figsize=(8.4, 4.4))
+    fig, ax = plt.subplots(figsize=(8.4, 3.8))
     for i, (m, name, d, k) in enumerate(rows):
         A = BM[m]["arms"]
         ax.add_patch(plt.Rectangle((0, i), 1, 1, facecolor="white", edgecolor="0.1", lw=0.6))
