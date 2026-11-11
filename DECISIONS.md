@@ -1407,3 +1407,17 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Check 4: bar legitimate as registered; MAJOR: margins set after R18/dev numbers were known and R15 meets them; browser startup p99 −1.18 s vs Thr (significant); effects small at the natural mix. Refuter pending.
 - Check 8: ~335 article numbers, 0 mismatches; disclosure gaps (replays, Fugu caveats, excluded cells, tail violations) and over-claims listed with exact fixes.
 - No blocker so far. Go/no-go not decided. Weekly usage limit reached; agents are resumable.
+
+## 2026-11-11 23:10 (UTC+2) R19 independent audit: FINAL (all 12 checks, refuter, critic)
+- Result in pipeline/r19/AUDIT_R19_RESULT.md. Checks 2, 3, 4, 8 by the interim session (01:15 entry of 2026-11-10); checks 1, 5, 6, 7, 9–12, the refuter on M1–M5 and the critic by the second coordinator session. Read-only; nothing unsealed or re-run; no sealed path read.
+- **The PASS stands.** Browser verdict recomputed from the raw rows with independent code: max |dz| 3.6e-14 on the 10 primaries, 12/12 NI cells identical; min z 8.244. Still PASS without the replays (5881 windows, min z 8.27), in complete case (min z 9.83) and under five other bootstrap seeds (min z 8.11–8.28). No leakage found; replays were mechanical, not outcome-selected.
+- Corrections to the record:
+  - 119 windows (595 sessions) were replayed on r19H, not about 94 (14:30 entry of 2026-11-09).
+  - Browser startup p99 vs BOLA (−1.10 s) is not Holm-significant (p_holm 0.076); vs ThroughputRule (−1.18 s) it is (0.041).
+  - Browser smoke, normal stratum: 1/15 (BROWSER_SMOKE.md), not 0/15.
+  - The completeness check tool computed session metrics to a scratch file; only counts were read before the unblock.
+  - The cross-draw z tolerance of 0.05 (prereg L224) is below Monte Carlo noise at B 10000; the same-draw recompute matches exactly.
+- Major findings (article only; no verdict changes): the browser startup "gain" vs RobustMPC and Fugu is a harness artefact (their first synchronous decision starts the adapter process, 160–200 ms; simulator difference 0.000); unreported tail losses (startup p99 vs ThroughputRule, stall-duration p99 vs BOLA −3.30 s); natural-mix effects are small vs ThroughputRule and BOLA and vmaf_p5 vs Fugu reverses (−0.35); the registered k=2 firing rate and achieved power are not reported; over-claims («вперше» for the cold-first-download finding, stalls vs BOLA shown as a significant win although the prereg says it is never claimed, "improved over R15" has no confirmatory support); data/code availability and AI-assistance statements are missing.
+- Margins-after-R18 (M1) downgraded to minor: disclosed in the prereg and fixed before the R19 freeze; R19 passes where R18 failed because of the bar change, not the arm.
+- Decision: **GO after revision** for the Ukrainian category B article, under the six conditions in §5(a) of the audit file. **NO-GO in the current form** for a Scopus version (needs a new externally registered round with more comparators, ablations and a fixed harness).
+- No result, claim, bar or number was changed by this audit.
