@@ -172,30 +172,37 @@ def fig7_heatmap() -> None:
 
 
 def fig8_avg_timeline() -> None:
-    """Average playback over time, slow and normal networks separately: mean video bitrate, mean buffer level and
-    the cumulative number of stalls per session (all 3000 windows of a stratum, browser)."""
+    """Slow networks only (3000 windows, browser): average video bitrate over the session and the number of stalls
+    accumulated since the start. One line per algorithm, labelled at its end; R19n is the thick black line."""
     d = load("avg_timelines.json")
     t = np.array(d["t_s"])
-    sty = {"ml": ("-", 2.6, "0.0"), "dashjs_throughput": ("--", 1.4, "0.25"), "dashjs_bola": ("-.", 1.4, "0.25"), "robustmpc": (":", 1.6, "0.25"), "fugu": ((0, (5, 1, 1, 1, 1, 1)), 1.4, "0.45")}
-    rows = [("bitrate", "Бітрейт відео, Мбіт/с"), ("buffer", "Запас у буфері, с"), ("cum_stalls", "Зупинок від початку, шт.")]
-    fig, axs = plt.subplots(3, 2, figsize=(7.0, 7.0), sharex=True)
-    for c, (st, name) in enumerate((("slow", "Повільні мережі"), ("normal", "Нормальні мережі"))):
-        for r, (k, lab) in enumerate(rows):
-            ax = axs[r, c]
-            for a in ARMS:
-                ls, lw, col = sty[a]
-                ax.plot(t, d["strata"][st][a][k], ls=ls, lw=lw, color=col, label=LABEL[a])
-            ax.set_ylim(0, None)
-            ax.grid(color="0.92", lw=0.6)
-            if c == 0:
-                ax.set_ylabel(lab)
-            if r == 0:
-                ax.set_title(name, fontsize=11, fontweight="bold")
-        axs[2, c].set_xlabel("Час від початку сеансу, с")
-        axs[2, c].set_xlim(0, 100)
-    h, l = axs[0, 0].get_legend_handles_labels()
-    fig.tight_layout(rect=(0, 0, 1, 0.95), h_pad=1.0, w_pad=1.5)
-    fig.legend(h, l, frameon=False, loc="upper center", ncol=5, fontsize=9, handlelength=2.6)
+    S = d["strata"]["slow"]
+    sty = {"ml": ("-", 3.0, "0.0"), "dashjs_throughput": ("--", 1.5, "0.35"), "dashjs_bola": ("-.", 1.5, "0.35"), "robustmpc": (":", 1.8, "0.35"), "fugu": ((0, (6, 2)), 1.5, "0.6")}
+    fmt = lambda x: f"{x:.1f}".replace(".", ",")
+    fig, axs = plt.subplots(1, 2, figsize=(8.6, 3.6))
+    for ax, (k, title, unit) in zip(axs, (("bitrate", "Середній бітрейт відео", "Мбіт/с"), ("cum_stalls", "Зупинок від початку сеансу", "шт. на сеанс"))):
+        ends = []
+        for a in ARMS:
+            y = np.array(S[a][k])
+            if k == "bitrate":
+                y = np.convolve(np.pad(y, 4, mode="edge"), np.ones(9) / 9, mode="valid")
+            ls, lw, col = sty[a]
+            ax.plot(t, y, ls=ls, lw=lw, color=col)
+            val = float(np.mean(S[a][k][20:])) if k == "bitrate" else float(S[a][k][-1])
+            ends.append([val, a, val])
+        ends.sort()
+        ax.set_ylim(1.5 if k == "bitrate" else 0, 3.3 if k == "bitrate" else None)
+        gap = (ax.get_ylim()[1] - ax.get_ylim()[0]) * 0.075
+        for n in range(1, len(ends)):
+            ends[n][0] = max(ends[n][0], ends[n - 1][0] + gap)
+        for (ypos, a, val) in ends:
+            ax.text(102, ypos, f"{LABEL[a]}: {fmt(val)}", va="center", fontsize=8.5, fontweight="bold" if a == "ml" else "normal")
+        ax.set_xlim(0, 100)
+        ax.set_title(title, fontsize=10.5)
+        ax.set_ylabel(unit)
+        ax.set_xlabel("Час від початку сеансу, с")
+        ax.grid(color="0.92", lw=0.6)
+    fig.subplots_adjust(left=0.07, right=0.80, wspace=0.85, bottom=0.15, top=0.9)
     save(fig, "fig08_avg_timeline")
 
 
