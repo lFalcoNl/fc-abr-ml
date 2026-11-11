@@ -44,7 +44,7 @@ def fig2_primary_z() -> None:
     ax.axvline(SML["bar"]["primaries"]["zbar"], color="0", ls=":", lw=1.2)
     ax.set_yticks(y)
     ax.set_yticklabels([f"{LABEL[k.split(':')[0]]}: {PRIM_UA[k.split(':')[1]]}" for k in keys])
-    ax.set_xlabel("z-статистика переваги R19n")
+    ax.set_xlabel("Нормована перевага R19n (перевага, поділена на її похибку)")
     ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2)
     fig.tight_layout()
     save(fig, "fig02_primary_z")
