@@ -61,7 +61,16 @@ def t6():
         rows.append(f"| {name} | " + " | ".join(f(t[k]['arms'][a]['value']) for a in arms) + f" | {f(adv['dashjs_throughput']['value'], 2, True)} {ci(adv['dashjs_throughput']['ci95'], 2)} | {f(adv['dashjs_bola']['value'], 2, True)} {ci(adv['dashjs_bola']['ci95'], 2)} |")
     return rows
 
-TABLES = {"T3": t3, "T4": t4, "T5": t5, "T6": t6}
+def t7():
+    d = load("qoe_decomposition.json")["strata"]
+    rows = ["| Мережі | Проти кого | Перевага за QoE | Вищий бітрейт | Менше перемикань | Менше зупинок | Запуск |", "|---|---|---|---|---|---|---|"]
+    for st, name in (("pooled", "усі"), ("slow", "повільні"), ("normal", "нормальні")):
+        for c in COMPS:
+            b, sw, rb, su, tot = d[st]["advantage"][c]
+            rows.append(f"| {name} | {LABEL[c]} | {f(tot, 0, True)} | {f(b, 0, True)} | {f(sw, 0, True)} | {f(rb, 0, True)} | {f(su, 0, True)} |")
+    return rows
+
+TABLES = {"T3": t3, "T4": t4, "T5": t5, "T6": t6, "T7": t7}
 if __name__ == "__main__":
     if "--print" in sys.argv:
         for k, fn in TABLES.items(): print(k); print("\n".join(fn())); print()
