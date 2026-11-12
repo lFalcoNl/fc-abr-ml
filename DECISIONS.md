@@ -1488,3 +1488,8 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - Build work moves to separate cloud sessions so it runs in parallel: one builds the confirmatory kit (draw, run, harness warm-up for all arms, freeze manifest), one finalizes the prereg and the verdict script.
   - 100 more browser workers are created now so setup overlaps the build.
 - Unchanged: one draw from never-read months after the prereg is committed and tagged; blind run; single look; independent check of the verdict.
+
+## 2026-11-12 14:01 (UTC+2) Ukrainian article: owner decisions for the final version
+- Owner (verbatim): "Мені потрібно закінчити із украхнською версією сьогождні"; "Політех не вимагає" (about the AI-use statement); "Значить треба зробити так як би це зробила лбдина, без видимості ші патернів"; "твоє завдання все зробити правильно та показати сильні сторони нашох модеі проти інших"; "Сторінок максимум 20 на статтю"; "r19 треба переназвати на більш проіесійний манер"; "Бери простіший варінт".
+- Applied on claude/paper-uk-r19: the controller is named FC-ABR (Forecast-Calibrated ABR) in the article, internal round labels are removed from reader text; the generative-AI paragraph is removed by the owner's decision (the audit had listed it as missing; the coordinator advised keeping it); the text is cut to at most 20 pages; strong confirmed results lead, the audit-required losses and limits stay; prose is edited for natural scientific style. No number or claim changes except corrections shown by the data (natural-mix QoE gain is 0.7 to 1.1 %, not 1.0 to 1.6 %).
+- The article uses R19 only. R20 is not part of it.
