@@ -1478,3 +1478,13 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 ## 2026-11-12 13:36 (UTC+2) Correction: wrong clock times in three entries of today
 - The entries headed 13:20, 13:45 and 14:00 (UTC+2) of 2026-11-12 were written at about 12:55, 13:05 and 13:15 (UTC+2). The coordinator wrote estimated times instead of reading the clock. Content and order are unchanged; their git commit times are the true times. From now on each entry's time is read from the clock.
 - Precise times from the commits (UTC+2): the "13:20" entry was committed at 12:59, "13:45" at 13:03, "14:00" at 13:07.
+
+## 2026-11-12 13:47 (UTC+2) R20: owner deadline, schedule changes to finish tonight (pre-data)
+- Owner (verbatim): "It still takes too long. FInd a wasy to work faster. and finish all by tonight 24Д00", "Роби все що потрібно для оптимізації. Працюй автономно від зараз."
+- Changes, all fixed before any R20 data exists:
+  - The 260-window browser pilot (plan 5.3) is dropped. Only the 40-window smoke (plan 5.2) is kept as a harness check. R20b enters the confirmatory run as a candidate arm on simulator evidence only; this is disclosed. If R20b is worse in the browser, the confirmatory result shows it.
+  - Browser confirmatory size: 1000 windows per stratum (slow, normal), 6 arms, 12,000 sessions, about 120 workers. Chosen from worker capacity and the deadline, not from data. Expected advantage-to-error ratio against the comparators is about 4.7 (scaled from R19), above the browser threshold. R20 vs R19n is underpowered at this size and is registered as secondary with its power stated.
+  - Simulator confirmatory size: 4000 windows per stratum (cheap), same draw logic.
+  - Build work moves to separate cloud sessions so it runs in parallel: one builds the confirmatory kit (draw, run, harness warm-up for all arms, freeze manifest), one finalizes the prereg and the verdict script.
+  - 100 more browser workers are created now so setup overlaps the build.
+- Unchanged: one draw from never-read months after the prereg is committed and tagged; blind run; single look; independent check of the verdict.
