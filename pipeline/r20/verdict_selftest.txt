@@ -1,0 +1,22 @@
+PASS holm step-down
+PASS derived metrics
+PASS imputation worst/best
+PASS synthetic report passes the checks
+PASS deterministic in (B, seed)
+PASS family sizes 64 / 10 / 54
+PASS strong effect: all 20 superiority cells won for both ML arms (slow)
+PASS strong effect: big success
+PASS R20b = R19n in distribution: no superiority over R19n
+PASS null effect: no superiority cell won
+PASS null effect: no big success
+PASS ARM failure of the first-named arm -> worst value
+PASS ARM failure of the second-named arm -> best value
+PASS HARNESS_PERSIST -> dropped for that contrast
+PASS refuses an unclassified session
+PASS refuses a wrong N
+PASS NI incomplete refused
+PASS R19 reproduction: 10 pooled primaries (advantage, SD, z, CI, p, Holm p) []
+PASS R19 reproduction: min z 8.244061 = 8.244061
+PASS R19 reproduction: 12 pooled NI cells (lower95, p, Holm p, decision) []
+PASS R19 reproduction: per-stratum primaries and per-stratum NI lower95 []
+SELFTEST PASS
