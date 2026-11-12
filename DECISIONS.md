@@ -1448,3 +1448,12 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Thresholds of section 4 are not changed after a half-B result is seen. Any later change is logged as a deviation and the earlier result is kept.
 - No sealed path was read. R19n (tree 4c6f982e) and R15 (tree b92fedba) are unchanged.
 - Plan sha256: 98c824ca40d7431afea500e91ec09489ff25fa607bc72a9ce52ea124da55276f
+
+## 2026-11-12 13:20 (UTC+2) R20: simulator development result (already-used R19 windows; nothing frozen, nothing drawn)
+- Files: pipeline/r20/dev/ (R20_DEV_RESULT.md, dev_result.json, RUNS.md with 17 ledger rows, the variant module and overlays). Criterion: the 10:00 entry, unchanged.
+- Step 0: identity 0 of 400 rows differ from R19n with levers off; port checks 0 of 100 for each source variant; decision p99 34.5 ms with four scenarios (limit 45 ms). R19n tree 4c6f982e unchanged.
+- Half A (even ids), 7 settings tried: R20b = r20b_5 selected by the written rule; R20c = r20b_5 weights + event price 15 under 700 kbps.
+- Half B (odd ids), slow stratum, 1463 windows, candidate minus R19n: R20a QoE +5.99 %, VMAF +0.225, stall share +1.23 points, stalls +0.027; R20b QoE +7.79 %, VMAF +0.216, stall share +0.82 points [-0.20, +1.83], stalls -0.011, VMAF p5 -0.33, switches +0.54; R20c QoE +7.87 %, VMAF +0.165, stall share 0.00, stalls -0.095, VMAF p5 -0.61. Normal stratum, 1537 windows: QoE +0.22 % to +0.25 %, no change in stalls, start-up or switches.
+- **Verdict under section 4.2: R20a FAIL (stall share and stalls per session over the margins), R20b PASS, R20c FAIL (VMAF p5 -0.61 against the -0.5 limit).** Choice under 4.4: R20b, provisional; there is no second-ranked passer.
+- Caveats: R20b's stall share on half B is above R19n at the point estimate (half A: -0.26 points). On the odd ids not seen in scoping (676 slow windows, no pass/fail role) its share of sessions over 5 s of stall is +0.59 points [+0.15, +1.20] and stall time +0.054 s. The p99 stall-time line passes on half B but would not have on half A. Four interpretive readings by the executing agent are listed in section 7 of the result file. R20d, the timeout model and the browser were not run.
+- Status: R20b is a simulator candidate only. It is not frozen. The browser pilot on already-used windows decides, and it needs the owner's go.
