@@ -12,10 +12,20 @@ converted by pandoc (formulas as Word equations, tables, figures) and given the 
 Then the PDF is rendered with LibreOffice and the page count is printed.
 
 Usage: python3 build_tit.py   (writes stattia_fcabr_tit.docx and .pdf next to this script)
+       python3 build_tit.py --out submission/stattia_fcabr_tit_final.docx
+       python3 build_tit.py --anon --out submission/stattia_fcabr_tit_anon.docx
+--anon builds the copy for double-blind review: no author name, degree, affiliation, ORCID, e-mail, funding section
+or archive URL; the copyright footer says "[Автор]"; document properties are emptied (author, lastModifiedBy,
+company, comments). Every build also drops the template's leftover package metadata (company "UGMK", dates,
+revision, page/word statistics).
 """
 from __future__ import annotations
 
+import argparse
 import copy
+import io
+import datetime
+import zipfile
 import re
 import shutil
 import subprocess
@@ -36,6 +46,7 @@ TEMPLATE = HERE / "_src" / "tpl_ua" / "template_ua.docx"
 OUT = HERE / "stattia_fcabr_tit.docx"
 TEXT_W = 9638  # twips: 21 - 2 - 2 = 17 cm
 FONT = "Times New Roman"
+REF_PT = 11  # reference lists: 11 pt, as in the journal's published articles (same size as the abstracts)
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 
@@ -154,6 +165,16 @@ def md_runs(text, rpr, **kw):
     return out
 
 
+def abs_runs(text):
+    """Abstract text, italic 11 pt, with the structure labels (**Актуальність.** ...) in bold italic."""
+    return [mk_run(part, OxmlElement("w:rPr"), bold=bool(i % 2), italic=True, size=11)
+            for i, part in enumerate(text.split("**")) if part]
+
+
+def plain(text):
+    return text.replace("**", "")
+
+
 def replace_pPr(el, tpl_p):
     old = el.find(qn("w:pPr"))
     if old is not None:
@@ -169,7 +190,7 @@ def col_widths(rows, size):
     body, head = size * 20 * 0.52, size * 20 * 0.60
     ncol = len(rows[0])
     tw = [[(head if i == 0 else body) * len(c) for c in r] for i, r in enumerate(rows)]
-    mins = [max((head if i == 0 else body) * len(w) for i, r in enumerate(rows) for w in (r[j].split() or [""])) + pad
+    mins = [max((head if i == 0 else body) * len(w) for i, r in enumerate(rows) for w in (re.split(r"[ \t\n]+", r[j].strip()) or [""])) + pad
             for j in range(ncol)]
     nats = [max(max(r[j] for r in tw) + pad, mins[j]) for j in range(ncol)]
     if sum(mins) >= TEXT_W:
@@ -223,6 +244,14 @@ def style_table(tbl, cell_proto) -> None:
         e = OxmlElement("w:" + side); e.set(qn("w:w"), "45"); e.set(qn("w:type"), "dxa"); mar.append(e)
     tp.append(mar)
     widths = col_widths(rows, size)
+    if rows[0][:3] == ["Порівняння", "Показник", "Межа"]:  # Table 6: "Межа" must not split; taken from the last column
+        need = 700 - widths[2]
+        if need > 0:  # taken in equal parts from the four numeric columns, which have spare room
+            widths[2] += need
+            for j in range(3, 7):
+                widths[j] -= -(-need // 4)
+            widths[-1] += TEXT_W - sum(widths)
+        print("Table 6 column widths, twips:", widths)
     grid = tbl.find(qn("w:tblGrid"))
     for gc, wv in zip(grid.findall(qn("w:gridCol")), widths):
         gc.set(qn("w:w"), str(wv))
@@ -244,7 +273,7 @@ def style_table(tbl, cell_proto) -> None:
             for p in tc.findall(qn("w:p")):
                 replace_pPr(p, cell_proto)
                 para_prop(p, "w:spacing", before="0", after="0", line="240", lineRule="auto")
-                para_prop(p, "w:jc", val="left" if (j == 0 and ri > 0 and ncol <= 6) else "center")
+                para_prop(p, "w:jc", val="left" if (ri > 0 and (j == 0 and ncol <= 6 or ncol == 2)) else "center")
                 all_runs(p, bold=True if ri == 0 else None, size=size)
 
 
@@ -297,16 +326,68 @@ def blank_line(el, before=True, after=True):
         e.set(qn("w:after"), "240")
 
 
+ANON_ARCHIVE = "[посилання приховано на час анонімного рецензування]"
+
+
+def anonymise_md(d: dict) -> dict:
+    d = dict(d)
+    d["COPYRIGHT_NAME"] = "[Автор]"
+    body = re.sub(r"\n## Подяка, джерела фінансування\n\n.*?(?=\n## )", "\n", d["BODY"], flags=re.S)
+    assert "Подяка" not in body
+    body, n = re.subn(r"\[ПОТРІБНІ ДАНІ: URL публічного архіву[^\]]*\]", ANON_ARCHIVE, body)
+    assert n == 1, "archive URL placeholder not found"
+    d["BODY"] = body
+    return d
+
+
+def scrub_package(path: Path, anon: bool) -> None:
+    """Rewrite docProps: no template leftovers; in the anonymised copy no personal data at all."""
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    who = "" if anon else "Макогон П."
+    tmp = path.with_suffix(".tmp")
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "docProps/core.xml":
+                x = data.decode("utf-8")
+                x = re.sub(r"<cp:lastPrinted>.*?</cp:lastPrinted>", "", x)
+                x = re.sub(r"<dc:creator>.*?</dc:creator>|<dc:creator/>", f"<dc:creator>{who}</dc:creator>", x)
+                x = re.sub(r"<cp:lastModifiedBy>.*?</cp:lastModifiedBy>|<cp:lastModifiedBy/>",
+                           f"<cp:lastModifiedBy>{who}</cp:lastModifiedBy>", x)
+                x = re.sub(r"<cp:revision>.*?</cp:revision>", "<cp:revision>1</cp:revision>", x)
+                x = re.sub(r"(<dcterms:(created|modified)[^>]*>).*?(</dcterms:\2>)", lambda m: m.group(1) + now + m.group(3), x)
+                x = re.sub(r"<dc:description>.*?</dc:description>", "<dc:description></dc:description>", x)
+                data = x.encode("utf-8")
+            elif item.filename == "docProps/app.xml":
+                x = data.decode("utf-8")
+                for tag in ("Company", "Manager", "HyperlinkBase"):
+                    x = re.sub(rf"<{tag}>.*?</{tag}>", f"<{tag}></{tag}>" if tag == "Company" else "", x)
+                for tag in ("TotalTime", "Pages", "Words", "Characters", "Lines", "Paragraphs", "CharactersWithSpaces"):
+                    x = re.sub(rf"<{tag}>.*?</{tag}>", "", x)
+                data = x.encode("utf-8")
+            zout.writestr(item, data)
+    tmp.replace(path)
+
+
 def main() -> None:
-    d = parse(MD.read_text(encoding="utf-8"))
+    global OUT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--md", type=Path, default=MD)
+    ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--anon", action="store_true")
+    args = ap.parse_args()
+    OUT = args.out.resolve()
+    d = parse(args.md.read_text(encoding="utf-8"))
+    if args.anon:
+        d = anonymise_md(d)
     refs_ua = [r.strip() for r in d["REFS_UA"].split("\n\n") if r.strip()]
     refs_en = [r.strip() for r in d["REFS_EN"].split("\n\n") if r.strip()]
     assert len(refs_ua) == len(refs_en) >= 10, "the template asks for at least 10 references"
     foreign = sum(1 for r in refs_ua if not re.search(r"[А-Яа-яІіЇїЄєҐґ]", r))
     kws = [k for k in d["KEYWORDS"].rstrip(".").split(", ")]
     assert 3 <= len(kws) <= 8 and 3 <= len(d["EN_KEYWORDS"].split(", ")) <= 8, "3 to 8 keywords"
-    n_ua = len("Анотація. " + d["ABSTRACT"] + " Ключові слова: " + d["KEYWORDS"])
-    n_en = len("Abstract. " + d["EN_ABSTRACT"] + " Keywords: " + d["EN_KEYWORDS"])
+    n_ua = len("Анотація. " + plain(d["ABSTRACT"]) + " Ключові слова: " + d["KEYWORDS"])
+    n_en = len("Abstract. " + plain(d["EN_ABSTRACT"]) + " Keywords: " + d["EN_KEYWORDS"])
     assert n_ua >= 1800 and n_en >= 1800, "abstracts must have at least 1800 characters"
     body_md = d["BODY"]
     eqs = {}
@@ -319,20 +400,26 @@ def main() -> None:
     for grp in re.findall(r"\[(\d+[;–][^\]]*)\]", body_md):
         sys.exit(f"citation must list each number in its own brackets: [{grp}]")
 
-    tdir = Path(tempfile.mkdtemp(dir=HERE))
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    tdir = Path(tempfile.mkdtemp(dir=OUT.parent))
     try:
         # figures resampled to 300 dpi at their printed width and stored as 256-colour PNG,
         # so that the .docx stays under the 1.5 MB upload limit reported for the journal
-        (tdir / "figures").mkdir()
-        for name, wcm in re.findall(r"\(figures/([\w.]+\.png)\)\{width=(\d+(?:\.\d+)?)cm\}", body_md):
-            im = Image.open(PAPER / "figures" / name).convert("RGBA")
+        # figures of this version (figs/out, drawn at final size by figs/make_figs.py) or, if absent, the base figures
+        fig_cm = []  # printed widths in document order, from {width=..cm}
+        for rel, wcm in re.findall(r"\(((?:figures|figs/out)/[\w.]+\.png)\)\{width=(\d+(?:\.\d+)?)cm\}", body_md):
+            fig_cm.append(float(wcm))
+            src_png = HERE / rel if (HERE / rel).exists() else PAPER / rel
+            (tdir / rel).parent.mkdir(parents=True, exist_ok=True)
+            name = rel
+            im = Image.open(src_png).convert("RGBA")
             bg = Image.new("RGBA", im.size, "white"); bg.alpha_composite(im)
             px = int(float(wcm) / 2.54 * 300)
             im = bg.convert("RGB")
             if im.width > px:
                 im = im.resize((px, round(im.height * px / im.width)), Image.LANCZOS)
             im.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(
-                tdir / "figures" / name, optimize=True, dpi=(300, 300))
+                tdir / name, optimize=True, dpi=(300, 300))
         bmd = tdir / "body.md"
         bmd.write_text(body_md, encoding="utf-8")
         bdocx = tdir / "body.docx"
@@ -364,34 +451,37 @@ def main() -> None:
         out.append(proto_p(P_UDK, [mk_run(d["UDK"], r0, size=12), mk_run("\t", r0, size=12), mk_run("\t", r0, size=12),
                                    mk_run(d["DOI"], r0, size=12)]))
         out.append(empty())
-        out.append(simple(P_AUTH, d["AUTHOR"], bold=True))
-        out.append(simple(P_DEG, d["DEGREE"]))
-        out.append(simple(P_AFF, d["AFFIL"], italic=True))
-        out.append(simple(P_ORC, d["ORCID"]))
-        out.append(simple(P_MAIL, d["EMAIL"], italic=True))
-        out.append(empty())
+        if not args.anon:
+            out.append(simple(P_AUTH, d["AUTHOR"], bold=True))
+            out.append(simple(P_DEG, d["DEGREE"]))
+            out.append(simple(P_AFF, d["AFFIL"], italic=True))
+            out.append(simple(P_ORC, d["ORCID"]))
+            out.append(simple(P_MAIL, d["EMAIL"], italic=True))
+            out.append(empty())
         out.append(simple(P_TITLE, d["TITLE"], bold=True))
         out.append(empty())
         # abstract and keywords: the template's sample runs carry no size, i.e. the Normal size (11 pt), italic
-        out.append(proto_p(P_ABS, [mk_run("Анотація.", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
-                                   mk_run(" " + d["ABSTRACT"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
+        out.append(proto_p(P_ABS, [mk_run("Анотація.", OxmlElement("w:rPr"), bold=True, italic=True, size=11)]
+                           + abs_runs(" " + d["ABSTRACT"])))
         out.append(proto_p(P_KW, [mk_run("Ключові слова:", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
                                   mk_run(" " + d["KEYWORDS"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
         out.append(empty())
         for el in out[1:]:
             para_prop(el, "w:keepNext")
-        out.append(simple(P_EAUTH, d["EN_AUTHOR"], bold=True))
-        out.append(simple(P_EDEG, d["EN_DEGREE"]))
-        out.append(simple(P_EAFF, d["EN_AFFIL"]))
-        out.append(simple(P_EORC, d["EN_ORCID"]))
-        out.append(simple(P_EMAIL, d["EN_EMAIL"], italic=True))
-        out.append(empty())
+        n0 = len(out)
+        if not args.anon:
+            out.append(simple(P_EAUTH, d["EN_AUTHOR"], bold=True))
+            out.append(simple(P_EDEG, d["EN_DEGREE"]))
+            out.append(simple(P_EAFF, d["EN_AFFIL"]))
+            out.append(simple(P_EORC, d["EN_ORCID"]))
+            out.append(simple(P_EMAIL, d["EN_EMAIL"], italic=True))
+            out.append(empty())
         out.append(simple(P_ETITLE, d["EN_TITLE"], bold=True))
         out.append(empty())
-        for el in out[-8:]:
+        for el in out[n0:]:
             para_prop(el, "w:keepNext")
-        out.append(proto_p(P_EABS, [mk_run("Abstract.", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
-                                    mk_run(" " + d["EN_ABSTRACT"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
+        out.append(proto_p(P_EABS, [mk_run("Abstract.", OxmlElement("w:rPr"), bold=True, italic=True, size=11)]
+                           + abs_runs(" " + d["EN_ABSTRACT"])))
         out.append(proto_p(P_EKW, [mk_run("Keywords:", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
                                    mk_run(" " + d["EN_KEYWORDS"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
         for el in out:
@@ -466,14 +556,22 @@ def main() -> None:
                     first.addprevious(mk_run("\t", rp, size=12))
                     el.append(mk_run("\t", rp, size=12)); el.append(mk_run(f"({num})", rp, size=12))
                     for mr in el.iter("{%s}r" % M):  # equation font of the template: Cambria Math 12 pt
-                        rpw = mr.find(qn("w:rPr"))
-                        if rpw is None:
-                            rpw = OxmlElement("w:rPr"); mr.append(rpw)
+                        rpw = mr.find(qn("w:rPr"))  # w:rPr goes after m:rPr and before m:t (OMML order)
+                        if rpw is not None:
+                            mr.remove(rpw)
+                        else:
+                            rpw = OxmlElement("w:rPr")
+                        mrp = mr.find("{%s}rPr" % M)
+                        if mrp is not None:
+                            mrp.addnext(rpw)
+                        else:
+                            mr.insert(0, rpw)
                         for o in rpw.findall(qn("w:rFonts")) + rpw.findall(qn("w:sz")):
                             rpw.remove(o)
+                        nor = mrp is not None and mrp.find("{%s}nor" % M) is not None  # \text{...}: upright text
                         f = OxmlElement("w:rFonts")
-                        for a in ("ascii", "hAnsi"):
-                            f.set(qn("w:" + a), "Cambria Math")
+                        for a in ("ascii", "hAnsi", "cs"):
+                            f.set(qn("w:" + a), FONT if nor else "Cambria Math")
                         rpw.append(f)
                         sz = OxmlElement("w:sz"); sz.set(qn("w:val"), "24"); rpw.append(sz)
                 else:
@@ -481,6 +579,15 @@ def main() -> None:
                     all_runs(el, italic=None, size=12)
             elif el.tag == qn("w:tbl"):
                 style_table(el, cell_proto)
+            for dr in el.iter(qn("w:drawing")):
+                # pandoc caps images at 5334000 EMU (14.82 cm); restore the width the figure was drawn for
+                bl = next(dr.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}blip"))
+                im_w, im_h = Image.open(io.BytesIO(src.part.related_parts[bl.get(qn("r:embed"))].blob)).size
+                cx = round(fig_cm.pop(0) * 360000); cy = round(cx * im_h / im_w)
+                assert cx <= TEXT_W * 635, "figure wider than the text block"
+                for ext in list(dr.iter("{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent")) + \
+                        list(dr.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}ext")):
+                    ext.set("cx", str(cx)); ext.set("cy", str(cy))
             for blip in el.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}blip"):
                 rid = blip.get(qn("r:embed"))
                 blip.set(qn("r:embed"), doc.part.relate_to(src.part.related_parts[rid], RT.IMAGE))
@@ -497,14 +604,14 @@ def main() -> None:
         out.append(simple(P_REFH, "Список використаної літератури", bold=True))
         out.append(empty(P_BEMPTY))
         for r in refs_ua:
-            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=12))
+            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=REF_PT))
             para_prop(el, "w:jc", val="left")  # justified entries stretch long URLs/DOIs
             out.append(el)
         out.append(empty(P_BEMPTY))
         out.append(simple(P_REFH_EN, "References", bold=True))
         out.append(empty(P_BEMPTY))
         for r in refs_en:
-            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=12))
+            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=REF_PT))
             para_prop(el, "w:jc", val="left")
             for rr in el.iter(qn("w:r")):
                 set_rpr(rr.find(qn("w:rPr")), lang=None)
@@ -528,10 +635,17 @@ def main() -> None:
         for el in out:
             sect.addprevious(el)
         cp = doc.core_properties
-        cp.title = d["TITLE"].capitalize(); cp.author = "Макогон П."; cp.subject = ""; cp.keywords = ""
-        cp.comments = ""; cp.last_modified_by = "Макогон П."; cp.category = ""
+        who = "" if args.anon else "Макогон П."
+        cp.title = d["TITLE"].capitalize(); cp.author = who; cp.subject = ""; cp.keywords = ""
+        cp.comments = ""; cp.last_modified_by = who; cp.category = ""
         normalize(doc.element.body)
+        xml = doc.element.xml
+        for rid, rel in list(doc.part.rels.items()):  # the template's sample image is no longer referenced
+            if rel.reltype == RT.IMAGE and f'"{rid}"' not in xml:
+                doc.part.drop_rel(rid)
         doc.save(str(OUT))
+        scrub_package(OUT, args.anon)
+        assert not fig_cm, "figure count mismatch"
         n_eq = len(doc.element.body.findall(".//" + qn("m:oMath")))
         print(f"wrote {OUT.name}: {len(doc.tables)} tables, {n_eq} equations ({len(eqs)} numbered), "
               f"{len(refs_ua)} references ({foreign} foreign = {100 * foreign / len(refs_ua):.0f} %), "
@@ -539,7 +653,7 @@ def main() -> None:
         # ---- PDF via LibreOffice
         prof = tdir / "lo_profile"
         subprocess.run(["soffice", f"-env:UserInstallation=file://{prof}", "--headless", "--convert-to", "pdf",
-                        "--outdir", str(HERE), str(OUT)], check=True, capture_output=True, timeout=300)
+                        "--outdir", str(OUT.parent), str(OUT)], check=True, capture_output=True, timeout=300)
         info = subprocess.run(["pdfinfo", str(OUT.with_suffix(".pdf"))], capture_output=True, text=True).stdout
         print("PDF:", re.search(r"Pages:\s+(\d+)", info).group(1), "pages,", re.search(r"Page size:\s+(.*)", info).group(1))
     finally:
