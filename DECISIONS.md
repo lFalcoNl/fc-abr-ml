@@ -1474,3 +1474,6 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - The harness warm-up fix applies to all arms if its review passes.
 - R20d is not an arm: its trade margins were never signed.
 - External registration: the prereg commit is tagged and pushed before the draw. An OSF entry needs the owner's account; if none is made before the draw, this is disclosed.
+
+## 2026-11-12 13:36 (UTC+2) Correction: wrong clock times in three entries of today
+- The entries headed 13:20, 13:45 and 14:00 (UTC+2) of 2026-11-12 were written at about 12:55, 13:05 and 13:15 (UTC+2). The coordinator wrote estimated times instead of reading the clock. Content and order are unchanged; their git commit times are the true times. From now on each entry's time is read from the clock.
