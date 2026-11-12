@@ -69,8 +69,11 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         ref = Path(td) / "ref.docx"
         make_reference(ref)
+        clean = Path(td) / "src_clean.md"
+        import re as _re
+        clean.write_text(_re.sub(r"^<!--.*?-->\s*\n", "", SRC.read_text(encoding="utf-8"), flags=_re.M), encoding="utf-8")
         subprocess.run(
-            ["pandoc", str(SRC), "-o", str(OUT), f"--reference-doc={ref}", f"--resource-path={HERE}",
+            ["pandoc", str(clean), "-o", str(OUT), f"--reference-doc={ref}", f"--resource-path={HERE}",
              "-f", "markdown+pipe_tables+implicit_figures"],
             check=True,
             cwd=HERE,
