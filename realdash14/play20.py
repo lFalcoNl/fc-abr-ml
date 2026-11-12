@@ -157,18 +157,20 @@ def _lane(n: int, jobs: Any, results: Any, logdir: str) -> None:
             for slot in job["order"]:
                 res = None
                 sid = f"w{w}r{rep}-{slot}"
+                dec, n_prog = [], 0
                 for attempt in range(3):
                     try:
                         res = h.run_session(decider, sid, arm_name(slot, w), job["bw"], job["rtt"], job["n_segments"], job.get("play_s", 0.0))
+                        dec, n_prog, off = _declog(logf, off, sid)          # this attempt's calls only (a retried attempt's calls are dropped)
                         break
                     except RuntimeError as e:
+                        dec, n_prog, off = _declog(logf, off, sid)
                         msg = str(e)
                         harness_err = any(x in msg for x in ("produced no result", "late start", "did not start", "Address already in use", "init.mp4 is not available"))
                         print(f"session {sid} attempt {attempt}: {msg[:300]}", flush=True)
                         if not harness_err or attempt == 2:
                             out["arms"][slot] = {"arm": arm_name(slot, w), "error": msg[:2000], "attempts": attempt + 1, "harness_error": harness_err}
                             break
-                dec, n_prog, off = _declog(logf, off, sid)
                 if res is None:
                     if slot in out["arms"]:
                         out["arms"][slot]["dec"] = dec
