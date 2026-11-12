@@ -147,3 +147,23 @@ Round-history table and section, worst-sessions table (marker T6), the «4500 к
 Table 2, the parameter count of the network (≈120 thousand), rows «Первинний критерій» and «Неменшовартісність» of Table 2
 (the same numbers remain in sections 5 and 6), references jiang2012, sun2016, nam2021, genet2022, netllm2024, zahran2016,
 ernst2023, kan2021, soda2024, akhtar2018.
+
+## Final fixes after review (three reviews: numbers, claims, reader)
+
+Numbers review: no defects, so no existing number was changed. Page count after the rebuild: 18. Numbers that the
+fixes added to the text, all already present in the data (multiset comparison of all numbers before and after the
+rebuild shows only these additions, plus ISO dates rewritten as words):
+
+| Place | Numbers | Source | Computed | Status |
+|---|---|---|---|---|
+| Abstract (UA, EN) | бітрейт на 0,5 % нижчий, ніж у Fugu; обсяг даних на 0,8 % більший, ніж у BOLA | BM delivered_bitrate fugu; total_bytes bola (same row as section 7, losses) | −0.47 %; −0.78 % | OK |
+| 7 (after Table 5) | бітрейт вищий, ніж у ThroughputRule, BOLA і RobustMPC; нижчий на 0,5 %, ніж у Fugu | BM delivered_bitrate_kbps ml_advantage ci95 | +228 [215; 241]; +295 [280; 310]; +267 [256; 279]; −19.7 [−30.2; −9.2] | OK |
+| 7 (start-up artefact) | доданок «Запуск» +8 і +11 од. із 580 і 439 | Table 5 (qoe_decomposition.json), rows «усі» RobustMPC, Fugu | +8; +11; +580; +439 | OK |
+| 7 (losses) | різниця −3,30 с [−5,32; −1,13] | GML tails stall_duration_s_p99 vs BOLA (value repeated with its sign) | −3.30 [−5.32; −1.13] | OK |
+| 7 (losses) | 6 порушень «значущих після поправки Холма» | GML analysis14_gate_crosscheck: 6 violations, each reject = true on p_holm | max p_holm 0.041 | OK |
+| 7 (stalls) | «сумарну тривалість зупинок понад 2 с мають 5,0 % сеансів» | SS method: total stall time over 2 s and over 10 s | wording only | OK |
+| 4, 6 | липень 2021 р. – січень 2022 р.; січень 2025 р. – жовтень 2026 р.; 8 листопада 2026 р. | the former 2021-07…2022-01, 2025-01…2026-10, 2026-11-08 | wording only | OK |
+| Fig. 7 | cells «Зупинок на сеанс» × BOLA and «VMAF у найгірші моменти» × Fugu read «не гірше» (values 0,63 and 83,3 unchanged) | AUD M5, M3; fig_v2.fig7_heatmap | – | OK |
+
+Symbol only: the data volume in formula (2) is now $W$ (was $B$, which is also the number of bootstrap resamples).
+Not in figures/data (source is AUD line 17 only): «5881 вікно, 8,27» and «8,11–8,28».

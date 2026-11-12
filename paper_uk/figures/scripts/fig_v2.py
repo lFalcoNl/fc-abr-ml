@@ -178,6 +178,8 @@ def fig7_heatmap() -> None:
             lo, hi = a["ci95"]
             if m == "startup_time_s" and c in ("robustmpc", "fugu"):
                 fc, hat, tc, word = "white", "", "0", None
+            elif (m, c) in (("stall_count", "dashjs_bola"), ("vmaf_p5", "fugu")):  # non-inferiority only: no "better" mark
+                fc, hat, tc, word = "0.88", "", "0", "не гірше"
             elif lo > 0:
                 fc, hat, tc, word = "0.30", "", "white", f"краще на {fmt(p, 1)} %"
             elif hi < 0:
