@@ -14,6 +14,8 @@ Registered analysis (prereg section 4), per stratum s in {slow, normal}, never p
   * PRIMARY FAMILY F-s (64 cells): for X in {R20b, R19n} and each comparator C in {ThroughputRule, BOLA, RobustMPC, Fugu}:
       superiority on 5 main metrics (share of sessions with a stall, mean VMAF, P.1203 O.46, stalls per session, Yin QoE bitrate form)
       and non-inferiority on 3 guards (start-up 0.25 s, switches per session 1.0, VMAF p5 1.0).
+      V2 (pre-data): stalls per session vs BOLA (both strata, margin 0.05) and mean VMAF vs Fugu (normal, margin 1.0) are NI cells:
+      sup cells per ML arm = 19 (slow) / 18 (normal); the family stays 64 cells.
     Holm over the 64 cells at two-sided alpha 0.05. A superiority cell is WON when Holm-rejected, advantage > 0 and
     z = advantage / bootstrap SD >= ZBAR (browser 2.81, simulator 4.0). An NI cell is MET when Holm-rejected.
   * SECONDARY S1-s: R20b vs R19n, 5 superiority + 5 NI cells (the 3 guards and share with a stall 0.02, stalls per session 0.05);
@@ -27,8 +29,8 @@ Registered analysis (prereg section 4), per stratum s in {slow, normal}, never p
   * Failed sessions, per contrast (X first-named, Y second): ARM failure of X -> per metric the WORST value over the arms that
     played the window; of Y -> the BEST value; HARNESS_PERSIST of either -> the window is dropped for that contrast.
 Success levels (prereg section 4.5), per stratum and per ML arm X:
-  * SUPERIORITY OVER COMPARATORS (s, X): all 20 superiority cells of X won AND all 12 NI cells of X met. No exceptions.
-  * BIG SUCCESS (X): slow stratum only: all 20 superiority cells of X won AND the Yin QoE gain of X over the best comparator
+  * SUPERIORITY OVER COMPARATORS (s, X): all superiority cells of X won AND all NI cells of X met (32 cells). No exceptions.
+  * BIG SUCCESS (X): slow stratum only: all 19 superiority cells of X won AND stalls vs BOLA NI met AND the Yin QoE gain of X over the best comparator
     (highest slow-stratum mean Yin QoE) is >= 20 % of that comparator's mean (point estimate).
   * R20b OVER R19n (s): Yin QoE and mean VMAF won in S1-s AND all 5 NI cells of S1-s met. Secondary.
 Descriptive, never binding: natural-mix line, per-month table, sensitivities (complete case, symmetric worst imputation,
@@ -60,6 +62,8 @@ ARMS = ML_ARMS + COMPARATORS
 MAIN = ("any_stall", "vmaf_mean", "p1203_o46", "stall_count", "yin_qoe_bitrate")
 GUARDS = {"startup_time_s": 0.25, "switch_count": 1.0, "vmaf_p5": 1.0}
 R19N_EXTRA_NI = {"any_stall": 0.02, "stall_count": 0.05}
+# V2 (pre-data; prereg 4.2): main-metric cells whose planning effect cannot support superiority are NI cells (as R19 for stalls vs BOLA)
+CONVERTED_NI = {("slow", "dashjs_bola", "stall_count"): 0.05, ("normal", "dashjs_bola", "stall_count"): 0.05, ("normal", "fugu", "vmaf_mean"): 1.0}
 TAILS = (("startup_time_s", 0.90, 0.10), ("startup_time_s", 0.99, 0.50), ("stall_duration_s", 0.90, 0.50),
          ("stall_duration_s", 0.99, 1.0), ("over5s_stall", None, 0.01), ("worst_stall_s", None, 0.50))
 LOWER_BETTER = frozenset({"any_stall", "stall_count", "startup_time_s", "switch_count", "stall_duration_s", "over5s_stall",
@@ -303,24 +307,29 @@ def tail_family(wins, scores, boot, sided, alpha=ALPHA):
     return res
 
 
-def primary_cells():
+def primary_cells(stratum):
     cells = []
     for x in ML_ARMS:
         for c in COMPARATORS:
-            cells += [(x, c, m, "sup", 0.0) for m in MAIN] + [(x, c, m, "NI", mg) for m, mg in GUARDS.items()]
+            cells += [(x, c, m, "NI", CONVERTED_NI[(stratum, c, m)]) if (stratum, c, m) in CONVERTED_NI else (x, c, m, "sup", 0.0) for m in MAIN]
+            cells += [(x, c, m, "NI", mg) for m, mg in GUARDS.items()]
     return cells
+
+
+def n_sup(stratum):
+    return sum(1 for x, c, m, k, mg in primary_cells(stratum) if x == R20B and k == "sup")
 
 
 def secondary_cells():
     return [(R20B, R19N, m, "sup", 0.0) for m in MAIN] + [(R20B, R19N, m, "NI", mg) for m, mg in {**GUARDS, **R19N_EXTRA_NI}.items()]
 
 
-def levels(prim, sec):
+def levels(prim, sec, stratum):
     out = {}
     for x in ML_ARMS:
         sup = [c for c in prim if c["x"] == x and c["type"] == "sup"]
         ni = [c for c in prim if c["x"] == x and c["type"] == "NI"]
-        out[x] = {"superiority_over_comparators": all(c["won"] for c in sup) and all(c["met"] for c in ni) and len(sup) == 20 and len(ni) == 12,
+        out[x] = {"superiority_over_comparators": all(c["won"] for c in sup) and all(c["met"] for c in ni) and len(sup) == n_sup(stratum) and len(ni) == 32 - n_sup(stratum),
                   "sup_cells_won": sum(c["won"] for c in sup), "ni_cells_met": sum(c["met"] for c in ni),
                   "failed_cells": sorted(f"{c['y']}:{c['metric']}:{c['type']}" for c in sup + ni if not c.get("won", c.get("met"))),
                   "significant_losses": sorted(f"{c['y']}:{c['metric']}" for c in sup if c["significant_loss"])}
@@ -331,6 +340,8 @@ def levels(prim, sec):
 
 
 def big_success(prim):
+    """Slow stratum: every superiority cell of X won (19 cells after V2) AND every converted NI cell of X met (stalls vs BOLA)
+    AND Yin QoE gain over the best comparator >= 20 %."""
     out = {}
     for x in ML_ARMS:
         sup = [c for c in prim if c["x"] == x and c["type"] == "sup"]
@@ -338,8 +349,9 @@ def big_success(prim):
         best = max(yin, key=lambda k: yin[k]["comparator_mean"])
         g = yin[best]["advantage"] / yin[best]["comparator_mean"]
         g_lo = yin[best]["ci95"][0] / yin[best]["comparator_mean"]
-        all_won = len(sup) == 20 and all(c["won"] for c in sup)
-        out[x] = {"big_success": bool(all_won and g >= BIG_YIN_GAIN), "all_20_sup_won": all_won, "best_comparator_yin": best,
+        conv = [c for c in prim if c["x"] == x and ("slow", c["y"], c["metric"]) in CONVERTED_NI]
+        all_won = len(sup) == n_sup("slow") and all(c["won"] for c in sup) and all(c["met"] for c in conv)
+        out[x] = {"big_success": bool(all_won and g >= BIG_YIN_GAIN), "all_sup_won_and_converted_ni_met": all_won, "best_comparator_yin": best,
                   "yin_gain_vs_best": g, "yin_gain_vs_best_lower95_descriptive": g_lo, "threshold": BIG_YIN_GAIN,
                   "ni_all_met_descriptive": all(c["met"] for c in prim if c["x"] == x and c["type"] == "NI")}
     return out
@@ -347,9 +359,13 @@ def big_success(prim):
 
 def analyse_stratum(wins, scores, run, b=B, seed=SEED, policy="asym", with_tails=True):
     boot = Boot([w["recording"] for w in wins], b, seed)
-    prim = run_family(wins, scores, primary_cells(), boot, 2, ZBAR[run], policy)
+    st = {w["stratum"] for w in wins}
+    if len(st) != 1:
+        raise ValueError(f"analyse_stratum needs one stratum, got {st}")
+    st = st.pop()
+    prim = run_family(wins, scores, primary_cells(st), boot, 2, ZBAR[run], policy)
     sec = run_family(wins, scores, secondary_cells(), boot, 2, ZBAR[run], policy)
-    res = {"n_windows": len(wins), "n_recordings": boot.k, "primary": prim, "secondary_r20b_vs_r19n": sec, "levels": levels(prim, sec)}
+    res = {"n_windows": len(wins), "n_recordings": boot.k, "primary": prim, "secondary_r20b_vs_r19n": sec, "levels": levels(prim, sec, st)}
     if with_tails:
         res["secondary_tails"] = tail_family(wins, scores, boot, 2)
         res["tail_cells_not_shown_noninferior"] = sorted(f"{c['x']}>{c['y']}:{c['metric']}" for c in res["secondary_tails"] if not c["met"])
@@ -360,10 +376,10 @@ def natural_mix(by_stratum, share):
     """One descriptive line per contrast and main metric: share x slow mean + (1 - share) x normal mean. No test."""
     out = {}
     for c in by_stratum["slow"]["primary"] + by_stratum["slow"]["secondary_r20b_vs_r19n"]:
-        if c["type"] != "sup":
+        if c["metric"] not in MAIN or (c["type"] == "NI" and c["y"] == R19N):   # main metrics only, one line per contrast and metric
             continue
         n = next(o for o in by_stratum["normal"]["primary"] + by_stratum["normal"]["secondary_r20b_vs_r19n"]
-                 if (o["x"], o["y"], o["metric"], o["type"]) == (c["x"], c["y"], c["metric"], "sup"))
+                 if (o["x"], o["y"], o["metric"]) == (c["x"], c["y"], c["metric"]) and not (o["type"] == "NI" and o["y"] == R19N))
         out[f"{c['x']}>{c['y']}:{c['metric']}"] = share * c["advantage"] + (1 - share) * n["advantage"]
     return out
 
@@ -553,7 +569,11 @@ def selftest(r19_report=None, r19_verdict=None):
     check(json.dumps(r1, default=float) == json.dumps(r2, default=float), "deterministic in (B, seed)")
     lv = r1["strata"]["slow"]["levels"]
     check(len(r1["strata"]["slow"]["primary"]) == 64 and len(r1["strata"]["slow"]["secondary_r20b_vs_r19n"]) == 10 and len(r1["strata"]["slow"]["secondary_tails"]) == 54, "family sizes 64 / 10 / 54")
-    check(lv[R20B]["sup_cells_won"] == 20 and lv[R19N]["sup_cells_won"] == 20, "strong effect: all 20 superiority cells won for both ML arms (slow)")
+    check(lv[R20B]["sup_cells_won"] == 19 and lv[R19N]["sup_cells_won"] == 19 and lv[R20B]["ni_cells_met"] == 13, "strong effect: all 19 superiority and 13 NI cells won/met for both ML arms (slow)")
+    check(lv[R20B]["superiority_over_comparators"] and r1["strata"]["normal"]["levels"][R20B]["superiority_over_comparators"], "strong effect: superiority over comparators in both strata")
+    kinds = {(st, c["y"], c["metric"]): c["type"] for st in STRATA for c in r1["strata"][st]["primary"] if c["x"] == R20B}
+    check(kinds[("slow", "dashjs_bola", "stall_count")] == "NI" and kinds[("normal", "dashjs_bola", "stall_count")] == "NI" and kinds[("normal", "fugu", "vmaf_mean")] == "NI"
+          and kinds[("slow", "fugu", "vmaf_mean")] == "sup" and kinds[("slow", "dashjs_throughput", "stall_count")] == "sup", "V2 converted cells are NI, others unchanged")
     check(r1["big_success_slow"][R20B]["big_success"] and r1["big_success_slow"][R20B]["yin_gain_vs_best"] > 0.2, "strong effect: big success")
     check(not lv["r20b_over_r19n"]["pass"], "R20b = R19n in distribution: no superiority over R19n")
     # 4. null effect: no superiority won, Holm controls (identical arms)

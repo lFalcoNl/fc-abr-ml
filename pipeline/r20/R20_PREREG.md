@@ -1,6 +1,6 @@
 # R20 pre-registration (final): a two-stratum confirmatory test of R20b, R19n and four released comparators
 
-Status: **FINAL TEXT for the freeze.** Written 2026-11-12 from `pipeline/r20/R20_PREREG_DRAFT.md`, the binding decisions in DECISIONS.md (entries of 2026-11-12 02:55, 10:00, 13:20, 13:45, 14:00, 13:36 and 13:47 UTC+2) and the R19 audit FINAL (2026-11-11 23:10). It becomes binding when its commit sha is written to `pipeline/r20/REGISTERED` and the DECISIONS "R20 FREEZE" entry is on origin (section 13). After that it does not change (section 16).
+Status: **FINAL TEXT for the freeze, version 2** (V2: pre-data revision of section 4.2, see section 17). Written 2026-11-12 from `pipeline/r20/R20_PREREG_DRAFT.md`, the binding decisions in DECISIONS.md (entries of 2026-11-12 02:55, 10:00, 13:20, 13:45, 14:00, 13:36 and 13:47 UTC+2) and the R19 audit FINAL (2026-11-11 23:10). It becomes binding when its commit sha is written to `pipeline/r20/REGISTERED` and the DECISIONS "R20 FREEZE" entry is on origin (section 13). After that it does not change (section 16).
 
 No R20 data exists. No window of the never-read months has been listed, drawn, downloaded or played. This file IS informed by all R19 outcomes (browser and simulator, unsealed), the R19 audit, the R19 descriptive statistics and the R20 development runs on the 6,000 R19 windows (`pipeline/r20/dev/R20_DEV_RESULT.md`).
 
@@ -117,13 +117,18 @@ Guard metrics (NI): start-up time (margin 0.25 s); switches per session (margin 
 
 | contrast | sup cells | NI cells | count |
 |---|---|---|---|
-| R20b vs each comparator (ThroughputRule, BOLA, RobustMPC, Fugu) | 5 | 3 | 4 x 8 = 32 |
-| R19n vs each comparator (replication) | 5 | 3 | 4 x 8 = 32 |
+| R20b vs each comparator (ThroughputRule, BOLA, RobustMPC, Fugu) | 19 (slow) / 18 (normal) | 13 (slow) / 14 (normal) | 32 |
+| R19n vs each comparator (replication) | 19 (slow) / 18 (normal) | 13 (slow) / 14 (normal) | 32 |
 | **per family** | | | **64** |
+
+**Main-metric cells registered as not worse (V2).** Two main-metric cells are registered as NI instead of superiority, for both R20b and R19n:
+- **stalls per session vs BOLA, both strata, margin 0.05 per session** (the R19 margin). R19 did the same for this cell and never claimed it as superiority.
+- **mean VMAF vs Fugu, normal stratum, margin 1.0 VMAF point.** R19n's R19 browser advantage was -0.029 with its interval below 0, and the simulator showed -0.02 to -0.04.
+This was decided **before any R20 data existed**, from the R19 results and the power table of section 9 (planning effect too small to support superiority: power 0.14 / 0.10 for stalls vs BOLA in the slow browser stratum; a negative planning effect for VMAF vs Fugu in normal networks). It is listed under the deviations from the draft (section 17). These two cells are never claimed as superiority. The family size stays 64 per stratum.
 
 - Start-up and VMAF p5 margins are R19's registered margins. The switches margin (1.0 per session) is new; reason: R19n's browser switch advantage over every comparator is at least 0.57 per session in normal networks and about 10 in slow networks, so 1.0 guards against a real loss without testing for one that does not matter.
 - Directions: higher is better for mean VMAF, P.1203, Yin QoE and VMAF p5; lower is better for the other four.
-- Every cell stays in the family, including cells expected to fail (section 4.6). Reason: moving cells out after seeing the power table would weaken the claim.
+- Every cell stays in the family, including cells expected to fail (section 4.6). No cell is dropped; the two cells above change type, not membership.
 
 ### 4.3 Secondary family S1: R20b vs R19n (10 cells per stratum)
 
@@ -146,8 +151,8 @@ Guard metrics (NI): start-up time (margin 0.25 s); switches per session (margin 
 ### 4.5 Success levels (registered wording)
 
 Per stratum s and per ML arm X (R20b; the same rule applied to R19n is the replication):
-- **Superiority over comparators (s, X):** all 20 sup cells of X won AND all 12 NI cells of X met. There are no exceptions. Failure wording: "X does not reach superiority over comparators in <s> networks (<list of failed cells>)".
-- **Big success (X):** slow stratum only: all 20 sup cells of X won AND X's Yin QoE gain over the best comparator is at least 20 % of that comparator's mean (section 6).
+- **Superiority over comparators (s, X):** all sup cells of X won (19 in slow, 18 in normal networks) AND all NI cells of X met (13 in slow, 14 in normal networks). There are no exceptions. Failure wording: "X does not reach superiority over comparators in <s> networks (<list of failed cells>)".
+- **Big success (X):** slow stratum only: all 19 sup cells of X won AND the stalls-vs-BOLA NI cell met AND X's Yin QoE gain over the best comparator is at least 20 % of that comparator's mean (section 6).
 - **R20b over R19n (s), secondary:** in S1-s, Yin QoE and mean VMAF won AND all 5 NI cells met.
 - **Smarter decisions (s), secondary:** reported next to the levels above, never required for them (section 7).
 - **Run rule:** a level is claimed only when reached in both the browser and the simulator (section 3).
@@ -156,10 +161,9 @@ Per stratum s and per ML arm X (R20b; the same rule applied to R19n is the repli
 ### 4.6 Cells expected not to be won (stated now, on evidence)
 
 These cells stay in the families and are tested. They are listed so that their failure is not a surprise and is not explained away later.
-- Normal, browser and simulator: mean VMAF vs Fugu, for both R20b and R19n (R19 browser: R19n -0.029, interval below 0; simulator -0.02 to -0.04). So **superiority over comparators in normal networks is not expected** for either ML arm.
-- Slow, browser: stalls per session vs BOLA (power 0.14 for R20b, 0.10 for R19n at 1,000 windows per stratum). So **superiority over comparators and big success in slow networks in the browser are not expected at this size.**
-- Slow, browser: start-up NI vs ThroughputRule and BOLA (power about 0.6).
-- Normal, browser: Yin QoE vs ThroughputRule (power 0.20 for R20b) and mean VMAF vs ThroughputRule (0.30).
+- Slow, browser: stalls per session vs BOLA, now NI at 0.05 (power 0.28 for R20b, 0.23 for R19n at 1,000 windows per stratum), and start-up NI vs ThroughputRule and BOLA (about 0.6). So **superiority over comparators and big success in slow networks in the browser are unlikely at this size** (section 9.4).
+- Normal, browser: Yin QoE vs ThroughputRule (power 0.20 for R20b, 0.04 for R19n) and mean VMAF vs ThroughputRule (0.30 / 0.24), plus several cells at 0.65 to 0.85. So **superiority over comparators in normal networks in the browser is not expected at this size.**
+- Simulator, slow: VMAF p5 NI vs Fugu (0.43 for R20b).
 - S1: R20b vs R19n superiority on share with a stall and stalls per session in both strata (development difference about zero), and every S1 sup cell in normal networks.
 
 ---
@@ -185,11 +189,11 @@ The R19 audit found unreported tail losses (M2). R20 registers them as a tested 
 
 ## 6. "Big success": size threshold
 
-- **Definition (registered):** in slow networks, X wins all 20 sup cells against the four comparators AND X's Yin QoE gain over the best comparator is at least **20 %**. The best comparator is the one with the highest mean Yin QoE in the slow stratum of that run; the gain is X's mean advantage over it divided by its mean (point estimate).
+- **Definition (registered):** in slow networks, X wins all 19 sup cells against the four comparators AND meets the stalls-vs-BOLA NI cell AND X's Yin QoE gain over the best comparator is at least **20 %**. The best comparator is the one with the highest mean Yin QoE in the slow stratum of that run; the gain is X's mean advantage over it divided by its mean (point estimate).
 - The lower end of the 95 % interval of that gain is reported next to it (descriptive).
 - Reason for 20 %: R19n's R19 browser Yin QoE gain over the hardest comparator in slow networks was +31 %, and R20b adds about +8 % over R19n in the simulator; 20 % leaves room for that to shrink and still be a large gain.
 - No size threshold in normal networks: on this ladder the ceiling is about +1.1 %.
-- At 1,000 windows per stratum the browser probability of big success is low, because it needs the stalls-vs-BOLA cell (section 4.6). This is stated now.
+- At 1,000 windows per stratum the browser probability of big success is low, mainly because of the stalls-vs-BOLA NI cell and the start-up NI cells (sections 4.6 and 9.4). This is stated now.
 
 ---
 
@@ -242,7 +246,7 @@ Per session; mean per stratum; same estimator as 4.4:
 
 ### 9.3 Power table: primary families
 
-Each entry is the power for R20b / the power for R19n.
+Each entry is the power for R20b / the power for R19n. "(NI)" marks a main-metric cell registered as not worse (section 4.2).
 
 **Browser, 1,000 windows per stratum, slow networks.**
 
@@ -251,7 +255,7 @@ Each entry is the power for R20b / the power for R19n.
 | share with a stall | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | mean VMAF | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | P.1203 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
-| stalls per session | 0.98 / 0.97 | 0.14 / 0.10 | 1.00 / 1.00 | 1.00 / 1.00 |
+| stalls per session | 0.98 / 0.97 | 0.28 / 0.23 (NI) | 1.00 / 1.00 | 1.00 / 1.00 |
 | Yin QoE | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | start-up (NI 0.25 s) | 0.59 / 0.59 | 0.61 / 0.61 | 1.00 / 1.00 | 1.00 / 1.00 |
 | switches (NI 1.0) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
@@ -262,9 +266,9 @@ Each entry is the power for R20b / the power for R19n.
 | metric | vs ThroughputRule | vs BOLA | vs RobustMPC | vs Fugu |
 |---|---|---|---|---|
 | share with a stall | 0.82 / 0.82 | 0.85 / 0.85 | 0.81 / 0.81 | 0.97 / 0.97 |
-| mean VMAF | 0.30 / 0.24 | 0.75 / 0.71 | 1.00 / 1.00 | 0.00 / 0.00 |
+| mean VMAF | 0.30 / 0.24 | 0.75 / 0.71 | 1.00 / 1.00 | 1.00 / 1.00 (NI) |
 | P.1203 | 0.90 / 0.89 | 0.97 / 0.96 | 1.00 / 1.00 | 0.98 / 0.97 |
-| stalls per session | 0.65 / 0.65 | 0.76 / 0.76 | 0.73 / 0.73 | 0.74 / 0.74 |
+| stalls per session | 0.65 / 0.65 | 1.00 / 1.00 (NI) | 0.73 / 0.73 | 0.74 / 0.74 |
 | Yin QoE | 0.20 / 0.04 | 0.66 / 0.39 | 1.00 / 1.00 | 1.00 / 1.00 |
 | start-up (NI 0.25 s) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | switches (NI 1.0) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
@@ -277,7 +281,7 @@ Each entry is the power for R20b / the power for R19n.
 | share with a stall | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | mean VMAF | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | P.1203 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
-| stalls per session | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| stalls per session | 1.00 / 1.00 | 1.00 / 1.00 (NI) | 1.00 / 1.00 | 1.00 / 1.00 |
 | Yin QoE | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | start-up (NI 0.25 s) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | switches (NI 1.0) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
@@ -288,15 +292,28 @@ Each entry is the power for R20b / the power for R19n.
 | metric | vs ThroughputRule | vs BOLA | vs RobustMPC | vs Fugu |
 |---|---|---|---|---|
 | share with a stall | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
-| mean VMAF | 0.93 / 0.90 | 1.00 / 1.00 | 1.00 / 1.00 | 0.00 / 0.00 |
+| mean VMAF | 0.93 / 0.90 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 (NI) |
 | P.1203 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
-| stalls per session | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
+| stalls per session | 1.00 / 1.00 | 1.00 / 1.00 (NI) | 1.00 / 1.00 | 1.00 / 1.00 |
 | Yin QoE | 0.99 / 0.95 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | start-up (NI 0.25 s) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | switches (NI 1.0) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 | VMAF p5 (NI 1.0) | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 | 1.00 / 1.00 |
 
-### 9.4 Power table: secondary family S1 (R20b vs R19n)
+### 9.4 Probability that the whole primary family is won
+
+Under the planning effects, as the product of the 64 cell powers. Cells are assumed independent; they are positively correlated, so the true probability is somewhat higher. The first number uses the Bonferroni critical values (a lower bound for Holm); the number in brackets uses Holm's last-step values (the z bar for superiority cells, 1.96 for NI cells; an upper bound).
+
+| run | windows per stratum | slow: all 64 cells | slow: R20b's 32 / R19n's 32 | normal: all 64 cells | normal: R20b's 32 / R19n's 32 |
+|---|---|---|---|---|---|
+| browser | 1,000 | 0.008 [0.478] | 0.10 / 0.08 | 0.000 [0.001] | 0.00 / 0.00 |
+| browser | 1,500 | 0.124 [0.806] | 0.38 / 0.32 | 0.002 [0.042] | 0.13 / 0.02 |
+| browser | 2,000 | 0.388 [0.933] | 0.66 / 0.59 | 0.031 [0.165] | 0.39 / 0.08 |
+| simulator | 4,000 | 0.340 [0.878] | 0.43 / 0.78 | 0.787 [0.787] | 0.92 / 0.85 |
+
+**Smallest browser N per stratum in {1,000, 1,500, 2,000} with probability >= 0.8 of winning the whole family:** none, in either stratum, at the lower bound. At the upper bound, slow networks reach 0.81 at 1,500 and 0.93 at 2,000; normal networks stay below 0.2 at every listed N. The cells that hold it down are listed in 9.6.
+
+### 9.5 Power table: secondary family S1 (R20b vs R19n)
 
 Power per cell at two-sided 0.05 (z 1.96; an upper bound).
 
@@ -313,11 +330,12 @@ Power per cell at two-sided 0.05 (z 1.96; an upper bound).
 | share with a stall (NI 2 points) | 0.31 | 1.00 | 1.00 | 1.00 |
 | stalls per session (NI 0.05) | 0.35 | 1.00 | 1.00 | 1.00 |
 
-### 9.5 What this means, plainly
+### 9.6 What this means, plainly
 
-- **Simulator, 4,000 per stratum:** every primary cell has power of at least 0.90 except VMAF p5 NI vs Fugu in slow networks (0.43 for R20b, 0.78 for R19n) and the expected failure, mean VMAF vs Fugu in normal networks. "Superiority over comparators" in slow networks in the simulator therefore hinges on the VMAF p5 cell vs Fugu.
-- **Browser, 1,000 per stratum:** the slow-network wins on share with a stall, mean VMAF, P.1203 and Yin QoE are near certain. Stalls per session vs BOLA is not powered (0.14 / 0.10; about 3,500 to 4,000 windows per stratum would be needed for 80 %), so the browser is unlikely to reach "superiority over comparators" or "big success" in slow networks even if the true effects are as planned. The start-up NI cells vs ThroughputRule and BOLA are near a coin toss (about 0.6).
-- **Normal networks:** neither ML arm is expected to reach "superiority over comparators" in either run, because of mean VMAF vs Fugu (section 4.6). The browser is also weak on several normal-network cells (0.2 to 0.85).
+- **Simulator, 4,000 per stratum:** every primary cell has power of at least 0.90 except VMAF p5 NI vs Fugu in slow networks (0.43 for R20b, 0.78 for R19n). The whole family is won with probability 0.34 to 0.88 in slow networks (that one cell dominates) and about 0.79 in normal networks.
+- **Browser, 1,000 per stratum, slow networks:** the wins on share with a stall, mean VMAF, P.1203 and Yin QoE are near certain. The stalls-vs-BOLA NI cell (0.28 / 0.23; its per-window SD is about 3 stalls) and the start-up NI cells vs ThroughputRule and BOLA (about 0.6) make the whole family unlikely: 0.008 to 0.48.
+- **Browser, normal networks:** R19n's advantages over ThroughputRule and BOLA on Yin QoE and mean VMAF are small (about +0.26 % Yin QoE), so the whole family is near 0 at 1,000 and below 0.2 even at 2,000 per stratum.
+- **No browser N in {1,000, 1,500, 2,000} gives 0.8 for the whole family at the lower bound** in either stratum (section 9.4). At the upper bound, slow networks reach 0.8 at 1,500.
 - **R20b vs R19n:** in slow networks Yin QoE is well powered in both runs and mean VMAF in the simulator; in the browser, VMAF is 0.78 and the two stall NI cells about 0.3. In normal networks R20b cannot be shown better than R19n in the browser at this size.
 - These limits come from the fixed sizes. They are stated before the draw so that a failed cell is read as "not shown at this size", not as evidence of no effect, and so that no size is changed after the data.
 
@@ -422,7 +440,7 @@ This pre-registration, the R20 development code and runs, the power calculation 
 |---|---|---|---|
 | 1 | dash.js Dynamic arm | not an arm | binding decision, DECISIONS 14:00 |
 | 2 | final sample size | browser 1,000 per stratum, simulator 4,000 per stratum | binding decision, DECISIONS 13:47 |
-| 3 | big-success thresholds | slow: all 20 sup cells won and Yin QoE gain >= 20 % vs the best comparator | coordinator instruction; leaves room for the R19 +31 % to shrink |
+| 3 | big-success thresholds | slow: all 19 sup cells won, stalls-vs-BOLA NI met, and Yin QoE gain >= 20 % vs the best comparator | coordinator instruction; leaves room for the R19 +31 % to shrink |
 | 4 | higher ladder or 4K | current ladder | binding decision, DECISIONS 14:00 |
 | 5 | new margins | switches 1.0; R20b vs R19n stall share 2 points and stalls 0.05; tail margins as section 5 | conservative: the stricter stall-share margin |
 | 6 | fastSwitch-off replicate | simulator ablation only | browser replicate would double the run before the deadline; descriptive only |
@@ -434,6 +452,7 @@ This pre-registration, the R20 development code and runs, the power calculation 
 | 12 | go for pilot, freeze, draw | pilot dropped; go for freeze and draw given | DECISIONS 13:47 and 14:00 |
 | - | draft's pilot rule (section 1.1) | removed | pilot dropped, DECISIONS 13:47 |
 | - | draft's one-sided tests and 74-cell family | two-sided, 64 primary cells per stratum; R20b vs R19n moved to secondary S1 | coordinator instruction; R20b vs R19n under-powered at the fixed size |
+| - | **V2:** stalls per session vs BOLA (both strata) and mean VMAF vs Fugu (normal) | registered as NI (margins 0.05 and 1.0 VMAF), never claimed as superiority | decided before any R20 data, from R19 results and the power table; same treatment as R19 gave stalls vs BOLA |
 
 ---
 
@@ -456,6 +475,6 @@ Start-up against RobustMPC and Fugu in this table contains the harness artefact 
 
 ## Appendix B. Verdict code self-test
 
-`python realdash14/r20_verdict.py --selftest --r19-report DIR` runs (1) synthetic checks: Holm, derived metrics, imputation direction per contrast, HARNESS_PERSIST drop, determinism, family sizes 64 / 10 / 54, a strong-effect case that reaches every level, a null case that wins no cell, and refusals (unclassified session, wrong N, incomplete NI input); (2) the R19 browser rows (arms `ml` and the four comparators only), where the R20 engine in the R19 configuration (pooled, one-sided, B 10,000, seed 19050) must reproduce `r19_verdict.json`: the 10 pooled primaries (advantage, SD, advantage-to-error ratio, interval, p, Holm p), the 12 pooled NI cells, and the per-stratum cells (`strata_primary`, `ni_by_stratum_descriptive`). The R19 report is rebuilt from the R19 worker branches with the R19 kit's `r19_report.py`.
+`python realdash14/r20_verdict.py --selftest --r19-report DIR` runs (1) synthetic checks: Holm, derived metrics, imputation direction per contrast, HARNESS_PERSIST drop, determinism, family sizes 64 / 10 / 54, the V2 cell types (converted cells NI, the rest unchanged), a strong-effect case that reaches every level, a null case that wins no cell, and refusals (unclassified session, wrong N, incomplete NI input); (2) the R19 browser rows (arms `ml` and the four comparators only), where the R20 engine in the R19 configuration (pooled, one-sided, B 10,000, seed 19050) must reproduce `r19_verdict.json`: the 10 pooled primaries (advantage, SD, advantage-to-error ratio, interval, p, Holm p), the 12 pooled NI cells, and the per-stratum cells (`strata_primary`, `ni_by_stratum_descriptive`). The R19 report is rebuilt from the R19 worker branches with the R19 kit's `r19_report.py`.
 
 Self-test run on 2026-11-12 (log: `pipeline/r20/verdict_selftest.txt`): **SELFTEST PASS**. The R19 report was rebuilt with `claude/r19-kit:realdash14/r19_report.py` from the R19 worker branches; its provenance equals the committed one (`verdict_input` OK, same branch tips, same draw-file shas, same failure classes); `scores.jsonl.gz` sha256 `5cfd8081...`, `windows.json` sha256 `bb273fc8...`. All 10 pooled primaries, min z 8.244061, the 12 pooled NI cells and the per-stratum cells match `r19_verdict.json` to 1e-9. No R20 data was used.

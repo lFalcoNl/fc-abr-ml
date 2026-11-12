@@ -4,7 +4,7 @@ R20b development rows; written by power_inputs.py). Nothing is simulated or play
     python pipeline/r20/power/power_final.py pipeline/r20/power/power_inputs.json [--shrink 0.5] [--infl 2.0] [--json OUT]
 
 Registered design (R20_PREREG.md sections 4 and 9):
-  * family per stratum = R20b vs each of 4 comparators (5 superiority + 3 NI cells) and R19n vs each comparator (same):
+  * family per stratum = R20b vs each of 4 comparators (5 main + 3 NI guard cells; V2: stalls vs BOLA and normal VMAF vs Fugu are NI) and R19n vs each comparator (same):
     2 x 4 x 8 = 64 cells; Holm at two-sided alpha 0.05 within each stratum family.
   * a superiority cell also needs z (advantage / bootstrap SD) >= 2.81 in the browser and >= 4.0 in the simulator; NI cells use Holm only (as R19).
   * critical value used for power: sup max(Bonferroni two-sided z over 64 cells, run z bar); NI the Bonferroni z. Bonferroni is a lower
@@ -29,6 +29,8 @@ COMP = ["thr", "bola", "rmpc", "fugu"]
 N_RUN = {"browser": 1000, "sim": 4000}
 ZBAR = {"browser": 2.81, "sim": 4.0}
 FAMILY = 2 * len(COMP) * (len(SUP) + len(NI))  # 64
+# V2 (pre-data, R20_PREREG.md 4.2): cells whose planning effect cannot support superiority are NI, as R19 did for stalls vs BOLA
+CONVERTED_NI = {("slow", "bola", "stall_count"): 0.05, ("normal", "bola", "stall_count"): 0.05, ("normal", "fugu", "vmaf_mean"): 1.0}
 
 
 def power(eff, sd, n, z):
@@ -60,8 +62,8 @@ def cells(r, shrink, infl):
                         e19 = r[("sim", st, "r19n-" + c, k)]["adv"]
                         sd19 = r[("sim", st, "r19n-" + c, k)]["sd_eff"]
                         sd20 = r[("sim", st, "r20b-" + c, k)]["sd_eff"]
-                    m = NI.get(k, 0.0)
-                    t = "NI" if k in NI else "sup"
+                    m = NI.get(k, CONVERTED_NI.get((st, c, k), 0.0))
+                    t = "NI" if (k in NI or (st, c, k) in CONVERTED_NI) else "sup"
                     out.append(dict(run=run, stratum=st, contrast=f"R20b vs {c}", metric=k, type=t, family="primary",
                                     effect=e19 + shrink * s["adv"] + m, sd=sd20))
                     out.append(dict(run=run, stratum=st, contrast=f"R19n vs {c}", metric=k, type=t, family="primary",
@@ -103,7 +105,23 @@ def main():
     for c in rows:
         print(f"{c['run']:7} {c['stratum']:7} {c['contrast']:14} {c['metric']:11} {c['type']:4} {c['family'][:4]:4} {c['effect']:10.4f} {c['sd']:9.4f} "
               f"{c['z_crit']:5.2f} {c['power']:6.3f} {c['power_last_step']:6.3f} {c['n80']:8.0f}")
+    print("\nProbability that the whole primary family is won under the planning effects (product of cell powers, Bonferroni critical")
+    print("values = lower bound; 'last step' critical values = upper bound; cells assumed independent):")
+    fam = {}
+    for run in ("browser", "sim"):
+        for st in ("slow", "normal"):
+            for n in ((1000, 1500, 2000) if run == "browser" else (4000,)):
+                pc = [c for c in rows if c["run"] == run and c["stratum"] == st and c["family"] == "primary"]
+                lo = math.prod(power(c["effect"], c["sd"], n, c["z_crit"]) for c in pc)
+                hi = math.prod(power(c["effect"], c["sd"], n, 1.96 if c["type"] == "NI" else ZBAR[run]) for c in pc)
+                arms = {x: math.prod(power(c["effect"], c["sd"], n, c["z_crit"]) for c in pc if c["contrast"].startswith(x)) for x in ("R20b", "R19n")}
+                fam[f"{run}:{st}:{n}"] = {"all_64": lo, "all_64_upper": hi, **{f"{x}_32": v for x, v in arms.items()}}
+                print(f"  {run:7} {st:6} n={n:5}: all 64 cells {lo:.3f} (upper {hi:.3f}); R20b's 32 cells {arms['R20b']:.3f}; R19n's 32 cells {arms['R19n']:.3f}")
+    for st in ("slow", "normal"):
+        ok = [n for n in (1000, 1500, 2000) if fam[f"browser:{st}:{n}"]["all_64"] >= 0.8]
+        print(f"  smallest browser N per stratum in {{1000, 1500, 2000}} with P(all 64 won) >= 0.8, {st}: {ok[0] if ok else 'none'}")
     if a.json:
+        json.dump(fam, open(a.json.replace(".json", "_family.json"), "w"), indent=1)
         json.dump(rows, open(a.json, "w"), indent=0, default=str)
 
 
