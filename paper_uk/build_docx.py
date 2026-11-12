@@ -1,39 +1,51 @@
 #!/usr/bin/env python3
-"""Build paper_uk/stattia_r19n_uk.docx with pandoc: Times New Roman 14 pt, 1.5 line spacing, 20 mm margins,
-figure captions under the figures and table captions above the tables (pandoc defaults)."""
+"""Build paper_uk/stattia_fcabr_uk_final.docx with pandoc in a compact journal layout: A4, Times New Roman 12 pt,
+single spacing, 20 mm margins, 1 cm first-line indent, tables 10 pt (9 pt when 7+ columns) fitted to the text
+width, figures centred with the caption below, table captions above. Formulas are Word equations (pandoc OMML)."""
 
 from __future__ import annotations
 
+import re
 import subprocess
 import tempfile
 from pathlib import Path
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / "stattia_r19n_uk.md"
-OUT = HERE / "stattia_r19n_uk.docx"
+SRC = HERE / "stattia_fcabr_uk_final.md"
+OUT = HERE / "stattia_fcabr_uk_final.docx"
+FONT = "Times New Roman"
+TEXT_W = 9638  # twips: 170 mm
+REF_PT = 10  # font size of the two reference lists
 
 
-def style_font(st, size=14, bold=None):
-    st.font.name = "Times New Roman"
+def style_font(st, size, bold=None, font=FONT):
+    st.font.name = font
     st.font.size = Pt(size)
     rpr = st.element.get_or_add_rPr()
     fonts = rpr.find(qn("w:rFonts"))
     if fonts is None:
         fonts = rpr.makeelement(qn("w:rFonts"), {})
         rpr.append(fonts)
+    for a in ("w:asciiTheme", "w:hAnsiTheme", "w:cstheme", "w:eastAsiaTheme"):
+        fonts.attrib.pop(qn(a), None)
     for a in ("w:ascii", "w:hAnsi", "w:cs", "w:eastAsia"):
-        fonts.set(qn(a), "Times New Roman")
+        fonts.set(qn(a), font)
     if bold is not None:
         st.font.bold = bold
+    st.font.italic = False
     try:
         st.font.color.rgb = None
     except Exception:
         pass
+    col = rpr.find(qn("w:color"))
+    if col is not None:
+        rpr.remove(col)
 
 
 def make_reference(path: Path) -> None:
@@ -41,28 +53,147 @@ def make_reference(path: Path) -> None:
                          capture_output=True).stdout
     path.write_bytes(ref)
     doc = Document(str(path))
+    J, C, L = WD_ALIGN_PARAGRAPH.JUSTIFY, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT
     for st in doc.styles:
         if st.type != 1:  # paragraph styles only
             continue
         name = st.name
-        if name.startswith("Heading"):
-            style_font(st, 14, bold=True)
-        elif name in ("Image Caption", "Table Caption", "Caption"):
-            style_font(st, 12)
-            st.font.italic = False
-        elif name in ("Compact",) or "Table" in name:
-            style_font(st, 12)
-        else:
-            style_font(st, 14)
         pf = st.paragraph_format
-        pf.line_spacing = 1.5 if not ("Caption" in name or "Table" in name or name == "Compact") else 1.0
+        pf.line_spacing = 1.0
+        pf.space_before = Pt(0)
+        pf.space_after = Pt(0)
+        if name.startswith("Heading"):
+            style_font(st, 12, bold=True)
+            pf.space_before = Pt(8)
+            pf.space_after = Pt(4)
+            pf.keep_with_next = True
+            pf.alignment = C if name in ("Heading 1", "Heading 2") else L
+            if name == "Heading 3":
+                pf.first_line_indent = Mm(10)
+        elif name in ("Image Caption", "Caption"):
+            style_font(st, 11)
+            pf.alignment = C
+            pf.space_after = Pt(6)
+        elif name == "Table Caption":
+            style_font(st, 11)
+            pf.alignment = L
+            pf.space_before = Pt(6)
+            pf.space_after = Pt(2)
+            pf.keep_with_next = True
+        elif name == "Captioned Figure":
+            style_font(st, 12)
+            pf.alignment = C
+            pf.space_before = Pt(6)
+            pf.keep_with_next = True
+        elif name == "Compact":  # list items; table cells get their size in fit_table
+            style_font(st, 12)
+            pf.alignment = J
+        elif name == "Source Code":
+            style_font(st, 9, font="Courier New")
+            pf.alignment = L
+        else:
+            style_font(st, 12)
         if name in ("Body Text", "First Paragraph", "Normal"):
-            pf.first_line_indent = Mm(12.5)
-            pf.alignment = WD_ALIGN_PARAGRAPH.JUSTIFY
-            pf.space_after = Pt(0)
+            pf.first_line_indent = Mm(10)
+            pf.alignment = J
+    for st in doc.styles:
+        if st.type == 2 and st.name == "Verbatim Char":
+            style_font(st, 9, font="Courier New")
     for sec in doc.sections:
+        sec.page_width, sec.page_height = Mm(210), Mm(297)
         sec.top_margin = sec.bottom_margin = sec.left_margin = sec.right_margin = Mm(20)
     doc.save(str(path))
+
+
+def col_widths(t, size):
+    """Automatic table layout: every column gets at least its longest word; the rest of the text width goes,
+    step by step, to the column where it removes the most wrapped lines per twip."""
+    pad = 140  # twips: cell margins and border
+    body, head = size * 20 * 0.53, size * 20 * 0.62  # mean glyph width, regular and bold
+    rows = [[c.text for c in r.cells] for r in t.rows]
+    ncol = len(rows[0])
+    tw = [[(head if i == 0 else body) * len(c) for c in r] for i, r in enumerate(rows)]
+    mins = [max((head if i == 0 else body) * len(w) for i, r in enumerate(rows) for w in (r[j].split() or [""])) + pad
+            for j in range(ncol)]
+    nats = [max(max(r[j] for r in tw) + pad, mins[j]) for j in range(ncol)]
+    if sum(mins) >= TEXT_W:
+        return [int(TEXT_W * m / sum(mins)) for m in mins]
+    if sum(nats) <= TEXT_W:
+        return [int(TEXT_W * x / sum(nats)) for x in nats]
+
+    def lines(ws):
+        return sum(max(-(-r[j] // (ws[j] - pad)) for j in range(ncol)) for r in tw)
+
+    ws = list(mins)
+    while True:
+        left = TEXT_W - sum(ws)
+        base, best = lines(ws), None
+        for j in range(ncol):
+            for inc in range(40, int(min(left, nats[j] - ws[j])) + 1, 40):
+                gain = base - lines(ws[:j] + [ws[j] + inc] + ws[j + 1:])
+                if gain > 0:
+                    if best is None or gain / inc > best[0]:
+                        best = (gain / inc, j, inc)
+                    break
+        if best is None:
+            break
+        ws[best[1]] += best[2]
+    left = TEXT_W - sum(ws)
+    need = [max(x - w, 1) for x, w in zip(nats, ws)]
+    return [int(w + left * d / sum(need)) for w, d in zip(ws, need)]
+
+
+def fit_table(t, size):
+    tblpr = t._tbl.tblPr
+    for tag in ("w:tblW", "w:tblLayout", "w:jc", "w:tblCellMar"):
+        for old in tblpr.findall(qn(tag)):
+            tblpr.remove(old)
+    tblpr.append(tblpr.makeelement(qn("w:tblW"), {qn("w:w"): str(TEXT_W), qn("w:type"): "dxa"}))
+    tblpr.append(tblpr.makeelement(qn("w:tblLayout"), {qn("w:type"): "fixed"}))
+    mar = OxmlElement("w:tblCellMar")
+    for side in ("left", "right"):
+        e = OxmlElement(f"w:{side}")
+        e.set(qn("w:w"), "40")
+        e.set(qn("w:type"), "dxa")
+        mar.append(e)
+    tblpr.append(mar)
+    borders = tblpr.find(qn("w:tblBorders"))
+    if borders is not None:
+        tblpr.remove(borders)
+    borders = OxmlElement("w:tblBorders")
+    for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+        e = OxmlElement(f"w:{side}")
+        e.set(qn("w:val"), "single")
+        e.set(qn("w:sz"), "4")
+        e.set(qn("w:space"), "0")
+        e.set(qn("w:color"), "000000")
+        borders.append(e)
+    tblpr.append(borders)
+    widths = col_widths(t, size)
+    grid = t._tbl.find(qn("w:tblGrid"))
+    for gc, wv in zip(grid.findall(qn("w:gridCol")), widths):
+        gc.set(qn("w:w"), str(wv))
+    for ri, row in enumerate(t.rows):
+        trpr = row._tr.get_or_add_trPr()
+        trpr.append(OxmlElement("w:cantSplit"))
+        if ri == 0:
+            trpr.append(OxmlElement("w:tblHeader"))
+        for j, tc in enumerate(row._tr.findall(qn("w:tc"))):
+            tcpr = tc.get_or_add_tcPr()
+            for old in tcpr.findall(qn("w:tcW")):
+                tcpr.remove(old)
+            tcpr.insert(0, tcpr.makeelement(qn("w:tcW"), {qn("w:w"): str(widths[j]), qn("w:type"): "dxa"}))
+            for old in tcpr.findall(qn("w:tcBorders")):
+                tcpr.remove(old)
+        for cell in row.cells:
+            for p in cell.paragraphs:
+                p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                p.paragraph_format.first_line_indent = Mm(0)
+                for r in p.runs:
+                    r.font.size = Pt(size)
+                    r.font.name = FONT
+                    if ri == 0:
+                        r.font.bold = True
 
 
 def main() -> None:
@@ -70,8 +201,10 @@ def main() -> None:
         ref = Path(td) / "ref.docx"
         make_reference(ref)
         clean = Path(td) / "src_clean.md"
-        import re as _re
-        clean.write_text(_re.sub(r"^<!--.*?-->\s*\n", "", SRC.read_text(encoding="utf-8"), flags=_re.M), encoding="utf-8")
+        s = SRC.read_text(encoding="utf-8")
+        s = re.sub(r"^<!--.*?-->\s*\n", "", s, flags=re.M)
+        s = re.sub(r'^title: .*\n', "", s, count=1, flags=re.M)  # the title is the first heading, not a Title block
+        clean.write_text(s, encoding="utf-8")
         subprocess.run(
             ["pandoc", str(clean), "-o", str(OUT), f"--reference-doc={ref}", f"--resource-path={HERE}",
              "-f", "markdown+pipe_tables+implicit_figures"],
@@ -80,35 +213,58 @@ def main() -> None:
         )
     doc = Document(str(OUT))
     for sec in doc.sections:
+        sec.page_width, sec.page_height = Mm(210), Mm(297)
         sec.top_margin = sec.bottom_margin = sec.left_margin = sec.right_margin = Mm(20)
     for t in doc.tables:
-        tblpr = t._tbl.tblPr
-        for old in tblpr.findall(qn("w:tblW")):
-            tblpr.remove(old)
-        w = tblpr.makeelement(qn("w:tblW"), {qn("w:w"): "5000", qn("w:type"): "pct"})
-        tblpr.append(w)
-        for old in tblpr.findall(qn("w:tblLayout")):
-            tblpr.remove(old)
-        grid = t._tbl.find(qn("w:tblGrid"))
-        if grid is not None:
-            cols = grid.findall(qn("w:gridCol"))
-            ws = [float(gc.get(qn("w:w")) or 1) for gc in cols]
-            for gc, wv in zip(cols, ws):
-                gc.set(qn("w:w"), str(int(9638 * wv / sum(ws))))
-        for row in t.rows:
-            for cell in row.cells:
-                tcpr = cell._tc.get_or_add_tcPr()
-                for old in tcpr.findall(qn("w:tcW")):
-                    tcpr.remove(old)
-        t.style = doc.styles["Table"] if "Table" in [s.name for s in doc.styles] else t.style
-        for row in t.rows:
-            for cell in row.cells:
-                for p in cell.paragraphs:
-                    for r in p.runs:
-                        r.font.size = Pt(9)
-                        r.font.name = "Times New Roman"
+        if t.rows and t.rows[0].cells and any(c.text.strip() for c in t.rows[0].cells):
+            fit_table(t, 9 if len(t.columns) >= 7 else 10)
+        else:  # pandoc wraps a figure in a one-cell table in some versions
+            pass
+    for t in doc.tables:  # a gap between a table and the text after it
+        nxt = t._tbl.getnext()
+        if nxt is not None and nxt.tag == qn("w:p"):
+            ppr = nxt.get_or_add_pPr()
+            sp = ppr.find(qn("w:spacing"))
+            if sp is None:
+                sp = OxmlElement("w:spacing")
+                ppr.append(sp)
+            sp.set(qn("w:before"), "120")
+    in_refs = False  # the two reference lists are set in 10 pt
+    for p in doc.paragraphs:
+        if p.style.name.startswith("Heading"):
+            in_refs = p.text.strip() in ("Список використаних джерел", "References")
+        elif in_refs:
+            for r in p.runs:
+                r.font.size = Pt(REF_PT)
+            ppr = p._p.get_or_add_pPr()  # the list number takes the size of the paragraph mark
+            mark = ppr.find(qn("w:rPr"))
+            if mark is None:
+                mark = OxmlElement("w:rPr")
+                ppr.append(mark)
+            sz = OxmlElement("w:sz")
+            sz.set(qn("w:val"), str(REF_PT * 2))
+            mark.append(sz)
+    body = doc.element.body
+    n_eq = len(body.findall(".//" + qn("m:oMath")))
+    for p in doc.paragraphs:
+        if p._p.findall(qn("m:oMathPara")):  # display formulas: centred, no indent, small gaps
+            p.paragraph_format.first_line_indent = Mm(0)
+            p.paragraph_format.space_before = Pt(3)
+            p.paragraph_format.space_after = Pt(3)
+        elif p.style.name == "Source Code":
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.first_line_indent = Mm(0)
+            p.paragraph_format.space_before = Pt(4)
+            p.paragraph_format.space_after = Pt(4)
+            for r in p.runs:
+                r.font.size = Pt(8)
+        elif "\n" in p.text and p.style.name in ("Body Text", "First Paragraph"):  # affiliation with a line break
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+        elif p.text.startswith("де ") and p.style.name in ("Body Text", "First Paragraph"):
+            p.paragraph_format.first_line_indent = Mm(0)
     doc.save(str(OUT))
-    print("wrote", OUT)
+    assert OUT.stat().st_size > 500_000, OUT.stat().st_size
+    print("wrote", OUT, "| equations (m:oMath):", n_eq, "| tables:", len(doc.tables))
 
 
 if __name__ == "__main__":
