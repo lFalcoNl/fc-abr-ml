@@ -1463,3 +1463,14 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Read by the coordinator as the go for the development steps that use only already-used data: the R20b browser smoke (40 windows) and pilot (260 windows, R19n vs R20b, 2 replays) on even-id R19 windows, played by parallel cloud worker sessions as in R19. Pass conditions are plan sections 5.2 and 5.3, unchanged.
 - Built in parallel, each on its own new branch: claude/r20-pilot-kit (decider port, identity replay, window lists, run script, worker instructions, analysis), claude/r20-sim-timeout (20 s request timeout model, sensitivity rows for all arms, T20 rescue), claude/r20-harness (arm-neutral warm-up of the first decision). Each build is reviewed by an independent agent before use.
 - Still NOT done without an explicit owner decision: R20d (needs signed trade margins), any freeze, any draw from never-read months, the confirmatory run, a new ladder or titles.
+
+## 2026-11-12 14:00 (UTC+2) R20: owner go for the full round
+- Owner (verbatim): "Work until r20 done for full tests".
+- Read as the go for the whole R20 round: browser pilot on already-used windows, then freeze, one draw from never-read months of the 2025-2026 pool, and the confirmatory browser and simulator runs with all arms.
+- The open design choices of the 02:55 entry are delegated to the coordinator by this instruction. They will be fixed in pipeline/r20/R20_PREREG.md and committed BEFORE the freeze and the draw, with the reason for each choice. Defaults the coordinator will use unless the pilot makes them impossible:
+  - Arms: dash.js ThroughputRule, dash.js BOLA, Puffer RobustMPC, Puffer Fugu (all at released defaults), frozen R19n, and R20b if it passes the pilot (otherwise R19n is the only ML arm). dash.js Dynamic is not added (it is a switch between ThroughputRule and BOLA, both already arms).
+  - Current ladder and title (no 4K material on this machine). Fixed start rung as in R19.
+  - Strata reported separately, equal size; sample size from a power calculation on R19 variances, not smaller than R19's.
+  - The harness warm-up fix applies to all arms if its review passes.
+- R20d is not an arm: its trade margins were never signed.
+- External registration: the prereg commit is tagged and pushed before the draw. An OSF entry needs the owner's account; if none is made before the draw, this is disclosed.
