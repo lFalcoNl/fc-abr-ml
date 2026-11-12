@@ -1,9 +1,9 @@
-"""Assemble stattia_r19n_uk.md from src/article_src.md: fill {{PLACEHOLDERS}} from src/fills.json, number the
+"""Assemble stattia_fcabr_uk_final.md from src/article_src.md: fill {{PLACEHOLDERS}} from src/fills.json, number the
 [@key] citations in order of first appearance from src/refs.json (dstu + apa strings), then write the tables.
 Fails if a cited key is missing from refs.json; lists refs that are never cited (they are left out)."""
 import json, re, subprocess, sys
 from pathlib import Path
-SRC = Path(__file__).resolve().parent; OUT = SRC.parent / "stattia_r19n_uk.md"
+SRC = Path(__file__).resolve().parent; OUT = SRC.parent / "stattia_fcabr_uk_final.md"
 s = (SRC / "article_src.md").read_text(); fills = json.loads((SRC / "fills.json").read_text()); refs = json.loads((SRC / "refs.json").read_text())
 for k, v in fills.items(): s = s.replace("{{" + k + "}}", v)
 order = []

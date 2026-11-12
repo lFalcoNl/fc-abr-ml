@@ -33,9 +33,9 @@ plt.rcParams.update(
 
 COMPS = ["dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"]
 LABEL = {
-    "ml": "R19n",
-    "r19n": "R19n",
-    "r15": "R15",
+    "ml": "FC-ABR",
+    "r19n": "FC-ABR",
+    "r15": "попередня версія",
     "dashjs_throughput": "ThroughputRule",
     "dashjs_bola": "BOLA",
     "robustmpc": "RobustMPC",
@@ -116,7 +116,7 @@ def secondary(g: dict) -> dict:
 
 
 def pct(metrics: dict, m: str, c: str) -> tuple[float, float, float]:
-    """R19n advantage over comparator c as % of the comparator mean (+ = R19n better), with the
+    """FC-ABR advantage over comparator c as % of the comparator mean (+ = FC-ABR better), with the
     95% clustered-bootstrap CI of the advantage scaled by the same comparator mean."""
     a = metrics[m]["ml_advantage"][c]
     base = abs(metrics[m]["arms"][c]["mean"])

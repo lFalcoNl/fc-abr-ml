@@ -7,11 +7,22 @@ import json
 
 import numpy as np
 
-from common import COMPS, DATA, GREY, HATCH, LABEL, METRIC_UA, browser_gate, load, plt, save, secondary
+from matplotlib.ticker import FuncFormatter, ScalarFormatter
+
+from common import COMPS, DATA, GREY, HATCH, LABEL, METRIC_UA, browser_gate, load, plt, secondary
+from common import save as _save
+
+
+def save(fig, name):
+    """Decimal comma on numeric y axes (Ukrainian typography), then save."""
+    for ax in fig.axes:
+        if isinstance(ax.yaxis.get_major_formatter(), ScalarFormatter):
+            ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:.10g}".replace(".", ",").replace("-", "−")))
+    _save(fig, name)
 
 plt.rcParams.update({"font.size": 10, "axes.labelsize": 10, "xtick.labelsize": 9.5, "ytick.labelsize": 9.5, "legend.fontsize": 9.5})
 ARMS = ["ml"] + COMPS
-SHORT = {"ml": "R19n", "dashjs_throughput": "ThroughputRule", "dashjs_bola": "BOLA", "robustmpc": "RobustMPC", "fugu": "Fugu"}
+SHORT = {"ml": "FC-ABR", "dashjs_throughput": "ThroughputRule", "dashjs_bola": "BOLA", "robustmpc": "RobustMPC", "fugu": "Fugu"}
 BG = browser_gate()
 BA = BG["analysis"]
 BM = secondary(BG)
@@ -35,7 +46,7 @@ def bars(ax, vals, lo, hi, ylabel):
 
 
 def fig2_advantage() -> None:
-    """By how many percent R19n is better than each algorithm on the three primary metrics (browser, 6000 windows),
+    """By how many percent FC-ABR is better than each algorithm on the three primary metrics (browser, 6000 windows),
     with the 95% confidence interval. Light hatched bars: the two cells the protocol keeps descriptive."""
     from common import pct
     panels = [("yin_qoe_bitrate", "QoE вища на, %"), ("vmaf_mean", "VMAF вищий на, %"), ("rebuffer_ratio", "Час зупинок менший на, %")]
@@ -118,7 +129,7 @@ def fig5_months() -> None:
     ax.set_ylim(0, 800)
     ax.set_xticks(xm)
     ax.set_xticklabels([f"{mo[5:]}.{mo[:4]}" for mo in months], rotation=45, ha="right")
-    ax.set_ylabel("Перевага R19n за QoE, ум. од.")
+    ax.set_ylabel("Перевага FC-ABR за QoE, ум. од.")
     ax.legend(frameon=False, ncol=2, loc="upper right")
     fig.tight_layout()
     save(fig, "fig05_months")
@@ -151,7 +162,7 @@ def fig6_session_shares() -> None:
 
 
 def fig7_heatmap() -> None:
-    """Six main metrics: the value of each algorithm and by how many percent R19n is better or worse."""
+    """Six main metrics: the value of each algorithm and by how many percent FC-ABR is better or worse."""
     rows = [("yin_qoe_bitrate", "QoE (Інь), ум. од.", 0, 1), ("p1203_o46", "Оцінка ITU-T P.1203, бали", 2, 1), ("vmaf_mean", "VMAF, середнє, бали", 1, 1),
             ("vmaf_p5", "VMAF у найгірші моменти, бали", 1, 1), ("stall_count", "Зупинок на сеанс", 2, 1), ("worst_stall_s", "Найдовша зупинка, с", 2, 1),
             ("switch_count", "Перемикань на сеанс", 1, 1), ("redownload_bytes", "Повторно завантажено, МБ", 2, 1e-6), ("total_bytes", "Обсяг даних, МБ", 1, 1e-6)]
@@ -183,7 +194,7 @@ def fig7_heatmap() -> None:
     ax.set_xlim(0, 5)
     ax.set_ylim(len(rows), 0)
     ax.set_xticks(np.arange(5) + 0.5)
-    ax.set_xticklabels(["R19n"] + [LABEL[c] for c in COMPS], fontsize=10.5)
+    ax.set_xticklabels(["FC-ABR"] + [LABEL[c] for c in COMPS], fontsize=10.5)
     ax.xaxis.tick_top()
     ax.set_yticks(np.arange(len(rows)) + 0.5)
     ax.set_yticklabels([r[1] for r in rows], fontsize=10.5)
@@ -196,7 +207,7 @@ def fig7_heatmap() -> None:
 
 def fig8_avg_timeline() -> None:
     """Slow networks only (3000 windows, browser): average video bitrate over the session and the number of stalls
-    accumulated since the start. One line per algorithm, labelled at its end; R19n is the thick black line."""
+    accumulated since the start. One line per algorithm, labelled at its end; FC-ABR is the thick black line."""
     d = load("avg_timelines.json")
     t = np.array(d["t_s"])
     S = d["strata"]["slow"]

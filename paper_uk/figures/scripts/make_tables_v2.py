@@ -1,10 +1,10 @@
 """Tables of the revised article, generated from the committed R19 result files (no hand-typed numbers).
-Writes the tables between <!-- BEGIN Tn --> / <!-- END Tn --> markers of ../../stattia_r19n_uk.md."""
+Writes the tables between <!-- BEGIN Tn --> / <!-- END Tn --> markers of ../../stattia_fcabr_uk_final.md."""
 import re, sys
 from pathlib import Path
 from common import COMPS, LABEL, browser_gate, load, secondary, sim_gate
 
-ART = Path(__file__).resolve().parents[2] / "stattia_r19n_uk.md"
+ART = Path(__file__).resolve().parents[2] / "stattia_fcabr_uk_final.md"
 BG = browser_gate(); BA = BG["analysis"]; BM = secondary(BG); NM = BA["natural_mix"]["metrics"]
 SM = sim_gate()["analysis"]["secondary"]["metrics"]
 VER = load("r19_verdict.json"); ML = VER["arms"]["ml"]; SIM = load("CONF19_SIM.json")["arms"]["r19n"]
@@ -18,7 +18,7 @@ def dig(m):
 def ci(c, d): return f"[{f(c[0], d)}; {f(c[1], d)}]"
 
 def t3():
-    rows = ["| № | Порівняння | Показник | R19n | Алгоритм порівняння | Перевага [95 % ДІ] | Запас надійності, браузер | Запас надійності, симулятор | Перевага за природної суміші [95 % ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| № | Порівняння | Показник | FC-ABR | Алгоритм порівняння | Перевага [95 % ДІ] | $h$, браузер | $h$, симулятор | Перевага за природної суміші [95 % ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
     for i, p in enumerate(BA["primary"], 1):
         c, m = p["comparator"], p["metric"]; d = dig(m); n = NM[m][c]
         rows.append(f"| P{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
@@ -37,7 +37,7 @@ T5M = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("p1203_o46", "ITU-T P.
 PRIM = {(p["comparator"], p["metric"]) for p in BA["primary"]}
 NI = {(c["comparator"], c["metric"]) for c in ML["ni"]["cells"]}
 def t5():
-    rows = ["| Показник | R19n | Найкращий з аналогів | Різниця, вибірка 50/50 [95 % ДІ] | Різниця, природна суміш [95 % ДІ] | Статус |", "|---|---|---|---|---|---|"]
+    rows = ["| Показник | FC-ABR | Найкращий з аналогів | Різниця, вибірка 50/50 [95 % ДІ] | Різниця, природна суміш [95 % ДІ] | Статус |", "|---|---|---|---|---|---|"]
     for m, name in T5M:
         lb = BM[m]["lower_better"]; arms = BM[m]["arms"]; k = 1e-6 if m == "total_bytes" else 1.0; d = dig(m) if m != "total_bytes" else 2
         best = (min if lb else max)(COMPS, key=lambda c: arms[c]["mean"])
@@ -55,7 +55,7 @@ def t5():
 def t6():
     t = BA["secondary"]["tails"]; arms = ["ml"] + COMPS
     ua = {"startup_time_s_p90": "Запуск у найгірших 10 % сеансів, с", "startup_time_s_p99": "Запуск у найгіршому 1 % сеансів, с", "startup_time_s_max": "Запуск, найдовший, с", "stall_duration_s_p90": "Зупинки в найгірших 10 % сеансів, с", "stall_duration_s_p99": "Зупинки в найгіршому 1 % сеансів, с", "stall_duration_s_max": "Зупинки, найдовші, с"}
-    rows = ["| Показник | R19n | ThroughputRule | BOLA | RobustMPC | Fugu | Різниця з ThroughputRule [95 % ДІ] | Різниця з BOLA [95 % ДІ] |", "|---|---|---|---|---|---|---|---|"]
+    rows = ["| Показник | FC-ABR | ThroughputRule | BOLA | RobustMPC | Fugu | Різниця з ThroughputRule [95 % ДІ] | Різниця з BOLA [95 % ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for k, name in ua.items():
         adv = t[k]["ml_advantage"]
         rows.append(f"| {name} | " + " | ".join(f(t[k]['arms'][a]['value']) for a in arms) + f" | {f(adv['dashjs_throughput']['value'], 2, True)} {ci(adv['dashjs_throughput']['ci95'], 2)} | {f(adv['dashjs_bola']['value'], 2, True)} {ci(adv['dashjs_bola']['ci95'], 2)} |")
@@ -70,7 +70,7 @@ def t7():
             rows.append(f"| {name} | {LABEL[c]} | {f(tot, 0, True)} | {f(b, 0, True)} | {f(sw, 0, True)} | {f(rb, 0, True)} | {f(su, 0, True)} |")
     return rows
 
-TABLES = {"T3": t3, "T4": t4, "T5": t5, "T6": t6, "T7": t7}
+TABLES = {"T3": t3, "T4": t4, "T5": t5, "T7": t7}
 if __name__ == "__main__":
     if "--print" in sys.argv:
         for k, fn in TABLES.items(): print(k); print("\n".join(fn())); print()
