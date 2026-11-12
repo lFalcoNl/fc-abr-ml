@@ -1,0 +1,472 @@
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="uk" dir="ltr" prefix="content: http://purl.org/rss/1.0/modules/content/ dc: http://purl.org/dc/terms/ foaf: http://xmlns.com/foaf/0.1/ og: http://ogp.me/ns# rdfs: http://www.w3.org/2000/01/rdf-schema# sioc: http://rdfs.org/sioc/ns# sioct: http://rdfs.org/sioc/types# skos: http://www.w3.org/2004/02/skos/core# xsd: http://www.w3.org/2001/XMLSchema#">
+<head>
+  <link rel="profile" href="http://www.w3.org/1999/xhtml/vocab" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<script type="text/x-mathjax-config">
+MathJax.Hub.Config({
+  extensions: ['tex2jax.js'],
+  jax: ['input/TeX','output/HTML-CSS'],
+  tex2jax: {
+    inlineMath: [ ['$','$'], ['\\(','\\)'] ],
+    processEscapes: true,
+    processClass: 'tex2jax',
+    ignoreClass: 'html'
+  },
+  showProcessingMessages: false,
+  messageStyle: 'none'
+});
+</script><link rel="shortcut icon" href="https://science.lpnu.ua/sites/default/files/favicon_2_1.ico" type="image/vnd.microsoft.icon" />
+<meta name="abstract" content="Розглянуто прогнозування багатовимірного емоційного стану користувача за текстовими записами в умовах, коли наявні текстові підходи здебільшого зосереджені або на категоріальній класифікації емоцій, або на загальній тональності повідомлень, що обмежує інтерпретованість результату на рівні стійкіших афективних станів. Метою дослідження є розроблення та експериментальна перевірка моделі, яка поєднує контексточутливе розпізнавання емоцій у тексті на основі BERT, донавченого на корпусі GoEmotions, з ієрархічною схемою узагальнення “емоція → настрій → полярність” та кількісним відображенням результатів у просторі Pleasure-Arousal-Dominance. У дослідженні використано короткі користувацькі тексти, зокрема повідомлення, коментарі, щоденникові записи та рефлексивні фрагменти. Для забезпечення сумісності з англомовним емоційним корпусом вхідний текст нормалізується, за потреби перекладається англійською мовою, після чого сегментується на абзаци та речення. Емоційний стан визначається на рівні реченнєвих контекстних вікон, далі результати агрегуються в частотний розподіл емоцій для абзацу, зважуються за PAD-векторами окремих емоцій і переходять на рівень домінантного настрою та загальної полярності тексту. Встановлено, що запропонована ієрархічна схема забезпечує логічно узгоджений перехід від локальних емоційних реакцій до узагальненого афективного профілю. За результатами оцінювання моделі на 10 % відкладеній частині GoEmotions макросередні значення Precision, Recall та F1-score становили відповідно 0,518863, 0,485856 і 0,496837. Найвищі значення F1-score отримано для gratitude, amusement, love та remorse, тоді як grief, realization, disappointment і nervousness залишилися найскладнішими класами. У сценарних випробуваннях модель коректно відтворювала відмінності між позитивними, негативними, нейтральними та змішаними текстами, а PAD-представлення дало змогу зберегти змішані конфігурації афективних станів без редукції до однієї категорії. Практична цінність дослідження полягає в обґрунтуванні придатності PAD-орієнтованого підходу для інтерпретованого моделювання емоційного стану в завданнях емоційної аналітики, ведення цифрових щоденників та моніторингу емоційного благополуччя, а також у можливості використання отриманих результатів як аналітичної основи для побудови адаптивних сервісів, орієнтованих на підтримку користувача." />
+<meta name="description" content="Розглянуто прогнозування багатовимірного емоційного стану користувача за текстовими записами в умовах, коли наявні текстові підходи здебільшого зосереджені або на категоріальній класифікації емоцій, або на загальній тональності повідомлень, що обмежує інтерпретованість результату на рівні стійкіших афективних станів." />
+<meta name="keywords" content="розпізнавання емоцій, обробка природної мови, BERT, GoEmotions, нейронні мережі" />
+<meta name="robots" content="follow, index" />
+<meta name="generator" content="Drupal 7 (https://www.drupal.org)" />
+<link rel="canonical" href="https://science.lpnu.ua/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh" />
+<link rel="shortlink" href="https://science.lpnu.ua/uk/node/42260" />
+<meta name="citation_title" content="ПРОГНОЗУВАННЯ ЕМОЦІЙНОГО СТАНУ ОСОБИ НА ОСНОВІ ТЕКСТОВИХ ДАНИХ ІЗ ВИКОРИСТАННЯМ МОДЕЛЕЙ BERT І PAD" />
+<meta name="citation_author" content="О. А. Копильчак" />
+<meta name="citation_author" content="І. Я. Казимира" />
+<meta name="citation_author" content="М. Т. Кравчук" />
+<meta name="citation_publication_date" content="Wed, 04/15/2026 - 00:28" />
+<meta name="citation_journal_title" content="Український журнал інформаційних технологій" />
+<meta name="citation_issn" content="2707-1898 (print), 2786-9172 (online)" />
+<meta name="citation_volume" content="8" />
+<meta name="citation_firstpage" content="8-15" />
+  <title>ПРОГНОЗУВАННЯ ЕМОЦІЙНОГО СТАНУ ОСОБИ НА ОСНОВІ ТЕКСТОВИХ ДАНИХ ІЗ ВИКОРИСТАННЯМ МОДЕЛЕЙ BERT І PAD | Наукові журнали та конференції</title>
+  <link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_lQaZfjVpwP_oGNqdtWCSpJT1EMqXdMiU84ekLLxQnc4.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_AdJ--Sd209AePa5Y3KucB0l9gb5acDgGptFtO3PbbQ4.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_erskS4CmMf7iHJTWaDIhX3XxbDqURXE1I1ooXLYwPK0.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.3.5/dist/css/bootstrap.min.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@unicorn-fail/drupal-bootstrap-styles@0.0.2/dist/3.3.1/7.x-3.x/drupal-bootstrap.min.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_GbuCNacVdixzVzZhoS-X-oWpD6Wx6rxeroBsqFcv38U.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_VY3HXPrKrcXkS1JXAAbH8wwHzjtJ3bDVEWtLW_aXRfk.css" media="all" />
+  <!-- HTML5 element support for IE6-8 -->
+  <!--[if lt IE 9]>
+    <script src="https://cdn.jsdelivr.net/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
+  <![endif]-->
+  <script src="//ajax.googleapis.com/ajax/libs/jquery/2.2.4/jquery.min.js"></script>
+<script>window.jQuery || document.write("<script src='/sites/all/modules/jquery_update/replace/jquery/2.2/jquery.min.js'>\x3C/script>")</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_GOikDsJOX04Aww72M-XK1hkq4qiL_1XgGsRdkL0XlDo.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@3.3.5/dist/js/bootstrap.min.js"></script>
+<script>document.createElement( "picture" );</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_h1kIQc82oEnjts8Q2IjhIr4-vOXZTPPeUAahkcuTUZs.js"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_63u7-KrFPZXwn1nWOeDDqpZ_dTR7lcqC4qIbYA67icg.js"></script>
+<script src="https://platform.linkedin.com/in.js?async=true"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_w-aM4KNWXW8Jrdf-7WOvxjpM-RH56wFYx1vCm78D3_Q.js"></script>
+<script>(function(i,s,o,g,r,a,m){i["GoogleAnalyticsObject"]=r;i[r]=i[r]||function(){(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)})(window,document,"script","https://www.google-analytics.com/analytics.js","ga");ga("create", "UA-107083017-1", {"cookieDomain":"auto"});ga("set", "anonymizeIp", true);ga("send", "pageview");</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_Vlf6jkIcnbVMukpqqFOsrm0jcEoyTLYCAd2BK-ydqYw.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.0/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_9HHImtiZlnaWOyJmjUqC--O8R6MGRHCztl97E2hDHng.js"></script>
+<script>jQuery.extend(Drupal.settings, {"basePath":"\/","pathPrefix":"uk\/","setHasJsCookie":0,"ajaxPageState":{"theme":"science","theme_token":"SvTOdUs-4QNmkp_sbIGg331FSWg1F9aPth70xLvOtZc","js":{"sites\/all\/modules\/picture\/picturefill2\/picturefill.min.js":1,"sites\/all\/modules\/picture\/picture.min.js":1,"sites\/all\/themes\/bootstrap\/js\/bootstrap.js":1,"\/\/ajax.googleapis.com\/ajax\/libs\/jquery\/2.2.4\/jquery.min.js":1,"0":1,"misc\/jquery-extend-3.4.0.js":1,"misc\/jquery-html-prefilter-3.5.0-backport.js":1,"misc\/jquery.once.js":1,"misc\/drupal.js":1,"sites\/all\/modules\/jquery_update\/js\/jquery_browser.js":1,"https:\/\/cdn.jsdelivr.net\/npm\/bootstrap@3.3.5\/dist\/js\/bootstrap.min.js":1,"1":1,"sites\/all\/modules\/comment_notify\/comment_notify.js":1,"sites\/all\/modules\/mathjax\/mathjax.js":1,"public:\/\/languages\/uk_nF9Uq4BQ16vXT2bBWBlZ3dvv-q16-dqSmV_VPItTzPU.js":1,"sites\/all\/libraries\/colorbox\/jquery.colorbox-min.js":1,"sites\/all\/modules\/colorbox\/js\/colorbox.js":1,"sites\/all\/modules\/colorbox\/styles\/default\/colorbox_style.js":1,"sites\/all\/modules\/nodeviewcount\/theme\/js\/nodeviewcount.js":1,"sites\/all\/modules\/service_links\/js\/facebook_share.js":1,"sites\/all\/modules\/service_links\/js\/twitter_button.js":1,"sites\/all\/modules\/service_links\/js\/google_plus_one.js":1,"https:\/\/platform.linkedin.com\/in.js?async=true":1,"sites\/all\/modules\/service_links\/js\/linkedin_share_button.js":1,"sites\/all\/modules\/google_analytics\/googleanalytics.js":1,"2":1,"sites\/all\/libraries\/pdf.js\/build\/pdf.js":1,"https:\/\/cdnjs.cloudflare.com\/ajax\/libs\/mathjax\/2.7.0\/MathJax.js?config=TeX-AMS-MML_HTMLorMML":1,"sites\/all\/themes\/science\/css\/but_down.js":1},"css":{"modules\/system\/system.base.css":1,"sites\/all\/modules\/comment_notify\/comment_notify.css":1,"sites\/all\/modules\/date\/date_api\/date.css":1,"sites\/all\/modules\/date\/date_popup\/themes\/datepicker.1.7.css":1,"modules\/field\/theme\/field.css":1,"sites\/all\/modules\/node\/node.css":1,"sites\/all\/modules\/picture\/picture_wysiwyg.css":1,"sites\/all\/modules\/views\/css\/views.css":1,"sites\/all\/modules\/ckeditor\/css\/ckeditor.css":1,"sites\/all\/modules\/colorbox\/styles\/default\/colorbox_style.css":1,"sites\/all\/modules\/ctools\/css\/ctools.css":1,"modules\/locale\/locale.css":1,"https:\/\/cdn.jsdelivr.net\/npm\/bootstrap@3.3.5\/dist\/css\/bootstrap.min.css":1,"https:\/\/cdn.jsdelivr.net\/npm\/@unicorn-fail\/drupal-bootstrap-styles@0.0.2\/dist\/3.3.1\/7.x-3.x\/drupal-bootstrap.min.css":1,"sites\/all\/themes\/science\/css\/style.css":1,"sites\/all\/themes\/science\/css\/bootstrap-ms.css":1,"sites\/default\/files\/fontyourface\/font.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto_Condensed_bold-normal-normal\/stylesheet.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto-italic-normal\/stylesheet.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto_normal-normal-normal\/stylesheet.css":1}},"colorbox":{"opacity":"0.85","current":"{current} of {total}","previous":"\u00ab Prev","next":"Next \u00bb","close":"Close","maxWidth":"98%","maxHeight":"98%","fixed":true,"mobiledetect":true,"mobiledevicewidth":"480px","file_public_path":"\/sites\/default\/files","specificPagesDefaultValue":"admin*\nimagebrowser*\nimg_assist*\nimce*\nnode\/add\/*\nnode\/*\/edit\nprint\/*\nprintpdf\/*\nsystem\/ajax\nsystem\/ajax\/*"},"nodeviewcount":{"nodeviewcount_path":"nodeviewcount","nodeviewcount_nid":"42260","nodeviewcount_uid":0},"ws_fs":{"type":"button_count","app_id":"1914490655438645","css":""},"ws_gpo":{"size":"medium","annotation":"","lang":"","callback":"","width":300},"ws_lsb":{"countmode":"right"},"googleanalytics":{"trackOutbound":1,"trackMailto":1,"trackDownload":1,"trackDownloadExtensions":"7z|aac|arc|arj|asf|asx|avi|bin|csv|doc(x|m)?|dot(x|m)?|exe|flv|gif|gz|gzip|hqx|jar|jpe?g|js|mp(2|3|4|e?g)|mov(ie)?|msi|msp|pdf|phps|png|ppt(x|m)?|pot(x|m)?|pps(x|m)?|ppam|sld(x|m)?|thmx|qtm?|ra(m|r)?|sea|sit|tar|tgz|torrent|txt|wav|wma|wmv|wpd|xls(x|m|b)?|xlt(x|m)|xlam|xml|z|zip","trackColorbox":1},"ogContext":{"groupType":"node","gid":"42256"},"bootstrap":{"anchorsFix":"0","anchorsSmoothScrolling":"0","formHasError":1,"popoverEnabled":1,"popoverOptions":{"animation":1,"html":0,"placement":"right","selector":"","trigger":"click","triggerAutoclose":1,"title":"","content":"","delay":0,"container":"body"},"tooltipEnabled":1,"tooltipOptions":{"animation":1,"html":0,"placement":"auto left","selector":"","trigger":"hover focus","delay":0,"container":"body"}}});</script>
+</head>
+<body class="html not-front not-logged-in one-sidebar sidebar-second page-node page-node- page-node-42260 node-type-paper og-context og-context-node og-context-node-42256 i18n-uk"><a href="https://science.lpnu.ua/cdn-cgi/content?id=1DE.wxLNfVTlGFsA7u39hCZuH5MYyAiZJEVXTQJS9UI-1794498970.6136577-1.2.1.1-b8l18MqkmPjPbemyYr26UrdNExqLiXKA_u8qhcCG7pD5nkOIDp0s5hjDIaAR_Lis" aria-hidden="true" rel="nofollow noopener" style="display: none !important; visibility: hidden !important"></a>
+  <div id="skip-link">
+    <a href="#main-content" class="element-invisible element-focusable">Skip to main content</a>
+  </div>
+    
+
+<div class ="topnav">
+<header id="navbar" role="banner" class="navbar container navbar-default">
+  <div class="container">
+    <div class="navbar-header">
+      
+              <a class="name navbar-brand" href="/uk" title="Головна">Наукові журнали та конференції</a>
+      
+              <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+          <span class="sr-only">Toggle navigation</span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+        </button>
+          </div>
+
+          <div class="navbar-collapse collapse">
+        <nav role="navigation">
+                                <ul class="menu nav navbar-nav secondary"><li class="first last leaf" id="user_login"><a href="/uk/user">Login</a></li>
+</ul>                                  <div class="region region-navigation">
+    <section id="block-locale-language-content" class="block block-locale clearfix">
+
+      
+  <div class="item-list"><ul class="nav navbar-nav navbar-right"><li class="lang_en first"><a href="/ujit/all-volumes-and-issues/volume-8-number-1/prediction-individuals-emotional-state-based-textual" class=""><span class='lang-sm' lang='en'></span> Eng</a></li>
+<li class="lang_uk active last"><a href="/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh" class="active"><span class='lang-sm' lang='uk'></span> Укр</a></li>
+</ul></div>
+</section>
+  </div>
+                  </nav>
+      </div>
+      </div>
+</header>
+</div>
+
+<div class="main-container container empty-hero">
+
+<div class="main-container container">
+
+  <header role="banner" id="page-header">
+    <div id= "content">
+    </div>
+	
+  </header> <!-- /#page-header -->
+
+  <div class="row">
+
+    
+    <section class="col-sm-9">
+            <ol class="breadcrumb"><li><a href="/uk/ujit">UJIT</a></li>
+<li><a href="/uk/ujit/vsi-vypusky">Всі випуски</a></li>
+<li><a href="/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026">Том 8 · Номер 1 · 2026</a></li>
+<li>ПРОГНОЗУВАННЯ ЕМОЦІЙНОГО СТАНУ ОСОБИ НА ОСНОВІ ТЕКСТОВИХ ДАНИХ ІЗ ВИКОРИСТАННЯМ МОДЕЛЕЙ BERT І PAD</li>
+</ol>      <a id="main-content"></a>
+                    <h1 class="page-header">ПРОГНОЗУВАННЯ ЕМОЦІЙНОГО СТАНУ ОСОБИ НА ОСНОВІ ТЕКСТОВИХ ДАНИХ ІЗ ВИКОРИСТАННЯМ МОДЕЛЕЙ BERT І PAD</h1>
+                                                          <div class="region region-content">
+    <section id="block-views-732990c9da7f31ce574ff3bec5bd43d8" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block_4 view-dom-id-1711d3956230be26f9cdac34aabded9a">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-title-1">        <span class="field-content"><a href="/uk/ujit">UJIT.</a></span>  </div>  
+  <div class="views-field views-field-field-year">        <div class="field-content">2026; </div>  </div>  
+  <div class="views-field views-field-title">        <span class="field-content"><a href="/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026">Випуск 8, Номер 1</a></span>  </div>  
+  <div class="views-field views-field-field-pages">        <div class="field-content">: 8-15</div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-issue-block-6" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_6 view-dom-id-fe9cb41a778d00b2833d842994a4ee28">
+        
+  
+  
+      <div class="view-content">
+        <div>
+      </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-7e99d94924aec600eba78e5a483f96de" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block_3 view-dom-id-0c262417b01aaa6de7ffb450d038517e">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <span class="views-field views-field-field-doi paper_doi">        <span class="field-content"><a href="https://doi.org/10.23939/ujit2026.01.008" target="_blank">https://doi.org/10.23939/ujit2026.01.008</a></span>  </span>      <br>  
+  <span class="views-field views-field-field-received articl-info">    <span class="views-label views-label-field-received">Надіслано: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-03-25T00:00:00+02:00">Березень 25, 2026</span></span>  </span>      <br>  
+  <span class="views-field views-field-field-revised articl-info">    <span class="views-label views-label-field-revised">Переглянуто: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-04-02T00:00:00+03:00">Квітень 02, 2026</span></span>  </span>      <br>  
+  <span class="views-field views-field-field-accepted articl-info">    <span class="views-label views-label-field-accepted">Прийнято: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-04-22T00:00:00+03:00">Квітень 22, 2026</span></span>  </span>      <br>  
+  <span class="views-field views-field-field-date-published articl-info">    <span class="views-label views-label-field-date-published">Опубліковано: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-04-27T00:00:00+03:00">Квітень 27, 2026</span></span>  </span>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-bibliography-paper-block" class="block block-views clearfix">
+
+      
+  <div class="view view-bibliography-paper view-id-bibliography_paper view-display-id-block view-dom-id-4041bbfb0cc00384eae3a5f56d9918ad">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field-bibliography">        <div class="field-content node-type-paper field-name-field-bibliography"><p><strong>Цитування за ДСТУ: </strong>Копильчак О. А., Казимира І. Я., Кравчук М. Т. Прогнозування емоційного стану особи на основі текстових даних із використанням моделей BERT і PAD. Український журнал інформаційних технологій. 2026, т. 8, No 1. С. 08–15.</p>
+<p><strong>Citation APA: </strong>Kopylchak, O. A., Kazymyra, I. Y., &amp; Kravchuk, M. T. (2026). Prediction of an individual’s emotional state based on textual data using BERT and PAD models. <em>Ukrainian Journal of Information Technology, 8</em>(1), 08–15. <a href="https://doi.org/10.23939/ujit2026.01.008">https://doi.org/10.23939/ujit2026.01.008</a></p>
+</div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-authors-article-journal-block" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block view-dom-id-a0ab724fe693f1c21b274ca8c390fce7">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field-authors-paper">    <strong class="views-label views-label-field-authors-paper">Автори: </strong>    <div class="field-content nobr"><ol><li><a href="/uk/all-authors-journals/o-kopylchak">О. А. Копильчак</a></li>
+<li><a href="/uk/all-authors-journals/i-ya-kazymyra">І. Я. Казимира</a></li>
+<li><a href="/uk/all-authors-journals/m-t-kravchuk">М. Т. Кравчук</a></li>
+</ol></div>  </div>  </div>
+    </div>
+  
+  
+      <div class="attachment attachment-after">
+      <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-attachment_1">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first">
+      
+  <div class="views-field views-field-field-affiliation-p-">        <div class="field-content"><div class="authors_affiliation"><div class="affiliation_count">1</div>Національний університет &quot;Львівська політехніка&quot;, м. Львів, Україна<br>
+ORCID: <a href="https://orcid.org/0009-0009-3295-6887">0009-0009-3295-6887</a>
+</div></div>  </div>  </div>
+  <div class="views-row views-row-2 views-row-even">
+      
+  <div class="views-field views-field-field-affiliation-p-">        <div class="field-content"><div class="authors_affiliation"><div class="affiliation_count">2</div>Національний університет &quot;Львівська політехніка&quot;, м. Львів, Україна<br>
+ORCID: <a href="https://orcid.org/0000-0003-1597-5647">0000-0003-1597-5647</a>
+</div></div>  </div>  </div>
+  <div class="views-row views-row-3 views-row-odd views-row-last">
+      
+  <div class="views-field views-field-field-affiliation-p-">        <div class="field-content"><div class="authors_affiliation"><div class="affiliation_count">3</div>Національний університет &quot;Львівська політехніка&quot;, м. Львів, Україна<br>
+
+</div></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>    </div>
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-system-main" class="block block-system clearfix">
+
+      
+  <article id="node-42260" class="node node-paper clearfix" about="/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh" typeof="sioc:Item foaf:Document">
+    <header>
+            <span property="dc:title" content="ПРОГНОЗУВАННЯ ЕМОЦІЙНОГО СТАНУ ОСОБИ НА ОСНОВІ ТЕКСТОВИХ ДАНИХ ІЗ ВИКОРИСТАННЯМ МОДЕЛЕЙ BERT І PAD" class="rdf-meta element-hidden"></span>      </header>
+    <div class="field field-name-body field-type-text-with-summary field-label-hidden"><div class="field-items"><div class="field-item even" property="content:encoded"><p>Розглянуто прогнозування багатовимірного емоційного стану користувача за текстовими записами в умовах, коли наявні текстові підходи здебільшого зосереджені або на категоріальній класифікації емоцій, або на загальній тональності повідомлень, що обмежує інтерпретованість результату на рівні стійкіших афективних станів. Метою дослідження є розроблення та експериментальна перевірка моделі, яка поєднує контексточутливе розпізнавання емоцій у тексті на основі  BERT, донавченого на корпусі GoEmotions, з ієрархічною схемою узагальнення “емоція → настрій → полярність” та кількісним відображенням результатів у просторі Pleasure-Arousal-Dominance. У дослідженні використано короткі користувацькі тексти, зокрема повідомлення, коментарі, щоденникові записи та рефлексивні фрагменти. Для забезпечення сумісності з англомовним емоційним корпусом вхідний текст нормалізується, за потреби перекладається англійською мовою,  після чого сегментується на абзаци та речення.<br />
+Емоційний стан визначається на рівні реченнєвих контекстних вікон, далі результати агрегуються в частотний розподіл емоцій для абзацу, зважуються за PAD-векторами окремих емоцій і переходять на рівень домінантного настрою та загальної полярності тексту. Встановлено, що запропонована ієрархічна схема забезпечує логічно узгоджений перехід від локальних емоційних реакцій до узагальненого афективного профілю. За результатами оцінювання моделі на 10 %  відкладеній частині GoEmotions макросередні значення Precision, Recall та F1-score становили відповідно 0,518863, 0,485856 і 0,496837. Найвищі значення F1-score отримано для gratitude, amusement, love та remorse, тоді як grief, realization, disappointment і nervousness залишилися найскладнішими класами. У сценарних випробуваннях модель коректно відтворювала відмінності між позитивними, негативними, нейтральними та змішаними текстами, а PAD-представлення дало змогу зберегти змішані конфігурації афективних станів без редукції до однієї категорії. Практична цінність дослідження полягає в обґрунтуванні придатності PAD-орієнтованого підходу для інтерпретованого моделювання емоційного стану в завданнях емоційної аналітики, ведення цифрових щоденників та моніторингу емоційного благополуччя, а також у можливості використання отриманих результатів як аналітичної основи для побудови адаптивних сервісів, орієнтованих на підтримку користувача.</p>
+</div></div></div><div class="field field-name-field-keywords field-type-taxonomy-term-reference field-label-hidden"><div class="field-items"><div class="field-item even"><a href="/uk/taxonomy/term/70473" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">розпізнавання емоцій</a></div><div class="field-item odd"><a href="/uk/taxonomy/term/70474" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">обробка природної мови</a></div><div class="field-item even"><a href="/uk/keywords-paper/bert" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">BERT</a></div><div class="field-item odd"><a href="/uk/taxonomy/term/70120" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">GoEmotions</a></div><div class="field-item even"><a href="/uk/taxonomy/term/17610" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">нейронні мережі</a></div></div></div><div class="field field-name-field-references field-type-text-long field-label-hidden"><div class="field-items"><div class="field-item even"><p>1. Ekman, P. (1992). An argument for basic emotions. Cognition and Emotion, 6(3-4), 169-200. <a href="https://doi.org/10.1080/02699939208411068" target="_blank">https://doi.org/10.1080/02699939208411068</a><br />
+2. Mehrabian, A., &amp; Russell, J. A. (1974). An Approach to Environmental Psychology. MIT Press.<br />
+3. Russell, J. A. (1980). A circumplex model of affect. Journal of Personality and Social Psychology, 39(6), 1161-1178. <a href="https://doi.org/10.1037/h0077714" target="_blank">https://doi.org/10.1037/h0077714</a><br />
+4. Vaswani, A., Shazeer, N., Parmar, N., Uszkoreit, J., Jones, L., Gomez, A. N., Kaiser, L., &amp; Polosukhin, I. (2017). Attention Is All You Need. Advances in Neural Information Processing Systems, 30. <a href="https://arxiv.org/abs/1706.03762">https://arxiv.org/abs/1706.03762</a><br />
+5. Devlin, J., Chang, M.-W., Lee, K., &amp; Toutanova, K. (2018). BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. arXiv. <a href="https://arxiv.org/abs/1810.04805">https://arxiv.org/abs/1810.04805</a><br />
+6. Ekman, P. (1999). Basic emotions. In T. Dalgleish &amp; M. J. Power (Eds.), Handbook of Cognition and Emotion (pp. 45- 60). John Wiley &amp; Sons. <a href="https://doi.org/10.1002/0470013494.ch3" target="_blank">https://doi.org/10.1002/0470013494.ch3</a><br />
+7. Ortony, A., &amp; Turner, T. J. (1990). What's basic about basic emotions?Psychological Review, 97(3), 315-331. <a href="https://doi.org/10.1037/0033-295X.97.3.315" target="_blank">https://doi.org/10.1037/0033-295X.97.3.315</a><br />
+8. Cowen, A. S., &amp; Keltner, D. (2017). Self-report captures 27 distinct categories of emotion bridged by continuous gradients. Proceedings of the National Academy of Sciences, 114(38), E7900-E7909. <a href="https://doi.org/10.1073/pnas" target="_blank">https://doi.org/10.1073/pnas</a><br />
+9. Keshtkar, F., &amp; Inkpen, D. (2011). A hierarchical approach to mood classification in blogs. Natural Language Engineering, 18(1), 61-81. <a href="https://doi.org/10.1017/S1351324911000118" target="_blank">https://doi.org/10.1017/S1351324911000118</a><br />
+10. Jung, Y., Park, H., &amp; Myaeng, S. H. (2006). A hybrid mood classification approach for blog text. In Q. Yang &amp; G. Webb (Eds.), PRICAI 2006: Trends in Artificial Intelligence (pp. 1099-1103). Springer. <a href="https://doi.org/10.1007/978-3-540-36668-3_141" target="_blank">https://doi.org/10.1007/978-3-540-36668-3_141</a><br />
+11. Inkpen, D., Keshtkar, F., &amp; Ghazi, D. (2009). Analysis and generation of emotion in texts. In Proceedings of the International Conference on Knowledge Engineering: Principles and Techniques (KEPT 2009) (pp. 82-88).<br />
+12. Khorram, S., Gideon, J., McInnis, M., &amp; Provost, E. M. (2018). The PRIORI emotion dataset: Linking mood to emotion detected in-the-wild. Interspeech 2018, 2908-2912. <a href="https://doi.org/10.21437/Interspeech.2018-2355" target="_blank">https://doi.org/10.21437/Interspeech.2018-2355</a><br />
+13. Bmlan, O., Moise, G., Moldoveanu, A., Leordeanu, M., &amp; Moldoveanu, F. (2019). Emotion classification based on biophysical signals and machine learning techniques. Symmetry, 12(1), 21. <a href="https://doi.org/10.3390/sym12010021" target="_blank">https://doi.org/10.3390/sym12010021</a><br />
+14. Demszky, D., Movshovitz-Attias, D., Ko, J., Cowen, A., Nemade, G., &amp; Ravi, S. (2020). GoEmotions: A dataset of fine-grained emotions. arXiv. <a href="https://arxiv.org/abs/2005.00547. ">https://arxiv.org/abs/2005.00547. </a><a href="https://doi.org/10.18653/v1/2020.acl-main.372" target="_blank">https://doi.org/10.18653/v1/2020.acl-main.372</a><br />
+15. Mohammad, S. M. (2025). NRC VAD Lexicon v2: Norms for valence, arousal, and dominance for over 55k English terms. arXiv. <a href="https://doi.org/10.48550/arXiv.2503.23547">https://doi.org/10.48550/arXiv.2503.23547</a></p>
+</div></div></div><div class="field field-name-field-full-text field-type-file field-label-hidden"><div class="field-items"><div class="field-item even"><iframe class="pdf" webkitallowfullscreen="" mozallowfullscreen="" allowfullscreen="" frameborder="no" width="100%" height="600px" src="https://science.lpnu.ua/sites/all/libraries/pdf.js/web/viewer.html?file=https%3A%2F%2Fscience.lpnu.ua%2Fsites%2Fdefault%2Ffiles%2Fjournal-paper%2F2026%2Fapr%2F42260%2F2kopilchakkazimirakravchuk8-15.pdf" data-src="https://science.lpnu.ua/sites/default/files/journal-paper/2026/apr/42260/2kopilchakkazimirakravchuk8-15.pdf">https://science.lpnu.ua/sites/default/files/journal-paper/2026/apr/42260/2kopilchakkazimirakravchuk8-15.pdf</iframe>
+</div></div></div>     <footer>
+          <ul class="links list-inline"><li class="service-links-facebook-share first"><a href="http://www.facebook.com/sharer.php" title="Share this post on Facebook" class="service-links-facebook-share" rel="https://science.lpnu.ua/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh"><span class="element-invisible">Share on Facebook</span></a></li>
+<li class="service-links-twitter-widget"><a href="http://twitter.com/share?url=https%3A//science.lpnu.ua/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh&amp;count=horizontal&amp;via=&amp;text=%D0%9F%D0%A0%D0%9E%D0%93%D0%9D%D0%9E%D0%97%D0%A3%D0%92%D0%90%D0%9D%D0%9D%D0%AF%20%D0%95%D0%9C%D0%9E%D0%A6%D0%86%D0%99%D0%9D%D0%9E%D0%93%D0%9E%20%D0%A1%D0%A2%D0%90%D0%9D%D0%A3%20%D0%9E%D0%A1%D0%9E%D0%91%D0%98%20%D0%9D%D0%90%20%D0%9E%D0%A1%D0%9D%D0%9E%D0%92%D0%86%20%D0%A2%D0%95%D0%9A%D0%A1%D0%A2%D0%9E%D0%92%D0%98%D0%A5%20%D0%94%D0%90%D0%9D%D0%98%D0%A5%20%D0%86%D0%97%20%D0%92%D0%98%D0%9A%D0%9E%D0%A0%D0%98%D0%A1%D0%A2%D0%90%D0%9D%D0%9D%D0%AF%D0%9C%20%D0%9C%D0%9E%D0%94%D0%95%D0%9B%D0%95%D0%99%20BERT%20%D0%86%20PAD&amp;counturl=https%3A//science.lpnu.ua/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh" class="twitter-share-button service-links-twitter-widget" title="Tweet This" rel="nofollow"><span class="element-invisible">Tweet Widget</span></a></li>
+<li class="service-links-linkedin-share-button"><a href="https://science.lpnu.ua/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh" title="Share on Linkedin" class="service-links-linkedin-share-button" rel="nofollow"><span class="element-invisible">Linkedin Share Button</span></a></li>
+<li class="service-links-google-plus-one last"><a href="https://science.lpnu.ua/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026/prognozuvannya-emociynogo-stanu-osoby-na-osnovi-tekstovyh-danyh" title="Plus it" class="service-links-google-plus-one" rel="nofollow"><span class="element-invisible">Google Plus One</span></a></li>
+</ul>  </footer>
+      </article>
+
+</section>
+  </div>
+    </section>
+
+          <aside class="col-sm-3" role="complementary">
+          <div class="region region-sidebar-second">
+    <section id="block-views-issue-block-1" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_1 view-dom-id-ddd38d4c82658d37e86a5de692f4fc9e">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-title">        <span class="field-content"><a href="/uk/ujit/vsi-vypusky/tom-8-nomer-1-2026"><div class='aboutissue'>
+<div class='issuetitle'>Випуск</div>
+<div class='journal_cover'><img typeof="foaf:Image" class="img-responsive" src="https://science.lpnu.ua/sites/default/files/issue/2026/42256/obkladinkauzhit81moya.jpg" width="2488" height="3545" alt="" /></div>
+<div class='issuepaper'>
+Випуск 8, Номер 1, 2026
+</div>
+</div></a></span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-full-text-article-block" class="block block-views clearfix">
+
+      
+  <div class="view view-full-text-article view-id-full_text_article view-display-id-block view-dom-id-ee19f33ce3c6f60263f9c67656329640">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field-full-text">        <div class="field-content"><div class="download-article"><a href="https://science.lpnu.ua/sites/default/files/journal-paper/2026/apr/42260/2kopilchakkazimirakravchuk8-15.pdf" target="_blank">Download article  <div class="glyphicon glyphicon-save"></div></a></div></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-issue-block-4" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_4 view-dom-id-95e8b5016b730a3386f5bf01616d44b3">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field--link">        <div class="field-content"><a href="https://creativecommons.org/licenses/by/4.0/deed.en" target="_blank"><img src="https://science.lpnu.ua/sites/default/files/issue/2026/42256/by.png" width="100px"></a></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-de2497ac24d4a10e646b3cb884677920" class="block block-views clearfix">
+
+      
+  <div class="view view-nodeviewscount-statistics view-id-nodeviewscount_statistics view-display-id-block_1 view-dom-id-8cc4889b779b27c03daa4cae8f4142b6">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-nid">    <span class="views-label views-label-nid readerslabel">Views</span>    <span class="field-content readers">341</span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-similarterms-block" class="block block-views clearfix">
+
+        <h2 class="block-title">Пов'язані статті</h2>
+    
+  <div class="view view-similarterms view-id-similarterms view-display-id-block view-dom-id-77b150dbdc4091286293fb248aebe590">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/uk/sisn/vsi-vypusky/vypusk-19-2026/metody-ta-zasoby-shtuchnogo-intelektu-v-systemah-protezuvannya">Methods and Means of Artificial Intelligence in Prosthetic Systems</a></span>  </div>  </div>
+  <div class="views-row views-row-2 views-row-even">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/uk/csn/vsi-vypusky/vypusk-5-nomer-1-2023/systema-vyyavlennya-litalnyh-aparativ-na-osnovi-analizu">Aerial vehicles detection system based on analysis of sound signals</a></span>  </div>  </div>
+  <div class="views-row views-row-3 views-row-odd views-row-last">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/uk/sisn/vsi-vypusky/vypusk-19-2026/rozpiznavannya-oblych-na-osnovi-analizu-modalnyh-danyh-ta-mashynnogo">Facial Recognition Based on Modal Data Analysis and Machine Learning</a></span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+  </div>
+      </aside>  <!-- /#sidebar-second -->
+    
+  </div>
+</div>
+</div>
+
+
+<div id="conference_news">
+	<div class="container">
+			</div>
+</div>
+
+
+<div id="content_wide">
+	<div class="container">	
+			</div>
+</div>
+
+<div class="footer_block">
+  <footer class="footer container">
+      <div class="region region-footer">
+    <section id="block-block-23" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><div class="img-logo"><a href="http://www.lp.edu.ua/" target="_blank"><img alt="" src="/sites/default/files/NULP3.png" /></a></div>
+</div>
+</section>
+<section id="block-block-2" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><p>© Наукові журнали та конференції, 2025.</p>
+</div>
+</section>
+<section id="block-block-24" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><div><img alt="" src="/sites/default/files/openaccess1.png" /></div>
+</div>
+</section>
+  </div>
+  </footer>
+</div>
+  <script src="https://science.lpnu.ua/sites/default/files/js/js_7Ukqb3ierdBEL0eowfOKzTkNu-Le97OPm-UqTS5NENU.js"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_MRdvkC2u4oGsp5wVxBG1pGV5NrCPW3mssHxIn6G9tGE.js"></script>
+</body>
+</html>
