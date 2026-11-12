@@ -1,0 +1,450 @@
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="en" dir="ltr" prefix="content: http://purl.org/rss/1.0/modules/content/ dc: http://purl.org/dc/terms/ foaf: http://xmlns.com/foaf/0.1/ og: http://ogp.me/ns# rdfs: http://www.w3.org/2000/01/rdf-schema# sioc: http://rdfs.org/sioc/ns# sioct: http://rdfs.org/sioc/types# skos: http://www.w3.org/2004/02/skos/core# xsd: http://www.w3.org/2001/XMLSchema#">
+<head>
+  <link rel="profile" href="http://www.w3.org/1999/xhtml/vocab" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<script type="text/x-mathjax-config">
+MathJax.Hub.Config({
+  extensions: ['tex2jax.js'],
+  jax: ['input/TeX','output/HTML-CSS'],
+  tex2jax: {
+    inlineMath: [ ['$','$'], ['\\(','\\)'] ],
+    processEscapes: true,
+    processClass: 'tex2jax',
+    ignoreClass: 'html'
+  },
+  showProcessingMessages: false,
+  messageStyle: 'none'
+});
+</script><link rel="shortcut icon" href="https://science.lpnu.ua/sites/default/files/favicon_2_1.ico" type="image/vnd.microsoft.icon" />
+<meta name="abstract" content="This paper presents a method for self-learning resource management in telecommunication systems based on Reinforcement Learning (RL). The proposed approach integrates predictive modeling of future network states, a multi-criteria reward function, and safety-aware action selection, enabling autonomous adaptation of resource allocation policies in real time. The architecture of the algorithm includes modules for telemetry collection, traffic and load forecasting, decision making, reward computation, and parameter updates within an Actor–Critic framework. A theoretical analysis of convergence properties and computational complexity was conducted of the algorithm’s convergence properties and computational complexity was conducted, demonstrating its suitability for real-time operational environments. Experimental evaluations were performed using simulations of telecommunication networks with dynamic network slices and virtualized network functions (NFV). The results indicate significant improvements compared to conventional and contemporary methods: reduction of average data transmission latency by up to 58%, packet loss to as low as 0.9%, a sixfold decrease in SLA violations, an increase in resource utilization efficiency up to 84%, and a reduction in energy consumption by approximately 25%. These findings confirm that the proposed method achieves a balanced optimization between network performance, resource efficiency, and SLA compliance, while adapting proactively to varying traffic patterns and network conditions. The integration of predictive modeling into the RL framework allows the system to anticipate network load changes and adjust policies proactively, contrasting with purely reactive control strategies. The methodology is fully compatible with Software Defined Networking (SDN) and NFV infrastructures, as well as next-generation 5G/6G networks and Internet of Things (IoT) environments, providing a scalable and adaptive solution for complex, distributed telecommunication systems. This work contributes both to the theoretical foundations of reinforcement learning applied to telecommunication resource management and to practical implementations for real-world network automation. It opens prospects for further research, including hierarchical multi-level network management, multi-agent distributed control, federated learning for privacy-preserving optimization, and low-latency, ultra-reliable applications. The presented method thus offers a robust framework for advancing autonomous network management and optimizing operational efficiency in modern telecommunication systems." />
+<meta name="description" content="This paper presents a method for self-learning resource management in telecommunication systems based on Reinforcement Learning (RL). The proposed approach integrates predictive modeling of future network states, a multi-criteria reward function, and safety-aware action selection, enabling autonomous adaptation of resource allocation policies in real time. The architecture of" />
+<meta name="keywords" content="self-learning control, reinforcement learning, telecommunication systems, QoS, SLA, traffic forecasting" />
+<meta name="robots" content="follow, index" />
+<meta name="generator" content="Drupal 7 (https://www.drupal.org)" />
+<link rel="canonical" href="https://science.lpnu.ua/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management" />
+<link rel="shortlink" href="https://science.lpnu.ua/node/44799" />
+<meta name="citation_title" content="A SELF-LEARNING METHOD FOR RESOURCE MANAGEMENT IN TELECOMMUNICATION SYSTEMS USING REINFORCEMENT LEARNING" />
+<meta name="citation_author" content="Viktor Gnatyuk" />
+<meta name="citation_author" content="Oleksandr Lytvyniuk" />
+<meta name="citation_publication_date" content="Thu, 10/22/2026 - 12:42" />
+<meta name="citation_journal_title" content="Infocommunication technologies and electronic engineering" />
+<meta name="citation_issn" content="2786-4553" />
+<meta name="citation_volume" content="6" />
+<meta name="citation_firstpage" content="18-27" />
+  <title>A SELF-LEARNING METHOD FOR RESOURCE MANAGEMENT IN TELECOMMUNICATION SYSTEMS USING REINFORCEMENT LEARNING | Academic Journals and Conferences</title>
+  <link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_lQaZfjVpwP_oGNqdtWCSpJT1EMqXdMiU84ekLLxQnc4.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_AdJ--Sd209AePa5Y3KucB0l9gb5acDgGptFtO3PbbQ4.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_erskS4CmMf7iHJTWaDIhX3XxbDqURXE1I1ooXLYwPK0.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.3.5/dist/css/bootstrap.min.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@unicorn-fail/drupal-bootstrap-styles@0.0.2/dist/3.3.1/7.x-3.x/drupal-bootstrap.min.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_GbuCNacVdixzVzZhoS-X-oWpD6Wx6rxeroBsqFcv38U.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_VY3HXPrKrcXkS1JXAAbH8wwHzjtJ3bDVEWtLW_aXRfk.css" media="all" />
+  <!-- HTML5 element support for IE6-8 -->
+  <!--[if lt IE 9]>
+    <script src="https://cdn.jsdelivr.net/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
+  <![endif]-->
+  <script src="//ajax.googleapis.com/ajax/libs/jquery/2.2.4/jquery.min.js"></script>
+<script>window.jQuery || document.write("<script src='/sites/all/modules/jquery_update/replace/jquery/2.2/jquery.min.js'>\x3C/script>")</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_GOikDsJOX04Aww72M-XK1hkq4qiL_1XgGsRdkL0XlDo.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@3.3.5/dist/js/bootstrap.min.js"></script>
+<script>document.createElement( "picture" );</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_h1kIQc82oEnjts8Q2IjhIr4-vOXZTPPeUAahkcuTUZs.js"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_tK44HrrNN_ot3AB_SIg7CTEZxcYobftq5brAbe-SmFE.js"></script>
+<script src="https://platform.linkedin.com/in.js?async=true"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_w-aM4KNWXW8Jrdf-7WOvxjpM-RH56wFYx1vCm78D3_Q.js"></script>
+<script>(function(i,s,o,g,r,a,m){i["GoogleAnalyticsObject"]=r;i[r]=i[r]||function(){(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)})(window,document,"script","https://www.google-analytics.com/analytics.js","ga");ga("create", "UA-107083017-1", {"cookieDomain":"auto"});ga("set", "anonymizeIp", true);ga("send", "pageview");</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_Vlf6jkIcnbVMukpqqFOsrm0jcEoyTLYCAd2BK-ydqYw.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.0/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_9HHImtiZlnaWOyJmjUqC--O8R6MGRHCztl97E2hDHng.js"></script>
+<script>jQuery.extend(Drupal.settings, {"basePath":"\/","pathPrefix":"","setHasJsCookie":0,"ajaxPageState":{"theme":"science","theme_token":"JmSEzgltVMNgkEm0M6GRqXhnph1jh_i-pkUsLWpxpgU","js":{"sites\/all\/modules\/picture\/picturefill2\/picturefill.min.js":1,"sites\/all\/modules\/picture\/picture.min.js":1,"sites\/all\/themes\/bootstrap\/js\/bootstrap.js":1,"\/\/ajax.googleapis.com\/ajax\/libs\/jquery\/2.2.4\/jquery.min.js":1,"0":1,"misc\/jquery-extend-3.4.0.js":1,"misc\/jquery-html-prefilter-3.5.0-backport.js":1,"misc\/jquery.once.js":1,"misc\/drupal.js":1,"sites\/all\/modules\/jquery_update\/js\/jquery_browser.js":1,"https:\/\/cdn.jsdelivr.net\/npm\/bootstrap@3.3.5\/dist\/js\/bootstrap.min.js":1,"1":1,"sites\/all\/modules\/comment_notify\/comment_notify.js":1,"sites\/all\/modules\/mathjax\/mathjax.js":1,"public:\/\/languages\/en_H1y2_LnzNFGE4hzDAprGKGLlG1L0LoJ7MikvzdTF8OE.js":1,"sites\/all\/libraries\/colorbox\/jquery.colorbox-min.js":1,"sites\/all\/modules\/colorbox\/js\/colorbox.js":1,"sites\/all\/modules\/colorbox\/styles\/default\/colorbox_style.js":1,"sites\/all\/modules\/nodeviewcount\/theme\/js\/nodeviewcount.js":1,"sites\/all\/modules\/service_links\/js\/facebook_share.js":1,"sites\/all\/modules\/service_links\/js\/twitter_button.js":1,"sites\/all\/modules\/service_links\/js\/google_plus_one.js":1,"https:\/\/platform.linkedin.com\/in.js?async=true":1,"sites\/all\/modules\/service_links\/js\/linkedin_share_button.js":1,"sites\/all\/modules\/google_analytics\/googleanalytics.js":1,"2":1,"sites\/all\/libraries\/pdf.js\/build\/pdf.js":1,"https:\/\/cdnjs.cloudflare.com\/ajax\/libs\/mathjax\/2.7.0\/MathJax.js?config=TeX-AMS-MML_HTMLorMML":1,"sites\/all\/themes\/science\/css\/but_down.js":1},"css":{"modules\/system\/system.base.css":1,"sites\/all\/modules\/comment_notify\/comment_notify.css":1,"sites\/all\/modules\/date\/date_api\/date.css":1,"sites\/all\/modules\/date\/date_popup\/themes\/datepicker.1.7.css":1,"modules\/field\/theme\/field.css":1,"sites\/all\/modules\/node\/node.css":1,"sites\/all\/modules\/picture\/picture_wysiwyg.css":1,"sites\/all\/modules\/views\/css\/views.css":1,"sites\/all\/modules\/ckeditor\/css\/ckeditor.css":1,"sites\/all\/modules\/colorbox\/styles\/default\/colorbox_style.css":1,"sites\/all\/modules\/ctools\/css\/ctools.css":1,"modules\/locale\/locale.css":1,"https:\/\/cdn.jsdelivr.net\/npm\/bootstrap@3.3.5\/dist\/css\/bootstrap.min.css":1,"https:\/\/cdn.jsdelivr.net\/npm\/@unicorn-fail\/drupal-bootstrap-styles@0.0.2\/dist\/3.3.1\/7.x-3.x\/drupal-bootstrap.min.css":1,"sites\/all\/themes\/science\/css\/style.css":1,"sites\/all\/themes\/science\/css\/bootstrap-ms.css":1,"sites\/default\/files\/fontyourface\/font.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto_Condensed_bold-normal-normal\/stylesheet.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto-italic-normal\/stylesheet.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto_normal-normal-normal\/stylesheet.css":1}},"colorbox":{"opacity":"0.85","current":"{current} of {total}","previous":"\u00ab Prev","next":"Next \u00bb","close":"Close","maxWidth":"98%","maxHeight":"98%","fixed":true,"mobiledetect":true,"mobiledevicewidth":"480px","file_public_path":"\/sites\/default\/files","specificPagesDefaultValue":"admin*\nimagebrowser*\nimg_assist*\nimce*\nnode\/add\/*\nnode\/*\/edit\nprint\/*\nprintpdf\/*\nsystem\/ajax\nsystem\/ajax\/*"},"nodeviewcount":{"nodeviewcount_path":"nodeviewcount","nodeviewcount_nid":"44799","nodeviewcount_uid":0},"ws_fs":{"type":"button_count","app_id":"1914490655438645","css":""},"ws_gpo":{"size":"medium","annotation":"","lang":"","callback":"","width":300},"ws_lsb":{"countmode":"right"},"googleanalytics":{"trackOutbound":1,"trackMailto":1,"trackDownload":1,"trackDownloadExtensions":"7z|aac|arc|arj|asf|asx|avi|bin|csv|doc(x|m)?|dot(x|m)?|exe|flv|gif|gz|gzip|hqx|jar|jpe?g|js|mp(2|3|4|e?g)|mov(ie)?|msi|msp|pdf|phps|png|ppt(x|m)?|pot(x|m)?|pps(x|m)?|ppam|sld(x|m)?|thmx|qtm?|ra(m|r)?|sea|sit|tar|tgz|torrent|txt|wav|wma|wmv|wpd|xls(x|m|b)?|xlt(x|m)|xlam|xml|z|zip","trackColorbox":1},"ogContext":{"groupType":"node","gid":"44793"},"bootstrap":{"anchorsFix":"0","anchorsSmoothScrolling":"0","formHasError":1,"popoverEnabled":1,"popoverOptions":{"animation":1,"html":0,"placement":"right","selector":"","trigger":"click","triggerAutoclose":1,"title":"","content":"","delay":0,"container":"body"},"tooltipEnabled":1,"tooltipOptions":{"animation":1,"html":0,"placement":"auto left","selector":"","trigger":"hover focus","delay":0,"container":"body"}}});</script>
+</head>
+<body class="html not-front not-logged-in one-sidebar sidebar-second page-node page-node- page-node-44799 node-type-paper og-context og-context-node og-context-node-44793 i18n-en"><a href="https://science.lpnu.ua/cdn-cgi/content?id=Be.4lJs5u8C.Bdmwd2Mqti1l8P9MVh.UswuAsaYzFqs-1794487310.4180703-1.2.1.1-s80EzNbcqe7Y5smz16W5gEpxEEKcVDBD5iCVkgpQoTXeVFkKMdZeQcgwnXm6._pA" aria-hidden="true" rel="nofollow noopener" style="display: none !important; visibility: hidden !important"></a>
+  <div id="skip-link">
+    <a href="#main-content" class="element-invisible element-focusable">Skip to main content</a>
+  </div>
+    
+
+<div class ="topnav">
+<header id="navbar" role="banner" class="navbar container navbar-default">
+  <div class="container">
+    <div class="navbar-header">
+      
+              <a class="name navbar-brand" href="/" title="Home">Academic Journals and Conferences</a>
+      
+              <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+          <span class="sr-only">Toggle navigation</span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+        </button>
+          </div>
+
+          <div class="navbar-collapse collapse">
+        <nav role="navigation">
+                                <ul class="menu nav navbar-nav secondary"><li class="first last leaf" id="user_login"><a href="/user">Login</a></li>
+</ul>                                  <div class="region region-navigation">
+    <section id="block-locale-language-content" class="block block-locale clearfix">
+
+      
+  <div class="item-list"><ul class="nav navbar-nav navbar-right"><li class="lang_en active first"><a href="/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management" class="active"><span class='lang-sm' lang='en'></span> Eng</a></li>
+<li class="lang_uk last"><a href="/uk/ictee/vsi-vypusky/vypusk-2-12-2026/metod-samonavchalnogo-upravlinnya-resursamy-na-osnovi" class=""><span class='lang-sm' lang='uk'></span> Укр</a></li>
+</ul></div>
+</section>
+  </div>
+                  </nav>
+      </div>
+      </div>
+</header>
+</div>
+
+<div class="main-container container empty-hero">
+
+<div class="main-container container">
+
+  <header role="banner" id="page-header">
+    <div id= "content">
+    </div>
+	
+  </header> <!-- /#page-header -->
+
+  <div class="row">
+
+    
+    <section class="col-sm-9">
+            <ol class="breadcrumb"><li><a href="/ictee">ICTEE</a></li>
+<li><a href="/ictee/all-volumes-and-issues">All Volumes and Issues</a></li>
+<li><a href="/ictee/all-volumes-and-issues/volume-6-number-2-2026">Volume 6, Number 2, 2026</a></li>
+<li>A SELF-LEARNING METHOD FOR RESOURCE MANAGEMENT IN TELECOMMUNICATION SYSTEMS USING REINFORCEMENT LEARNING</li>
+</ol>      <a id="main-content"></a>
+                    <h1 class="page-header">A SELF-LEARNING METHOD FOR RESOURCE MANAGEMENT IN TELECOMMUNICATION SYSTEMS USING REINFORCEMENT LEARNING</h1>
+                                                          <div class="region region-content">
+    <section id="block-views-732990c9da7f31ce574ff3bec5bd43d8" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block_4 view-dom-id-74e2197a9f260f857a2d50893d9f69c8">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-title-1">        <span class="field-content"><a href="/ictee">ICTEE.</a></span>  </div>  
+  <div class="views-field views-field-field-year">        <div class="field-content">2026; </div>  </div>  
+  <div class="views-field views-field-title">        <span class="field-content"><a href="/ictee/all-volumes-and-issues/volume-6-number-2-2026">Volume 6, Number 2</a></span>  </div>  
+  <div class="views-field views-field-field-pages">        <div class="field-content">: 18-27</div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-issue-block-6" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_6 view-dom-id-51691ba3da11770f91b5668771ffda44">
+        
+  
+  
+      <div class="view-content">
+        <div>
+      </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-7e99d94924aec600eba78e5a483f96de" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block_3 view-dom-id-35be81f22393c2bdf51f9a06a502156b">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <span class="views-field views-field-field-doi paper_doi">        <span class="field-content"><a href="https://doi.org/10.23939/ictee2026.02.018" target="_blank">https://doi.org/10.23939/ictee2026.02.018</a></span>  </span>      <br>  
+  <span class="views-field views-field-field-received articl-info">    <span class="views-label views-label-field-received">Received: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-04-15T00:00:00+03:00">April 15, 2026</span></span>  </span>      <br>  
+  <span class="views-field views-field-field-date-published articl-info">    <span class="views-label views-label-field-date-published">Published: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-11-04T00:00:00+02:00">November 04, 2026</span></span>  </span>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-bibliography-paper-block" class="block block-views clearfix">
+
+      
+  <div class="view view-bibliography-paper view-id-bibliography_paper view-display-id-block view-dom-id-e963ffa514059148b48e62ac01141fe3">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-authors-article-journal-block" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block view-dom-id-a9ed8a19d9932a3ad60aa5a160529708">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field-authors-paper">    <strong class="views-label views-label-field-authors-paper">Authors: </strong>    <div class="field-content nobr"><ol><li><a href="/all-authors-journals/viktor-gnatyuk">Viktor Gnatyuk</a></li>
+<li><a href="/all-authors-journals/oleksandr-lytvyniuk">Oleksandr Lytvyniuk</a></li>
+</ol></div>  </div>  </div>
+    </div>
+  
+  
+      <div class="attachment attachment-after">
+      <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-attachment_1">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first">
+      
+  <div class="views-field views-field-field-affiliation-p-">        <div class="field-content"><div class="authors_affiliation"><div class="affiliation_count">1</div>State University «Kyiv Aviation Institute»<br>
+ORCID: <a href="https://orcid.org/https://orcid.org/0000-0002-4916-7149">https://orcid.org/0000-0002-4916-7149</a>
+</div></div>  </div>  </div>
+  <div class="views-row views-row-2 views-row-even views-row-last">
+      
+  <div class="views-field views-field-field-affiliation-p-">        <div class="field-content"><div class="authors_affiliation"><div class="affiliation_count">2</div>State University «Kyiv Aviation Institute»<br>
+ORCID: <a href="https://orcid.org/https://orcid.org/0009-0002-2221-8505">https://orcid.org/0009-0002-2221-8505</a>
+</div></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>    </div>
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-system-main" class="block block-system clearfix">
+
+      
+  <article id="node-44799" class="node node-paper clearfix" about="/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management" typeof="sioc:Item foaf:Document">
+    <header>
+            <span property="dc:title" content="A SELF-LEARNING METHOD FOR RESOURCE MANAGEMENT IN TELECOMMUNICATION SYSTEMS USING REINFORCEMENT LEARNING" class="rdf-meta element-hidden"></span>      </header>
+    <div class="field field-name-body field-type-text-with-summary field-label-hidden"><div class="field-items"><div class="field-item even" property="content:encoded"><p>This paper presents a method for self-learning resource management in telecommunication systems based on Reinforcement Learning (RL). The proposed approach integrates predictive modeling of future network states, a multi-criteria reward function, and safety-aware action selection, enabling autonomous adaptation of resource allocation policies in real time. The architecture of the algorithm includes modules for telemetry collection, traffic and load forecasting, decision making, reward computation, and parameter updates within an Actor–Critic framework. A theoretical analysis of convergence properties and computational complexity was conducted of the algorithm’s convergence properties and computational complexity was conducted, demonstrating its suitability for real-time operational environments. Experimental evaluations were performed using simulations of telecommunication networks with dynamic network slices and virtualized network functions (NFV). The results indicate significant improvements compared to conventional and contemporary methods: reduction of average data transmission latency by up to 58%, packet loss to as low as 0.9%, a sixfold decrease in SLA violations, an increase in resource utilization efficiency up to 84%, and a reduction in energy consumption by approximately 25%. These findings confirm that the proposed method achieves a balanced optimization between network performance, resource efficiency, and SLA compliance, while adapting proactively to varying traffic patterns and network conditions. The integration of predictive modeling into the RL framework allows the system to anticipate network load changes and adjust policies proactively, contrasting with purely reactive control strategies. The methodology is fully compatible with Software Defined Networking (SDN) and NFV infrastructures, as well as next-generation 5G/6G networks and Internet of Things (IoT) environments, providing a scalable and adaptive solution for complex, distributed telecommunication systems. This work contributes both to the theoretical foundations of reinforcement learning applied to telecommunication resource management and to practical implementations for real-world network automation. It opens prospects for further research, including hierarchical multi-level network management, multi-agent distributed control, federated learning for privacy-preserving optimization, and low-latency, ultra-reliable applications. The presented method thus offers a robust framework for advancing autonomous network management and optimizing operational efficiency in modern telecommunication systems.</p>
+</div></div></div><div class="field field-name-field-keywords field-type-taxonomy-term-reference field-label-hidden"><div class="field-items"><div class="field-item even"><a href="/keywords-paper/self-learning-control" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">self-learning control</a></div><div class="field-item odd"><a href="/keywords-paper/reinforcement-learning" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">reinforcement learning</a></div><div class="field-item even"><a href="/keywords-paper/telecommunication-systems" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">telecommunication systems</a></div><div class="field-item odd"><a href="/keywords-paper/qos" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">QoS</a></div><div class="field-item even"><a href="/keywords-paper/sla" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">SLA</a></div><div class="field-item odd"><a href="/keywords-paper/traffic-forecasting" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">traffic forecasting</a></div></div></div><div class="field field-name-field-references field-type-text-long field-label-hidden"><div class="field-items"><div class="field-item even"><p>[1].           Alrifai, B. M., Alsbatin, L., &amp; Zawaideh, F. (2025). Optimizing 5G resource allocation with reinforcement learning: A Q-learning and Deep Q-Network approach. Journal of Advances in Information Technology, 16(11), рр. 1586–1594. DOI: <a href="https://www.jait.us/show-260-1781-1.html">10.12720/jait.16.11.1586-1594</a></p>
+<p>[2].           Musaddiq, A., Olsson, T., &amp; Ahlgren, F. (2023). Reinforcement-learning-based routing and resource management for Internet of Things environments: Theoretical perspective and challenges. Sensors, 23(19), 8263. DOI: <a href="https://doi.org/10.3390/s23198263">10.3390/s23198263</a></p>
+<p>[3].           Yao, X., Hu, Y., Xu, Y., &amp; Gao, R. (2024). Deep reinforcement learning-based resource management in maritime communication systems. Sensors, 24(7), 2247. DOI: <a href="https://doi.org/10.3390/s24072247">10.3390/s24072247</a></p>
+<p>[4].           Lu, M. (2024). Application of machine learning algorithms in resource allocation for wireless communications. Applied and Computational Engineering, 102, рр. 37-42. DOI: <a href="https://doi.org/10.54254/2755-2721/102/20240966">https://doi.org/10.54254/2755-2721/102/20240966</a></p>
+<p>[5].           Cheng, N., Wang, X., Li, Z., Yin, Z., Luan, T., &amp; Shen, X. (2024). Toward enhanced reinforcement learning-based resource management via digital twin: Opportunities, applications, and challenges. arXiv. DOI: <a href="https://doi.org/10.48550/arXiv.2406.07857">https://doi.org/10.48550/arXiv.2406.07857</a></p>
+<p>[6].           Shao, Z., Wu, Q., Fan, P., Cheng, N., Fan, Q., &amp; Wang, J. (2024). Semantic-aware resource allocation based on deep reinforcement learning for 5G-V2X heterogeneous networks. arXiv. DOI: <a href="https://doi.org/10.48550/arXiv.2406.07996">https://doi.org/10.48550/arXiv.2406.07996</a></p>
+<p>[7].           Lotfi, F., &amp; Afghah, F. (2024). Meta reinforcement learning approach for adaptive resource optimization in O-RAN. arXiv. DOI: <a href="https://doi.org/10.48550/arXiv.2410.03737">https://doi.org/10.48550/arXiv.2410.03737</a></p>
+<p>[8].           Nauman, A., et al. (2023). Dynamic resource management in integrated NOMA terrestrial-satellite networks using multi-agent reinforcement learning. arXiv. DOI: <a href="https://doi.org/10.48550/arXiv.2310.11814">https://doi.org/10.48550/arXiv.2310.11814</a></p>
+<p>[9].           Kaur, A., &amp; Sadawarti, H. (2023). Dynamic Resource Allocation Using a DRL Method in 5G Network. International Journal of Intelligent Systems and Applications in Engineering, 11(5s), рр. 501–509. <a href="https://www.ijisae.org/index.php/IJISAE/article/view/2811">https://www.ijisae.org/index.php/IJISAE/article/view/2811</a></p>
+<p>[10].        Gnatyuk, V., &amp; Lytvyniuk, O. (2026). Method for forecasting load and resource allocation using neural networks in telecommunication systems. Herald of Khmelnytskyi National University. Technical Sciences, 363(2), рр. 224-229. <a href="https://doi.org/10.31891/2307-5732-2026-363-30">https://doi.org/10.31891/2307-5732-2026-363-30</a></p>
+<p>[11].        Sutton, R. S., &amp; Barto, A. G. (2018). Reinforcement Learning: An Introduction (2nd ed.). MIT Press, Cambridge, MA, USA. Available: <a href="http://incompleteideas.net/book/the-book-2nd.html">http://incompleteideas.net/book/the-book-2nd.html</a></p>
+<p>[12].        Konda, V. R., &amp; Tsitsiklis, J. N. (2000). Actor-Critic Algorithms. In: Advances in Neural Information Processing Systems (NeurIPS 13), MIT Press, pp. 1008–1014. Available: <a href="https://proceedings.neurips.cc/paper_files/paper/1999/file/6449f44a102fde848669bdd9eb6b76fa-Paper.pdf">https://proceedings.neurips.cc/paper_files/paper/1999/file/6449f44a102fde848669bdd9eb6b76fa-Paper.pdf</a></p>
+</div></div></div><div class="field field-name-field-full-text field-type-file field-label-hidden"><div class="field-items"><div class="field-item even"><iframe class="pdf" webkitallowfullscreen="" mozallowfullscreen="" allowfullscreen="" frameborder="no" width="100%" height="600px" src="https://science.lpnu.ua/sites/all/libraries/pdf.js/web/viewer.html?file=https%3A%2F%2Fscience.lpnu.ua%2Fsites%2Fdefault%2Ffiles%2Fjournal-paper%2F2026%2Foct%2F44799%2Fpaper2gnatyuklitvinyuk.pdf" data-src="https://science.lpnu.ua/sites/default/files/journal-paper/2026/oct/44799/paper2gnatyuklitvinyuk.pdf">https://science.lpnu.ua/sites/default/files/journal-paper/2026/oct/44799/paper2gnatyuklitvinyuk.pdf</iframe>
+</div></div></div>     <footer>
+          <ul class="links list-inline"><li class="service-links-facebook-share first"><a href="http://www.facebook.com/sharer.php" title="Share this post on Facebook" class="service-links-facebook-share" rel="https://science.lpnu.ua/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management"><span class="element-invisible">Share on Facebook</span></a></li>
+<li class="service-links-twitter-widget"><a href="http://twitter.com/share?url=https%3A//science.lpnu.ua/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management&amp;count=horizontal&amp;via=&amp;text=A%20SELF-LEARNING%20METHOD%20FOR%20RESOURCE%20MANAGEMENT%20IN%20TELECOMMUNICATION%20SYSTEMS%20USING%20REINFORCEMENT%20LEARNING&amp;counturl=https%3A//science.lpnu.ua/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management" class="twitter-share-button service-links-twitter-widget" title="Tweet This" rel="nofollow"><span class="element-invisible">Tweet Widget</span></a></li>
+<li class="service-links-linkedin-share-button"><a href="https://science.lpnu.ua/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management" title="Share on Linkedin" class="service-links-linkedin-share-button" rel="nofollow"><span class="element-invisible">Linkedin Share Button</span></a></li>
+<li class="service-links-google-plus-one last"><a href="https://science.lpnu.ua/ictee/all-volumes-and-issues/volume-6-number-2-2026/self-learning-method-resource-management" title="Plus it" class="service-links-google-plus-one" rel="nofollow"><span class="element-invisible">Google Plus One</span></a></li>
+</ul>  </footer>
+      </article>
+
+</section>
+  </div>
+    </section>
+
+          <aside class="col-sm-3" role="complementary">
+          <div class="region region-sidebar-second">
+    <section id="block-views-issue-block-1" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_1 view-dom-id-925fbf7c3ef20315be432fbaea62132d">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-title">        <span class="field-content"><a href="/ictee/all-volumes-and-issues/volume-6-number-2-2026"><div class='aboutissue'> <div class='issuetitle'>This Issue</div> <div class='journal_cover'><img typeof="foaf:Image" class="img-responsive" src="https://science.lpnu.ua/sites/default/files/issue/2026/44793/obkladinkastorinka1.jpg" width="1615" height="2337" alt="" /></div> <div class='issuepaper'> Volume 6, Number 2, 2026</div></div></a></span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-full-text-article-block" class="block block-views clearfix">
+
+      
+  <div class="view view-full-text-article view-id-full_text_article view-display-id-block view-dom-id-b375669ffce887139c443ad83ab9f5b3">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field-full-text">        <div class="field-content"><div class="download-article"><a href="https://science.lpnu.ua/sites/default/files/journal-paper/2026/oct/44799/paper2gnatyuklitvinyuk.pdf" target="_blank">Download article  <div class="glyphicon glyphicon-save"></div></a></div></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-issue-block-4" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_4 view-dom-id-a63b13933f978b3986dd35ccf10118e9">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field--link">        <div class="field-content"></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-de2497ac24d4a10e646b3cb884677920" class="block block-views clearfix">
+
+      
+  <div class="view view-nodeviewscount-statistics view-id-nodeviewscount_statistics view-display-id-block_1 view-dom-id-adc4f144d65b338b9bfe1b88dacf11f8">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-nid">    <span class="views-label views-label-nid readerslabel">Views</span>    <span class="field-content readers">46</span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-similarterms-block" class="block block-views clearfix">
+
+        <h2 class="block-title">Related</h2>
+    
+  <div class="view view-similarterms view-id-similarterms view-display-id-block view-dom-id-824034e31b2a5385ecb4cb6afaf9dbbd">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/csn/all-volumes-and-issues/volume-5-number-1-2023/method-decentralized-control-adaptive-data">A method for decentralized control of adaptive data collection processes in autonomous distributed systems</a></span>  </div>  </div>
+  <div class="views-row views-row-2 views-row-even">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/ujit/all-volumes-and-issues/volume-7-number-1/neural-network-based-control-model-walking-platforms">NEURAL NETWORK BASED CONTROL MODEL FOR WALKING PLATFORMS</a></span>  </div>  </div>
+  <div class="views-row views-row-3 views-row-odd views-row-last">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/acps/all-volumes-and-issues/volume-10-number-2-2025/hybridizing-large-language-models-and-markov">Hybridizing Large Language Models and Markov Processes: a New Paradigm for Autonomous Penetration Testing</a></span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+  </div>
+      </aside>  <!-- /#sidebar-second -->
+    
+  </div>
+</div>
+</div>
+
+
+<div id="conference_news">
+	<div class="container">
+			</div>
+</div>
+
+
+<div id="content_wide">
+	<div class="container">	
+			</div>
+</div>
+
+<div class="footer_block">
+  <footer class="footer container">
+      <div class="region region-footer">
+    <section id="block-block-23" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><div class="img-logo"><a href="http://www.lp.edu.ua/en" target="_blank"><img alt="" src="/sites/default/files/NULP1.png" /></a></div>
+</div>
+</section>
+<section id="block-block-2" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><p>© Academic Journals and Conferences, 2025.</p>
+</div>
+</section>
+<section id="block-block-24" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><div><img alt="" src="/sites/default/files/openaccess1.png" /></div>
+</div>
+</section>
+  </div>
+  </footer>
+</div>
+  <script src="https://science.lpnu.ua/sites/default/files/js/js_7Ukqb3ierdBEL0eowfOKzTkNu-Le97OPm-UqTS5NENU.js"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_MRdvkC2u4oGsp5wVxBG1pGV5NrCPW3mssHxIn6G9tGE.js"></script>
+</body>
+</html>
