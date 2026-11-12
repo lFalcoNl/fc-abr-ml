@@ -35,8 +35,9 @@ from fcabr.variants import startup_capacity_k2 as SK2
 from fcabr.variants import startup_jump as SJ
 from fcabr.variants import startup_switch as SW
 from fcabr.variants import startup_abandon_e as SE
+from fcabr.variants import r20 as R20C  # R20 candidate family (merged levers; R20 pilot kit ships r20b_5 and r20_off), see r20.py
 
-_BY_FIELD: tuple[ModuleType, ...] = (RF, BM, BF, BC, SA, SC, SE, RR, SW, SJ, SK, SG, SK2)
+_BY_FIELD: tuple[ModuleType, ...] = (RF, BM, BF, BC, SA, SC, SE, RR, SW, SJ, SK, SG, SK2, R20C)
 
 
 def _index() -> dict[str, tuple[ModuleType, Path]]:

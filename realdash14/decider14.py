@@ -106,6 +106,7 @@ RELEASED = ("robustmpc", "fugu")
 N_SEGMENTS = 60
 LOG_LOCK = threading.Lock()
 LOG: Path | None = None
+_NO_R20 = object()
 
 
 class LoggedTCP(RealTCP):
@@ -245,6 +246,9 @@ def handle(conn: socket.socket) -> None:
             body = json.loads(line)
             n0 = len(probs)
             t0 = time.time()
+            r20_risk = getattr(getattr(ms, "policy", None), "risk", None)
+            if body["path"] == "/decide" and hasattr(r20_risk, "a_last"):        # R20 pilot diagnostics only (fcabr.variants.r20.BufRisk.a_last is never read by the controller)
+                r20_risk.a_last = None
             try:
                 reply = answer(ms, body)
             except Exception:
@@ -263,6 +267,10 @@ def handle(conn: socket.socket) -> None:
                 meta_sent = True
             if body["path"] == "/decide" and hasattr(ms, "fast_switch"):         # R15 N3 (fcabr): this decision's dash.js fastSwitch setting (HANDOFF_W1); ML arm only
                 reply["fast_switch"] = bool(ms.fast_switch)
+            if body["path"] == "/decide":                                        # R20 pilot: blend factor a of the R20 buffer-aware weights (None = rule not in force); only controllers
+                r20 = getattr(r20_risk, "a_last", _NO_R20)              # with fcabr.variants.r20.BufRisk have it, so R19n's reply is unchanged
+                if r20 is not _NO_R20:
+                    reply["r20_a"] = r20
             if body["path"] == "/progress":
                 reply["prob"] = probs[-1] if len(probs) > n0 else None
             if LOG is not None:

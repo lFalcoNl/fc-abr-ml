@@ -1,0 +1,38 @@
+{
+ "kind": "smoke",
+ "slice": 13,
+ "seed": 20051,
+ "arms": [
+  "ml",
+  "r20b"
+ ],
+ "n_windows": 2,
+ "n_jobs": 2,
+ "expected_s_one_lane": 464.6,
+ "jobs": [
+  {
+   "w": 1252,
+   "rep": 0,
+   "order": [
+    "ml",
+    "r20b"
+   ],
+   "cat": "smoke_slow",
+   "stratum": "slow",
+   "cap_mbps": 1.9129,
+   "recording": "puffer/qnXHqiXQcMTzneLp6uHhvgzK6luYwtU+3s5NiIDCVLI="
+  },
+  {
+   "w": 2660,
+   "rep": 0,
+   "order": [
+    "r20b",
+    "ml"
+   ],
+   "cat": "smoke_normal",
+   "stratum": "normal",
+   "cap_mbps": 67.4213,
+   "recording": "puffer/OHB8E1+t7keSSBs74nXpgHjHxh2jcGuKNRrWPTxY9MA="
+  }
+ ]
+}
