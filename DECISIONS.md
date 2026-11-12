@@ -1421,3 +1421,20 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - Margins-after-R18 (M1) downgraded to minor: disclosed in the prereg and fixed before the R19 freeze; R19 passes where R18 failed because of the bar change, not the arm.
 - Decision: **GO after revision** for the Ukrainian category B article, under the six conditions in §5(a) of the audit file. **NO-GO in the current form** for a Scopus version (needs a new externally registered round with more comparators, ablations and a fixed harness).
 - No result, claim, bar or number was changed by this audit.
+
+## 2026-11-12 02:55 (UTC+2) R20: owner decisions and scope (pre-data; nothing frozen, nothing drawn)
+- Recorded by the second coordinator session. No R20 data exists. The never-read months of the 2025-2026 pool are untouched.
+- **Owner decisions (verbatim):**
+  - "Потрібно запустити новий раунд із всіма виправленнями щоб більше не було зауважень та дисклеймерів в тексті."
+  - "Природня суміш практично не показує реакціі алгоритмів тому краще показувти і на хрорщих і на поганих"
+  - "Успіхом є розумніші та кращі рішення алгоритму які приводять до покращень основних показників. Якщо вдастся вигравати на великі відсотки тоді це великий успіх"
+  - "Зроби сильніший алгоритм"
+  - "В тестуванні всі comparators + r19n + new r20"
+- **What they mean for the design (to be fixed in the R20 prereg before any draw):**
+  - Results are reported separately for slow and for normal networks: two pre-named families of primary hypotheses, equal sample per stratum. The natural-mix re-weighting is one descriptive line.
+  - Success means superiority on the main metrics in each stratum, not only non-inferiority. "Big success" needs size thresholds fixed in advance (to be proposed, owner confirms). "Smarter decisions" needs registered decision-quality measures computed from the logs.
+  - Arms in the confirmatory test: all comparators (dash.js ThroughputRule, dash.js BOLA, Puffer RobustMPC, Puffer Fugu; dash.js Dynamic proposed as an addition), frozen R19n, and the new R20 candidate.
+  - A stronger candidate is developed before the freeze, on already-used data only: the 6,000 R19 windows (draw19_windows.npz), even window ids as the tuning half and odd ids as the check half. R19n (tree 4c6f982e) and R15 (tree b92fedba) stay frozen and unchanged; a candidate is a new off-by-default variant.
+  - If no candidate meets the development criterion, R19n is the only ML arm in R20.
+- **Order of work:** (1) scoping: where R19n leaves headroom, simulator runnable on the coordinator machine, what several titles and a higher top rung require, what was already tried; (2) the development criterion is registered here BEFORE the first development run; (3) development loop in the simulator; (4) browser smoke on already-used windows; (5) prereg draft, independent review, external registration; (6) owner go for freeze and draw.
+- **Not decided yet (owner):** final comparator list, video titles and ladder, sample size, the "big success" thresholds.
