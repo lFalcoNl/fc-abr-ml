@@ -1438,3 +1438,13 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - If no candidate meets the development criterion, R19n is the only ML arm in R20.
 - **Order of work:** (1) scoping: where R19n leaves headroom, simulator runnable on the coordinator machine, what several titles and a higher top rung require, what was already tried; (2) the development criterion is registered here BEFORE the first development run; (3) development loop in the simulator; (4) browser smoke on already-used windows; (5) prereg draft, independent review, external registration; (6) owner go for freeze and draw.
 - **Not decided yet (owner):** final comparator list, video titles and ladder, sample size, the "big success" thresholds.
+
+## 2026-11-12 10:00 (UTC+2) R20: development criterion registered (before the first full development run)
+- Recorded by the second coordinator session. The plan is in pipeline/r20/R20_CANDIDATE_PLAN.md (sha256 below). Its section 4 is the development criterion and is registered here as written: data and estimator (4.1), clean pass (4.2), choice among passers (4.4), no passer means R19n goes to R20 unchanged (4.5).
+- **Disclosure.** The scoping stage (02:55 entry, step 1) already ran simulator variants on subsamples of the R19 windows before this entry: 320 to 600 slow windows per half, and for one lever the full slow halves. Subsamples of the odd-id half were seen for 3 forecast-use settings and 7 planner settings. So the odd-id half is a check with known shrinkage risk, not untouched data. Confirmation is possible only on never-used windows. Each half-B table will also show the odd ids not seen in scoping.
+- **Candidates fixed now:** R20a (buffer-aware scenario weights with a P80 scenario, parameters frozen, no tuning), R20b (three fixed two-sided settings, selection rule in the plan), R20c (two fixed low-capacity stall levers on top of the chosen weights). Kill rules as in the plan, section 3.
+- **R20d (bitrate bonus, trade arm) is not run.** It needs the owner's signed trade margins (section 4.3) before its first run. Until then it does not exist as a candidate.
+- **Not started without the owner:** browser smoke and pilot, any freeze, any draw from never-read months, any change to the ladder or titles.
+- Thresholds of section 4 are not changed after a half-B result is seen. Any later change is logged as a deviation and the earlier result is kept.
+- No sealed path was read. R19n (tree 4c6f982e) and R15 (tree b92fedba) are unchanged.
+- Plan sha256: 98c824ca40d7431afea500e91ec09489ff25fa607bc72a9ce52ea124da55276f
