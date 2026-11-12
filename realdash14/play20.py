@@ -10,8 +10,9 @@ Differences from play14.py (which stays as it is for R19):
 - arm slots: "ml" = svc:ml_s<w%5> (RD14_FCABR_CONFIG, R19n); "r20b" = svc:ml_r20b_s<w%5> (RD14_ML_CONFIGS["r20b"], the R20b overlay r20b_5); the native
   dash.js arms and robustmpc/fugu keep play14's names. Session ids carry the replay index (w<w>r<rep>-<slot>);
 - NOT blind (development data): rows keep the harness summary; every ML slot row carries its tree_sha256 and a compact per-decision log read from the
-  lane decider's own call log (RD14_CHECKLOG): [k, buffer_s sent, playing, rung, r20_a, decide_ms] per /decide call (r20_a = blend factor a of the
-  R20 buffer-aware weights, None when the rule is not in force, absent for R19n), plus the number of /progress calls;
+  lane decider's own call log (RD14_CHECKLOG), one row per /decide call with the call's inputs as sent and the reply (DEC_COLS: k, buffer_s, playing,
+  rung, r20_a, decide_ms, and the `last` download: rung, bytes, fetch_s, final_s, ttfb_s; r20_a = blend factor a of the R20 buffer-aware weights, None
+  when the rule is not in force, "absent" for R19n), plus the number of /progress calls. The inputs allow an exact offline counterfactual replay;
 - every row records kit_sha (the tree the player runs: HEAD at start), slice kind and number, window, replay index, arm order;
 - RowSync pushes a NEW commit whose parent is the branch tip (and the kit commit), so every push is a fast-forward (no -f, no history rewrite).
 """
@@ -41,6 +42,7 @@ sys.path.insert(0, str(REPO / "abr_v2" / "src"))
 from play14 import env_identity, prepare_host  # noqa: E402  (unchanged helpers)
 
 ML_SLOTS = ("ml", "r20b")
+DEC_COLS = ["k", "buffer_s", "playing", "rung", "r20_a", "decide_ms", "last_rung", "last_bytes", "last_fetch_s", "last_final_s", "last_ttfb_s"]   # one row per /decide call (the call exactly as sent + the reply)
 REMOTE = os.environ.get("R20P_REMOTE", "origin")          # the remote rows are pushed to (workers: origin = the canonical repo)
 
 
@@ -132,7 +134,9 @@ def _declog(path: Path, offset: int, sid: str) -> tuple[list[list[Any]], int, in
             if r.get("sid") != sid:
                 continue
             if r.get("path") == "/decide":
-                out.append([r.get("k"), r.get("buffer_s"), r.get("playing"), r.get("rung"), r.get("r20_a", "absent"), round(1000 * float(r.get("dt") or 0.0), 2)])
+                x = r.get("last") or {}
+                out.append([r.get("k"), r.get("buffer_s"), r.get("playing"), r.get("rung"), r.get("r20_a", "absent"), round(1000 * float(r.get("dt") or 0.0), 2),
+                            x.get("rung"), x.get("bytes"), x.get("fetch_s"), x.get("final_s"), x.get("ttfb_s")])
             elif r.get("path") == "/progress":
                 n_prog += 1
     return out, n_prog, offset
@@ -176,7 +180,7 @@ def _lane(n: int, jobs: Any, results: Any, logdir: str) -> None:
                 if slot in ML_SLOTS or slot.startswith("ml_"):
                     cand = ((res.get("extra") or {}).get("meta") or {}).get("candidate") or {}
                     a.update(tree_sha256=cand.get("tree_sha256"), config=cand.get("config"), seed=cand.get("seed"), dec=dec, n_progress=n_prog,
-                             dec_cols=["k", "buffer_s", "playing", "rung", "r20_a", "decide_ms"])
+                             dec_cols=DEC_COLS)
                 out["arms"][slot] = a
                 out["logs"][slot] = {k: res[k] for k in ("events", "extra", "server", "link", "played_s")}
             results.put(out)
