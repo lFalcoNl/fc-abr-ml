@@ -9,8 +9,9 @@ Binding evaluator = profile none_j0 = plain sim15, empty fidelity profile (r20/n
 
 Arms (slot -> rows file key), single source pipeline/r20/IDENTITY_R20_SIM.json:
   ml       -> r19n      R19n (tree 4c6f982e...)              } fcabr runner (r16/run_fcabr_fid.py, empty profile = `python3 -m fcabr.pipeline screen`);
-  r20      -> r20b_5    R20b overlay (tree 2b414315...)      } tree of each slot re-checked with fcabr named.tree_sha256 before rows/preflight.
-  r15      -> R15 cfg   frozen R15 N3c-B3 (tree b92fedba...) } In R20 r15 is a FULL arm (not descriptive).
+  r15      -> R15 cfg   frozen R15 N3c-B3 (tree b92fedba...) } tree of each slot re-checked with fcabr named.tree_sha256; r15 is a FULL arm.
+  (7-arm kit since pilot 3: the candidate slot r20 = R20b was dropped, DECISIONS 2026-11-13; a development table may still carry it, then it runs as
+  a third ML slot.)
   comparators (cand15 run_screen2, exactly as conf_r19): dashjs_throughput + released_robustmpc (comparators_thr_rmpc.json), dashjs_bola
               (comparators_bola.json --bola-fix), released_fugu (r16/run_fugu_c.py, mode c; needs pipeline/r14/x1/simtcp_clock.py + simtcp_r1.py,
               byte copies of claude/r14-x1 fedb8648 blobs bff160eb / 09fc9984, absent from the R19 kit and added to the R20 kit with this runner).
@@ -31,7 +32,7 @@ Arms (slot -> rows file key), single source pipeline/r20/IDENTITY_R20_SIM.json:
                                                                   only configs and reports; the R20 dev rows live outside the repository), so it is skipped.
   python3 -I r20/conf_r20.py rows none_j0 [K/N] [ml|comps|pensieve|all]
                                                                   rows -> cand15/runs/m/conf_r20_none_j0/<key>.s<K>of<N>.jsonl (default N = 8 shards).
-                                                                  ml = slots ml, r20, r15; comps = 4 comparators; pensieve = the hook; all = everything
+                                                                  ml = slots ml, r15 (+ r20 if a table has it); comps = 4 comparators; pensieve = the hook; all = everything
                                                                   (refuses while pensieve is pending unless R20_SIM_ALLOW_PENDING=1, for tests only).
   python3 -I r20/conf_r20.py count                                distinct window counts per key only (BLIND: only the "i" field of a row is used)
 Env for a real run: FCABR_PATH (the freeze's pipeline/r14/fcabr), R15_MAIN (dev data root).
@@ -64,28 +65,37 @@ PROF = "none_j0"
 OUT = os.environ.get("R20_OUT", f"conf_r20_{PROF}")
 R15_CONFIG = "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"
 IDENTITY = ROOT20 / "IDENTITY_R20_SIM.json"
-ML_SLOTS = ("ml", "r20", "r15")
+ML_SLOTS7 = ("ml", "r15")                                   # 7-arm kit since pilot 3 (R20b dropped, DECISIONS 2026-11-13); a table may add the candidate slot r20
 PARTS = ("ml", "comps", "pensieve", "all")
 
 
 def identity(path=None) -> dict:
-    """The identity table's slots, validated: exactly ml, r20, r15, pensieve; the three ML slots frozen_verified with a config and a tree; r15 = frozen R15."""
+    """The identity table's slots, validated: exactly ml, r15, pensieve (+ r20 in a development table); the ML slots frozen_verified with a config and
+    a tree; r15 = frozen R15."""
     t = json.loads(Path(path or IDENTITY).read_text())["slots"]
-    assert set(t) == {*ML_SLOTS, "pensieve"}, sorted(t)
-    for s in ML_SLOTS:
+    ml = ml_slots(t)
+    assert set(t) == {*ml, "pensieve"}, sorted(t)
+    for s in ml:
         assert t[s]["frozen_verified"] is True and t[s]["config"] and len(t[s]["tree_sha256"]) == 64, s
-    assert t["r15"]["config"] == R15_CONFIG and R15_CONFIG not in (t["ml"]["config"], t["r20"]["config"]) and t["ml"]["config"] != t["r20"]["config"]
+    assert t["r15"]["config"] == R15_CONFIG and t["ml"]["config"] != R15_CONFIG
+    if "r20" in t:
+        assert t["r20"]["config"] not in (R15_CONFIG, t["ml"]["config"])
     return t
 
 
+def ml_slots(t) -> tuple:
+    return ("ml", "r20", "r15") if "r20" in t else ML_SLOTS7
+
+
 def identity_slots(path=None) -> dict:
-    """{slot: fcabr config} for the three ML slots (config = rows file key)."""
+    """{slot: fcabr config} for the ML slots (config = rows file key)."""
     t = identity(path)
-    return {s: t[s]["config"] for s in ML_SLOTS}
+    return {s: t[s]["config"] for s in ml_slots(t)}
 
 
 SLOTS = identity_slots()
-TREES = {s: identity()[s]["tree_sha256"] for s in ML_SLOTS}
+TREES = {s: identity()[s]["tree_sha256"] for s in SLOTS}
+ML_SLOTS = tuple(SLOTS)
 COMPS = {"dashjs_throughput": "dashjs_throughput", "dashjs_bola": "dashjs_bola", "released_robustmpc": "released_robustmpc",
          "released_fugu": "released_fugu"}
 COMP_JOBS = [("run_screen2.py", "comparators_thr_rmpc.json", []), ("run_screen2.py", "comparators_bola.json", ["--bola-fix"]),
@@ -314,7 +324,8 @@ def preflight_dev():
             print("PREFLIGHT_DEV", slot, n, "rows", bad, "differ")
             assert n == PREFLIGHT_N, f"PREFLIGHT_DEV ABORT: {slot}: {n} rows compared"
             assert bad == 0, f"PREFLIGHT_DEV ABORT: {slot}: rows differ from the committed dev rows"
-        print("PREFLIGHT_DEV r20 skipped: no committed r20b dev rows in the tree")
+        if "r20" in SLOTS:
+            print("PREFLIGHT_DEV r20 skipped: no committed r20b dev rows in the tree")
     finally:
         for f in ("_pf20r20.json", "_pf20r20_windows.sha256"):
             (lst / f).unlink(missing_ok=True)

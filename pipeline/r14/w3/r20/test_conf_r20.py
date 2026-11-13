@@ -57,9 +57,8 @@ def unit(tmp: Path, env: dict):
     sys.path.insert(0, str(HERE))
     import conf_r20 as CF
     t = json.loads(CF.IDENTITY.read_text())["slots"]
-    assert CF.SLOTS == {"ml": "r19n", "r20": "r20b_5", "r15": CF.R15_CONFIG}, CF.SLOTS
-    assert CF.TREES["ml"].startswith("4c6f982e") and CF.TREES["r20"].startswith("2b414315") and CF.TREES["r15"].startswith("b92fedba")
-    assert CF.TREES["r20"] == json.loads((ROOT / "pipeline" / "r20" / "IDENTITY_R20P.json").read_text())["slots"]["r20b"]["tree_sha256"]
+    assert CF.SLOTS == {"ml": "r19n", "r15": CF.R15_CONFIG}, CF.SLOTS          # 7-arm kit (R20b dropped after pilot 3)
+    assert CF.TREES["ml"].startswith("4c6f982e") and CF.TREES["r15"].startswith("b92fedba")
     assert t["pensieve"]["status"] in ("pending", "frozen")
     pend = tmp / "pending.json"                                     # a scratch table with the slot pending (the kit's own table is frozen since the merge)
     pend.write_text(json.dumps({"slots": dict(t, pensieve={"name": "pensieve", "status": "pending", "adapter": "pipeline/r20/pensieve/sim_adapter.py"})}))

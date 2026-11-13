@@ -1,17 +1,11 @@
 {
  "schema": 1,
- "note": "R20 SIMULATOR arm identity table, the single source of pipeline/r14/w3/r20/conf_r20.py. Slot -> fcabr config (= rows file key). ml = R19n exactly as frozen; r20 = R20b, overlay r20b_5 of fcabr/variants/r20.py on r19n (tree from IDENTITY_R20P.json, = fcabr named.tree_sha256('r20b_5')); r15 = frozen R15 N3c-B3, a FULL arm in R20 (not descriptive). pensieve: frozen; adapter pipeline/r20/pensieve/sim_adapter.py runs the coordinator's pipeline/r14/pensieve20 arm (merged from claude/r20-pensieve); tree_sha256 = sha256 over the arm's files (sim_adapter.tree_sha256).",
+ "note": "R20 SIMULATOR arm identity table (7 arms since pilot 3: R20b dropped, DECISIONS 2026-11-13), the single source of pipeline/r14/w3/r20/conf_r20.py. Slot -> fcabr config (= rows file key). ml = R19n exactly as frozen; r15 = frozen R15 N3c-B3, a full arm. Comparators: the four of conf_r19 (in conf_r20.COMPS). pensieve: frozen; adapter pipeline/r20/pensieve/sim_adapter.py runs the coordinator's pipeline/r14/pensieve20 arm; pensieve_norepl is a descriptive simulator-only sensitivity arm (extra_keys).",
  "slots": {
   "ml": {
    "name": "r19n",
    "config": "r19n",
    "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
-   "frozen_verified": true
-  },
-  "r20": {
-   "name": "r20b",
-   "config": "r20b_5",
-   "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
    "frozen_verified": true
   },
   "r15": {
