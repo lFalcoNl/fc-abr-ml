@@ -45,7 +45,7 @@ def t5():
         lo, hi = a["ci95"]
         if m == "startup_time_s": st = "гірше (у межах 0,25 с)"
         elif (best, m) in PRIM and lo > 0: st = "перевага (первинна гіпотеза)"
-        elif (best, m) in NI: st = "не гірше (у межах допуску)"
+        elif (best, m) in NI: st = "не поступається (у межах допуску)"
         elif lo > 0: st = "краще (описово)"
         elif hi < 0: st = "гірше (описово)"
         else: st = "без значущої різниці (описово)"
