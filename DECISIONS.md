@@ -1514,3 +1514,7 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
   - "Win" is a hypothesis, not a promise: the prereg fixes thresholds before the draw and the result is reported whichever way it falls.
   - Before any freeze: a second simulator development round for a stronger candidate (development criterion as in the 10:00 entry, extended to the new arms), then a browser smoke and pilot on already-used windows.
 - Not changed: one draw from never-read months after the prereg is committed and tagged; blind run; single look; independent verdict check.
+
+## 2026-11-13 03:02 (UTC+2) R20: months 2025-03 and 2026-10 excluded from the draw pool (pre-data)
+- R19 range-read 1 KB header prefixes of one object each from 2025-03 and 2026-10 (FRESH_DATA §7). Conservative ruling: both months count as used and are excluded from the R20 pool; the pool is the remaining 8 never-read months, no reserve months. Recorded in pipeline/r20/draw/EXCLUDED_MONTHS_R20.json on claude/r20-kit.
+- Prereg V3 (claude/r20-prereg 3dd7d4bc): slow-stratum primary family (r20 vs the other 7 arms), normal-stratum do-no-harm family; browser 3250 slow + 1000 normal windows x 8 arms; simulator 10,000 + 4,000. Disclosed deviation: stall cells of r20 vs R19n and R15 are secondary non-inferiority, because their planning effect is about 0.
