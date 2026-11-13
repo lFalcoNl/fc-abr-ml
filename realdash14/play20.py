@@ -42,6 +42,7 @@ sys.path.insert(0, str(REPO / "abr_v2" / "src"))
 from play14 import env_identity, prepare_host  # noqa: E402  (unchanged helpers)
 
 ML_SLOTS = ("ml", "r20b")
+COMP_SLOTS = ("pensieve",)                                 # R20: Pensieve arm (svc:pensieve, decider14.PensieveSession); played only when a slice names it
 DEC_COLS = ["k", "buffer_s", "playing", "rung", "r20_a", "decide_ms", "last_rung", "last_bytes", "last_fetch_s", "last_final_s", "last_ttfb_s"]   # one row per /decide call (the call exactly as sent + the reply)
 REMOTE = os.environ.get("R20P_REMOTE", "origin")          # the remote rows are pushed to (workers: origin = the canonical repo)
 
@@ -179,6 +180,9 @@ def _lane(n: int, jobs: Any, results: Any, logdir: str) -> None:
                 first = next((e["rung"] for e in ev if e["type"] == "segment_loaded" and e["index"] == 0), None)
                 a = {"arm": res["arm"], "summary": h.summary(res), "cpu_busy": res["cpu_busy"], "dropped": res.get("dropped"), "first_rung": first,
                      "attempts": attempt + 1}
+                if slot in COMP_SLOTS:                                       # R20 Pensieve: weights hash + the same per-decision log as the ML slots
+                    pm = ((res.get("extra") or {}).get("meta") or {}).get("candidate") or {}
+                    a.update(weights_sha256=pm.get("weights_sha256"), warmup_ms=pm.get("warmup_ms"), dec=dec, n_progress=n_prog, dec_cols=DEC_COLS)
                 if slot in ML_SLOTS or slot.startswith("ml_"):
                     cand = ((res.get("extra") or {}).get("meta") or {}).get("candidate") or {}
                     a.update(tree_sha256=cand.get("tree_sha256"), config=cand.get("config"), seed=cand.get("seed"), dec=dec, n_progress=n_prog,
@@ -263,7 +267,7 @@ def main() -> None:
     a = ap.parse_args()
     sl = json.loads(Path(a.jobs).read_text())
     jobs = sl["jobs"][: a.limit] if a.limit else sl["jobs"]
-    allowed = set(ML_SLOTS)
+    allowed = set(ML_SLOTS) | set(COMP_SLOTS)
     for j in jobs:
         if not set(j["order"]) <= allowed or len(set(j["order"])) != len(j["order"]):
             raise SystemExit(f"job {j}: arms must be distinct and in {sorted(allowed)}")
