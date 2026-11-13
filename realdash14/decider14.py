@@ -110,6 +110,7 @@ N_SEGMENTS = 60
 LOG_LOCK = threading.Lock()
 LOG: Path | None = None
 _NO_R20 = object()
+ACCEL: dict = {}                                            # fcabr_accel record (module sha256, numba version) when RD14_FCABR_ACCEL=1
 
 
 class LoggedTCP(RealTCP):
@@ -312,7 +313,7 @@ def warmup_session(policy: str, ms: Any, sid: str) -> dict:
     del tw
     return {"policy": policy, "build_ms": round(1000 * (t1 - t0), 2), "decide_ms": round(1000 * (t2 - t1), 2),
             "total_ms": round(1000 * (time.perf_counter() - t0), 2), "adapter_handed_over": bool(released and getattr(ms.policy, "_adapter", None) is not None),
-            "decider_nice": os.nice(0)}
+            "decider_nice": os.nice(0), "fcabr_accel": ACCEL or None}
 
 
 def handle(conn: socket.socket) -> None:
@@ -395,6 +396,10 @@ def main() -> None:
         except (PermissionError, OSError, ValueError) as e:
             print(f"decider nice not applied: {e}", file=sys.stderr, flush=True)
     from control import make_policy
+    if os.environ.get("RD14_FCABR_ACCEL") == "1":           # R20 latency fix: compiled bit-identical batch-search transfer kernel for every ML arm (fcabr_accel.py);
+        sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))  # the frozen tree's files are unchanged; refuses to install unless it matches on a check batch
+        import fcabr_accel
+        ACCEL.update(fcabr_accel.install())
     _wrap_adapter_log()
     make_policy("ml_s0")                                   # load the checkpoints once, up front
     if os.path.exists(a.socket):

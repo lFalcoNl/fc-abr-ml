@@ -12,11 +12,13 @@ case "$ROUND" in p2) PDIR=pilot2; MAN=R20P2_DRAW.json; BRP=r20p2;; p3) PDIR=pilo
 case "$S" in ''|*[!0-9]*) echo "R20P2_FAILED slice must be a number 0..18 (got '$S')"; exit 1;; esac
 [ "$S" -le 18 ] || { echo "R20P2_FAILED slice must be 0..18"; exit 1; }
 # RD14_DECIDER_NICE=<n> (opt-in, all arms, scheduling only): measured without effect on the decision p99 (pipeline/r20/selfcheck/LATENCY.md), so off by default
+export RD14_FCABR_ACCEL=${RD14_FCABR_ACCEL:-1}      # latency fix: compiled bit-identical batch-search transfer kernel, every ML arm (realdash14/fcabr_accel.py)
 export PYTHONDONTWRITEBYTECODE=1 RD14_ML=fcabr RD14_WARMUP=1 RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 JSHA=cd9a1ff22d9e8751647e704cfe90842cd44d8ef6e47485038c9d08dd783a768e
 NSHA=9d1c1df2d7c629ab33a345c85bc3bfa184ace8e836983dcf1b29b2d890190305
+if [ "$RD14_FCABR_ACCEL" = 1 ]; then python3 -c "import numba" 2>/dev/null || { echo "R20P2_FAILED numba missing: run sh pipeline/realdash14/r20_accel_setup.sh"; exit 1; }; fi
 python3 -I realdash14/sealed_guard.py > /dev/null || { echo "R20P2_FAILED sealed_guard"; exit 1; }
 python3 -I realdash14/r20_sealed_check.py > /dev/null || { echo "R20P2_FAILED sealed or protected name in the tree"; exit 1; }
 ARMS=$(python3 -I realdash14/r20_kit_identity.py --arms) || { echo "R20P2_FAILED identity table (arms pending: $(python3 -I realdash14/r20_kit_identity.py --pending))"; exit 1; }

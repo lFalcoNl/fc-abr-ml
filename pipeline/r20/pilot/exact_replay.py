@@ -58,6 +58,11 @@ def main() -> None:
     import torch
     torch.set_num_threads(1)
     import decider14
+    accel = None
+    if os.environ.get("RD14_FCABR_ACCEL") == "1":
+        sys.path.insert(0, str(KIT / "pipeline" / "r14" / "fcabr"))
+        import fcabr_accel
+        accel = fcabr_accel.install()
     arms = a.arms.split(",")
     res = {x: {"sessions": 0, "decisions": 0, "mismatches": 0, "examples": [], "ms": []} for x in arms}
     for r in rows(a.round, local=a.dir):
@@ -89,7 +94,7 @@ def main() -> None:
         m = v.pop("ms")
         v.update({f"ms_p{q}": round(float(np.percentile(m, q)), 2) for q in (50, 90, 99)} if m else {})
         v["ms_max"] = round(max(m), 2) if m else None
-    out = {"meta": {"round": a.round, "pace_s": a.pace, "kit_head": subprocess.run(["git", "rev-parse", "HEAD"], cwd=KIT, capture_output=True, text=True).stdout.strip(),
+    out = {"meta": {"round": a.round, "pace_s": a.pace, "fcabr_accel": accel, "kit_head": subprocess.run(["git", "rev-parse", "HEAD"], cwd=KIT, capture_output=True, text=True).stdout.strip(),
                     "ml_configs": {"ml": os.environ["RD14_FCABR_CONFIG"], **json.loads(os.environ["RD14_ML_CONFIGS"])}}, "arms": res}
     Path(a.out).write_text(json.dumps(out, indent=1))
     print(json.dumps({k: {kk: vv for kk, vv in v.items() if kk != "examples"} for k, v in res.items()}))
