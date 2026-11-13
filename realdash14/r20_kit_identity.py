@@ -61,10 +61,25 @@ def check_frozen(ident):
     return bad
 
 
+def candidate_overlay(ident):
+    """Report provenance field `candidate_overlay` (prereg V3 1.1): slot, config, overlay file (repo path) and its sha256, family module sha256, tree hash."""
+    sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "fcabr"))
+    from fcabr.variants import named
+    n = ident["r20"]["config"]
+    r = named.resolve(n)
+    if r is None:
+        raise SystemExit(f"IDENTITY_R20: r20 config {n} is not an overlay variant")
+    mod, path = r
+    path = Path(path).resolve()
+    return {"slot": "r20", "name": ident["r20"]["name"], "config": n, "overlay_file": path.relative_to(ROOT).as_posix(),
+            "overlay_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "module_file": Path(mod.__file__).resolve().relative_to(ROOT).as_posix(),
+            "module_sha256": hashlib.sha256(Path(mod.__file__).read_bytes()).hexdigest(), "tree_sha256": named.tree_sha256(n)}
+
+
 def main():
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
-    for f in ("arms", "ml-configs", "primary-config", "check-frozen", "pending", "show"):
+    for f in ("arms", "ml-configs", "primary-config", "check-frozen", "pending", "show", "candidate-overlay"):
         g.add_argument("--" + f, action="store_true")
     ap.add_argument("--allow-pending", action="store_true", help="local tests only: leave pending arms out of --arms instead of refusing")
     a = ap.parse_args()
@@ -79,6 +94,11 @@ def main():
         print(ident["ml"]["config"])
     elif a.ml_configs:
         print(json.dumps({s: ident[s]["config"] for s in ML if s != "ml"}, sort_keys=True))
+    elif a.candidate_overlay:
+        c = candidate_overlay(ident)
+        if c["tree_sha256"] != ident["r20"]["tree_sha256"]:
+            raise SystemExit("IDENTITY_R20: r20 tree_sha256 differs from the table")
+        print(json.dumps(c, sort_keys=True))
     elif a.pending:
         print(",".join(pending(ident)))
     elif a.show:

@@ -19,14 +19,14 @@ GROUPS = {
     "harness_r19_files_current": HARNESS,
     "kit_scripts": ["pipeline/realdash14/r20_run.sh", "pipeline/realdash14/materialize_r20.sh", "realdash14/r20_kit_identity.py", "realdash14/r20_slices.py",
                     "realdash14/r20_complete.py", "realdash14/play20.py", "realdash14/r19_tier_convert.py", "realdash14/selwin.py", "realdash14/sealed_guard.py",
-                    "realdash14/r19_sealed_check.py", "realdash14/r20_harness_check.py", "realdash14/r20_identity.py", "pipeline/r20/make_freeze_manifest.py"],
+                    "realdash14/r19_sealed_check.py", "realdash14/r20_sealed_check.py", "realdash14/r20_harness_check.py", "realdash14/r20_identity.py", "pipeline/r20/make_freeze_manifest.py"],
     "docs_and_ops": ["pipeline/r20/KIT_README.md", "pipeline/r20/ops/RUN_WORKER.md", "pipeline/r20/ops/SIM_SHARD_R20.md", "pipeline/r20/HARNESS_R20.json"],
     "identity": ["pipeline/r20/IDENTITY_R20.json", "pipeline/r20/IDENTITY_R20_SIM.json", "pipeline/r20/IDENTITY_R20P.json",
                  "pipeline/r19/freeze/r19n/IDENTITY_r19n.json", "pipeline/r19/freeze/r19n/PACKAGE.json", "pipeline/r19/freeze/r19n/variant_config.json",
                  "pipeline/r19/freeze/r19n/R15_UNCHANGED.json"],
     "released_comparators": ["pipeline/r14/released14.py"],
     "draw": ["pipeline/r20/draw/draw20.py", "pipeline/r20/draw/test_draw20.py", "pipeline/r20/draw/DRAW20_PARAMS.json", "pipeline/r20/draw/EXCLUDED_MONTHS_R20.json",
-             "pipeline/r20/draw/LISTING20.json"],
+             "pipeline/r20/draw/LISTING20.json", "pipeline/r20/draw/FEASIBILITY20.json"],
     "draw_inputs_pinned": ["pipeline/r14/w3/r19/draw19.py", "pipeline/r19/draw/DRAW19.json", "pipeline/r19/draw/draw19.json", "pipeline/r14/w3/r19/EXCLUDED_MONTHS.json",
                            "pipeline/r14/w3/r18/draw/draw18.json", "pipeline/r14/w4/draw14.py", "pipeline/r14/w4/HASHES14.json", "pipeline/puffer.py", "pipeline/puffer4.py"],
     "tests": ["realdash14/tests/test_r20_warmup.py"],
@@ -76,7 +76,7 @@ def build(W):
     if pend_arms:
         missing.append(f"arms pending in IDENTITY_R20.json: {pend_arms}")
     from importlib.machinery import SourceFileLoader
-    bad = SourceFileLoader("r19_sealed_check", str(ROOT / "realdash14/r19_sealed_check.py")).load_module().offending(ROOT)
+    bad = SourceFileLoader("r19_sealed_check", str(ROOT / "realdash14/r20_sealed_check.py")).load_module().offending(ROOT)
     missing += [f"SEALED NAME in tree: {x}" for x in bad]
     return {"schema": 1, "kit_branch": "claude/r20-kit", "n_files": len(files), "missing_or_changed": missing, "files": files, "pending_after_freeze": PENDING,
             "worker_map": {"W": W, "rule": "browser windows of draw20 (browser: true) split into W slices by realdash14/r20_slices.py (expected-duration greedy, "
