@@ -1,0 +1,47 @@
+# R20 confirmatory kit (branch claude/r20-kit)
+
+Built from `claude/r20-pilot-kit` 78932e52 by the kit builder session (brief: `origin/main:pipeline/r20/ops/KIT_BUILDER.md`, version 2). Nothing here has been drawn or run on R20 data. The never-read months were not opened. The only bucket access was the metadata LISTING of the pool months (`LISTING20.json`, object names, sizes and dates).
+
+## 1. Arms (8): `pipeline/r20/IDENTITY_R20.json`, tool `realdash14/r20_kit_identity.py`
+| slot | arm | path in the browser |
+|---|---|---|
+| `r20` | R20 candidate. Until the coordinator names the final overlay, it is R20b = overlay `r20b_5` on R19n (tree `2b414315…`) | `svc:ml_r20_s<i%5>` (fcabr decision service, `RD14_ML_CONFIGS["r20"]`) |
+| `ml` | R19n, unchanged (tree `4c6f982e…`) | `svc:ml_s<i%5>` (`RD14_FCABR_CONFIG=r19n`) |
+| `r15` | frozen R15 N3c-B3 (tree `b92fedba…`), the same config and fcabr path as R18 | `svc:ml_r15_s<i%5>` |
+| `dashjs_throughput`, `dashjs_bola` | dash.js 4.7.4 at defaults, native | unchanged from R19 |
+| `robustmpc`, `fugu` | Puffer released code (pin 7694567) behind the C++ shim, released defaults | unchanged from R19 |
+| `pensieve` | **HOOK, status pending.** The decider's policy `pensieve` loads `realdash14/pensieve_arm.py` (from branch `claude/r20-pensieve`) | `svc:pensieve` |
+
+**Pensieve contract.** `realdash14/pensieve_arm.py` defines `build_policy(ladder, media_spec) -> policy`. The policy has `reset()`, `decide(state) -> rung` (state = `abr.eval.simulator.build_state` v4, like every policy) and an optional `meta` dict (model sha256, training provenance). It does not abandon downloads. To activate the arm, set `status` to anything other than `pending` and fill `adapter_sha256` (and `model_sha256`) in `IDENTITY_R20.json`. `--check-frozen` then verifies the adapter. For the simulator, see `pipeline/r14/w3/r20/conf_r20.py` (its pensieve hook). While any arm is pending, `r20_kit_identity.py --arms` exits 2, `r20_run.sh` refuses a confirmatory run, and the freeze manifest reports the kit as not final.
+
+## 2. Harness warm-up for every arm (R19 audit major finding)
+- `realdash14/decider14.py` with `RD14_WARMUP=1` (set by `r20_run.sh`): after the real session is built and before the handshake reply, a throwaway session of the same policy is built and makes one dummy decision (`WARMUP_BODY`). The session proxy waits for that reply before it starts Chromium, so all of this happens inside the 20 s unshaped warm-up of the link, before the player clock starts. For RobustMPC and Fugu, the throwaway's already started `puffer_adapter` process is handed to the real session. The real session still sends its own `new` command at its first decision (a fresh client, channel and algorithm), so its decisions are those of a cold session. The real session object is never called by the warm-up. Timings go into each row (`arms[slot].warmup`).
+- `realdash14/session.py`: stores the handshake's warm-up timings as `harness_warmup`. When the reply is `{}`, nothing changes.
+- **Offline proof** (`realdash14/tests/test_r20_warmup.py`; output `pipeline/r20/selfcheck/warmup_identity.txt`): the same synthetic closed-loop sessions are played cold and warm, each in a fresh process. Every reply is identical for ml, r20, r15, robustmpc, fugu and bba (the placeholder that the native arms open). First-decision latency, cold vs warm: robustmpc 167 → 2 ms, fugu 218 → 19 ms; ML arms about 9 ms either way.
+- **Browser before/after** on 2 already-used R19 windows: `pipeline/r20/selfcheck/BROWSER_WARMUP.md`.
+- `realdash14/r20_harness_check.py` → `pipeline/r20/HARNESS_R20.json`: of the 27 R19 harness files, only `decider14.py` and `session.py` differ, for the reasons listed there.
+
+## 3. Draw: `pipeline/r20/draw/draw20.py` (NOT run)
+- Pool = the R19 pool (2025-01 … 2026-10 without 2025-12) minus the R19 draw months, minus the R19 substitutes (none), minus 2025-08 (the R19 dry run), minus `EXCLUDED_MONTHS_R20.json` (empty). That leaves 10 months; the month names are not printed by any mode before the draw. Two of these months had a 1 KB header prefix read during R19 preparation (FRESH_DATA.md §7). Whether that counts as "used" is the coordinator's ruling: to exclude them, list them in `EXCLUDED_MONTHS_R20.json` and set `n_reserve` to 0.
+- Parameters are in `DRAW20_PARAMS.json`: seed 20, 8 draw months + 2 reserves, 4000 + 4000 simulator windows, browser 2000 slow + 1000 normal (a subset), KEEP_M 20000. The sample-size decision sets them before registration.
+- Recording exclusion: the R18 draw (3,625 recordings) plus the R19 draw (5,139). Strata use `draw14.is_slow`, as in R19. The algorithm, reserve rule, restart rule and shortfall passes are R19's, imported from the sha-pinned `draw19.py`.
+- **Refuses** unless: `--go`; `pipeline/r20/REGISTERED` names a commit (`prereg_commit <sha>`, optional `tag <name>`) that exists, is an ancestor of HEAD and contains `pipeline/r20/R20_PREREG.md`, and `draw20.py` and `DRAW20_PARAMS.json` are byte-identical in that commit; the freeze manifest matches; `draw20.json` does not exist; the pinned `LISTING20.json` equals the live listing.
+- Writes `DRAW20.json`, `draw20.json` (+ `.sha256`), `draw20_windows.npz` and `draw20_windows.sha256`.
+- Test: `python3 -I pipeline/r20/draw/test_draw20.py` → `TEST_DRAW20_OK`. It is synthetic, uses seed 7 so the registered order is never computed, and runs the guard checks in a scratch clone.
+
+## 4. Browser run: `pipeline/realdash14/r20_run.sh K W`
+Blind (`RD14_BLIND=1`), resumable, with rows pushed fast-forward to `claude/r20-K`. Re-plays (`R20_BR=r20H R20_REPLAY_LIST=…`) go to `claude/r20H-K`, a reassigned slice (`R20_BR=r20R`) to `claude/r20R-K`. The launch-line shas `R20_DRAW20_JSON_SHA256` / `R20_DRAW20_NPZ_SHA256` are mandatory. The script also requires REGISTERED and a matching freeze manifest. Slices: `realdash14/r20_slices.py` splits the browser windows into W slices balanced by expected duration (deterministic greedy). The arm order per window is the seeded permutation of the sorted slots, seed sha256("20:" + list id). The player is `realdash14/play20.py` (one job = one window, all arms back to back on one lane; rows carry warm-up timings and per-decision logs of every decision-service arm). Self-test mode: `R20_LOCALTEST=1 R20_IDS=<R19 ids>` uses already-used R19 windows only.
+- Completeness (blind, counts only): `realdash14/r20_complete.py --global --W 45 --arms <arms> --tier-json draw20.json --fetch [--replay-out pipeline/r20/ops/replay]`.
+- Worker instructions: `pipeline/r20/ops/RUN_WORKER.md` (job line `R20 GO <kitsha> <jsonsha> <npzsha>`).
+
+## 5. Simulator: `pipeline/r14/w3/r20/conf_r20.py`, 8 shards, rows only (blind)
+See `pipeline/r20/ops/SIM_SHARD_R20.md` (job line `R20 SIM GO <kitsha> <jsonsha> <npzsha>`) and `pipeline/r20/IDENTITY_R20_SIM.json`.
+
+## 6. Freeze manifest: `pipeline/r20/make_freeze_manifest.py`
+Records the sha256 of every kit file: explicit groups plus every tracked file under fcabr, the puffer shim, dash.js, the R20 simulator directory and the Pensieve directory. `--status` lists what is still missing. The kit is final only when the R20 prereg is in the tree (`pipeline/r20/R20_PREREG.md`), pensieve is no longer pending, and `--check` prints `FREEZE_MANIFEST MATCH`.
+
+## 7. Self-checks run by the builder: `pipeline/r20/selfcheck/`
+See `SELFCHECK.md` there: ml identity vs R19n, the sealed guard, the draw test, warm-up identity, browser before/after, and the end-to-end blind local run of R19 windows to `claude/r20-kit-localtest`.
+
+## 8. Coordinator steps (not done here)
+Merge the Pensieve adapter → name the final r20 overlay (if not r20b_5) → put the prereg in the tree → write the freeze manifest → commit FROZEN → register and tag the prereg → write REGISTERED → `draw20.py --go` → commit the draw outputs → `R20 GO` / `R20 SIM GO`.
