@@ -32,3 +32,23 @@ No measurable effect: with about 117 decisions per arm and run, the p99 is the t
 - **3 lanes per worker instead of 4:** less contention, so the p99 should move toward the idle 39-41 ms. Costs 25 % worker throughput. Changes no decision.
 - **Pin each lane (its decider and its Chromium) to one core:** removes cross-lane interference, but confines Chromium's processes to one core and could change playback timing for every arm. Not recommended without a test.
 - **Read S5 at the R19n level:** R19n, the frozen arm, itself sits at p99 47-51 ms in the browser (pilot 2: 50.89).
+
+## 5. THE FIX: compiled, bit-identical batch-search transfer kernel (`realdash14/fcabr_accel.py`, `RD14_FCABR_ACCEL=1`, default in r20_run.sh / r20p2_run.sh)
+- What it is: `fcabr.batch_search._transfer` (about 40 % of a decision) reimplemented element by element with the same IEEE double operations in the same order. It is compiled by numba 0.61.2 (nopython, `fastmath=False`, `error_model='numpy'`) and installed in the decision service process for EVERY ML arm (R19n, R20b, R15 share the batch search). The frozen fcabr files are unchanged and still verified; only the module attribute is replaced at run time. `install()` refuses unless the kernel matches the original on a check batch. Every row records it (`arms[slot].warmup.fcabr_accel`: module sha256, numba version). Worker setup: `sh pipeline/realdash14/r20_accel_setup.sh`.
+- Identity proofs (all 0 differences):
+  - `realdash14/tests/test_fcabr_accel.py`: 800 random and adversarial batches, 155,056 elements, outputs bitwise equal (tick boundaries, exact capacity sums, integer start ticks, near-zero capacities through many chunks and the wrap, MAX_DOWNLOAD_S caps, zero sizes).
+  - Exact-input replay of the pilot 2 browser sessions (inputs logged as sent; `pipeline/r20/pilot/exact_replay.py`), with and without the kernel: ml 559 sessions / 31,732 decisions, r20 560 / 31,820, r15 40 / 2,332. Every rung equals the rung the browser decider answered: 0 mismatches.
+  - R19 browser histories (2,410 sessions, 143,097 decisions per arm) with the kernel vs without: ml rungs 0 differ; r20b rungs 0 differ and blend factors a 0 differ.
+  - Synthetic closed-loop sessions (r20): reply sequence sha identical (3809aa3d…).
+- Latency, offline: exact pilot 2 states, p50 / p99 ms, without -> with the kernel: ml 17.1 / 39.9 -> 9.5 / 23.6; r20 16.3 / 39.1 -> 9.0 / 22.8; r15 15.3 / 40.0 -> 8.9 / 23.6.
+- **Latency, browser** (R19 windows 0 and 1, 8 arms, 2 lanes, back to back on an idle machine, decider-side decide_ms, the S5 quantity):
+
+| arm | before: p50 / p99 / max ms | after (kernel): p50 / p99 / max ms |
+|---|---|---|
+| r20 | 23.3 / 53.6 / 65.0 | 14.4 / 30.9 / 31.5 |
+| ml | 23.9 / 47.0 / 48.5 | 14.9 / 36.5 / 38.3 |
+| r15 | 23.1 / 44.2 / 44.4 | 14.3 / 42.4 / 49.4 |
+| fugu (not an fcabr arm) | 6.0 / 76.9 / 86.7 | 5.0 / 58.1 / 72.6 |
+| robustmpc | 2.2 / 23.6 / 29.9 | 2.1 / 19.8 / 28.8 |
+| pensieve | 0.6 / 0.8 / 0.8 | 0.6 / 1.0 / 1.2 |
+  About 117 decisions per arm and run, so each browser p99 is roughly the top two values. The offline numbers on about 32,000 logged states per arm are the stable estimate.
