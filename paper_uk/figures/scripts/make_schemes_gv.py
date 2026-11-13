@@ -30,7 +30,7 @@ HEAD = f'''
 
 CONTROLLER = r'''digraph controller {
 ''' + HEAD + r'''
-  rankdir=LR; nodesep=0.25; ranksep=0.42;
+  rankdir=LR; nodesep=0.25; ranksep=0.42; splines=ortho;
   meas  [label="Вимірювання\nзавантаження:\nрозмір, час, RTT"];
   feat  [label="28 ознак\n(стандартизованих)"];
   net   [label="Нейромережевий\nпрогнозувальник\n28-256-256-180\nі калібрування", fillcolor="gray88"];
@@ -105,11 +105,11 @@ DECISION = r'''digraph decision {
   buf -> req [taillabel="так", labeldistance=1.2, labelangle=-60];
   buf -> wait [taillabel="ні", labeldistance=1.1, labelangle=80];
   wait -> buf;
-  fbT [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, color=black];
-  fbL [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, color=black];
-  fbT -> start [penwidth=2.2];
-  fbT -> fbL [dir=none, penwidth=2.2];
-  fbL -> req [dir=none, penwidth=2.2, xlabel="зворотний зв’язок через нове вимірювання"];
+  fbT [shape=point, width=0.02, height=0.02, label="", penwidth=0, style=filled, fillcolor=black, color=black];
+  fbL [shape=point, width=0.02, height=0.02, label="", penwidth=0, style=filled, fillcolor=black, color=black];
+  fbT -> start [penwidth=2.2, tailclip=false];
+  fbT -> fbL [dir=none, penwidth=2.2, tailclip=false, headclip=false];
+  fbL -> req [dir=none, penwidth=2.2, tailclip=false, xlabel="зворотний зв’язок через нове вимірювання"];
   {rank=same; fbL; req}
   {rank=same; fbT; start}
   {rank=same; k0; r3; k2; flag}
@@ -120,13 +120,13 @@ DECISION = r'''digraph decision {
 
 PROTOCOL = r'''digraph protocol {
 ''' + HEAD + r'''
-  rankdir=TB; nodesep=0.12; ranksep=0.22; splines=ortho;
+  rankdir=TB; nodesep=0.18; ranksep=0.22; splines=ortho;
   graph [fontsize=9]; node [fontsize=9, margin="0.04,0.03"]; edge [fontsize=9];
   ra [shape=plaintext, style="", label="Підготовка\l(до відбору\lданих)\l"];
   rb [shape=plaintext, style="", label="Виконання\l(показники\lзакрито)\l"];
   rc [shape=plaintext, style="", label="Перевірка\lі аналіз\l(один раз)\l"];
   s0 [label="Траси Puffer:\n10 місяців\n2025–2026 рр.", style="rounded,filled", fillcolor="gray88"];
-  s1 [label="1. Протокол і фіксація:\nгіпотези, допуски, критерій,\nкод (238 файлів)"];
+  s1 [label="1. Протокол і фіксація:\nгіпотези, допуски, критерій,\nкод, контрольні суми"];
   s2 [label="2. Випадковий\nвідбір 6000\nфрагментів трас\n(3000 + 3000)"];
   s3a [label="3а. Браузер: Chromium,\ndash.js, mahimahi\n(30 000 сеансів)"];
   s3b [label="3б. Трасовий\nсимулятор:\nті самі\nфрагменти трас"];
@@ -147,7 +147,7 @@ PROTOCOL = r'''digraph protocol {
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}
   {rank=same; rb; s3a; s3b}
-  s3a -> s3b [style=invis]; rb -> s3a [style=invis];
+  s3b -> s3a [style=invis]; rb -> s3b [style=invis];
   {rank=same; rc; s4; s5; s6; s7; s8}
   rc -> s4 [style=invis];
 }
