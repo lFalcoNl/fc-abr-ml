@@ -65,12 +65,12 @@ def make_reference(path: Path) -> None:
         pf.space_after = Pt(0)
         if name.startswith("Heading"):
             style_font(st, 12, bold=True)
-            pf.space_before = Pt(8)
-            pf.space_after = Pt(4)
+            pf.space_before = Pt(6)
+            pf.space_after = Pt(3)
             pf.keep_with_next = True
             pf.alignment = C if name in ("Heading 1", "Heading 2") else L
             if name == "Heading 3":
-                pf.first_line_indent = Mm(10)
+                pf.first_line_indent = Mm(12.5)
         elif name in ("Image Caption", "Caption"):
             style_font(st, 11)
             pf.alignment = C
@@ -95,7 +95,7 @@ def make_reference(path: Path) -> None:
         else:
             style_font(st, 12)
         if name in ("Body Text", "First Paragraph", "Normal"):
-            pf.first_line_indent = Mm(10)
+            pf.first_line_indent = Mm(12.5)
             pf.alignment = J
     for st in doc.styles:
         if st.type == 2 and st.name == "Verbatim Char":
