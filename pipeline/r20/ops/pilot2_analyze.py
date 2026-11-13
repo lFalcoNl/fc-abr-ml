@@ -4,7 +4,8 @@ rows of pipeline/realdash14/r20p2_run.sh (branches claude/r20p2-S, S = 0..18; sl
 (the R20 pilot kit's analyzer): the same scorer (realdash14/score_rows.score_window), the same paired estimator (per window mean over replays, a
 replay counts when both arms played it), recording-clustered bootstrap B = 10,000, seed 20052, and the same lines S1-S6 (smoke jobs) and P1-P7 (pilot
 jobs); see pipeline/r20/ops/pilot_analyze.py for their wording. Changes: slot r20 instead of r20b; one branch family for smoke and pilot (job "kind"
-in the slice files); smoke S1 covers all 8 arms; S5 latency also reported for every decision-service arm.
+in the slice files); S1 is counted as the plan words it ("0 harness errors"; coordinator 2026-11-13) and arm errors, missing and unscored
+sessions of all 8 arms are reported on their own line S1b (not a pass condition); S5 latency also reported for every decision-service arm.
 Added, descriptive (no pass/fail registered): PENSIEVE browser check of the port.
   E1 health: Pensieve sessions planned/played/errors, decision latency p50/p99, warm-up timings;
   E2 browser vs simulator agreement on the same windows (pilot rep 0 + smoke): per metric the browser mean, the simulator mean (--sim-pensieve rows),
@@ -83,13 +84,14 @@ def collect(kind: str, a: argparse.Namespace) -> dict:
 
 def _collect_all(a: argparse.Namespace) -> dict:
     import score_rows
-    br = "r20p2"
+    br = "r20p3" if getattr(a, "round", "p2") == "p3" else "r20p2"
+    pdir = "pilot3" if br == "r20p3" else "pilot2"
     vmaf = json.loads((KIT / "pipeline" / "r14" / "media" / "vmaf_table.json").read_text())
     ssim = json.loads((KIT / "pipeline" / "r14" / "media" / "ssim_table.json").read_text())
     jobs, rows, scores, unscored, sources = [], {}, {}, [], {}
     rt = {}
     for s in range(N_SLICES):
-        sl = json.loads((KIT / "pipeline" / "r20" / "pilot2" / "slices" / f"{s}.json").read_text())
+        sl = json.loads((KIT / "pipeline" / "r20" / pdir / "slices" / f"{s}.json").read_text())
         jobs += [{**j, "slice": s} for j in sl["jobs"]]
         tag = f"{br}-{s}"
         if a.dir:
@@ -260,8 +262,9 @@ def smoke(a: argparse.Namespace) -> dict:
     ident = json.loads(Path(a.identity).read_text()) if a.identity else None
     sim = json.loads(Path(a.sim_activity).read_text()) if a.sim_activity else None
     lines = {}
-    lines["S1 harness errors 0, all sessions present"] = (not comp["harness_errors"] and not comp["missing"] and not comp["arm_errors"] and not comp["unscored"],
-                                                         f"harness {len(comp['harness_errors'])}, arm errors {len(comp['arm_errors'])}, missing {len(comp['missing'])}, unscored {len(comp['unscored'])} of {comp['planned_sessions']}")
+    lines["S1 0 harness errors"] = (not comp["harness_errors"], f"harness errors {len(comp['harness_errors'])} of {comp['planned_sessions']} planned sessions")   # plan 5.2 wording: "0 harness errors"
+    lines["S1b arm errors, missing and unscored sessions (reported, not a pass condition)"] = (None, f"arm errors {len(comp['arm_errors'])} "
+        f"({sorted({e[2] for e in comp['arm_errors']})}), missing {len(comp['missing'])}, unscored {len(comp['unscored'])} of {comp['planned_sessions']}")
     comp["trees"].setdefault("ml", {}); comp["trees"].setdefault(CAND, {})
     tr_ok = set(comp["trees"]["ml"]) <= {R19N_TREE} and len(comp["trees"][CAND]) == 1
     if ident is None:
@@ -294,7 +297,7 @@ def smoke(a: argparse.Namespace) -> dict:
                 new_stall += 1
     vd = nn.get("metrics", {}).get("vmaf_mean", {})
     lines["S6 normal: no new stall, VMAF not lower"] = (new_stall == 0 and vd.get("diff", -1) >= 0, f"new stalls {new_stall}; VMAF diff {vd.get('diff')} [{vd.get('lo')}, {vd.get('hi')}]")
-    verdict = all(v[0] is True for v in lines.values())
+    verdict = all(v[0] is True for k, v in lines.items() if not k.startswith("S1b"))
     return {"kind": "smoke", "verdict_pass": verdict, "lines": {k: {"pass": v[0], "value": v[1]} for k, v in lines.items()},
             "completeness": comp, "decisions": {k: v for k, v in dec.items() if k != "per_window"}, "table": tab}
 
@@ -424,7 +427,8 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--kind", choices=("smoke", "pilot", "both"), default="both")
     ap.add_argument("--remote", default="origin")
-    ap.add_argument("--dir", default="", help="read <dir>/r20p2-S.jsonl (+ .logs.jsonl.gz) instead of the branches")
+    ap.add_argument("--dir", default="", help="read <dir>/r20p2-S.jsonl or r20p3-S.jsonl (+ .logs.jsonl.gz) instead of the branches")
+    ap.add_argument("--round", choices=("p2", "p3"), default="p2", help="p2: pilot 2 (claude/r20p2-S, pipeline/r20/pilot2); p3: pilot 3 (claude/r20p3-S, pipeline/r20/pilot3)")
     ap.add_argument("--sim-pensieve", default="")
     ap.add_argument("--sim-ml", default="")
     ap.add_argument("--sim-map", default="")
