@@ -36,7 +36,7 @@ GROUPS = {
     "tests": ["realdash14/tests/test_r20_warmup.py", "pipeline/r14/w3/r20/test_conf_r20.py", "realdash14/tests/test_fcabr_accel.py"],
     "pilot2": ["pipeline/r20/pilot2/draw_r20p2.py", "pipeline/r20/pilot2/R20P2_DRAW.json", "pipeline/realdash14/r20p2_run.sh", "pipeline/r20/ops/PILOT_WORKER_R20.md",
                "pipeline/r20/ops/pilot2_analyze.py"],
-    "preregistration": ["pipeline/r20/R20_PREREG.md"],
+    "preregistration": ["pipeline/r20/R20_PREREG.md", "realdash14/r20_verdict.py", "pipeline/r20/verdict_selftest.txt"],
 }
 DIR_GROUPS = {                                       # every tracked file under these directories
     "arm_code_fcabr": "pipeline/r14/fcabr/fcabr",
@@ -45,6 +45,7 @@ DIR_GROUPS = {                                       # every tracked file under 
     "simulator_r20": "pipeline/r14/w3/r20",
     "pensieve": "pipeline/r20/pensieve",
     "pensieve_arm": "pipeline/r14/pensieve20",
+    "power": "pipeline/r20/power",
     "sim_preflight_dev_rows": "pipeline/r14/w3/cand15/runs/m",
 }
 PENDING = ["pipeline/r20/REGISTERED", "pipeline/r20/draw/DRAW20.json", "pipeline/r20/draw/draw20.json", "pipeline/r20/draw/draw20.json.sha256",
@@ -94,7 +95,7 @@ def build(W):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--W", type=int, default=45)
+    ap.add_argument("--W", type=int, default=44)
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--status", action="store_true")
     a = ap.parse_args()

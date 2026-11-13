@@ -8,7 +8,7 @@ time the lowest rung (R0 kbps of media_spec.json) would need beyond play_s at th
 Split: longest-processing-time greedy (windows by expected duration descending, ties by list id; each to the slice with the smallest load, ties by
 the lowest slice number).  A replay list (R20_REPLAY_LIST, whole windows) bypasses the split: all listed windows, replay index rep.
 
-    python3 -I realdash14/r20_slices.py --tier-json DRAW.json --windows-npz PREFIX --arms a,b,... --W 45 --K 3 --out JOBS.json
+    python3 -I realdash14/r20_slices.py --tier-json DRAW.json --windows-npz PREFIX --arms a,b,... --W 44 --K 3 --out JOBS.json
     python3 -I realdash14/r20_slices.py ... --plan                 # loads and counts of all W slices (for the freeze manifest / worker map)
 Options: --replay-list FILE (json list of window ids or of {"w": id}), --rep N (default 0, replays 1), --ids FILE (local test: only these ids,
 browser flag ignored), --play-s (default 100)."""
@@ -73,7 +73,7 @@ def main() -> None:
     ap.add_argument("--tier-json", required=True)
     ap.add_argument("--windows-npz", required=True, help="selwin prefix (r19_tier_convert output): PREFIX.npz")
     ap.add_argument("--arms", required=True)
-    ap.add_argument("--W", type=int, default=45)
+    ap.add_argument("--W", type=int, default=44)
     ap.add_argument("--K", type=int, default=-1)
     ap.add_argument("--out", default="")
     ap.add_argument("--plan", action="store_true")
