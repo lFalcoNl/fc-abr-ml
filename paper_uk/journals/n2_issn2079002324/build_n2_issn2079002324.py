@@ -116,11 +116,13 @@ def make_reference(path: Path) -> None:
             style_font(st, 9, italic=True)
             pf.alignment = C
             pf.space_after = Pt(4)
+            pf.keep_with_next = True
         elif name == "AboutBlock":
             style_font(st, 9)
             pf.alignment = J
             pf.first_line_indent = Mm(7.5)
             pf.space_after = Pt(3)
+            pf.keep_with_next = True  # the author details stay together instead of leaving one line on a new page
         elif name in ("Image Caption", "Caption"):
             style_font(st, 9)
             pf.alignment = C
