@@ -1551,3 +1551,7 @@ B. Disclosures (R16 report and paper): m7 (12:25Z entry: the archive held trace 
 - The same normal-network weakness appeared in pilot 2 and the simulator does not show it (the lever spends a full buffer on rungs near link capacity; browser capacity drops then cause stalls).
 - Rule fixed before pilot 3 (entry "G1 fails..."): any failed line means plan 4.5 applies. **R20b is not an arm of the confirmatory R20.** It is reported as a candidate that won clearly in slow networks in two browser pilots but failed the do-no-harm line in normal networks.
 - R20 confirmatory arms are now 7: R19n, R15, dash.js ThroughputRule, dash.js BOLA, Puffer RobustMPC, Puffer Fugu, Pensieve. The prereg is revised (V4) for the 7 arms with R19n as the ML arm before any freeze or draw.
+
+## 2026-11-13 13:28 (UTC+2) R20 paused by the owner before freeze; progress saved; back to the Ukrainian article
+- Owner (verbatim): "for now save all progress and knowleeedge and contnitue with urainin publishings".
+- State: no freeze, no registration, no draw; the 8 pool months unread. Kit freeze candidate 2 fc5f1f09 failed independent review 1 (pipeline/r20/freeze/REVIEW_FREEZE_1.md); the kit builder finishes the fixes and stops. Everything needed to resume is in HANDOFF_R20.md; scoping, development, Pensieve, pilot and G1 records are under pipeline/r20/.
