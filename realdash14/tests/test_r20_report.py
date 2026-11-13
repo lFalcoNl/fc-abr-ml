@@ -152,7 +152,7 @@ def test_clean_report_interface_for_the_verdict(small):
     assert all(x["source"] == "claude/r20-%d" % where(br, i)[1] for i, x in w.items())
     assert (out / "replay_windows.json").read_text().strip() == "[]"
     p, wins, scores = V.load_report(out)
-    assert V.check_report(p, wins, scores, "browser", {"slow": 10, "normal": 8}) == []
+    assert V.check_report(p, wins, scores, "browser", {"slow": 10, "normal": 8}, *_launch_and_draw(p, d)) == []
 
 
 ID7 = ("ml", "r15", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu", "pensieve")
@@ -250,7 +250,7 @@ def test_run_level_fields_refuse(small):
     t.mkdir()
     out, prov, w = run(t, clean_branches(draw), draw, d, extra_row=lambda pf, k, i: {"env_hardware": None})
     p, wins, scores = V.load_report(out)
-    assert any("env_hardware" in r for r in V.check_report({**p, "verdict_input": "OK"}, wins, scores, "browser", {"slow": 10, "normal": 8}))
+    assert any("env_hardware" in r for r in V.check_report({**p, "verdict_input": "OK"}, wins, scores, "browser", {"slow": 10, "normal": 8}, *_launch_and_draw(p, d)))
 
 
 def test_rows_outside_tier_unregistered_slot_launch_and_name(small):
@@ -303,9 +303,9 @@ def test_registered_sizes_pass_the_verdict_verify(tmp_path):
     out, prov, w = run(tmp_path, clean_branches(draw), draw, d)
     assert prov["verdict_input"] == "OK", prov["refusal_reasons"]
     p, wins, scores = V.load_report(out)
-    assert V.check_report(p, wins, scores, "browser", V.N_STRATUM["browser"]) == []
+    assert V.check_report(p, wins, scores, "browser", V.N_STRATUM["browser"], *_launch_and_draw(p, d)) == []
     r = subprocess.run([sys.executable, str(ROOT / "realdash14" / "r20_verdict.py"), "--report", str(out), "--run", "browser", "--mode", "verify",
-                        "--out", str(tmp_path / "v")], capture_output=True, text=True, cwd=ROOT)
+                        "--out", str(tmp_path / "v"), *_verdict_cli_args(p, d, tmp_path)], capture_output=True, text=True, cwd=ROOT)
     print(r.stdout[-2000:], r.stderr[-2000:])
     if "REFUSED: sealed_guard.py" in r.stdout or "REFUSED: r20_sealed_check.py" in r.stdout:
         pytest.skip("verdict CLI guards refuse in this checkout; check_report passed above")
@@ -315,3 +315,17 @@ def test_registered_sizes_pass_the_verdict_verify(tmp_path):
 def test_no_hardcoded_identities():
     t = (ROOT / "realdash14" / "r20_report.py").read_text()
     assert "srch_abm" not in t and "b92fedba" not in t and "4c6f982e" not in t
+
+def _launch_and_draw(prov, draw_dir):
+    """The verdict's mandatory launch-line shas and draw20.json (freeze review 1, verdict defect 4)."""
+    import json as _j
+    sh = prov["draw_files_sha256"]
+    return {"draw20.json": sh["draw20.json"], "draw20_windows.npz": sh["draw20_windows.npz"]}, _j.loads((Path(draw_dir) / "draw20.json").read_text())
+
+
+def _verdict_cli_args(prov, draw_dir, tmp):
+    import json as _j
+    launch, _ = _launch_and_draw(prov, draw_dir)
+    lf = Path(tmp) / "launch_shas.json"
+    lf.write_text(_j.dumps(launch))
+    return ["--launch-shas", str(lf), "--draw-json", str(Path(draw_dir) / "draw20.json")]
