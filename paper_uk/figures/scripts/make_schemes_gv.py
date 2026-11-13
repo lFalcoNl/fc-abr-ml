@@ -105,11 +105,11 @@ DECISION = r'''digraph decision {
   buf -> req [taillabel="так", labeldistance=1.2, labelangle=-60];
   buf -> wait [taillabel="ні", labeldistance=1.1, labelangle=80];
   wait -> buf;
-  fbT [shape=point, width=0.018, height=0.018, label="", style=filled, fillcolor=black, penwidth=0];
-  fbL [shape=point, width=0.018, height=0.018, label="", style=filled, fillcolor=black, penwidth=0];
-  fbT -> start [style=bold];
-  fbT -> fbL [dir=none, style=bold];
-  fbL -> req [dir=none, style=bold, xlabel="зворотний зв'язок через нове вимірювання"];
+  fbT [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, penwidth=0];
+  fbL [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, penwidth=0];
+  fbT -> start [penwidth=2.2];
+  fbT -> fbL [dir=none, penwidth=2.2];
+  fbL -> req [dir=none, penwidth=2.2, xlabel="зворотний зв'язок через нове вимірювання"];
   {rank=same; fbL; req}
   {rank=same; fbT; start}
   {rank=same; k0; r3; k2; flag}
@@ -126,7 +126,7 @@ PROTOCOL = r'''digraph protocol {
   rb [shape=plaintext, style="", label="Виконання\l(показники\lприховано)\l"];
   rc [shape=plaintext, style="", label="Перевірка\lі аналіз\l(один раз)\l"];
   s0 [label="Траси Puffer:\n10 місяців\n2025–2026 рр.", style="rounded,filled", fillcolor="gray88"];
-  s1 [label="1. Протокол і фіксація:\nгіпотези, межі, критерій,\nкод (238 файлів)"];
+  s1 [label="1. Протокол і фіксація:\nгіпотези, допуски, критерій,\nкод (238 файлів)"];
   s2 [label="2. Випадковий\nвідбір 6000\nфрагментів трас\n(3000 + 3000)"];
   s3a [label="3а. Браузер: Chromium,\ndash.js, mahimahi\n(30 000 сеансів)"];
   s3b [label="3б. Трасовий\nсимулятор:\nті самі\nфрагменти трас"];
@@ -143,7 +143,7 @@ PROTOCOL = r'''digraph protocol {
   s3a -> s4; s3b -> s4;
   s4 -> s5;
   s5 -> s6 [taillabel="так", labeldistance=1.1, labelangle=80];
-  s5 -> s3a [style=dashed, constraint=false];
+  s5 -> s3a [style=dashed, constraint=false, taillabel="ні", labeldistance=1.3, labelangle=-40];
   rl [shape=plaintext, style="", label="Штрихова лінія позначає\lвідповідь «ні» і повторне\lвідтворення за правилом\l"];
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}

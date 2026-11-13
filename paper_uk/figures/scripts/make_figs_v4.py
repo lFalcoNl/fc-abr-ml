@@ -8,7 +8,7 @@ intervals), not derived advantages.
 
 Data: read-only from ../data (committed result files of the confirmatory experiment; nothing is recomputed).
 Every chart is drawn at its printed size (16 cm wide), 300 dpi.
-Usage: cd paper_uk/figures/scripts && python3 make_figs_v4.py   -> ../fig05_values_v4.png, ../fig06_timeline_v4.png
+Usage: cd paper_uk/figures/scripts && python3 make_figs_v4.py   -> ../fig03_screenshot_v3.png, ../fig05_values_v4.png, ../fig06_timeline_v4.png
 """
 from __future__ import annotations
 
@@ -136,6 +136,45 @@ def fig_timeline():
     save(fig, "fig06_timeline_v4")
 
 
+def fig_screenshot():
+    """Fig. 3: the real screenshot of the bench page (journals/tit/figs/screenshot/bench_raw.png, made by run_shot.sh)
+    with a thin frame. The read-only panel on the right was added to the page by shot.js for the screenshot; its second
+    line is re-set here in the same font and size with the term of the article («рівень якості»), the values
+    (5/8, 1965 кбіт/с, 960×400) are unchanged. The white page background is extended to the right so that the longer
+    line fits."""
+    from PIL import ImageDraw, ImageFont
+    raw = Image.open(HERE.parents[1] / "journals" / "tit" / "figs" / "screenshot" / "bench_raw.png").convert("RGB")
+    a = np.asarray(raw)
+    dark = (a[:, 520:, :].sum(axis=2) < 380)
+    rows = np.where(dark.any(axis=1))[0]
+    # text lines of the panel: runs of rows with ink, split at gaps
+    runs, start = [], rows[0]
+    for r0, r1 in zip(rows[:-1], rows[1:]):
+        if r1 - r0 > 3:
+            runs.append((start, r0)); start = r1
+    runs.append((start, rows[-1]))
+    assert len(runs) == 5, runs
+    x0 = 520 + int(np.where(dark.any(axis=0))[0][0])
+    step = (runs[4][0] - runs[0][0]) / 4  # line pitch, px
+    im = Image.new("RGB", (raw.width + 190, raw.height), (255, 255, 255))
+    im.paste(raw, (0, 0))
+    d = ImageDraw.Draw(im)
+    top = int(round(runs[0][0] + step - 12))
+    d.rectangle([x0 - 4, top, im.width, int(round(top + step - 1))], fill=(255, 255, 255))
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", 42)
+    # baseline of the line above: bottom of its ink without descenders ("dash.js 4.7.4, ThroughputRule" has j, g, p)
+    ref = "буфер 4,1 с"  # line 3 as captured: used to find the vertical offset of the font
+    bb = d.textbbox((0, 0), ref, font=font)
+    y = runs[2][0] - bb[1] - step
+    d.text((x0 - d.textbbox((0, 0), "р", font=font)[0], round(y)), "рівень якості 5/8: 1965 кбіт/с, 960×400",
+           font=font, fill=(0, 0, 0))
+    framed = Image.new("RGB", (im.width + 6, im.height + 6), (90, 90, 90))
+    framed.paste(im, (3, 3))
+    framed.save(OUT / "fig03_screenshot_v3.png", dpi=(300, 300), optimize=True)
+    print("wrote fig03_screenshot_v3.png", framed.size)
+
+
 if __name__ == "__main__":
+    fig_screenshot()
     fig_values()
     fig_timeline()
