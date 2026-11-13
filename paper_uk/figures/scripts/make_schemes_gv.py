@@ -37,10 +37,10 @@ CONTROLLER = r'''digraph controller {
   scen  [label="Рівні прогнозу\n15 × 12 →\nсценарії P05,\nP20, P50 (128 с)"];
   plan  [label="Планувальник\nз моделлю\nпрогравача:\nцільова функція (4),\nваги (5)", fillcolor="gray88"];
   ramp  [label="Правило\nрозгону (6),\nрішення k = 2:\nваги, κ₁ = 0", style="filled,dashed"];
-  pick  [label="Щабель\nсегмента k\nі режим\nfastSwitch"];
+  pick  [label="Рівень якості\nсегмента k\nі режим\nfastSwitch"];
   player[label="Програвач\ndash.js\n(власне\nправило ABR)"];
   link  [label="Мережа:\nтраса Puffer\nу mahimahi"];
-  state [label="Стан\nпрогравача:\nбуфер, щабель"];
+  state [label="Стан\nпрогравача:\nбуфер,\nрівень якості"];
   {rank=same; meas; fb; link}
   {rank=same; feat; player}
   {rank=same; net; pick; state}
@@ -64,19 +64,19 @@ DECISION = r'''digraph decision {
   graph [fontsize=9]; node [fontsize=9, margin="0.06,0.03"]; edge [fontsize=9];
   start [label="Рішення\nдля сегмента k", style="rounded,filled", fillcolor="gray88"];
   k0    [label="k = 0?", shape=diamond, margin="0.02,0.02"];
-  r3    [label="Щабель 3\n(730 кбіт/с)"];
+  r3    [label="Рівень якості 3\n(730 кбіт/с)"];
   hist  [label="До історії: розмір,\nчас і RTT сегмента\nk − 1; 28 ознак"];
   fc    [label="Імовірнісний прогноз\nі калібрування"];
   sc    [label="Сценарії P05, P20, P50\n(128 с, останній RTT)"];
   k2    [label="k = 2\nі умова (6)?", shape=diamond, fixedsize=true, width=1.45, height=0.55];
   flag  [label="Розгін\nувімкнено"];
-  act   [label="Розгін, k ≤ 8,\nпочатковий щабель?", shape=diamond, fixedsize=true, width=1.95, height=0.62];
+  act   [label="Розгін, k ≤ 8,\nпочатковий\nрівень якості?", shape=diamond, fixedsize=true, width=2.1, height=0.8];
   wr    [label="w = (0,2; 0,3; 0,5),\nштраф першого\nперемикання 0"];
   wb    [label="w = (0,5; 0,3; 0,2),\nштраф першого\nперемикання κ|Δ|"];
   play  [label="Відтворення\nпочалося?", shape=diamond, fixedsize=true, width=1.5, height=0.55];
   fs2   [label="Обидва режими\nfastSwitch"];
   fs1   [label="Звичайний\nрежим"];
-  loop  [label="Для кожного щабля r і сценарію j:\nперший сегмент r + 6 жадібних\nкроків (|Δr| ≤ 2) → J за (4); V(r) за (5);\nвибір arg max V (за рівності нижчий)"];
+  loop  [label="Для кожного рівня якості r\nі сценарію j:\nперший сегмент r + 6 жадібних\nкроків (|Δr| ≤ 2) → J за (4); V(r) за (5);\nвибір arg max V (за рівності нижчий)"];
   buf   [label="Буфер уміщує\nще один сегмент?", shape=diamond, fixedsize=true, width=1.9, height=0.62];
   wait  [label="Очікування\n(буфер\nзменшується)"];
   req   [label="Запит сегмента k у dash.js\nбез переривання; k ← k + 1", style="rounded,filled", fillcolor="gray88"];
