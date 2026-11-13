@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+"""Result charts v4 of the base article (paper_uk/src/article_src.md).
+
+Plain engineering style as in a hand-made spreadsheet chart: Liberation Serif (metrics of Times New Roman, the font of
+the article), horizontal axis labels, light grid, FC-ABR in dark grey and the other algorithms in light grey, panel
+letters under the panels. The charts show measured values of every algorithm (means over sessions with 95 % confidence
+intervals), not derived advantages.
+
+Data: read-only from ../data (committed result files of the confirmatory experiment; nothing is recomputed).
+Every chart is drawn at its printed size (16 cm wide), 300 dpi.
+Usage: cd paper_uk/figures/scripts && python3 make_figs_v4.py   -> ../fig05_values_v4.png, ../fig06_timeline_v4.png
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
+from PIL import Image  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parent / "data"
+OUT = HERE.parent
+CM = 1 / 2.54
+plt.rcParams.update({
+    "font.family": "Liberation Serif", "font.size": 9, "axes.labelsize": 9, "xtick.labelsize": 9,
+    "ytick.labelsize": 9, "legend.fontsize": 9, "axes.linewidth": 0.6, "xtick.major.width": 0.6,
+    "ytick.major.width": 0.6, "xtick.major.size": 3, "ytick.major.size": 3, "lines.linewidth": 1.0,
+    "axes.spines.top": True, "axes.spines.right": True,
+})
+
+ARMS = ["ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"]
+NAME = {"ml": "FC-ABR", "dashjs_throughput": "ThroughputRule", "dashjs_bola": "BOLA", "robustmpc": "RobustMPC",
+        "fugu": "Fugu"}
+DARK, LIGHT = "0.3", "0.82"
+# line charts: series told apart by line type and marker, FC-ABR solid and thicker
+LINE = {"ml": ("-", "o", 1.8, "0"), "dashjs_throughput": ((0, (6, 2.5)), "v", 1.0, "0"),
+        "dashjs_bola": ((0, (6, 2, 1.2, 2)), "^", 1.0, "0"), "robustmpc": ((0, (1.2, 1.5)), "s", 1.1, "0"),
+        "fugu": ((0, (3, 1.5, 1.2, 1.5, 1.2, 1.5)), "D", 1.0, "0")}
+
+
+def load(n):
+    return json.loads((DATA / n).read_text())
+
+
+def uk(x, d=1):
+    return f"{x:.{d}f}".replace(".", ",").replace("-", "−")
+
+
+def comma(ax, axis="x"):
+    f = matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.10g}".replace(".", ",").replace("-", "−"))
+    (ax.xaxis if axis == "x" else ax.yaxis).set_major_formatter(f)
+
+
+def save(fig, name):
+    p = OUT / f"{name}.png"
+    fig.savefig(p, dpi=300)
+    plt.close(fig)
+    im = Image.open(p).convert("RGB")
+    im.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(p, dpi=(300, 300), optimize=True)
+    print("wrote", p.name, im.size)
+
+
+def fig_values():
+    """Fig. 5: mean QoE, mean VMAF and stalls per session of the five algorithms, slow and normal networks."""
+    NM = load("natural_mix_arms.json")["metrics"]
+    cols = [("yin_qoe_bitrate", "QoE, ум. од.", 0), ("vmaf_mean", "Середній VMAF, бали", 1),
+            ("stall_count", "Кількість зупинок на сеанс", 2)]
+    rows = [("slow", "а"), ("normal", "б")]
+    fig, axs = plt.subplots(2, 3, figsize=(16 * CM, 8.6 * CM), sharey=True)
+    y = np.arange(len(ARMS))[::-1]
+    for r, (st, letter) in enumerate(rows):
+        for c, (m, label, dg) in enumerate(cols):
+            ax = axs[r, c]
+            v = np.array([NM[m][a][st + "_mean"] for a in ARMS])
+            lo = np.array([NM[m][a][st + "_ci95"][0] for a in ARMS])
+            hi = np.array([NM[m][a][st + "_ci95"][1] for a in ARMS])
+            ax.barh(y, v, height=0.62, color=[DARK if a == "ml" else LIGHT for a in ARMS], edgecolor="0", lw=0.6,
+                    zorder=2)
+            ax.errorbar(v, y, xerr=[v - lo, hi - v], fmt="none", ecolor="0", lw=0.7, capsize=1.8, zorder=3)
+            dgt = 3 if (m == "stall_count" and st == "normal") else dg
+            right = 115 if m == "vmaf_mean" else max(hi) * 1.32
+            for yi, vi, hii in zip(y, v, hi):
+                ax.text(hii + right * 0.015, yi, uk(vi, dgt), va="center", ha="left", fontsize=8.5)
+            ax.set_xlim(0, right)
+            if m == "vmaf_mean":
+                ax.set_xticks([0, 25, 50, 75, 100])
+            else:
+                ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4))
+            ax.grid(axis="x", color="0.88", lw=0.5, zorder=0)
+            ax.tick_params(axis="y", length=0)
+            comma(ax)
+            if r == 0:
+                ax.set_title(label, fontsize=9)
+        axs[r, 0].set_yticks(y)
+        axs[r, 0].set_yticklabels([NAME[a] for a in ARMS])
+    fig.subplots_adjust(left=0.155, right=0.985, top=0.93, bottom=0.13, wspace=0.12, hspace=0.45)
+    for r, (st, letter) in enumerate(rows):
+        word = "повільні мережі (3000 фрагментів трас)" if st == "slow" else "нормальні мережі (3000 фрагментів трас)"
+        bb = axs[r, 1].get_position()
+        fig.text(0.57, bb.y0 - 0.075, f"{letter}) {word}", ha="center", va="top", fontsize=9)
+    save(fig, "fig05_values_v4")
+
+
+def fig_timeline():
+    """Fig. 6: mean course of a session in slow networks: video bitrate, buffer level, stalls since the start."""
+    d = load("avg_timelines.json")
+    t = np.array(d["t_s"])
+    S = d["strata"]["slow"]
+    panels = [("bitrate", "Бітрейт відео, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
+              ("cum_stalls", "Кількість зупинок", "в")]
+    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 6.4 * CM))
+    for ax, (k, ylab, letter) in zip(axs, panels):
+        for a in ARMS:
+            ls, mk, lw, col = LINE[a]
+            ax.plot(t, np.array(S[a][k]), ls=ls, lw=lw, color=col, marker=mk, markevery=(10, 20), ms=3.6,
+                    mfc="0" if a == "ml" else "white", mec=col, mew=0.7)
+        ax.set_xlim(0, 100)
+        ax.set_xticks([0, 20, 40, 60, 80, 100])
+        ax.set_ylim(0, None)
+        ax.set_ylabel(ylab)
+        ax.set_xlabel(f"Час, с\n{letter})")
+        ax.grid(color="0.88", lw=0.5)
+        comma(ax, "y")
+    handles = [Line2D([], [], ls=LINE[a][0], marker=LINE[a][1], lw=LINE[a][2], color=LINE[a][3], ms=3.6,
+                      mfc="0" if a == "ml" else "white", mec=LINE[a][3], mew=0.7) for a in ARMS]
+    fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=True, fancybox=False,
+               edgecolor="0", framealpha=1, handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
+    fig.subplots_adjust(left=0.065, right=0.975, top=0.86, bottom=0.25, wspace=0.34)
+    save(fig, "fig06_timeline_v4")
+
+
+if __name__ == "__main__":
+    fig_values()
+    fig_timeline()
