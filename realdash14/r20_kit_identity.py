@@ -55,9 +55,14 @@ def check_frozen(ident):
             bad.append(f"{s}: tree_sha256 {h[:12]} != table {ident[s]['tree_sha256'][:12]}")
     p = ident["pensieve"]
     if p.get("status") != "pending":
-        f = ROOT / p["adapter"]
-        if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != p.get("adapter_sha256"):
-            bad.append(f"pensieve: adapter {p['adapter']} absent or sha256 != table")
+        for k in ("adapter", "model", "meta"):
+            if k not in p and k != "adapter":
+                continue
+            f = ROOT / p[k]
+            if not f.is_file() or hashlib.sha256(f.read_bytes()).hexdigest() != p.get(f"{k}_sha256"):
+                bad.append(f"pensieve: {k} {p[k]} absent or sha256 != table")
+        if "meta" in p and (ROOT / p["meta"]).is_file() and json.loads((ROOT / p["meta"]).read_text()).get("actor_npz_sha256") != p.get("model_sha256"):
+            bad.append("pensieve: meta actor_npz_sha256 != table model_sha256")
     return bad
 
 

@@ -60,7 +60,9 @@ def unit(tmp: Path, env: dict):
     assert CF.SLOTS == {"ml": "r19n", "r20": "r20b_5", "r15": CF.R15_CONFIG}, CF.SLOTS
     assert CF.TREES["ml"].startswith("4c6f982e") and CF.TREES["r20"].startswith("2b414315") and CF.TREES["r15"].startswith("b92fedba")
     assert CF.TREES["r20"] == json.loads((ROOT / "pipeline" / "r20" / "IDENTITY_R20P.json").read_text())["slots"]["r20b"]["tree_sha256"]
-    assert t["pensieve"]["status"] == "pending"
+    assert t["pensieve"]["status"] in ("pending", "frozen")
+    pend = tmp / "pending.json"                                     # a scratch table with the slot pending (the kit's own table is frozen since the merge)
+    pend.write_text(json.dumps({"slots": dict(t, pensieve={"name": "pensieve", "status": "pending", "adapter": "pipeline/r20/pensieve/sim_adapter.py"})}))
     bad = tmp / "bad.json"
     bad.write_text(json.dumps({"slots": {k: v for k, v in t.items() if k != "pensieve"}}))
     try:
@@ -71,7 +73,7 @@ def unit(tmp: Path, env: dict):
     assert not accepted, "identity without pensieve slot accepted"
     # pensieve hook
     try:
-        CF.pensieve_adapter()
+        CF.pensieve_adapter(pend)
         raise AssertionError("pending pensieve accepted")
     except CF.PensievePending as e:
         assert "PENDING" in str(e)
@@ -94,13 +96,15 @@ def unit(tmp: Path, env: dict):
         raise AssertionError("absent adapter accepted")
     except CF.PensievePending as e:
         assert "absent" in str(e)
-    # part refusals through the CLI (no FCABR_PATH needed: refusal happens first)
-    for part in ("pensieve", "all"):
-        r = run(["rows", "none_j0", "0/8", part], env, check=False)
-        assert r.returncode != 0 and "PENSIEVE PENDING" in r.stderr and "REFUSED" in r.stderr, (part, r.stderr[-400:])
-    os.environ["R20_SIM_ALLOW_PENDING"] = "1"
-    assert CF.resolve_parts("all")[:3] == (True, True, False)
-    del os.environ["R20_SIM_ALLOW_PENDING"]
+    # the kit's own table: pensieve frozen since the merge of claude/r20-pensieve -> the adapter validates and "all" includes it
+    # (the pending refusals are covered above with scratch tables)
+    if CF.identity()["pensieve"].get("status") == "frozen":
+        ad = CF.pensieve_adapter()
+        assert ad.ROW_KEY == "pensieve" and CF.resolve_parts("all")[:3] == (True, True, True)
+    else:
+        for part in ("pensieve", "all"):
+            r = run(["rows", "none_j0", "0/8", part], env, check=False)
+            assert r.returncode != 0 and "PENSIEVE PENDING" in r.stderr and "REFUSED" in r.stderr, (part, r.stderr[-400:])
     assert CF.resolve_parts("ml")[:3] == (True, False, False) and CF.resolve_parts("comps")[:3] == (False, True, False)
     r = run(["rows", "final_j0", "0/8", "comps"], env, check=False)
     assert r.returncode != 0
@@ -142,11 +146,17 @@ def unit(tmp: Path, env: dict):
 
 def e2e(env: dict):
     assert env.get("FCABR_PATH") and env.get("R15_MAIN"), "e2e needs FCABR_PATH and R15_MAIN"
+    sys.path.insert(0, str(HERE))
+    import conf_r20 as CF0
     for k in (0, 1):
         r = run(["rows", "none_j0", f"{k}/2", "ml"], env)
         print(r.stdout.strip().splitlines()[-1])
     r = run(["rows", "none_j0", "0/1", "comps"], env)
     print(r.stdout.strip().splitlines()[-1])
+    pens = CF0.identity()["pensieve"].get("status") == "frozen"
+    if pens:
+        r = run(["rows", "none_j0", "0/1", "pensieve"], env)
+        print(r.stdout.strip().splitlines()[-1])
     sys.path.insert(0, str(HERE))
     import conf_r20 as CF
     outd = C / "runs" / "m" / OUT
@@ -156,9 +166,11 @@ def e2e(env: dict):
     for key in CF.COMPS.values():
         assert (outd / f"{key}.s0of1.jsonl").is_file(), key
         assert CF.count_ids(key, outd) == NW, (key, CF.count_ids(key, outd))
+    if pens:
+        assert (outd / "pensieve.s0of1.jsonl").is_file() and CF.count_ids("pensieve", outd) == NW, CF.count_ids("pensieve", outd)
     r = run(["count"], env)
     print(r.stdout.strip())
-    print("E2E_OK", {k: CF.count_ids(k, outd) for k in [*CF.SLOTS.values(), *CF.COMPS.values()]})
+    print("E2E_OK", {k: CF.count_ids(k, outd) for k in [*CF.SLOTS.values(), *CF.COMPS.values(), *(["pensieve"] if pens else [])]})
 
 
 def main():

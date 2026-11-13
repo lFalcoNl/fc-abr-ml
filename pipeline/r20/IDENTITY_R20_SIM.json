@@ -1,10 +1,34 @@
 {
  "schema": 1,
- "note": "R20 SIMULATOR arm identity table, the single source of pipeline/r14/w3/r20/conf_r20.py. Slot -> fcabr config (= rows file key). ml = R19n exactly as frozen; r20 = R20b, overlay r20b_5 of fcabr/variants/r20.py on r19n (tree from IDENTITY_R20P.json, = fcabr named.tree_sha256('r20b_5')); r15 = frozen R15 N3c-B3, a FULL arm in R20 (not descriptive). pensieve is a hook: status pending until the adapter (pipeline/r20/pensieve/sim_adapter.py, branch claude/r20-pensieve) is delivered and pinned here (status frozen, adapter, adapter_sha256, key, tree_sha256, frozen_verified).",
+ "note": "R20 SIMULATOR arm identity table, the single source of pipeline/r14/w3/r20/conf_r20.py. Slot -> fcabr config (= rows file key). ml = R19n exactly as frozen; r20 = R20b, overlay r20b_5 of fcabr/variants/r20.py on r19n (tree from IDENTITY_R20P.json, = fcabr named.tree_sha256('r20b_5')); r15 = frozen R15 N3c-B3, a FULL arm in R20 (not descriptive). pensieve: frozen; adapter pipeline/r20/pensieve/sim_adapter.py runs the coordinator's pipeline/r14/pensieve20 arm (merged from claude/r20-pensieve); tree_sha256 = sha256 over the arm's files (sim_adapter.tree_sha256).",
  "slots": {
-  "ml": {"name": "r19n", "config": "r19n", "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93", "frozen_verified": true},
-  "r20": {"name": "r20b", "config": "r20b_5", "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333", "frozen_verified": true},
-  "r15": {"name": "frozen R15 (N3c-B3)", "config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch", "tree_sha256": "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1", "frozen_verified": true},
-  "pensieve": {"name": "pensieve", "status": "pending", "adapter": "pipeline/r20/pensieve/sim_adapter.py"}
+  "ml": {
+   "name": "r19n",
+   "config": "r19n",
+   "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
+   "frozen_verified": true
+  },
+  "r20": {
+   "name": "r20b",
+   "config": "r20b_5",
+   "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+   "frozen_verified": true
+  },
+  "r15": {
+   "name": "frozen R15 (N3c-B3)",
+   "config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch",
+   "tree_sha256": "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1",
+   "frozen_verified": true
+  },
+  "pensieve": {
+   "name": "pensieve",
+   "status": "frozen",
+   "frozen_verified": true,
+   "adapter": "pipeline/r20/pensieve/sim_adapter.py",
+   "adapter_sha256": "8ffd84e933822b743bff9d8a381d4c631bfdeac8fc1d8eb2bd859b0b9da06bae",
+   "key": "pensieve",
+   "tree_sha256": "bac4d0d3dc6a48fbb1ea15bc7eacca5f178d333fe0eadf7e2dff4325a039ff1d",
+   "arm_code": "pipeline/r14/pensieve20 (run_pensieve.py over cand15/run_screen2.py; actor sha256 8c4672d4...)"
+  }
  }
 }

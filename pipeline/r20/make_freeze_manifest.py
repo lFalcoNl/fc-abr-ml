@@ -19,7 +19,7 @@ GROUPS = {
     "harness_r19_files_current": HARNESS,
     "kit_scripts": ["pipeline/realdash14/r20_run.sh", "pipeline/realdash14/materialize_r20.sh", "realdash14/r20_kit_identity.py", "realdash14/r20_slices.py",
                     "realdash14/r20_complete.py", "realdash14/play20.py", "realdash14/r19_tier_convert.py", "realdash14/selwin.py", "realdash14/sealed_guard.py",
-                    "realdash14/r19_sealed_check.py", "realdash14/r20_sealed_check.py", "realdash14/r20_harness_check.py", "realdash14/r20_identity.py", "pipeline/r20/make_freeze_manifest.py"],
+                    "realdash14/r19_sealed_check.py", "realdash14/r20_sealed_check.py", "realdash14/r20_harness_check.py", "realdash14/r20_identity.py", "pipeline/r20/make_freeze_manifest.py", "realdash14/pensieve_parity.py"],
     "docs_and_ops": ["pipeline/r20/KIT_README.md", "pipeline/r20/ops/RUN_WORKER.md", "pipeline/r20/ops/SIM_SHARD_R20.md", "pipeline/r20/ops/sim_env.sh", "pipeline/r20/HARNESS_R20.json"],
     "identity": ["pipeline/r20/IDENTITY_R20.json", "pipeline/r20/IDENTITY_R20_SIM.json", "pipeline/r20/IDENTITY_R20P.json",
                  "pipeline/r19/freeze/r19n/IDENTITY_r19n.json", "pipeline/r19/freeze/r19n/PACKAGE.json", "pipeline/r19/freeze/r19n/variant_config.json",
@@ -34,6 +34,8 @@ GROUPS = {
                          "pipeline/r14/w3/cand15/lists/sel_windows.npz", "pipeline/r14/w3/cand15/lists/sel.json", "pipeline/r14/w3/cand15/lists/draw18.json",
                          "pipeline/r14/w3/r18/draw/draw18_windows.npz", "pipeline/r14/x1/simtcp_clock.py", "pipeline/r14/x1/simtcp_r1.py"],
     "tests": ["realdash14/tests/test_r20_warmup.py", "pipeline/r14/w3/r20/test_conf_r20.py"],
+    "pilot2": ["pipeline/r20/pilot2/draw_r20p2.py", "pipeline/r20/pilot2/R20P2_DRAW.json", "pipeline/realdash14/r20p2_run.sh", "pipeline/r20/ops/PILOT_WORKER_R20.md",
+               "pipeline/r20/ops/pilot2_analyze.py"],
     "preregistration": ["pipeline/r20/R20_PREREG.md"],
 }
 DIR_GROUPS = {                                       # every tracked file under these directories
@@ -42,6 +44,7 @@ DIR_GROUPS = {                                       # every tracked file under 
     "dashjs_pinned": "third_party/dashjs",
     "simulator_r20": "pipeline/r14/w3/r20",
     "pensieve": "pipeline/r20/pensieve",
+    "pensieve_arm": "pipeline/r14/pensieve20",
     "sim_preflight_dev_rows": "pipeline/r14/w3/cand15/runs/m",
 }
 PENDING = ["pipeline/r20/REGISTERED", "pipeline/r20/draw/DRAW20.json", "pipeline/r20/draw/draw20.json", "pipeline/r20/draw/draw20.json.sha256",

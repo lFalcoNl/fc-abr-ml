@@ -48,6 +48,7 @@ BLIND = os.environ.get("RD14_BLIND") == "1"      # R20 confirmatory run: rows an
 def ml_slots() -> set[str]:
     """ML slots of this run: "ml" (RD14_FCABR_CONFIG) + every label of RD14_ML_CONFIGS (pilot: r20b; R20 kit: r20, r15)."""
     return {"ml", *json.loads(os.environ.get("RD14_ML_CONFIGS", "{}"))} | set(ML_SLOTS)
+COMP_SLOTS = ("pensieve",)                                 # R20: Pensieve arm (svc:pensieve, decider14.PensieveSession); played only when a slice names it
 DEC_COLS = ["k", "buffer_s", "playing", "rung", "r20_a", "decide_ms", "last_rung", "last_bytes", "last_fetch_s", "last_final_s", "last_ttfb_s"]   # one row per /decide call (the call exactly as sent + the reply)
 REMOTE = os.environ.get("R20P_REMOTE", "origin")          # the remote rows are pushed to (workers: origin = the canonical repo)
 
@@ -201,6 +202,9 @@ def _lane(n: int, jobs: Any, results: Any, logdir: str) -> None:
                     a["warmup"] = res["harness_warmup"]                 # R20 harness warm-up timings (RD14_WARMUP=1)
                 if slot not in ML_SLOTS and not slot.startswith("ml_") and slot not in ml_slots() and arm_name(slot, w).startswith("svc:"):
                     a.update(dec=dec, n_progress=n_prog, dec_cols=DEC_COLS)      # R20: per-decision log of the released / pensieve arms too
+                if slot in COMP_SLOTS:                                       # R20 Pensieve: weights hash + the same per-decision log as the ML slots
+                    pm = ((res.get("extra") or {}).get("meta") or {}).get("candidate") or {}
+                    a.update(weights_sha256=pm.get("weights_sha256"), warmup_ms=pm.get("warmup_ms"), dec=dec, n_progress=n_prog, dec_cols=DEC_COLS)
                 if slot in ML_SLOTS or slot.startswith("ml_") or slot in ml_slots():
                     cand = ((res.get("extra") or {}).get("meta") or {}).get("candidate") or {}
                     a.update(tree_sha256=cand.get("tree_sha256"), config=cand.get("config"), seed=cand.get("seed"), dec=dec, n_progress=n_prog,
@@ -290,7 +294,7 @@ def main() -> None:
     ap.add_argument("--push-branch", default="")
     ap.add_argument("--limit", type=int, default=0, help="play only the first N jobs of the slice (local tests)")
     ap.add_argument("--outdir", default=str(HERE / "runs" / "r20p"))
-    ap.add_argument("--allowed-slots", default=",".join(ML_SLOTS), help="comma list of the arm slots a job may name (pilot default ml,r20b; R20 kit: the identity table's arms)")
+    ap.add_argument("--allowed-slots", default=",".join(ML_SLOTS + COMP_SLOTS), help="comma list of the arm slots a job may name (pilot default ml,r20b; R20 kit: the identity table's arms)")
     a = ap.parse_args()
     sl = json.loads(Path(a.jobs).read_text())
     jobs = sl["jobs"][: a.limit] if a.limit else sl["jobs"]
