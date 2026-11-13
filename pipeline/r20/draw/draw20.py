@@ -5,7 +5,8 @@ Committed BEFORE any draw. It REFUSES unless all of these hold (checked in this 
   - `--go` is given;
   - pipeline/r20/REGISTERED exists (written by the coordinator only, after the prereg is committed, tagged and pushed) and names the registered
     prereg commit (`prereg_commit <40 hex>`; optional `tag <name>` must resolve to the same commit); that commit exists, is an ancestor of HEAD, contains
-    pipeline/r20/R20_PREREG.md, and THIS file and DRAW20_PARAMS.json are byte-identical to their versions in that commit;
+    pipeline/r20/R20_PREREG.md, and THIS file, DRAW20_PARAMS.json, FREEZE_MANIFEST.json, EXCLUDED_MONTHS_R20.json, LISTING20.json and R20_PREREG.md
+    are byte-identical to their versions in that commit (REGISTERED_FILES);
   - the kit freeze manifest matches (pipeline/r20/make_freeze_manifest.py --check: sha256 of every kit file);
   - draw20.json does not exist yet (single draw);
   - a pinned LISTING20.json exists and still equals the live bucket listing (metadata only).
@@ -16,7 +17,8 @@ Pool (POOL20): the 21 months of the 2025-2026 pool of R19 (draw19.POOL: 2025-01 
   pipeline/r20/draw/EXCLUDED_MONTHS_R20.json (months the coordinator rules used before the freeze; empty by default).
   DRAW19.json, draw19.json, EXCLUDED_MONTHS.json, draw18.json, draw19.py and draw14.py are sha256-pinned (PINS20).  The pool is NOT printed by
   any mode except --go (the draw itself) and --check-listing (month names are listing metadata; no order is computed there).
-Procedure (seed and sizes from DRAW20_PARAMS.json: seed 20, 8 draw months + 0 reserves, simulator 8,000 slow + 4,000 normal, browser 3,250 + 2,000, KEEP_M 60,000 (prereg V3.2)):
+Procedure (seed and sizes from DRAW20_PARAMS.json: seed 20, 8 draw months + 0 reserves, simulator 4,000 slow + 4,000 normal, browser 3,500 slow +
+3,250 normal, KEEP_M 60,000 (prereg V4)):
  1. order = random.Random(SEED).sample(sorted(POOL20), N_MONTHS + N_RESERVE); first N_MONTHS = draw months, last N_RESERVE = reserves.  Written to
     DRAW20.json BEFORE any download.  Reserve rule, restart rule and single-draw rule exactly as R19 (draw19.py docstring steps 1 and 7).
  2. Every draw month: first week (days 01..07), puffer6 hash order, first KEEP_M kept, classified on the fly by draw14.is_slow (the R19 strata).
@@ -57,6 +59,8 @@ REGISTERED = ROOT / "pipeline" / "r20" / "REGISTERED"
 PREREG_REL = "pipeline/r20/R20_PREREG.md"
 SELF_REL = "pipeline/r20/draw/draw20.py"
 PARAMS_REL = "pipeline/r20/draw/DRAW20_PARAMS.json"
+REGISTERED_FILES = (SELF_REL, PARAMS_REL, "pipeline/r20/FREEZE_MANIFEST.json", "pipeline/r20/draw/EXCLUDED_MONTHS_R20.json",
+                    "pipeline/r20/draw/LISTING20.json", PREREG_REL)        # byte-identical to the registered (freeze) commit
 DRAW19_REC = ROOT / "pipeline/r19/draw/DRAW19.json"
 DRAW19_LIST = ROOT / "pipeline/r19/draw/draw19.json"
 EXCL19 = ROOT / "pipeline/r14/w3/r19/EXCLUDED_MONTHS.json"
@@ -102,9 +106,12 @@ D19 = load_d19()
 def params(path: Path | None = None) -> dict:
     p = json.loads(Path(path or PARAMS).read_text())
     for k in ("seed", "n_months", "sim_slow", "sim_normal", "browser_slow", "browser_normal", "keep_per_month", "natural_share_prefix"):
-        assert isinstance(p.get(k), int) and p[k] > 0, f"DRAW20_PARAMS: {k} must be a positive integer"
-    assert isinstance(p.get("n_reserve"), int) and p["n_reserve"] >= 0, "DRAW20_PARAMS: n_reserve must be an integer >= 0"
-    assert p["browser_slow"] <= p["sim_slow"] and p["browser_normal"] <= p["sim_normal"], "browser tier must be a subset of the simulator tier"
+        if not (isinstance(p.get(k), int) and p[k] > 0):
+            raise SystemExit(f"DRAW20_PARAMS: {k} must be a positive integer")
+    if not (isinstance(p.get("n_reserve"), int) and p["n_reserve"] >= 0):
+        raise SystemExit("DRAW20_PARAMS: n_reserve must be an integer >= 0")
+    if not (p["browser_slow"] <= p["sim_slow"] and p["browser_normal"] <= p["sim_normal"]):
+        raise SystemExit("DRAW20_PARAMS: the browser tier must be a subset of the simulator tier")
     return p
 
 
@@ -120,25 +127,28 @@ def used_months_r19() -> tuple[set, dict]:
     draw = set(rec["draw_months"])
     subs = {s["by"] for s in rec.get("substitutions", [])}
     wins = {w["month"] for w in json.loads(DRAW19_LIST.read_text())["windows"]}
-    assert wins == draw, "draw19.json window months differ from DRAW19.json draw_months"
+    if wins != draw:
+        raise SystemExit("draw20: draw19.json window months differ from DRAW19.json draw_months")
     ex19 = set(json.loads(EXCL19.read_text())["months"])
-    ex20 = set(json.loads(EXCL20.read_text())["months"]) if EXCL20.is_file() else set()
+    if not EXCL20.is_file():                                                     # mandatory (review D4): an absent file must not silently widen the pool
+        raise SystemExit(f"draw20: {EXCL20.name} is absent (it lists the months ruled used before the freeze)")
+    ex20 = set(json.loads(EXCL20.read_text())["months"])
     return draw | subs | ex19 | ex20, {"r19_draw": len(draw), "r19_substitutes": len(subs), "r19_dry_run": len(ex19), "r20_ruled_used": len(ex20)}
 
 
 def pool20() -> list[str]:
     used, _ = used_months_r19()
     pool = sorted(set(D19.POOL) - used)
-    assert min(pool) > "2024-12" and not set(pool) & set(D19.USED_MONTHS), "pool20: a month is not after the 2022-2024 universe or is a used month"
-    assert not set(pool) & used
+    if not pool or min(pool) <= "2024-12" or set(pool) & set(D19.USED_MONTHS) or set(pool) & used:
+        raise SystemExit("draw20: pool20: a month is not after the 2022-2024 universe, or is a used month")
     return pool
 
 
 def month_order(p: dict) -> list[str]:
     pool = pool20()
     need = p["n_months"] + p["n_reserve"]
-    if len(pool) < need:
-        raise SystemExit(f"draw20: pool has {len(pool)} months, {need} needed (n_months + n_reserve): lower n_reserve in DRAW20_PARAMS.json before registration")
+    if len(pool) != need:                                                       # prereg V4 section 2: the pool is exactly n_months + n_reserve (8 + 0) months
+        raise SystemExit(f"draw20: pool has {len(pool)} months, exactly {need} required (n_months + n_reserve); fix EXCLUDED_MONTHS_R20.json or the params before registration")
     return random.Random(p["seed"]).sample(pool, need)
 
 
@@ -181,7 +191,7 @@ def registered_guard(path: Path | None = None) -> dict:
             raise SystemExit(f"draw20: refuses: tag {kv['tag']} -> {t[:12]} != registered commit {sha[:12]}")
     if git("cat-file", "-e", f"{sha}:{PREREG_REL}").returncode:
         raise SystemExit(f"draw20: refuses: {PREREG_REL} is absent from the registered commit")
-    for rel in (SELF_REL, PARAMS_REL):
+    for rel in REGISTERED_FILES:                                                # review D3: every file that fixes the pool, the order, the sizes or the kit
         old = git("show", f"{sha}:{rel}")
         if old.returncode or old.stdout != (ROOT / rel).read_bytes():
             raise SystemExit(f"draw20: refuses: {rel} differs from its version in the registered commit {sha[:12]}")
@@ -230,7 +240,8 @@ def feasibility(p: dict) -> dict:
     rec19 = json.loads(DRAW19_REC.read_text())
     lst19 = json.loads((ROOT / "pipeline/r14/w3/r19/LISTING19.json").read_text())["objects"]
     lst20 = json.loads(LISTING.read_text())
-    assert lst20["pool"] == pool20(), "LISTING20.json pool differs from the current pool (rerun --check-listing after the pool changed)"
+    if lst20["pool"] != pool20():
+        raise SystemExit("draw20: LISTING20.json pool differs from the current pool (rerun --check-listing after the pool changed)")
 
     def week_mb(objs, month):
         return sum(o["size"] for n, o in objs.items() if n.startswith(month + "-") and "/video_sent_" in n and int(n[8:10]) <= 7) / 1e6
@@ -300,9 +311,14 @@ def main(list_month=None, guards=True):
     rec_path = OUT / "DRAW20.json"
     if rec_path.exists():                                                        # restart of a draw that died before draw20.json
         old = json.loads(rec_path.read_text())
-        assert old["seed"] == SEED and old["order"] == order, "draw20: restart: DRAW20.json month order != the seeded order"
-        rec = {k: old[k] for k in ("seed", "order", "per_month", "n_sim", "keep_per_month", "utc_order_written", "params")}
-        rec.update(months={}, shortfall=[], substitutions=[], restarts=old.get("restarts", []) + [dt.datetime.now(dt.timezone.utc).isoformat()])
+        if not (old["seed"] == SEED and old["order"] == order):
+            raise SystemExit("draw20: restart: DRAW20.json month order != the seeded order")
+        rec = {k: old[k] for k in ("seed", "order", "utc_order_written")}       # review D5: sizes always from the current (registered) params
+        rec.update(per_month={"slow": [quota(p["sim_slow"], N_MONTHS, k) for k in range(N_MONTHS)],
+                              "normal": [quota(p["sim_normal"], N_MONTHS, k) for k in range(N_MONTHS)]},
+                   n_sim=N_SIM, keep_per_month=p["keep_per_month"], params=p,
+                   params_history=old.get("params_history", []) + [{"params": old.get("params"), "until": dt.datetime.now(dt.timezone.utc).isoformat()}],
+                   months={}, shortfall=[], substitutions=[], restarts=old.get("restarts", []) + [dt.datetime.now(dt.timezone.utc).isoformat()])
         print(f"[draw20] RESTART {len(rec['restarts'])}: DRAW20.json reused, month order identical", flush=True)
     else:
         rec = {"seed": SEED, "order": order, "per_month": {"slow": [quota(p["sim_slow"], N_MONTHS, k) for k in range(N_MONTHS)],
@@ -353,14 +369,18 @@ def main(list_month=None, guards=True):
         weeks[month] = el
         ns = sum(w[4] for w in el)
         qs, qn = quota(p["sim_slow"], N_MONTHS, idx), quota(p["sim_normal"], N_MONTHS, idx)
-        assert sum(not w[4] for w in el) >= qn, f"{month}: fewer than {qn} normal windows in the kept prefix"
+        if sum(not w[4] for w in el) < qn:
+            rec_path.write_text(json.dumps(rec, indent=1) + "\n")
+            raise SystemExit(f"draw20: {month}: fewer than {qn} normal windows in the kept prefix (DRAW20.json remains; no draw20.json)")
         if ns >= qs:
             got = take(month, 0, el, qs, qn)
             m = min(qs, qn)                                                      # cross-check of the balanced part with the registered draw14.enrich_select
             es = D14.enrich_select([w[4] for w in el], 2 * m, SEED)
-            assert es["status"] == "ok" and not es["fallback"]
+            if not (es["status"] == "ok" and not es["fallback"]):
+                raise SystemExit(f"draw20: {month}: draw14.enrich_select status {es['status']} fallback {es['fallback']}")
             mine = sorted([w["pos"] for w in got if w["stratum"] == "slow"][:m] + [w["pos"] for w in got if w["stratum"] == "normal"][:m])
-            assert sorted(el[x["hash_pos"]][0] for x in es["windows"]) == mine, "enrich_select mismatch"
+            if sorted(el[x["hash_pos"]][0] for x in es["windows"]) != mine:
+                raise SystemExit(f"draw20: {month}: selection differs from draw14.enrich_select")
         else:
             got = take(month, 0, el, ns, qn)
             short += qs - ns
@@ -377,13 +397,19 @@ def main(list_month=None, guards=True):
             if ext == 0:
                 extra = take(month, 0, weeks[month], short, 0, skip_slow=rec["months"][month]["slow"])
             else:
-                el, info = eligible(month, 1)
+                try:
+                    el, info = eligible(month, 1)
+                except D19.NoChunks as e:                                       # review D7: an unreadable extension ends the draw, logged
+                    rec["shortfall"].append({"from": month, "extension": True, "error": str(e)})
+                    rec_path.write_text(json.dumps(rec, indent=1) + "\n")
+                    raise SystemExit(f"draw20: {month} days 08..end: {e} (DRAW20.json remains; no draw20.json)")
                 extra = take(month, 1, el, short, 0)
                 rec["months"][month + "x"] = info
             sel += extra
             short -= len(extra)
             if extra:
                 rec["shortfall"].append({"from": month, "extension": bool(ext), "slow_taken": len(extra)})
+                rec_path.write_text(json.dumps(rec, indent=1) + "\n")            # every shortfall step is logged as it happens
     if short > 0:
         rec_path.write_text(json.dumps(rec, indent=1) + "\n")
         raise SystemExit(f"draw20: {short} slow windows missing after the full shortfall rule (DRAW20.json remains; no draw20.json)")
@@ -407,10 +433,14 @@ def main(list_month=None, guards=True):
         w["i"], w["seed"] = i, i % 5
         nb[w["stratum"]] += w["browser"]
     n_s = sum(w["stratum"] == "slow" for w in sel)
-    assert len(sel) == N_SIM and n_s == p["sim_slow"], (len(sel), n_s)
-    assert nb == cap_b, nb
-    assert len({(w["set"], w["pos"]) for w in sel}) == len(sel)
-    assert not {rec_of(w["name"]) for w in sel} & excl, "disjointness check failed"
+    if not (len(sel) == N_SIM and n_s == p["sim_slow"]):
+        raise SystemExit(f"draw20: final size {len(sel)} / slow {n_s} != {N_SIM} / {p['sim_slow']}")
+    if nb != cap_b:
+        raise SystemExit(f"draw20: browser tier {nb} != {cap_b}")
+    if len({(w["set"], w["pos"]) for w in sel}) != len(sel):
+        raise SystemExit("draw20: a window is selected twice")
+    if {rec_of(w["name"]) for w in sel} & excl:
+        raise SystemExit("draw20: disjointness check failed (a recording of the R18 or R19 draw is selected)")
     kept_n = sum(rec["months"][m]["natural_prefix"] for m in draw_months)
     kept_s = sum(rec["months"][m]["natural_prefix_slow"] for m in draw_months)
     rec["natural_slow_share"] = kept_s / kept_n

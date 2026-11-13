@@ -56,13 +56,19 @@ REMOTE = os.environ.get("R20P_REMOTE", "origin")          # the remote rows are 
 def env_hardware() -> dict:
     """Worker hardware record (prereg V3 section 12: report provenance `env_hardware`): CPU model, cores, RAM, OS and kernel, Python, image digest."""
     import platform
+    import numpy
+    try:
+        import numba
+        nb = numba.__version__
+    except ImportError:
+        nb = None
     cpu = next((x.split(":", 1)[1].strip() for x in open("/proc/cpuinfo") if x.startswith("model name")), platform.processor())
     mem = next((int(x.split()[1]) // 1024 for x in open("/proc/meminfo") if x.startswith("MemTotal")), None)
     osr = dict(x.rstrip("\n").split("=", 1) for x in open("/etc/os-release") if "=" in x) if Path("/etc/os-release").exists() else {}
     img = next((os.environ[k] for k in ("CCR_IMAGE_DIGEST", "IMAGE_DIGEST", "CONTAINER_IMAGE_DIGEST", "CLAUDE_CODE_IMAGE") if os.environ.get(k)), None)
     return {"cpu_model": cpu, "cores": os.cpu_count(), "ram_mb": mem, "os": osr.get("PRETTY_NAME", "").strip('"'), "kernel": platform.release(),
             "python": platform.python_version(), "image_digest": img or "unavailable (no image digest exposed in the container environment)",
-            "machine": platform.machine()}
+            "machine": platform.machine(), "numpy": numpy.__version__, "numba": nb}
 
 
 def sh(*cmd: str, env: dict | None = None) -> subprocess.CompletedProcess:
@@ -222,7 +228,19 @@ def play(jobs_in: list[dict], wins: dict[int, Any], n_lanes: int, out: Path, pus
     sync = RowSync(push_branch, out) if push_branch else None
     done: set[tuple[int, int]] = set()
     if out.exists():
-        done = {(r["i"], r["rep"]) for r in (json.loads(x) for x in out.read_text().splitlines() if x.strip())}
+        raw = out.read_bytes()
+        good, keep = [], 0
+        for line in raw.splitlines(keepends=True):               # review R11: a row line torn by a kill mid-write is dropped (and cut from the file),
+            try:                                                  # so a rerun resumes instead of failing on json.loads for ever
+                if line.strip():
+                    good.append(json.loads(line))
+                keep += len(line)
+            except ValueError:
+                break
+        if keep < len(raw):
+            out.write_bytes(raw[:keep] if raw[:keep].endswith(b"\n") or not raw[:keep] else raw[:keep] + b"\n")
+            print(f"torn row line dropped from {out.name} ({len(raw) - keep} bytes); the job is played again", flush=True)
+        done = {(r["i"], r["rep"]) for r in good}
     todo = [j for j in jobs_in if (j["w"], j["rep"]) not in done]
     print(f"R20P_JOBS total {len(jobs_in)} done {len(jobs_in) - len(todo)} todo {len(todo)}", flush=True)
     if not todo:
