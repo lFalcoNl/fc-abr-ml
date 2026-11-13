@@ -274,7 +274,9 @@ def main() -> None:
             set_runs(p, size=10, italic=True)
         elif name == "Abstract":
             fmt(p, align=J, left=15, right=10, after=14, line=1.0)
-            set_runs(p, size=10, bold=False)  # published issues set the abstract in regular weight
+            set_runs(p, size=10)  # published issues set the abstract in regular weight;
+            for r in p.runs:  # only the run-in headings of the structured abstract are bold
+                r.font.bold = bool(r.bold)
         elif name == "Keywords":
             is_udc = text.startswith("УДК")
             fmt(p, align=L, left=20, after=14 if is_udc else 4, line=1.0)
