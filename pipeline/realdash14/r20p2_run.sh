@@ -11,7 +11,7 @@ S=${1:?slice}; ROUND=${2:-p2}
 case "$ROUND" in p2) PDIR=pilot2; MAN=R20P2_DRAW.json; BRP=r20p2;; p3) PDIR=pilot3; MAN=R20P3_DRAW.json; BRP=r20p3;; *) echo "R20P2_FAILED round must be p2 or p3"; exit 1;; esac
 case "$S" in ''|*[!0-9]*) echo "R20P2_FAILED slice must be a number 0..18 (got '$S')"; exit 1;; esac
 [ "$S" -le 18 ] || { echo "R20P2_FAILED slice must be 0..18"; exit 1; }
-export RD14_DECIDER_NICE=${RD14_DECIDER_NICE:--10}     # decision service ahead of the browser on a busy runner (all arms; scheduling only)
+# RD14_DECIDER_NICE=<n> (opt-in, all arms, scheduling only): measured without effect on the decision p99 (pipeline/r20/selfcheck/LATENCY.md), so off by default
 export PYTHONDONTWRITEBYTECODE=1 RD14_ML=fcabr RD14_WARMUP=1 RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
