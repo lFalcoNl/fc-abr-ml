@@ -42,6 +42,12 @@ sys.path.insert(0, str(REPO / "abr_v2" / "src"))
 from play14 import env_identity, prepare_host  # noqa: E402  (unchanged helpers)
 
 ML_SLOTS = ("ml", "r20b")
+BLIND = os.environ.get("RD14_BLIND") == "1"      # R20 confirmatory run: rows and the play log carry no outcome summary (scoring happens centrally)
+
+
+def ml_slots() -> set[str]:
+    """ML slots of this run: "ml" (RD14_FCABR_CONFIG) + every label of RD14_ML_CONFIGS (pilot: r20b; R20 kit: r20, r15)."""
+    return {"ml", *json.loads(os.environ.get("RD14_ML_CONFIGS", "{}"))} | set(ML_SLOTS)
 DEC_COLS = ["k", "buffer_s", "playing", "rung", "r20_a", "decide_ms", "last_rung", "last_bytes", "last_fetch_s", "last_final_s", "last_ttfb_s"]   # one row per /decide call (the call exactly as sent + the reply)
 REMOTE = os.environ.get("R20P_REMOTE", "origin")          # the remote rows are pushed to (workers: origin = the canonical repo)
 
@@ -55,10 +61,10 @@ def arm_name(slot: str, w: int) -> str:
         return slot
     if slot == "ml":
         return f"svc:ml_s{w % 5}"
-    if slot == "r20b" or slot.startswith("ml_"):
+    if slot == "r20b" or slot.startswith("ml_") or slot in json.loads(os.environ.get("RD14_ML_CONFIGS", "{}")):
         label = slot[3:] if slot.startswith("ml_") else slot
         return f"svc:ml_{label}_s{w % 5}"
-    return f"svc:{slot}"
+    return f"svc:{slot}"                                     # robustmpc, fugu, pensieve (decision service)
 
 
 class RowSync:
@@ -179,7 +185,11 @@ def _lane(n: int, jobs: Any, results: Any, logdir: str) -> None:
                 first = next((e["rung"] for e in ev if e["type"] == "segment_loaded" and e["index"] == 0), None)
                 a = {"arm": res["arm"], "summary": h.summary(res), "cpu_busy": res["cpu_busy"], "dropped": res.get("dropped"), "first_rung": first,
                      "attempts": attempt + 1}
-                if slot in ML_SLOTS or slot.startswith("ml_"):
+                if res.get("harness_warmup") is not None:
+                    a["warmup"] = res["harness_warmup"]                 # R20 harness warm-up timings (RD14_WARMUP=1)
+                if slot not in ML_SLOTS and not slot.startswith("ml_") and slot not in ml_slots() and arm_name(slot, w).startswith("svc:"):
+                    a.update(dec=dec, n_progress=n_prog, dec_cols=DEC_COLS)      # R20: per-decision log of the released / pensieve arms too
+                if slot in ML_SLOTS or slot.startswith("ml_") or slot in ml_slots():
                     cand = ((res.get("extra") or {}).get("meta") or {}).get("candidate") or {}
                     a.update(tree_sha256=cand.get("tree_sha256"), config=cand.get("config"), seed=cand.get("seed"), dec=dec, n_progress=n_prog,
                              dec_cols=DEC_COLS)
@@ -233,11 +243,19 @@ def play(jobs_in: list[dict], wins: dict[int, Any], n_lanes: int, out: Path, pus
             lg.write(rec + "\n")
             lg.flush()
             r.update(env=env, row_sha256=hashlib.sha256(rec.encode()).hexdigest(), **meta)
+            if BLIND:
+                for a_ in r["arms"].values():
+                    a_.pop("summary", None)
             fh.write(json.dumps(r) + "\n")
             fh.flush()
             errs = [s for s, a in r["arms"].items() if "error" in a]
             n_err += bool(errs)
-            print(f"job w{r['i']} rep {r['rep']} lane {r['lane']}: " + " | ".join(f"{s}: {a.get('summary', 'FAILED ' + a.get('error', '')[:80])}" for s, a in r["arms"].items()), flush=True)
+            if BLIND:                                                            # no outcome text in the rows or the play log
+                for a_ in r["arms"].values():
+                    a_.pop("summary", None)
+                print(f"job w{r['i']} rep {r['rep']} lane {r['lane']}: " + " | ".join(f"{s}: {'FAILED ' + a['error'][:80] if 'error' in a else 'ok'}" for s, a in r["arms"].items()), flush=True)
+            else:
+                print(f"job w{r['i']} rep {r['rep']} lane {r['lane']}: " + " | ".join(f"{s}: {a.get('summary', 'FAILED ' + a.get('error', '')[:80])}" for s, a in r["arms"].items()), flush=True)
             if sync:
                 sync.tick()
     for p in lanes:
@@ -260,10 +278,11 @@ def main() -> None:
     ap.add_argument("--push-branch", default="")
     ap.add_argument("--limit", type=int, default=0, help="play only the first N jobs of the slice (local tests)")
     ap.add_argument("--outdir", default=str(HERE / "runs" / "r20p"))
+    ap.add_argument("--allowed-slots", default=",".join(ML_SLOTS), help="comma list of the arm slots a job may name (pilot default ml,r20b; R20 kit: the identity table's arms)")
     a = ap.parse_args()
     sl = json.loads(Path(a.jobs).read_text())
     jobs = sl["jobs"][: a.limit] if a.limit else sl["jobs"]
-    allowed = set(ML_SLOTS)
+    allowed = set(a.allowed_slots.split(","))
     for j in jobs:
         if not set(j["order"]) <= allowed or len(set(j["order"])) != len(j["order"]):
             raise SystemExit(f"job {j}: arms must be distinct and in {sorted(allowed)}")

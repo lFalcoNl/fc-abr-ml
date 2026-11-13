@@ -1,0 +1,14 @@
+{
+ "schema": 1,
+ "note": "R20 confirmatory BROWSER arm identity table (KIT_BUILDER v2: 8 arms). ML slots through the frozen fcabr decision service: ml = R19n (tree 4c6f982e, unchanged), r20 = the R20 candidate (until the coordinator names the final overlay: R20b = overlay r20b_5 on R19n), r15 = frozen R15 N3c-B3 (tree b92fedba, exactly as in R18). Comparators at released defaults exactly as in R19: dash.js 4.7.4 ThroughputRule and BOLA (native), Puffer RobustMPC and Fugu (released code behind the C++ shim). pensieve: hook only until branch claude/r20-pensieve delivers the adapter and model (status pending: r20_run.sh refuses to start a confirmatory run while any arm is pending).",
+ "slots": {
+  "ml": {"kind": "ml", "name": "r19n", "config": "r19n", "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93", "frozen_verified": true},
+  "r20": {"kind": "ml", "name": "r20b", "config": "r20b_5", "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333", "frozen_verified": true},
+  "r15": {"kind": "ml", "name": "frozen R15 (N3c-B3)", "config": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch", "tree_sha256": "b92fedbae67c7104e1af5d9d061db5de11461ef9659fff5360b2a16de9b2adb1", "frozen_verified": true},
+  "dashjs_throughput": {"kind": "native", "name": "dash.js 4.7.4 ThroughputRule (abrThroughput, defaults)"},
+  "dashjs_bola": {"kind": "native", "name": "dash.js 4.7.4 BolaRule (abrBola, defaults)"},
+  "robustmpc": {"kind": "released", "name": "Puffer RobustMPC (released code, pin 7694567)"},
+  "fugu": {"kind": "released", "name": "Puffer Fugu (released code and model, pin 7694567)"},
+  "pensieve": {"kind": "pensieve", "name": "Pensieve (released training code, retrained on the R14 ladder; port disclosed)", "status": "pending", "adapter": "realdash14/pensieve_arm.py", "adapter_sha256": null, "model_sha256": null}
+ }
+}

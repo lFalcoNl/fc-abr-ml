@@ -156,6 +156,42 @@ class ReleasedSession(MeasuredSession):
         self.policy.bind(LoggedTCP(sid), (spec or {}).get("n_segments", N_SEGMENTS))
 
 
+PENSIEVE_ADAPTER = HERE / "pensieve_arm.py"
+
+
+class PensieveSession(MeasuredSession):
+    """R20 HOOK for the Pensieve arm (policy name "pensieve"): MeasuredSession's bookkeeping (as ReleasedSession) with the policy object built by
+    realdash14/pensieve_arm.py, delivered with its model from branch claude/r20-pensieve. Contract of that module (see pipeline/r20/KIT_README.md):
+    build_policy(ladder, media_spec: dict | None) -> object with reset() and decide(state) -> rung (state = abr.eval.simulator.build_state v4, as
+    every policy), optional meta (dict, logged in the row: model sha256, training provenance). No abandonment. Until the module exists the arm refuses."""
+
+    def __init__(self, name: str, sid: str = "") -> None:
+        if not PENSIEVE_ADAPTER.is_file():
+            raise RuntimeError("pensieve arm is not installed: realdash14/pensieve_arm.py is absent (hook pending branch claude/r20-pensieve)")
+        import importlib.util
+        from abr.config import Config
+        from abr.eval.simulator import PlayerState
+        from abr.policy.lcb import ConformalLCB
+        from dataclasses import replace
+        from p4 import sim_config
+        spec_ = importlib.util.spec_from_file_location("pensieve_arm", PENSIEVE_ADAPTER)
+        mod = importlib.util.module_from_spec(spec_)
+        spec_.loader.exec_module(mod)
+        sc = sim_config(True)
+        self.ladder = Config().ladder
+        spec = media_spec()
+        if spec is not None:
+            self.ladder = replace(self.ladder, bitrates_kbps=tuple(round(b) for b in spec["bitrates_kbps"]), segment_duration_s=spec["segment_duration_s"],
+                                  real_sizes=tuple(tuple(x * 8 / 1000 for x in row) for row in spec["sizes_bytes"]))
+        self.window = sc.feature.window
+        self.policy = mod.build_policy(self.ladder, spec)
+        self.abandon = None
+        self.ps = PlayerState(lcb=ConformalLCB(sc.policy.step_delta))
+        self.policy.reset()
+        self.meta = {"arm": "pensieve", "adapter_sha256": __import__("hashlib").sha256(PENSIEVE_ADAPTER.read_bytes()).hexdigest(),
+                     **dict(getattr(self.policy, "meta", None) or {})}
+
+
 def media_spec() -> dict | None:
     p = os.environ.get("RD14_MEDIA_SPEC")
     return json.loads(Path(p).read_text()) if p else None
@@ -221,15 +257,60 @@ def make_session(policy: str, sid: str) -> MeasuredSession:
         return fcabr_session(policy)                               # W6 fcabr, frozen-verified, same wire protocol
     if policy in RELEASED:
         return ReleasedSession(policy, sid)
+    if policy == "pensieve":
+        return PensieveSession(policy, sid)                        # R20 hook (refuses until realdash14/pensieve_arm.py exists)
     if policy.startswith("ml_s") and media_spec() is not None:
         return CandidateSession(policy, sid)                       # R14 media: W3's frozen candidate on the R14 ladder
     return MeasuredSession(policy, sid)                            # old media only: old-ladder r11c, UNCALIBRATED
+
+
+class _WarmupTCP:
+    """TCP_INFO stub of the warm-up session only (no segment-server call, nothing logged): a fixed reading."""
+    calls: list = []
+
+    def observe(self, state: Any) -> None:
+        pass
+
+    def at_send(self, k: int) -> Any:
+        return (100.0, 10.0, 0.04, 0.05, 100.0)
+
+
+WARMUP_BODY = {"path": "/decide", "k": 1, "buffer_s": 2.0, "playing": False,
+               "last": {"rung": 0, "bytes": 36300, "fetch_s": 0.5, "final_s": 0.45, "ttfb_s": 0.05, "abandoned": False}}
+
+
+def warmup_session(policy: str, ms: Any, sid: str) -> dict:
+    """R20 harness warm-up (RD14_WARMUP=1; R19 audit major finding: the first synchronous decision of RobustMPC / Fugu started the adapter process
+    inside measured start-up). Arm-neutral, before the player page is opened (session.py waits for the handshake reply before it starts Chromium):
+    a THROWAWAY session of the same policy is built and makes one dummy decision (WARMUP_BODY: segment 0 downloaded, k = 1), which loads every lazy
+    import, model and code path. For the released arms the throwaway's already started puffer_adapter process is handed to the real session; the real
+    session still sends its own "new" command at its first decision (a fresh WebSocketClient, Channel and algorithm: adapter.cc cmd_new), so its
+    decisions are those of a cold session. The real session object is never called here. Returns timings for the row (ms)."""
+    t0 = time.perf_counter()
+    tw = make_session(policy, f"warmup-{sid}")
+    t1 = time.perf_counter()
+    released = policy in RELEASED
+    if released:
+        tw.policy.bind(_WarmupTCP(), tw.policy.n_segments)
+    answer(tw, dict(WARMUP_BODY, last=dict(WARMUP_BODY["last"])))
+    t2 = time.perf_counter()
+    if released and getattr(tw.policy, "_adapter", None) is not None and getattr(ms.policy, "_adapter", None) is None:
+        ms.policy._adapter, tw.policy._adapter = tw.policy._adapter, None
+    if hasattr(tw.policy, "close"):
+        try:
+            tw.policy.close()
+        except Exception:  # noqa: BLE001
+            pass
+    del tw
+    return {"policy": policy, "build_ms": round(1000 * (t1 - t0), 2), "decide_ms": round(1000 * (t2 - t1), 2),
+            "total_ms": round(1000 * (time.perf_counter() - t0), 2), "adapter_handed_over": bool(released and getattr(ms.policy, "_adapter", None) is not None)}
 
 
 def handle(conn: socket.socket) -> None:
     with conn, conn.makefile("rw") as f:
         first = json.loads(f.readline())
         ms = make_session(first["policy"], first.get("sid", ""))
+        warm = warmup_session(first["policy"], ms, first.get("sid", "")) if os.environ.get("RD14_WARMUP") == "1" else None
         probs: list[float] = []
         meta_sent = False
         if ms.abandon is not None:
@@ -240,7 +321,7 @@ def handle(conn: socket.socket) -> None:
                 probs.append(float(p[0]))
                 return p
             net.prob = prob
-        f.write("{}\n")
+        f.write((json.dumps({"warmup": warm}) if warm is not None else "{}") + "\n")      # without RD14_WARMUP the handshake reply is "{}" as before
         f.flush()
         for line in f:
             body = json.loads(line)
