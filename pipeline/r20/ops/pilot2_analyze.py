@@ -312,7 +312,7 @@ def pilot(a: argparse.Namespace) -> dict:
     lines = {}
     lines["P1 slow VMAF diff > 0"] = (g(sl, "vmaf_mean") > 0, g(sl, "vmaf_mean"))
     gain_pct = 100 * g(sl, "yin_qoe") / g(sl, "yin_qoe", "ml") if sl else float("nan")
-    lines["P2 slow Yin QoE gain >= half the simulator's (3.895 %)"] = (gain_pct >= SIM_HALF_B_GAIN_PCT / 2, f"{g(sl, 'yin_qoe'):.1f} = {gain_pct:.2f} % (absolute reading >= {SIM_HALF_B_GAIN_ABS / 2}: {g(sl, 'yin_qoe') >= SIM_HALF_B_GAIN_ABS / 2})")
+    lines[f"P2 slow Yin QoE gain >= half the simulator's ({SIM_HALF_B_GAIN_PCT / 2:.3f} %)"] = (gain_pct >= SIM_HALF_B_GAIN_PCT / 2, f"{g(sl, 'yin_qoe'):.1f} = {gain_pct:.2f} % (absolute reading >= {SIM_HALF_B_GAIN_ABS / 2}: {g(sl, 'yin_qoe') >= SIM_HALF_B_GAIN_ABS / 2})")
     lines["P3 slow stalls/session CI high <= +0.10"] = (g(sl, "stall_count", "hi") <= 0.10, f"{g(sl, 'stall_count'):.3f} [{g(sl, 'stall_count', 'lo'):.3f}, {g(sl, 'stall_count', 'hi'):.3f}]")
     lines["P4 slow share with a stall <= +2.0 pt"] = (g(sl, "any_stall") <= 0.02, g(sl, "any_stall"))
     lines["P5 slow share over 5 s of stall <= +1.0 pt"] = (g(sl, "over5") <= 0.01, g(sl, "over5"))
@@ -428,6 +428,7 @@ def main() -> None:
     ap.add_argument("--kind", choices=("smoke", "pilot", "both"), default="both")
     ap.add_argument("--remote", default="origin")
     ap.add_argument("--dir", default="", help="read <dir>/r20p2-S.jsonl or r20p3-S.jsonl (+ .logs.jsonl.gz) instead of the branches")
+    ap.add_argument("--sim-gain-pct", type=float, default=None, help="P2 reference: the candidate's simulator half-B slow Yin QoE gain in %% (default R20b 7.79)")
     ap.add_argument("--round", choices=("p2", "p3"), default="p2", help="p2: pilot 2 (claude/r20p2-S, pipeline/r20/pilot2); p3: pilot 3 (claude/r20p3-S, pipeline/r20/pilot3)")
     ap.add_argument("--sim-pensieve", default="")
     ap.add_argument("--sim-ml", default="")
@@ -437,6 +438,9 @@ def main() -> None:
     ap.add_argument("--b", type=int, default=B_DEFAULT)
     ap.add_argument("--json", default="")
     a = ap.parse_args()
+    global SIM_HALF_B_GAIN_PCT
+    if a.sim_gain_pct is not None:
+        SIM_HALF_B_GAIN_PCT = a.sim_gain_pct
     for f in ("identity", "sim_activity"):
         if getattr(a, f) and not Path(getattr(a, f)).exists():
             setattr(a, f, "")
