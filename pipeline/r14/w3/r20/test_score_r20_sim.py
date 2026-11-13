@@ -100,7 +100,7 @@ def test_clean_output_and_descriptive_pensieve_norepl():
         d = [json.loads(x) for x in gzip.open(out / "descriptive" / "pensieve_norepl.scores.jsonl.gz", "rt")]
         assert len(d) == 12 and d[0]["m"] == m_of(0, "pensieve_norepl") and prov["descriptive_keys"] == ["pensieve_norepl"]
         p, wins, scores = V.load_report(out)
-        assert V.check_report(p, wins, scores, "simulator", {"slow": 6, "normal": 6}) == []
+        assert V.check_report(p, wins, scores, "simulator", {"slow": 6, "normal": 6}, *_launch_and_draw(p, Path(t) / "draw")) == []
 
 
 def test_refusals():
@@ -135,14 +135,30 @@ def test_registered_sizes_pass_the_verdict_verify():
         out, prov = run(Path(t), ns, nn)
         assert prov["verdict_input"] == "OK"
         p, wins, scores = V.load_report(out)
-        assert V.check_report(p, wins, scores, "simulator", V.N_STRATUM["simulator"]) == []
+        assert V.check_report(p, wins, scores, "simulator", V.N_STRATUM["simulator"], *_launch_and_draw(p, Path(t) / "draw")) == []
         r = subprocess.run([sys.executable, str(ROOT / "realdash14" / "r20_verdict.py"), "--report", str(out), "--run", "simulator", "--mode", "verify",
-                            "--out", str(Path(t) / "v")], capture_output=True, text=True, cwd=ROOT)
+                            "--out", str(Path(t) / "v"), *_verdict_cli_args(p, Path(t) / "draw", t)], capture_output=True, text=True, cwd=ROOT)
         print(r.stdout[-600:])
         if "REFUSED: sealed_guard.py" in r.stdout or "REFUSED: r20_sealed_check.py" in r.stdout:
             print("verdict CLI guards refuse in this checkout; check_report passed")
             return
         assert r.returncode == 0 and "VERIFY PASS" in r.stdout
+
+
+
+def _launch_and_draw(prov, draw_dir):
+    """The verdict's mandatory launch-line shas and draw20.json (freeze review 1, verdict defect 4)."""
+    import json as _j
+    sh = prov["draw_files_sha256"]
+    return {"draw20.json": sh["draw20.json"], "draw20_windows.npz": sh["draw20_windows.npz"]}, _j.loads((Path(draw_dir) / "draw20.json").read_text())
+
+
+def _verdict_cli_args(prov, draw_dir, tmp):
+    import json as _j
+    launch, _ = _launch_and_draw(prov, draw_dir)
+    lf = Path(tmp) / "launch_shas.json"
+    lf.write_text(_j.dumps(launch))
+    return ["--launch-shas", str(lf), "--draw-json", str(Path(draw_dir) / "draw20.json")]
 
 
 if __name__ == "__main__":
