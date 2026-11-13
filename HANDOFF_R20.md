@@ -56,3 +56,10 @@ Keep R20b's buffer-aware lever in slow networks and fall back to R19n behaviour 
 ## 7. Rules that stay in force
 
 Never read sealed paths (reserve_fresh, holdout500, holdout14b, stageB500, stageB14, windows4_test, stagedata, results/stage, runs/stage); never touch the 8 never-read months before REGISTERED; never change a claim, bar, size or rule after seeing data; R15 (b92fedba) and R19n (4c6f982e) frozen; append-only DECISIONS.md in UTC+2 with clock times; no force-push; no model names in commits/papers.
+
+## 8. Update 2026-11-13 13:49: freeze candidate 3
+
+- `claude/r20-kit` 5bee6b04: all 33 items of REVIEW_FREEZE_1 fixed (table: pipeline/r20/freeze/FIXES_1.md on that branch). Self-tests all PASS (draw test, verdict selftest 62, report builders, sim scorer, completeness, kernel bitwise, exact-input replay, warm-up identity, e2e 1 window x 7 arms, manifest 641 files MATCH). New single-look unseal guard pipeline/r20/r20_unseal.py.
+- numba changed to 0.68.1 + llvmlite 0.50.0 on numpy 2.5.3 (no numpy downgrade).
+- Before freeze the prereg needs these amendments (FIXES_1.md §2): numba version; the R19-reproduction part of the verdict selftest must be re-run after the fixes; finiteness rule (verdict refuses non-finite registered metrics); cells carry failure rates; no re-arm after an aborted unseal; output name r20_verdict_<run>.json; an all-failed window refuses; simulator missing rows refuse (no imputation); Pensieve weights mismatch = IDENTITY_FAIL, warm-up required; re-play = MISSING or HARNESS < 3 attempts.
+- Next when resumed: prereg session amends (V4.2) -> kit copies prereg -> second independent pre-freeze review -> freeze/register/draw.
