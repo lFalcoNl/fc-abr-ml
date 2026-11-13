@@ -13,7 +13,7 @@ R19 = json.loads((ROOT / "pipeline/r19/HARNESS_IDENTITY.json").read_text())
 OUT = ROOT / "pipeline/r20/HARNESS_R20.json"
 ALLOWED_DIFF = {
     "realdash14/decider14.py": "R20 warm-up (RD14_WARMUP=1: throwaway session + one dummy decision before the page opens; released arms: adapter handed over); "
-                               "Pensieve arm (PensieveSession, merged from claude/r20-pensieve; its own warm-up forward pass before the clock); R20 pilot reply field r20_a (only controllers with fcabr.variants.r20.BufRisk; R19n's reply unchanged)",
+                               "latency fix: RD14_FCABR_ACCEL=1 installs realdash14/fcabr_accel.py (compiled bit-identical batch-search transfer kernel, every ML arm), opt-in RD14_DECIDER_NICE; Pensieve arm (PensieveSession, merged from claude/r20-pensieve; its own warm-up forward pass before the clock); R20 pilot reply field r20_a (only controllers with fcabr.variants.r20.BufRisk; R19n's reply unchanged)",
     "realdash14/session.py": "reads the decider's handshake reply and stores the warm-up timings as harness_warmup in the result (no change when the reply is {})",
 }
 

@@ -6,6 +6,7 @@ Coordinator: the session id in the GO message (`<coord>`). Reply with send_messa
 1. `cd /home/user/fc-abr-ml && git fetch -q origin claude/r20-kit && git checkout -q --detach origin/claude/r20-kit && python3 -I realdash14/sealed_guard.py && python3 -I realdash14/r20_sealed_check.py`
 2. ONE Bash call, run_in_background true, timeout 3600000: `cd /home/user/fc-abr-ml && sh pipeline/realdash14/runner_setup.sh > /tmp/setup.log 2>&1; tail -2 /tmp/setup.log`. Wait for the notification; do not poll. It must end with 'RD14 runner setup OK'.
 3. `cd /home/user/fc-abr-ml && sh pipeline/realdash14/fcabr_setup.sh | tail -1` (must print 'fcabr weights OK ...').
+3b. `cd /home/user/fc-abr-ml && sh pipeline/realdash14/r20_accel_setup.sh | tail -1` (must print 'R20 accel OK'; installs the pinned numba for the decision-latency kernel and checks it bit for bit).
 4. Send ONE line if the coordinator's session id is already in your prompt (otherwise just wait): `R20P2-K ready` or `R20P2-K FAILED <step> <last line>`. Then WAIT.
 
 ## B. Job (when the coordinator sends "R20P2 GO <kitsha> <coord>")

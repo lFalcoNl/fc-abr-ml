@@ -5,6 +5,7 @@ You are R20 browser worker K (your number K, 0 <= K < W, is in your prompt; W = 
 1. `cd /home/user/fc-abr-ml && git fetch -q origin claude/r20-kit && git checkout -q --detach origin/claude/r20-kit && python3 -I realdash14/sealed_guard.py && python3 -I realdash14/r19_sealed_check.py`
 2. ONE Bash call, run_in_background true, timeout 3600000: `cd /home/user/fc-abr-ml && sh pipeline/realdash14/runner_setup.sh > /tmp/setup.log 2>&1; tail -2 /tmp/setup.log` (must end with `RD14 runner setup OK`; wait for the notification, do not poll).
 3. `cd /home/user/fc-abr-ml && sh pipeline/realdash14/fcabr_setup.sh | tail -1` (must print `fcabr weights OK`).
+3b. `cd /home/user/fc-abr-ml && sh pipeline/realdash14/r20_accel_setup.sh | tail -1` (must print 'R20 accel OK'; installs the pinned numba for the decision-latency kernel and checks it bit for bit).
 4. Send ONE line: `R20W-K ready` or `R20W-K FAILED <step> <last line>`. Then WAIT for the job line.
 
 ## B. Job (when the coordinator sends "R20 GO <kitsha> <jsonsha> <npzsha>")

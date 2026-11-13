@@ -69,6 +69,10 @@ def runner_decider(arm: str):
     for p in (KIT / "abr_v2" / "src", KIT / "pipeline", KIT / "realdash14"):
         sys.path.insert(0, str(p))
     import decider14  # noqa: E402  (the kit's browser decider; inserts realplayer13 and pipeline/r14 itself)
+    if os.environ.get("RD14_FCABR_ACCEL") == "1":                   # R20 latency fix: replay with the compiled batch-search transfer kernel
+        sys.path.insert(0, str(KIT / "pipeline" / "r14" / "fcabr"))
+        import fcabr_accel  # noqa: E402
+        fcabr_accel.install()
     cache: dict[int, object] = {}
 
     def run(seed: int, bodies: list[dict]):
