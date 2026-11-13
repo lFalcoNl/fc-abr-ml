@@ -128,9 +128,9 @@ PROTOCOL = r'''digraph protocol {
   rc [shape=plaintext, style="", label="Перевірка\lі аналіз\l(один раз)\l"];
   s0 [label="Траси Puffer:\n10 місяців\n2025–2026 рр.", style="rounded,filled", fillcolor="gray88"];
   s1 [label="1. Протокол і заморожування:\nгіпотези, межі, критерій,\nкод (238 файлів)"];
-  s2 [label="2. Жереб 6000 вікон\n(3000 + 3000)"];
+  s2 [label="2. Жереб 6000\nфрагментів трас\n(3000 + 3000)"];
   s3a [label="3а. Браузер: Chromium,\ndash.js, mahimahi\n(30 000 сеансів)"];
-  s3b [label="3б. Трасовий\nсимулятор:\nті самі вікна"];
+  s3b [label="3б. Трасовий\nсимулятор:\nті самі\nфрагменти трас"];
   s4 [label="4. Журнали\nсеансів\n(сліпо)"];
   s5 [label="5. Усі\nжурнали?", shape=diamond, margin="0.0,0.0"];
   s6 [label="6. Розпеча-\nтування\n(один раз)"];
