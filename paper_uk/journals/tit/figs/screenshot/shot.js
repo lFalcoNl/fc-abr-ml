@@ -33,7 +33,7 @@ const srv = http.createServer((req, res) => {
 (async () => {
   const browser = await chromium.launch({executablePath: process.env.CHROME,
     args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"]});
-  const page = await browser.newPage({viewport: {width: 470, height: 118}, deviceScaleFactor: 3});
+  const page = await browser.newPage({viewport: {width: 530, height: 118}, deviceScaleFactor: 3});
   const startAt = Date.now() + 1500;
   await page.goto(`http://127.0.0.1:8700/player?sid=shot&arm=dashjs_throughput&n=76&start_at=${startAt}&play_s=0`);
   await page.waitForTimeout(WAIT_S * 1000);
@@ -46,7 +46,7 @@ const srv = http.createServer((req, res) => {
     const r = list[q], uk = x => x.toFixed(1).replace(".", ",");
     box.textContent = [
       `dash.js ${p.getVersion()}, ThroughputRule`,
-      `щабель ${q + 1}/8: ${Math.round(r.bitrate / 1000)} кбіт/с, ${r.width}×${r.height}`,
+      `рівень якості ${q + 1}/8: ${Math.round(r.bitrate / 1000)} кбіт/с, ${r.width}×${r.height}`,
       `буфер ${uk(p.getBufferLength("video"))} с`,
       `час відео ${uk(v.currentTime)} с`,
       `Chrome for Testing ${bver}`,
