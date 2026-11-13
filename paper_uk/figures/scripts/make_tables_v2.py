@@ -18,7 +18,7 @@ def dig(m):
 def ci(c, d): return f"[{f(c[0], d)}; {f(c[1], d)}]"
 
 def t3():
-    rows = ["| № | Порівняння | Показник | FC-ABR | Алгоритм порівняння | Перевага [95 % ДІ] | $h$, браузер | $h$, симулятор | Перевага за природної суміші [95 % ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| № | Порівняння | Показник | FC-ABR | Алгоритм порівняння | Перевага [ДІ] | $h$, браузер | $h$, симулятор | Перевага за природної суміші [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
     for i, p in enumerate(BA["primary"], 1):
         c, m = p["comparator"], p["metric"]; d = dig(m); n = NM[m][c]
         rows.append(f"| P{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
@@ -27,7 +27,7 @@ def t3():
 def t4():
     ua = {"startup_time_s": "час запуску, с", "stall_count": "кількість зупинок", "vmaf_p5": "VMAF, 5-й перцентиль"}
     sc = {(c["comparator"], c["metric"]): c for c in SIM["ni"]["cells"]}
-    rows = ["| Порівняння | Показник | Межа | Браузер: перевага | Браузер: нижня 95 % межа | Симулятор: перевага | Симулятор: нижня 95 % межа | Природна суміш (браузер): перевага [95 % ДІ] |", "|---|---|---|---|---|---|---|---|"]
+    rows = ["| Порівняння | Показник | Межа | Браузер: перевага | Браузер: нижня межа ДІ | Симулятор: перевага | Симулятор: нижня 95 % межа | Природна суміш (браузер): перевага [ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for c in ML["ni"]["cells"]:
         s = sc[(c["comparator"], c["metric"])]; n = NM[c["metric"]][c["comparator"]]
         rows.append(f"| {LABEL[c['comparator']]} | {ua[c['metric']]} | {f(c['margin'])} | {f(c['advantage'], 3, True)} | {f(c['lower95_onesided'], 3, True)} | {f(s['advantage'], 3, True)} | {f(s['lower95_onesided'], 3, True)} | {f(n['mean'], 3, True)} {ci(n['ci95'], 3)} |")
@@ -37,7 +37,7 @@ T5M = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("p1203_o46", "ITU-T P.
 PRIM = {(p["comparator"], p["metric"]) for p in BA["primary"]}
 NI = {(c["comparator"], c["metric"]) for c in ML["ni"]["cells"]}
 def t5():
-    rows = ["| Показник | FC-ABR | Найкращий з аналогів | Різниця, вибірка 50/50 [95 % ДІ] | Різниця, природна суміш [95 % ДІ] | Статус |", "|---|---|---|---|---|---|"]
+    rows = ["| Показник | FC-ABR | Найкращий з аналогів | Різниця, вибірка 50/50 [ДІ] | Різниця, природна суміш [ДІ] | Статус |", "|---|---|---|---|---|---|"]
     for m, name in T5M:
         lb = BM[m]["lower_better"]; arms = BM[m]["arms"]; k = 1e-6 if m == "total_bytes" else 1.0; d = dig(m) if m != "total_bytes" else 2
         best = (min if lb else max)(COMPS, key=lambda c: arms[c]["mean"])
@@ -55,7 +55,7 @@ def t5():
 def t6():
     t = BA["secondary"]["tails"]; arms = ["ml"] + COMPS
     ua = {"startup_time_s_p90": "Запуск у найгірших 10 % сеансів, с", "startup_time_s_p99": "Запуск у найгіршому 1 % сеансів, с", "startup_time_s_max": "Запуск, найдовший, с", "stall_duration_s_p90": "Зупинки в найгірших 10 % сеансів, с", "stall_duration_s_p99": "Зупинки в найгіршому 1 % сеансів, с", "stall_duration_s_max": "Зупинки, найдовші, с"}
-    rows = ["| Показник | FC-ABR | ThroughputRule | BOLA | RobustMPC | Fugu | Різниця з ThroughputRule [95 % ДІ] | Різниця з BOLA [95 % ДІ] |", "|---|---|---|---|---|---|---|---|"]
+    rows = ["| Показник | FC-ABR | ThroughputRule | BOLA | RobustMPC | Fugu | Різниця з ThroughputRule [ДІ] | Різниця з BOLA [ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for k, name in ua.items():
         adv = t[k]["ml_advantage"]
         rows.append(f"| {name} | " + " | ".join(f(t[k]['arms'][a]['value']) for a in arms) + f" | {f(adv['dashjs_throughput']['value'], 2, True)} {ci(adv['dashjs_throughput']['ci95'], 2)} | {f(adv['dashjs_bola']['value'], 2, True)} {ci(adv['dashjs_bola']['ci95'], 2)} |")
