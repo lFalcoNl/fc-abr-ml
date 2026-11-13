@@ -6,7 +6,7 @@ Step 1 assembles stattia_fcabr_n7_computersystem.md from
   src_en.md                      - the English translation of the owner-approved Ukrainian article (text only),
   ../../stattia_fcabr_uk_final.md - the base article: its result tables 4-7 are converted mechanically (decimal point,
                                     translated labels), its Ukrainian abstract and keywords are copied, and its DSTU
-                                    reference list is reused (with the Medvetskyi 2021 issue fixed to no. 1),
+                                    reference list is reused (the Medvetskyi 2021 issue is no. 1; fixed if an older base has no. 2),
   figures_en/*.png               - figures with English labels (figs_en.py).
 Step 2 writes the .docx with pandoc + python-docx and renders the .pdf with LibreOffice.
 
@@ -96,8 +96,8 @@ def en_table(base: str, tag: str) -> str:
 def en_refs(base: str) -> str:
     block = base.split("## Список використаних джерел", 1)[1].split("## References", 1)[0].strip()
     old = "*Інфокомунікаційні технології та електронна інженерія*. 2021. Т. 1, № 2. С. 76–85."
-    assert old in block
-    block = block.replace(old, old.replace("№ 2", "№ 1"))  # known error of the base list: the issue is 1(1)
+    block = block.replace(old, old.replace("№ 2", "№ 1"))  # older base lists had the issue wrong: it is 1(1)
+    assert old.replace("№ 2", "№ 1") in block
     block = block.replace("(дата звернення: ", "(date of access: ")
     assert block.count("\n") == 31
     return block

@@ -11,6 +11,7 @@ of the same publisher's sister journal (_src/tpl_ua/template_ua.docx =
 https://duikt.edu.ua/uploads/p_130_55825695.docx); its journal header and copyright footer are removed.
 
 Usage: python3 build_n4_issn24129070.py            single line spacing (fits the 20-page limit)
+       python3 build_n4_issn24129070.py --refs-en    also the transliterated References list (APA), *_refs_en.*
        python3 build_n4_issn24129070.py --interval 1.5   the regulation's "not less than 1.5" spacing,
                                                           written to *_interval15.docx/.pdf
 """
@@ -36,7 +37,10 @@ PAPER = HERE.parent.parent  # paper_uk: figures/ live there
 MD = HERE / f"stattia_fcabr_{KEY}.md"
 TEMPLATE = HERE / "_src" / "tpl_ua" / "template_ua.docx"
 INTERVAL = 1.5 if "--interval" in sys.argv and sys.argv[sys.argv.index("--interval") + 1] == "1.5" else 1.0
-OUT = HERE / (f"stattia_fcabr_{KEY}.docx" if INTERVAL == 1.0 else f"stattia_fcabr_{KEY}_interval15.docx")
+# The transliterated References list (APA) is not required by the University regulation; it is left out by
+# default so that the article stays within 20 pages, and added with --refs-en if the editors ask for it.
+REFS_EN = "--refs-en" in sys.argv
+OUT = HERE / (f"stattia_fcabr_{KEY}" + ("" if INTERVAL == 1.0 else "_interval15") + ("_refs_en" if REFS_EN else "") + ".docx")
 TEXT_W = 9638  # twips: 210 - 30 - 10 = 170 mm
 FONT = "Times New Roman"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -155,6 +159,16 @@ def md_runs(text, rpr, **kw):
         if part:
             out.append(mk_run(part, rpr, italic=True if i % 2 else kw.get("italic"), bold=kw.get("bold"), size=kw.get("size")))
     return out
+
+
+def abs_runs(text):
+    """Abstract text, italic 11 pt, with the structure labels (**Актуальність.** ...) in bold italic."""
+    return [mk_run(part, OxmlElement("w:rPr"), bold=bool(i % 2), italic=True, size=11)
+            for i, part in enumerate(text.split("**")) if part]
+
+
+def plain(text):
+    return text.replace("**", "")
 
 
 def replace_pPr(el, tpl_p):
@@ -308,8 +322,8 @@ def main() -> None:
     foreign = sum(1 for r in refs_ua if not re.search(r"[А-Яа-яІіЇїЄєҐґ]", r.replace("дата звернення", "")))
     kws = [k for k in d["KEYWORDS"].rstrip(".").split(", ")]
     assert 3 <= len(kws) <= 8 and 3 <= len(d["EN_KEYWORDS"].split(", ")) <= 8, "3 to 8 keywords"
-    n_ua = len("Анотація. " + d["ABSTRACT"] + " Ключові слова: " + d["KEYWORDS"])
-    n_en = len("Abstract. " + d["EN_ABSTRACT"] + " Keywords: " + d["EN_KEYWORDS"])
+    n_ua = len("Анотація. " + plain(d["ABSTRACT"]) + " Ключові слова: " + d["KEYWORDS"])
+    n_en = len("Abstract. " + plain(d["EN_ABSTRACT"]) + " Keywords: " + d["EN_KEYWORDS"])
     assert n_ua >= 1800 and n_en >= 1800, "abstracts must have at least 1800 characters"
     body_md = d["BODY"]
     eqs = {}
@@ -377,12 +391,18 @@ def main() -> None:
         out.append(empty())
         # abstract and keywords: the template's sample runs carry no size, i.e. the Normal size (11 pt), italic
         out.append(proto_p(P_ABS, [mk_run("Анотація.", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
-                                   mk_run(" " + d["ABSTRACT"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
+                                   *abs_runs(" " + d["ABSTRACT"])]))
         out.append(proto_p(P_KW, [mk_run("Ключові слова:", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
                                   mk_run(" " + d["KEYWORDS"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
         out.append(empty())
-        for el in out[1:]:
+        # the title block keeps with the first lines of the abstract; the (long, structured) abstract itself
+        # may break across pages, otherwise the whole block is pushed off page 1
+        for el in out[1:-3]:
             para_prop(el, "w:keepNext")
+        for el in out[-3:]:
+            for tag in ("w:keepNext", "w:keepLines"):
+                for o in ppr(el).findall(qn(tag)):
+                    ppr(el).remove(o)
         out.append(simple(P_EAUTH, d["EN_AUTHOR"], bold=True))
         out.append(simple(P_EDEG, d["EN_DEGREE"]))
         out.append(simple(P_EAFF, d["EN_AFFIL"]))
@@ -394,7 +414,7 @@ def main() -> None:
         for el in out[-8:]:
             para_prop(el, "w:keepNext")
         out.append(proto_p(P_EABS, [mk_run("Abstract.", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
-                                    mk_run(" " + d["EN_ABSTRACT"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
+                                    *abs_runs(" " + d["EN_ABSTRACT"])]))
         out.append(proto_p(P_EKW, [mk_run("Keywords:", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
                                    mk_run(" " + d["EN_KEYWORDS"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
         for el in out:
@@ -404,6 +424,13 @@ def main() -> None:
         # ---- body from pandoc, given the template formatting
         figno = 1000
         first_h = True
+        # pandoc caps pictures at the width of its own default page (14.8 cm); restore the width given in the
+        # source ({width=16cm}: the size the v3 figures are drawn for, all labels >= 8 pt), checked against the text
+        fig_w = [float(w) for _, w in re.findall(r"\(figures/([\w.]+\.png)\)\{width=(\d+(?:\.\d+)?)cm\}", body_md)]
+        assert all(w * 567 <= TEXT_W for w in fig_w), "figure wider than the text"
+        fig_i = 0
+        WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+        A_ = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
         for el in list(src.element.body):
             if el.tag == qn("w:sectPr"):
                 continue
@@ -431,6 +458,12 @@ def main() -> None:
                     blank_line(el, before=False)
                     all_runs(el, italic=False, size=12)
                 elif el.find(".//" + qn("w:drawing")) is not None:
+                    for ext in el.iter(WP + "extent"):
+                        cx_new = int(fig_w[fig_i] * 360000); fig_i += 1
+                        k = cx_new / int(ext.get("cx"))
+                        for e in [ext] + list(el.iter(A_ + "ext")):
+                            if e.get("cx"):
+                                e.set("cx", str(cx_new)); e.set("cy", str(round(int(e.get("cy")) * k)))
                     replace_pPr(el, P_FIG); para_prop(el, "w:keepNext")
                     blank_line(el, after=False)
                 elif st == "TableCaption":
@@ -500,7 +533,7 @@ def main() -> None:
             if el.tag == qn("w:tbl"):
                 out.append(empty(P_BEMPTY))  # one empty line after a table
 
-        # ---- reference lists: DSTU 8302:2015, numbered in order of first citation; then References (APA, transliterated)
+        # ---- reference list: DSTU 8302:2015, numbered in order of first citation; References (APA) only with --refs-en
         out.append(empty(P_BEMPTY))
         out.append(simple(P_REFH, "Список використаної літератури", bold=True))
         out.append(empty(P_BEMPTY))
@@ -508,10 +541,11 @@ def main() -> None:
             el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=12))
             para_prop(el, "w:jc", val="left")  # justified entries stretch long URLs/DOIs
             out.append(el)
-        out.append(empty(P_BEMPTY))
-        out.append(simple(P_REFH_EN, "References", bold=True))
-        out.append(empty(P_BEMPTY))
-        for r in refs_en:
+        if REFS_EN:
+            out.append(empty(P_BEMPTY))
+            out.append(simple(P_REFH_EN, "References", bold=True))
+            out.append(empty(P_BEMPTY))
+        for r in (refs_en if REFS_EN else []):
             el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=12))
             para_prop(el, "w:jc", val="left")
             for rr in el.iter(qn("w:r")):

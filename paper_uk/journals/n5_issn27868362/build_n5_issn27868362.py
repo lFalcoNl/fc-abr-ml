@@ -19,6 +19,9 @@ Usage: python3 build_n5_issn27868362.py            single line spacing (fits the
 from __future__ import annotations
 
 import copy
+import datetime
+import zipfile
+import io
 import re
 import shutil
 import subprocess
@@ -37,9 +40,11 @@ KEY = "n5_issn27868362"
 PAPER = HERE.parent.parent  # paper_uk: figures/ live there
 MD = HERE / f"stattia_fcabr_{KEY}.md"
 TEMPLATE = HERE / "_src" / "tpl_ua" / "template_ua.docx"
+REFS_EN = "--no-refs-en" not in sys.argv  # transliterated References (APA): recommended, not required by the regulation
 INTERVAL = 1.5 if "--interval" in sys.argv and sys.argv[sys.argv.index("--interval") + 1] == "1.5" else 1.0
 OUT = HERE / (f"stattia_fcabr_{KEY}.docx" if INTERVAL == 1.0 else f"stattia_fcabr_{KEY}_interval15.docx")
 TEXT_W = 9638  # twips: 210 - 30 - 10 = 170 mm
+REF_PT = 10  # reference lists: 10 pt, as in the base article (the regulation sets 12 pt for the main text)
 FONT = "Times New Roman"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
@@ -128,6 +133,16 @@ def all_runs(el, **kw):
         set_rpr(rp, **kw)
 
 
+def abs_runs(text):
+    """Abstract text, italic 11 pt, with the structure labels (**Актуальність.** ...) in bold italic."""
+    return [mk_run(part, OxmlElement("w:rPr"), bold=bool(i % 2), italic=True, size=11)
+            for i, part in enumerate(text.split("**")) if part]
+
+
+def plain(text):
+    return text.replace("**", "")
+
+
 def proto_p(tpl_p, runs):
     """New paragraph with the template paragraph's pPr and the given runs."""
     p = OxmlElement("w:p")
@@ -174,7 +189,7 @@ def col_widths(rows, size):
     body, head = size * 20 * 0.52, size * 20 * 0.60
     ncol = len(rows[0])
     tw = [[(head if i == 0 else body) * len(c) for c in r] for i, r in enumerate(rows)]
-    mins = [max((head if i == 0 else body) * len(w) for i, r in enumerate(rows) for w in (r[j].split() or [""])) + pad
+    mins = [max((head if i == 0 else body) * len(w) for i, r in enumerate(rows) for w in (re.split(r"[ \t\n]+", r[j].strip()) or [""])) + pad
             for j in range(ncol)]
     nats = [max(max(r[j] for r in tw) + pad, mins[j]) for j in range(ncol)]
     if sum(mins) >= TEXT_W:
@@ -228,6 +243,13 @@ def style_table(tbl, cell_proto) -> None:
         e = OxmlElement("w:" + side); e.set(qn("w:w"), "45"); e.set(qn("w:type"), "dxa"); mar.append(e)
     tp.append(mar)
     widths = col_widths(rows, size)
+    if rows[0][:3] == ["Порівняння", "Показник", "Межа"]:  # Table 6: "Межа" must not split; taken from the last column
+        need = 700 - widths[2]
+        if need > 0:  # taken in equal parts from the four numeric columns, which have spare room
+            widths[2] += need
+            for j in range(3, 7):
+                widths[j] -= -(-need // 4)
+            widths[-1] += TEXT_W - sum(widths)
     grid = tbl.find(qn("w:tblGrid"))
     for gc, wv in zip(grid.findall(qn("w:gridCol")), widths):
         gc.set(qn("w:w"), str(wv))
@@ -249,7 +271,7 @@ def style_table(tbl, cell_proto) -> None:
             for p in tc.findall(qn("w:p")):
                 replace_pPr(p, cell_proto)
                 para_prop(p, "w:spacing", before="0", after="0", line="240", lineRule="auto")
-                para_prop(p, "w:jc", val="left" if (j == 0 and ri > 0 and ncol <= 6) else "center")
+                para_prop(p, "w:jc", val="left" if (ri > 0 and (j == 0 and ncol <= 6 or ncol == 2)) else "center")
                 all_runs(p, bold=True if ri == 0 else None, size=size)
 
 
@@ -290,16 +312,46 @@ EQ_RE = re.compile(r"\$\$(.+?)\s*\\qquad \((\d+)\)\$\$", re.S)
 
 
 def blank_line(el, before=True, after=True):
-    """The template asks for one empty line before/after formulas, figures and tables: 12 pt spacing."""
+    """The sister template leaves one empty line before/after formulas, figures and tables; 6 pt is used here
+    (not a requirement of this journal) to keep the 20-page limit."""
     sp = ppr(el).find(qn("w:spacing"))
     attrs = dict(sp.attrib) if sp is not None else {}
     e = para_prop(el, "w:spacing")
     for k, v in attrs.items():
         e.set(k, v)
     if before:
-        e.set(qn("w:before"), "240")
+        e.set(qn("w:before"), "120")
     if after:
-        e.set(qn("w:after"), "240")
+        e.set(qn("w:after"), "120")
+
+
+def scrub_package(path: Path) -> None:
+    """Rewrite docProps: no template leftovers; author only."""
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    who = "Макогон П."
+    tmp = path.with_suffix(".tmp")
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "docProps/core.xml":
+                x = data.decode("utf-8")
+                x = re.sub(r"<cp:lastPrinted>.*?</cp:lastPrinted>", "", x)
+                x = re.sub(r"<dc:creator>.*?</dc:creator>|<dc:creator/>", f"<dc:creator>{who}</dc:creator>", x)
+                x = re.sub(r"<cp:lastModifiedBy>.*?</cp:lastModifiedBy>|<cp:lastModifiedBy/>",
+                           f"<cp:lastModifiedBy>{who}</cp:lastModifiedBy>", x)
+                x = re.sub(r"<cp:revision>.*?</cp:revision>", "<cp:revision>1</cp:revision>", x)
+                x = re.sub(r"(<dcterms:(created|modified)[^>]*>).*?(</dcterms:\2>)", lambda m: m.group(1) + now + m.group(3), x)
+                x = re.sub(r"<dc:description>.*?</dc:description>", "<dc:description></dc:description>", x)
+                data = x.encode("utf-8")
+            elif item.filename == "docProps/app.xml":
+                x = data.decode("utf-8")
+                for tag in ("Company", "Manager", "HyperlinkBase"):
+                    x = re.sub(rf"<{tag}>.*?</{tag}>", f"<{tag}></{tag}>" if tag == "Company" else "", x)
+                for tag in ("TotalTime", "Pages", "Words", "Characters", "Lines", "Paragraphs", "CharactersWithSpaces"):
+                    x = re.sub(rf"<{tag}>.*?</{tag}>", "", x)
+                data = x.encode("utf-8")
+            zout.writestr(item, data)
+    tmp.replace(path)
 
 
 def main() -> None:
@@ -310,8 +362,8 @@ def main() -> None:
     foreign = sum(1 for r in refs_ua if not re.search(r"[А-Яа-яІіЇїЄєҐґ]", r.replace("дата звернення", "")))
     kws = [k for k in d["KEYWORDS"].rstrip(".").split(", ")]
     assert 3 <= len(kws) <= 8 and 3 <= len(d["EN_KEYWORDS"].split(", ")) <= 8, "3 to 8 keywords"
-    n_ua = len("Анотація. " + d["ABSTRACT"] + " Ключові слова: " + d["KEYWORDS"])
-    n_en = len("Abstract. " + d["EN_ABSTRACT"] + " Keywords: " + d["EN_KEYWORDS"])
+    n_ua = len("Анотація. " + plain(d["ABSTRACT"]) + " Ключові слова: " + d["KEYWORDS"])
+    n_en = len("Abstract. " + plain(d["EN_ABSTRACT"]) + " Keywords: " + d["EN_KEYWORDS"])
     assert n_ua >= 1800 and n_en >= 1800, "abstracts must have at least 1800 characters"
     body_md = d["BODY"]
     eqs = {}
@@ -329,7 +381,9 @@ def main() -> None:
         # figures resampled to 300 dpi at their printed width and stored as 256-colour PNG,
         # so that the .docx stays under the 1.5 MB upload limit reported for the journal
         (tdir / "figures").mkdir()
+        fig_cm = []  # printed widths in document order, from {width=..cm}
         for name, wcm in re.findall(r"\(figures/([\w.]+\.png)\)\{width=(\d+(?:\.\d+)?)cm\}", body_md):
+            fig_cm.append(float(wcm))
             im = Image.open(PAPER / "figures" / name).convert("RGBA")
             bg = Image.new("RGBA", im.size, "white"); bg.alpha_composite(im)
             px = int(float(wcm) / 2.54 * 300)
@@ -361,7 +415,15 @@ def main() -> None:
             return proto_p(proto, [mk_run(text, OxmlElement("w:rPr"), size=size, **kw)])
 
         def empty(proto=P_EMPTY):
-            return proto_p(proto, [])
+            el = proto_p(proto, [])
+            if proto is P_BEMPTY:  # half-height empty line (6 pt) to keep the 20-page limit
+                rp = ppr(el).find(qn("w:rPr"))
+                if rp is None:
+                    rp = OxmlElement("w:rPr"); ppr(el).append(rp)
+                for o in rp.findall(qn("w:sz")) + rp.findall(qn("w:szCs")):
+                    rp.remove(o)
+                sz = OxmlElement("w:sz"); sz.set(qn("w:val"), "12"); rp.append(sz)
+            return el
 
         out = []
         # ---- title block in the template order
@@ -379,11 +441,11 @@ def main() -> None:
         out.append(empty())
         # abstract and keywords: the template's sample runs carry no size, i.e. the Normal size (11 pt), italic
         out.append(proto_p(P_ABS, [mk_run("Анотація.", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
-                                   mk_run(" " + d["ABSTRACT"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
+                                   *abs_runs(" " + d["ABSTRACT"])]))
         out.append(proto_p(P_KW, [mk_run("Ключові слова:", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
                                   mk_run(" " + d["KEYWORDS"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
         out.append(empty())
-        for el in out[1:]:
+        for el in out[1:-3]:  # the title block is kept with the abstract; the long abstract itself may break
             para_prop(el, "w:keepNext")
         out.append(simple(P_EAUTH, d["EN_AUTHOR"], bold=True))
         out.append(simple(P_EDEG, d["EN_DEGREE"]))
@@ -396,7 +458,7 @@ def main() -> None:
         for el in out[-8:]:
             para_prop(el, "w:keepNext")
         out.append(proto_p(P_EABS, [mk_run("Abstract.", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
-                                    mk_run(" " + d["EN_ABSTRACT"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
+                                    *abs_runs(" " + d["EN_ABSTRACT"])]))
         out.append(proto_p(P_EKW, [mk_run("Keywords:", OxmlElement("w:rPr"), bold=True, italic=True, size=11),
                                    mk_run(" " + d["EN_KEYWORDS"], OxmlElement("w:rPr"), bold=False, italic=True, size=11)]))
         for el in out:
@@ -481,9 +543,11 @@ def main() -> None:
                                 mr.insert(0, rpw)
                         for o in rpw.findall(qn("w:rFonts")) + rpw.findall(qn("w:sz")):
                             rpw.remove(o)
+                        mrp = mr.find(qn("m:rPr"))
+                        nor = mrp is not None and mrp.find(qn("m:nor")) is not None  # \text{...}: upright text
                         f = OxmlElement("w:rFonts")
-                        for a in ("ascii", "hAnsi"):
-                            f.set(qn("w:" + a), "Cambria Math")
+                        for a in ("ascii", "hAnsi", "cs"):
+                            f.set(qn("w:" + a), FONT if nor else "Cambria Math")
                         rpw.append(f)
                         sz = OxmlElement("w:sz"); sz.set(qn("w:val"), "24"); rpw.append(sz)
                 else:
@@ -491,6 +555,15 @@ def main() -> None:
                     all_runs(el, italic=None, size=12)
             elif el.tag == qn("w:tbl"):
                 style_table(el, cell_proto)
+            for dr in el.iter(qn("w:drawing")):
+                # pandoc caps images at 5334000 EMU (14.82 cm); restore the width the figure was drawn for
+                bl = next(dr.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}blip"))
+                im_w, im_h = Image.open(io.BytesIO(src.part.related_parts[bl.get(qn("r:embed"))].blob)).size
+                cx = round(fig_cm.pop(0) * 360000); cy = round(cx * im_h / im_w)
+                assert cx <= TEXT_W * 635, "figure wider than the text block"
+                for ext in list(dr.iter("{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent")) + \
+                        list(dr.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}ext")):
+                    ext.set("cx", str(cx)); ext.set("cy", str(cy))
             for blip in el.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}blip"):
                 rid = blip.get(qn("r:embed"))
                 blip.set(qn("r:embed"), doc.part.relate_to(src.part.related_parts[rid], RT.IMAGE))
@@ -507,14 +580,15 @@ def main() -> None:
         out.append(simple(P_REFH, "Список використаної літератури", bold=True))
         out.append(empty(P_BEMPTY))
         for r in refs_ua:
-            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=12))
+            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=REF_PT))
             para_prop(el, "w:jc", val="left")  # justified entries stretch long URLs/DOIs
             out.append(el)
-        out.append(empty(P_BEMPTY))
-        out.append(simple(P_REFH_EN, "References", bold=True))
-        out.append(empty(P_BEMPTY))
-        for r in refs_en:
-            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=12))
+        for r in (refs_en if REFS_EN else []):
+            if r is refs_en[0]:
+                out.append(empty(P_BEMPTY))
+                out.append(simple(P_REFH_EN, "References", bold=True))
+                out.append(empty(P_BEMPTY))
+            el = proto_p(P_REF, md_runs(r, OxmlElement("w:rPr"), size=REF_PT))
             para_prop(el, "w:jc", val="left")
             for rr in el.iter(qn("w:r")):
                 set_rpr(rr.find(qn("w:rPr")), lang=None)
@@ -590,7 +664,13 @@ def main() -> None:
                 t.text += t2.text
                 nxt.getparent().remove(nxt)
                 nxt = mr.getnext()
+        xml = doc.element.xml
+        for rid, rel in list(doc.part.rels.items()):  # the template's sample image is no longer referenced
+            if rel.reltype == RT.IMAGE and f'"{rid}"' not in xml:
+                doc.part.drop_rel(rid)
         doc.save(str(OUT))
+        assert not fig_cm, "figure count mismatch"
+        scrub_package(OUT)
         n_eq = len(doc.element.body.findall(".//" + qn("m:oMath")))
         print(f"wrote {OUT.name}: {len(doc.tables)} tables, {n_eq} equations ({len(eqs)} numbered), "
               f"{len(refs_ua)} references ({foreign} foreign = {100 * foreign / len(refs_ua):.0f} %), "

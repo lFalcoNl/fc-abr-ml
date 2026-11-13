@@ -395,6 +395,31 @@ def columns(doc) -> None:
             k.get_or_add_pPr().append(kn)
 
 
+def keep_blocks(doc) -> None:
+    """A one-column block that LibreOffice splits at a page end overlaps the two-column text on the next page, and a
+    figure could land on one page and its caption on the next. So Algorithm 1 (one paragraph with line breaks) must
+    not split, and each figure caption is moved into the image paragraph after a line break (10 pt runs), which then
+    must not split either."""
+    for p in list(doc.paragraphs):
+        if p.style.name == "Source Code":
+            p.paragraph_format.keep_together = True
+        if p.style.name != "Captioned Figure":
+            continue
+        nxt = p._p.getnext()
+        if nxt is None or nxt.tag != qn("w:p"):
+            continue
+        cap = [q for q in doc.paragraphs if q._p is nxt]
+        if not cap or cap[0].style.name != "Image Caption":
+            continue
+        br = OxmlElement("w:r"); br.append(OxmlElement("w:br")); p._p.append(br)
+        for r in cap[0].runs:
+            r.font.size = Pt(10)
+            p._p.append(r._r)
+        nxt.getparent().remove(nxt)
+        p.paragraph_format.keep_together = True
+        p.paragraph_format.space_after = Pt(6)
+
+
 def fix_math(doc) -> None:
     """Math glyphs that LibreOffice's OMML import mis-renders (Word shows the same OMML correctly either way):
     the overline accent U+203E (pandoc's \\bar) is drawn as an acute, so the combining macron (Word's own \\bar) is used;
@@ -482,6 +507,7 @@ def main() -> None:
         cp.title = "Керування бітрейтом відео на зважених за ризиком квантильних сценаріях"
         cp.author = cp.last_modified_by = "Макогон П."
         cp.comments = cp.subject = cp.keywords = cp.category = ""
+        keep_blocks(doc)
         columns(doc)
         fix_math(doc)
         normalize(doc.element.body)
