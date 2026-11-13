@@ -2,8 +2,8 @@
 printed here.  Port of r19/conf_r19.py (which stays untouched).
 
 Windows: the R20 draw simulator set, pipeline/r20/draw/draw20.json + draw20_windows.npz + draw20_windows.sha256 (draw19.json format: {source, n, npz_sha256,
-windows:[{i,set,pos,name,stratum,seed,month,browser}]}, seed = i % 5).  n is read from draw20.json (never hardcoded); it must equal N_EXPECTED = 14000
-(prereg V3: 10,000 slow + 4,000 normal; browser subset 3,250 slow + 1,000 normal, checked by `lists`).  `lists` copies draw20.json + the sha into
+windows:[{i,set,pos,name,stratum,seed,month,browser}]}, seed = i % 5).  n is read from draw20.json (never hardcoded); it must equal N_EXPECTED = sim_slow + sim_normal of DRAW20_PARAMS.json
+(prereg V3.2: 8,000 slow + 4,000 normal; browser subset 3,250 slow + 2,000 normal; read from DRAW20_PARAMS.json, checked by `lists`).  `lists` copies draw20.json + the sha into
 cand15/lists (sha re-checked three ways: npz bytes == .sha256 == draw20.json npz_sha256); runner-mode loader R15_SELNPZ = the npz.  ONE run per window.
 Binding evaluator = profile none_j0 = plain sim15, empty fidelity profile (r20/none_profile.json, byte copy of r19/none_profile.json), as conf_r19.
 
@@ -55,7 +55,9 @@ M = W3 / "progF" / "lc" / "models" / "r150"
 ROOT20 = ROOT / "pipeline" / "r20"
 DRAW_DIR = Path(os.environ.get("R20_DRAW_DIR", str(ROOT20 / "draw")))
 NPZ = Path(os.environ.get("R20_NPZ", str(DRAW_DIR / "draw20_windows.npz")))
-N_EXPECTED = int(os.environ.get("R20_N", "14000"))     # count check; the draw's own n is read from draw20.json
+PARAMS20 = json.loads((ROOT / "pipeline" / "r20" / "draw" / "DRAW20_PARAMS.json").read_text())       # the registered sizes (prereg V3.2: 8,000 + 4,000; browser 3,250 + 2,000)
+N_REG = PARAMS20["sim_slow"] + PARAMS20["sim_normal"]
+N_EXPECTED = int(os.environ.get("R20_N", str(N_REG)))     # count check; the draw's own n is read from draw20.json
 NSHARDS = 8
 LIST = os.environ.get("R20_LIST", "draw20")
 PROF = "none_j0"
@@ -127,10 +129,10 @@ def lists():
     assert n == len(w) == N_EXPECTED, f"draw20 n = {n} / {len(w)}, expected {N_EXPECTED}"
     assert [x["i"] for x in w] == list(range(n)) and all(x["seed"] == x["i"] % 5 for x in w), "window ids / seeds"
     assert all(set(x) >= {"i", "set", "pos", "name", "stratum", "seed", "month", "browser"} for x in w), "window keys"
-    if N_EXPECTED == 14000:
+    if N_EXPECTED == N_REG:
         cnt = {(st, b): sum(x["stratum"] == st and bool(x["browser"]) == b for x in w) for st in ("slow", "normal") for b in (True, False)}
-        assert cnt[("slow", True)] + cnt[("slow", False)] == 10000 and cnt[("normal", True)] + cnt[("normal", False)] == 4000, "strata"
-        assert cnt[("slow", True)] == 3250 and cnt[("normal", True)] == 1000, "browser subset"
+        assert cnt[("slow", True)] + cnt[("slow", False)] == PARAMS20["sim_slow"] and cnt[("normal", True)] + cnt[("normal", False)] == PARAMS20["sim_normal"], "strata"
+        assert cnt[("slow", True)] == PARAMS20["browser_slow"] and cnt[("normal", True)] == PARAMS20["browser_normal"], "browser subset"
     shutil.copy(DRAW_DIR / "draw20.json", C / "lists" / f"{LIST}.json")
     shutil.copy(DRAW_DIR / "draw20_windows.sha256", C / "lists" / f"{LIST}_windows.sha256")
     print("lists ok", LIST, n, sha_file[:16])
@@ -226,6 +228,8 @@ def row_keys():
     p = identity()["pensieve"]
     if p.get("status") == "frozen":
         keys["pensieve"] = p["key"]
+        for k in p.get("extra_keys", []):                  # descriptive sensitivity arms of the adapter (pensieve_norepl)
+            keys[k] = k
     return keys
 
 

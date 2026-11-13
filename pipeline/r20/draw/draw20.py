@@ -16,7 +16,7 @@ Pool (POOL20): the 21 months of the 2025-2026 pool of R19 (draw19.POOL: 2025-01 
   pipeline/r20/draw/EXCLUDED_MONTHS_R20.json (months the coordinator rules used before the freeze; empty by default).
   DRAW19.json, draw19.json, EXCLUDED_MONTHS.json, draw18.json, draw19.py and draw14.py are sha256-pinned (PINS20).  The pool is NOT printed by
   any mode except --go (the draw itself) and --check-listing (month names are listing metadata; no order is computed there).
-Procedure (seed and sizes from DRAW20_PARAMS.json: seed 20, 8 draw months + 0 reserves, simulator 10,000 slow + 4,000 normal, browser 3,250 + 1,000, KEEP_M 60,000):
+Procedure (seed and sizes from DRAW20_PARAMS.json: seed 20, 8 draw months + 0 reserves, simulator 8,000 slow + 4,000 normal, browser 3,250 + 2,000, KEEP_M 60,000 (prereg V3.2)):
  1. order = random.Random(SEED).sample(sorted(POOL20), N_MONTHS + N_RESERVE); first N_MONTHS = draw months, last N_RESERVE = reserves.  Written to
     DRAW20.json BEFORE any download.  Reserve rule, restart rule and single-draw rule exactly as R19 (draw19.py docstring steps 1 and 7).
  2. Every draw month: first week (days 01..07), puffer6 hash order, first KEEP_M kept, classified on the fly by draw14.is_slow (the R19 strata).
