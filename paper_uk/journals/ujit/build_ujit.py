@@ -129,7 +129,7 @@ def col_widths(t, size):
     return [int(w + left * d / sum(need)) for w, d in zip(ws, need)]
 
 
-def fit_table(t, size):
+def fit_table(t, size, widths=None):
     tblpr = t._tbl.tblPr
     for tag in ("w:tblW", "w:tblLayout", "w:jc", "w:tblCellMar", "w:tblBorders", "w:tblInd"):
         for old in tblpr.findall(qn(tag)):
@@ -156,7 +156,7 @@ def fit_table(t, size):
              "tblDescription"]
     for e in sorted(tblpr, key=lambda e: order.index(e.tag.split("}")[1]) if e.tag.split("}")[1] in order else 99):
         tblpr.append(e)
-    widths = col_widths(t, size)
+    widths = widths or col_widths(t, size)
     grid = t._tbl.find(qn("w:tblGrid"))
     for gc, wv in zip(grid.findall(qn("w:gridCol")), widths):
         gc.set(qn("w:w"), str(wv))
@@ -274,7 +274,7 @@ def main() -> None:
         elif name == "Txt_w":
             editor_only = text.startswith("Дослівний")
             # template style Txt_w: 12 pt; the editor-only literal translation is set the same way
-            fmt(p, align=J, before=3, line=1.0)
+            fmt(p, align=J, before=1, line=1.0)
             set_runs(p, size=12)
         elif name in ("Tab_z", "Table Caption"):
             p.style = st["Tab_z"]
@@ -316,7 +316,13 @@ def main() -> None:
     assert eq_i == len(eq_nums), (eq_i, len(eq_nums))
 
     for t in doc.tables:
-        fit_table(t, 13)
+        head = [c.text.strip() for c in t.rows[0].cells]
+        if head[0] == "№" and len(head) == 6:  # hypotheses table: one line per row (widths in cm, sum 17)
+            fit_table(t, 13, [int(TEXT_W * w / 17.0) for w in (0.85, 3.15, 3.3, 5.6, 1.7, 2.4)])
+        elif head[0] == "Параметр":  # reproducibility table: narrow label column
+            fit_table(t, 13, [int(TEXT_W * w / 17.0) for w in (2.4, 14.6)])
+        else:
+            fit_table(t, 13)
     # formulas: Word equations take their size from the run properties (else the 12 pt document default);
     # set 14 pt as in the text; "*" becomes U+2217 (LibreOffice draws a plain "*" in OMML as a wrong glyph)
     for mr in doc.element.body.iter(qn("m:r")):

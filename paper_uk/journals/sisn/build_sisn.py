@@ -36,6 +36,8 @@ TEXT_W = 9467  # twips: 21 - 1.8 - 2.5 = 16.7 cm
 FONT = "Times New Roman"
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 M = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+A = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
 
 
 def parse(md: str) -> dict:
@@ -149,6 +151,15 @@ def md_runs(text, rpr, **kw):
     for i, part in enumerate(re.split(r"\*", text)):
         if part:
             out.append(mk_run(part, rpr, italic=True if i % 2 else kw.get("italic"), bold=kw.get("bold"), size=kw.get("size")))
+    return out
+
+
+def abs_runs(text, rpr):
+    """Abstract runs: italic text, with the **structure labels** (Актуальність, Мета і метод, ...) bold italic."""
+    out = []
+    for i, part in enumerate(text.split("**")):
+        if part:
+            out.append(mk_run(part, rpr, bold=bool(i % 2), italic=True))
     return out
 
 
@@ -316,13 +327,15 @@ def main() -> None:
         out.append(proto_p(P_CONT, [mk_run(d["CONTACT"], first_rpr(P_CONT))]))
         out.append(proto_p(P_COPY, [mk_run(d["COPYRIGHT"], first_rpr(P_COPY))]))
         out.append(proto_p(P_ABS, [mk_run("Анотація. ", OxmlElement("w:rPr")),
-                                   mk_run(d["ABSTRACT"], OxmlElement("w:rPr"), bold=False, italic=True)]))
+                                   *abs_runs(d["ABSTRACT"], OxmlElement("w:rPr"))]))
         out.append(proto_p(P_KW, [mk_run("Ключові слова – ", OxmlElement("w:rPr")),
                                   mk_run(d["KEYWORDS"], OxmlElement("w:rPr"))]))
 
         # ---- body from pandoc, given the template formatting
         heads = {"Подяки": P_ACK, "Конфлікт інтересів": P_COI, "Внесок кожного автора": P_CONTRIB}
         figno = 1000
+        fig_w = [float(x) for x in re.findall(r"\]\(figures/[^)]*\)\{width=([\d.]+)cm\}", body_md)]
+        assert all(x * 360000 <= TEXT_W * 635 for x in fig_w), "figure wider than the text column"
         for el in list(src.element.body):
             if el.tag == qn("w:sectPr"):
                 continue
@@ -382,6 +395,16 @@ def main() -> None:
                 blip.set(qn("r:embed"), doc.part.relate_to(src.part.related_parts[rid], RT.IMAGE))
             for dp in el.iter("{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}docPr"):
                 figno += 1; dp.set("id", str(figno))
+            for inl in el.iter(WP + "inline"):
+                # pandoc caps images at its own default text width (14.8 cm); restore the width given in the source
+                # ({width=16cm}), which is the native size of the figures, so labels keep their designed >= 8 pt.
+                want = int(round(fig_w.pop(0) * 360000))
+                ext = inl.find(WP + "extent")
+                cx, cy = int(ext.get("cx")), int(ext.get("cy"))
+                if cx != want:
+                    ncy = str(int(round(cy * want / cx)))
+                    for e in [ext] + list(inl.iter(A + "ext")):
+                        e.set("cx", str(want)); e.set("cy", ncy)
             for np_ in list(el.iter(qn("w:numPr"))):
                 np_.getparent().remove(np_)
             out.append(el)
@@ -404,7 +427,7 @@ def main() -> None:
             para_prop(el, "w:keepNext")  # keep the English title block together with the abstract
         er = first_rpr(P_EABS)
         out.append(proto_p(P_EABS, [mk_run("Abstract. ", er, bold=True, italic=False),
-                                    mk_run(d["EN_ABSTRACT"], er, bold=False, italic=True)]))
+                                    *abs_runs(d["EN_ABSTRACT"], er)]))
         out.append(proto_p(P_EKW, [mk_run("Keywords – ", first_rpr(P_EKW), bold=True),
                                    mk_run(d["EN_KEYWORDS"], first_rpr(P_EKW), bold=True)]))
 
@@ -418,6 +441,7 @@ def main() -> None:
         cp = doc.core_properties
         cp.title = d["TITLE"].capitalize(); cp.author = "Макогон П."; cp.subject = ""; cp.keywords = ""
         cp.comments = ""; cp.last_modified_by = "Макогон П."; cp.category = ""
+        assert not fig_w, "figure widths not matched to images"
         normalize(doc.element.body)
         doc.save(str(OUT))
         n_eq = len(doc.element.body.findall(".//" + qn("m:oMath")))

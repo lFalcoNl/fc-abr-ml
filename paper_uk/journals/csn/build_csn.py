@@ -83,16 +83,26 @@ def set_text(p, text: str) -> None:
             p._p.remove(el)
     lines = text.split("\n")
     for i, line in enumerate(lines):
-        r = OxmlElement("w:r")
-        if rpr is not None:
-            r.append(copy.deepcopy(rpr))
-        if i:
-            r.append(OxmlElement("w:br"))
-        t = OxmlElement("w:t")
-        t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
-        t.text = line
-        r.append(t)
-        p._p.append(r)
+        # "**...**" marks the labels of the structured abstract; the template's abstract style is already bold,
+        # so the labels are set bold italic to stand out
+        for k, piece in enumerate(line.split("**")):
+            if not piece and not (i and k == 0):
+                continue
+            r = OxmlElement("w:r")
+            if rpr is not None:
+                r.append(copy.deepcopy(rpr))
+            if k % 2:
+                rp = r.find(qn("w:rPr"))
+                if rp is None:
+                    rp = OxmlElement("w:rPr"); r.insert(0, rp)
+                rp.append(OxmlElement("w:b")); rp.append(OxmlElement("w:i"))
+            if i and k == 0:
+                r.append(OxmlElement("w:br"))
+            t = OxmlElement("w:t")
+            t.set("{http://www.w3.org/XML/1998/namespace}space", "preserve")
+            t.text = piece
+            r.append(t)
+            p._p.append(r)
 
 
 def clone_with_text(p, text: str):
@@ -215,7 +225,9 @@ def style_table(tbl, sid) -> None:
     """Journal rule: no vertical lines. Horizontal rules at top, under the header and at the bottom; 10 pt (9 pt if wide)."""
     rows = [[("".join(t.text or "" for t in tc.iter(qn("w:t")))) for tc in tr.findall(qn("w:tc"))]
             for tr in tbl.findall(qn("w:tr"))]
-    size = 9 if len(rows[0]) >= 7 else 10
+    # 9 pt for wide tables and for the dense reproducibility table (long cells); 10 pt (template) otherwise
+    dense = max(len(c) for r in rows for c in r) > 150
+    size = 9 if len(rows[0]) >= 7 or dense else 10
     tp = tbl.find(qn("w:tblPr"))
     for tag in ("w:tblStyle", "w:tblW", "w:tblLayout", "w:jc", "w:tblCellMar", "w:tblBorders", "w:tblLook"):
         for old in tp.findall(qn(tag)):
@@ -260,9 +272,9 @@ def style_table(tbl, sid) -> None:
                     e.set(qn("w:" + k), v)
                 b.append(e); tcp.append(b)
             for p in tc.findall(qn("w:p")):
-                set_style(p, sid["center"] if j else sid["left"])
+                set_style(p, sid["center"] if j and not dense else sid["left"])
                 para_prop(p, "w:spacing", line="240", lineRule="auto", before="0", after="0")
-                para_prop(p, "w:jc", val="left" if j == 0 else "center")
+                para_prop(p, "w:jc", val="left" if j == 0 or dense else "center")
                 run_props(p, bold=True if ri == 0 else None, size=size)
 
 
@@ -312,6 +324,18 @@ def main() -> None:
         subprocess.run(["pandoc", str(bmd), "-o", str(bdocx), f"--resource-path={PAPER}",
                         "-f", "markdown+pipe_tables+implicit_figures-auto_identifiers"], check=True, cwd=PAPER)
         src = Document(str(bdocx))
+        # pandoc shrinks images to its default text width (14.8 cm); restore the widths given in the markdown
+        # ({width=..cm}), so that figure labels drawn for 16 cm stay >= 8 pt at their printed size
+        want = [float(w) for w in re.findall(r"!\[[^\]]*\]\([^)]*\)\{width=([\d.]+)cm\}", body_md)]
+        inl = list(src.element.body.iter("{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}inline"))
+        assert len(inl) == len(want), (len(inl), len(want))
+        for el, wcm in zip(inl, want):
+            ext = el.find("{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}extent")
+            cx, cy = int(ext.get("cx")), int(ext.get("cy"))
+            ncx = int(wcm * 360000); ncy = int(cy * ncx / cx)
+            for e in [ext] + list(el.iter("{http://schemas.openxmlformats.org/drawingml/2006/main}ext")):
+                if e.get("cx"):
+                    e.set("cx", str(ncx)); e.set("cy", str(ncy))
         doc = Document(str(TEMPLATE))
         sid = {k: doc.styles[n].style_id for k, n in {
             "text": "CSN: Text", "h1": "CSN: Header 1", "h": "CSN: Header", "fig": "CSN: Figure", "figname": "CSN: Fig name",
@@ -417,7 +441,10 @@ def main() -> None:
             moved.append(el)
             if (not first_text_done and el.tag == qn("w:p") and
                     el.find(qn("w:pPr") + "/" + qn("w:pStyle")).get(qn("w:val")) == sid["text"]):
-                moved.append(cc_note)  # licence note at the foot of page 1, after the first paragraph (as in the template)
+                # licence note at the foot of page 1, after the first paragraph (as in the template); space after it
+                # so that its logo (anchored 0.39 cm below the paragraph top, 0.64 cm high) never covers the next line
+                para_prop(cc_note, "w:spacing", before="192", after="200", line="264", lineRule="auto")
+                moved.append(cc_note)
                 first_text_done = True
 
         # ---- assemble the document body in the template order

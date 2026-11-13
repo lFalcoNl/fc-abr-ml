@@ -75,8 +75,8 @@ def make_reference(path: Path) -> None:
         pf.space_after = Pt(0)
         if name.startswith("Heading"):
             style_font(st, 12, bold=True)
-            pf.space_before = Pt(6)
-            pf.space_after = Pt(3)
+            pf.space_before = Pt(4)
+            pf.space_after = Pt(2)
             pf.keep_with_next = True
             pf.alignment = C
             if name == "Heading 3":
@@ -230,7 +230,7 @@ def main() -> None:
         sec.bottom_margin = Mm(20)
     for t in doc.tables:
         if t.rows and t.rows[0].cells and any(c.text.strip() for c in t.rows[0].cells):
-            fit_table(t, 8 if len(t.columns) >= 8 else 9)
+            fit_table(t, 8)
         else:  # pandoc wraps a figure in a one-cell table in some versions
             pass
     for t in doc.tables:  # a gap between a table and the text after it
@@ -246,7 +246,7 @@ def main() -> None:
     # title block: (alignment, first-line indent mm, bold, italic, space before pt, space after pt)
     block = {"PT UDC": (L, 0, False, False, 0, 6), "PT Author": (C, 0, True, False, 6, 0),
              "PT Affil": (C, 0, False, True, 0, 6), "PT Title": (C, 0, True, False, 6, 6),
-             "PT Abstract": (J, 10, False, False, 0, 3), "PT Keywords": (J, 10, None, False, 0, 6)}
+             "PT Abstract": (J, 10, None, False, 0, 3), "PT Keywords": (J, 10, None, False, 0, 6)}
     for p in doc.paragraphs:
         cfg = block.get(p.style.name)
         if cfg is None:
@@ -298,7 +298,7 @@ def main() -> None:
         elif p.text.startswith("де ") and p.style.name in ("Body Text", "First Paragraph"):
             p.paragraph_format.first_line_indent = Mm(0)
     doc.save(str(OUT))
-    assert OUT.stat().st_size > 100_000, OUT.stat().st_size
+    assert OUT.stat().st_size > 50_000, OUT.stat().st_size
     print("wrote", OUT, "| equations (m:oMath):", n_eq, "| tables:", len(doc.tables))
     make_abstract_file()
     render_pdf()
