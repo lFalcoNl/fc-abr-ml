@@ -25,9 +25,10 @@ GROUPS = {
                  "pipeline/r19/freeze/r19n/IDENTITY_r19n.json", "pipeline/r19/freeze/r19n/PACKAGE.json", "pipeline/r19/freeze/r19n/variant_config.json",
                  "pipeline/r19/freeze/r19n/R15_UNCHANGED.json"],
     "released_comparators": ["pipeline/r14/released14.py"],
+    "decider_imports": ["pipeline/p4.py", "pipeline/r19/W3_COPY_MANIFEST.json"],
     "draw": ["pipeline/r20/draw/draw20.py", "pipeline/r20/draw/test_draw20.py", "pipeline/r20/draw/DRAW20_PARAMS.json", "pipeline/r20/draw/EXCLUDED_MONTHS_R20.json",
              "pipeline/r20/draw/LISTING20.json", "pipeline/r20/draw/FEASIBILITY20.json"],
-    "draw_inputs_pinned": ["pipeline/r14/w3/r19/draw19.py", "pipeline/r19/draw/DRAW19.json", "pipeline/r19/draw/draw19.json", "pipeline/r14/w3/r19/EXCLUDED_MONTHS.json",
+    "draw_inputs_pinned": ["pipeline/r14/w3/r19/LISTING19.json", "pipeline/r14/w3/r19/draw19.py", "pipeline/r19/draw/DRAW19.json", "pipeline/r19/draw/draw19.json", "pipeline/r14/w3/r19/EXCLUDED_MONTHS.json",
                            "pipeline/r14/w3/r18/draw/draw18.json", "pipeline/r14/w4/draw14.py", "pipeline/r14/w4/HASHES14.json", "pipeline/puffer.py", "pipeline/puffer4.py"],
     "simulator_inputs": ["pipeline/r14/w3/r16/run_fcabr_fid.py", "pipeline/r14/w3/r16/run_fugu_c.py", "pipeline/r14/w3/r16/comparators_fugu.json",
                          "pipeline/r14/w3/cand15/run_screen2.py", "pipeline/r14/w3/cand15/comparators_thr_rmpc.json", "pipeline/r14/w3/cand15/comparators_bola.json",
@@ -46,8 +47,28 @@ DIR_GROUPS = {                                       # every tracked file under 
     "pensieve": "pipeline/r20/pensieve",
     "pensieve_arm": "pipeline/r14/pensieve20",
     "power": "pipeline/r20/power",
-    "sim_preflight_dev_rows": "pipeline/r14/w3/cand15/runs/m",
+    # review R12: the three committed dev-row directories only (R20 simulator rows land in cand15/runs/m/conf_r20_none_j0 and must not break --check)
+    "sim_preflight_dev_rows_r18": "pipeline/r14/w3/cand15/runs/m/conf_r18_none_j0",
+    "sim_preflight_dev_rows_r19n": "pipeline/r14/w3/cand15/runs/m/conf_r19_r19n",
+    "sim_preflight_dev_rows_sel": "pipeline/r14/w3/cand15/runs/m/sel_s2d_r150k76",
+    # review R2: the simulator engine and models (R19 pinned them as w3_copied_from_r18_draw; W3_COPY_MANIFEST.json is also checked file by file below)
+    "w3_sim14": "pipeline/r14/w3/sim14",
+    "w3_sim15": "pipeline/r14/w3/sim15",
+    "w3_cand15_code_lists": "pipeline/r14/w3/cand15",            # without runs/ (EXCLUDE)
+    "w3_models_r150": "pipeline/r14/w3/progF/lc/models/r150",
+    "w3_progF_f1": "pipeline/r14/w3/progF/f1",
+    "w3_r16": "pipeline/r14/w3/r16",
+    "w3_recal15": "pipeline/r14/w3/recal15",
+    "w3_released_l14": "pipeline/r14/w3/released_l14",
+    "w3_ladder14": "pipeline/r14/w3/ladder14",
+    "w3_round1": "pipeline/r14/w3/round1",
+    "w3_x1": "pipeline/r14/x1",
+    # review R3: code the browser decider and the scorer import (abr state / ladder / LCB, p4 config, realplayer13 control, vendored P.1203)
+    "abr_v2_src": "abr_v2/src",
+    "realplayer13": "realplayer13",
+    "itu_p1203": "third_party/itu_p1203",
 }
+EXCLUDE = ("pipeline/r14/w3/cand15/runs/",)
 PENDING = ["pipeline/r20/REGISTERED", "pipeline/r20/draw/DRAW20.json", "pipeline/r20/draw/draw20.json", "pipeline/r20/draw/draw20.json.sha256",
            "pipeline/r20/draw/draw20_windows.npz", "pipeline/r20/draw/draw20_windows.sha256"]
 
@@ -59,7 +80,8 @@ def sha(p):
 
 def tracked(d):
     p = subprocess.run(["git", "ls-files", "-z", "--", d], cwd=ROOT, capture_output=True, text=True)
-    return sorted(x for x in p.stdout.split("\0") if x and "__pycache__" not in x and not x.endswith(".pyc"))
+    return sorted(x for x in p.stdout.split("\0") if x and "__pycache__" not in x and not x.endswith(".pyc")
+                  and (not x.startswith(EXCLUDE) or d.startswith(EXCLUDE)))
 
 
 def build(W):
@@ -80,6 +102,15 @@ def build(W):
         for f in lst:
             if f not in files and sha(f) is not None:
                 files[f] = {"group": g, "sha256": sha(f)}
+    w3 = json.loads((ROOT / "pipeline/r19/W3_COPY_MANIFEST.json").read_text())       # the R19 simulator engine copy: every file must still be byte-identical
+    for f, h in w3["files"].items():
+        got = sha(f)
+        if got is None:
+            missing.append(f"{f} (missing; listed in W3_COPY_MANIFEST)")
+        elif got != h:
+            missing.append(f"{f} (differs from W3_COPY_MANIFEST)")
+        elif f not in files:
+            files[f] = {"group": "w3_copy_manifest", "sha256": got}
     ident = json.loads((ROOT / "pipeline/r20/IDENTITY_R20.json").read_text())["slots"]
     pend_arms = [s for s, v in ident.items() if v.get("status") == "pending"]
     if pend_arms:

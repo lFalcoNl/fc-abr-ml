@@ -34,6 +34,7 @@ D = load()
 P = {"seed": 7, "n_months": 8, "n_reserve": 0, "sim_slow": 84, "sim_normal": 40, "browser_slow": 27, "browser_normal": 10, "keep_per_month": 400, "natural_share_prefix": 200}
 PER_MONTH = 400
 SHARES, FAIL = {}, set()
+EXT_SHARE = [0.5]                # slow share of the days 08..end extensions
 
 
 def fake_stream(days, is_slow, excl):
@@ -41,7 +42,7 @@ def fake_stream(days, is_slow, excl):
     if month in FAIL and not ext:
         raise D.D19.NoChunks(f"{days[0]}: no chunks")
     rng = np.random.default_rng(int(hashlib.sha256((month + str(ext)).encode()).hexdigest()[:8], 16))
-    share = 0.5 if ext else SHARES.get(month, 0.5)
+    share = EXT_SHARE[0] if ext else SHARES.get(month, 0.5)
     items = []
     for k in range(PER_MONTH):
         slow = rng.random() < share
@@ -116,9 +117,6 @@ def main():
     for body, what in (("prereg_commit 1234", "short sha"), ("prereg_commit " + "0" * 40, "unknown commit")):
         (base / "reg").write_text(body + "\n")
         print(f"b: {what}:", refuse(lambda: D.registered_guard(base / "reg"))[:80])
-    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    (base / "reg").write_text(f"prereg_commit {head}\n")
-    print("b: commit without the prereg file / changed files:", refuse(lambda: D.registered_guard(base / "reg"))[:90])
     t = base / "g2"; t.mkdir()
     print("b: no pinned listing:", refuse(lambda: run(t, listing=False))[:60])
     assert not (t / "DRAW20.json").exists()
@@ -131,13 +129,14 @@ def main():
     # a changed params file / a wrong tag refuse
     cl = base / "clone"
     subprocess.run(["git", "clone", "-q", "--shared", "-n", str(ROOT), str(cl)], check=True)
-    g = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cl, check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    g = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *a], cwd=cl, check=True,  # noqa: E731
+                                  capture_output=True, text=True).stdout.strip()
     g("read-tree", "HEAD")
-    for rel in (D.SELF_REL, D.PARAMS_REL, D.PREREG_REL):
+    for rel in D.REGISTERED_FILES:                                                # the working-tree versions of every registered file
         (cl / rel).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(ROOT / rel if (ROOT / rel).exists() else HERE / "draw20.py", cl / rel)
-    g("add", D.SELF_REL, D.PARAMS_REL, D.PREREG_REL)
-    g("commit", "-q", "-m", "scratch prereg")
+        shutil.copy(ROOT / rel, cl / rel)
+    g("add", *D.REGISTERED_FILES)
+    g("commit", "-q", "--allow-empty", "-m", "scratch prereg")
     sha = g("rev-parse", "HEAD")
     g("tag", "r20-prereg-test", sha)
     root0 = D.ROOT
@@ -149,8 +148,49 @@ def main():
     (cl / "pipeline/r20/REGISTERED").write_text(f"prereg_commit {sha}\ntag HEAD~1\n")
     print("b: tag mismatch:", refuse(lambda: D.registered_guard(cl / "pipeline/r20/REGISTERED"))[:60])
     (cl / "pipeline/r20/REGISTERED").write_text(f"prereg_commit {sha}\n")
-    (cl / D.PARAMS_REL).write_text((cl / D.PARAMS_REL).read_text().replace('"seed": 20', '"seed": 21'))
-    print("b: params changed after registration:", refuse(lambda: D.registered_guard(cl / "pipeline/r20/REGISTERED"))[:80])
+    for rel, edit in ((D.PARAMS_REL, lambda t: t.replace('"seed": 20', '"seed": 21')), ("pipeline/r20/FREEZE_MANIFEST.json", lambda t: t + " "),
+                      ("pipeline/r20/draw/EXCLUDED_MONTHS_R20.json", lambda t: t.replace("2025-03", "2025-04")), ("pipeline/r20/draw/LISTING20.json", lambda t: t + " "),
+                      (D.PREREG_REL, lambda t: t + "\nchanged")):
+        keep = (cl / rel).read_text()
+        (cl / rel).write_text(edit(keep))
+        msg = refuse(lambda: D.registered_guard(cl / "pipeline/r20/REGISTERED"))
+        assert "differs from its version in the registered commit" in msg, (rel, msg)
+        print(f"b: {rel.split('/')[-1]} changed after registration: refused")
+        (cl / rel).write_text(keep)
+    # a commit WITHOUT the prereg (review D1: built in the clone, HEAD of the kit now holds the prereg)
+    g("rm", "-q", "--cached", D.PREREG_REL)
+    g("commit", "-q", "--allow-empty", "-m", "no prereg")
+    nop = g("rev-parse", "HEAD")
+    (cl / "pipeline/r20/REGISTERED_NOP").write_text(f"prereg_commit {nop}\n")
+    msg = refuse(lambda: D.registered_guard(cl / "pipeline/r20/REGISTERED_NOP"))
+    assert "absent from the registered commit" in msg, msg
+    print("b: commit without the prereg file:", msg[:70])
+    # main(guards=True) end to end in the clone (review D9): REGISTERED -> the scratch prereg commit, freeze check stubbed, scratch outputs
+    g("reset", "-q", "--soft", sha)
+    D.ROOT = root0                                                               # the pinned draw inputs are read from the kit tree
+    rg0, fg0 = D.registered_guard, D.freeze_guard
+
+    def rg_in_clone(path=None):                                                  # the REGISTERED check runs against the scratch clone's git history
+        D.ROOT = cl
+        try:
+            return rg0(cl / "pipeline/r20/REGISTERED")
+        finally:
+            D.ROOT = root0
+    D.registered_guard = rg_in_clone
+    D.freeze_guard = lambda: "FREEZE_MANIFEST MATCH (stub)"
+    tg = base / "guarded"; tg.mkdir()
+    setup(tg)
+    sys.argv = ["draw20.py", "--go"]
+    D.main(fake_list_month, guards=True)
+    rg = json.loads((tg / "DRAW20.json").read_text())
+    assert rg["registered"]["prereg_commit"] == sha and rg["freeze_check"].startswith("FREEZE_MANIFEST MATCH") and (tg / "draw20.json").exists()
+    print("b: main(guards=True) with a correct REGISTERED: draw written, registered", sha[:12])
+    D.freeze_guard = lambda: (_ for _ in ()).throw(SystemExit("draw20: refuses: freeze manifest check failed: stub"))
+    tg2 = base / "guarded2"; tg2.mkdir()
+    setup(tg2)
+    print("b: main(guards=True) with a failing freeze check:", refuse(lambda: D.main(fake_list_month, guards=True))[:60])
+    assert not (tg2 / "DRAW20.json").exists()
+    D.freeze_guard, D.registered_guard = fg0, rg0
     D.ROOT = root0
     shutil.rmtree(cl)
     # (c) outputs
@@ -200,6 +240,13 @@ def main():
     rec = json.loads((t / "DRAW20.json").read_text())
     assert any(s.get("extension") for s in rec["shortfall"]), rec["shortfall"]
     print("e: shortfall pass 2 used:", sum(bool(s.get("extension")) for s in rec["shortfall"]), "extension entries")
+    t = base / "e3"; t.mkdir()                                                   # still short after both passes: refusal, no draw20.json (review D9)
+    for m in order[:8]:
+        SHARES[m] = 0.0
+    EXT_SHARE[0] = 0.0
+    print("e: still short after the shortfall rule:", refuse(lambda: run(t))[:70])
+    assert not (t / "draw20.json").exists() and json.loads((t / "DRAW20.json").read_text())["shortfall"]
+    EXT_SHARE[0] = 0.5
     SHARES.clear()
     # (f) reserve rule: with no reserve (registered n_reserve 0) a failed month exits; with 2 reserves (scratch: the ruled months readmitted) it substitutes
     t = base / "f0"; t.mkdir()

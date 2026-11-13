@@ -10,7 +10,8 @@ the lowest slice number).  A replay list (R20_REPLAY_LIST, whole windows) bypass
 
     python3 -I realdash14/r20_slices.py --tier-json DRAW.json --windows-npz PREFIX --arms a,b,... --W 44 --K 3 --out JOBS.json
     python3 -I realdash14/r20_slices.py ... --plan                 # loads and counts of all W slices (for the freeze manifest / worker map)
-Options: --replay-list FILE (json list of window ids or of {"w": id}), --rep N (default 0, replays 1), --ids FILE (local test: only these ids,
+Options: --replay-list FILE (json list of window ids or of {"w": id}), --rep N (default 0, replays 1), --exclude-ids FILE (reassigned slice: leave
+out the windows already rowed on claude/r20-K), --ids FILE (local test: only these ids,
 browser flag ignored), --play-s (default 100)."""
 from __future__ import annotations
 
@@ -78,6 +79,7 @@ def main() -> None:
     ap.add_argument("--out", default="")
     ap.add_argument("--plan", action="store_true")
     ap.add_argument("--replay-list", default="")
+    ap.add_argument("--exclude-ids", default="", help="json list of window ids to leave out of slice K (a reassigned slice: the windows its first worker already rowed)")
     ap.add_argument("--rep", type=int, default=0)
     ap.add_argument("--ids", default="")
     ap.add_argument("--play-s", type=float, default=100.0)
@@ -108,6 +110,9 @@ def main() -> None:
         if not 0 <= a.K < a.W:
             raise SystemExit(f"K must be in 0..{a.W - 1}")
         mine, K, rep = slices[a.K], a.K, a.rep
+        if a.exclude_ids:                                        # slice membership is unchanged; only already-rowed windows are left out
+            ex = {int(x) for x in json.loads(Path(a.exclude_ids).read_text())}
+            mine = [i for i in mine if i not in ex]
     jobs = [{"w": i, "rep": rep, "order": hash_order(arms, i), "name": names[i], "est_s": est[i]} for i in mine]
     body = {"kind": "r20", "slice": K, "W": a.W, "arms": arms, "tier_json_sha256": hashlib.sha256(Path(a.tier_json).read_bytes()).hexdigest(), "jobs": jobs}
     Path(a.out).write_text(json.dumps(body, indent=0) + "\n")
