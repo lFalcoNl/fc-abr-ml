@@ -1,19 +1,12 @@
 {
  "schema": 1,
- "note": "R20 confirmatory BROWSER arm identity table (KIT_BUILDER v2: 8 arms). ML slots through the frozen fcabr decision service: ml = R19n (tree 4c6f982e, unchanged), r20 = the R20 candidate (until the coordinator names the final overlay: R20b = overlay r20b_5 on R19n), r15 = frozen R15 N3c-B3 (tree b92fedba, exactly as in R18). Comparators at released defaults exactly as in R19: dash.js 4.7.4 ThroughputRule and BOLA (native), Puffer RobustMPC and Fugu (released code behind the C++ shim). pensieve: decider14.PensieveSession with the pensieve20 adapter and the retrained actor (merged from claude/r20-pensieve 41da7bcd; adapter, model and meta sha256 checked by r20_kit_identity.py --check-frozen).",
+ "note": "R20 confirmatory BROWSER arm identity table, 7 arms (pilot 3 failed P7 in normal networks; by the rule fixed before it, R20b is dropped and R19n is the only new-generation ML arm: DECISIONS 2026-11-13). ml = R19n (tree 4c6f982e, unchanged), r15 = frozen R15 N3c-B3 (tree b92fedba, exactly as in R18). Comparators at released defaults exactly as in R19: dash.js 4.7.4 ThroughputRule and BOLA (native), Puffer RobustMPC and Fugu (released code behind the C++ shim). pensieve: decider14.PensieveSession with the pensieve20 adapter and the retrained actor (adapter, model and meta sha256 checked by r20_kit_identity.py --check-frozen). No candidate overlay (report provenance candidate_overlay = null).",
  "slots": {
   "ml": {
    "kind": "ml",
    "name": "r19n",
    "config": "r19n",
    "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
-   "frozen_verified": true
-  },
-  "r20": {
-   "kind": "ml",
-   "name": "r20b",
-   "config": "r20b_5",
-   "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
    "frozen_verified": true
   },
   "r15": {

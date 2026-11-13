@@ -2,10 +2,11 @@
 
 Built from `claude/r20-pilot-kit` 78932e52 by the kit builder session (brief: `origin/main:pipeline/r20/ops/KIT_BUILDER.md`, version 2). Nothing here has been drawn or run on R20 data. The never-read months were not opened. The only bucket access was the metadata LISTING of the pool months (`LISTING20.json`, object names, sizes and dates).
 
-## 1. Arms (8): `pipeline/r20/IDENTITY_R20.json`, tool `realdash14/r20_kit_identity.py`
+## 1. Arms (7 since pilot 3): `pipeline/r20/IDENTITY_R20.json`, tool `realdash14/r20_kit_identity.py`
+
+Pilot 3 failed P7 in normal networks. By the rule fixed before it ran (DECISIONS 2026-11-13), R20b is dropped, and the confirmatory kit plays 7 arms. There is no candidate overlay: rows and the report provenance carry `candidate_overlay = null`. The identity tool still accepts a table with an `r20` slot, which the development pilots used (`pipeline/r20/pilot2`, `pilot3`, `r20p2_run.sh`, at their own commits).
 | slot | arm | path in the browser |
 |---|---|---|
-| `r20` | R20 candidate. Until the coordinator names the final overlay, it is R20b = overlay `r20b_5` on R19n (tree `2b414315…`) | `svc:ml_r20_s<i%5>` (fcabr decision service, `RD14_ML_CONFIGS["r20"]`) |
 | `ml` | R19n, unchanged (tree `4c6f982e…`) | `svc:ml_s<i%5>` (`RD14_FCABR_CONFIG=r19n`) |
 | `r15` | frozen R15 N3c-B3 (tree `b92fedba…`), the same config and fcabr path as R18 | `svc:ml_r15_s<i%5>` |
 | `dashjs_throughput`, `dashjs_bola` | dash.js 4.7.4 at defaults, native | unchanged from R19 |
