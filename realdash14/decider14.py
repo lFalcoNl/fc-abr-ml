@@ -10,6 +10,9 @@ that the dash.js custom rules forward). Policies:
 - ``ml_s<k>``: the ML candidate (``control.MeasuredSession``: planner + learned abandon rule) in the Python decision service.
   (The in-browser ONNX build of the same model is the ``ml_onnx`` arm; this service is its offline reference.)
 - ``bba``: unused placeholder for the native dash.js arms (they never call the service).
+- ``pensieve`` (R20): Pensieve's released actor network and decision rule (hongzimao/pensieve @1120bb17), retrained on this ladder
+  (pipeline/r14/pensieve20, r20_work/pensieve/PENSIEVE_PORT.md); no abandonment (as the Puffer arms); one warm-up forward pass
+  when the session is created, i.e. before the player page starts the clock.
 Every /progress answer carries the abandon trigger's probability (per-second logging for the ML arm).
 """
 from __future__ import annotations
@@ -156,6 +159,47 @@ class ReleasedSession(MeasuredSession):
         self.policy.bind(LoggedTCP(sid), (spec or {}).get("n_segments", N_SEGMENTS))
 
 
+PENSIEVE = ("pensieve",)
+_PENSIEVE_MOD: Any = None
+
+
+class PensieveSession(MeasuredSession):
+    """MeasuredSession's bookkeeping with Pensieve as the policy (svc arm like RobustMPC / Fugu: no abandonment, one decision per new
+    segment, dash.js's start rung at segment 0). The policy keeps the released rolling state; ``decide`` reads last_rung, buffer_s and the
+    last download's size and fetch time from the MeasuredSession state (the same physics-v4 State the simulator builds)."""
+
+    def __init__(self, name: str, sid: str = "") -> None:
+        global _PENSIEVE_MOD
+        from abr.config import Config
+        from abr.eval.simulator import PlayerState
+        from abr.policy.lcb import ConformalLCB
+        from p4 import sim_config
+        if _PENSIEVE_MOD is None:
+            sys.path.insert(0, str(ROOT / "pipeline" / "r14" / "pensieve20"))
+            import pensieve20
+            _PENSIEVE_MOD = pensieve20
+        sc = sim_config(True)
+        self.window = sc.feature.window
+        spec = media_spec()
+        if spec is None:
+            raise RuntimeError("pensieve runs on the R14 media only (RD14_MEDIA_SPEC)")
+        from dataclasses import replace
+        self.ladder = replace(Config().ladder, segment_duration_s=spec["segment_duration_s"],
+                              real_sizes=tuple(tuple(x * 8 / 1000 for x in row) for row in spec["sizes_bytes"]))
+        n_video = int(os.environ.get("RD14_PENSIEVE_N", "50"))      # video length the policy was trained for (sim14.K = 50 segments of play)
+        self.policy = _PENSIEVE_MOD.PensievePolicy([list(r) for r in self.ladder.real_sizes], n_video)
+        self.abandon = None
+        self.ps = PlayerState(lcb=ConformalLCB(sc.policy.step_delta))
+        self.policy.reset()
+        self.meta = {"arm": "pensieve", "weights_sha256": json.loads(_PENSIEVE_MOD.META.read_text())["actor_npz_sha256"], "n_video": n_video}
+
+    def warmup(self) -> None:
+        """Warm-up before the clock: one throw-away forward pass; the session state and its RNG are untouched."""
+        t0 = time.perf_counter()
+        self.policy.warmup()
+        self.meta["warmup_ms"] = round((time.perf_counter() - t0) * 1000, 3)
+
+
 def media_spec() -> dict | None:
     p = os.environ.get("RD14_MEDIA_SPEC")
     return json.loads(Path(p).read_text()) if p else None
@@ -221,6 +265,8 @@ def make_session(policy: str, sid: str) -> MeasuredSession:
         return fcabr_session(policy)                               # W6 fcabr, frozen-verified, same wire protocol
     if policy in RELEASED:
         return ReleasedSession(policy, sid)
+    if policy in PENSIEVE:
+        return PensieveSession(policy, sid)                        # R20 Pensieve arm
     if policy.startswith("ml_s") and media_spec() is not None:
         return CandidateSession(policy, sid)                       # R14 media: W3's frozen candidate on the R14 ladder
     return MeasuredSession(policy, sid)                            # old media only: old-ladder r11c, UNCALIBRATED
@@ -240,6 +286,8 @@ def handle(conn: socket.socket) -> None:
                 probs.append(float(p[0]))
                 return p
             net.prob = prob
+        if callable(getattr(ms, "warmup", None)):                        # R20: warm-up decision before the clock (sessions that define it; Pensieve)
+            ms.warmup()
         f.write("{}\n")
         f.flush()
         for line in f:
