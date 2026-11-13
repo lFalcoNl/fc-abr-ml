@@ -14,3 +14,20 @@
 | end-to-end blind local run, 7 arms (pensieve pending) | `R20_LOCALTEST=1 R20_IDS=[1,0] R20_LANES=2 sh pipeline/realdash14/r20_run.sh 0 1` | R20_RUN_DONE, 2/2 windows, 0 arm errors; rows blind (no summary), with candidate_overlay, env_hardware, warm-up timings, decision logs; pushed fast-forward to claude/r20-kit-localtest (1103eaf3) | branch claude/r20-kit-localtest |
 | simulator wiring (synthetic 10-window draw) | `pipeline/r14/w3/r20/test_conf_r20.py --e2e` | UNIT_OK, E2E_OK (7 row keys x 10) | - |
 | freeze manifest status | `pipeline/r20/make_freeze_manifest.py --status` | 238 files; missing only R20_PREREG.md (coordinator) and the pending pensieve arm | - |
+
+## Freeze candidate 3 (after freeze review 1; numpy 2.5.3, numba 0.68.1, llvmlite 0.50.0)
+| check | result |
+|---|---|
+| `pipeline/r20/draw/test_draw20.py` | TEST_DRAW20_OK. It now also covers the REGISTERED_FILES refusals, a commit without the prereg (built in the clone), main(guards=True) end to end, a failing freeze check, and a final shortfall refusal. |
+| `realdash14/r20_verdict.py --selftest` | SELFTEST PASS, 62 checks. The R19 reproduction was skipped: no rebuilt R19 report (FIXES_1.md section 2, point 2). |
+| `realdash14/tests/test_r20_report.py` | 11 passed. Includes the report fed to the verdict at the registered sizes. |
+| `pipeline/r14/w3/r20/test_score_r20_sim.py` | SCORE_R20_SIM_TEST_OK. Includes the report fed to the verdict at the registered sizes. |
+| `realdash14/tests/test_r20_complete.py` | TEST_R20_COMPLETE_OK. K1 source; re-play only MISSING / HARNESS. |
+| `pipeline/r14/w3/r20/test_conf_r20.py` | UNIT_OK |
+| `r20_conf preflight` | TREES_OK; R15 8/8 SEL rows identical; R19n 20/20 and R15 20/20 dev rows identical |
+| `r20_accel_setup.sh` (kernel bitwise test) | FCABR_ACCEL_IDENTITY_OK 155,056 elements; R20 accel OK |
+| exact-input replay, pilot 2 rows, without -> with kernel | ml 31,732 decisions 0 mismatches (p99 33.4 -> 18.5 ms); r15 2,332 decisions 0 mismatches (p99 33.2 -> 19.2 ms) |
+| `realdash14/tests/test_r20_warmup.py --sessions 4` | WARMUP_IDENTITY_OK (7 policies identical cold vs warm) |
+| identity / harness / sealed | FROZEN OK ml 4c6f982e, r15 b92fedba, pending none; HARNESS_R20 MATCH; sealed_guard and r20_sealed_check clean |
+| e2e 1 R19 window x 7 arms (`R20_LOCALTEST=1 ... r20_run.sh 0 1`) | R20_RUN_DONE, 0 arm errors, all 7 arms. The row has env_hardware numpy 2.5.3 / numba 0.68.1 and candidate_overlay null. |
+| `make_freeze_manifest.py --check` | FREEZE_MANIFEST MATCH (see FIXES_1.md) |
