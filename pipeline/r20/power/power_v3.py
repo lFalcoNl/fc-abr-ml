@@ -13,7 +13,9 @@ dashjs_throughput, dashjs_bola, robustmpc, fugu, pensieve.
   PRIMARY F-normal (normal stratum, do no harm): r20 vs each of the 7 other arms, NI on all 8 metrics = 56 cells; Holm two-sided 0.05.
 Planning values:
   r20 vs C in {thr, bola, rmpc, fugu}: browser R19 advantage of R19n over C + SHRINK x simulator R20b-R19n; SD = R19 browser SD.
-  r20 vs pensieve: Pensieve's effect is unknown; Fugu's planning effect and SD are used (stated in the prereg).
+  r20 vs pensieve (V3.2): R19n's simulator advantage over Pensieve (PENSIEVE_PORT.md section 6) + SHRINK x R20b gain, both runs; SD of the
+      R19 comparator closest to Pensieve on that metric (Yin QoE: Pensieve's own CI-derived SD). V3 used Fugu's values.
+  Guard cells (V3.2): a guard NI cell with planning power < 0.5 at slow N 3000 is an expected loss and goes to S1 (switches vs Pensieve).
   r20 vs R19n: SHRINK x simulator R20b-R19n; browser SD = INFL x simulator SD, floored at FLOOR x the smallest browser SD of R19n vs a
       comparator for that metric (two browser plays of near-identical arms are never noise-free).
   r20 vs R15: as vs R19n plus the R19n-minus-R15 simulator advantage (the start-ramp effect, CONF19_SIM.json); same SD as vs R19n.
@@ -33,7 +35,8 @@ FORCED_NI = {("slow", "bola", "stall_count")}            # V2: never superiority
 # V3: r20 vs R19n / R15 on share with a stall and stalls per session can be neither superiority (planning effect about 0) nor a
 # powered NI cell in the browser at any affordable N (per-window SD about 1.5 stalls between near-identical arms); they are
 # secondary family S1 in the slow stratum (prereg 4.4). In the normal stratum they stay in the do-no-harm family.
-SLOW_SECONDARY = {("r19n", "any_stall"), ("r19n", "stall_count"), ("r15", "any_stall"), ("r15", "stall_count")}
+SLOW_SECONDARY_BASE = {("r19n", "any_stall"), ("r19n", "stall_count"), ("r15", "any_stall"), ("r15", "stall_count")}
+SLOW_SECONDARY = set(SLOW_SECONDARY_BASE)   # V3.2: plus guard cells with planning power < 0.5 at 3000 (expected losses), set by cell_types()
 OTHERS = ["r19n", "r15", "thr", "bola", "rmpc", "fugu", "pensieve"]
 COMP = ["thr", "bola", "rmpc", "fugu"]
 ZBAR = {"browser": 2.81, "sim": 4.0}
@@ -44,8 +47,28 @@ R19N_MINUS_R15 = {
     "normal": {"yin_qoe": 46.877572913333324, "vmaf_mean": 0.09880818666666835, "p1203": 0.009032496273986413, "stall_count": 0.001,
                "startup_s": 0.0, "switches": -0.3403333333333333, "vmaf_p5": 0.290353999999999, "any_stall": 0.0}}
 LOWER = {"any_stall", "stall_count", "startup_s", "switches"}
+# V3.2: Pensieve planning values from its simulator results (origin/main pipeline/r20/pensieve/PENSIEVE_PORT.md section 6; R19 halves A+B,
+# weighted by window counts). Advantage of R19n over Pensieve (positive = R19n better), raw table means.
+#   slow  (A 1537, B 1463 windows), normal (A 1463, B 1537 windows).
+def _w(a, b, na, nb): return (a * na + b * nb) / (na + nb)
+R19N_OVER_PENSIEVE = {
+    "slow": {"yin_qoe": _w(173.8, 145.7, 1537, 1463), "vmaf_mean": _w(8.07, 7.37, 1537, 1463), "vmaf_p5": _w(8.88, 8.16, 1537, 1463),
+             "any_stall": _w(0.308, 0.321, 1537, 1463), "stall_count": _w(3.18, 3.26, 1537, 1463), "startup_s": 0.0,
+             "switches": _w(2.90 - 6.73, 2.81 - 6.68, 1537, 1463)},
+    "normal": {"yin_qoe": -_w(29.1, 25.0, 1463, 1537), "vmaf_mean": _w(97.23 - 97.31, 97.24 - 97.30, 1463, 1537),
+               "vmaf_p5": -_w(0.48, 0.28, 1463, 1537), "any_stall": _w(0.020, 0.014, 1463, 1537),
+               "stall_count": _w(0.041 - 0.001, 0.029 - 0.002, 1463, 1537), "startup_s": 0.0,
+               "switches": _w(1.17 - 1.31, 1.15 - 1.24, 1463, 1537)}}
+# P.1203 was not reported for Pensieve: planned as P1203_PER_VMAF x its VMAF difference, the ratio of the R19n-minus-R15 simulator
+# differences (slow 0.0017 / 0.0223, normal 0.0090 / 0.0988; CONF19_SIM.json).
+P1203_PER_VMAF = {"slow": 0.0017308674049517911 / 0.02228538666666685, "normal": 0.009032496273986413 / 0.09880818666666835}
+for _st in ("slow", "normal"):
+    R19N_OVER_PENSIEVE[_st]["p1203"] = P1203_PER_VMAF[_st] * R19N_OVER_PENSIEVE[_st]["vmaf_mean"]
+# Yin QoE per-window SD of Pensieve - R19n from the reported 95 % clustered CIs: SD = (CI width / 3.92) x sqrt(n), mean of the halves.
+PENSIEVE_YIN_SD = {"slow": ((214.8 - 133.3) / 3.92 * 1537 ** 0.5 + (188.9 - 103.8) / 3.92 * 1463 ** 0.5) / 2,
+                   "normal": ((38.4 - 19.5) / 3.92 * 1463 ** 0.5 + (33.9 - 16.2) / 3.92 * 1537 ** 0.5) / 2}
 N_SLOW = (1500, 2000, 3000, 3250, 3500, 4000)
-N_NORMAL = (500, 1000)
+N_NORMAL = (500, 1000, 1500, 1750, 2000, 2500)
 N_SIM_SLOW = (4000, 6000, 8000, 10000)
 N_SIM_NORMAL = (4000,)
 
@@ -70,7 +93,16 @@ def plan(r, run, st, other, k):
             floor = FLOOR * min(r[("browser", st, "r19n-" + c, k)]["sd_eff"] for c in COMP)
             return SHRINK * s["adv"] + add, max(INFL * s["sd_eff"], floor)
         return SHRINK * s["adv"] + add, s["sd_eff"]
-    c = "fugu" if other == "pensieve" else other
+    if other == "pensieve":
+        # effect: simulator advantage of R19n over Pensieve (+ SHRINK x R20b gain), used for both runs (Pensieve was not in the R19 browser run);
+        # SD: Fugu's SD for that run and metric (no Pensieve per-window rows are committed), except Yin QoE: max(Fugu SD, Pensieve-derived SD).
+        e = R19N_OVER_PENSIEVE[st][k] + SHRINK * s["adv"]
+        c = proxy_comparator(r, st, k)
+        sdc = r[("browser", st, "r19n-" + c, k)]["sd_eff"] if run == "browser" else r[("sim", st, "r20b-" + c, k)]["sd_eff"]
+        if k == "yin_qoe":   # measured Pensieve SD (simulator); browser: never below the proxy comparator's browser SD
+            return e, (max(sdc, PENSIEVE_YIN_SD[st]) if run == "browser" else PENSIEVE_YIN_SD[st])
+        return e, sdc
+    c = other
     if run == "browser":
         b = r[("browser", st, "r19n-" + c, k)]
         e = b["adv"]
@@ -78,6 +110,13 @@ def plan(r, run, st, other, k):
             e = r[("sim", st, "r19n-" + c, k)]["adv"]
         return e + SHRINK * s["adv"], b["sd_eff"]
     return r[("sim", st, "r19n-" + c, k)]["adv"] + SHRINK * s["adv"], r[("sim", st, "r20b-" + c, k)]["sd_eff"]
+
+
+def proxy_comparator(r, st, k):
+    """SD proxy for Pensieve: the R19 comparator whose simulator advantage of R19n over it on metric k (VMAF for P.1203) is closest to
+    R19n's advantage over Pensieve (no Pensieve per-window rows are committed)."""
+    kk = "vmaf_mean" if k == "p1203" else k
+    return min(COMP, key=lambda c: abs(r[("sim", st, "r19n-" + c, kk)]["adv"] - R19N_OVER_PENSIEVE[st][kk]))
 
 
 def zbonf(m):
@@ -93,6 +132,10 @@ def cell_types(r):
             e, sd = plan(r, "browser", "slow", o, k)
             sup = (("slow", o, k) not in FORCED_NI) and power(e, sd, 3000, z) >= 0.5
             types[(o, k)] = "sup" if sup else "NI"
+        for k, mg in GUARDS.items():      # V3.2: a guard NI cell that cannot be met (planning power < 0.5 at 3000) is an expected loss -> S1
+            e, sd = plan(r, "browser", "slow", o, k)
+            if power(e + mg, sd, 3000, zbonf(56)) < 0.5:
+                SLOW_SECONDARY.add((o, k))
     return types
 
 
