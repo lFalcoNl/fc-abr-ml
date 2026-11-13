@@ -24,7 +24,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 RD = HERE.parent
 REPO = RD.parent
-POLICIES = {"ml": "ml_s{seed}", "r20": "ml_r20_s{seed}", "r15": "ml_r15_s{seed}", "robustmpc": "robustmpc", "fugu": "fugu", "bba(native arms)": "bba"}
+POLICIES = {"ml": "ml_s{seed}", "r20": "ml_r20_s{seed}", "r15": "ml_r15_s{seed}", "robustmpc": "robustmpc", "fugu": "fugu", "pensieve": "pensieve", "bba(native arms)": "bba"}
 ENV = {"RD14_ML": "fcabr", "RD14_FCABR_CONFIG": "r19n",
        "RD14_ML_CONFIGS": json.dumps({"r20": "r20b_5", "r15": "srch_abm_rqbins1_never_j2_k76_r150_fs_swk9.7_rdk0.000529_swr_tbk0.000126_batch"}),
        "RD14_MEDIA_SPEC": str(RD / "media14" / "media_spec.json"), "PYTHONDONTWRITEBYTECODE": "1"}
