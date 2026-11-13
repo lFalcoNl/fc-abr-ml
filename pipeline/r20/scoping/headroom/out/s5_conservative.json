@@ -1,0 +1,606 @@
+{
+ "slow": {
+  "ml": {
+   "n_decisions": 145481,
+   "share_constrained": 0.8070125995834507,
+   "ratio_constrained": {
+    "p10": 0.4060047022773958,
+    "p25": 0.5324929087055275,
+    "p50": 0.6770815315067245,
+    "p75": 0.8563312863325646,
+    "p90": 1.0609470312568883,
+    "mean": 0.7300097956262325,
+    "share_over_1": 0.13335036838294792,
+    "share_under_0.5": 0.20149056684127592
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": -0.07059324560282781,
+   "share_2plus_rungs_below_fit": 0.057476257399599676,
+   "share_above_fit": 0.3111281461607257,
+   "buffer[0,4)": {
+    "share": 0.322933435543631,
+    "ratio_p50": 0.6907123740715695,
+    "below_fit_mean": -0.05290921559318457,
+    "share_over_1": 0.15237115577359286
+   },
+   "buffer[4,8)": {
+    "share": 0.33791576167965587,
+    "ratio_p50": 0.6998058790532748,
+    "below_fit_mean": -0.09931187457464774,
+    "share_over_1": 0.12870213999445468
+   },
+   "buffer[8,12)": {
+    "share": 0.3191942421532303,
+    "ratio_p50": 0.6268765348342589,
+    "below_fit_mean": 0.04536357571714476,
+    "share_over_1": 0.09195463642428285
+   },
+   "buffer[12,99)": {
+    "share": 0.019956560623482816,
+    "ratio_p50": 1.1053560862129175,
+    "below_fit_mean": -1.725138711054204,
+    "share_over_1": 0.5663679043960734
+   },
+   "buffer_before_request_all": {
+    "p10": 1.983,
+    "p25": 3.641,
+    "p50": 6.726,
+    "p75": 10.168,
+    "p90": 13.882600000000005,
+    "mean": 8.046310585267623
+   },
+   "buffer_share_below_4s": 0.2802505320940499,
+   "buffer_share_below_2s": 0.10087929885411666,
+   "unconstrained_share_top_rung": 0.6947782094136778,
+   "unconstrained_n": 22138,
+   "unconstrained_top_share_k1": 0.0,
+   "unconstrained_top_share_k2": 0.35294117647058826,
+   "unconstrained_top_share_k3": 0.3400447427293065,
+   "unconstrained_top_share_k4": 0.36036036036036034,
+   "unconstrained_top_share_k5": 0.36504424778761063,
+   "session_bytes_over_capacity_p50": 0.6883872990526053,
+   "session_bitrate_over_meancap_p50": 0.620856056317144
+  },
+  "dashjs_throughput": {
+   "n_decisions": 145481,
+   "share_constrained": 0.806758270839491,
+   "ratio_constrained": {
+    "p10": 0.16155845715079134,
+    "p25": 0.274663397894675,
+    "p50": 0.41864600391796997,
+    "p75": 0.5872493150590188,
+    "p90": 0.722584167043664,
+    "mean": 0.45324160598244295,
+    "share_over_1": 0.024589325880989707,
+    "share_under_0.5": 0.6242843023652103
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 0.9785035103264944,
+   "share_2plus_rungs_below_fit": 0.28155033740031354,
+   "share_above_fit": 0.05774998295958012,
+   "buffer[0,4)": {
+    "share": 0.4533603707995365,
+    "ratio_p50": 0.4130864275489248,
+    "below_fit_mean": 1.0294305581657583,
+    "share_over_1": 0.02166885923698553
+   },
+   "buffer[4,8)": {
+    "share": 0.3065997546179538,
+    "ratio_p50": 0.41898663947259235,
+    "below_fit_mean": 0.9862720578018619,
+    "share_over_1": 0.016840350145894124
+   },
+   "buffer[8,12)": {
+    "share": 0.22766000954263513,
+    "ratio_p50": 0.4138127957250253,
+    "below_fit_mean": 1.013997005988024,
+    "share_over_1": 0.011751497005988024
+   },
+   "buffer[12,99)": {
+    "share": 0.012379865039874583,
+    "ratio_p50": 1.116578978795732,
+    "below_fit_mean": -1.7315898141775636,
+    "share_over_1": 0.559532002752925
+   },
+   "buffer_before_request_all": {
+    "p10": 1.163,
+    "p25": 2.516,
+    "p50": 5.045,
+    "p75": 9.245,
+    "p90": 11.423,
+    "mean": 6.851700149774621
+   },
+   "buffer_share_below_4s": 0.407257977827623,
+   "buffer_share_below_2s": 0.18731860430118316,
+   "unconstrained_share_top_rung": 0.7227959413754228,
+   "unconstrained_n": 22175,
+   "unconstrained_top_share_k1": 0.09490740740740741,
+   "unconstrained_top_share_k2": 0.4072398190045249,
+   "unconstrained_top_share_k3": 0.5986547085201793,
+   "unconstrained_top_share_k4": 0.6621923937360179,
+   "unconstrained_top_share_k5": 0.6084070796460177,
+   "session_bytes_over_capacity_p50": 0.6552320853740559,
+   "session_bitrate_over_meancap_p50": 0.4417242304795857
+  },
+  "dashjs_bola": {
+   "n_decisions": 145481,
+   "share_constrained": 0.808236127054392,
+   "ratio_constrained": {
+    "p10": 0.049712173027423014,
+    "p25": 0.19371752088972777,
+    "p50": 0.3922834821822063,
+    "p75": 0.5859610767375176,
+    "p90": 0.7358894200368663,
+    "mean": 0.41498774857772497,
+    "share_over_1": 0.025012119098849324,
+    "share_under_0.5": 0.6421336417679426
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 1.3539117049233307,
+   "share_2plus_rungs_below_fit": 0.3588188768784603,
+   "share_above_fit": 0.06279819361642414,
+   "buffer[0,4)": {
+    "share": 0.44018267946897083,
+    "ratio_p50": 0.38837326958399365,
+    "below_fit_mean": 1.3992812705282276,
+    "share_over_1": 0.021755091000425057
+   },
+   "buffer[4,8)": {
+    "share": 0.3134806902358334,
+    "ratio_p50": 0.3883307062083896,
+    "below_fit_mean": 1.4021975040694519,
+    "share_over_1": 0.019451980466630495
+   },
+   "buffer[8,12)": {
+    "share": 0.2351955639845896,
+    "ratio_p50": 0.3909520912876969,
+    "below_fit_mean": 1.3510034351835112,
+    "share_over_1": 0.0112457060206111
+   },
+   "buffer[12,99)": {
+    "share": 0.011141066310606126,
+    "ratio_p50": 1.146194917887327,
+    "below_fit_mean": -1.7358778625954199,
+    "share_over_1": 0.600763358778626
+   },
+   "buffer_before_request_all": {
+    "p10": 1.405,
+    "p25": 2.69,
+    "p50": 5.137,
+    "p75": 9.131,
+    "p90": 11.268,
+    "mean": 6.751761199056922
+   },
+   "buffer_share_below_4s": 0.3984864880359459,
+   "buffer_share_below_2s": 0.1665364797947586,
+   "unconstrained_share_top_rung": 0.6688979963570127,
+   "unconstrained_n": 21960,
+   "unconstrained_top_share_k1": 0.09907834101382489,
+   "unconstrained_top_share_k2": 0.36281179138321995,
+   "unconstrained_top_share_k3": 0.4977578475336323,
+   "unconstrained_top_share_k4": 0.5906040268456376,
+   "unconstrained_top_share_k5": 0.5990990990990991,
+   "session_bytes_over_capacity_p50": 0.6268486549236613,
+   "session_bitrate_over_meancap_p50": 0.4231132178294047
+  },
+  "robustmpc": {
+   "n_decisions": 145481,
+   "share_constrained": 0.8087241632928012,
+   "ratio_constrained": {
+    "p10": 0.13004778076677906,
+    "p25": 0.2811494536826964,
+    "p50": 0.45218941545922964,
+    "p75": 0.6410289353730965,
+    "p90": 0.8302502405239001,
+    "mean": 0.4893180980504337,
+    "share_over_1": 0.04572730208917674,
+    "share_under_0.5": 0.5654376391792885
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 0.9150730106923691,
+   "share_2plus_rungs_below_fit": 0.2664932768966631,
+   "share_above_fit": 0.11424175973617556,
+   "buffer[0,4)": {
+    "share": 0.6802488653169463,
+    "ratio_p50": 0.5148441378519433,
+    "below_fit_mean": 0.5919984006797111,
+    "share_over_1": 0.05282754829197591
+   },
+   "buffer[4,8)": {
+    "share": 0.23803695581960665,
+    "ratio_p50": 0.3559650650462407,
+    "below_fit_mean": 1.4178390344926086,
+    "share_over_1": 0.01810326358637435
+   },
+   "buffer[8,12)": {
+    "share": 0.07567103540891087,
+    "ratio_p50": 0.1631245889737435,
+    "below_fit_mean": 2.430978321913962,
+    "share_over_1": 0.031225429630461644
+   },
+   "buffer[12,99)": {
+    "share": 0.006043143454536182,
+    "ratio_p50": 1.027723326914166,
+    "below_fit_mean": -1.5035161744022503,
+    "share_over_1": 0.5161744022503516
+   },
+   "buffer_before_request_all": {
+    "p10": 0.531,
+    "p25": 1.468,
+    "p50": 3.17,
+    "p75": 6.054,
+    "p90": 10.337,
+    "mean": 4.689447396143124
+   },
+   "buffer_share_below_4s": 0.5967981195760447,
+   "buffer_share_below_2s": 0.3308084246432999,
+   "unconstrained_share_top_rung": 0.5722965873269679,
+   "unconstrained_n": 21889,
+   "unconstrained_top_share_k1": 0.08120649651972157,
+   "unconstrained_top_share_k2": 0.0651685393258427,
+   "unconstrained_top_share_k3": 0.18468468468468469,
+   "unconstrained_top_share_k4": 0.30269058295964124,
+   "unconstrained_top_share_k5": 0.3273542600896861,
+   "session_bytes_over_capacity_p50": 0.6874469784482994,
+   "session_bitrate_over_meancap_p50": 0.4938302163426642
+  },
+  "fugu": {
+   "n_decisions": 145481,
+   "share_constrained": 0.8013348822182965,
+   "ratio_constrained": {
+    "p10": 0.3128983974794566,
+    "p25": 0.43688765224482795,
+    "p50": 0.5921967420940315,
+    "p75": 0.7642496760650299,
+    "p90": 0.9862790397670496,
+    "mean": 0.6469911754122514,
+    "share_over_1": 0.0950600022302473,
+    "share_under_0.5": 0.34450458487377655
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 0.20063647826795564,
+   "share_2plus_rungs_below_fit": 0.09477693238061743,
+   "share_above_fit": 0.21187349351083815,
+   "buffer[0,4)": {
+    "share": 0.9487900908396881,
+    "ratio_p50": 0.583834649583521,
+    "below_fit_mean": 0.25080237593685867,
+    "share_over_1": 0.08216329593432722
+   },
+   "buffer[4,8)": {
+    "share": 0.03158373291930794,
+    "ratio_p50": 0.6919635050241169,
+    "below_fit_mean": -0.17490494296577946,
+    "share_over_1": 0.20450841933731667
+   },
+   "buffer[8,12)": {
+    "share": 0.008483517614664733,
+    "ratio_p50": 1.0230629654009105,
+    "below_fit_mean": -1.4651162790697674,
+    "share_over_1": 0.5217391304347826
+   },
+   "buffer[12,99)": {
+    "share": 0.01114265862633922,
+    "ratio_p50": 1.1030580574077429,
+    "below_fit_mean": -1.7382602001539647,
+    "share_over_1": 0.5581216320246344
+   },
+   "buffer_before_request_all": {
+    "p10": 0.114,
+    "p25": 0.712,
+    "p50": 1.562,
+    "p75": 2.885,
+    "p90": 10.439800000000002,
+    "mean": 3.499189712131744
+   },
+   "buffer_share_below_4s": 0.8328185577205592,
+   "buffer_share_below_2s": 0.598482188286048,
+   "unconstrained_share_top_rung": 0.8329123846019857,
+   "unconstrained_n": 22964,
+   "unconstrained_top_share_k1": 0.0967741935483871,
+   "unconstrained_top_share_k2": 0.3393258426966292,
+   "unconstrained_top_share_k3": 0.5223214285714286,
+   "unconstrained_top_share_k4": 0.7282850779510023,
+   "unconstrained_top_share_k5": 0.7899343544857768,
+   "session_bytes_over_capacity_p50": 0.7325987464265121,
+   "session_bitrate_over_meancap_p50": 0.5912218527560934
+  }
+ },
+ "normal": {
+  "ml": {
+   "n_decisions": 147000,
+   "share_constrained": 0.024170068027210886,
+   "ratio_constrained": {
+    "p10": 0.37842358698447814,
+    "p25": 0.44711003668915783,
+    "p50": 0.6807327027809569,
+    "p75": 0.7987124125386209,
+    "p90": 0.9270019262521308,
+    "mean": 0.6575524196728694,
+    "share_over_1": 0.054883197298057976,
+    "share_under_0.5": 0.3256403039684773
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 0.27075710667041936,
+   "share_2plus_rungs_below_fit": 0.14916971573318322,
+   "share_above_fit": 0.2473965662820152,
+   "buffer[0,4)": {
+    "share": 0.0804953560371517,
+    "ratio_p50": 0.4201312605031641,
+    "below_fit_mean": 1.3881118881118881,
+    "share_over_1": 0.01048951048951049
+   },
+   "buffer[4,8)": {
+    "share": 0.13537855333520968,
+    "ratio_p50": 0.4466830673434837,
+    "below_fit_mean": 0.9313929313929314,
+    "share_over_1": 0.04158004158004158
+   },
+   "buffer[8,12)": {
+    "share": 0.5113988179003659,
+    "ratio_p50": 0.6275788779005015,
+    "below_fit_mean": 0.33516785910842045,
+    "share_over_1": 0.0275178866263071
+   },
+   "buffer[12,99)": {
+    "share": 0.2727272727272727,
+    "ratio_p50": 0.7666027831744299,
+    "below_fit_mean": -0.5077399380804953,
+    "share_over_1": 0.1259029927760578
+   },
+   "buffer_before_request_all": {
+    "p10": 9.171900000000003,
+    "p25": 18.95375,
+    "p50": 29.128,
+    "p75": 29.475,
+    "p90": 29.664,
+    "mean": 23.911302624113475
+   },
+   "buffer_share_below_4s": 0.025687943262411347,
+   "buffer_share_below_2s": 0.0012695035460992907,
+   "unconstrained_share_top_rung": 0.9817820687246721,
+   "unconstrained_n": 137447,
+   "unconstrained_top_share_k1": 0.0,
+   "unconstrained_top_share_k2": 0.8526279628993473,
+   "unconstrained_top_share_k3": 0.8529310935893041,
+   "unconstrained_top_share_k4": 0.8592465753424657,
+   "unconstrained_top_share_k5": 0.8742720109626585,
+   "session_bytes_over_capacity_p50": 0.11450205474460463,
+   "session_bitrate_over_meancap_p50": 0.08645566556659282
+  },
+  "dashjs_throughput": {
+   "n_decisions": 147000,
+   "share_constrained": 0.023598639455782312,
+   "ratio_constrained": {
+    "p10": 0.18954519887589608,
+    "p25": 0.3410674253327323,
+    "p50": 0.5029889384695032,
+    "p75": 0.6877450930452993,
+    "p90": 0.7938376595726349,
+    "mean": 0.5177723784057503,
+    "share_over_1": 0.032862496396656095,
+    "share_under_0.5": 0.4946670510233497
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 1.1216488901700779,
+   "share_2plus_rungs_below_fit": 0.3343903142115884,
+   "share_above_fit": 0.09484001153070049,
+   "buffer[0,4)": {
+    "share": 0.4398962236955895,
+    "ratio_p50": 0.44757441086438543,
+    "below_fit_mean": 1.3296199213630406,
+    "share_over_1": 0.00655307994757536
+   },
+   "buffer[4,8)": {
+    "share": 0.2672239838570193,
+    "ratio_p50": 0.48604518887202336,
+    "below_fit_mean": 1.220064724919094,
+    "share_over_1": 0.009708737864077669
+   },
+   "buffer[8,12)": {
+    "share": 0.1772845200345921,
+    "ratio_p50": 0.46171350676795747,
+    "below_fit_mean": 1.5821138211382113,
+    "share_over_1": 0.032520325203252036
+   },
+   "buffer[12,99)": {
+    "share": 0.11559527241279907,
+    "ratio_p50": 0.7650846742301975,
+    "below_fit_mean": -0.6034912718204489,
+    "share_over_1": 0.18703241895261846
+   },
+   "buffer_before_request_all": {
+    "p10": 7.405800000000003,
+    "p25": 17.88,
+    "p50": 29.167,
+    "p75": 29.508,
+    "p90": 29.687,
+    "mean": 23.48304213475177
+   },
+   "buffer_share_below_4s": 0.045326241134751775,
+   "buffer_share_below_2s": 0.010602836879432625,
+   "unconstrained_share_top_rung": 0.9784339530723982,
+   "unconstrained_n": 137531,
+   "unconstrained_top_share_k1": 0.3804123711340206,
+   "unconstrained_top_share_k2": 0.8838245373543523,
+   "unconstrained_top_share_k3": 0.9463064295485636,
+   "unconstrained_top_share_k4": 0.958904109589041,
+   "unconstrained_top_share_k5": 0.9410757108598835,
+   "session_bytes_over_capacity_p50": 0.11515241498340459,
+   "session_bitrate_over_meancap_p50": 0.08660068436817463
+  },
+  "dashjs_bola": {
+   "n_decisions": 147000,
+   "share_constrained": 0.023755102040816326,
+   "ratio_constrained": {
+    "p10": 0.0538711791382136,
+    "p25": 0.26011936224249255,
+    "p50": 0.46548345582047934,
+    "p75": 0.6938301790277256,
+    "p90": 0.7908161729188741,
+    "mean": 0.4800714073508186,
+    "share_over_1": 0.033218785796105384,
+    "share_under_0.5": 0.538659793814433
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 1.5317869415807561,
+   "share_2plus_rungs_below_fit": 0.400057273768614,
+   "share_above_fit": 0.09020618556701031,
+   "buffer[0,4)": {
+    "share": 0.43356242840778925,
+    "ratio_p50": 0.42600755308122784,
+    "below_fit_mean": 1.7780713342140027,
+    "share_over_1": 0.0033025099075297227
+   },
+   "buffer[4,8)": {
+    "share": 0.2774914089347079,
+    "ratio_p50": 0.4586572565887993,
+    "below_fit_mean": 1.7007223942208463,
+    "share_over_1": 0.023735810113519093
+   },
+   "buffer[8,12)": {
+    "share": 0.179553264604811,
+    "ratio_p50": 0.3824424559309427,
+    "below_fit_mean": 1.9649122807017543,
+    "share_over_1": 0.030303030303030304
+   },
+   "buffer[12,99)": {
+    "share": 0.10939289805269187,
+    "ratio_p50": 0.7640002449301498,
+    "below_fit_mean": -0.5837696335078534,
+    "share_over_1": 0.1806282722513089
+   },
+   "buffer_before_request_all": {
+    "p10": 7.253900000000001,
+    "p25": 17.65775,
+    "p50": 29.16,
+    "p75": 29.507,
+    "p90": 29.686,
+    "mean": 23.436447950354612
+   },
+   "buffer_share_below_4s": 0.04699290780141844,
+   "buffer_share_below_2s": 0.010148936170212767,
+   "unconstrained_share_top_rung": 0.9769104343020042,
+   "unconstrained_n": 137508,
+   "unconstrained_top_share_k1": 0.38075601374570445,
+   "unconstrained_top_share_k2": 0.86810551558753,
+   "unconstrained_top_share_k3": 0.921997947314403,
+   "unconstrained_top_share_k4": 0.947927372387804,
+   "unconstrained_top_share_k5": 0.9383983572895277,
+   "session_bytes_over_capacity_p50": 0.11518012583264013,
+   "session_bitrate_over_meancap_p50": 0.08648581462897714
+  },
+  "robustmpc": {
+   "n_decisions": 147000,
+   "share_constrained": 0.023891156462585033,
+   "ratio_constrained": {
+    "p10": 0.1952536644664654,
+    "p25": 0.3579972555269437,
+    "p50": 0.5372447540141898,
+    "p75": 0.7351917115008825,
+    "p90": 0.8588548509388514,
+    "mean": 0.5491206080328654,
+    "share_over_1": 0.03559225512528474,
+    "share_under_0.5": 0.4592824601366743
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 0.981492027334852,
+   "share_2plus_rungs_below_fit": 0.3055239179954442,
+   "share_above_fit": 0.14464692482915717,
+   "buffer[0,4)": {
+    "share": 0.5694760820045558,
+    "ratio_p50": 0.5166105877068077,
+    "below_fit_mean": 0.8675,
+    "share_over_1": 0.019
+   },
+   "buffer[4,8)": {
+    "share": 0.20671981776765375,
+    "ratio_p50": 0.4347744351086573,
+    "below_fit_mean": 1.399449035812672,
+    "share_over_1": 0.03581267217630854
+   },
+   "buffer[8,12)": {
+    "share": 0.1378132118451025,
+    "ratio_p50": 0.6262266007525155,
+    "below_fit_mean": 1.665289256198347,
+    "share_over_1": 0.06198347107438017
+   },
+   "buffer[12,99)": {
+    "share": 0.08599088838268792,
+    "ratio_p50": 0.7434719580217375,
+    "below_fit_mean": -0.36423841059602646,
+    "share_over_1": 0.10264900662251655
+   },
+   "buffer_before_request_all": {
+    "p10": 6.843,
+    "p25": 11.39,
+    "p50": 18.077,
+    "p75": 28.361,
+    "p90": 29.548,
+    "mean": 18.642107042553192
+   },
+   "buffer_share_below_4s": 0.03454609929078014,
+   "buffer_share_below_2s": 0.009120567375886525,
+   "unconstrained_share_top_rung": 0.8991475619690446,
+   "unconstrained_n": 137488,
+   "unconstrained_top_share_k1": 0.30034364261168384,
+   "unconstrained_top_share_k2": 0.2713550600343053,
+   "unconstrained_top_share_k3": 0.6753513884127528,
+   "unconstrained_top_share_k4": 0.8331620417951353,
+   "unconstrained_top_share_k5": 0.8591452991452991,
+   "session_bytes_over_capacity_p50": 0.11451298171374327,
+   "session_bitrate_over_meancap_p50": 0.0852489800209256
+  },
+  "fugu": {
+   "n_decisions": 147000,
+   "share_constrained": 0.02363265306122449,
+   "ratio_constrained": {
+    "p10": 0.42174907175569704,
+    "p25": 0.5844181378532394,
+    "p50": 0.7152721155958877,
+    "p75": 0.8139623008285944,
+    "p90": 0.9348858859447512,
+    "mean": 0.7106857229146839,
+    "share_over_1": 0.06390328151986183,
+    "share_under_0.5": 0.18221070811744386
+   },
+   "rungs_below_0.8cap_fit_mean (constrained)": 0.021301093839953943,
+   "share_2plus_rungs_below_fit": 0.07656879677605066,
+   "share_above_fit": 0.27806563039723664,
+   "buffer[0,4)": {
+    "share": 0.6105354058721935,
+    "ratio_p50": 0.6637469337801613,
+    "below_fit_mean": 0.3177746346063178,
+    "share_over_1": 0.02876001885902876
+   },
+   "buffer[4,8)": {
+    "share": 0.11226252158894647,
+    "ratio_p50": 0.7583009738518921,
+    "below_fit_mean": -0.32564102564102565,
+    "share_over_1": 0.08205128205128205
+   },
+   "buffer[8,12)": {
+    "share": 0.12320092112838227,
+    "ratio_p50": 0.7693787701833125,
+    "below_fit_mean": -0.5116822429906542,
+    "share_over_1": 0.13551401869158877
+   },
+   "buffer[12,99)": {
+    "share": 0.15400115141047785,
+    "ratio_p50": 0.7603860975497372,
+    "below_fit_mean": -0.4747663551401869,
+    "share_over_1": 0.13271028037383178
+   },
+   "buffer_before_request_all": {
+    "p10": 7.5009000000000015,
+    "p25": 12.133,
+    "p50": 19.404,
+    "p75": 28.922,
+    "p90": 29.558,
+    "mean": 19.362760631205674
+   },
+   "buffer_share_below_4s": 0.049198581560283686,
+   "buffer_share_below_2s": 0.01526241134751773,
+   "unconstrained_share_top_rung": 0.9541395808792519,
+   "unconstrained_n": 137526,
+   "unconstrained_top_share_k1": 0.3720371006526967,
+   "unconstrained_top_share_k2": 0.8422496570644719,
+   "unconstrained_top_share_k3": 0.936986301369863,
+   "unconstrained_top_share_k4": 0.9787671232876712,
+   "unconstrained_top_share_k5": 0.9914354230900994,
+   "session_bytes_over_capacity_p50": 0.1140481232135992,
+   "session_bitrate_over_meancap_p50": 0.08603676337468755
+  }
+ }
+}
