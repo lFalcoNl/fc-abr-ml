@@ -20,7 +20,7 @@ GROUPS = {
     "kit_scripts": ["pipeline/realdash14/r20_run.sh", "pipeline/realdash14/materialize_r20.sh", "realdash14/r20_kit_identity.py", "realdash14/r20_slices.py",
                     "realdash14/r20_complete.py", "realdash14/play20.py", "realdash14/r19_tier_convert.py", "realdash14/selwin.py", "realdash14/sealed_guard.py",
                     "realdash14/r19_sealed_check.py", "realdash14/r20_sealed_check.py", "realdash14/r20_harness_check.py", "realdash14/r20_identity.py", "pipeline/r20/make_freeze_manifest.py"],
-    "docs_and_ops": ["pipeline/r20/KIT_README.md", "pipeline/r20/ops/RUN_WORKER.md", "pipeline/r20/ops/SIM_SHARD_R20.md", "pipeline/r20/HARNESS_R20.json"],
+    "docs_and_ops": ["pipeline/r20/KIT_README.md", "pipeline/r20/ops/RUN_WORKER.md", "pipeline/r20/ops/SIM_SHARD_R20.md", "pipeline/r20/ops/sim_env.sh", "pipeline/r20/HARNESS_R20.json"],
     "identity": ["pipeline/r20/IDENTITY_R20.json", "pipeline/r20/IDENTITY_R20_SIM.json", "pipeline/r20/IDENTITY_R20P.json",
                  "pipeline/r19/freeze/r19n/IDENTITY_r19n.json", "pipeline/r19/freeze/r19n/PACKAGE.json", "pipeline/r19/freeze/r19n/variant_config.json",
                  "pipeline/r19/freeze/r19n/R15_UNCHANGED.json"],
@@ -29,7 +29,11 @@ GROUPS = {
              "pipeline/r20/draw/LISTING20.json", "pipeline/r20/draw/FEASIBILITY20.json"],
     "draw_inputs_pinned": ["pipeline/r14/w3/r19/draw19.py", "pipeline/r19/draw/DRAW19.json", "pipeline/r19/draw/draw19.json", "pipeline/r14/w3/r19/EXCLUDED_MONTHS.json",
                            "pipeline/r14/w3/r18/draw/draw18.json", "pipeline/r14/w4/draw14.py", "pipeline/r14/w4/HASHES14.json", "pipeline/puffer.py", "pipeline/puffer4.py"],
-    "tests": ["realdash14/tests/test_r20_warmup.py"],
+    "simulator_inputs": ["pipeline/r14/w3/r16/run_fcabr_fid.py", "pipeline/r14/w3/r16/run_fugu_c.py", "pipeline/r14/w3/r16/comparators_fugu.json",
+                         "pipeline/r14/w3/cand15/run_screen2.py", "pipeline/r14/w3/cand15/comparators_thr_rmpc.json", "pipeline/r14/w3/cand15/comparators_bola.json",
+                         "pipeline/r14/w3/cand15/lists/sel_windows.npz", "pipeline/r14/w3/cand15/lists/sel.json", "pipeline/r14/w3/cand15/lists/draw18.json",
+                         "pipeline/r14/w3/r18/draw/draw18_windows.npz", "pipeline/r14/x1/simtcp_clock.py", "pipeline/r14/x1/simtcp_r1.py"],
+    "tests": ["realdash14/tests/test_r20_warmup.py", "pipeline/r14/w3/r20/test_conf_r20.py"],
     "preregistration": ["pipeline/r20/R20_PREREG.md"],
 }
 DIR_GROUPS = {                                       # every tracked file under these directories
@@ -38,6 +42,7 @@ DIR_GROUPS = {                                       # every tracked file under 
     "dashjs_pinned": "third_party/dashjs",
     "simulator_r20": "pipeline/r14/w3/r20",
     "pensieve": "pipeline/r20/pensieve",
+    "sim_preflight_dev_rows": "pipeline/r14/w3/cand15/runs/m",
 }
 PENDING = ["pipeline/r20/REGISTERED", "pipeline/r20/draw/DRAW20.json", "pipeline/r20/draw/draw20.json", "pipeline/r20/draw/draw20.json.sha256",
            "pipeline/r20/draw/draw20_windows.npz", "pipeline/r20/draw/draw20_windows.sha256"]
