@@ -5,7 +5,7 @@ whether an arm carries "error" / "harness_error"; it never reads, computes or pr
 Two modes:
   one slice (r20_run.sh):  python3 -I realdash14/r20_complete.py --jobs JOBS.json --rows ROWS.jsonl [--limit N] [--label K]
       exit 0 iff every job (w, rep) of the slice file has a row; prints "R20_ROWS <label> <have>/<want> jobs, <e> with an arm error (<h> harness)".
-  whole run (coordinator): python3 -I realdash14/r20_complete.py --global --W 45 --arms a,b,.. --tier-json draw20.json [--fetch] [--replay-out DIR]
+  whole run (coordinator): python3 -I realdash14/r20_complete.py --global --W 44 --arms a,b,.. --tier-json draw20.json [--fetch] [--replay-out DIR]
       gathers rows of claude/r20-K, claude/r20R-K and claude/r20H-K (K < W) from origin (git show, no checkout), and counts per slice and in total:
       windows with every arm complete (no error), windows with an arm error / timeout, windows never played. A window counts as complete if ANY of
       its rows (first play, reassigned play, re-play) has every arm without error; the first complete row in the order r20, r20R, r20H is the one the
@@ -127,7 +127,7 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--label", default="")
     ap.add_argument("--global", dest="glob", action="store_true")
-    ap.add_argument("--W", type=int, default=45)
+    ap.add_argument("--W", type=int, default=44)
     ap.add_argument("--arms", default="")
     ap.add_argument("--tier-json", default="")
     ap.add_argument("--fetch", action="store_true")

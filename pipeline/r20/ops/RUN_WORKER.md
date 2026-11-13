@@ -1,5 +1,5 @@
 # R20 browser worker job (confirmatory run; BLIND). Style of pipeline/r19/ops/WORKER_SETUP.md section B.
-You are R20 browser worker K (your number K, 0 <= K < W, is in your prompt; W = number of slices, default 45, fixed in the GO line's kit). Coordinator: session_01N7LgNujEPt2h6HbLCt3xfW (reply with send_message of the claude-code-remote MCP server; load it with ToolSearch "select:mcp__claude-code-remote__send_message").
+You are R20 browser worker K (your number K, 0 <= K < W, is in your prompt; W = number of slices, default 44, fixed in the GO line's kit). Coordinator: session_01N7LgNujEPt2h6HbLCt3xfW (reply with send_message of the claude-code-remote MCP server; load it with ToolSearch "select:mcp__claude-code-remote__send_message").
 
 ## A. Setup (if not done already)
 1. `cd /home/user/fc-abr-ml && git fetch -q origin claude/r20-kit && git checkout -q --detach origin/claude/r20-kit && python3 -I realdash14/sealed_guard.py && python3 -I realdash14/r19_sealed_check.py`
@@ -10,7 +10,7 @@ You are R20 browser worker K (your number K, 0 <= K < W, is in your prompt; W = 
 
 ## B. Job (when the coordinator sends "R20 GO <kitsha> <jsonsha> <npzsha>")
 First, ONCE: `cd /home/user/fc-abr-ml && git fetch -q origin claude/r20-kit && git checkout -q --detach <kitsha> && python3 -I pipeline/r20/make_freeze_manifest.py --check` (must print `FREEZE_MANIFEST MATCH`; otherwise report `R20-K FAILED manifest` and stop).
-Then run this RUN LINE as ONE Bash call, run_in_background true, timeout 7200000 (W = the slice count of the GO message, default 45):
+Then run this RUN LINE as ONE Bash call, run_in_background true, timeout 7200000 (W = the slice count of the GO message, default 44):
 
 cd /home/user/fc-abr-ml && git merge-base --is-ancestor <kitsha> HEAD && R20_DRAW20_JSON_SHA256=<jsonsha> R20_DRAW20_NPZ_SHA256=<npzsha> RD14_MEDIA=/home/user/r14media sh pipeline/realdash14/r20_run.sh K W > /tmp/r20run_K.out 2>&1; grep -h "R20_" /tmp/r20run_K.out | tail -5
 
