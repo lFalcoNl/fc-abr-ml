@@ -84,9 +84,9 @@ def fig_values():
                     zorder=2)
             ax.errorbar(v, y, xerr=[v - lo, hi - v], fmt="none", ecolor="0", lw=0.7, capsize=1.8, zorder=3)
             dgt = 3 if (m == "stall_count" and st == "normal") else dg
-            right = 115 if m == "vmaf_mean" else max(hi) * 1.32
-            for yi, vi, hii in zip(y, v, hi):
-                ax.text(hii + right * 0.015, yi, uk(vi, dgt), va="center", ha="left", fontsize=8.5)
+            right = max(hi) / 0.76  # the bars end left of a fixed column of values: no label touches a bar
+            for yi, vi in zip(y, v):
+                ax.text(right * 0.975, yi, uk(vi, dgt), va="center", ha="right", fontsize=8.5)
             ax.set_xlim(0, right)
             if m == "vmaf_mean":
                 ax.set_xticks([0, 25, 50, 75, 100])
@@ -118,7 +118,8 @@ def fig_timeline():
     for ax, (k, ylab, letter) in zip(axs, panels):
         for a in ARMS:
             ls, mk, lw, col = LINE[a]
-            ax.plot(t, np.array(S[a][k]), ls=ls, lw=lw, color=col, marker=mk, markevery=(10, 20), ms=3.6,
+            i = ARMS.index(a)  # markers of different series at different times, so they never sit on each other
+            ax.plot(t, np.array(S[a][k]), ls=ls, lw=lw, color=col, marker=mk, markevery=(6 + 4 * i, 20), ms=3.6,
                     mfc="0" if a == "ml" else "white", mec=col, mew=0.7)
         ax.set_xlim(0, 100)
         ax.set_xticks([0, 20, 40, 60, 80, 100])
