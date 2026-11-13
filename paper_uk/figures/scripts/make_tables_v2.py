@@ -8,7 +8,7 @@ ART = Path(__file__).resolve().parents[2] / "stattia_fcabr_uk_final.md"
 BG = browser_gate(); BA = BG["analysis"]; BM = secondary(BG); NM = BA["natural_mix"]["metrics"]
 SM = sim_gate()["analysis"]["secondary"]["metrics"]
 VER = load("r19_verdict.json"); ML = VER["arms"]["ml"]; SIM = load("CONF19_SIM.json")["arms"]["r19n"]
-PUA = {"yin_qoe_bitrate": "QoE", "rebuffer_ratio": "частка зупинок", "vmaf_mean": "VMAF, середнє"}
+PUA = {"yin_qoe_bitrate": "QoE", "rebuffer_ratio": "частка часу зупинок", "vmaf_mean": "VMAF, середнє"}
 
 def f(x, d=2, sign=False):
     s = f"{x:+.{d}f}" if sign else f"{x:.{d}f}"
@@ -18,7 +18,7 @@ def dig(m):
 def ci(c, d): return f"[{f(c[0], d)}; {f(c[1], d)}]"
 
 def t3():
-    rows = ["| № | Порівняння | Показник | FC-ABR | Алгоритм порівняння | Перевага [ДІ] | $h$, браузер | $h$, симулятор | Перевага за природного складу [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| Гіпотеза | Алгоритм порівняння | Показник | FC-ABR, середнє | Алгоритм порівняння, середнє | Перевага [ДІ] | $h$, браузер | $h$, симулятор | Перевага за природного складу [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
     for i, p in enumerate(BA["primary"], 1):
         c, m = p["comparator"], p["metric"]; d = dig(m); n = NM[m][c]
         rows.append(f"| P{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
@@ -27,7 +27,7 @@ def t3():
 def t4():
     ua = {"startup_time_s": "час запуску, с", "stall_count": "кількість зупинок", "vmaf_p5": "VMAF, 5-й перцентиль"}
     sc = {(c["comparator"], c["metric"]): c for c in SIM["ni"]["cells"]}
-    rows = ["| Порівняння | Показник | Допуск | Браузер: перевага | Браузер: нижня межа ДІ | Симулятор: перевага | Симулятор: нижня межа ДІ | Природний склад (браузер): перевага [ДІ] |", "|---|---|---|---|---|---|---|---|"]
+    rows = ["| Алгоритм порівняння | Показник | Допуск | Браузер: перевага | Браузер: нижня межа ДІ | Симулятор: перевага | Симулятор: нижня межа ДІ | Природний склад (браузер): перевага [ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for c in ML["ni"]["cells"]:
         s = sc[(c["comparator"], c["metric"])]; n = NM[c["metric"]][c["comparator"]]
         rows.append(f"| {LABEL[c['comparator']]} | {ua[c['metric']]} | {f(c['margin'])} | {f(c['advantage'], 3, True)} | {f(c['lower95_onesided'], 3, True)} | {f(s['advantage'], 3, True)} | {f(s['lower95_onesided'], 3, True)} | {f(n['mean'], 3, True)} {ci(n['ci95'], 3)} |")
@@ -66,7 +66,7 @@ T7_STRATA = (("pooled", "усі"),)  # the base article prints the pooled rows o
 def t7():
     d = load("qoe_decomposition.json")["strata"]
     many = len(T7_STRATA) > 1
-    rows = [("| Мережі " if many else "") + "| Алгоритм порівняння | Перевага за QoE | Вища бітова швидкість | Менше перемикань | Менше зупинок | Запуск |", ("|---" if many else "") + "|---|---|---|---|---|---|"]
+    rows = [("| Мережі " if many else "") + "| Алгоритм порівняння | Перевага за QoE | Бітова швидкість | Перемикання | Зупинки | Час запуску |", ("|---" if many else "") + "|---|---|---|---|---|---|"]
     for st, name in T7_STRATA:
         for c in COMPS:
             b, sw, rb, su, tot = d[st]["advantage"][c]
