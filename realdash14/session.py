@@ -96,7 +96,7 @@ def main() -> None:
         decider = sock.makefile("rw")
         decider.write(json.dumps({"policy": a.arm.split(":", 1)[1] if a.arm.startswith("svc:") else "bba", "sid": a.sid}) + "\n")
         decider.flush()
-        decider.readline()
+        hs = json.loads(decider.readline() or "{}")                          # "{}" unless the decider runs the R20 warm-up (RD14_WARMUP=1)
         man = json.loads(Path(a.manifest).read_text())
         man["probe"] = os.environ.get("RD14_PROBE", "0") == "1"                      # V4 frame-size probe (off in every official run)
         man["fast_switch"] = os.environ.get("RD14_FASTSWITCH", "1") != "0"      # "0": replicate mode, fastSwitchEnabled=false for every arm
@@ -124,6 +124,8 @@ def main() -> None:
             shutil.rmtree(profile, ignore_errors=True)
             httpd.shutdown()
             sock.close()
+        if hs.get("warmup") is not None and "error" not in result:
+            result["harness_warmup"] = hs["warmup"]                          # R20: warm-up timings (before the page was opened)
     except Exception as e:                                                     # reported, never swallowed
         result = {"error": f"{type(e).__name__}: {e}"}
     Path(a.out).write_text(json.dumps(result))

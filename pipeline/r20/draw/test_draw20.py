@@ -1,0 +1,215 @@
+"""Synthetic test of draw20.py (no download, no real data, no REGISTERED from the repo).  `stream`, the recording exclusion and the bucket listing
+are monkeypatched; draw14 (is_slow, enrich_select) is the real sha-pinned kit file.  The registered seed-20 month order is NEVER computed here: the
+test runs on a scratch DRAW20_PARAMS.json with seed 7 and small sizes.  Scratch dirs only.
+  python3 -I pipeline/r20/draw/test_draw20.py
+Covers: (a) pool = R19 pool minus R19 draw months, substitutes, dry-run month and R20-ruled months (sizes only, months not printed);
+(b) guards: no --go, no REGISTERED, bad / foreign commit, changed draw20.py or params vs the registered commit, tag mismatch, no pinned listing, live
+listing differs -> refuse and write nothing; a correct REGISTERED in a scratch clone passes; (c) outputs: sizes, strata, browser subset, ids, seeds,
+sha256 files, disjointness from the R18/R19 recordings; (d) restart reproduces byte-identical outputs, second run refuses; (e) shortfall pass 1 and
+pass 2; (f) reserve rule."""
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("draw20_t", HERE / "draw20.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+D = load()
+P = {"seed": 7, "n_months": 8, "n_reserve": 2, "sim_per_stratum": 80, "browser_slow": 20, "browser_normal": 10, "keep_per_month": 400}
+PER_MONTH = 400
+SHARES, FAIL = {}, set()
+
+
+def fake_stream(days, is_slow, excl):
+    month, ext = days[0][:7], days[0][8:10] != "01"
+    if month in FAIL and not ext:
+        raise D.D19.NoChunks(f"{days[0]}: no chunks")
+    rng = np.random.default_rng(int(hashlib.sha256((month + str(ext)).encode()).hexdigest()[:8], 16))
+    share = 0.5 if ext else SHARES.get(month, 0.5)
+    items = []
+    for k in range(PER_MONTH):
+        slow = rng.random() < share
+        cap = np.full(240, 3000.0 if slow else 9000.0) + rng.random(240)
+        items.append((f"puffer/{month}{'x' if ext else ''}-{k:05d}#0", cap.astype(np.float32), np.full(240, 50.0, dtype=np.float32)))
+    ks = sum(bool(is_slow(c)) for _, c, _ in items)
+    return items, (PER_MONTH + 50, ks, PER_MONTH - ks, ks)
+
+
+def fake_list_month(month, sizes={}):
+    import calendar
+    import datetime as dt
+    y, m = map(int, month.split("-"))
+    out = []
+    for k in range(calendar.monthrange(y, m)[1]):
+        d0 = dt.date(y, m, 1) + dt.timedelta(days=k)
+        day = f"{d0:%Y-%m-%d}T11_{d0 + dt.timedelta(days=1):%Y-%m-%d}T11"
+        for kind in ("video_sent", "video_acked"):
+            nm = f"{day}/{kind}_{day}.csv"
+            out.append({"name": nm, "size": str(sizes.get(nm, 50_000_000)), "updated": "2026-01-01T00:00:00.000Z"})
+    return out
+
+
+def setup(tmp: Path, listing=True):
+    D.OUT, D.LISTING = tmp, tmp / "LISTING20.json"
+    pp = tmp / "params.json"
+    pp.write_text(json.dumps(P))
+    D.PARAMS = pp
+    D.D19.stream = fake_stream
+    D.exclude_recordings = lambda: ({"puffer/excluded"}, {"test": 1})
+    if listing and not D.LISTING.exists():
+        D.check_listing(fake_list_month)
+
+
+def run(tmp, argv=("--go",), guards=False, listing=True, lm=fake_list_month):
+    setup(tmp, listing)
+    sys.argv = ["draw20.py", *argv]
+    D.main(lm, guards=guards)
+
+
+def refuse(f):
+    try:
+        f()
+    except (SystemExit, AssertionError) as e:
+        return str(e)
+    raise AssertionError("expected a refusal")
+
+
+def files(t):
+    return {f.name: f.read_bytes() for f in sorted(t.iterdir()) if f.name.startswith(("draw20", "DRAW20"))}
+
+
+def main():
+    base = Path(tempfile.mkdtemp(prefix="t20_"))
+    # (a) pool
+    pool = D.pool20()
+    used, src = D.used_months_r19()
+    assert len(D.D19.POOL) == 21 and len(pool) == 21 - len(used & set(D.D19.POOL)), (len(pool), src)
+    assert src["r19_draw"] == 10 and src["r19_dry_run"] == 1 and len(pool) == 10, src
+    assert not set(pool) & set(json.loads((ROOT / "pipeline/r19/draw/DRAW19.json").read_text())["draw_months"])
+    print("a: pool months", len(pool), "used sources", src)
+    ex = D.EXCL20
+    D.EXCL20 = base / "ex20.json"
+    D.EXCL20.write_text(json.dumps({"months": {pool[0]: "test"}}))
+    assert len(D.pool20()) == 9
+    D.EXCL20 = ex
+    # (b) guards
+    t = base / "g1"; t.mkdir()
+    print("b: no --go:", refuse(lambda: run(t, argv=()))[:40])
+    D.REGISTERED = base / "absent"
+    print("b: no REGISTERED:", refuse(lambda: run(t, guards=True))[:70])
+    for body, what in (("prereg_commit 1234", "short sha"), ("prereg_commit " + "0" * 40, "unknown commit")):
+        (base / "reg").write_text(body + "\n")
+        print(f"b: {what}:", refuse(lambda: D.registered_guard(base / "reg"))[:80])
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+    (base / "reg").write_text(f"prereg_commit {head}\n")
+    print("b: commit without the prereg file / changed files:", refuse(lambda: D.registered_guard(base / "reg"))[:90])
+    t = base / "g2"; t.mkdir()
+    print("b: no pinned listing:", refuse(lambda: run(t, listing=False))[:60])
+    assert not (t / "DRAW20.json").exists()
+    t = base / "g3"; t.mkdir()
+    setup(t)
+    bad = lambda m: fake_list_month(m, {next(iter(D.D19.month_objects(m, fake_list_month(m)))): 7_000_000})  # noqa: E731
+    print("b: listing differs:", refuse(lambda: run(t, lm=bad))[:70])
+    assert not (t / "DRAW20.json").exists(), "nothing may be written before every guard passes"
+    # (b2) a correct REGISTERED in a scratch clone (shared objects, no checkout): commit with the prereg + this draw20.py + params, then the guard passes,
+    # a changed params file / a wrong tag refuse
+    cl = base / "clone"
+    subprocess.run(["git", "clone", "-q", "--shared", "-n", str(ROOT), str(cl)], check=True)
+    g = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cl, check=True, capture_output=True, text=True).stdout.strip()  # noqa: E731
+    g("read-tree", "HEAD")
+    for rel in (D.SELF_REL, D.PARAMS_REL, D.PREREG_REL):
+        (cl / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / rel if (ROOT / rel).exists() else HERE / "draw20.py", cl / rel)
+    g("add", D.SELF_REL, D.PARAMS_REL, D.PREREG_REL)
+    g("commit", "-q", "-m", "scratch prereg")
+    sha = g("rev-parse", "HEAD")
+    g("tag", "r20-prereg-test", sha)
+    root0 = D.ROOT
+    D.ROOT = cl
+    (cl / "pipeline/r20/REGISTERED").write_text(f"prereg_commit {sha}\ntag r20-prereg-test\n")
+    ok = D.registered_guard(cl / "pipeline/r20/REGISTERED")
+    assert ok["prereg_commit"] == sha, ok
+    print("b: correct REGISTERED passes:", sha[:12])
+    (cl / "pipeline/r20/REGISTERED").write_text(f"prereg_commit {sha}\ntag HEAD~1\n")
+    print("b: tag mismatch:", refuse(lambda: D.registered_guard(cl / "pipeline/r20/REGISTERED"))[:60])
+    (cl / "pipeline/r20/REGISTERED").write_text(f"prereg_commit {sha}\n")
+    (cl / D.PARAMS_REL).write_text((cl / D.PARAMS_REL).read_text().replace('"seed": 20', '"seed": 21'))
+    print("b: params changed after registration:", refuse(lambda: D.registered_guard(cl / "pipeline/r20/REGISTERED"))[:80])
+    D.ROOT = root0
+    shutil.rmtree(cl)
+    # (c) outputs
+    t = base / "c"; t.mkdir()
+    run(t)
+    d = json.loads((t / "draw20.json").read_text())
+    rec = json.loads((t / "DRAW20.json").read_text())
+    w = d["windows"]
+    assert d["n"] == len(w) == 160 and sum(x["stratum"] == "slow" for x in w) == 80
+    assert [x["i"] for x in w] == list(range(160)) and all(x["seed"] == x["i"] % 5 for x in w)
+    b = [x for x in w if x["browser"]]
+    assert d["n_browser"] == 30 and sum(x["stratum"] == "slow" for x in b) == 20 and sum(x["stratum"] == "normal" for x in b) == 10
+    assert len(rec["order"]) == 10 and len(set(rec["order"])) == 10 and set(rec["order"]) <= set(pool) and rec["draw_months"] == rec["order"][:8]
+    assert all(rec["months"][m]["slow"] == 10 and rec["months"][m]["normal"] == 10 for m in rec["draw_months"])
+    assert hashlib.sha256((t / "draw20_windows.npz").read_bytes()).hexdigest() == d["npz_sha256"] == (t / "draw20_windows.sha256").read_text().split()[0]
+    assert hashlib.sha256((t / "draw20.json").read_bytes()).hexdigest() == (t / "draw20.json.sha256").read_text().split()[0]
+    z = np.load(t / "draw20_windows.npz")
+    assert z["cap"].shape == (160, 240) and list(z["names"]) == [x["name"] for x in w]
+    print("c: outputs ok; natural slow share", round(rec["natural_slow_share"], 3))
+    # (d) restart and single draw
+    first = files(t)
+    (t / "draw20.json").unlink()
+    run(t)
+    again = files(t)
+    assert {k: v for k, v in again.items() if k != "DRAW20.json"} == {k: v for k, v in first.items() if k != "DRAW20.json"}, "restart differs"
+    assert len(json.loads((t / "DRAW20.json").read_text())["restarts"]) == 1
+    print("d: restart byte-identical; second run:", refuse(lambda: run(t))[:50])
+    # (e) shortfall: one draw month with few slow windows
+    t = base / "e"; t.mkdir()
+    setup(t)
+    order = D.month_order(P)
+    SHARES[order[1]] = 0.01
+    run(t)
+    rec = json.loads((t / "DRAW20.json").read_text())
+    assert rec["shortfall"] and json.loads((t / "draw20.json").read_text())["n"] == 160
+    print("e: shortfall pass 1 entries:", len(rec["shortfall"]))
+    t = base / "e2"; t.mkdir()
+    for m in order[:8]:
+        SHARES[m] = 0.02
+    run(t)
+    rec = json.loads((t / "DRAW20.json").read_text())
+    assert any(s.get("extension") for s in rec["shortfall"]), rec["shortfall"]
+    print("e: shortfall pass 2 used:", sum(bool(s.get("extension")) for s in rec["shortfall"]), "extension entries")
+    SHARES.clear()
+    # (f) reserve rule
+    t = base / "f"; t.mkdir()
+    FAIL.add(order[0])
+    run(t)
+    rec = json.loads((t / "DRAW20.json").read_text())
+    assert rec["substitutions"][0]["substituted"] == order[0] and rec["substitutions"][0]["by"] == order[8]
+    t = base / "f2"; t.mkdir()
+    FAIL.update(order[1:3])
+    print("f: reserves exhausted:", refuse(lambda: run(t))[:60])
+    assert not (t / "draw20.json").exists()
+    FAIL.clear()
+    shutil.rmtree(base)
+    print("TEST_DRAW20_OK")
+
+
+if __name__ == "__main__":
+    os.environ.setdefault("R19_STREAM_TMP", tempfile.mkdtemp(prefix="t20s_"))
+    main()
