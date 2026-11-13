@@ -1,7 +1,7 @@
 # NUMBERS_TRACE: every number in the final article (stattia_fcabr_uk_final.md) and its source
 
 Scope: `paper_uk/src/article_src.md`, `src/fills.json` and the tables written by `figures/scripts/make_tables_v2.py`
-(final text: FC-ABR name, 18 pages). Rows are keyed by article section, not by line number.
+(final text: FC-ABR name; supervisor-checklist version, 20 pages). Rows are keyed by article section, not by line number.
 
 Sources (closed confirmatory experiment only): `paper_uk/figures/data/*.json` (byte copies of the committed result files,
 sha256 in PROVENANCE.json), `paper_uk/src/DESCRIPTIVE_R19.md` (+ `figures/data/descriptive_r19.json`),
@@ -167,3 +167,20 @@ rebuild shows only these additions, plus ISO dates rewritten as words):
 
 Symbol only: the data volume in formula (2) is now $W$ (was $B$, which is also the number of bootstrap resamples).
 Not in figures/data (source is AUD line 17 only): «5881 вікно, 8,27» and «8,11–8,28».
+
+## Z. Numbers added by the supervisor checklist (sections 1.1–1.4, 4, 6, tables 1, 2, 4, 5)
+
+Source for every row: `paper_uk/supervisor/FACTS_FCABR.md` (FACTS), which cites the code and result file of each value.
+P.1203 (4,040; 3,752; +0,288 [0,275; 0,302]; +0,043 [0,038; 0,049]) and the ramp firing rates (45,7 / 6,9 / 84,4 %;
+48,8 / 9,8 / 87,8 %) are restored from the previous text (old table 7 and fills `C1`), numbers unchanged.
+
+| Article place | Numbers | FACTS section | Status |
+|---|---|---|---|
+| 1.2, Table 1 | 28 inputs, 50 / 1000 kbit/s level, 0,5 transfer floor, 1 ms, 1 kbit/s, RTT/100, 50 ms, /16, /64, 10⁻³ (z-score and target floor); τ grid 0,01…0,99; horizons 1–48 s; 15 × 12 = 180 | §1, §2.1 | OK |
+| 1.2, Table 2 | Adam 10⁻³, cosine, 16 epochs, batch 1024, 10 % split by window, 4 000 000 of 28 185 792 (3,6 / 0,4 M), seeds 1000–1004, validation loss 0,0460–0,0466 | §2.1, §2.2 | OK |
+| 1.2 | −44 % pinball, −0,52 / −0,62 VMAF (GRU / TCN); calibration bins 6316 / 46 071 kbit/s (terciles of the session level), 95 158 decisions, 2 folds, P05 coverage 0,128 → 0,054 | §2.3, §2.4 | OK |
+| 1.3–1.4 | 730 kbit/s (rung 3), 128 s paths, 7 segments = 14 s, jump ≤ 2, μ 40, κ 9,7, β_re 0,000529, β 0,000126, γ 2, b̄ 20 s, 600 s cap, 12 / 30 s targets, 2 s start, 0,36 s, 3 s fastSwitch distance, 76 / 50 segments | §3, §3.1 | OK |
+| 1.4, (6) | 5902 → 8853 / 17 707 kbit/s, 6 s of the P50 path, k ≤ 8, weights (0,2; 0,3; 0,5), κ₁ = 0; P10/P30/P50 variant −1…−1,7 VMAF | §4, §2.4 | OK |
+| 4, Table 4 | 116 200 positions; 1200 windows × 5; 4000 windows, 3625 records, 13 variants; 5139 records (2313 with slow, 2870 with normal windows); slow rule 1500 / 6000 kbit/s over 100 s; 20 000; 8030 of 200 000 (4,0 %); 70,7 Mbit/s; 89 % of slow development windows from 2022-01-01..14 (DEC L178) | §7 | OK |
+| 6, (10)–(11) | B = 10 000, seed 19050; p = (1 + K)/(B + 1) | §5 | OK |
+| 5, (7) | on-screen copy rule, 0,33 s | DEC 2026-11-05 02:00Z (L271–273) | OK |

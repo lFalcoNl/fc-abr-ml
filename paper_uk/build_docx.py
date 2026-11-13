@@ -6,6 +6,7 @@ width, figures centred with the caption below, table captions above. Formulas ar
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -196,6 +197,44 @@ def fit_table(t, size):
                         r.font.bold = True
 
 
+def bars_for_libreoffice(body) -> None:
+    """|x| as plain bar glyphs, for the PDF copy only: LibreOffice draws the closing bar of a |..| delimiter (m:d)
+    as ")" or as logical or. The delivered .docx keeps the native Word delimiter."""
+    for d in body.findall(".//" + qn("m:d")):
+        dpr = d.find(qn("m:dPr"))
+        beg = dpr.find(qn("m:begChr")) if dpr is not None else None
+        if beg is None or beg.get(qn("m:val")) != "|":
+            continue
+        parent, idx = d.getparent(), d.getparent().index(d)
+        parts = []
+        for e in d.findall(qn("m:e")):
+            parts.extend(list(e))
+        bars = []
+        for _ in range(2):
+            r = OxmlElement("m:r")
+            t = OxmlElement("m:t")
+            t.text = "\u2223"
+            r.append(t)
+            bars.append(r)
+        parent.remove(d)
+        for k, el in enumerate([bars[0]] + parts + [bars[1]]):
+            parent.insert(idx + k, el)
+
+
+def make_pdf() -> None:
+    """PDF via LibreOffice from a temporary copy of the .docx with the |x| workaround applied."""
+    pdf = OUT.with_suffix(".pdf")
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / OUT.name
+        d2 = Document(str(OUT))
+        bars_for_libreoffice(d2.element.body)
+        d2.save(str(src))
+        subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)], check=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        shutil.move(str(Path(tmp) / pdf.name), str(pdf))
+    print("wrote", pdf)
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         ref = Path(td) / "ref.docx"
@@ -265,6 +304,7 @@ def main() -> None:
     doc.save(str(OUT))
     assert OUT.stat().st_size > 500_000, OUT.stat().st_size
     print("wrote", OUT, "| equations (m:oMath):", n_eq, "| tables:", len(doc.tables))
+    make_pdf()
 
 
 if __name__ == "__main__":
