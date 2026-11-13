@@ -454,7 +454,7 @@ Table: Таблиця 8 – Перевірки «не гірше» з допус
 
 ## Abstract
 
-**P. Makohon. Video bitrate control on risk-weighted scenarios of a probabilistic forecast: a pre-specified evaluation in a browser.**
+**P. Makohon. Video bitrate control based on risk-weighted scenarios of a probabilistic forecast: a pre-specified evaluation in a browser.**
 
 Lviv Polytechnic National University, [ПОТРІБНІ ДАНІ: department name in English], Lviv, Ukraine
 
