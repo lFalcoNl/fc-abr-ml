@@ -1,0 +1,397 @@
+{
+ "schema": 1,
+ "note": "Offline identity replay for pilot S2 (plan 5.1: levers off = R19n decisions on logged browser histories). ml_vs_logged = the registered reading: R19 browser ML histories (2,410 even-id R19n sessions from claude/r19-K/r19H-K logs, rebuilt by pipeline/r20/pilot/replay_identity.py; the page logged bufLen() right after each synchronous call and 'playing' is reconstructed, so the inputs are approximations). exact_kit_logs = the same check on sessions whose inputs were logged exactly as sent (pilot 2 rows of the R20 kit). Inputs are already-used R19 windows only.",
+ "ml_vs_logged": {
+  "sessions": 2410,
+  "sessions_without_history": 0,
+  "decisions": 143097,
+  "mismatches": 17,
+  "sessions_with_a_mismatch": 8,
+  "mismatches_by_k": {
+   "4": 1,
+   "12": 1,
+   "18": 1,
+   "21": 1,
+   "27": 1,
+   "28": 1,
+   "29": 2,
+   "30": 1,
+   "33": 1,
+   "34": 1,
+   "35": 1,
+   "36": 1,
+   "38": 2,
+   "39": 1,
+   "43": 1
+  },
+  "first_mismatch_k": {
+   "4": 1,
+   "12": 1,
+   "18": 1,
+   "27": 1,
+   "29": 1,
+   "33": 1,
+   "34": 1,
+   "36": 1
+  },
+  "examples_w_k_replayed_logged": [
+   [
+    490,
+    36,
+    2,
+    1
+   ],
+   [
+    490,
+    38,
+    1,
+    2
+   ],
+   [
+    490,
+    39,
+    2,
+    3
+   ],
+   [
+    490,
+    43,
+    3,
+    4
+   ],
+   [
+    2014,
+    27,
+    2,
+    1
+   ],
+   [
+    2014,
+    28,
+    1,
+    4
+   ],
+   [
+    2014,
+    29,
+    4,
+    5
+   ],
+   [
+    2014,
+    35,
+    5,
+    6
+   ],
+   [
+    3540,
+    33,
+    5,
+    4
+   ],
+   [
+    124,
+    18,
+    5,
+    4
+   ],
+   [
+    124,
+    21,
+    4,
+    5
+   ],
+   [
+    4578,
+    34,
+    5,
+    4
+   ],
+   [
+    4578,
+    38,
+    2,
+    3
+   ],
+   [
+    5552,
+    4,
+    4,
+    5
+   ],
+   [
+    5880,
+    12,
+    4,
+    5
+   ],
+   [
+    2652,
+    29,
+    5,
+    4
+   ],
+   [
+    2652,
+    30,
+    4,
+    5
+   ]
+  ],
+  "meta": [
+   {
+    "mode": "decider",
+    "arm": "ml",
+    "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
+    "shard": "0/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 564.7
+   },
+   {
+    "mode": "decider",
+    "arm": "ml",
+    "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
+    "shard": "1/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 585.5
+   },
+   {
+    "mode": "decider",
+    "arm": "ml",
+    "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
+    "shard": "2/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 587.2
+   },
+   {
+    "mode": "decider",
+    "arm": "ml",
+    "tree_sha256": "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93",
+    "shard": "3/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 590.4
+   }
+  ]
+ },
+ "ml_vs_logged_mismatch_check": {
+  "mismatches": 17,
+  "sessions": 8,
+  "reproduced_by_buffer_delta_le_0.1s": 6,
+  "note": "each first mismatch of 6 sessions is reproduced by changing only that decision's logged buffer by -0.1 to +0.02 s (logged after the call); 7 further mismatches follow an earlier mismatch in the same session (controller state diverged); 2 sessions (490, 2014) not reproduced within +-0.3 s (playing flag reconstruction suspected)"
+ },
+ "r20b_vs_module": {
+  "decisions": 143097,
+  "mismatches_rung_or_a": 0,
+  "examples_w_k_kit_module_akit_amodule": [],
+  "meta_kit": [
+   {
+    "mode": "decider",
+    "arm": "r20b",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "0/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 709.8
+   },
+   {
+    "mode": "decider",
+    "arm": "r20b",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "1/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 711.8
+   },
+   {
+    "mode": "decider",
+    "arm": "r20b",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "2/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 720.4
+   },
+   {
+    "mode": "decider",
+    "arm": "r20b",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "3/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 725.2
+   }
+  ],
+  "meta_module": [
+   {
+    "mode": "module",
+    "tree": "/home/user/fc-abr-ml",
+    "config": "r20b_5",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "0/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 482.7
+   },
+   {
+    "mode": "module",
+    "tree": "/home/user/fc-abr-ml",
+    "config": "r20b_5",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "1/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 522.0
+   },
+   {
+    "mode": "module",
+    "tree": "/home/user/fc-abr-ml",
+    "config": "r20b_5",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "2/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 532.1
+   },
+   {
+    "mode": "module",
+    "tree": "/home/user/fc-abr-ml",
+    "config": "r20b_5",
+    "tree_sha256": "2b4143159d57914193e1b1fba0cd0ac2c0e8e6d7f7ab2b9ecd821031dbad4333",
+    "shard": "3/4",
+    "ids": "all",
+    "kmax": 64,
+    "torch": "2.14.1+cu130",
+    "calls": "/tmp/ml_calls_even.json",
+    "wall_s": 493.0
+   }
+  ]
+ },
+ "r20b_vs_ml": {
+  "decisions": 143097,
+  "differ": 5593,
+  "share_differ": 0.03908537565427647,
+  "note": "open loop on the logged R19 states: the r20b decision on the state R19n actually reached; not a closed-loop session"
+ },
+ "r20b_activity": {
+  "decisions": 143097,
+  "in_force": 138276,
+  "a_pos": 130675,
+  "share_in_force": 0.9663095662382859,
+  "share_a_pos": 0.9131917510499871
+ },
+ "exact_kit_logs": {
+  "source": "claude/r20p2-0..18 rows (per-decision inputs exactly as sent), replayed by pipeline/r20/pilot/exact_replay.py through fresh sessions",
+  "without_accel": {
+   "ml": {
+    "sessions": 559,
+    "decisions": 31732,
+    "mismatches": 0,
+    "ms_p50": 17.09,
+    "ms_p90": 27.46,
+    "ms_p99": 39.87,
+    "ms_max": 97.67
+   },
+   "r15": {
+    "sessions": 40,
+    "decisions": 2332,
+    "mismatches": 0,
+    "ms_p50": 15.3,
+    "ms_p90": 21.81,
+    "ms_p99": 40.03,
+    "ms_max": 62.94
+   },
+   "r20": {
+    "sessions": 560,
+    "decisions": 31820,
+    "mismatches": 0,
+    "ms_p50": 16.31,
+    "ms_p90": 23.86,
+    "ms_p99": 39.12,
+    "ms_max": 97.36
+   }
+  },
+  "with_accel": {
+   "ml": {
+    "sessions": 559,
+    "decisions": 31732,
+    "mismatches": 0,
+    "ms_p50": 9.5,
+    "ms_p90": 15.06,
+    "ms_p99": 23.64,
+    "ms_max": 56.95
+   },
+   "r15": {
+    "sessions": 40,
+    "decisions": 2332,
+    "mismatches": 0,
+    "ms_p50": 8.87,
+    "ms_p90": 15.6,
+    "ms_p99": 23.59,
+    "ms_max": 54.43
+   },
+   "r20": {
+    "sessions": 560,
+    "decisions": 31820,
+    "mismatches": 0,
+    "ms_p50": 9.0,
+    "ms_p90": 13.1,
+    "ms_p99": 22.81,
+    "ms_max": 61.68
+   }
+  }
+ },
+ "accel_identity_r19_histories": {
+  "ml": {
+   "decisions": 143097,
+   "rung_differ": 0
+  },
+  "r20b": {
+   "decisions": 143097,
+   "rung_differ": 0,
+   "a_differ": 0
+  },
+  "note": "replay_identity with RD14_FCABR_ACCEL=1 vs without, same rebuilt states"
+ },
+ "latency_ms_offline_r19_histories_no_accel": {
+  "r20b": {
+   "n": 140687,
+   "p50": 17.467,
+   "p99": 48.31413999999999,
+   "max": 2946.845,
+   "mean": 20.008947123756993,
+   "note": "wall time of decider14.answer() for a /decide call, arm r20b, one thread, k >= 2 of every replayed session"
+  },
+  "ml": {
+   "n": 140687,
+   "p50": 14.419,
+   "p99": 37.619,
+   "max": 93.536
+  }
+ }
+}
