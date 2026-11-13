@@ -311,7 +311,8 @@ def warmup_session(policy: str, ms: Any, sid: str) -> dict:
             pass
     del tw
     return {"policy": policy, "build_ms": round(1000 * (t1 - t0), 2), "decide_ms": round(1000 * (t2 - t1), 2),
-            "total_ms": round(1000 * (time.perf_counter() - t0), 2), "adapter_handed_over": bool(released and getattr(ms.policy, "_adapter", None) is not None)}
+            "total_ms": round(1000 * (time.perf_counter() - t0), 2), "adapter_handed_over": bool(released and getattr(ms.policy, "_adapter", None) is not None),
+            "decider_nice": os.nice(0)}
 
 
 def handle(conn: socket.socket) -> None:
@@ -384,6 +385,15 @@ def main() -> None:
         LOG = Path(os.environ["RD14_CHECKLOG"]) / f"decisions_{os.getpid()}.jsonl"
     import torch
     torch.set_num_threads(1)
+    if os.environ.get("RD14_DECIDER_NICE"):                 # R20 latency fix (pilot 2 S5): run the decision service (and the puffer_adapter it starts, which
+        try:                                                # inherits the priority) ahead of Chromium / mahimahi on a busy runner; one inter-op thread.
+            torch.set_num_interop_threads(1)                # Scheduling only: no decision input or code path changes (identity: tests/test_r20_warmup.py).
+        except RuntimeError:
+            pass
+        try:
+            os.nice(int(os.environ["RD14_DECIDER_NICE"]))
+        except (PermissionError, OSError, ValueError) as e:
+            print(f"decider nice not applied: {e}", file=sys.stderr, flush=True)
     from control import make_policy
     _wrap_adapter_log()
     make_policy("ml_s0")                                   # load the checkpoints once, up front

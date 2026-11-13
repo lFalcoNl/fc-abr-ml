@@ -9,6 +9,7 @@ set -u
 S=${1:?slice}
 case "$S" in ''|*[!0-9]*) echo "R20P2_FAILED slice must be a number 0..18 (got '$S')"; exit 1;; esac
 [ "$S" -le 18 ] || { echo "R20P2_FAILED slice must be 0..18"; exit 1; }
+export RD14_DECIDER_NICE=${RD14_DECIDER_NICE:--10}     # decision service ahead of the browser on a busy runner (all arms; scheduling only)
 export PYTHONDONTWRITEBYTECODE=1 RD14_ML=fcabr RD14_WARMUP=1 RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
