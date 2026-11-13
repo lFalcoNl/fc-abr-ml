@@ -265,10 +265,10 @@ def smoke(a: argparse.Namespace) -> dict:
     comp["trees"].setdefault("ml", {}); comp["trees"].setdefault(CAND, {})
     tr_ok = set(comp["trees"]["ml"]) <= {R19N_TREE} and len(comp["trees"][CAND]) == 1
     if ident is None:
-        lines["S2 identity"] = (None, f"no --identity file; trees ml {list(comp['trees']['ml'])} r20b {list(comp['trees']['r20b'])}")
+        lines["S2 identity"] = (None, f"no --identity file; trees ml {list(comp['trees']['ml'])} r20b {list(comp['trees'][CAND])}")
     else:
         mm = ident.get("ml_vs_logged", {}).get("mismatches")
-        lines["S2 identity"] = (mm == 0 and tr_ok, f"offline ml vs logged R19n mismatches {mm} of {ident.get('ml_vs_logged', {}).get('decisions')}; trees ml {sorted(comp['trees']['ml'])} r20b {sorted(comp['trees']['r20b'])}")
+        lines["S2 identity"] = (mm == 0 and tr_ok, f"offline ml vs logged R19n mismatches {mm} of {ident.get('ml_vs_logged', {}).get('decisions')}; trees ml {sorted(comp['trees']['ml'])} r20b {sorted(comp['trees'][CAND])}")
     if sim is None:
         lines["S3 lever activity within x1.5 of the simulator"] = (None, "no --sim-activity file")
     else:
@@ -331,9 +331,9 @@ def show(res: dict) -> None:
         if not t.get("n_windows"):
             print(f"  {st}: no complete window")
             continue
-        print(f"  {st}: {t['n_windows']} windows, {t['n_recordings']} recordings, {t['replays_used']} replay pairs; r20b - ml [95% CI]")
+        print(f"  {st}: {t['n_windows']} windows, {t['n_recordings']} recordings, {t['replays_used']} replay pairs; r20 - ml [95% CI]")
         for k, m in t["metrics"].items():
-            print(f"    {k:12s} ml {m['ml']:10.4f}  r20b {m['r20b']:10.4f}  diff {m['diff']:+.4f} [{m['lo']:+.4f}, {m['hi']:+.4f}]")
+            print(f"    {k:12s} ml {m['ml']:10.4f}  r20 {m[CAND]:10.4f}  diff {m['diff']:+.4f} [{m['lo']:+.4f}, {m['hi']:+.4f}]")
 
 
 def _sim_rows(path: str, mapping: dict) -> dict:
