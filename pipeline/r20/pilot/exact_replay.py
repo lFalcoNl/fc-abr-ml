@@ -28,9 +28,10 @@ def rows(rnd: str, n: int = 19, local: str = ""):
             f = Path(local) / f"{br}-{s}.jsonl"
             txt = f.read_text() if f.exists() else ""
         else:
-            if subprocess.run(["git", "fetch", "-q", "origin", f"refs/heads/claude/{br}-{s}"], cwd=KIT).returncode:
+            ref = f"refs/remotes/origin/claude/{br}-{s}"               # a named ref (FETCH_HEAD is shared by parallel processes)
+            if subprocess.run(["git", "fetch", "-q", "origin", f"+refs/heads/claude/{br}-{s}:{ref}"], cwd=KIT).returncode:
                 continue
-            p = subprocess.run(["git", "show", f"FETCH_HEAD:realdash14/runs/{br}/{br}-{s}.jsonl"], cwd=KIT, capture_output=True, text=True)
+            p = subprocess.run(["git", "show", f"{ref}:realdash14/runs/{br}/{br}-{s}.jsonl"], cwd=KIT, capture_output=True, text=True)
             txt = p.stdout if p.returncode == 0 else ""
         for line in txt.splitlines():
             if line.strip():
