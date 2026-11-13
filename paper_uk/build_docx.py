@@ -22,7 +22,7 @@ SRC = HERE / "stattia_fcabr_uk_final.md"
 OUT = HERE / "stattia_fcabr_uk_final.docx"
 FONT = "Times New Roman"
 TEXT_W = 9638  # twips: 170 mm
-REF_PT = 9  # font size of the two reference lists
+REF_PT = 10  # font size of the two reference lists
 
 
 def style_font(st, size, bold=None, font=FONT):
