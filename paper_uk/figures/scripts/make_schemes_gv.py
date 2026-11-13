@@ -3,7 +3,7 @@
   fig01_controller_gv  - structure of the FC-ABR controller with the feedback loop through the player and the network;
   fig02_decision_gv    - flowchart of one decision (decision diamonds, connectors A/B, feedback loop to the next segment);
   fig04_protocol_gv    - experimental protocol: numbered steps 1-8, roles (rows) and the replay loop.
-Ukrainian labels, Liberation Sans: 10 pt in the controller scheme, 9 pt in the flowchart and the protocol scheme.
+Ukrainian labels, Liberation Serif (metrics of Times New Roman): 10 pt in the controller scheme, 9 pt in the flowchart and the protocol scheme.
 Each scheme is laid out at its natural size and inserted in the article at (almost) that width (16, 15 and 16 cm in
 src/article_src.md; the natural widths printed below are 15.9, 15.0 and 15.95 cm), so every label is at least 9 pt on
 the page. Output: ../<name>.svg and ../<name>.png (300 dpi, 256 colours).
@@ -19,7 +19,7 @@ from pathlib import Path
 from PIL import Image
 
 OUT = Path(__file__).resolve().parent.parent  # paper_uk/figures
-FONT = "Liberation Sans"
+FONT = "Liberation Serif"
 
 HEAD = f'''
   graph [fontname="{FONT}", fontsize=10, nodesep=0.22, ranksep=0.30, pad=0.04, margin=0, bgcolor="white", newrank=true];
@@ -35,8 +35,8 @@ CONTROLLER = r'''digraph controller {
   feat  [label="28 ознак\n(стандартизованих)"];
   net   [label="Нейромережевий\nпрогнозувальник\n28-256-256-180\nі калібрування", fillcolor="gray88"];
   scen  [label="Рівні прогнозу\n15 × 12 →\nсценарії P05,\nP20, P50 (128 с)"];
-  plan  [label="Планувальник\nз моделлю\nпрогравача:\nціль (4), ваги (5)", fillcolor="gray88"];
-  ramp  [label="Правило\nрозгону (6),\nрішення k = 2", style="filled,dashed"];
+  plan  [label="Планувальник\nз моделлю\nпрогравача:\nцільова функція (4),\nваги (5)", fillcolor="gray88"];
+  ramp  [label="Правило\nрозгону (6),\nрішення k = 2:\nваги, κ₁ = 0", style="filled,dashed"];
   pick  [label="Щабель\nсегмента k\nі режим\nfastSwitch"];
   player[label="Програвач\ndash.js\n(власне\nправило ABR)"];
   link  [label="Мережа:\nтраса Puffer\nу mahimahi"];
@@ -47,11 +47,10 @@ CONTROLLER = r'''digraph controller {
   {rank=same; scen; plan; ramp}
   meas -> feat -> net -> scen;
   scen -> plan;
-  plan -> ramp [dir=back, xlabel="ваги, κ₁ = 0 ", style=dashed];
+  plan -> ramp [dir=back, style=dashed];
   pick -> plan [dir=back];
   player -> pick [dir=back];
-  fb [shape=plaintext, style="", height=0.2, margin="0,0", label="зворотний зв'язок:
-нове вимірювання"];
+  fb [shape=plaintext, style="", height=0.2, margin="0,0", label="зворотний\nзв'язок через\nнове\nвимірювання"];
   meas -> fb [dir=back, style=bold]; fb -> link [dir=none, style=bold];
   link -> player [dir=both, constraint=false];
   state -> player [dir=back];
@@ -66,12 +65,12 @@ DECISION = r'''digraph decision {
   start [label="Рішення\nдля сегмента k", style="rounded,filled", fillcolor="gray88"];
   k0    [label="k = 0?", shape=diamond, margin="0.02,0.02"];
   r3    [label="Щабель 3\n(730 кбіт/с)"];
-  hist  [label="Історія += розмір,\nчас і RTT сегмента\nk − 1; 28 ознак"];
+  hist  [label="До історії: розмір,\nчас і RTT сегмента\nk − 1; 28 ознак"];
   fc    [label="Імовірнісний прогноз\nі калібрування"];
   sc    [label="Сценарії P05, P20, P50\n(128 с, останній RTT)"];
   k2    [label="k = 2\nі умова (6)?", shape=diamond, fixedsize=true, width=1.45, height=0.55];
   flag  [label="Розгін\nувімкнено"];
-  act   [label="Розгін, k ≤ 8,\nстартовий щабель?", shape=diamond, fixedsize=true, width=1.95, height=0.62];
+  act   [label="Розгін, k ≤ 8,\nпочатковий щабель?", shape=diamond, fixedsize=true, width=1.95, height=0.62];
   wr    [label="w = (0,2; 0,3; 0,5),\nштраф першого\nперемикання 0"];
   wb    [label="w = (0,5; 0,3; 0,2),\nштраф першого\nперемикання κ|Δ|"];
   play  [label="Відтворення\nпочалося?", shape=diamond, fixedsize=true, width=1.5, height=0.55];
@@ -87,30 +86,30 @@ DECISION = r'''digraph decision {
   cb1 [label="Б", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
   cb2 [label="Б", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
   start -> k0 [weight=10];
-  k0 -> r3 [xlabel="так "];
+  k0 -> r3 [taillabel="так", labeldistance=1.6, labelangle=45];
   r3 -> cb1;
-  k0 -> hist [xlabel="ні "];
+  k0 -> hist [taillabel="ні", labeldistance=1.5, labelangle=-35];
   hist -> fc -> sc -> ca1;
   ca2 -> k2;
-  k2 -> flag [xlabel="так "];
-  k2 -> act [xlabel="ні "];
+  k2 -> flag [taillabel="так", labeldistance=1.6, labelangle=45];
+  k2 -> act [taillabel="ні", labeldistance=1.5, labelangle=-35];
   flag -> act;
-  act -> wr [xlabel="так "];
-  act -> wb [xlabel="ні "];
+  act -> wr [taillabel="так", labeldistance=1.5, labelangle=-35];
+  act -> wb [taillabel="ні", labeldistance=1.5, labelangle=-35];
   wr -> play; wb -> play;
-  play -> fs2 [xlabel="так "];
-  play -> fs1 [xlabel="ні "];
+  play -> fs2 [taillabel="так", labeldistance=1.5, labelangle=-35];
+  play -> fs1 [taillabel="ні", labeldistance=1.5, labelangle=-35];
   fs2 -> loop; fs1 -> loop;
   loop -> buf;
   cb2 -> buf;
-  buf -> req [xlabel="так "];
-  buf -> wait [headlabel="ні", labeldistance=1.6, labelangle=-60];
+  buf -> req [taillabel="так", labeldistance=1.2, labelangle=-60];
+  buf -> wait [taillabel="ні", labeldistance=1.6, labelangle=45];
   wait -> buf;
   fbT [shape=point, width=0.01, height=0.01, label=""];
   fbL [shape=point, width=0.01, height=0.01, label=""];
   fbT -> start [style=bold];
   fbT -> fbL [dir=none, style=bold];
-  fbL -> req [dir=none, style=bold, xlabel="зворотний зв'язок: нове вимірювання"];
+  fbL -> req [dir=none, style=bold, xlabel="зворотний зв'язок через нове вимірювання"];
   {rank=same; fbL; req}
   {rank=same; fbT; start}
   {rank=same; k0; r3; k2; flag}
@@ -123,19 +122,19 @@ PROTOCOL = r'''digraph protocol {
 ''' + HEAD + r'''
   rankdir=TB; nodesep=0.12; ranksep=0.22; splines=ortho;
   graph [fontsize=9]; node [fontsize=9, margin="0.04,0.03"]; edge [fontsize=9];
-  ra [shape=plaintext, style="", label="Підготовка\l(до даних)\l"];
+  ra [shape=plaintext, style="", label="Підготовка\l(до відбору\lданих)\l"];
   rb [shape=plaintext, style="", label="Виконання\l(показники\lприховано)\l"];
   rc [shape=plaintext, style="", label="Перевірка\lі аналіз\l(один раз)\l"];
   s0 [label="Траси Puffer:\n10 місяців\n2025–2026 рр.", style="rounded,filled", fillcolor="gray88"];
-  s1 [label="1. Протокол і заморожування:\nгіпотези, межі, критерій,\nкод (238 файлів)"];
-  s2 [label="2. Жереб 6000\nфрагментів трас\n(3000 + 3000)"];
+  s1 [label="1. Протокол і фіксація:\nгіпотези, межі, критерій,\nкод (238 файлів)"];
+  s2 [label="2. Випадковий\nвідбір 6000\nфрагментів трас\n(3000 + 3000)"];
   s3a [label="3а. Браузер: Chromium,\ndash.js, mahimahi\n(30 000 сеансів)"];
   s3b [label="3б. Трасовий\nсимулятор:\nті самі\nфрагменти трас"];
-  s4 [label="4. Журнали\nсеансів\n(сліпо)"];
+  s4 [label="4. Журнали\nсеансів\n(без перегляду)"];
   s5 [label="5. Усі\nжурнали?", shape=diamond, margin="0.0,0.0"];
-  s6 [label="6. Розпеча-\nтування\n(один раз)"];
-  s7 [label="7. Бутстреп,\nh, поправка\nХолма"];
-  s8 [label="8. Вердикт\nза критерієм", style="rounded,filled", fillcolor="gray88"];
+  s6 [label="6. Розкриття\n(один раз)"];
+  s7 [label="7. Повторні\nвибірки, h,\nпоправка\nХолма"];
+  s8 [label="8. Висновок\nза критерієм", style="rounded,filled", fillcolor="gray88"];
   ra -> rb -> rc [style=invis, weight=100];
   ra -> s1 [style=invis];
   s1 -> s2;
@@ -143,9 +142,9 @@ PROTOCOL = r'''digraph protocol {
   s2 -> s3a; s2 -> s3b;
   s3a -> s4; s3b -> s4;
   s4 -> s5;
-  s5 -> s6 [xlabel="так"];
+  s5 -> s6 [taillabel="так", labeldistance=1.1, labelangle=80];
   s5 -> s3a [style=dashed, constraint=false];
-  rl [shape=plaintext, style="", label="штрихова лінія (ні):\lповторне відтворення\lза правилом\l"];
+  rl [shape=plaintext, style="", label="Штрихова лінія позначає\lвідповідь «ні» і повторне\lвідтворення за правилом\l"];
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}
   {rank=same; rb; s3b; s3a; rl}
