@@ -34,9 +34,9 @@ CONTROLLER = r'''digraph controller {
   meas  [label="Вимірювання\nзавантаження:\nрозмір, час, RTT"];
   feat  [label="28 ознак\n(стандартизованих)"];
   net   [label="Нейромережевий\nпрогнозувальник\n28-256-256-180\nі калібрування", fillcolor="gray88"];
-  scen  [label="Рівні прогнозу\n15 × 12 →\nсценарії P05,\nP20, P50 (128 с)"];
+  scen  [label="15 рівнів розподілу\n× 12 горизонтів;\nсценарії P05,\nP20, P50 (128 с)"];
   plan  [label="Планувальник\nз моделлю\nпрогравача:\nцільова функція (4),\nваги (5)", fillcolor="gray88"];
-  ramp  [label="Правило\nрозгону (6),\nрішення k = 2:\nваги, κ₁ = 0", style="filled,dashed"];
+  ramp  [label="Правило розгону (6),\nk = 2…8:\nw = (0,2; 0,3; 0,5),\nκ₁ = 0", style="filled,dashed"];
   pick  [label="Рівень якості\nсегмента k\nі режим\nfastSwitch"];
   player[label="Програвач\ndash.js\n(власне\nправило ABR)"];
   link  [label="Мережа:\nтраса Puffer\nу mahimahi"];
@@ -50,7 +50,7 @@ CONTROLLER = r'''digraph controller {
   plan -> ramp [dir=back, style=dashed];
   pick -> plan [dir=back];
   player -> pick [dir=back];
-  fb [shape=plaintext, style="", height=0.2, margin="0,0", label="зворотний\nзв'язок через\nнове\nвимірювання"];
+  fb [shape=plaintext, style="", height=0.2, margin="0,0", label="зворотний\nзв’язок через\nнове\nвимірювання"];
   meas -> fb [dir=back, style=bold]; fb -> link [dir=none, style=bold];
   link -> player [dir=both, constraint=false];
   state -> player [dir=back];
@@ -71,12 +71,12 @@ DECISION = r'''digraph decision {
   k2    [label="k = 2\nі умова (6)?", shape=diamond, fixedsize=true, width=1.45, height=0.55];
   flag  [label="Розгін\nувімкнено"];
   act   [label="Розгін, k ≤ 8,\nпочатковий\nрівень якості?", shape=diamond, fixedsize=true, width=2.1, height=0.8];
-  wr    [label="w = (0,2; 0,3; 0,5),\nштраф першого\nперемикання 0"];
-  wb    [label="w = (0,5; 0,3; 0,2),\nштраф першого\nперемикання κ|Δ|"];
+  wr    [label="w = (0,2; 0,3; 0,5),\nκ₁ = 0 у (5)"];
+  wb    [label="w = (0,5; 0,3; 0,2),\nκ₁ = κ у (5)"];
   play  [label="Відтворення\nпочалося?", shape=diamond, fixedsize=true, width=1.5, height=0.55];
-  fs2   [label="Обидва режими\nfastSwitch"];
-  fs1   [label="Звичайний\nрежим"];
-  loop  [label="Для кожного рівня якості r\nі сценарію j:\nперший сегмент r + 6 жадібних\nкроків (|Δr| ≤ 2) → J за (4); V(r) за (5);\nвибір arg max V (за рівності нижчий)"];
+  fs2   [label="Два пошуки: fastSwitch\nувімкнено і вимкнено"];
+  fs1   [label="Один пошук:\nfastSwitch увімкнено"];
+  loop  [label="Для кожного рівня якості r\nі сценарію j:\nплан із 7 сегментів (перший на рівні r,\nдалі 6 кроків зі зміною до 2 рівнів);\nJ за (4), V(r) за (5); вибір r\nз найбільшою V(r) (за рівності нижчий)"];
   buf   [label="Буфер уміщує\nще один сегмент?", shape=diamond, fixedsize=true, width=1.9, height=0.62];
   wait  [label="Очікування\n(буфер\nзменшується)"];
   req   [label="Запит сегмента k у dash.js\nбез переривання; k ← k + 1", style="rounded,filled", fillcolor="gray88"];
@@ -105,11 +105,11 @@ DECISION = r'''digraph decision {
   buf -> req [taillabel="так", labeldistance=1.2, labelangle=-60];
   buf -> wait [taillabel="ні", labeldistance=1.1, labelangle=80];
   wait -> buf;
-  fbT [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, penwidth=0];
-  fbL [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, penwidth=0];
+  fbT [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, color=black];
+  fbL [shape=point, width=0.031, height=0.031, label="", style=filled, fillcolor=black, color=black];
   fbT -> start [penwidth=2.2];
   fbT -> fbL [dir=none, penwidth=2.2];
-  fbL -> req [dir=none, penwidth=2.2, xlabel="зворотний зв'язок через нове вимірювання"];
+  fbL -> req [dir=none, penwidth=2.2, xlabel="зворотний зв’язок через нове вимірювання"];
   {rank=same; fbL; req}
   {rank=same; fbT; start}
   {rank=same; k0; r3; k2; flag}
@@ -123,7 +123,7 @@ PROTOCOL = r'''digraph protocol {
   rankdir=TB; nodesep=0.12; ranksep=0.22; splines=ortho;
   graph [fontsize=9]; node [fontsize=9, margin="0.04,0.03"]; edge [fontsize=9];
   ra [shape=plaintext, style="", label="Підготовка\l(до відбору\lданих)\l"];
-  rb [shape=plaintext, style="", label="Виконання\l(показники\lприховано)\l"];
+  rb [shape=plaintext, style="", label="Виконання\l(показники\lзакрито)\l"];
   rc [shape=plaintext, style="", label="Перевірка\lі аналіз\l(один раз)\l"];
   s0 [label="Траси Puffer:\n10 місяців\n2025–2026 рр.", style="rounded,filled", fillcolor="gray88"];
   s1 [label="1. Протокол і фіксація:\nгіпотези, допуски, критерій,\nкод (238 файлів)"];
@@ -133,7 +133,7 @@ PROTOCOL = r'''digraph protocol {
   s4 [label="4. Журнали\nсеансів\n(без перегляду)"];
   s5 [label="5. Усі\nжурнали?", shape=diamond, margin="0.0,0.0"];
   s6 [label="6. Розкриття\n(один раз)"];
-  s7 [label="7. Повторні\nвибірки, h,\nпоправка\nХолма"];
+  s7 [label="7. Повторні\nвибірки, запас\nнадійності h,\nпоправка Холма"];
   s8 [label="8. Висновок\nза критерієм", style="rounded,filled", fillcolor="gray88"];
   ra -> rb -> rc [style=invis, weight=100];
   ra -> s1 [style=invis];
@@ -144,11 +144,10 @@ PROTOCOL = r'''digraph protocol {
   s4 -> s5;
   s5 -> s6 [taillabel="так", labeldistance=1.1, labelangle=80];
   s5 -> s3a [style=dashed, constraint=false, taillabel="ні", labeldistance=1.3, labelangle=-40];
-  rl [shape=plaintext, style="", label="Штрихова лінія позначає\lвідповідь «ні» і повторне\lвідтворення за правилом\l"];
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}
-  {rank=same; rb; s3b; s3a; rl}
-  s3b -> s3a [style=invis]; rb -> s3b [style=invis]; s3a -> rl [style=invis];
+  {rank=same; rb; s3a; s3b}
+  s3a -> s3b [style=invis]; rb -> s3a [style=invis];
   {rank=same; rc; s4; s5; s6; s7; s8}
   rc -> s4 [style=invis];
 }

@@ -84,7 +84,7 @@ def fig_values():
                     zorder=2)
             ax.errorbar(v, y, xerr=[v - lo, hi - v], fmt="none", ecolor="0", lw=0.7, capsize=1.8, zorder=3)
             dgt = 3 if (m == "stall_count" and st == "normal") else dg
-            right = max(hi) / 0.76  # the bars end left of a fixed column of values: no label touches a bar
+            right = 130 if m == "vmaf_mean" else max(hi) / 0.76  # VMAF: the same axis in both rows; the bars end left of a fixed column of values: no label touches a bar
             for yi, vi in zip(y, v):
                 ax.text(right * 0.975, yi, uk(vi, dgt), va="center", ha="right", fontsize=8.5)
             ax.set_xlim(0, right)
@@ -113,7 +113,7 @@ def fig_timeline():
     t = np.array(d["t_s"])
     S = d["strata"]["slow"]
     panels = [("bitrate", "Бітова швидкість, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
-              ("cum_stalls", "Кількість зупинок", "в")]
+              ("cum_stalls", "Зупинок від початку сеансу", "в")]
     fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 6.4 * CM))
     for ax, (k, ylab, letter) in zip(axs, panels):
         for a in ARMS:

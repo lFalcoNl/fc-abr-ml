@@ -22,7 +22,7 @@ SRC = HERE / "stattia_fcabr_uk_final.md"
 OUT = HERE / "stattia_fcabr_uk_final.docx"
 FONT = "Times New Roman"
 TEXT_W = 9638  # twips: 170 mm
-REF_PT = 10  # font size of the two reference lists
+REF_PT = 9  # font size of the two reference lists
 
 
 def style_font(st, size, bold=None, font=FONT):
@@ -69,11 +69,14 @@ def make_reference(path: Path) -> None:
             pf.space_after = Pt(3)
             pf.keep_with_next = True
             pf.alignment = C if name in ("Heading 1", "Heading 2") else L
+            if name in ("Heading 1", "Heading 2"):
+                pf.first_line_indent = Mm(0)
             if name == "Heading 3":
                 pf.first_line_indent = Mm(12.5)
         elif name in ("Image Caption", "Caption"):
             style_font(st, 11)
             pf.alignment = C
+            pf.first_line_indent = Mm(0)
             pf.space_after = Pt(6)
         elif name == "Table Caption":
             style_font(st, 11)
@@ -84,6 +87,7 @@ def make_reference(path: Path) -> None:
         elif name == "Captioned Figure":
             style_font(st, 12)
             pf.alignment = C
+            pf.first_line_indent = Mm(0)
             pf.space_before = Pt(6)
             pf.keep_with_next = True
         elif name == "Compact":  # list items; table cells get their size in fit_table
@@ -221,6 +225,28 @@ def bars_for_libreoffice(body) -> None:
             parent.insert(idx + k, el)
 
 
+def upright_names_for_libreoffice(body) -> None:
+    """Multi-letter upright names (QoE, RTT, max, start) as one normal-text run, for the PDF copy only: LibreOffice
+    draws every one-letter run with m:sty=p as an italic variable. The delivered .docx stays as pandoc wrote it."""
+    def plain(r):
+        rpr = r.find(qn("m:rPr"))
+        if rpr is None or len(rpr) != 1 or rpr[0].tag != qn("m:sty") or rpr[0].get(qn("m:val")) != "p":
+            return False
+        t = r.find(qn("m:t"))
+        return t is not None and bool(t.text) and t.text.isalpha()
+
+    for r in list(body.iter(qn("m:r"))):
+        if r.getparent() is None or not plain(r):
+            continue
+        t = r.find(qn("m:t"))
+        nxt = r.getnext()
+        while nxt is not None and nxt.tag == qn("m:r") and plain(nxt):
+            t.text += nxt.find(qn("m:t")).text
+            nxt.getparent().remove(nxt)
+            nxt = r.getnext()
+        r.find(qn("m:rPr")).insert(0, OxmlElement("m:nor"))
+
+
 def make_pdf() -> None:
     """PDF via LibreOffice from a temporary copy of the .docx with the |x| workaround applied."""
     pdf = OUT.with_suffix(".pdf")
@@ -228,6 +254,7 @@ def make_pdf() -> None:
         src = Path(tmp) / OUT.name
         d2 = Document(str(OUT))
         bars_for_libreoffice(d2.element.body)
+        upright_names_for_libreoffice(d2.element.body)
         d2.save(str(src))
         subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
