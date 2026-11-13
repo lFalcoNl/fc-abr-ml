@@ -73,7 +73,7 @@ LCOLOR = {
 MARK = {"ml": "o", "r19n": "o", "r15": "s", "dashjs_throughput": "v", "dashjs_bola": "^", "robustmpc": "D", "fugu": "x"}
 
 METRIC_UA = {
-    "yin_qoe_bitrate": "QoE (Yin, бітрейт)",
+    "yin_qoe_bitrate": "QoE (Yin, бітова швидкість)",
     "rebuffer_ratio": "Частка зупинок (rebuffer ratio)",
     "vmaf_mean": "VMAF, середнє",
     "vmaf_p5": "VMAF, 5-й перцентиль",
@@ -81,14 +81,14 @@ METRIC_UA = {
     "stall_count": "Кількість зупинок",
     "stall_duration_s": "Сумарна тривалість зупинок",
     "startup_time_s": "Час запуску",
-    "delivered_bitrate_kbps": "Доставлений бітрейт",
+    "delivered_bitrate_kbps": "Доставлена бітова швидкість",
     "switch_count": "Кількість перемикань",
     "switch_magnitude_rungs": "Величина перемикань (щаблі)",
     "switch_magnitude_kbps": "Величина перемикань (кбіт/с)",
     "yin_qoe_vmaf": "QoE (Yin, VMAF)",
     "worst_stall_s": "Найдовша зупинка",
     "worst_segment_vmaf": "Найгірший сегмент, VMAF",
-    "worst_segment_bitrate_kbps": "Найгірший сегмент, бітрейт",
+    "worst_segment_bitrate_kbps": "Найгірший сегмент, бітова швидкість",
     "worst_switch_step_rungs": "Найбільший крок перемикання",
     "redownload_bytes": "Повторно завантажені байти",
     "total_bytes": "Обсяг даних",

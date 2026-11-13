@@ -112,7 +112,7 @@ def fig_timeline():
     d = load("avg_timelines.json")
     t = np.array(d["t_s"])
     S = d["strata"]["slow"]
-    panels = [("bitrate", "Бітрейт відео, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
+    panels = [("bitrate", "Бітова швидкість, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
               ("cum_stalls", "Кількість зупинок", "в")]
     fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 6.4 * CM))
     for ax, (k, ylab, letter) in zip(axs, panels):

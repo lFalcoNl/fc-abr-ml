@@ -18,7 +18,7 @@ def dig(m):
 def ci(c, d): return f"[{f(c[0], d)}; {f(c[1], d)}]"
 
 def t3():
-    rows = ["| № | Порівняння | Показник | FC-ABR | Алгоритм порівняння | Перевага [ДІ] | $h$, браузер | $h$, симулятор | Перевага за природної суміші [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| № | Порівняння | Показник | FC-ABR | Алгоритм порівняння | Перевага [ДІ] | $h$, браузер | $h$, симулятор | Перевага за природного складу [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
     for i, p in enumerate(BA["primary"], 1):
         c, m = p["comparator"], p["metric"]; d = dig(m); n = NM[m][c]
         rows.append(f"| P{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
@@ -27,17 +27,17 @@ def t3():
 def t4():
     ua = {"startup_time_s": "час запуску, с", "stall_count": "кількість зупинок", "vmaf_p5": "VMAF, 5-й перцентиль"}
     sc = {(c["comparator"], c["metric"]): c for c in SIM["ni"]["cells"]}
-    rows = ["| Порівняння | Показник | Межа | Браузер: перевага | Браузер: нижня межа ДІ | Симулятор: перевага | Симулятор: нижня 95 % межа | Природна суміш (браузер): перевага [ДІ] |", "|---|---|---|---|---|---|---|---|"]
+    rows = ["| Порівняння | Показник | Межа | Браузер: перевага | Браузер: нижня межа ДІ | Симулятор: перевага | Симулятор: нижня 95 % межа | Природний склад (браузер): перевага [ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for c in ML["ni"]["cells"]:
         s = sc[(c["comparator"], c["metric"])]; n = NM[c["metric"]][c["comparator"]]
         rows.append(f"| {LABEL[c['comparator']]} | {ua[c['metric']]} | {f(c['margin'])} | {f(c['advantage'], 3, True)} | {f(c['lower95_onesided'], 3, True)} | {f(s['advantage'], 3, True)} | {f(s['lower95_onesided'], 3, True)} | {f(n['mean'], 3, True)} {ci(n['ci95'], 3)} |")
     return rows
 
-T5M = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("p1203_o46", "ITU-T P.1203, бал"), ("vmaf_mean", "VMAF, середнє"), ("vmaf_p5", "VMAF, 5-й перцентиль"), ("rebuffer_ratio", "Частка часу зупинок"), ("stall_count", "Кількість зупинок"), ("stall_duration_s", "Тривалість зупинок, с"), ("switch_count", "Кількість перемикань"), ("startup_time_s", "Час запуску, с"), ("delivered_bitrate_kbps", "Доставлений бітрейт, кбіт/с"), ("total_bytes", "Обсяг даних, МБ")]
+T5M = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("p1203_o46", "ITU-T P.1203, бал"), ("vmaf_mean", "VMAF, середнє"), ("vmaf_p5", "VMAF, 5-й перцентиль"), ("rebuffer_ratio", "Частка часу зупинок"), ("stall_count", "Кількість зупинок"), ("stall_duration_s", "Тривалість зупинок, с"), ("switch_count", "Кількість перемикань"), ("startup_time_s", "Час запуску, с"), ("delivered_bitrate_kbps", "Доставлена бітова швидкість, кбіт/с"), ("total_bytes", "Обсяг даних, МБ")]
 PRIM = {(p["comparator"], p["metric"]) for p in BA["primary"]}
 NI = {(c["comparator"], c["metric"]) for c in ML["ni"]["cells"]}
 def t5():
-    rows = ["| Показник | FC-ABR | Найкращий з аналогів | Різниця, вибірка 50/50 [ДІ] | Різниця, природна суміш [ДІ] | Статус |", "|---|---|---|---|---|---|"]
+    rows = ["| Показник | FC-ABR | Найкращий з аналогів | Різниця, вибірка 50/50 [ДІ] | Різниця, природний склад [ДІ] | Висновок |", "|---|---|---|---|---|---|"]
     for m, name in T5M:
         lb = BM[m]["lower_better"]; arms = BM[m]["arms"]; k = 1e-6 if m == "total_bytes" else 1.0; d = dig(m) if m != "total_bytes" else 2
         best = (min if lb else max)(COMPS, key=lambda c: arms[c]["mean"])
@@ -66,7 +66,7 @@ T7_STRATA = (("pooled", "усі"),)  # the base article prints the pooled rows o
 def t7():
     d = load("qoe_decomposition.json")["strata"]
     many = len(T7_STRATA) > 1
-    rows = [("| Мережі " if many else "") + "| Алгоритм порівняння | Перевага за QoE | Вищий бітрейт | Менше перемикань | Менше зупинок | Запуск |", ("|---" if many else "") + "|---|---|---|---|---|---|"]
+    rows = [("| Мережі " if many else "") + "| Алгоритм порівняння | Перевага за QoE | Вища бітова швидкість | Менше перемикань | Менше зупинок | Запуск |", ("|---" if many else "") + "|---|---|---|---|---|---|"]
     for st, name in T7_STRATA:
         for c in COMPS:
             b, sw, rb, su, tot = d[st]["advantage"][c]

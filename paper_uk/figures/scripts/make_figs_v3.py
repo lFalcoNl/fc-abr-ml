@@ -96,7 +96,7 @@ def fig_controller():
     """Fig. 1: structure of the FC-ABR controller (one decision after each downloaded segment)."""
     fig, ax = canvas(16, 5.15)
     box(ax, 0.1, 2.0, 2.6, 1.6, "Вимірювання:\n8 останніх\nзавантажень,\nRTT, буфер")
-    box(ax, 3.3, 1.85, 3.0, 1.9, "Квантильний\nпрогноз\n(перцептрон,\n15 квантилів,\n12 горизонтів)")
+    box(ax, 3.3, 1.85, 3.0, 1.9, "Імовірнісний\nпрогноз\n(перцептрон,\n15 квантилів,\n12 горизонтів)")
     for i, (q, w) in enumerate((("P05", "0,5"), ("P20", "0,3"), ("P50", "0,2"))):
         y = 3.75 - i * 1.3
         box(ax, 7.0, y, 2.2, 1.0, f"сценарій {q}\nвага {w}")
@@ -106,7 +106,7 @@ def fig_controller():
     box(ax, 13.8, 2.0, 2.1, 1.6, "Рішення:\nщабель\nі режим\nfastSwitch")
     arrow(ax, (2.7, 2.8), (3.3, 2.8))
     arrow(ax, (13.2, 2.8), (13.8, 2.8))
-    box(ax, 9.9, 0.1, 3.3, 1.05, "Правило розгону (4):\nлише на старті", dashed=True)
+    box(ax, 9.9, 0.1, 3.3, 1.05, "Правило розгону (4):\nлише на початку сеансу", dashed=True)
     arrow(ax, (11.55, 1.15), (11.55, 1.85))
     ax.text(13.35, 0.62, "змінює ваги\nсценаріїв", ha="left", va="center", fontsize=8)
     ax.text(8.1, 4.97, "три сценарії пропускної здатності", ha="center", va="center", fontsize=8, style="italic")
@@ -117,7 +117,7 @@ def fig_bench():
     """Fig. 2: the test bench: (a) browser environment, (b) trace-driven simulator on the same windows."""
     fig, ax = canvas(16, 7.4)
     ax.text(0.1, 7.15, "а) браузерне середовище", ha="left", va="center", fontsize=FS, fontweight="bold")
-    box(ax, 0.1, 4.6, 2.7, 1.7, "Вікно траси\nPuffer: швидкість\nі RTT щосекунди")
+    box(ax, 0.1, 4.6, 2.7, 1.7, "Фрагмент траси\nPuffer: швидкість\nі RTT щосекунди")
     box(ax, 3.4, 4.6, 2.9, 1.7, "Емулятор мережі\nmahimahi\n(mm-delay, mm-link)")
     box(ax, 3.4, 2.75, 2.9, 1.15, "HTTP-сервер\nсегментів відео")
     arrow(ax, (2.8, 5.45), (3.4, 5.45))
@@ -133,9 +133,9 @@ def fig_bench():
     box(ax, 12.3, 2.75, 3.6, 1.15, "Журнал сеансу\n(без показників)")
     arrow(ax, (9.05, 3.95), (12.3, 3.3))
     ax.plot([0.1, 15.9], [2.35, 2.35], color="0.4", lw=0.7, ls=(0, (4, 3)))
-    ax.text(0.1, 2.05, "б) трасовий симулятор (ті самі вікна, ті самі алгоритми)", ha="left", va="center",
+    ax.text(0.1, 2.05, "б) трасовий симулятор (ті самі фрагменти трас, ті самі алгоритми)", ha="left", va="center",
             fontsize=FS, fontweight="bold")
-    box(ax, 0.1, 0.1, 2.7, 1.5, "Те саме\nвікно траси")
+    box(ax, 0.1, 0.1, 2.7, 1.5, "Той самий\nфрагмент траси")
     box(ax, 3.4, 0.1, 3.6, 1.5, "Модель мережі\nі програвача dash.js")
     box(ax, 7.6, 0.1, 3.6, 1.5, "Ті самі\nп'ять алгоритмів")
     box(ax, 12.3, 0.1, 3.6, 1.5, "Спільний розрахунок\nпоказників\nі статистики")
@@ -228,7 +228,7 @@ def fig_timeline():
     S = d["strata"]["slow"]
     fig, axs = plt.subplots(1, 2, figsize=(16 * CM, 6.2 * CM))
     summ = {}
-    for ax, (k, title, unit) in zip(axs, (("bitrate", "Середній бітрейт відео", "Мбіт/с"),
+    for ax, (k, title, unit) in zip(axs, (("bitrate", "Середня бітова швидкість відео", "Мбіт/с"),
                                          ("cum_stalls", "Зупинок від початку сеансу", "шт. на сеанс"))):
         ends = []
         for a in ARMS:
