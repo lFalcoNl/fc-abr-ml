@@ -1,26 +1,85 @@
 PASS holm step-down
 PASS derived metrics
+PASS metric() refuses NaN / inf (defect 1)
 PASS imputation worst/best
 PASS family sizes 46 / 48 / 2
 PASS V4 cell types
-PASS synthetic report passes the checks
+PASS row name r19n is read as the ml slot (through load_report)
+PASS synthetic report (written and re-loaded) passes the checks
+120 windows x 7 arms accounted (VERIFY: no outcome value computed)
+VERIFY PASS (nothing scored)
+PASS main(--mode verify) on the written synthetic report: VERIFY PASS
+PASS simulator run: the report must hold ALL draw20.json windows, not the browser tier
+PASS browser run: the report must hold exactly the browser:true windows
+REFUSED (no reduced-N or partial analysis exists):
+  duplicate window ids in windows.json: [0]
+  window set differs from draw20.json (browser): 1 missing, 0 not in the draw, first missing [1], first extra []
+  duplicate window ids in scores.jsonl.gz: [0]
+PASS refuses a duplicated window id (window 0 twice, window 1 missing) (defect 4)
+REFUSED (no reduced-N or partial analysis exists):
+  2 windows whose (stratum, month, name) differ from draw20.json, first [0, 60]
+PASS refuses relabelled strata (counts unchanged) (defect 4)
+REFUSED (no reduced-N or partial analysis exists):
+  draw file sha256 differs from the launch line: draw20_windows.npz report cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc != launch bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+PASS refuses a report whose draw-file sha differs from the launch line (defect 4)
+REFUSED (no reduced-N or partial analysis exists):
+  --draw-json sha256 fb607cbed227... != launch line draw20.json
+PASS refuses a --draw-json whose sha256 differs from the launch line (defect 4)
+PASS launch shas and draw20.json are mandatory
 PASS deterministic in (B, seed)
 PASS strong effect: slow win []
 PASS strong effect: do no harm []
-PASS strong effect: R19n wins and big success
+PASS strong effect: R19n wins and big success (this run)
 PASS secondary sizes 36 / 2
+PASS arm failure rate next to every cell (defect 6)
+PASS level line says 'this run; a claim needs both runs' (defect 5)
 PASS null effect: no superiority cell won, no slow win
 PASS null effect: no big success
 PASS ARM failure of the first-named arm -> worst value
 PASS ARM failure of the second-named arm -> best value
+PASS x_imputed and y_imputed counted independently {'ok': 117, 'x_imputed': 2, 'y_imputed': 2, 'dropped': 0} (defect 6)
 PASS HARNESS_PERSIST -> dropped for that contrast
+PASS arm failure rate per stratum and arm
+PASS ARM > 5 % in a stratum flagged on every cell using that arm (defect 6)
+PASS imputation pool = registered arms that played with status ok (no 999 from a failed / unregistered slot) (defect 7)
+PASS refuses a score for a session that is not ok (defect 7)
+PASS refuses a score of a slot outside the 7 arms (defect 7)
 PASS refuses an unclassified session
 PASS refuses a wrong N
 PASS refuses a report whose ml slot is not the R19n tree
-PASS row name r19n is read as the ml slot
 PASS NI incomplete refused
-PASS R19 reproduction: 10 pooled primaries (advantage, SD, z, CI, p, Holm p) []
-PASS R19 reproduction: min z 8.244061 = 8.244061
-PASS R19 reproduction: 12 pooled NI cells (lower95, p, Holm p, decision) []
-PASS R19 reproduction: per-stratum primaries and per-stratum NI lower95 []
+PASS superiority cell with a missing value on ok windows refused (defect 1)
+PASS check_report refuses the missing superiority value before any unseal (defect 1)
+REFUSED (no reduced-N or partial analysis exists):
+  window 3: ok session with a missing or non-finite registered metric [('dashjs_throughput', 'vmaf_mean', 'missing')]
+PASS main(--mode verify) refuses it (defect 1)
+PASS NaN in a superiority cell refused (defect 1)
+PASS tail cell with a missing value refused (defect 8)
+PASS void run (HARNESS_PERSIST > 2 %): no level, big_success slow_win False (defect 5)
+PASS z bar: cell at z 3.400 won in the browser (2.81), not in the simulator (4.0) (defect 9)
+PASS z bar: slow win in the browser only, the one failed simulator cell is that cell
+PASS --combine ANDs the levels; 'reached in the browser only' / 'reached in both' (defect 5)
+PASS --combine: 'reached in the simulator only'
+PASS --combine refuses swapped inputs
+PASS guard: refuses without the '## ... R20 browser verdict unblocked' header (defect 2)
+PASS guard: the simulator unblock line does not unblock the browser verdict
+PASS guard dry run: checks pass, nothing written, committed or pushed (defect 2)
+PASS guard: refuses when an output exists in --out
+PASS guard: repo-wide search under pipeline/r20 finds an earlier marker
+PASS guard: refuses when claude/r20-unsealed-browser exists
+PASS guard: refuses a non-project origin
+PASS guard: marker committed, plain push to claude/r20-unsealed-browser (fake runner), out + home marker, earlier markers listed with sha
+PASS guard: a second browser unseal (other --out) is refused
+PASS guard: per-run markers (the browser marker does not block the simulator check; the existing simulator branch does)
+120 windows x 7 arms accounted (VERIFY: no outcome value computed)
+PASS main(--mode unseal) calls the guard first; a refusing guard computes nothing (defect 2)
+120 windows x 7 arms accounted (VERIFY: no outcome value computed)
+[browser] (this run; a claim needs both runs) slow win False | do no harm False | R19n wins False | big success False
+PASS main(--mode unseal) writes r20_verdict_browser.json with the guard record
+slow_win: not reached (claimed False)
+do_no_harm: not reached (claimed False)
+r19n_wins: not reached (claimed False)
+big_success: not reached (claimed False)
+PASS main(--combine) writes r20_combined.json
+SKIP R19 reproduction (no --r19-report)
 SELFTEST PASS
