@@ -235,6 +235,43 @@ def make_pdf() -> None:
     print("wrote", pdf)
 
 
+def number_formulas(doc, nums) -> None:
+    """Each display formula goes into a borderless one-row table: the Word equation in the left cell (centred),
+    its number «(n)» in the right cell at the right margin, outside the equation object."""
+    paras = [p for p in doc.paragraphs if p._p.findall(qn("m:oMathPara"))]
+    assert len(paras) == len(nums), (len(paras), len(nums))
+    w_num = 794  # twips: 14 mm
+    for p, n in zip(paras, nums):
+        t = doc.add_table(rows=1, cols=2)
+        tbl = t._tbl
+        p._p.addprevious(tbl)
+        tpr = tbl.tblPr
+        for tag in ("w:tblStyle", "w:tblBorders", "w:tblLayout", "w:tblW", "w:tblCellMar"):
+            for e in tpr.findall(qn(tag)):
+                tpr.remove(e)
+        tw = OxmlElement("w:tblW"); tw.set(qn("w:w"), str(TEXT_W)); tw.set(qn("w:type"), "dxa"); tpr.append(tw)
+        lay = OxmlElement("w:tblLayout"); lay.set(qn("w:type"), "fixed"); tpr.append(lay)
+        mar = OxmlElement("w:tblCellMar")
+        for side in ("left", "right"):
+            e = OxmlElement(f"w:{side}"); e.set(qn("w:w"), "0"); e.set(qn("w:type"), "dxa"); mar.append(e)
+        tpr.append(mar)
+        for cell, w in zip(t.rows[0].cells, (TEXT_W - w_num, w_num)):
+            cell.width = w * 635  # EMU
+            tcpr = cell._tc.get_or_add_tcPr()
+            va = OxmlElement("w:vAlign"); va.set(qn("w:val"), "center"); tcpr.append(va)
+        for gc, w in zip(tbl.tblGrid.findall(qn("w:gridCol")), (TEXT_W - w_num, w_num)):
+            gc.set(qn("w:w"), str(w))
+        left, right = t.rows[0].cells
+        left._tc.remove(left.paragraphs[0]._p)
+        left._tc.append(p._p)
+        q = right.paragraphs[0]
+        q.style = p.style
+        q.add_run(f"({n})")
+        q.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        q.paragraph_format.first_line_indent = Mm(0)
+        q.paragraph_format.space_before = q.paragraph_format.space_after = Pt(0)
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         ref = Path(td) / "ref.docx"
@@ -243,6 +280,9 @@ def main() -> None:
         s = SRC.read_text(encoding="utf-8")
         s = re.sub(r"^<!--.*?-->\s*\n", "", s, flags=re.M)
         s = re.sub(r'^title: .*\n', "", s, count=1, flags=re.M)  # the title is the first heading, not a Title block
+        # the formula number leaves the equation object: it is set at the right margin by number_formulas()
+        eq_nums = re.findall(r",\s*\\qquad \((\d+)\)\$\$", s)
+        s = re.sub(r",\s*\\qquad \((\d+)\)\$\$", r",$$", s)
         clean.write_text(s, encoding="utf-8")
         subprocess.run(
             ["pandoc", str(clean), "-o", str(OUT), f"--reference-doc={ref}", f"--resource-path={HERE}",
@@ -329,6 +369,7 @@ def main() -> None:
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
         elif p.text.startswith("де ") and p.style.name in ("Body Text", "First Paragraph"):
             p.paragraph_format.first_line_indent = Mm(0)
+    number_formulas(doc, eq_nums)
     doc.save(str(OUT))
     assert OUT.stat().st_size > 500_000, OUT.stat().st_size
     print("wrote", OUT, "| equations (m:oMath):", n_eq, "| tables:", len(doc.tables))
