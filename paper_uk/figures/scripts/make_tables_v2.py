@@ -61,13 +61,16 @@ def t6():
         rows.append(f"| {name} | " + " | ".join(f(t[k]['arms'][a]['value']) for a in arms) + f" | {f(adv['dashjs_throughput']['value'], 2, True)} {ci(adv['dashjs_throughput']['ci95'], 2)} | {f(adv['dashjs_bola']['value'], 2, True)} {ci(adv['dashjs_bola']['ci95'], 2)} |")
     return rows
 
+T7_STRATA = (("pooled", "усі"),)  # the base article prints the pooled rows only; add ("slow", "повільні"), ("normal", "нормальні") for all strata
+
 def t7():
     d = load("qoe_decomposition.json")["strata"]
-    rows = ["| Мережі | Алгоритм порівняння | Перевага за QoE | Вищий бітрейт | Менше перемикань | Менше зупинок | Запуск |", "|---|---|---|---|---|---|---|"]
-    for st, name in (("pooled", "усі"), ("slow", "повільні"), ("normal", "нормальні")):
+    many = len(T7_STRATA) > 1
+    rows = [("| Мережі " if many else "") + "| Алгоритм порівняння | Перевага за QoE | Вищий бітрейт | Менше перемикань | Менше зупинок | Запуск |", ("|---" if many else "") + "|---|---|---|---|---|---|"]
+    for st, name in T7_STRATA:
         for c in COMPS:
             b, sw, rb, su, tot = d[st]["advantage"][c]
-            rows.append(f"| {name} | {LABEL[c]} | {f(tot, 0, True)} | {f(b, 0, True)} | {f(sw, 0, True)} | {f(rb, 0, True)} | {f(su, 0, True)} |")
+            rows.append((f"| {name} " if many else "") + f"| {LABEL[c]} | {f(tot, 0, True)} | {f(b, 0, True)} | {f(sw, 0, True)} | {f(rb, 0, True)} | {f(su, 0, True)} |")
     return rows
 
 TABLES = {"T3": t3, "T4": t4, "T5": t5, "T7": t7}
@@ -78,5 +81,5 @@ if __name__ == "__main__":
         s = ART.read_text()
         for k, fn in TABLES.items():
             s, n = re.subn(rf"(<!-- BEGIN {k} -->\n).*?(<!-- END {k} -->)", lambda mo: mo.group(1) + "\n".join(fn()) + "\n" + mo.group(2), s, flags=re.S)
-            assert n == 1, k
+            assert n <= 1, k  # a table whose markers are absent from the text is skipped
         ART.write_text(s); print("tables written")

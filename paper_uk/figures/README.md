@@ -13,19 +13,25 @@ The article is assembled from `src/article_src.md` (text with `[@key]` citations
 2. `python3 paper_uk/src/build_article.py` numbers the citations by first appearance, fills the placeholders and
    writes the tables (`make_tables_v2.py`) into `stattia_fcabr_uk_final.md`.
 3. `python3 paper_uk/build_docx.py` writes `stattia_fcabr_uk_final.docx` (A4, Times New Roman 12 pt, single spacing,
-   2 cm margins; formulas are Word equations). `soffice --headless --convert-to pdf` gives the PDF used for the page
-   count (LibreOffice needs the `libreoffice-math` package, otherwise the formulas come out blank). 20 pages.
+   2 cm margins; formulas are Word equations) and then the PDF used for the page count, with
+   `soffice --headless --convert-to pdf` on a temporary copy in which |x| is set as plain bar glyphs (LibreOffice draws
+   the closing bar of a Word |..| delimiter as ")"); the delivered .docx keeps the native Word delimiter. LibreOffice
+   needs the `libreoffice-math` package, otherwise the formulas come out blank. 20 pages.
 
 | Fig. | File | Script | Data |
 |---|---|---|---|
-| 1 | fig01_controller_v3 | make_figs_v3.py | – |
-| 2 | fig02_bench_v3 | make_figs_v3.py | – |
+| 1 | fig01_controller_gv (scheme of the controller) | make_schemes_gv.py (Graphviz dot) | – |
+| 2 | fig02_decision_gv (flowchart of one decision) | make_schemes_gv.py (Graphviz dot) | – |
 | 3 | fig03_screenshot_v3 | make_figs_v3.py | journals/tit/figs/screenshot/bench_raw.png |
-| 4 | fig04_advantage_v3 | make_figs_v3.py | gate_ml.json |
-| 5 | fig05_strata_v3 | make_figs_v3.py | natural_mix_arms.json |
-| 6 | fig06_timeline_v3 | make_figs_v3.py | avg_timelines.json |
-| 7 | fig07_shares_v3 | make_figs_v3.py | session_shares.json |
-| 8 | fig08_heatmap_v3 | make_figs_v3.py | gate_ml.json |
+| 4 | fig04_protocol_gv (experimental protocol) | make_schemes_gv.py (Graphviz dot) | – |
+| 5 | fig04_advantage_v3 | make_figs_v3.py | gate_ml.json |
+| 6 | fig05_strata_v3 | make_figs_v3.py | natural_mix_arms.json |
+| 7 | fig06_timeline_v3 | make_figs_v3.py | avg_timelines.json |
+
+The three schemes are drawn with Graphviz (`apt-get install -y graphviz`; `python3 make_schemes_gv.py` writes PNG at
+300 dpi and SVG). fig01_controller_v3, fig02_bench_v3, fig07_shares_v3 and fig08_heatmap_v3 are no longer in the base
+text (page limit) but are kept. Table T5 of `make_tables_v2.py` is no longer in the base text (its markers are absent and
+the script skips it); T7 prints the pooled rows only (`T7_STRATA`).
 
 The older figure files (fig01_architecture, fig02_controller, fig04_advantage, fig05_strata, fig07_heatmap,
 fig08_avg_timeline, fig08_session_shares from `fig_schemes.py` and `fig_v2.py`; fig03_arm_means, fig04_natural_mix,
