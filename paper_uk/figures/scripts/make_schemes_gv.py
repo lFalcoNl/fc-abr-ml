@@ -33,8 +33,8 @@ CONTROLLER = r'''digraph controller {
   rankdir=LR; nodesep=0.25; ranksep=0.42;
   meas  [label="Вимірювання\nзавантаження:\nрозмір, час, RTT"];
   feat  [label="28 ознак\n(стандартизованих)"];
-  net   [label="Квантильний\nпрогнозувальник\n28-256-256-180\nі калібрування", fillcolor="gray88"];
-  scen  [label="Квантильні криві\n15 × 12 →\nсценарії P05,\nP20, P50 (128 с)"];
+  net   [label="Нейромережевий\nпрогнозувальник\n28-256-256-180\nі калібрування", fillcolor="gray88"];
+  scen  [label="Рівні прогнозу\n15 × 12 →\nсценарії P05,\nP20, P50 (128 с)"];
   plan  [label="Планувальник\nз моделлю\nпрогравача:\nціль (4), ваги (5)", fillcolor="gray88"];
   ramp  [label="Правило\nрозгону (6),\nрішення k = 2", style="filled,dashed"];
   pick  [label="Щабель\nсегмента k\nі режим\nfastSwitch"];
@@ -67,7 +67,7 @@ DECISION = r'''digraph decision {
   k0    [label="k = 0?", shape=diamond, margin="0.02,0.02"];
   r3    [label="Щабель 3\n(730 кбіт/с)"];
   hist  [label="Історія += розмір,\nчас і RTT сегмента\nk − 1; 28 ознак"];
-  fc    [label="Квантильний прогноз\nі калібрування"];
+  fc    [label="Імовірнісний прогноз\nі калібрування"];
   sc    [label="Сценарії P05, P20, P50\n(128 с, останній RTT)"];
   k2    [label="k = 2\nі умова (6)?", shape=diamond, fixedsize=true, width=1.45, height=0.55];
   flag  [label="Розгін\nувімкнено"];
