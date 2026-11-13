@@ -19,8 +19,8 @@ def cite(m):
     while i < len(ns):
         j = i
         while j + 1 < len(ns) and ns[j + 1] == ns[j] + 1: j += 1
-        out.append(f"{ns[i]}–{ns[j]}" if j - i >= 2 else "; ".join(str(x) for x in ns[i:j + 1])); i = j + 1
-    return "[" + "; ".join(out) + "]"
+        out.append(f"{ns[i]}–{ns[j]}" if j - i >= 2 else ", ".join(str(x) for x in ns[i:j + 1])); i = j + 1
+    return "[" + ", ".join(out) + "]"
 s = re.sub(r"\[@[^\]]+\]", cite, s)
 s = s.replace("{{REFS_DSTU}}", "\n".join(f"{num[k]}. {refs[k]['dstu']}" for k in order))
 s = s.replace("{{REFS_APA}}", "\n".join(f"{num[k]}. {refs[k]['apa']}" for k in order))
