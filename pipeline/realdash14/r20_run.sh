@@ -13,7 +13,7 @@ set -u
 K=${1:?slice}; W=${2:?slices}
 case "$K$W" in *[!0-9]*) echo "R20_FAILED K and W must be numbers"; exit 1;; esac
 [ "$K" -lt "$W" ] || { echo "R20_FAILED K must be < W"; exit 1; }
-export RD14_DECIDER_NICE=${RD14_DECIDER_NICE:--10}     # decision service ahead of the browser on a busy runner (all arms; scheduling only)
+# RD14_DECIDER_NICE=<n> (opt-in, all arms, scheduling only): measured without effect on the decision p99 (pipeline/r20/selfcheck/LATENCY.md), so off by default
 export PYTHONDONTWRITEBYTECODE=1 RD14_ML=fcabr RD14_BLIND=1 RD14_WARMUP=1 RD14_MEDIA=${RD14_MEDIA:-/home/user/r14media}
 if [ "${R20_WARMUP:-1}" = 0 ]; then [ "${R20_LOCALTEST:-0}" = 1 ] || { echo "R20_FAILED R20_WARMUP=0 is for the local before/after test only"; exit 1; }; export RD14_WARMUP=0; fi
 BR=${R20_BR:-r20}
