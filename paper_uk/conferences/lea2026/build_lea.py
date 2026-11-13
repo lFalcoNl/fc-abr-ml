@@ -207,10 +207,10 @@ TITLE = ("Video Bitrate Control on Risk-Weighted Quantile Scenarios: a Pre-Speci
 AUTHOR = "[AUTHOR DATA: First name Surname of the speaker]"
 AFFIL = ("1. [AUTHOR DATA: Department], Lviv Polytechnic National University, UKRAINE, Lviv, "
          "[AUTHOR DATA: street address], E-mail: [AUTHOR DATA: e-mail]")
-ABSTRACT = ("FC-ABR, a DASH bitrate controller that plans over risk-weighted quantile scenarios of a calibrated "
-            "throughput forecast, was tested once, against a criterion fixed beforehand, on 6000 unseen network "
-            "windows in a real browser. It beat ThroughputRule, BOLA, RobustMPC and Fugu on all 10 primary "
-            "hypotheses, raising QoE by 7.5–17.1%.")
+ABSTRACT = ("FC-ABR, a new dash.js bitrate controller, plans over risk-weighted quantile scenarios of a calibrated "
+            "throughput forecast to raise the quality of experience (QoE) of DASH video. In a pre-specified browser "
+            "test on 6000 unseen network windows, it outperformed four algorithms on all 10 primary hypotheses, "
+            "raising QoE by 7.5–17.1%.")
 KEYWORDS = ("adaptive video streaming, bitrate adaptation, DASH, dash.js, quantile forecast, model predictive "
             "control, quality of experience, non-inferiority testing")
 
@@ -224,19 +224,16 @@ BODY = [
           "encoded bitrates (“rungs”). A higher bitrate improves the picture but increases the risk of "
           "a playback stall, while frequent switches degrade the quality of experience (QoE) [@bentaleb2019]. "
           "Adaptive bitrate (ABR) algorithms are mostly tuned and evaluated in trace-driven simulators, where a "
-          "gain may not carry over to a real system [@yan2020; @alomar2023], and often on the same data on which the design "
-          "decisions were taken."),
+          "gain may not carry over to a real system [@yan2020; @alomar2023]."),
     ("p", "This paper presents FC-ABR (Forecast-Calibrated ABR), a controller for the dash.js player [@dashjs] "
           "that performs receding-horizon control over risk-weighted quantile scenarios of a calibrated throughput "
-          "forecast. To our knowledge, this is the first ABR evaluation in which the decision criterion was fixed "
-          "before the data were obtained, the result was unsealed once and confirmed by an independent "
-          "recomputation, and a single criterion was tested both in a real browser and in a simulator."),
+          "forecast. To our knowledge, this is the first ABR evaluation with a decision criterion fixed before the data were "
+          "obtained and tested both in a real browser and in a simulator."),
     ("h", "II. Related Work"),
     ("p", "The ThroughputRule of dash.js [@spiteri2018] selects the bitrate from a smoothed throughput estimate; "
           "BOLA [@spiteri2016] selects it from the buffer level by Lyapunov optimization; RobustMPC [@yin2015] adds "
           "a safety margin for the forecast error to model predictive control (MPC). Closest to this work, Fugu "
-          "[@yan2020] plans over a learned distribution of the transmission time and was tested with real viewers "
-          "on the Puffer platform, and Kairos [@kairos2025] combines MPC with a quantile forecast. Ukrainian "
+          "[@yan2020] plans over a learned distribution of the transmission time, and Kairos [@kairos2025] combines MPC with a quantile forecast. Ukrainian "
           "studies deal with QoE management in software-defined networks [@ua2] and video quality in wireless "
           "networks with multi-connectivity [@ua1], but not with ABR for DASH."),
     ("h", "III. FC-ABR Controller"),
@@ -296,10 +293,9 @@ BODY = [
           "238 files): 10 one-sided superiority hypotheses with the Holm correction [@holm1979] and 12 "
           "non-inferiority checks [@piaggio2012] (margins: 0.25 s of start-up, 0.05 stalls per session, 1.0 point "
           "of the 5th percentile of VMAF). The criterion is met if all 10 hypotheses are rejected with "
-          "*h* ≥ 2.81 in the browser and *h* ≥ 4 in the simulator and all 12 checks are met. Claims of an "
-          "advantage in start-up, or in the number of stalls over BOLA, were excluded in advance. The margins were "
-          "set after a preliminary experiment; the criterion was fixed before the draw and evaluated once, and "
-          "failed sessions were filled to the disadvantage of FC-ABR."),
+          "*h* ≥ 2.81 in the browser and *h* ≥ 4 in the simulator and all 12 checks are met. For start-up, "
+          "and for the number of stalls against BOLA, only non-inferiority is tested. The criterion was evaluated "
+          "once, and failed sessions were filled to the disadvantage of FC-ABR."),
     ("h", "VI. Results"),
     ("p", "The criterion was met in full (Table 2). In the browser the smallest *h*, 8.24 against a threshold of "
           "2.81, belongs to the share of stall time against ThroughputRule; for the others it is 35.5–75.3. "
@@ -312,8 +308,10 @@ BODY = [
     ("p", "QoE is higher by 7.5% than with ThroughputRule, 9.5% than with BOLA, 17.1% than with RobustMPC and "
           "12.3% than with Fugu (Fig. 1); mean VMAF is higher by 2.82, 4.03, 2.60 and 0.64 points (the last "
           "comparison is descriptive)."),
-    ("p", "The gain is concentrated in slow networks (Fig. 2): on the 3000 slow windows FC-ABR reaches a QoE of "
-          "2268 units against 1401–1728 and has 1.02 stalls per session against 1.22–6.85. In normal "
+    ("p", "The largest gain is in slow networks (Fig. 2): on the 3000 slow windows FC-ABR reaches a QoE of "
+          "2268 units against 1401–1728 and has 1.02 stalls per session against 1.22–6.85. After the first 20 s it holds 2.8 Mbit/s on average "
+          "against 2.2–2.4 for BOLA, RobustMPC and ThroughputRule, while Fugu holds a close bitrate (2.9 Mbit/s) "
+          "with more stalls (6.0 against 0.9 per 100 s). In normal "
           "networks all algorithms operate near the quality ceiling (QoE 5650 against 5636 for ThroughputRule and "
           "5618 for BOLA)."),
     ("fig", 1, "Fig. 1. Advantage of FC-ABR on the three primary metrics, % (browser, 6000 windows; whiskers are "
@@ -327,33 +325,34 @@ BODY = [
           "already downloaded segments 1.12 times per session against 6.6–13.8. Against ThroughputRule and BOLA "
           "the QoE advantage comes from a higher bitrate (41 and 58%) and fewer switches (55 and 42%); against "
           "RobustMPC about one fifth is due to stalls; against Fugu, whose bitrate is slightly higher, it comes "
-          "from switches and stalls in roughly equal parts."),
+          "from switches and stalls in roughly equal parts. By Puffer's own objective (SSIM), FC-ABR is also "
+          "better: by 7.2% against RobustMPC and by 9.4% against Fugu."),
     ("fig", 3, "Fig. 3. Share of sessions with stalls and with a slow start-up (browser; whiskers are 95% "
                "confidence intervals)"),
-    ("p", "The losses are reported in full. Against BOLA the number of stalls is shown only to be “not "
-          "worse”. Start-up is 0.07 s slower than with the dash.js rules (within the 0.25 s margin) and, in "
-          "the worst 1% of sessions, 1.18 s longer than with ThroughputRule; no start-up advantage over RobustMPC "
-          "and Fugu is claimed: their slower start-up in the browser (by 0.141 and 0.165 s) is an artefact of the "
-          "bench, because the first decision of these services starts a process, and in the simulator the "
-          "difference is 0.000 s. The delivered "
-          "bitrate is 0.5% lower than with Fugu, and the data volume is 0.8% larger than with BOLA. At the natural "
-          "network mix the QoE advantage over the dash.js rules is only 0.7–1.1%, while over RobustMPC and "
-          "Fugu it remains substantial (309 and 168 units)."),
     ("h", "VII. Discussion and Limitations"),
     ("p", "The browser and the simulator agree on the sign of the effect in 89 of 92 “metric – "
           "algorithm” pairs but not on its size (switches against ThroughputRule fall by 27% in the simulator "
           "and by 55% in the browser), so a simulator can select variants by the direction of the effect but "
           "cannot estimate its size. The ramp-up rule fired in 45.7% of browser sessions and in 48.8% of simulator "
-          "sessions, so the “warm” check behaves alike in both environments. Limitations: trace-driven emulation with one video title, constant delay, "
-          "no random losses and no viewers; comparators with default parameters that optimize SSIM rather than "
-          "the metrics on which FC-ABR was tuned; non-inferiority margins set after a preliminary experiment; and "
-          "a synchronous decision service whose deployment was not tested."),
+          "sessions, so the “warm” check behaves alike in both environments."),
+    ("p", "**Limitations.** The evaluation used trace-driven emulation with one video title, constant delay, no "
+          "random losses and no viewers. The comparators ran with default parameters and optimize SSIM rather than "
+          "the metrics on which FC-ABR was tuned, and the non-inferiority margins were set after a preliminary "
+          "experiment. The decision service answers synchronously, so deployment needs a decision server near the "
+          "client or the model ported to the browser. Against BOLA, the number of stalls was tested for "
+          "non-inferiority. Start-up is 0.07 s longer than with the dash.js rules (within the 0.25 s margin) and, "
+          "in the worst 1% of sessions, 1.18 s longer than with ThroughputRule; the shorter start-up than with "
+          "RobustMPC and Fugu in the browser (by 0.141 and 0.165 s) is due to the bench, because the first decision "
+          "of these services starts a process, and in the simulator the difference is 0.000 s. The delivered "
+          "bitrate is 0.5% lower than with Fugu, and the data volume is 0.8% larger than with BOLA. At the natural "
+          "network mix the QoE advantage is 0.7–1.1% over the dash.js rules and 309 and 168 units over RobustMPC "
+          "and Fugu."),
     ("h1", "Conclusion"),
-    ("p", "FC-ABR won against ThroughputRule, BOLA, RobustMPC and Fugu on all 10 primary hypotheses of a "
-          "criterion fixed before the data were drawn, in a real browser and in a simulator: QoE is higher by "
-          "7.5–17.1%, and stalls occur in 13.7% of sessions against 29.3–46.3%. The price is a start-up "
-          "0.07 s slower than with the dash.js rules and a gain of only 0.7–1.1% over these rules at the "
-          "natural network mix. Next steps: external registration of the protocol, more algorithms and video "
+    ("p", "FC-ABR confirmed its advantage over two classical and two intelligent algorithms on all 10 primary "
+          "hypotheses of a criterion fixed before the data were drawn, in a real browser and in a simulator: QoE "
+          "is higher by 7.5–17.1%, and stalls occur in 13.7% of sessions against 29.3–46.3%. The result was "
+          "obtained in emulation with one video title; at the natural network mix the gain over the dash.js rules "
+          "is 0.7–1.1% of QoE, and start-up is 0.07 s longer. Next steps: external registration of the protocol, more algorithms and video "
           "titles, and trials with viewers."),
     ("h1", "Acknowledgments"),
     ("p", "[AUTHOR DATA: acknowledgments, funding and the URL or DOI of the public data archive, or delete this "
