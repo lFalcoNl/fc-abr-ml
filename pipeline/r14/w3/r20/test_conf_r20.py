@@ -2,7 +2,7 @@
   python3 -I pipeline/r14/w3/r20/test_conf_r20.py [--e2e] [--keep]
 Unit part (numpy only): identity table single source + validation; pensieve hook refusals (pending slot, absent adapter, adapter sha mismatch, a valid
 adapter loads); part `all` refuses while pensieve is pending unless R20_SIM_ALLOW_PENDING=1; `lists` on the synthetic draw (sha / n checks, copies);
-the prereg V3 size check (n read from draw20.json, N_EXPECTED 14000 = 10,000 slow + 4,000 normal, browser 3,250 + 1,000); count_ids counts distinct ids only.
+the registered size check (n read from draw20.json, N_EXPECTED = sim_slow + sim_normal of DRAW20_PARAMS.json; V3.2: 12,000 = 8,000 + 4,000, browser 3,250 + 2,000); count_ids counts distinct ids only.
 --e2e (needs torch + the simulator stack + FCABR_PATH, R15_MAIN): `rows none_j0 K/2 ml` (slots ml, r20, r15) and `rows none_j0 0/1 comps` on the
 synthetic 10-window draw through the test env overrides (R20_DRAW_DIR, R20_LIST, R20_N, R20_OUT); checks every key's shard files appear with 10 distinct
 windows and `count`.  BLIND: only the 'i' field of rows is used.  Temporary files under cand15/lists/_synth20t* and cand15/runs/m/_test_conf_r20 are
@@ -114,10 +114,10 @@ def unit(tmp: Path, env: dict):
     assert (C / "lists" / f"{LIST}.json").read_bytes() == (tmp / "draw" / "draw20.json").read_bytes()
     r = run(["lists"], dict(env, R20_N="12"), check=False)
     assert r.returncode != 0 and "expected 12" in r.stderr
-    envd = {k: v for k, v in env.items() if k != "R20_N"}          # default N_EXPECTED = 14000 refuses the 10-window draw
+    envd = {k: v for k, v in env.items() if k != "R20_N"}          # default N_EXPECTED (registered size) refuses the 10-window draw
     r = run(["lists"], envd, check=False)
-    assert r.returncode != 0 and "expected 14000" in r.stderr
-    # prereg V3 size: 14,000 = 10,000 slow + 4,000 normal, browser 3,250 + 1,000 (json-only fake with a tiny npz; lists reads only the npz bytes)
+    assert r.returncode != 0 and f"expected {CF.N_REG}" in r.stderr
+    # registered size from DRAW20_PARAMS.json (V3.2: 12,000 = 8,000 + 4,000, browser 3,250 + 2,000) (json-only fake with a tiny npz; lists reads only the npz bytes)
     big = tmp / "big"
     big.mkdir()
     np.savez_compressed(big / "draw20_windows.npz", x=np.zeros(1))
@@ -125,14 +125,16 @@ def unit(tmp: Path, env: dict):
     (big / "draw20_windows.sha256").write_text(f"{bsha}  draw20_windows.npz\n")
 
     def big_draw(n_browser_normal):
-        w = [{"i": i, "set": "r20_synthetic", "pos": i, "name": f"synthetic/{i}", "stratum": "slow" if i < 10000 else "normal", "seed": i % 5,
-              "month": "synthetic", "browser": i < 3250 or 10000 <= i < 10000 + n_browser_normal} for i in range(14000)]
-        (big / "draw20.json").write_text(json.dumps({"source": "synthetic", "n": 14000, "npz_sha256": bsha, "windows": w}))
+        P = CF.PARAMS20
+        ns = P["sim_slow"]
+        w = [{"i": i, "set": "r20_synthetic", "pos": i, "name": f"synthetic/{i}", "stratum": "slow" if i < ns else "normal", "seed": i % 5,
+              "month": "synthetic", "browser": i < P["browser_slow"] or ns <= i < ns + n_browser_normal} for i in range(CF.N_REG)]
+        (big / "draw20.json").write_text(json.dumps({"source": "synthetic", "n": CF.N_REG, "npz_sha256": bsha, "windows": w}))
     envb = dict(envd, R20_DRAW_DIR=str(big), R20_LIST=LIST + "_big")
-    big_draw(1000)
+    big_draw(CF.PARAMS20["browser_normal"])
     r = run(["lists"], envb)
-    assert r.stdout.startswith("lists ok _synth20t_big 14000"), r.stdout
-    big_draw(999)
+    assert r.stdout.startswith(f"lists ok _synth20t_big {CF.N_REG}"), r.stdout
+    big_draw(CF.PARAMS20["browser_normal"] - 1)
     r = run(["lists"], envb, check=False)
     assert r.returncode != 0 and "browser subset" in r.stderr
     # count_ids: distinct ids over shard files; never reads m
@@ -168,9 +170,10 @@ def e2e(env: dict):
         assert CF.count_ids(key, outd) == NW, (key, CF.count_ids(key, outd))
     if pens:
         assert (outd / "pensieve.s0of1.jsonl").is_file() and CF.count_ids("pensieve", outd) == NW, CF.count_ids("pensieve", outd)
+        assert (outd / "pensieve_norepl.s0of1.jsonl").is_file() and CF.count_ids("pensieve_norepl", outd) == NW, CF.count_ids("pensieve_norepl", outd)
     r = run(["count"], env)
     print(r.stdout.strip())
-    print("E2E_OK", {k: CF.count_ids(k, outd) for k in [*CF.SLOTS.values(), *CF.COMPS.values(), *(["pensieve"] if pens else [])]})
+    print("E2E_OK", {k: CF.count_ids(k, outd) for k in [*CF.SLOTS.values(), *CF.COMPS.values(), *(["pensieve", "pensieve_norepl"] if pens else [])]})
 
 
 def main():

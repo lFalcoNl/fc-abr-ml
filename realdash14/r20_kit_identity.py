@@ -76,7 +76,7 @@ def candidate_overlay(ident):
         raise SystemExit(f"IDENTITY_R20: r20 config {n} is not an overlay variant")
     mod, path = r
     path = Path(path).resolve()
-    return {"slot": "r20", "name": ident["r20"]["name"], "config": n, "overlay_file": path.relative_to(ROOT).as_posix(),
+    return {"slot": "r20", "name": n, "label": ident["r20"]["name"], "config": n, "overlay_file": path.relative_to(ROOT).as_posix(),
             "overlay_sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "module_file": Path(mod.__file__).resolve().relative_to(ROOT).as_posix(),
             "module_sha256": hashlib.sha256(Path(mod.__file__).read_bytes()).hexdigest(), "tree_sha256": named.tree_sha256(n)}
 
