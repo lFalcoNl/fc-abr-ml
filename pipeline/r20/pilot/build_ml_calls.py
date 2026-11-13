@@ -20,15 +20,14 @@ def rows(branch: str, rel: str):
     p = subprocess.run(["git", "show", f"FETCH_HEAD:{rel}"], cwd=KIT, capture_output=True)
     if p.returncode:
         return
-    try:
-        for line in gzip.GzipFile(fileobj=io.BytesIO(p.stdout)):
-            if line.strip():
-                try:
-                    yield json.loads(line)
-                except ValueError:
-                    pass
-    except (OSError, EOFError, __import__("zlib").error) as e:          # a log file whose last gzip member was cut by a push mid-write: rows before it are kept
-        BAD.append(f"{branch}: {type(e).__name__}")
+    import sys
+    import tempfile
+    sys.path.insert(0, str(KIT / "realdash14"))
+    import score_rows                                  # the R19 scorer's reader: resynchronises at the next gzip header after a torn member
+    with tempfile.NamedTemporaryFile(suffix=".gz") as fh:
+        fh.write(p.stdout)
+        fh.flush()
+        yield from score_rows.iter_windows(Path(fh.name))
 
 
 def main():
@@ -48,7 +47,7 @@ def main():
                 out[str(i)] = L["extra"]
                 src[pre] = src.get(pre, 0) + 1
     Path(a.out).write_text(json.dumps(out))
-    print(f"ml_calls: {len(out)} sessions ({src}); log files with a damaged tail (rows before it kept): {BAD}")
+    print(f"ml_calls: {len(out)} sessions ({src})")
 
 
 if __name__ == "__main__":
