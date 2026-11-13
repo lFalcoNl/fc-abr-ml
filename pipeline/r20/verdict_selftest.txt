@@ -1,14 +1,14 @@
 PASS holm step-down
 PASS derived metrics
 PASS imputation worst/best
-PASS family sizes 51 / 56 / 5 / 40
-PASS V3.2 cell types
+PASS family sizes 46 / 48 / 2
+PASS V4 cell types
 PASS synthetic report passes the checks
 PASS deterministic in (B, seed)
 PASS strong effect: slow win []
 PASS strong effect: do no harm []
-PASS strong effect: r20 wins and big success
-PASS secondary sizes 42 / 5
+PASS strong effect: R19n wins and big success
+PASS secondary sizes 36 / 2
 PASS null effect: no superiority cell won, no slow win
 PASS null effect: no big success
 PASS ARM failure of the first-named arm -> worst value
@@ -16,8 +16,8 @@ PASS ARM failure of the second-named arm -> best value
 PASS HARNESS_PERSIST -> dropped for that contrast
 PASS refuses an unclassified session
 PASS refuses a wrong N
-PASS refuses a report without the candidate overlay record
-PASS row name r20b is read as the r20 slot
+PASS refuses a report whose ml slot is not the R19n tree
+PASS row name r19n is read as the ml slot
 PASS NI incomplete refused
 PASS R19 reproduction: 10 pooled primaries (advantage, SD, z, CI, p, Holm p) []
 PASS R19 reproduction: min z 8.244061 = 8.244061

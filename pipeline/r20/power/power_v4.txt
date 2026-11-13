@@ -1,0 +1,38 @@
+slow cell types (R19n vs other):
+  r15       any_stall=NI  vmaf_mean=NI  p1203=NI  stall_count=S1  yin_qoe=NI  startup_s=NI  switches=NI  vmaf_p5=NI
+  thr       any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup  startup_s=NI  switches=NI  vmaf_p5=NI
+  bola      any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=NI  yin_qoe=sup  startup_s=NI  switches=NI  vmaf_p5=NI
+  rmpc      any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup  startup_s=NI  switches=NI  vmaf_p5=NI
+  fugu      any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup  startup_s=NI  switches=NI  vmaf_p5=NI
+  pensieve  any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup  startup_s=NI  switches=S1  vmaf_p5=NI
+browser slow   n= 1000 cells=46: P(family won) 0.017 [upper 0.421]; min NI cell power 0.165
+browser slow   n= 1500 cells=46: P(family won) 0.118 [upper 0.707]; min NI cell power 0.323
+browser slow   n= 2000 cells=46: P(family won) 0.307 [upper 0.862]; min NI cell power 0.490
+browser slow   n= 2500 cells=46: P(family won) 0.510 [upper 0.938]; min NI cell power 0.640
+browser slow   n= 3000 cells=46: P(family won) 0.680 [upper 0.973]; min NI cell power 0.759
+browser slow   n= 3250 cells=46: P(family won) 0.747 [upper 0.982]; min NI cell power 0.807
+browser slow   n= 3500 cells=46: P(family won) 0.803 [upper 0.988]; min NI cell power 0.846
+browser slow   n= 4000 cells=46: P(family won) 0.884 [upper 0.995]; min NI cell power 0.906
+browser normal n=  500 cells=48: P(family won) 0.044 [upper 0.440]; min NI cell power 0.076
+browser normal n= 1000 cells=48: P(family won) 0.248 [upper 0.742]; min NI cell power 0.252
+browser normal n= 1500 cells=48: P(family won) 0.467 [upper 0.892]; min NI cell power 0.467
+browser normal n= 2000 cells=48: P(family won) 0.660 [upper 0.958]; min NI cell power 0.660
+browser normal n= 2500 cells=48: P(family won) 0.802 [upper 0.985]; min NI cell power 0.802
+browser normal n= 3000 cells=48: P(family won) 0.893 [upper 0.995]; min NI cell power 0.893
+browser normal n= 3250 cells=48: P(family won) 0.923 [upper 0.997]; min NI cell power 0.923
+browser normal n= 3500 cells=48: P(family won) 0.946 [upper 0.998]; min NI cell power 0.946
+browser normal n= 4000 cells=48: P(family won) 0.974 [upper 0.999]; min NI cell power 0.974
+sim     slow   n= 2000 cells=46: P(family won) 0.366 [upper 0.833]; min NI cell power 0.366
+sim     slow   n= 4000 cells=46: P(family won) 0.808 [upper 0.985]; min NI cell power 0.808
+sim     slow   n= 6000 cells=46: P(family won) 0.964 [upper 0.999]; min NI cell power 0.964
+sim     slow   n= 8000 cells=46: P(family won) 0.995 [upper 1.000]; min NI cell power 0.995
+sim     slow   n=10000 cells=46: P(family won) 0.999 [upper 1.000]; min NI cell power 0.999
+sim     normal n= 2000 cells=48: P(family won) 0.992 [upper 1.000]; min NI cell power 0.992
+sim     normal n= 4000 cells=48: P(family won) 1.000 [upper 1.000]; min NI cell power 1.000
+S1 cells: [('browser', 'r15', 'stall_count', 0.001, 0.346), ('browser', 'pensieve', 'switches', -3.8495, 0.0), ('sim', 'r15', 'stall_count', 0.001, 1.0), ('sim', 'pensieve', 'switches', -3.8495, 0.0)]
+recommendation (Holm bound): {'browser_slow': 3500, 'browser_normal': 3250, 'sim_slow': 4000, 'sim_normal': 2000, 'browser_sessions_7_arms': 47250}
+weakest primary cells at the recommended sizes:
+  browser slow n=3500: r15:any_stall:NI 0.846; bola:stall_count:NI 0.949; thr:startup_s:NI 1.000; bola:startup_s:NI 1.000
+  browser normal n=3250: pensieve:yin_qoe:NI 0.923; fugu:stall_count:NI 1.000; r15:any_stall:NI 1.000; r15:vmaf_mean:NI 1.000
+  sim slow n=4000: fugu:vmaf_p5:NI 0.808; bola:stall_count:NI 1.000; r15:any_stall:NI 1.000; r15:vmaf_mean:NI 1.000
+  sim normal n=2000: pensieve:yin_qoe:NI 0.992; fugu:stall_count:NI 1.000; rmpc:stall_count:NI 1.000; thr:yin_qoe:NI 1.000

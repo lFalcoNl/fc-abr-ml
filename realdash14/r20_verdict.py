@@ -1,39 +1,37 @@
 #!/usr/bin/env python3
-"""R20 verdict, prereg V3 (implements pipeline/r20/R20_PREREG.md sections 3 to 9; one script for the browser and the simulator run).
+"""R20 verdict, prereg V4 (implements pipeline/r20/R20_PREREG.md sections 3 to 9; one script for the browser and the simulator run).
 
     python realdash14/r20_verdict.py --report DIR --run browser|simulator --mode verify|unseal --out DIR
     python realdash14/r20_verdict.py --selftest [--r19-report DIR] [--r19-verdict FILE]
 
-Input (the R19 report format with 8 arms): DIR/windows.json, DIR/scores.jsonl.gz, DIR/provenance.json.
+Input (the R19 report format with 7 arms): DIR/windows.json, DIR/scores.jsonl.gz, DIR/provenance.json.
   windows.json  [{"i", "name", "stratum": "slow"|"normal", "month", "recording"?, "arms": {slot: {"status": ok|ARM|HARNESS_PERSIST, ...}}}]
   scores.jsonl.gz  one line per window {"i", "arms": {slot: score dict}} (score_rows.py output; primary metrics under "primary")
-  slots: r20 (the R20 candidate; its overlay is named in the freeze entry; `r20b` is accepted as its row name), ml (R19n; `r19n`
-  accepted), r15, dashjs_throughput, dashjs_bola, robustmpc, fugu, pensieve.
-Nothing in this file has been run on R20 data (none exists at the time of writing).
+  slots: ml (R19n, the only ML arm; `r19n` accepted), r15, dashjs_throughput, dashjs_bola, robustmpc, fugu, pensieve.
+R20b is NOT an arm (DECISIONS 2026-11-13 11:37 "pilot 3 NOT passed"). Nothing in this file has been run on R20 data (none exists).
 
-Registered analysis (prereg V3), per stratum, never pooled for a decision:
-  * PRIMARY F-slow (51 cells): r20 (= overlay r20b_5) vs each of the 7 other arms.
-      vs ThroughputRule, BOLA, RobustMPC, Fugu, Pensieve: superiority on the 5 main metrics (share of sessions with a stall, mean VMAF,
-        P.1203 O.46, stalls per session, Yin QoE), except stalls per session vs BOLA = NI 0.05 (V2), + 3 guard NI cells (vs Pensieve only
-        start-up and VMAF p5: switches vs Pensieve is an expected loss, secondary S1, V3.2).
-      vs R19n and R15: superiority on mean VMAF and Yin QoE; P.1203 NI 0.05; + 3 guard NI cells. (Their stall-share and stalls cells
-        are secondary S1: neither superiority nor a powered NI cell is possible at the registered size.)
+Registered analysis (prereg V4), per stratum, never pooled for a decision:
+  * PRIMARY F-slow (46 cells): R19n vs each of the 6 other arms. Cell types (V3 rule, applied to the planning values before any R20 data):
+      vs ThroughputRule, RobustMPC, Fugu: superiority on the 5 main metrics (share of sessions with a stall, mean VMAF, P.1203 O.46, stalls
+        per session, Yin QoE) + 3 guard NI cells (start-up 0.25 s, switches 1.0, VMAF p5 1.0);
+      vs BOLA: superiority on 4 main metrics, stalls per session NI 0.05 (as R19), + 3 guards;
+      vs Pensieve: superiority on the 5 main metrics + start-up and VMAF p5 NI (switches: expected loss, secondary S1);
+      vs R15: NI on share with a stall 0.02, mean VMAF 0.5, P.1203 0.05, Yin QoE 50 and the 3 guards (stalls per session: secondary S1).
     Holm at two-sided 0.05. A superiority cell is WON when Holm-rejected, advantage > 0 and z = advantage / bootstrap SD >= ZBAR
     (browser 2.81, simulator 4.0). An NI cell is MET when Holm-rejected.
-  * PRIMARY F-normal (56 cells, do no harm): r20 vs each of the 7 other arms, NI on all 8 metrics. Holm at two-sided 0.05.
-  * SECONDARY: S1 (slow: r20 vs R19n and R15, NI on share with a stall 0.02 and stalls per session 0.05; r20 vs Pensieve, switches
-    NI 1.0; 5 cells), R (replication:
-    R19n vs the 5 released comparators per stratum, 40 cells, V2 cell types), T (tails: r20 vs each other arm, 42 cells per stratum).
-  * Estimator: per-window paired advantage (positive = first-named arm better); recording-clustered bootstrap within the stratum
-    (analysis14 Boot arithmetic, re-implemented exactly), B = 20000, seed 20090, the same resamples for every cell of a stratum.
+  * PRIMARY F-normal (48 cells, do no harm): R19n vs each of the 6 other arms, NI on all 8 metrics. Holm at two-sided 0.05.
+  * SECONDARY: S1 (slow: R19n vs R15 stalls per session NI 0.05; R19n vs Pensieve switches NI 1.0, an expected loss; 2 cells),
+    T (tails: R19n vs each other arm, 36 cells per stratum).
+  * Estimator: per-window paired advantage (positive = R19n better); recording-clustered bootstrap within the stratum (analysis14 Boot
+    arithmetic, re-implemented exactly), B = 20000, seed 20090, the same resamples for every cell of a stratum.
     sup p = min(1, 2 min((1 + #{b <= 0}) / (B + 1), (1 + #{b >= 0}) / (B + 1))); NI p = min(1, 2 (1 + #{b + margin <= 0}) / (B + 1)).
-  * Failed sessions, per contrast (X first-named, Y second): ARM failure of X -> per metric the WORST value over the arms that played
-    the window; of Y -> the BEST value; HARNESS_PERSIST of either -> the window is dropped for that contrast.
-Levels (prereg 4.6), per run: SLOW WIN = every F-slow cell won/met; DO NO HARM = every F-normal cell met; R20 WINS (headline) =
-SLOW WIN and DO NO HARM, claimed only when reached in both runs; BIG SUCCESS = SLOW WIN and r20's slow Yin QoE gain over the best of
-the 5 released comparators >= 20 % of its mean.
+  * Failed sessions, per contrast (R19n first-named, the other arm second): ARM failure of R19n -> per metric the WORST value over the arms
+    that played the window; of the other arm -> the BEST value; HARNESS_PERSIST of either -> the window is dropped for that contrast.
+Levels (prereg 4.6), per run: SLOW WIN = every F-slow cell won/met; DO NO HARM = every F-normal cell met; R19n WINS (headline) = SLOW WIN
+and DO NO HARM, claimed only when reached in both runs; BIG SUCCESS = SLOW WIN and R19n's slow Yin QoE gain over the best of the 5 released
+comparators >= 20 % of its mean.
 Descriptive, never binding: natural-mix line, per-month table, sensitivities (complete case, symmetric worst imputation, seeds
-20091 to 20095), achieved power at the pre-named planning effects (power_v3.json).
+20091 to 20095), achieved power at the pre-named planning effects (power_v4.json).
 """
 from __future__ import annotations
 
@@ -51,23 +49,23 @@ SENS_SEEDS = (20091, 20092, 20093, 20094, 20095)
 ALPHA = 0.05
 CHUNK = 500
 ZBAR = {"browser": 2.81, "simulator": 4.0}
-N_STRATUM = {"browser": {"slow": 3250, "normal": 2000}, "simulator": {"slow": 8000, "normal": 4000}}   # prereg V3.2 section 9.1
+N_STRATUM = {"browser": {"slow": 3500, "normal": 3250}, "simulator": {"slow": 4000, "normal": 4000}}   # prereg V4 section 9.1
 STRATA = ("slow", "normal")
-CAND = "r20"
-CAND_OVERLAY = "r20b_5"      # prereg V3.2 section 1.1 (DECISIONS 2026-11-13 05:59 "candidate stays R20b")
 R19N = "ml"
+CAND = R19N                  # the tested arm (V4: R19n is the only ML arm)
+R19N_TREE = "4c6f982ecdcc8a99330939899b80acb277128995a89a6f8f9666ae1e4b026a93"   # R19n frozen tree (R19 identity table)
 R15 = "r15"
 R19_COMPARATORS = ("dashjs_throughput", "dashjs_bola", "robustmpc", "fugu")
 COMPARATORS = R19_COMPARATORS + ("pensieve",)
-EARLIER = (R19N, R15)
-OTHERS = EARLIER + COMPARATORS
+OTHERS = (R15,) + COMPARATORS
 ARMS = (CAND,) + OTHERS
 MAIN = ("any_stall", "vmaf_mean", "p1203_o46", "stall_count", "yin_qoe_bitrate")
 GUARDS = {"startup_time_s": 0.25, "switch_count": 1.0, "vmaf_p5": 1.0}
 MAIN_MARGIN = {"any_stall": 0.02, "stall_count": 0.05, "vmaf_mean": 0.5, "p1203_o46": 0.05, "yin_qoe_bitrate": 50.0}
-# F-slow: main-metric cell types of r20 vs each other arm (prereg 4.2; from the V3 power rule, fixed before any R20 data)
-SLOW_NI_MAIN = {("dashjs_bola", "stall_count")} | {(e, "p1203_o46") for e in EARLIER}
-SLOW_SECONDARY = {(e, m) for e in EARLIER for m in ("any_stall", "stall_count")} | {("pensieve", "switch_count")}   # V3.2: expected loss vs Pensieve
+# F-slow cell types of R19n vs each other arm (prereg V4 4.2; power_v4.py cell_types(), fixed before any R20 data).
+# Default: main metrics superiority, guards NI. Exceptions:
+SLOW_NI_MAIN = {("dashjs_bola", "stall_count")} | {(R15, m) for m in ("any_stall", "vmaf_mean", "p1203_o46", "yin_qoe_bitrate")}
+SLOW_SECONDARY = {(R15, "stall_count"), ("pensieve", "switch_count")}   # cannot be met at the planned size / expected loss
 # Replication (R19n vs released comparators): V2 cell types
 REPL_NI = {("slow", "dashjs_bola", "stall_count"): 0.05, ("normal", "dashjs_bola", "stall_count"): 0.05,
            ("normal", "fugu", "vmaf_mean"): 1.0, ("normal", "pensieve", "vmaf_mean"): 1.0}
@@ -80,7 +78,7 @@ BIG_YIN_GAIN = 0.20
 OK_STATUSES = ("ok", "ARM", "HARNESS_PERSIST")
 SCORE_KEYS = ("yin_qoe_bitrate", "rebuffer_ratio", "vmaf_mean", "p1203_o46", "stall_count", "stall_duration_s", "startup_time_s",
               "switch_count", "vmaf_p5", "worst_stall_s", "total_bytes")
-POWER_FILE = ROOT / "pipeline" / "r20" / "power" / "power_v3.json"
+POWER_FILE = ROOT / "pipeline" / "r20" / "power" / "power_v4.json"
 
 
 # ------------------------------------------------------------------ metrics
@@ -210,7 +208,7 @@ def cell_stats(d, bm, kind, margin, sided, comp_mean=None, x_mean=None):
 
 # ------------------------------------------------------------------ data assembly
 def norm_slot(s):
-    return {"r19n": R19N, "r20b": CAND}.get(s, s)
+    return {"r19n": R19N}.get(s, s)
 
 
 def load_report(rep: Path):
@@ -321,8 +319,6 @@ def primary_cells(stratum):
                 continue
             elif (y, m) in SLOW_NI_MAIN:
                 cells.append((CAND, y, m, "NI", MAIN_MARGIN[m]))
-            elif y in EARLIER and m not in ("vmaf_mean", "yin_qoe_bitrate"):
-                raise AssertionError(f"unregistered slow cell {y} {m}")
             else:
                 cells.append((CAND, y, m, "sup", 0.0))
         cells += [(CAND, y, m, "NI", mg) for m, mg in GUARDS.items() if not (stratum == "slow" and (y, m) in SLOW_SECONDARY)]
@@ -331,14 +327,6 @@ def primary_cells(stratum):
 
 def s1_cells():
     return [(CAND, y, m, "NI", GUARDS.get(m, MAIN_MARGIN.get(m))) for (y, m) in sorted(SLOW_SECONDARY)]
-
-
-def replication_cells(stratum):
-    cells = []
-    for c in COMPARATORS:
-        cells += [(R19N, c, m, "NI", REPL_NI[(stratum, c, m)]) if (stratum, c, m) in REPL_NI else (R19N, c, m, "sup", 0.0) for m in MAIN]
-        cells += [(R19N, c, m, "NI", mg) for m, mg in GUARDS.items()]
-    return cells
 
 
 def passed(c):
@@ -374,8 +362,6 @@ def analyse_stratum(wins, scores, run, b=B, seed=SEED, policy="asym", with_secon
     if with_secondary:
         if st == "slow":
             res["secondary_s1"] = run_family(wins, scores, s1_cells(), boot, 2, ZBAR[run], policy)
-        res["secondary_replication"] = run_family(wins, scores, replication_cells(st), boot, 2, ZBAR[run], policy)
-        res["replication_summary"] = family_summary(res["secondary_replication"], 40)
         res["secondary_tails"] = tail_family(wins, scores, boot, 2)
         res["tail_cells_not_shown_noninferior"] = sorted(f"{c['x']}>{c['y']}:{c['metric']}" for c in res["secondary_tails"] if not c["met"])
     return res
@@ -445,9 +431,9 @@ def check_report(prov, wins, scores, run, n_stratum):
             reasons.append("browser environment identity not single-valued")
         if not prov.get("env_hardware"):
             reasons.append("no worker hardware record (env_hardware) in the provenance (prereg section 12)")
-    co = prov.get("candidate_overlay") or {}
-    if co.get("name") != CAND_OVERLAY or len(str(co.get("sha256", ""))) != 64:
-        reasons.append(f"candidate_overlay {co} is not {{name: {CAND_OVERLAY}, sha256: <64 hex>}} (prereg 1.1)")
+    tree = ((prov.get("identity_table") or {}).get(R19N) or (prov.get("identity_table") or {}).get("r19n") or {}).get("tree_sha256")
+    if tree != R19N_TREE:
+        reasons.append(f"identity table: ml tree_sha256 {tree} != R19n {R19N_TREE[:12]}... (prereg 1)")
     if prov.get("natural_slow_share") is None:
         reasons.append("no natural_slow_share")
     if set(scores) != {w["i"] for w in wins}:
@@ -467,9 +453,9 @@ def verdict(prov, wins, scores, run, b=B, seed=SEED, sensitivities=True):
     void = len(persist) > 0.02 * len(wins)
     slow_win = by["slow"]["primary_summary"]["all_pass"]
     dnh = by["normal"]["primary_summary"]["all_pass"]
-    res = {"run": run, "B": b, "seed": seed, "zbar": ZBAR[run], "alpha_two_sided_per_family": ALPHA, "candidate_overlay": prov.get("candidate_overlay"),
-           "strata": by, "levels": {"slow_win": slow_win and not void, "do_no_harm": dnh and not void, "r20_wins_this_run": slow_win and dnh and not void,
-                                    "note": "the headline 'R20 wins' needs r20_wins_this_run in BOTH runs (prereg 4.6)"},
+    res = {"run": run, "B": b, "seed": seed, "zbar": ZBAR[run], "alpha_two_sided_per_family": ALPHA,
+           "strata": by, "levels": {"slow_win": slow_win and not void, "do_no_harm": dnh and not void, "r19n_wins_this_run": slow_win and dnh and not void,
+                                    "note": "the headline 'R19n wins' needs r19n_wins_this_run in BOTH runs (prereg 4.6)"},
            "big_success_slow": big_success(by["slow"]["primary"]),
            "natural_mix_descriptive": natural_mix(by, prov["natural_slow_share"]), "natural_slow_share": prov["natural_slow_share"],
            "per_month_descriptive": per_month(wins, scores), "achieved_power": achieved_power(by, run),
@@ -517,22 +503,22 @@ def main(argv=None):
         print(f"UNSEAL REFUSED: {marker} or an earlier r20_verdict.json exists (single look)"); return 3
     marker.write_text(json.dumps({"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "command": " ".join(sys.argv), "run": a.run}))
     res = verdict(prov, wins, scores, a.run)
-    res["provenance"] = {k: prov.get(k) for k in ("report_commit", "tips", "identity_table_sha256", "draw_files_sha256", "natural_slow_share", "candidate_overlay")}
+    res["provenance"] = {k: prov.get(k) for k in ("report_commit", "tips", "identity_table_sha256", "draw_files_sha256", "natural_slow_share", "identity_table")}
     res["code"] = {"commit": subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip(),
                    "r20_verdict_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
     (out / "r20_verdict.json").write_text(json.dumps(res, indent=1, default=float))
     lv = res["levels"]
-    print(f"[{a.run}] slow win {lv['slow_win']} | do no harm {lv['do_no_harm']} | r20 wins (this run) {lv['r20_wins_this_run']} | big success {res['big_success_slow']['big_success']}"
+    print(f"[{a.run}] slow win {lv['slow_win']} | do no harm {lv['do_no_harm']} | R19n wins (this run) {lv['r19n_wins_this_run']} | big success {res['big_success_slow']['big_success']}"
           + (" | VOID (HARNESS_PERSIST > 2 %)" if res["result_void"] else ""))
     return 0
 
 
 # ------------------------------------------------------------------ self-test
-GAIN = {CAND: 1.0, R19N: 0.85, R15: 0.8}
+GAIN = {R19N: 1.0, R15: 0.97}
 
 
 def _synthetic(n_per=60, effect=1.0, seed=1, fail=None):
-    """Synthetic report: 2 strata x n_per windows, 3 windows per recording. Gains (x effect): r20 1.0, R19n 0.85, R15 0.8, comparators 0."""
+    """Synthetic report: 2 strata x n_per windows, 3 windows per recording. Gains (x effect): R19n 1.0, R15 0.97, comparators 0."""
     rng = np.random.default_rng(seed)
     wins, scores = [], {}
     for st in STRATA:
@@ -541,11 +527,13 @@ def _synthetic(n_per=60, effect=1.0, seed=1, fail=None):
             w = {"i": i, "name": f"{st}rec{k // 3}#{k % 3}", "stratum": st, "month": "2026-01" if k % 2 else "2026-02",
                  "arms": {s: {"status": "ok"} for s in ARMS}}
             base = rng.normal(0, 1)
+            ml_noise = rng.normal(0, 0.3 if st == "slow" else 0.2)   # one stall draw shared by R19n and R15 (equal stall behaviour)
             sc = {}
             for s in ARMS:
                 g = effect * GAIN.get(s, 0.0)
-                st_g = effect * (1.0 if s in GAIN else 0.0)                 # stalls: r20, R19n, R15 equal; comparators worse
-                stalls = max(0, int(round(2 - 2 * st_g + rng.normal(0, 0.3)))) if st == "slow" else max(0, int(round(0.6 - 0.6 * st_g + rng.normal(0, 0.2))))
+                st_g = effect * (1.0 if s in GAIN else 0.0)                 # stalls: R19n and R15 equal; comparators worse
+                nz = ml_noise if s in GAIN else rng.normal(0, 0.3 if st == "slow" else 0.2)
+                stalls = max(0, int(round(2 - 2 * st_g + nz))) if st == "slow" else max(0, int(round(0.6 - 0.6 * st_g + nz)))
                 sc[s] = {"primary": {"yin_qoe_bitrate": 2000 + 800 * g + 50 * base + rng.normal(0, 30), "rebuffer_ratio": 0.0, "vmaf_mean": 85 + 4 * g + base + rng.normal(0, 0.1)},
                          "p1203_o46": 3.2 + 0.5 * g + rng.normal(0, 0.01), "stall_count": stalls, "stall_duration_s": 1.5 * stalls + abs(rng.normal(0, 0.2)),
                          "startup_time_s": 1.0 + rng.normal(0, 0.02), "switch_count": 10 - 5 * g + rng.normal(0, 0.2), "vmaf_p5": 70 + 5 * g + rng.normal(0, 0.3),
@@ -556,7 +544,7 @@ def _synthetic(n_per=60, effect=1.0, seed=1, fail=None):
             w["recording"] = w["name"].split("#")[0]
             wins.append(w); scores[i] = {"i": i, "arms": sc}
     prov = {"verdict_input": "OK", "arms": list(ARMS), "natural_slow_share": 0.04, "env_values": ["x"], "env_hardware": {"cpu": "x"},
-            "candidate_overlay": {"name": CAND_OVERLAY, "sha256": "0" * 64}}
+            "identity_table": {R19N: {"config": "r19n", "tree_sha256": R19N_TREE}}}
     return prov, wins, scores
 
 
@@ -577,11 +565,11 @@ def selftest(r19_report=None, r19_verdict=None):
     check(wv["primary"]["vmaf_mean"] == 80 and wv["stall_count"] == 2 and bv["primary"]["vmaf_mean"] == 90 and bv["stall_count"] == 0, "imputation worst/best")
     # registered cell lists
     ps, pn = primary_cells("slow"), primary_cells("normal")
-    check(len(ps) == 51 and len(pn) == 56 and len(s1_cells()) == 5 and len(replication_cells("slow")) == 40, "family sizes 51 / 56 / 5 / 40")
+    check(len(ps) == 46 and len(pn) == 48 and len(s1_cells()) == 2, "family sizes 46 / 48 / 2")
     kind = {(y, m): k for x, y, m, k, mg in ps}
-    check(kind[("dashjs_bola", "stall_count")] == "NI" and kind[(R19N, "p1203_o46")] == "NI" and kind[(R15, "yin_qoe_bitrate")] == "sup"
-          and kind[("pensieve", "stall_count")] == "sup" and (R19N, "any_stall") not in kind and ("pensieve", "switch_count") not in kind
-          and ("dashjs_bola", "switch_count") in kind and all(k == "NI" for *_, k, mg in pn), "V3.2 cell types")
+    check(kind[("dashjs_bola", "stall_count")] == "NI" and kind[(R15, "yin_qoe_bitrate")] == "NI" and kind[(R15, "switch_count")] == "NI"
+          and (R15, "stall_count") not in kind and ("pensieve", "switch_count") not in kind and kind[("pensieve", "stall_count")] == "sup"
+          and kind[("fugu", "vmaf_mean")] == "sup" and all(k == "NI" for *_, k, mg in pn) and all(x == R19N for x, *_ in ps), "V4 cell types")
     prov, wins, scores = _synthetic(effect=1.0)
     check(not check_report(prov, wins, scores, "browser", {"slow": 60, "normal": 60}), "synthetic report passes the checks")
     r1 = verdict(prov, wins, scores, "browser", sensitivities=False)
@@ -589,8 +577,8 @@ def selftest(r19_report=None, r19_verdict=None):
     check(json.dumps(r1, default=float) == json.dumps(r2, default=float), "deterministic in (B, seed)")
     check(r1["levels"]["slow_win"], f"strong effect: slow win {r1['strata']['slow']['primary_summary']['failed_cells'][:4]}")
     check(r1["levels"]["do_no_harm"], f"strong effect: do no harm {r1['strata']['normal']['primary_summary']['failed_cells'][:4]}")
-    check(r1["big_success_slow"]["big_success"] and r1["levels"]["r20_wins_this_run"], "strong effect: r20 wins and big success")
-    check(len(r1["strata"]["slow"]["secondary_tails"]) == 42 and len(r1["strata"]["slow"]["secondary_s1"]) == 5, "secondary sizes 42 / 5")
+    check(r1["big_success_slow"]["big_success"] and r1["levels"]["r19n_wins_this_run"], "strong effect: R19n wins and big success")
+    check(len(r1["strata"]["slow"]["secondary_tails"]) == 36 and len(r1["strata"]["slow"]["secondary_s1"]) == 2, "secondary sizes 36 / 2")
     prov0, wins0, scores0 = _synthetic(effect=0.0, seed=2)
     r0 = verdict(prov0, wins0, scores0, "browser", sensitivities=False)
     check(all(not c["won"] for c in r0["strata"]["slow"]["primary"] if c["type"] == "sup") and not r0["levels"]["slow_win"], "null effect: no superiority cell won, no slow win")
@@ -604,13 +592,13 @@ def selftest(r19_report=None, r19_verdict=None):
     provb, winsb, scoresb = _synthetic(); winsb[3]["arms"]["pensieve"]["status"] = "MISSING"
     check(any("neither a row" in r for r in check_report(provb, winsb, scoresb, "browser", {"slow": 60, "normal": 60})), "refuses an unclassified session")
     check(any("windows !=" in r for r in check_report(prov, wins, scores, "browser", N_STRATUM["browser"])), "refuses a wrong N")
-    provc, winsc, scoresc = _synthetic(); provc["candidate_overlay"] = {"name": "other", "sha256": "0" * 64}
-    check(any("candidate_overlay" in r for r in check_report(provc, winsc, scoresc, "browser", {"slow": 60, "normal": 60})), "refuses a report without the candidate overlay record")
+    provc, winsc, scoresc = _synthetic(); provc["identity_table"] = {R19N: {"config": "r19n", "tree_sha256": "0" * 64}}
+    check(any("tree_sha256" in r for r in check_report(provc, winsc, scoresc, "browser", {"slow": 60, "normal": 60})), "refuses a report whose ml slot is not the R19n tree")
     provr, winsr, scoresr = _synthetic()
     for w in winsr:
-        w["arms"]["r20b"] = w["arms"].pop(CAND)
+        w["arms"]["r19n"] = w["arms"].pop(CAND)
     provr2, winsr2, scoresr2 = provr, [dict(w, arms={norm_slot(k): v for k, v in w["arms"].items()}) for w in winsr], scoresr
-    check(all(CAND in w["arms"] for w in winsr2), "row name r20b is read as the r20 slot")
+    check(all(CAND in w["arms"] for w in winsr2), "row name r19n is read as the ml slot")
     provm, winsm, scoresm = _synthetic(); del scoresm[5]["arms"][CAND]["switch_count"]
     try:
         verdict(provm, winsm, scoresm, "browser", b=200, sensitivities=False); check(False, "NI incomplete refused")
