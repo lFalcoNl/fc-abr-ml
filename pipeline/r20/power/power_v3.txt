@@ -1,0 +1,59 @@
+slow main-metric cell types (r20 vs other):
+  r19n      any_stall=NI  vmaf_mean=sup  p1203=NI  stall_count=NI  yin_qoe=sup
+  r15       any_stall=NI  vmaf_mean=sup  p1203=NI  stall_count=NI  yin_qoe=sup
+  thr       any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup
+  bola      any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=NI  yin_qoe=sup
+  rmpc      any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup
+  fugu      any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup
+  pensieve  any_stall=sup  vmaf_mean=sup  p1203=sup  stall_count=sup  yin_qoe=sup
+browser slow   n= 1500 cells=52: P(family won) 0.093 [upper 0.410]; min NI cell power 0.543; P(all NI met) 0.407
+browser slow   n= 2000 cells=52: P(family won) 0.312 [upper 0.661]; min NI cell power 0.737; P(all NI met) 0.686
+browser slow   n= 3000 cells=52: P(family won) 0.744 [upper 0.912]; min NI cell power 0.936; P(all NI met) 0.933
+browser slow   n= 3250 cells=52: P(family won) 0.811 [upper 0.939]; min NI cell power 0.957; P(all NI met) 0.956
+browser slow   n= 3500 cells=52: P(family won) 0.862 [upper 0.958]; min NI cell power 0.972; P(all NI met) 0.971
+browser slow   n= 4000 cells=52: P(family won) 0.929 [upper 0.980]; min NI cell power 0.988; P(all NI met) 0.988
+browser normal n=  500 cells=56: P(family won) 0.415 [upper 0.944]; min NI cell power 0.717; P(all NI met) 0.415
+browser normal n= 1000 cells=56: P(family won) 0.971 [upper 1.000]; min NI cell power 0.986; P(all NI met) 0.971
+sim     slow   n= 4000 cells=52: P(family won) 0.209 [upper 0.795]; min NI cell power 0.458; P(all NI met) 0.209
+sim     slow   n= 6000 cells=52: P(family won) 0.532 [upper 0.950]; min NI cell power 0.730; P(all NI met) 0.532
+sim     slow   n= 8000 cells=52: P(family won) 0.789 [upper 0.990]; min NI cell power 0.888; P(all NI met) 0.789
+sim     slow   n=10000 cells=52: P(family won) 0.922 [upper 0.998]; min NI cell power 0.960; P(all NI met) 0.922
+sim     normal n= 4000 cells=56: P(family won) 1.000 [upper 1.000]; min NI cell power 1.000; P(all NI met) 1.000
+
+recommendation (Holm bound = Bonferroni critical values): {'browser_slow_in_grid_1500_2000_3000': None, 'browser_slow': 3250, 'browser_normal': 1000, 'sim_slow': 10000, 'browser_sessions': 34000}
+
+weakest cells, browser:
+  slow   n= 1500 r20 vs r19n      vmaf_mean   sup margin 0.0    effect +0.1086 sd 1.4027 power 0.381
+  slow   n= 1500 r20 vs bola      stall_count NI  margin 0.05   effect +0.2165 sd 3.0279 power 0.543
+  slow   n= 2000 r20 vs r19n      vmaf_mean   sup margin 0.0    effect +0.1086 sd 1.4027 power 0.564
+  slow   n= 1500 r20 vs r15       vmaf_mean   sup margin 0.0    effect +0.1309 sd 1.4027 power 0.623
+  normal n=  500 r20 vs fugu      stall_count NI  margin 0.05   effect +0.1310 sd 1.0386 power 0.717
+  normal n=  500 r20 vs pensieve  stall_count NI  margin 0.05   effect +0.1310 sd 1.0386 power 0.717
+  slow   n= 2000 r20 vs bola      stall_count NI  margin 0.05   effect +0.2165 sd 3.0279 power 0.737
+  slow   n= 2000 r20 vs r15       vmaf_mean   sup margin 0.0    effect +0.1309 sd 1.4027 power 0.808
+  slow   n= 3000 r20 vs r19n      vmaf_mean   sup margin 0.0    effect +0.1086 sd 1.4027 power 0.826
+  slow   n= 1500 r20 vs thr       startup_s   NI  margin 0.25   effect -0.1031 sd 1.2952 power 0.863
+  slow   n= 3250 r20 vs r19n      vmaf_mean   sup margin 0.0    effect +0.1086 sd 1.4027 power 0.867
+  slow   n= 1500 r20 vs bola      startup_s   NI  margin 0.25   effect -0.1007 sd 1.2934 power 0.879
+  slow   n= 3500 r20 vs r19n      vmaf_mean   sup margin 0.0    effect +0.1086 sd 1.4027 power 0.900
+  slow   n= 3000 r20 vs bola      stall_count NI  margin 0.05   effect +0.2165 sd 3.0279 power 0.936
+  slow   n= 4000 r20 vs r19n      vmaf_mean   sup margin 0.0    effect +0.1086 sd 1.4027 power 0.945
+  normal n=  500 r20 vs rmpc      stall_count NI  margin 0.05   effect +0.0650 sd 0.5184 power 0.949
+  slow   n= 3250 r20 vs bola      stall_count NI  margin 0.05   effect +0.2165 sd 3.0279 power 0.957
+  normal n=  500 r20 vs thr       vmaf_p5     NI  margin 1.0    effect +0.4390 sd 6.3516 power 0.959
+  slow   n= 2000 r20 vs thr       startup_s   NI  margin 0.25   effect -0.1031 sd 1.2952 power 0.962
+  slow   n= 3000 r20 vs r15       vmaf_mean   sup margin 0.0    effect +0.1309 sd 1.4027 power 0.965
+  slow   n= 1500 r20 vs r19n      yin_qoe     sup margin 0.0    effect +99.5839 sd 751.0344 power 0.967
+  slow   n= 2000 r20 vs bola      startup_s   NI  margin 0.25   effect -0.1007 sd 1.2934 power 0.969
+  normal n=  500 r20 vs fugu      vmaf_p5     NI  margin 1.0    effect -0.4626 sd 2.3107 power 0.970
+  normal n=  500 r20 vs pensieve  vmaf_p5     NI  margin 1.0    effect -0.4626 sd 2.3107 power 0.970
+
+weakest cells, simulator:
+  slow   r20 vs fugu      vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.458
+  slow   r20 vs pensieve  vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.458
+  slow   r20 vs fugu      vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.730
+  slow   r20 vs pensieve  vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.730
+  slow   r20 vs fugu      vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.888
+  slow   r20 vs pensieve  vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.888
+  slow   r20 vs fugu      vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.960
+  slow   r20 vs pensieve  vmaf_p5     NI  margin 1.0    effect -0.5599 sd 8.7105 power 0.960
