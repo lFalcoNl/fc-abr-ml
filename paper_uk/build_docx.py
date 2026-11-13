@@ -199,6 +199,17 @@ def fit_table(t, size):
                     r.font.name = FONT
                     if ri == 0:
                         r.font.bold = True
+            for mr in cell._tc.iter(qn("m:r")):  # formulas in a cell take the size of the cell text (Word)
+                rpr = OxmlElement("w:rPr")
+                fonts = OxmlElement("w:rFonts")
+                fonts.set(qn("w:ascii"), "Cambria Math")
+                fonts.set(qn("w:hAnsi"), "Cambria Math")
+                rpr.append(fonts)
+                for tag in ("w:sz", "w:szCs"):
+                    e = OxmlElement(tag)
+                    e.set(qn("w:val"), str(size * 2))
+                    rpr.append(e)
+                mr.find(qn("m:t")).addprevious(rpr)
 
 
 def bars_for_libreoffice(body) -> None:
@@ -207,17 +218,22 @@ def bars_for_libreoffice(body) -> None:
     for d in body.findall(".//" + qn("m:d")):
         dpr = d.find(qn("m:dPr"))
         beg = dpr.find(qn("m:begChr")) if dpr is not None else None
-        if beg is None or beg.get(qn("m:val")) != "|":
+        if beg is None or beg.get(qn("m:val")) not in ("|", "["):
             continue
+        end = dpr.find(qn("m:endChr"))
+        chars = (beg.get(qn("m:val")), end.get(qn("m:val")) if end is not None else beg.get(qn("m:val")))
         parent, idx = d.getparent(), d.getparent().index(d)
         parts = []
         for e in d.findall(qn("m:e")):
             parts.extend(list(e))
         bars = []
-        for _ in range(2):
+        for ch in chars:
             r = OxmlElement("m:r")
+            rpr = OxmlElement("m:rPr")
+            rpr.append(OxmlElement("m:nor"))
+            r.append(rpr)
             t = OxmlElement("m:t")
-            t.text = "\u2223"
+            t.text = ch
             r.append(t)
             bars.append(r)
         parent.remove(d)
@@ -247,6 +263,30 @@ def upright_names_for_libreoffice(body) -> None:
         r.find(qn("m:rPr")).insert(0, OxmlElement("m:nor"))
 
 
+def decimals_for_libreoffice(body) -> None:
+    """A decimal number (digits, comma, digits in three runs) as one normal-text run, for the PDF copy only:
+    LibreOffice sets the comma as a separator with a gap before it."""
+    def text(r):
+        t = r.find(qn("m:t")) if r is not None and r.tag == qn("m:r") else None
+        return t.text if t is not None and t.text else ""
+
+    for r in list(body.iter(qn("m:r"))):
+        if r.getparent() is None or not text(r).isdigit():
+            continue
+        c = r.getnext()
+        f = c.getnext() if c is not None else None
+        if text(c) != "," or not text(f).isdigit():
+            continue
+        r.find(qn("m:t")).text = text(r) + "," + text(f)
+        c.getparent().remove(c)
+        f.getparent().remove(f)
+        rpr = r.find(qn("m:rPr"))
+        if rpr is None:
+            rpr = OxmlElement("m:rPr")
+            r.insert(0, rpr)
+        rpr.insert(0, OxmlElement("m:nor"))
+
+
 def make_pdf() -> None:
     """PDF via LibreOffice from a temporary copy of the .docx with the |x| workaround applied."""
     pdf = OUT.with_suffix(".pdf")
@@ -255,6 +295,7 @@ def make_pdf() -> None:
         d2 = Document(str(OUT))
         bars_for_libreoffice(d2.element.body)
         upright_names_for_libreoffice(d2.element.body)
+        decimals_for_libreoffice(d2.element.body)
         d2.save(str(src))
         subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -273,7 +314,7 @@ def number_formulas(doc, nums) -> None:
         tbl = t._tbl
         p._p.addprevious(tbl)
         tpr = tbl.tblPr
-        for tag in ("w:tblStyle", "w:tblBorders", "w:tblLayout", "w:tblW", "w:tblCellMar"):
+        for tag in ("w:tblStyle", "w:tblBorders", "w:tblLayout", "w:tblW", "w:tblCellMar", "w:tblLook"):
             for e in tpr.findall(qn(tag)):
                 tpr.remove(e)
         tw = OxmlElement("w:tblW"); tw.set(qn("w:w"), str(TEXT_W)); tw.set(qn("w:type"), "dxa"); tpr.append(tw)
@@ -282,6 +323,13 @@ def number_formulas(doc, nums) -> None:
         for side in ("left", "right"):
             e = OxmlElement(f"w:{side}"); e.set(qn("w:w"), "0"); e.set(qn("w:type"), "dxa"); mar.append(e)
         tpr.append(mar)
+        nob = OxmlElement("w:tblBorders")  # explicit: Word must not take the rule of the default table style
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            e = OxmlElement(f"w:{side}"); e.set(qn("w:val"), "nil"); nob.append(e)
+        lay.addprevious(nob)
+        look = OxmlElement("w:tblLook"); look.set(qn("w:val"), "0000"); look.set(qn("w:firstRow"), "0")
+        look.set(qn("w:lastRow"), "0"); look.set(qn("w:firstColumn"), "0"); look.set(qn("w:lastColumn"), "0")
+        look.set(qn("w:noHBand"), "0"); look.set(qn("w:noVBand"), "0"); tpr.append(look)
         for cell, w in zip(t.rows[0].cells, (TEXT_W - w_num, w_num)):
             cell.width = w * 635  # EMU
             tcpr = cell._tc.get_or_add_tcPr()
@@ -307,6 +355,10 @@ def main() -> None:
         s = SRC.read_text(encoding="utf-8")
         s = re.sub(r"^<!--.*?-->\s*\n", "", s, flags=re.M)
         s = re.sub(r'^title: .*\n', "", s, count=1, flags=re.M)  # the title is the first heading, not a Title block
+        # non-breaking space: thousands groups, number + unit, «табл./рис./п./пп.» + number
+        s = re.sub(r"(\d) (?=\d{3}(?!\d))", "\\1\u00a0", s)
+        s = re.sub(r"(\d) (?=(?:с|мс|кбіт/с|Мбіт/с|кбіт|МБ|р\.|рр\.|бала|ум\. од\.)(?![\w/]))", "\\1\u00a0", s)
+        s = re.sub(r"\b(табл\.|рис\.|пп?\.) (?=\d)", "\\1\u00a0", s)
         # the formula number leaves the equation object: it is set at the right margin by number_formulas()
         eq_nums = re.findall(r",\s*\\qquad \((\d+)\)\$\$", s)
         s = re.sub(r",\s*\\qquad \((\d+)\)\$\$", r",$$", s)
@@ -394,6 +446,8 @@ def main() -> None:
                 r.font.size = Pt(8)
         elif "\n" in p.text and p.style.name in ("Body Text", "First Paragraph"):  # affiliation with a line break
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+            p.paragraph_format.left_indent = Mm(12.5)
+            p.paragraph_format.first_line_indent = Mm(0)
         elif p.text.startswith("де ") and p.style.name in ("Body Text", "First Paragraph"):
             p.paragraph_format.first_line_indent = Mm(0)
     number_formulas(doc, eq_nums)
