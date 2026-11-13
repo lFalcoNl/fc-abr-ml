@@ -268,6 +268,34 @@ def main() -> None:
                 sp = OxmlElement("w:spacing")
                 ppr.append(sp)
             sp.set(qn("w:before"), "120")
+    for p in list(doc.paragraphs):  # «Таблиця N» on its own line on the right, the title bold and centred below it
+        m = re.match(r"Таблиця (\d+) – ", p.text) if p.style.name == "Table Caption" else None
+        if not m:
+            continue
+        first = p.runs[0]
+        assert first.text.startswith(m.group(0)), first.text
+        first.text = first.text[len(m.group(0)):]
+        mm = re.search(r" \((?!\d+\))", first.text)  # the explanation in brackets stays in regular weight
+        cut = mm.start() if mm else -1
+        if cut > 0:
+            new = OxmlElement("w:r")
+            rpr = first._r.find(qn("w:rPr"))
+            if rpr is not None:
+                new.append(rpr.__deepcopy__({}))
+            t = OxmlElement("w:t")
+            t.set(qn("xml:space"), "preserve")
+            t.text = first.text[cut:]
+            new.append(t)
+            first._r.addnext(new)
+            first.text = first.text[:cut]
+        first.bold = True
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(0)
+        num = p.insert_paragraph_before(f"Таблиця {m.group(1)}", style=p.style)
+        num.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        num.paragraph_format.space_before = Pt(6)
+        num.paragraph_format.space_after = Pt(0)
+        num.paragraph_format.keep_with_next = True
     in_refs = False  # the two reference lists are set in 10 pt
     for p in doc.paragraphs:
         if p.style.name.startswith("Heading"):
