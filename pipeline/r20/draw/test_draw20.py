@@ -31,7 +31,7 @@ def load():
 
 
 D = load()
-P = {"seed": 7, "n_months": 8, "n_reserve": 2, "sim_per_stratum": 80, "browser_slow": 20, "browser_normal": 10, "keep_per_month": 400}
+P = {"seed": 7, "n_months": 8, "n_reserve": 0, "sim_slow": 84, "sim_normal": 40, "browser_slow": 27, "browser_normal": 10, "keep_per_month": 400, "natural_share_prefix": 200}
 PER_MONTH = 400
 SHARES, FAIL = {}, set()
 
@@ -100,13 +100,13 @@ def main():
     pool = D.pool20()
     used, src = D.used_months_r19()
     assert len(D.D19.POOL) == 21 and len(pool) == 21 - len(used & set(D.D19.POOL)), (len(pool), src)
-    assert src["r19_draw"] == 10 and src["r19_dry_run"] == 1 and len(pool) == 10, src
+    assert src["r19_draw"] == 10 and src["r19_dry_run"] == 1 and src["r20_ruled_used"] == 2 and len(pool) == 8, src
     assert not set(pool) & set(json.loads((ROOT / "pipeline/r19/draw/DRAW19.json").read_text())["draw_months"])
     print("a: pool months", len(pool), "used sources", src)
     ex = D.EXCL20
     D.EXCL20 = base / "ex20.json"
     D.EXCL20.write_text(json.dumps({"months": {pool[0]: "test"}}))
-    assert len(D.pool20()) == 9
+    assert len(D.pool20()) == 9   # the scratch exclusion file names one month instead of the two ruled months
     D.EXCL20 = ex
     # (b) guards
     t = base / "g1"; t.mkdir()
@@ -159,16 +159,22 @@ def main():
     d = json.loads((t / "draw20.json").read_text())
     rec = json.loads((t / "DRAW20.json").read_text())
     w = d["windows"]
-    assert d["n"] == len(w) == 160 and sum(x["stratum"] == "slow" for x in w) == 80
-    assert [x["i"] for x in w] == list(range(160)) and all(x["seed"] == x["i"] % 5 for x in w)
+    assert d["n"] == len(w) == 124 and sum(x["stratum"] == "slow" for x in w) == 84
+    assert [x["i"] for x in w] == list(range(124)) and all(x["seed"] == x["i"] % 5 for x in w)
     b = [x for x in w if x["browser"]]
-    assert d["n_browser"] == 30 and sum(x["stratum"] == "slow" for x in b) == 20 and sum(x["stratum"] == "normal" for x in b) == 10
-    assert len(rec["order"]) == 10 and len(set(rec["order"])) == 10 and set(rec["order"]) <= set(pool) and rec["draw_months"] == rec["order"][:8]
-    assert all(rec["months"][m]["slow"] == 10 and rec["months"][m]["normal"] == 10 for m in rec["draw_months"])
+    assert d["n_browser"] == 37 and sum(x["stratum"] == "slow" for x in b) == 27 and sum(x["stratum"] == "normal" for x in b) == 10
+    assert len(rec["order"]) == 8 and len(set(rec["order"])) == 8 and set(rec["order"]) <= set(pool) and rec["draw_months"] == rec["order"]
+    dm = rec["draw_months"]                                       # quotas: 84 slow = 11,11,11,11,10,10,10,10; 40 normal = 5 each; browser 27 slow = 4,4,4,3,..
+    assert [rec["months"][m]["slow"] for m in dm] == [11] * 4 + [10] * 4 and all(rec["months"][m]["normal"] == 5 for m in dm)
+    for k, m in enumerate(dm):                                   # browser = the first windows of each stratum of the month in hash order
+        for st, q in (("slow", 4 if k < 3 else 3), ("normal", 2 if k < 2 else 1)):
+            mw = sorted((x for x in w if x["month"] == m and x["stratum"] == st), key=lambda x: (x["set"].endswith("x"), x["pos"]))
+            assert [x["browser"] for x in mw] == [True] * q + [False] * (len(mw) - q), (m, st)
+    assert rec["natural_slow_share_counts"]["classified"] == 8 * 200
     assert hashlib.sha256((t / "draw20_windows.npz").read_bytes()).hexdigest() == d["npz_sha256"] == (t / "draw20_windows.sha256").read_text().split()[0]
     assert hashlib.sha256((t / "draw20.json").read_bytes()).hexdigest() == (t / "draw20.json.sha256").read_text().split()[0]
     z = np.load(t / "draw20_windows.npz")
-    assert z["cap"].shape == (160, 240) and list(z["names"]) == [x["name"] for x in w]
+    assert z["cap"].shape == (124, 240) and list(z["names"]) == [x["name"] for x in w]
     print("c: outputs ok; natural slow share", round(rec["natural_slow_share"], 3))
     # (d) restart and single draw
     first = files(t)
@@ -185,7 +191,7 @@ def main():
     SHARES[order[1]] = 0.01
     run(t)
     rec = json.loads((t / "DRAW20.json").read_text())
-    assert rec["shortfall"] and json.loads((t / "draw20.json").read_text())["n"] == 160
+    assert rec["shortfall"] and json.loads((t / "draw20.json").read_text())["n"] == 124
     print("e: shortfall pass 1 entries:", len(rec["shortfall"]))
     t = base / "e2"; t.mkdir()
     for m in order[:8]:
@@ -195,9 +201,17 @@ def main():
     assert any(s.get("extension") for s in rec["shortfall"]), rec["shortfall"]
     print("e: shortfall pass 2 used:", sum(bool(s.get("extension")) for s in rec["shortfall"]), "extension entries")
     SHARES.clear()
-    # (f) reserve rule
-    t = base / "f"; t.mkdir()
+    # (f) reserve rule: with no reserve (registered n_reserve 0) a failed month exits; with 2 reserves (scratch: the ruled months readmitted) it substitutes
+    t = base / "f0"; t.mkdir()
     FAIL.add(order[0])
+    print("f: no reserve, failed month:", refuse(lambda: run(t))[:60])
+    assert not (t / "draw20.json").exists()
+    D.EXCL20 = base / "none.json"
+    D.EXCL20.write_text(json.dumps({"months": {}}))
+    P["n_reserve"] = 2
+    order = D.month_order(P)
+    FAIL.clear(); FAIL.add(order[0])
+    t = base / "f"; t.mkdir()
     run(t)
     rec = json.loads((t / "DRAW20.json").read_text())
     assert rec["substitutions"][0]["substituted"] == order[0] and rec["substitutions"][0]["by"] == order[8]
@@ -206,6 +220,8 @@ def main():
     print("f: reserves exhausted:", refuse(lambda: run(t))[:60])
     assert not (t / "draw20.json").exists()
     FAIL.clear()
+    P["n_reserve"] = 0
+    D.EXCL20 = ex
     shutil.rmtree(base)
     print("TEST_DRAW20_OK")
 

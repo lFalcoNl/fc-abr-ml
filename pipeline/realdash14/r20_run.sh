@@ -19,7 +19,7 @@ BR=${R20_BR:-r20}
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 python3 -I realdash14/sealed_guard.py > /dev/null || { echo "R20_FAILED sealed_guard $K"; exit 1; }
-python3 -I realdash14/r19_sealed_check.py > /dev/null || { echo "R20_FAILED sealed or protected name in the tree $K"; exit 1; }
+python3 -I realdash14/r20_sealed_check.py > /dev/null || { echo "R20_FAILED sealed or protected name in the tree $K"; exit 1; }
 if [ "${R20_LOCALTEST:-0}" = 1 ]; then
   [ -n "${R20_IDS:-}" ] || { echo "R20_FAILED local test needs R20_IDS"; exit 1; }
   TIERDIR=pipeline/r19/draw; NAME=draw19; PEND=--allow-pending
@@ -37,6 +37,7 @@ ARMS=$(python3 -I realdash14/r20_kit_identity.py --arms $PEND) || { echo "R20_FA
 python3 -I realdash14/r20_kit_identity.py --check-frozen > /tmp/r20_check_$K.txt 2>&1 && grep -q "^FROZEN OK" /tmp/r20_check_$K.txt || { echo "R20_FAILED identity (frozen base / tree hash): $(tail -2 /tmp/r20_check_$K.txt | tr '\n' ' ')"; exit 1; }
 export RD14_FCABR_CONFIG=$(python3 -I realdash14/r20_kit_identity.py --primary-config)
 export RD14_ML_CONFIGS=$(python3 -I realdash14/r20_kit_identity.py --ml-configs)
+export R20_CANDIDATE_OVERLAY=$(python3 -I realdash14/r20_kit_identity.py --candidate-overlay) || { echo "R20_FAILED candidate overlay record"; exit 1; }   # rows: candidate_overlay + env_hardware
 sh pipeline/realdash14/materialize_r20.sh "$TIERDIR/$NAME.json" "$TIERDIR/${NAME}_windows.npz" "$TIERDIR/${NAME}_windows.sha256" > /dev/null || { echo "R20_FAILED materialize $K"; exit 1; }
 export RD17_DATA=${RD17_DATA:-/home/user/r17data}
 [ "$(sha256sum "$RD17_DATA/$NAME.json" | cut -d' ' -f1)" = "$JSHA" ] || { echo "R20_FAILED $NAME.json sha256 differs from the launch line"; exit 1; }

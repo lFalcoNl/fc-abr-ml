@@ -52,6 +52,18 @@ DEC_COLS = ["k", "buffer_s", "playing", "rung", "r20_a", "decide_ms", "last_rung
 REMOTE = os.environ.get("R20P_REMOTE", "origin")          # the remote rows are pushed to (workers: origin = the canonical repo)
 
 
+def env_hardware() -> dict:
+    """Worker hardware record (prereg V3 section 12: report provenance `env_hardware`): CPU model, cores, RAM, OS and kernel, Python, image digest."""
+    import platform
+    cpu = next((x.split(":", 1)[1].strip() for x in open("/proc/cpuinfo") if x.startswith("model name")), platform.processor())
+    mem = next((int(x.split()[1]) // 1024 for x in open("/proc/meminfo") if x.startswith("MemTotal")), None)
+    osr = dict(x.rstrip("\n").split("=", 1) for x in open("/etc/os-release") if "=" in x) if Path("/etc/os-release").exists() else {}
+    img = next((os.environ[k] for k in ("CCR_IMAGE_DIGEST", "IMAGE_DIGEST", "CONTAINER_IMAGE_DIGEST", "CLAUDE_CODE_IMAGE") if os.environ.get(k)), None)
+    return {"cpu_model": cpu, "cores": os.cpu_count(), "ram_mb": mem, "os": osr.get("PRETTY_NAME", "").strip('"'), "kernel": platform.release(),
+            "python": platform.python_version(), "image_digest": img or "unavailable (no image digest exposed in the container environment)",
+            "machine": platform.machine()}
+
+
 def sh(*cmd: str, env: dict | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, cwd=REPO, capture_output=True, text=True, env=env)
 
@@ -292,6 +304,8 @@ def main() -> None:
     kit = sh("git", "rev-parse", "HEAD").stdout.strip()
     meta = {"kit_sha": kit, "slice_kind": sl.get("kind"), "slice": sl.get("slice"), "slice_sha256": hashlib.sha256(Path(a.jobs).read_bytes()).hexdigest(),
             "play_s": a.play_s, "ml_configs": {"ml": os.environ.get("RD14_FCABR_CONFIG"), **json.loads(os.environ.get("RD14_ML_CONFIGS", "{}"))}}
+    if os.environ.get("R20_CANDIDATE_OVERLAY"):                       # R20 kit: report provenance fields of the prereg (candidate_overlay, env_hardware), every row
+        meta.update(candidate_overlay=json.loads(os.environ["R20_CANDIDATE_OVERLAY"]), env_hardware=env_hardware(), warmup_on=os.environ.get("RD14_WARMUP") == "1")
     t0 = time.time()
     try:
         n, n_err = play(jobs, wins, a.lanes, Path(a.outdir) / f"{a.tag}.jsonl", a.push_branch, a.play_s, meta)

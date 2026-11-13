@@ -16,21 +16,26 @@ Pool (POOL20): the 21 months of the 2025-2026 pool of R19 (draw19.POOL: 2025-01 
   pipeline/r20/draw/EXCLUDED_MONTHS_R20.json (months the coordinator rules used before the freeze; empty by default).
   DRAW19.json, draw19.json, EXCLUDED_MONTHS.json, draw18.json, draw19.py and draw14.py are sha256-pinned (PINS20).  The pool is NOT printed by
   any mode except --go (the draw itself) and --check-listing (month names are listing metadata; no order is computed there).
-Procedure (seed and sizes from DRAW20_PARAMS.json; defaults seed 20, 8 draw months + 2 reserves, 4000 + 4000 simulator windows, browser 2000 slow + 1000 normal):
+Procedure (seed and sizes from DRAW20_PARAMS.json: seed 20, 8 draw months + 0 reserves, simulator 10,000 slow + 4,000 normal, browser 3,250 + 1,000, KEEP_M 60,000):
  1. order = random.Random(SEED).sample(sorted(POOL20), N_MONTHS + N_RESERVE); first N_MONTHS = draw months, last N_RESERVE = reserves.  Written to
     DRAW20.json BEFORE any download.  Reserve rule, restart rule and single-draw rule exactly as R19 (draw19.py docstring steps 1 and 7).
  2. Every draw month: first week (days 01..07), puffer6 hash order, first KEEP_M kept, classified on the fly by draw14.is_slow (the R19 strata).
  3. Eligible = recording not in the R18 draw (draw18.json) and not in the R19 draw (draw19.json).  Month-disjointness carries the rest.
- 4. Per month: first PER = sim_per_stratum / N_MONTHS eligible slow and first PER eligible normal windows in hash order (cross-checked against
-    draw14.enrich_select).  Shortfall: pass 1 (more slow windows of the kept prefixes, seeded month order), pass 2 (days 08..end, sets r20_YYYY-MMx).
- 5. Simulator tier: N_SIM = 2 * sim_per_stratum windows.  Analysis order: sort by (month position, extension flag, hash position), then
-    random.Random("<SEED>:enrich").shuffle; list id i = position; seed = i % 5.  Browser tier = the first browser_slow slow and the first
-    browser_normal normal windows in list-id order (a subset of the simulator tier; flag "browser": true in draw20.json).
+ 4. Per month (idx = position among the draw months): the first quota(sim_slow) eligible slow and the first quota(sim_normal) eligible normal windows
+    in hash order, quota(n) = n // N_MONTHS + (1 for the first n % N_MONTHS months); the balanced part is cross-checked against draw14.enrich_select.
+    Shortfall: pass 1 (more slow windows of the kept prefixes, seeded month order), pass 2 (days 08..end, sets r20_YYYY-MMx).
+ 5. Simulator tier: sim_slow + sim_normal windows.  Browser tier (prereg V3 section 2): per month, the first quota(browser_slow) slow and the first
+    quota(browser_normal) normal selected windows in (extension flag, hash position) order; if a month cannot supply its browser quota, the rest
+    comes from the next unflagged windows of that stratum in (month position, extension, hash) order (logged).  Analysis order: sort by (month
+    position, extension flag, hash position), then random.Random("<SEED>:enrich").shuffle; list id i = position; seed = i % 5.
+    natural_slow_share = slow share of the first natural_share_prefix (20,000) kept windows of each first week (as R19).
  6. Outputs (pipeline/r20/draw/): DRAW20.json (record), draw20.json {source, n, n_browser, npz_sha256, windows}, draw20_windows.npz
     (set, pos, names, cap, rtt; all N_SIM windows), draw20_windows.sha256, draw20.json.sha256.  draw20.json is written last (its existence = done).
 Modes:
   python3 -I pipeline/r20/draw/draw20.py --check            pins, pool size, exclusion size (no months printed, no order, no download)
   python3 -I pipeline/r20/draw/draw20.py --check-listing    bucket LISTINGS of the pool months only (never an object's content): writes / compares LISTING20.json
+  python3 -I pipeline/r20/draw/draw20.py --feasibility      from LISTING20.json (file sizes) and the R19 per-month counts only (no trace content, no order):
+                                                            can the pool supply the quotas within KEEP_M?  writes FEASIBILITY20.json
   python3 -I pipeline/r20/draw/draw20.py --go               the single draw (refuses unless every guard above passes)"""
 import datetime as dt
 import hashlib
@@ -96,11 +101,16 @@ D19 = load_d19()
 
 def params(path: Path | None = None) -> dict:
     p = json.loads(Path(path or PARAMS).read_text())
-    for k in ("seed", "n_months", "n_reserve", "sim_per_stratum", "browser_slow", "browser_normal", "keep_per_month"):
+    for k in ("seed", "n_months", "sim_slow", "sim_normal", "browser_slow", "browser_normal", "keep_per_month", "natural_share_prefix"):
         assert isinstance(p.get(k), int) and p[k] > 0, f"DRAW20_PARAMS: {k} must be a positive integer"
-    assert p["sim_per_stratum"] % p["n_months"] == 0, "sim_per_stratum must be a multiple of n_months"
-    assert p["browser_slow"] <= p["sim_per_stratum"] and p["browser_normal"] <= p["sim_per_stratum"], "browser tier must be a subset of the simulator tier"
+    assert isinstance(p.get("n_reserve"), int) and p["n_reserve"] >= 0, "DRAW20_PARAMS: n_reserve must be an integer >= 0"
+    assert p["browser_slow"] <= p["sim_slow"] and p["browser_normal"] <= p["sim_normal"], "browser tier must be a subset of the simulator tier"
     return p
+
+
+def quota(n: int, n_months: int, idx: int) -> int:
+    """Equal quota per month: n // n_months, plus 1 for the first n % n_months months in draw order (idx = 0-based position among the draw months)."""
+    return n // n_months + (1 if idx < n % n_months else 0)
 
 
 def used_months_r19() -> tuple[set, dict]:
@@ -212,9 +222,56 @@ def check_listing(list_month=None, path: Path | None = None) -> str:
     return "MATCH"
 
 
+def feasibility(p: dict) -> dict:
+    """Before the freeze (prereg V3 section 2): from FILE LISTINGS only. Calibration on the R19 draw months (already read): windows per MB of first-week
+    video_sent (DRAW19 windows_seen / LISTING19 sizes) and the slow share of the kept windows (kept_slow / kept). Applied to each pool month's
+    first-week video_sent MB (LISTING20): estimated windows in the first week, and slow windows within KEEP_M at the lowest and at the median R19
+    share, against the per-month slow quota. No object content is read and no month order is computed."""
+    rec19 = json.loads(DRAW19_REC.read_text())
+    lst19 = json.loads((ROOT / "pipeline/r14/w3/r19/LISTING19.json").read_text())["objects"]
+    lst20 = json.loads(LISTING.read_text())
+    assert lst20["pool"] == pool20(), "LISTING20.json pool differs from the current pool (rerun --check-listing after the pool changed)"
+
+    def week_mb(objs, month):
+        return sum(o["size"] for n, o in objs.items() if n.startswith(month + "-") and "/video_sent_" in n and int(n[8:10]) <= 7) / 1e6
+
+    cal = []
+    for m in rec19["draw_months"]:
+        v = rec19["months"][m]
+        cal.append({"windows_per_mb": v["windows_seen"] / week_mb(lst19, m), "kept_slow_share": v["kept_slow"] / v["kept"],
+                    "slow_share_all": v["eligible_slow_all"] / v["windows_seen"]})
+    wpm = min(c["windows_per_mb"] for c in cal)
+    sh = sorted(c["kept_slow_share"] for c in cal)
+    lo, med = sh[0], sh[len(sh) // 2]
+    qs = max(quota(p["sim_slow"], p["n_months"], k) for k in range(p["n_months"]))
+    qn = max(quota(p["sim_normal"], p["n_months"], k) for k in range(p["n_months"]))
+    months = {}
+    for m in lst20["pool"]:
+        w = week_mb(lst20["objects"], m) * wpm
+        kept = min(p["keep_per_month"], w)
+        months[m] = {"first_week_video_sent_mb": round(week_mb(lst20["objects"], m), 1), "est_windows_first_week": int(w), "est_kept": int(kept),
+                     "est_slow_in_kept_low": int(kept * lo), "est_slow_in_kept_median": int(kept * med), "est_normal_in_kept_low": int(kept * (1 - sh[-1])),
+                     "slow_quota": qs, "normal_quota": qn, "ok_low": kept * lo >= qs and kept * (1 - sh[-1]) >= qn}
+    n_ok = sum(v["ok_low"] for v in months.values())
+    return {"basis": "file listings (LISTING20.json sizes) + R19 per-month counts (DRAW19.json, LISTING19.json); no object content read, no month order computed",
+            "calibration": {"windows_per_mb_min": round(wpm, 1), "kept_slow_share_min": round(lo, 4), "kept_slow_share_median": round(med, 4),
+                            "kept_slow_share_max": round(sh[-1], 4), "r19_months": len(cal)},
+            "params": {k: p[k] for k in ("n_months", "n_reserve", "sim_slow", "sim_normal", "browser_slow", "browser_normal", "keep_per_month")},
+            "pool_months": len(months), "months_ok_at_lowest_share": n_ok, "months": months,
+            "verdict": ("FEASIBLE: every pool month is expected to supply its slow and normal quota within KEEP_M at the lowest R19 slow share"
+                        if n_ok == len(months) else
+                        f"AT RISK: {len(months) - n_ok} pool month(s) may fall short at the lowest R19 share; the registered shortfall passes "
+                        "(more slow windows of the other months' kept prefixes, then days 08..end) apply")}
+
+
 # ------------------------------------------------------------------------------------------------ the draw
 def main(list_month=None, guards=True):
     p = params()
+    if "--feasibility" in sys.argv:
+        f = feasibility(p)
+        (HERE / "FEASIBILITY20.json").write_text(json.dumps(f, indent=1, sort_keys=True) + "\n")
+        print(json.dumps({k: f[k] for k in ("calibration", "pool_months", "months_ok_at_lowest_share", "verdict")}))
+        return
     if "--check-listing" in sys.argv:
         check_listing(list_month)
         return
@@ -236,8 +293,7 @@ def main(list_month=None, guards=True):
     D19.pins_check()
     check_listing(list_month)
     SEED, N_MONTHS, N_RES = p["seed"], p["n_months"], p["n_reserve"]
-    PER = p["sim_per_stratum"] // N_MONTHS
-    N_SIM = 2 * p["sim_per_stratum"]
+    N_SIM = p["sim_slow"] + p["sim_normal"]
     D19.KEEP_M = p["keep_per_month"]                                             # stream() reads the module global at call time
     tag = f"r{SEED}_"
     order = month_order(p)
@@ -249,7 +305,8 @@ def main(list_month=None, guards=True):
         rec.update(months={}, shortfall=[], substitutions=[], restarts=old.get("restarts", []) + [dt.datetime.now(dt.timezone.utc).isoformat()])
         print(f"[draw20] RESTART {len(rec['restarts'])}: DRAW20.json reused, month order identical", flush=True)
     else:
-        rec = {"seed": SEED, "order": order, "per_month": [PER, PER], "n_sim": N_SIM, "keep_per_month": p["keep_per_month"], "params": p,
+        rec = {"seed": SEED, "order": order, "per_month": {"slow": [quota(p["sim_slow"], N_MONTHS, k) for k in range(N_MONTHS)],
+                                                           "normal": [quota(p["sim_normal"], N_MONTHS, k) for k in range(N_MONTHS)]}, "n_sim": N_SIM, "keep_per_month": p["keep_per_month"], "params": p,
                "utc_order_written": dt.datetime.now(dt.timezone.utc).isoformat(), "months": {}, "shortfall": [], "substitutions": []}
     rec["registered"], rec["freeze_check"] = reg, frz
     rec["listing_sha256"] = hashlib.sha256(LISTING.read_bytes()).hexdigest()
@@ -267,7 +324,9 @@ def main(list_month=None, guards=True):
     def eligible(month, ext):
         items, (total, es, en, ks) = D19.stream(D19.days_of(month, ext), is_slow, excl)
         el = [(pos, nm, cap, rtt, is_slow(cap)) for pos, (nm, cap, rtt) in enumerate(items) if rec_of(nm) not in excl]
-        return el, {"windows_seen": total, "eligible_slow_all": es, "eligible_normal_all": en, "kept": len(items), "kept_slow": ks}
+        pre = items[: p["natural_share_prefix"]]
+        return el, {"windows_seen": total, "eligible_slow_all": es, "eligible_normal_all": en, "kept": len(items), "kept_slow": ks,
+                    "natural_prefix": len(pre), "natural_prefix_slow": int(sum(bool(is_slow(c)) for _, c, _ in pre))}
 
     def take(month, ext, el, k_slow, k_norm, skip_slow=0):
         slow = [w for w in el if w[4]][skip_slow:skip_slow + k_slow]
@@ -293,16 +352,19 @@ def main(list_month=None, guards=True):
             continue
         weeks[month] = el
         ns = sum(w[4] for w in el)
-        assert sum(not w[4] for w in el) >= PER, f"{month}: fewer than {PER} normal windows in the kept prefix"
-        if ns >= PER:
-            es = D14.enrich_select([w[4] for w in el], 2 * PER, SEED)
+        qs, qn = quota(p["sim_slow"], N_MONTHS, idx), quota(p["sim_normal"], N_MONTHS, idx)
+        assert sum(not w[4] for w in el) >= qn, f"{month}: fewer than {qn} normal windows in the kept prefix"
+        if ns >= qs:
+            got = take(month, 0, el, qs, qn)
+            m = min(qs, qn)                                                      # cross-check of the balanced part with the registered draw14.enrich_select
+            es = D14.enrich_select([w[4] for w in el], 2 * m, SEED)
             assert es["status"] == "ok" and not es["fallback"]
-            got = take(month, 0, el, PER, PER)
-            assert sorted(el[x["hash_pos"]][0] for x in es["windows"]) == sorted(w["pos"] for w in got), "enrich_select mismatch"
+            mine = sorted([w["pos"] for w in got if w["stratum"] == "slow"][:m] + [w["pos"] for w in got if w["stratum"] == "normal"][:m])
+            assert sorted(el[x["hash_pos"]][0] for x in es["windows"]) == mine, "enrich_select mismatch"
         else:
-            got = take(month, 0, el, ns, PER)
-            short += PER - ns
-            rec["shortfall"].append({"month": month, "slow_available_first_week": info["eligible_slow_all"], "missing": PER - ns})
+            got = take(month, 0, el, ns, qn)
+            short += qs - ns
+            rec["shortfall"].append({"month": month, "slow_available_first_week": info["eligible_slow_all"], "missing": qs - ns})
         sel += got
         rec["months"][month] = dict(info, slow=sum(w["stratum"] == "slow" for w in got), normal=sum(w["stratum"] == "normal" for w in got))
         rec_path.write_text(json.dumps(rec, indent=1) + "\n")
@@ -326,22 +388,33 @@ def main(list_month=None, guards=True):
         rec_path.write_text(json.dumps(rec, indent=1) + "\n")
         raise SystemExit(f"draw20: {short} slow windows missing after the full shortfall rule (DRAW20.json remains; no draw20.json)")
     sel.sort(key=lambda w: (draw_months.index(w["month"]), w["set"].endswith("x"), w["pos"]))
+    cap_b = {"slow": p["browser_slow"], "normal": p["browser_normal"]}
+    for w in sel:                                                                # browser tier: per month, the first windows of each stratum in hash order
+        w["browser"] = False                                                     # (first week before extension), equal quota per month (quota())
+    for k, month in enumerate(draw_months):
+        for st in ("slow", "normal"):
+            for w in [w for w in sel if w["month"] == month and w["stratum"] == st][:quota(cap_b[st], N_MONTHS, k)]:
+                w["browser"] = True
+    for st in ("slow", "normal"):                                                # a month short of its browser quota: the rest from the other months,
+        miss = cap_b[st] - sum(w["browser"] for w in sel if w["stratum"] == st)  # next windows in the same (month, extension, hash) order
+        for w in [w for w in sel if w["stratum"] == st and not w["browser"]][:max(0, miss)]:
+            w["browser"] = True
+        if miss > 0:
+            rec["shortfall"].append({"browser_stratum": st, "filled_from_other_months": miss})
     random.Random(f"{SEED}:enrich").shuffle(sel)
     nb = {"slow": 0, "normal": 0}
-    cap_b = {"slow": p["browser_slow"], "normal": p["browser_normal"]}
     for i, w in enumerate(sel):
         w["i"], w["seed"] = i, i % 5
-        w["browser"] = nb[w["stratum"]] < cap_b[w["stratum"]]
         nb[w["stratum"]] += w["browser"]
     n_s = sum(w["stratum"] == "slow" for w in sel)
-    assert len(sel) == N_SIM and n_s == N_SIM // 2, (len(sel), n_s)
+    assert len(sel) == N_SIM and n_s == p["sim_slow"], (len(sel), n_s)
     assert nb == cap_b, nb
     assert len({(w["set"], w["pos"]) for w in sel}) == len(sel)
     assert not {rec_of(w["name"]) for w in sel} & excl, "disjointness check failed"
-    kept_n = sum(rec["months"][m]["kept"] for m in draw_months)
-    kept_s = sum(rec["months"][m]["kept_slow"] for m in draw_months)
+    kept_n = sum(rec["months"][m]["natural_prefix"] for m in draw_months)
+    kept_s = sum(rec["months"][m]["natural_prefix_slow"] for m in draw_months)
     rec["natural_slow_share"] = kept_s / kept_n
-    rec["natural_slow_share_counts"] = {"slow": kept_s, "classified": kept_n, "scope": "kept KEEP_M windows of the first weeks of the draw months"}
+    rec["natural_slow_share_counts"] = {"slow": kept_s, "classified": kept_n, "scope": f"first {p['natural_share_prefix']} kept windows (hash order) of each first week of the draw months"}
     rec["disjointness"] = {"draw_vs_excluded_recordings": 0, "recordings_in_draw": len({rec_of(w["name"]) for w in sel}),
                            "recordings_in_browser_tier": len({rec_of(w["name"]) for w in sel if w["browser"]})}
     np.savez(OUT / "draw20_windows.npz", set=np.array([w["set"] for w in sel]), pos=np.array([w["pos"] for w in sel]),

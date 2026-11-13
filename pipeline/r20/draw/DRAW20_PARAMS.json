@@ -1,10 +1,12 @@
 {
- "note": "R20 draw parameters (read by draw20.py; must be byte-identical to this file in the registered prereg commit named in pipeline/r20/REGISTERED). Sizes are set by the prereg sample-size decision before registration; defaults from KIT_BUILDER v2.",
+ "note": "R20 draw parameters (read by draw20.py; must be byte-identical to this file in the registered prereg commit named in pipeline/r20/REGISTERED). Sizes from R20_PREREG V3 section 2 (simulator 10,000 slow + 4,000 normal; browser 3,250 slow + 1,000 normal, a subset). Pool 8 months, no reserve (coordinator ruling 2026-11-13: 2025-03 and 2026-10 count as used, EXCLUDED_MONTHS_R20.json). keep_per_month 60000: the R19 months held 3.1-4.9 % slow windows, so 20,000 kept windows (R19's KEEP_M) give about 600-970 slow windows, below the 1,250 slow quota per month; 60,000 gives about 1,840-2,920 (feasibility: FEASIBILITY20.json). natural_share_prefix: the natural slow share is measured on the first 20,000 kept windows of each first week, as R19.",
  "seed": 20,
  "n_months": 8,
- "n_reserve": 2,
- "sim_per_stratum": 4000,
- "browser_slow": 2000,
+ "n_reserve": 0,
+ "sim_slow": 10000,
+ "sim_normal": 4000,
+ "browser_slow": 3250,
  "browser_normal": 1000,
- "keep_per_month": 20000
+ "keep_per_month": 60000,
+ "natural_share_prefix": 20000
 }
