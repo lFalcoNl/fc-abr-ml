@@ -322,6 +322,9 @@ def make_pdf() -> None:
         upright_names_for_libreoffice(d2.element.body)
         decimals_for_libreoffice(d2.element.body)
         operators_for_libreoffice(d2.element.body)
+        for t in d2.element.body.iter(qn("w:t")):  # no line break inside a numeric range, PDF copy only
+            if t.text and "–" in t.text:
+                t.text = re.sub(r"(?<=\d)–(?=\d)", "–⁠", t.text)
         d2.save(str(src))
         subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

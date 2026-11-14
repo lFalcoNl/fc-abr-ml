@@ -72,7 +72,7 @@ def fig_values():
     cols = [("yin_qoe_bitrate", "QoE, ум. од.", 0), ("vmaf_mean", "Середній VMAF, бали", 1),
             ("stall_count", "Кількість зупинок на сеанс", 2)]
     rows = [("slow", "а"), ("normal", "б")]
-    fig, axs = plt.subplots(2, 3, figsize=(16 * CM, 7.8 * CM), sharey=True)
+    fig, axs = plt.subplots(2, 3, figsize=(16 * CM, 7.2 * CM), sharey=True)
     y = np.arange(len(ARMS))[::-1]
     for r, (st, letter) in enumerate(rows):
         for c, (m, label, dg) in enumerate(cols):
@@ -99,11 +99,11 @@ def fig_values():
                 ax.set_title(label, fontsize=9)
         axs[r, 0].set_yticks(y)
         axs[r, 0].set_yticklabels([NAME[a] for a in ARMS])
-    fig.subplots_adjust(left=0.155, right=0.985, top=0.93, bottom=0.13, wspace=0.12, hspace=0.45)
+    fig.subplots_adjust(left=0.155, right=0.985, top=0.925, bottom=0.14, wspace=0.12, hspace=0.5)
     for r, (st, letter) in enumerate(rows):
         word = "повільні мережі (3000 фрагментів трас)" if st == "slow" else "нормальні мережі (3000 фрагментів трас)"
         bb = axs[r, 1].get_position()
-        fig.text(0.57, bb.y0 - 0.075, f"{letter}) {word}", ha="center", va="top", fontsize=9)
+        fig.text(0.57, bb.y0 - 0.081, f"{letter}) {word}", ha="center", va="top", fontsize=9)
     save(fig, "fig05_values_v4")
 
 
@@ -114,7 +114,7 @@ def fig_timeline():
     S = d["strata"]["slow"]
     panels = [("bitrate", "Бітова швидкість, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
               ("cum_stalls", "Кількість зупинок", "в")]
-    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 5.8 * CM))
+    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 5.3 * CM))
     for ax, (k, ylab, letter) in zip(axs, panels):
         for a in ARMS:
             ls, mk, lw, col = LINE[a]
@@ -133,7 +133,7 @@ def fig_timeline():
     leg = fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=True, fancybox=False,
                      edgecolor="0", framealpha=1, handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
     leg.get_frame().set_linewidth(0.6)  # the same weight as the axes frames
-    fig.subplots_adjust(left=0.065, right=0.975, top=0.86, bottom=0.25, wspace=0.34)
+    fig.subplots_adjust(left=0.065, right=0.975, top=0.85, bottom=0.27, wspace=0.34)
     save(fig, "fig06_timeline_v4")
 
 
