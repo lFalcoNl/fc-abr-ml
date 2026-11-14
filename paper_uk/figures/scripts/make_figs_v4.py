@@ -72,7 +72,7 @@ def fig_values():
     cols = [("yin_qoe_bitrate", "QoE, ум. од.", 0), ("vmaf_mean", "Середній VMAF, бали", 1),
             ("stall_count", "Кількість зупинок на сеанс", 2)]
     rows = [("slow", "а"), ("normal", "б")]
-    fig, axs = plt.subplots(2, 3, figsize=(16 * CM, 8.6 * CM), sharey=True)
+    fig, axs = plt.subplots(2, 3, figsize=(16 * CM, 7.8 * CM), sharey=True)
     y = np.arange(len(ARMS))[::-1]
     for r, (st, letter) in enumerate(rows):
         for c, (m, label, dg) in enumerate(cols):
@@ -113,8 +113,8 @@ def fig_timeline():
     t = np.array(d["t_s"])
     S = d["strata"]["slow"]
     panels = [("bitrate", "Бітова швидкість, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
-              ("cum_stalls", "Зупинок від початку сеансу", "в")]
-    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 6.4 * CM))
+              ("cum_stalls", "Кількість зупинок", "в")]
+    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 5.8 * CM))
     for ax, (k, ylab, letter) in zip(axs, panels):
         for a in ARMS:
             ls, mk, lw, col = LINE[a]

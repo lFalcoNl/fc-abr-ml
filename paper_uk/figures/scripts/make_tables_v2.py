@@ -15,17 +15,17 @@ def f(x, d=2, sign=False):
     return s.replace(".", ",").replace("-", "−")
 def dig(m):
     return {"rebuffer_ratio": 5, "yin_qoe_bitrate": 1, "delivered_bitrate_kbps": 0, "total_bytes": 0, "p1203_o46": 3, "stall_count": 3, "stall_duration_s": 3, "startup_time_s": 3, "switch_count": 2}.get(m, 2)
-def ci(c, d): return f"[{f(c[0], d)}; {f(c[1], d)}]"
+def ci(c, d): return f"[{f(c[0], d)};\u00a0{f(c[1], d)}]"
 
 def t3():
-    rows = ["| Гіпотеза | Алгоритм порівняння | Показник | Середнє FC-ABR | Середнє алгоритму порівняння | Перевага [ДІ] | $h$, браузер | $h$, симулятор | Перевага за природного складу [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
+    rows = ["| № | Алгоритм порівняння | Показник | Середнє FC-ABR | Середнє алгоритму порівняння | Перевага [ДІ] | *h*, браузер | *h*, симулятор | Перевага за природного складу [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
     for i, p in enumerate(BA["primary"], 1):
         c, m = p["comparator"], p["metric"]; d = dig(m); n = NM[m][c]
         rows.append(f"| P{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
     return rows
 
 def t4():
-    ua = {"startup_time_s": "час запуску, с", "stall_count": "кількість зупинок, шт.", "vmaf_p5": "VMAF, 5-й перцентиль, бали"}
+    ua = {"startup_time_s": "час запуску, с", "stall_count": "кількість зупинок, шт.", "vmaf_p5": "VMAF, 5-й перцентиль"}
     sc = {(c["comparator"], c["metric"]): c for c in SIM["ni"]["cells"]}
     rows = ["| Алгоритм порівняння | Показник | Допуск | Браузер: перевага | Браузер: нижня межа ДІ | Симулятор: перевага | Симулятор: нижня межа ДІ | Природний склад (браузер): перевага [ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for c in ML["ni"]["cells"]:

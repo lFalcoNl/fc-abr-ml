@@ -118,7 +118,7 @@ def col_widths(t, size):
     rows = [[c.text for c in r.cells] for r in t.rows]
     ncol = len(rows[0])
     tw = [[(head if i == 0 else body) * len(c) for c in r] for i, r in enumerate(rows)]
-    mins = [max((head if i == 0 else body) * len(w) for i, r in enumerate(rows) for w in (r[j].split() or [""])) + pad
+    mins = [max((head if i == 0 else body) * len(w) for i, r in enumerate(rows) for w in (r[j].split(" ") or [""])) + pad
             for j in range(ncol)]
     nats = [max(max(r[j] for r in tw) + pad, mins[j]) for j in range(ncol)]
     if sum(mins) >= TEXT_W:
@@ -193,6 +193,7 @@ def fit_table(t, size):
         for cell in row.cells:
             for p in cell.paragraphs:
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
+                p.paragraph_format.keep_with_next = ri < len(t.rows) - 1  # Word keeps the table on one page
                 p.paragraph_format.first_line_indent = Mm(0)
                 for r in p.runs:
                     r.font.size = Pt(size)
@@ -313,6 +314,10 @@ def number_formulas(doc, nums) -> None:
         t = doc.add_table(rows=1, cols=2)
         tbl = t._tbl
         p._p.addprevious(tbl)
+        prev = tbl.getprevious()  # a short lead-in line stays on the page of its formula
+        if prev is not None and prev.tag == qn("w:p") and sum(len(x.text or "") for x in prev.iter(qn("w:t"))) <= 200:
+            ppr = prev.get_or_add_pPr()
+            ppr.insert(1 if ppr.find(qn("w:pStyle")) is not None else 0, OxmlElement("w:keepNext"))
         tpr = tbl.tblPr
         for tag in ("w:tblStyle", "w:tblBorders", "w:tblLayout", "w:tblW", "w:tblCellMar", "w:tblLook"):
             for e in tpr.findall(qn(tag)):
@@ -358,6 +363,7 @@ def main() -> None:
         # non-breaking space: thousands groups, number + unit, «табл./рис./п./пп.» + number
         s = re.sub(r"(\d) (?=\d{3}(?!\d))", "\\1\u00a0", s)
         s = re.sub(r"(\d) (?=(?:с|мс|кбіт/с|Мбіт/с|кбіт|МБ|р\.|рр\.|бала|ум\. од\.)(?![\w/]))", "\\1\u00a0", s)
+        s = s.replace("ум. од.", "ум.\u00a0од.")
         s = re.sub(r"\b(табл\.|рис\.|пп?\.) (?=\d)", "\\1\u00a0", s)
         # the formula number leaves the equation object: it is set at the right margin by number_formulas()
         eq_nums = re.findall(r",\s*\\qquad \((\d+)\)\$\$", s)
@@ -373,6 +379,9 @@ def main() -> None:
     for sec in doc.sections:
         sec.page_width, sec.page_height = Mm(210), Mm(297)
         sec.top_margin = sec.bottom_margin = sec.left_margin = sec.right_margin = Mm(20)
+    for p in doc.paragraphs:  # one style for all steps of a numbered list
+        if p.style.name == "Normal" and p._p.find(qn("w:pPr")) is not None and p._p.pPr.find(qn("w:numPr")) is not None:
+            p.style = doc.styles["Compact"]
     for t in doc.tables:
         if t.rows and t.rows[0].cells and any(c.text.strip() for c in t.rows[0].cells):
             fit_table(t, 9 if len(t.columns) >= 7 else 10)
@@ -422,6 +431,7 @@ def main() -> None:
         elif in_refs:
             for r in p.runs:
                 r.font.size = Pt(REF_PT)
+            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             ppr = p._p.get_or_add_pPr()  # the list number takes the size of the paragraph mark
             mark = ppr.find(qn("w:rPr"))
             if mark is None:
