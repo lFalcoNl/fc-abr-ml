@@ -78,6 +78,7 @@ def make_reference(path: Path) -> None:
             pf.alignment = C
             pf.first_line_indent = Mm(0)
             pf.space_after = Pt(6)
+            pf.keep_together = True  # a caption never splits across pages
         elif name == "Table Caption":
             style_font(st, 11)
             pf.alignment = L
@@ -215,14 +216,19 @@ def fit_table(t, size):
 
 def bars_for_libreoffice(body) -> None:
     """|x| as plain bar glyphs, for the PDF copy only: LibreOffice draws the closing bar of a |..| delimiter (m:d)
-    as ")" or as logical or. The delivered .docx keeps the native Word delimiter."""
+    as ")" or as logical or, and round brackets one line high as near-vertical strokes. Round brackets around
+    fractions and sums stay native. The delivered .docx keeps the native Word delimiters."""
     for d in body.findall(".//" + qn("m:d")):
         dpr = d.find(qn("m:dPr"))
         beg = dpr.find(qn("m:begChr")) if dpr is not None else None
-        if beg is None or beg.get(qn("m:val")) not in ("|", "["):
+        val = beg.get(qn("m:val")) if beg is not None else "("
+        if val not in ("|", "[", "("):
             continue
-        end = dpr.find(qn("m:endChr"))
-        chars = (beg.get(qn("m:val")), end.get(qn("m:val")) if end is not None else beg.get(qn("m:val")))
+        flat = val == "("  # round brackets one line high: LibreOffice draws the scalable ones as straight strokes
+        if flat and any(d.find(".//" + qn(t)) is not None for t in ("m:f", "m:nary", "m:limLow", "m:limUpp")):
+            continue
+        end = dpr.find(qn("m:endChr")) if dpr is not None else None
+        chars = (val, end.get(qn("m:val")) if end is not None else (")" if flat else val))
         parent, idx = d.getparent(), d.getparent().index(d)
         parts = []
         for e in d.findall(qn("m:e")):
@@ -231,7 +237,10 @@ def bars_for_libreoffice(body) -> None:
         for ch in chars:
             r = OxmlElement("m:r")
             rpr = OxmlElement("m:rPr")
-            rpr.append(OxmlElement("m:nor"))
+            if flat:  # a normal-text "(" is printed as "\\("; an upright math run gives a plain bracket
+                sty = OxmlElement("m:sty"); sty.set(qn("m:val"), "p"); rpr.append(sty)
+            else:
+                rpr.append(OxmlElement("m:nor"))
             r.append(rpr)
             t = OxmlElement("m:t")
             t.text = ch
@@ -288,6 +297,21 @@ def decimals_for_libreoffice(body) -> None:
         rpr.insert(0, OxmlElement("m:nor"))
 
 
+def operators_for_libreoffice(body) -> None:
+    """«+» and «>» as normal-text runs, for the PDF copy only: the substitute math font of LibreOffice draws
+    them heavier than the other signs."""
+    for r in body.iter(qn("m:r")):
+        t = r.find(qn("m:t"))
+        if t is None or t.text not in ("+", ">"):
+            continue
+        rpr = r.find(qn("m:rPr"))
+        if rpr is None:
+            rpr = OxmlElement("m:rPr")
+            r.insert(0, rpr)
+        if rpr.find(qn("m:nor")) is None:
+            rpr.insert(0, OxmlElement("m:nor"))
+
+
 def make_pdf() -> None:
     """PDF via LibreOffice from a temporary copy of the .docx with the |x| workaround applied."""
     pdf = OUT.with_suffix(".pdf")
@@ -297,6 +321,7 @@ def make_pdf() -> None:
         bars_for_libreoffice(d2.element.body)
         upright_names_for_libreoffice(d2.element.body)
         decimals_for_libreoffice(d2.element.body)
+        operators_for_libreoffice(d2.element.body)
         d2.save(str(src))
         subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", tmp, str(src)], check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -314,8 +339,8 @@ def number_formulas(doc, nums) -> None:
         t = doc.add_table(rows=1, cols=2)
         tbl = t._tbl
         p._p.addprevious(tbl)
-        prev = tbl.getprevious()  # a short lead-in line stays on the page of its formula
-        if prev is not None and prev.tag == qn("w:p") and sum(len(x.text or "") for x in prev.iter(qn("w:t"))) <= 200:
+        prev = tbl.getprevious()  # the lead-in line stays on the page of its formula
+        if prev is not None and prev.tag == qn("w:p"):
             ppr = prev.get_or_add_pPr()
             ppr.insert(1 if ppr.find(qn("w:pStyle")) is not None else 0, OxmlElement("w:keepNext"))
         tpr = tbl.tblPr
