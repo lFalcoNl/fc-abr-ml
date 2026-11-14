@@ -363,6 +363,7 @@ def main() -> None:
         # non-breaking space: thousands groups, number + unit, «табл./рис./п./пп.» + number
         s = re.sub(r"(\d) (?=\d{3}(?!\d))", "\\1\u00a0", s)
         s = re.sub(r"(\d) (?=(?:с|мс|кбіт/с|Мбіт/с|кбіт|МБ|р\.|рр\.|бала|ум\. од\.)(?![\w/]))", "\\1\u00a0", s)
+        s = re.sub(r"(\d\$) (?=(?:с|кбіт/с|балів|бала|бали)(?![\w/]))", "\\1\u00a0", s)  # the same after a formula
         s = s.replace("ум. од.", "ум.\u00a0од.")
         s = re.sub(r"\b(табл\.|рис\.|пп?\.) (?=\d)", "\\1\u00a0", s)
         # the formula number leaves the equation object: it is set at the right margin by number_formulas()

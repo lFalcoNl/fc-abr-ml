@@ -130,8 +130,9 @@ def fig_timeline():
         comma(ax, "y")
     handles = [Line2D([], [], ls=LINE[a][0], marker=LINE[a][1], lw=LINE[a][2], color=LINE[a][3], ms=3.6,
                       mfc="0" if a == "ml" else "white", mec=LINE[a][3], mew=0.7) for a in ARMS]
-    fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=True, fancybox=False,
-               edgecolor="0", framealpha=1, handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
+    leg = fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=True, fancybox=False,
+                     edgecolor="0", framealpha=1, handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
+    leg.get_frame().set_linewidth(0.6)  # the same weight as the axes frames
     fig.subplots_adjust(left=0.065, right=0.975, top=0.86, bottom=0.25, wspace=0.34)
     save(fig, "fig06_timeline_v4")
 

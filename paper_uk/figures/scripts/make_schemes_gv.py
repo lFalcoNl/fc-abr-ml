@@ -147,7 +147,7 @@ PROTOCOL = r'''digraph protocol {
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}
   {rank=same; rb; s3a; s3b}
-  s3b -> s3a [style=invis]; rb -> s3b [style=invis];
+  s3a -> s3b [style=invis]; rb -> s3a [style=invis];
   {rank=same; rc; s4; s5; s6; s7; s8}
   rc -> s4 [style=invis];
 }
