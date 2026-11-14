@@ -5,7 +5,7 @@
   fig04_protocol_gv    - experimental protocol: numbered steps 1-8, roles (rows) and the replay loop.
 Ukrainian labels, Liberation Serif (metrics of Times New Roman): 10 pt in the controller scheme, 9 pt in the flowchart and the protocol scheme.
 Each scheme is laid out at its natural size and inserted in the article at (almost) that width (16, 15 and 16 cm in
-src/article_src.md; the natural widths printed below are 15.9, 15.0 and 15.95 cm), so every label is at least 9 pt on
+src/article_src.md; the natural widths printed below are 15.9, 15.0 and 15.91 cm), so every label is at least 9 pt on
 the page. Output: ../<name>.svg and ../<name>.png (300 dpi, 256 colours).
 Requires the graphviz package (apt-get install -y graphviz).
 Usage: cd paper_uk/figures/scripts && python3 make_schemes_gv.py
@@ -120,7 +120,7 @@ DECISION = r'''digraph decision {
 
 PROTOCOL = r'''digraph protocol {
 ''' + HEAD + r'''
-  rankdir=TB; nodesep=0.18; ranksep=0.22; splines=ortho;
+  rankdir=TB; nodesep=0.16; ranksep=0.22; splines=ortho;
   graph [fontsize=9]; node [fontsize=9, margin="0.04,0.03"]; edge [fontsize=9];
   ra [shape=plaintext, style="", label="Підготовка\l(до відбору\lданих)\l"];
   rb [shape=plaintext, style="", label="Виконання\l(показники\lзакрито)\l"];
@@ -147,7 +147,7 @@ PROTOCOL = r'''digraph protocol {
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}
   {rank=same; rb; s3a; s3b}
-  s3a -> s3b [style=invis]; rb -> s3a [style=invis];
+  s3b -> s3a [style=invis]; rb -> s3b [style=invis];
   {rank=same; rc; s4; s5; s6; s7; s8}
   rc -> s4 [style=invis];
 }
