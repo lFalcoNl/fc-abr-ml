@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Three schemes of the base article drawn with Graphviz dot (not matplotlib):
   fig01_controller_gv  - structure of the FC-ABR controller with the feedback loop through the player and the network;
-  fig02_decision_gv    - flowchart of one decision (decision diamonds, connectors A/B, feedback loop to the next segment);
-  fig04_protocol_gv    - experimental protocol: numbered steps 1-8, roles (rows) and the replay loop.
+  fig02_decision_gv    - flowchart of one decision in two columns of equal height (decision diamonds, connectors A/B,
+                         feedback loop to the next segment along the bottom and the left side);
+  fig04_protocol_gv    - experimental protocol: numbered steps 1-8, roles (rows) and the replay loop (dashed; the gap
+                         between rows 2 and 3 is doubled so that the dashed edge is clearly visible).
 Ukrainian labels, Liberation Serif (metrics of Times New Roman): 10 pt in the controller scheme, 9 pt in the flowchart and the protocol scheme.
-Each scheme is laid out at its natural size and inserted in the article at (almost) that width (16, 15 and 16 cm in
-src/article_src.md; the natural widths printed below are 15.9, 15.0 and 15.91 cm), so every label is at least 9 pt on
-the page. Output: ../<name>.svg and ../<name>.png (300 dpi, 256 colours).
+Each scheme is laid out at its natural size and inserted in the article at (almost) that width (16 cm each in
+src/article_src.md; the natural widths printed below are 16.26, 17.00 and 15.91 cm), so every label is at least 8.5 pt
+on the page. Output: ../<name>.svg and ../<name>.png (300 dpi, 256 colours).
 Requires the graphviz package (apt-get install -y graphviz).
 Usage: cd paper_uk/figures/scripts && python3 make_schemes_gv.py
 """
@@ -70,17 +72,16 @@ DECISION = r'''digraph decision {
   sc    [label="Сценарії P05, P20, P50\n(128 с, останній RTT)"];
   k2    [label="k = 2\nі умова (6)?", shape=diamond, fixedsize=true, width=1.45, height=0.55];
   flag  [label="Розгін\nувімкнено"];
-  act   [label="Розгін, k ≤ 8,\nпочатковий\nрівень якості?", shape=diamond, fixedsize=true, width=2.1, height=0.8];
+  act   [label="Розгін, k ≤ 8, початковий\nрівень якості?", shape=diamond, fixedsize=true, width=2.7, height=0.56];
   wr    [label="w = (0,2; 0,3; 0,5),\nκ₁ = 0 у (5)"];
   wb    [label="w = (0,5; 0,3; 0,2),\nκ₁ = κ у (5)"];
   play  [label="Відтворення\nпочалося?", shape=diamond, fixedsize=true, width=1.5, height=0.55];
   fs2   [label="Два пошуки: fastSwitch\nувімкнено і вимкнено"];
   fs1   [label="Один пошук:\nfastSwitch увімкнено"];
-  loop  [label="Для кожного рівня якості r\nі сценарію j:\nплан із 7 сегментів (перший на рівні r,\nдалі 6 кроків зі зміною до 2 рівнів);\nJ за (4), V(r) за (5); вибір r\nз найбільшою V(r) (за рівності нижчий)"];
+  loop  [label="Для кожного рівня якості r і сценарію j: план із 7 сегментів\n(перший на рівні r, далі 6 кроків зі зміною до 2 рівнів);\nJ за (4), V(r) за (5); вибір r з найбільшою V(r)\n(за рівності нижчий)"];
   buf   [label="Буфер уміщує\nще один сегмент?", shape=diamond, fixedsize=true, width=1.9, height=0.62];
   wait  [label="Очікування\n(буфер\nзменшується)"];
   req   [label="Запит сегмента k у dash.js\nбез переривання; k ← k + 1", style="rounded,filled", fillcolor="gray88"];
-
   ca1 [label="А", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
   ca2 [label="А", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
   cb1 [label="Б", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
@@ -88,12 +89,12 @@ DECISION = r'''digraph decision {
   start -> k0 [weight=10];
   k0 -> r3 [taillabel="так", labeldistance=1.1, labelangle=80];
   r3 -> cb1;
-  k0 -> hist [taillabel="ні", labeldistance=1.5, labelangle=-35];
-  hist -> fc -> sc -> ca1;
-  ca2 -> k2;
+  k0 -> hist [taillabel="ні", labeldistance=1.35, labelangle=-70];
+  hist -> fc -> sc -> k2 [weight=10];
   k2 -> flag [taillabel="так", labeldistance=1.1, labelangle=80];
-  k2 -> act [taillabel="ні", labeldistance=1.5, labelangle=-35];
-  flag -> act;
+  k2 -> ca1 [weight=10, taillabel="ні", labeldistance=1.35, labelangle=-70];
+  flag -> ca1;
+  ca2 -> act;
   act -> wr [taillabel="так", labeldistance=1.5, labelangle=-35];
   act -> wb [taillabel="ні", labeldistance=1.5, labelangle=-35];
   wr -> play; wb -> play;
@@ -107,14 +108,20 @@ DECISION = r'''digraph decision {
   wait -> buf;
   fbT [shape=point, width=0.02, height=0.02, label="", penwidth=0, style=filled, fillcolor=black, color=black];
   fbL [shape=point, width=0.02, height=0.02, label="", penwidth=0, style=filled, fillcolor=black, color=black];
+  fbR [shape=point, width=0.02, height=0.02, label="", penwidth=0, style=filled, fillcolor=black, color=black];
   fbT -> start [penwidth=2.2, tailclip=false];
   fbT -> fbL [dir=none, penwidth=2.2, tailclip=false, headclip=false];
-  fbL -> req [dir=none, penwidth=2.2, tailclip=false, xlabel="зворотний зв’язок через нове вимірювання"];
-  {rank=same; fbL; req}
-  {rank=same; fbT; start}
-  {rank=same; k0; r3; k2; flag}
-  {rank=same; buf; wait; cb2}
-  {rank=same; cb1; hist}
+  fbL -> fbR [dir=none, penwidth=2.2, tailclip=false, headclip=false, xlabel="зворотний зв’язок через нове вимірювання"];
+  req -> fbR [dir=none, penwidth=2.2, headclip=false, weight=20];
+  {rank=same; fbT; start; ca2; act}
+  {rank=same; k0; r3; wr; wb}
+  {rank=same; hist; cb1; play}
+  {rank=same; fc; fs2; fs1}
+  {rank=same; sc; loop}
+  {rank=same; k2; flag; cb2; buf; wait}
+  {rank=same; ca1; req}
+  {rank=same; fbL; fbR}
+  ca1 -> req [style=invis];
 }
 '''
 
@@ -135,15 +142,15 @@ PROTOCOL = r'''digraph protocol {
   s6 [label="6. Розкриття\n(один раз)"];
   s7 [label="7. Повторні\nвибірки, запас\nнадійності h,\nпоправка Холма"];
   s8 [label="8. Висновок\nза критерієм", style="rounded,filled", fillcolor="gray88"];
-  ra -> rb -> rc [style=invis, weight=100];
+  ra -> rb [style=invis, weight=100]; rb -> rc [style=invis, weight=100, minlen=2];
   ra -> s1 [style=invis];
   s1 -> s2;
   s2 -> s0 [dir=back];
   s2 -> s3a; s2 -> s3b;
-  s3a -> s4; s3b -> s4;
+  s3a -> s4 [minlen=2]; s3b -> s4 [minlen=2];
   s4 -> s5;
   s5 -> s6 [taillabel="так", labeldistance=1.1, labelangle=80];
-  s5 -> s3a [style=dashed, constraint=false, taillabel="ні", labeldistance=1.3, labelangle=-40];
+  s5 -> s3a [style=dashed, penwidth=1.2, constraint=false, taillabel="ні", labeldistance=1.3, labelangle=-40];
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}
   {rank=same; rb; s3a; s3b}
