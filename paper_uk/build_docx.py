@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build paper_uk/stattia_fcabr_uk_final.docx with pandoc in a compact journal layout: A4, Times New Roman 12 pt,
-single spacing, 20 mm margins, 1 cm first-line indent, tables 10 pt (9 pt when 7+ columns) fitted to the text
+single spacing, 20 mm margins, 1 cm first-line indent, tables 10 pt (9 pt when 5+ columns) fitted to the text
 width, figures centred with the caption below, table captions above. Formulas are Word equations (pandoc OMML)."""
 
 from __future__ import annotations
@@ -65,8 +65,8 @@ def make_reference(path: Path) -> None:
         pf.space_after = Pt(0)
         if name.startswith("Heading"):
             style_font(st, 12, bold=True)
-            pf.space_before = Pt(6)
-            pf.space_after = Pt(3)
+            pf.space_before = Pt(4)
+            pf.space_after = Pt(2)
             pf.keep_with_next = True
             pf.alignment = C if name in ("Heading 1", "Heading 2") else L
             if name in ("Heading 1", "Heading 2"):
@@ -77,7 +77,7 @@ def make_reference(path: Path) -> None:
             style_font(st, 11)
             pf.alignment = C
             pf.first_line_indent = Mm(0)
-            pf.space_after = Pt(6)
+            pf.space_after = Pt(4)
             pf.keep_together = True  # a caption never splits across pages
         elif name == "Table Caption":
             style_font(st, 11)
@@ -89,7 +89,7 @@ def make_reference(path: Path) -> None:
             style_font(st, 12)
             pf.alignment = C
             pf.first_line_indent = Mm(0)
-            pf.space_before = Pt(6)
+            pf.space_before = Pt(4)
             pf.keep_with_next = True
         elif name == "Compact":  # list items; table cells get their size in fit_table
             style_font(st, 12)
@@ -481,7 +481,7 @@ def main() -> None:
             p.style = doc.styles["Compact"]
     for t in doc.tables:
         if t.rows and t.rows[0].cells and any(c.text.strip() for c in t.rows[0].cells):
-            fit_table(t, 9 if len(t.columns) >= 7 else 10)
+            fit_table(t, 9 if len(t.columns) >= 5 else 10)
         else:  # pandoc wraps a figure in a one-cell table in some versions
             pass
     for t in doc.tables:  # a gap between a table and the text after it
@@ -492,7 +492,7 @@ def main() -> None:
             if sp is None:
                 sp = OxmlElement("w:spacing")
                 ppr.append(sp)
-            sp.set(qn("w:before"), "120")
+            sp.set(qn("w:before"), "80")
     for p in list(doc.paragraphs):  # «Таблиця N» on its own line on the right, the title bold and centred below it
         m = re.match(r"Таблиця (\d+) – ", p.text) if p.style.name == "Table Caption" else None
         if not m:
@@ -518,7 +518,7 @@ def main() -> None:
         p.paragraph_format.space_before = Pt(0)
         num = p.insert_paragraph_before(f"Таблиця {m.group(1)}", style=p.style)
         num.alignment = WD_ALIGN_PARAGRAPH.RIGHT
-        num.paragraph_format.space_before = Pt(6)
+        num.paragraph_format.space_before = Pt(4)
         num.paragraph_format.space_after = Pt(0)
         num.paragraph_format.keep_with_next = True
     in_refs = False  # the two reference lists are set in 10 pt
@@ -542,8 +542,8 @@ def main() -> None:
     for p in doc.paragraphs:
         if p._p.findall(qn("m:oMathPara")):  # display formulas: centred, no indent, small gaps
             p.paragraph_format.first_line_indent = Mm(0)
-            p.paragraph_format.space_before = Pt(3)
-            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.space_before = Pt(2)
+            p.paragraph_format.space_after = Pt(2)
         elif p.style.name == "Source Code":
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             p.paragraph_format.first_line_indent = Mm(0)
