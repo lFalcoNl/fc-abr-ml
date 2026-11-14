@@ -378,6 +378,73 @@ def number_formulas(doc, nums) -> None:
         q.alignment = WD_ALIGN_PARAGRAPH.RIGHT
         q.paragraph_format.first_line_indent = Mm(0)
         q.paragraph_format.space_before = q.paragraph_format.space_after = Pt(0)
+        # the formula row stays whole and on the page of the «де …» paragraph that follows it (Word)
+        trpr = t.rows[0]._tr.get_or_add_trPr()
+        if trpr.find(qn("w:cantSplit")) is None:
+            trpr.append(OxmlElement("w:cantSplit"))
+        for cell in (left, right):
+            for cp in cell.paragraphs:
+                cp.paragraph_format.keep_with_next = True
+
+
+def aligned_to_eqarr(body) -> int:
+    """pandoc writes \\begin{aligned} as a two-column matrix (m:m), which Word sets with a column gap before «=».
+    Each such matrix of a display formula becomes an equation array (m:eqArr): one m:e per line, the lines aligned
+    at the first sign of the right-hand column (m:aln). Returns the number of converted formulas."""
+    n = 0
+    for mm in list(body.iter(qn("m:m"))):
+        rows = mm.findall(qn("m:mr"))
+        if not rows or any(len(r.findall(qn("m:e"))) != 2 for r in rows):
+            continue
+        if not any(a.tag == qn("m:oMathPara") for a in mm.iterancestors()):
+            continue
+        arr = OxmlElement("m:eqArr")
+        for r in rows:
+            lhs, rhs = r.findall(qn("m:e"))
+            e = OxmlElement("m:e")
+            first = rhs[0] if len(rhs) else None
+            if first is not None and first.tag == qn("m:r"):
+                rpr = first.find(qn("m:rPr"))
+                if rpr is None:
+                    rpr = OxmlElement("m:rPr")
+                    first.insert(0, rpr)
+                rpr.append(OxmlElement("m:aln"))  # schema order: m:sty, then m:aln
+            for child in list(lhs) + list(rhs):
+                e.append(child)
+            arr.append(e)
+        mm.addprevious(arr)
+        mm.getparent().remove(mm)
+        n += 1
+    return n
+
+
+NOBREAK_MAX = 28  # characters of formula text
+
+
+def no_break_inline_math(body) -> int:
+    """Word may break a line inside an inline formula after «=». Every short inline formula (not a display one,
+    up to NOBREAK_MAX characters of text) is wrapped in m:box with m:noBreak, which forbids a break inside it.
+    Long formulas stay breakable so that justified lines get no holes. Returns the number of wrapped formulas."""
+    n = 0
+    for om in list(body.iter(qn("m:oMath"))):
+        if om.getparent().tag == qn("m:oMathPara") or len(om) == 0:
+            continue
+        text = "".join(t.text or "" for t in om.iter(qn("m:t")))
+        if not text.strip() or len(text) > NOBREAK_MAX:
+            continue
+        box = OxmlElement("m:box")
+        bpr = OxmlElement("m:boxPr")
+        nb = OxmlElement("m:noBreak")
+        nb.set(qn("m:val"), "1")
+        bpr.append(nb)
+        box.append(bpr)
+        e = OxmlElement("m:e")
+        for child in list(om):
+            e.append(child)
+        box.append(e)
+        om.append(box)
+        n += 1
+    return n
 
 
 def main() -> None:
@@ -391,12 +458,13 @@ def main() -> None:
         # non-breaking space: thousands groups, number + unit, «табл./рис./п./пп.» + number
         s = re.sub(r"(\d) (?=\d{3}(?!\d))", "\\1\u00a0", s)
         s = re.sub(r"(\d) (?=(?:с|мс|кбіт/с|Мбіт/с|кбіт|МБ|р\.|рр\.|бала|ум\. од\.)(?![\w/]))", "\\1\u00a0", s)
-        s = re.sub(r"(\d\$) (?=(?:с|кбіт/с|балів|бала|бали)(?![\w/]))", "\\1\u00a0", s)  # the same after a formula
+        s = re.sub(r"(\d\$) (?=(?:с|кбіт/с|балів|бала|бали|записів|фрагментів)(?![\w/]))", "\\1\u00a0", s)  # the same after a formula
         s = s.replace("ум. од.", "ум.\u00a0од.")
         s = re.sub(r"\b(табл\.|рис\.|пп?\.) (?=\d)", "\\1\u00a0", s)
         # the formula number leaves the equation object: it is set at the right margin by number_formulas()
-        eq_nums = re.findall(r",\s*\\qquad \((\d+)\)\$\$", s)
-        s = re.sub(r",\s*\\qquad \((\d+)\)\$\$", r",$$", s)
+        # (a two-line formula in \begin{aligned} carries its commas inside the environment)
+        eq_nums = re.findall(r"(?:,|\\end\{aligned\})\s*\\qquad \((\d+)\)\$\$", s)
+        s = re.sub(r"(,|\\end\{aligned\})\s*\\qquad \((\d+)\)\$\$", r"\1$$", s)
         clean.write_text(s, encoding="utf-8")
         subprocess.run(
             ["pandoc", str(clean), "-o", str(OUT), f"--reference-doc={ref}", f"--resource-path={HERE}",
@@ -490,9 +558,12 @@ def main() -> None:
         elif p.text.startswith("де ") and p.style.name in ("Body Text", "First Paragraph"):
             p.paragraph_format.first_line_indent = Mm(0)
     number_formulas(doc, eq_nums)
+    n_arr = aligned_to_eqarr(body)
+    n_box = no_break_inline_math(body)
     doc.save(str(OUT))
     assert OUT.stat().st_size > 500_000, OUT.stat().st_size
-    print("wrote", OUT, "| equations (m:oMath):", n_eq, "| tables:", len(doc.tables))
+    print("wrote", OUT, "| equations (m:oMath):", n_eq, "| tables:", len(doc.tables),
+          "| inline formulas with m:noBreak:", n_box, "| m:eqArr:", n_arr)
     make_pdf()
 
 
