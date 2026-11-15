@@ -452,6 +452,51 @@ def no_break_inline_math(body) -> int:
     return n
 
 
+AUTHOR = "П. Макогон"
+TITLE = ("Керування бітовою швидкістю відео на основі зважених за ризиком сценаріїв імовірнісного прогнозу: "
+         "перевірка в браузері за наперед зафіксованим протоколом")
+APP_XML = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+           '<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" '
+           'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"/>')
+
+
+def clean_package(path: Path) -> dict:
+    """Remove build leftovers from the .docx package: zero-width spaces that pandoc puts into n-ary formulas, the
+    stale template statistics in docProps/app.xml (Word 12, word count of the template), the empty comments part and
+    the empty custom-properties part with their relationships and content types."""
+    import zipfile
+    tmp = path.with_suffix(".tmp.docx")
+    stats = {"zwsp": 0, "dropped": []}
+    drop = set()
+    with zipfile.ZipFile(path) as zin:
+        names = zin.namelist()
+        if "word/comments.xml" in names and "<w:comment " not in zin.read("word/comments.xml").decode("utf-8"):
+            drop.add("word/comments.xml")
+        if "docProps/custom.xml" in names and "<property" not in zin.read("docProps/custom.xml").decode("utf-8"):
+            drop.add("docProps/custom.xml")
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+            for item in zin.infolist():
+                if item.filename in drop:
+                    stats["dropped"].append(item.filename)
+                    continue
+                data = zin.read(item.filename)
+                if item.filename.startswith("word/") and item.filename.endswith(".xml"):
+                    t = data.decode("utf-8")
+                    stats["zwsp"] += t.count("\u200b") + t.count("\ufeff")
+                    data = t.replace("\u200b", "").replace("\ufeff", "").encode("utf-8")
+                elif item.filename == "docProps/app.xml":
+                    data = APP_XML.encode("utf-8")
+                elif item.filename in ("[Content_Types].xml", "word/_rels/document.xml.rels", "_rels/.rels"):
+                    t = data.decode("utf-8")
+                    for d in drop:
+                        part = d.split("/", 1)[1] if item.filename == "word/_rels/document.xml.rels" else d
+                        t = re.sub(r'<(Override|Relationship)\b[^>]*"/?' + re.escape(part) + r'"[^>]*/>', "", t)
+                    data = t.encode("utf-8")
+                zout.writestr(item, data)
+    tmp.replace(path)
+    return stats
+
+
 def main() -> None:
     with tempfile.TemporaryDirectory() as td:
         ref = Path(td) / "ref.docx"
@@ -581,7 +626,11 @@ def main() -> None:
     number_formulas(doc, eq_nums)
     n_arr = aligned_to_eqarr(body)
     n_box = no_break_inline_math(body)
+    cp = doc.core_properties
+    cp.author, cp.title, cp.last_modified_by, cp.language = AUTHOR, TITLE, AUTHOR, "uk-UA"
+    cp.comments = cp.keywords = cp.subject = cp.category = ""
     doc.save(str(OUT))
+    print("cleaned package:", clean_package(OUT))
     assert OUT.stat().st_size > 500_000, OUT.stat().st_size
     print("wrote", OUT, "| equations (m:oMath):", n_eq, "| tables:", len(doc.tables),
           "| inline formulas with m:noBreak:", n_box, "| m:eqArr:", n_arr)
