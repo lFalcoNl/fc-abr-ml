@@ -21,7 +21,7 @@ def t3():
     rows = ["| № | Алгоритм порівняння | Показник | Середнє FC-ABR | Середнє алгоритму порівняння | Перевага [ДІ] | *h*, браузер | *h*, симулятор | Перевага за природного складу [ДІ] |", "|---|---|---|---|---|---|---|---|---|"]
     for i, p in enumerate(BA["primary"], 1):
         c, m = p["comparator"], p["metric"]; d = dig(m); n = NM[m][c]
-        rows.append(f"| P{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
+        rows.append(f"| Г{i} | {LABEL[c]} | {PUA[m]} | {f(p['ml_mean'], d)} | {f(p['comparator_mean'], d)} | {f(p['advantage'], d, True)} {ci(p['ci95'], d)} | {f(p['z'])} | {f(SIM['z'][c + ':' + m])} | {f(n['mean'], d, True)} {ci(n['ci95'], d)} |")
     return rows
 
 def t4():
@@ -66,7 +66,7 @@ T7_STRATA = (("pooled", "усі"),)  # the base article prints the pooled rows o
 def t7():
     d = load("qoe_decomposition.json")["strata"]
     many = len(T7_STRATA) > 1
-    rows = [("| Мережі " if many else "") + "| Алгоритм порівняння | Перевага за QoE | Бітова швидкість | Перемикання | Зупинки | Час запуску |", ("|---" if many else "") + "|---|---|---|---|---|---|"]
+    rows = [("| Мережі " if many else "") + "| Алгоритм порівняння | Перевага за QoE | Бітова швидкість | Перемикання | Тривалість зупинок | Час запуску |", ("|---" if many else "") + "|---|---|---|---|---|---|"]
     for st, name in T7_STRATA:
         for c in COMPS:
             b, sw, rb, su, tot = d[st]["advantage"][c]
