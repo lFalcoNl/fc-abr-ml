@@ -333,13 +333,14 @@ def make_pdf() -> None:
 
 
 def number_formulas(doc, nums) -> None:
-    """Each display formula goes into a borderless one-row table: the Word equation in the left cell (centred),
+    """Each display formula goes into a borderless one-row table: the Word equation in the middle cell (centred on the text column),
     its number «(n)» in the right cell at the right margin, outside the equation object."""
     paras = [p for p in doc.paragraphs if p._p.findall(qn("m:oMathPara"))]
     assert len(paras) == len(nums), (len(paras), len(nums))
     w_num = 794  # twips: 14 mm
+    widths = (w_num, TEXT_W - 2 * w_num, w_num)  # an empty left cell keeps the formula on the centre of the column
     for p, n in zip(paras, nums):
-        t = doc.add_table(rows=1, cols=2)
+        t = doc.add_table(rows=1, cols=3)
         tbl = t._tbl
         p._p.addprevious(tbl)
         prev = tbl.getprevious()  # the lead-in line stays on the page of its formula
@@ -363,13 +364,17 @@ def number_formulas(doc, nums) -> None:
         look = OxmlElement("w:tblLook"); look.set(qn("w:val"), "0000"); look.set(qn("w:firstRow"), "0")
         look.set(qn("w:lastRow"), "0"); look.set(qn("w:firstColumn"), "0"); look.set(qn("w:lastColumn"), "0")
         look.set(qn("w:noHBand"), "0"); look.set(qn("w:noVBand"), "0"); tpr.append(look)
-        for cell, w in zip(t.rows[0].cells, (TEXT_W - w_num, w_num)):
+        for cell, w in zip(t.rows[0].cells, widths):
             cell.width = w * 635  # EMU
             tcpr = cell._tc.get_or_add_tcPr()
             va = OxmlElement("w:vAlign"); va.set(qn("w:val"), "center"); tcpr.append(va)
-        for gc, w in zip(tbl.tblGrid.findall(qn("w:gridCol")), (TEXT_W - w_num, w_num)):
+        for gc, w in zip(tbl.tblGrid.findall(qn("w:gridCol")), widths):
             gc.set(qn("w:w"), str(w))
-        left, right = t.rows[0].cells
+        pad, left, right = t.rows[0].cells
+        e = pad.paragraphs[0]
+        e.style = p.style
+        e.paragraph_format.first_line_indent = Mm(0)
+        e.paragraph_format.space_before = e.paragraph_format.space_after = Pt(0)
         left._tc.remove(left.paragraphs[0]._p)
         left._tc.append(p._p)
         q = right.paragraphs[0]
@@ -382,7 +387,7 @@ def number_formulas(doc, nums) -> None:
         trpr = t.rows[0]._tr.get_or_add_trPr()
         if trpr.find(qn("w:cantSplit")) is None:
             trpr.append(OxmlElement("w:cantSplit"))
-        for cell in (left, right):
+        for cell in (pad, left, right):
             for cp in cell.paragraphs:
                 cp.paragraph_format.keep_with_next = True
 
@@ -461,6 +466,7 @@ def main() -> None:
         s = re.sub(r"(\d\$) (?=(?:с|кбіт/с|балів|бала|бали|записів|фрагментів)(?![\w/]))", "\\1\u00a0", s)  # the same after a formula
         s = s.replace("ум. од.", "ум.\u00a0од.")
         s = re.sub(r"\b(табл\.|рис\.|пп?\.) (?=\d)", "\\1\u00a0", s)
+        s = re.sub(r"(?<!\$)\$ – ", lambda m: "\\text{\u00a0–}$ ", s)  # the dash after an inline formula stays on its line
         # the formula number leaves the equation object: it is set at the right margin by number_formulas()
         # (a two-line formula in \begin{aligned} carries its commas inside the environment)
         eq_nums = re.findall(r"(?:,|\\end\{aligned\})\s*\\qquad \((\d+)\)\$\$", s)
@@ -530,6 +536,8 @@ def main() -> None:
             in_refs = False
             p.paragraph_format.space_before = Pt(12)  # it has no heading: a gap after the reference list
             p.paragraph_format.keep_with_next = True
+            p.paragraph_format.first_line_indent = Mm(0)  # centred like the Ukrainian title on p. 1
+            p.alignment = WD_ALIGN_PARAGRAPH.CENTER
         elif in_refs:
             for r in p.runs:
                 r.font.size = Pt(REF_PT)
@@ -561,8 +569,15 @@ def main() -> None:
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             p.paragraph_format.left_indent = Mm(12.5)
             p.paragraph_format.first_line_indent = Mm(0)
+            p.paragraph_format.keep_with_next = True  # the affiliation stays on the page of the abstract
         elif p.text.startswith("де ") and p.style.name in ("Body Text", "First Paragraph"):
             p.paragraph_format.first_line_indent = Mm(0)
+    for p in doc.paragraphs:  # a lead-in ending in «:» stays on the page of the numbered list it introduces
+        nxt = p._p.getnext()
+        if (p.style.name in ("Body Text", "First Paragraph") and p.text.rstrip().endswith(":")
+                and nxt is not None and nxt.tag == qn("w:p") and nxt.pPr is not None
+                and nxt.pPr.find(qn("w:numPr")) is not None):
+            p.paragraph_format.keep_with_next = True
     number_formulas(doc, eq_nums)
     n_arr = aligned_to_eqarr(body)
     n_box = no_break_inline_math(body)
