@@ -5,10 +5,9 @@
                          feedback loop to the next segment along the bottom and the left side);
   fig04_protocol_gv    - experimental protocol: numbered steps 1-8, roles (rows) and the replay loop (dashed; the gap
                          between rows 2 and 3 is doubled so that the dashed edge is clearly visible).
-Ukrainian labels, Liberation Serif (metrics of Times New Roman): 10 pt in the controller scheme, 9 pt in the flowchart and the protocol scheme.
-Each scheme is laid out at its natural size and inserted in the article at (almost) that width (16 cm each in
-src/article_src.md; the natural widths printed below are 16.26, 17.00 and 15.91 cm), so every label is at least 8.5 pt
-on the page. Output: ../<name>.svg and ../<name>.png (300 dpi, 256 colours).
+Ukrainian labels, Liberation Serif (metrics of Times New Roman), 9 pt in all three schemes (as in the charts).
+Each scheme is laid out at its natural size and inserted in src/article_src.md at exactly that width (the natural
+widths printed below; all fit the 17 cm text width), so 9 pt prints as 9 pt. Output: ../<name>.svg and ../<name>.png (300 dpi, 256 colours).
 Requires the graphviz package (apt-get install -y graphviz).
 Usage: cd paper_uk/figures/scripts && python3 make_schemes_gv.py
 """
@@ -33,12 +32,13 @@ HEAD = f'''
 CONTROLLER = r'''digraph controller {
 ''' + HEAD + r'''
   rankdir=LR; nodesep=0.25; ranksep=0.42; splines=ortho;
+  graph [fontsize=9]; node [fontsize=9]; edge [fontsize=9];
   meas  [label="Вимірювання\nзавантаження:\nрозмір, час, RTT"];
   feat  [label="28 ознак\n(стандартизованих)"];
   net   [label="Нейромережевий\nпрогнозувальник\n28-256-256-180\nі калібрування", fillcolor="gray88"];
   scen  [label="15 рівнів розподілу\n× 12 горизонтів;\nсценарії P05,\nP20, P50 (128 с)"];
   plan  [label="Планувальник\nз моделлю\nпрогравача:\nцільова функція (4),\nваги (5)", fillcolor="gray88"];
-  ramp  [label="Правило розгону (6),\nk = 2…8:\nw = (0,2; 0,3; 0,5),\nκ₁ = 0", style="filled,dashed"];
+  ramp  [label="Правило розгону (6),\nk = 2, …, 8:\nw = (0,2; 0,3; 0,5),\nκ₁ = 0", style="filled,dashed"];
   pick  [label="Рівень якості\nсегмента k\nі режим\nfastSwitch"];
   player[label="Програвач\ndash.js\n(власне\nправило ABR)"];
   link  [label="Мережа:\nтраса Puffer\nу mahimahi"];
@@ -53,7 +53,7 @@ CONTROLLER = r'''digraph controller {
   pick -> plan [dir=back];
   player -> pick [dir=back];
   fb [shape=plaintext, style="", height=0.2, margin="0,0", label="зворотний\nзв’язок через\nнове\nвимірювання"];
-  meas -> fb [dir=back, style=bold]; fb -> link [dir=none, style=bold];
+  meas -> fb [dir=back, penwidth=2.2]; fb -> link [dir=none, penwidth=2.2];
   link -> player [dir=both, constraint=false];
   state -> player [dir=back];
   plan -> state [dir=back];
@@ -150,7 +150,7 @@ PROTOCOL = r'''digraph protocol {
   s3a -> s4 [minlen=2]; s3b -> s4 [minlen=2];
   s4 -> s5;
   s5 -> s6 [taillabel="так", labeldistance=1.1, labelangle=80];
-  s5 -> s3a [style=dashed, penwidth=1.2, constraint=false, taillabel="ні", labeldistance=1.3, labelangle=-40];
+  s5 -> s3a [style=dashed, penwidth=1.2, constraint=false, taillabel="ні", labeldistance=1.3, labelangle=40];
   s6 -> s7 -> s8;
   {rank=same; ra; s1; s2; s0}
   {rank=same; rb; s3a; s3b}
