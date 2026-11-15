@@ -101,9 +101,8 @@ def fig_values():
         axs[r, 0].set_yticklabels([NAME[a] for a in ARMS])
     fig.subplots_adjust(left=0.155, right=0.985, top=0.925, bottom=0.14, wspace=0.12, hspace=0.5)
     for r, (st, letter) in enumerate(rows):
-        word = "повільні мережі (3000 фрагментів трас)" if st == "slow" else "нормальні мережі (3000 фрагментів трас)"
         bb = axs[r, 1].get_position()
-        fig.text(0.57, bb.y0 - 0.081, f"{letter}) {word}", ha="center", va="top", fontsize=9)
+        fig.text(0.57, bb.y0 - 0.081, f"{letter})", ha="center", va="top", fontsize=9)
     save(fig, "fig05_values_v4")
 
 

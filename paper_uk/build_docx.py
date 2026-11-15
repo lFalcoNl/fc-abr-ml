@@ -523,8 +523,13 @@ def main() -> None:
         num.paragraph_format.keep_with_next = True
     in_refs = False  # the two reference lists are set in 10 pt
     for p in doc.paragraphs:
+        is_item = p._p.pPr is not None and p._p.pPr.find(qn("w:numPr")) is not None
         if p.style.name.startswith("Heading"):
             in_refs = p.text.strip() in ("Список використаних джерел", "References")
+        elif in_refs and not is_item and p.text.strip():  # the English block after the list is body text
+            in_refs = False
+            p.paragraph_format.space_before = Pt(12)  # it has no heading: a gap after the reference list
+            p.paragraph_format.keep_with_next = True
         elif in_refs:
             for r in p.runs:
                 r.font.size = Pt(REF_PT)
@@ -551,7 +556,8 @@ def main() -> None:
             p.paragraph_format.space_after = Pt(4)
             for r in p.runs:
                 r.font.size = Pt(8)
-        elif "\n" in p.text and p.style.name in ("Body Text", "First Paragraph"):  # affiliation with a line break
+        elif p.style.name in ("Body Text", "First Paragraph") and (
+                "\n" in p.text or p.text.startswith("Lviv Polytechnic National University")):  # affiliation block
             p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             p.paragraph_format.left_indent = Mm(12.5)
             p.paragraph_format.first_line_indent = Mm(0)
