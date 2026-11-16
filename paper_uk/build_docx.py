@@ -176,6 +176,11 @@ def fit_table(t, size):
         borders.append(e)
     tblpr.append(borders)
     widths = col_widths(t, size)
+    heads = [c.text for c in t.rows[0].cells]
+    if "Допуск" in heads:  # Table 9: «час запуску, с» on one line, «кількість зупинок, шт.» on two
+        widths = [1320, 1565, 774, 970, 1270, 970, 1270, 1494]
+    elif "h, симулятор" in heads:  # Table 7: «частка часу зупинок» on two lines
+        widths = [377, 1305, 1013, 815, 1111, 1643, 815, 962, 1593]
     grid = t._tbl.find(qn("w:tblGrid"))
     for gc, wv in zip(grid.findall(qn("w:gridCol")), widths):
         gc.set(qn("w:w"), str(wv))
@@ -354,7 +359,7 @@ def number_formulas(doc, nums) -> None:
     its number «(n)» in the right cell at the right margin, outside the equation object."""
     paras = [p for p in doc.paragraphs if p._p.findall(qn("m:oMathPara"))]
     assert len(paras) == len(nums), (len(paras), len(nums))
-    w_num = 794  # twips: 14 mm
+    w_num = 567  # twips: 10 mm
     widths = (w_num, TEXT_W - 2 * w_num, w_num)  # an empty left cell keeps the formula on the centre of the column
     for p, n in zip(paras, nums):
         t = doc.add_table(rows=1, cols=3)

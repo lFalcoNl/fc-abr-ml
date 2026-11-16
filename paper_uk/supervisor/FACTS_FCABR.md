@@ -207,6 +207,7 @@ Order = order in the input vector.
 | 12 NI checks | {ThroughputRule, BOLA, RobustMPC, Fugu} x {startup time <= 0.25 s worse, stall count <= 0.05 per session worse, VMAF p5 <= 1.0 worse}, pooled, Holm over 12 | PREREG L56-61; `r19_bar.py` L19 |
 | Thresholds | h >= 2.81 browser, h >= 4 simulator, on every primary | PREREG L53-54; `r19_bar.py` L18 |
 | Achieved | browser min h 8.24; simulator min h 11.42; all 12 NI met in both | DATA `r19_verdict.json` `arms.ml.min_z`; `CONF19_SIM.json` `arms.r19n.min_z`; NT L38-39 |
+| Sensitivity (browser, article 7.3) | worst-arm imputation min h 8.24 (6000 windows); complete case 9.83 (5969); without replayed windows 8.27 (5881 = 6000 - 119); 5 other seeds 8.11-8.28; all PASS | DATA r19_verdict.json sensitivities.symmetric_worst_arm_imputation, sensitivities.complete_case (8.24, 9.83); AUD L17 (5881, 8.27, 8.11-8.28; not in figures/data) |
 
 ## 7. Item 7: data split table and test-data characterisation
 
