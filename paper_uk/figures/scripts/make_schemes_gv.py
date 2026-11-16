@@ -111,7 +111,7 @@ DECISION = r'''digraph decision {
   fbR [shape=point, width=0.02, height=0.02, label="", penwidth=0, style=filled, fillcolor=black, color=black];
   fbT -> start [penwidth=2.2, tailclip=false];
   fbT -> fbL [dir=none, penwidth=2.2, tailclip=false, headclip=false];
-  fbL -> fbR [dir=none, penwidth=2.2, tailclip=false, headclip=false, xlabel="зворотний зв’язок через нове вимірювання"];
+  fbL -> fbR [dir=none, penwidth=2.2, tailclip=false, headclip=false, xlabel="\nзворотний зв’язок через нове вимірювання"];
   req -> fbR [dir=none, penwidth=2.2, headclip=false, weight=20];
   {rank=same; fbT; start; ca2; act}
   {rank=same; k0; r3; wr; wb}
