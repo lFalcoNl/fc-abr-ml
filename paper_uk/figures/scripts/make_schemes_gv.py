@@ -81,7 +81,7 @@ DECISION = r'''digraph decision {
   loop  [label="Для кожного рівня якості r і сценарію j: план із 7 сегментів\n(перший на рівні r, далі 6 кроків зі зміною до 2 рівнів);\nJ за (4), V(r) за (5); вибір r з найбільшою V(r)\n(за рівності нижчий)"];
   buf   [label="Буфер уміщує\nще один сегмент?", shape=diamond, fixedsize=true, width=1.9, height=0.62];
   wait  [label="Очікування\n(буфер\nзменшується)"];
-  req   [label="Запит сегмента k у dash.js\nбез переривання; k ← k + 1", style="rounded,filled", fillcolor="gray88"];
+  req   [label="Запит сегмента k у dash.js\nбез переривання;\nперехід до сегмента k + 1", style="rounded,filled", fillcolor="gray88", margin="0.12,0.04"];
   ca1 [label="А", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
   ca2 [label="А", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
   cb1 [label="Б", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
@@ -111,7 +111,7 @@ DECISION = r'''digraph decision {
   fbR [shape=point, width=0.02, height=0.02, label="", penwidth=0, style=filled, fillcolor=black, color=black];
   fbT -> start [penwidth=2.2, tailclip=false];
   fbT -> fbL [dir=none, penwidth=2.2, tailclip=false, headclip=false];
-  fbL -> fbR [dir=none, penwidth=2.2, tailclip=false, headclip=false, xlabel="\nзворотний зв’язок через нове вимірювання"];
+  fbL -> fbR [dir=none, penwidth=2.2, tailclip=false, headclip=false];
   req -> fbR [dir=none, penwidth=2.2, headclip=false, weight=20];
   {rank=same; fbT; start; ca2; act}
   {rank=same; k0; r3; wr; wb}
@@ -131,8 +131,8 @@ PROTOCOL = r'''digraph protocol {
   graph [fontsize=9]; node [fontsize=9, margin="0.04,0.03"]; edge [fontsize=9];
   ra [shape=plaintext, style="", label="Підготовка\l(до відбору\lданих)\l"];
   rb [shape=plaintext, style="", label="Виконання\l(показники\lзакрито)\l"];
-  rc [shape=plaintext, style="", label="Перевірка\lі аналіз\l(один раз)\l"];
-  s0 [label="Траси Puffer:\n10 місяців\n2025–2026 рр.", style="rounded,filled", fillcolor="gray88"];
+  rc [shape=plaintext, style="", label="Перевірка\lй аналіз\l(один раз)\l"];
+  s0 [label="Траси Puffer:\n10 місяців\n2025–2026 рр.", style="rounded,filled", fillcolor="gray88", margin="0.12,0.05"];
   s1 [label="1. Протокол і фіксація:\nгіпотези, допуски, критерій,\nкод, контрольні суми"];
   s2 [label="2. Випадковий\nвідбір 6000\nфрагментів трас\n(3000 + 3000)"];
   s3a [label="3а. Браузер: Chromium,\ndash.js, mahimahi\n(30 000 сеансів)"];
@@ -141,7 +141,7 @@ PROTOCOL = r'''digraph protocol {
   s5 [label="5. Усі\nжурнали?", shape=diamond, margin="0.0,0.0"];
   s6 [label="6. Розкриття\n(один раз)"];
   s7 [label="7. Повторні\nвибірки, запас\nнадійності h,\nпоправка Холма"];
-  s8 [label="8. Висновок\nза критерієм", style="rounded,filled", fillcolor="gray88"];
+  s8 [label="8. Висновок\nза критерієм", style="rounded,filled", fillcolor="gray88", margin="0.12,0.05"];
   ra -> rb [style=invis, weight=100]; rb -> rc [style=invis, weight=100, minlen=2];
   ra -> s1 [style=invis];
   s1 -> s2;
