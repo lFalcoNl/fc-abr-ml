@@ -298,12 +298,28 @@ def decimals_for_libreoffice(body) -> None:
 
 
 def operators_for_libreoffice(body) -> None:
-    """«+» and «>» as normal-text runs, for the PDF copy only: the substitute math font of LibreOffice draws
+    """«+», «>» and «⋅» as normal-text runs, for the PDF copy only: the substitute math font of LibreOffice draws
     them heavier than the other signs."""
     for r in body.iter(qn("m:r")):
         t = r.find(qn("m:t"))
-        if t is None or t.text not in ("+", ">"):
+        if t is None or t.text not in ("+", ">", "\u22c5"):
             continue
+        rpr = r.find(qn("m:rPr"))
+        if rpr is None:
+            rpr = OxmlElement("m:rPr")
+            r.insert(0, rpr)
+        if rpr.find(qn("m:nor")) is None:
+            rpr.insert(0, OxmlElement("m:nor"))
+
+
+def spaces_for_libreoffice(body) -> None:
+    """Math spaces «\\qquad» (U+2001) and «\\ » (U+2005) as no-break spaces in normal-text runs, for the PDF copy only:
+    LibreOffice drops them. The thin space U+2009 stays as it is."""
+    for r in body.iter(qn("m:r")):
+        t = r.find(qn("m:t"))
+        if t is None or not t.text or t.text.strip("\u2001\u2005") != "":
+            continue
+        t.text = t.text.replace("\u2001", "\u00a0\u00a0").replace("\u2005", "\u00a0")
         rpr = r.find(qn("m:rPr"))
         if rpr is None:
             rpr = OxmlElement("m:rPr")
@@ -322,6 +338,7 @@ def make_pdf() -> None:
         upright_names_for_libreoffice(d2.element.body)
         decimals_for_libreoffice(d2.element.body)
         operators_for_libreoffice(d2.element.body)
+        spaces_for_libreoffice(d2.element.body)
         for t in d2.element.body.iter(qn("w:t")):  # no line break inside a numeric range, PDF copy only
             if t.text and "–" in t.text:
                 t.text = re.sub(r"(?<=\d)–(?=\d)", "–⁠", t.text)
@@ -507,7 +524,7 @@ def main() -> None:
         s = re.sub(r'^title: .*\n', "", s, count=1, flags=re.M)  # the title is the first heading, not a Title block
         # non-breaking space: thousands groups, number + unit, «табл./рис./п./пп.» + number
         s = re.sub(r"(\d) (?=\d{3}(?!\d))", "\\1\u00a0", s)
-        s = re.sub(r"(\d) (?=(?:с|мс|кбіт/с|Мбіт/с|кбіт|МБ|р\.|рр\.|бала|ум\. од\.)(?![\w/]))", "\\1\u00a0", s)
+        s = re.sub(r"(\d) (?=(?:с|мс|кбіт/с|Мбіт/с|кбіт|МБ|дБ|р\.|рр\.|бала|ум\. од\.)(?![\w/]))", "\\1\u00a0", s)
         s = re.sub(r"(\d\$) (?=(?:с|кбіт/с|балів|бала|бали|записів|фрагментів)(?![\w/]))", "\\1\u00a0", s)  # the same after a formula
         s = s.replace("ум. од.", "ум.\u00a0од.")
         s = re.sub(r"\b(табл\.|рис\.|пп?\.) (?=\d)", "\\1\u00a0", s)
