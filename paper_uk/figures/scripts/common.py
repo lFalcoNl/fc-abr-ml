@@ -83,7 +83,7 @@ METRIC_UA = {
     "startup_time_s": "Час запуску",
     "delivered_bitrate_kbps": "Доставлена бітова швидкість",
     "switch_count": "Кількість перемикань",
-    "switch_magnitude_rungs": "Величина перемикань (щаблі)",
+    "switch_magnitude_rungs": "Величина перемикань (рівні якості)",
     "switch_magnitude_kbps": "Величина перемикань (кбіт/с)",
     "yin_qoe_vmaf": "QoE (Yin, VMAF)",
     "worst_stall_s": "Найдовша зупинка",

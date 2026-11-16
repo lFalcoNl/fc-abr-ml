@@ -515,7 +515,11 @@ def _neutral_styles(st: str, doc: str) -> tuple[str, str]:
     for old, (new, _n) in rename.items():  # references between styles
         st = re.sub(rf'(<w:(?:basedOn|next|link) w:val=")({old})(")', rf"\g<1>{new}\g<3>", st)
     # styles that pointed to removed ones
-    st = st.replace('<w:basedOn w:val="Caption"/>', '<w:basedOn w:val="Normal"/>') if 'w:styleId="Caption"' not in st else st
+    if 'w:styleId="Caption"' not in st:
+        st = st.replace('<w:basedOn w:val="Caption"/>', '<w:basedOn w:val="Normal"/>')
+    else:  # the renamed figure caption must not be based on itself
+        st = re.sub(r'(<w:style [^>]*w:styleId="Caption"[^>]*>(?:(?!</w:style>).)*?)<w:basedOn w:val="Caption"/>',
+                    r'\1<w:basedOn w:val="Normal"/>', st, flags=re.S)
     for gone in ("BodyTextChar", "VerbatimChar"):
         if f'w:styleId="{gone}"' not in st:
             st = st.replace(f'<w:link w:val="{gone}"/>', "")
