@@ -477,42 +477,117 @@ APP_XML = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
            'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes"/>')
 
 
+def _neutral_styles(st: str, doc: str) -> tuple[str, str]:
+    """Give the styles of the pandoc build the names a document typed in Word has: the used custom styles get
+    built-in or plain Ukrainian names, and the unused pandoc-only styles (code tokens, abstract, author, ...) are
+    removed. Formatting definitions are kept unchanged."""
+    blocks = {}
+    for m in re.finditer(r'<w:style [^>]*w:styleId="([^"]+)"[^>]*>.*?</w:style>', st, re.S):
+        blocks[m.group(1)] = m.group(0)
+    used = set(re.findall(r'w:(?:pStyle|rStyle|tblStyle) w:val="([^"]+)"', doc))
+    rename = {"FirstParagraph": ("BodyTextFirstIndent", "Body Text First Indent"),
+              "Compact": ("NoSpacing", "No Spacing"),
+              "ImageCaption": ("Caption", "caption"),
+              "TableCaption": ("TableTitle", "Назва таблиці"),
+              "CaptionedFigure": ("FigureParagraph", "Рисунок"),
+              "Table": ("TableGrid", "Table Grid")}
+    keep_builtin = {"Normal", "BodyText", "Title", "Subtitle", "BlockText", "FootnoteText", "DefaultParagraphFont",
+                    "FootnoteReference", "Hyperlink", "TOCHeading"} | {f"Heading{i}" for i in range(1, 10)}
+    drop = [sid for sid in blocks if sid not in rename and sid not in keep_builtin and sid not in used]
+    drop += ["Caption", "Figure"]  # replaced by the renamed caption and figure styles
+    for sid in set(drop):
+        if sid in blocks and sid not in used:
+            st = st.replace(blocks[sid], "")
+    for old, (new, name) in rename.items():
+        if old not in blocks:
+            continue
+        blk = blocks[old]
+        nb = blk.replace(f'w:styleId="{old}"', f'w:styleId="{new}"')
+        nb = re.sub(r'<w:name w:val="[^"]+"/>', f'<w:name w:val="{name}"/>', nb, count=1)
+        nb = nb.replace(' w:customStyle="1"', "") if name[0].isascii() else nb
+        st = st.replace(blk, nb)
+        doc = doc.replace(f'w:val="{old}"', f'w:val="{new}"')
+    for old, (new, _n) in rename.items():  # references between styles
+        st = re.sub(rf'(<w:(?:basedOn|next|link) w:val=")({old})(")', rf"\g<1>{new}\g<3>", st)
+    # styles that pointed to removed ones
+    st = st.replace('<w:basedOn w:val="Caption"/>', '<w:basedOn w:val="Normal"/>') if 'w:styleId="Caption"' not in st else st
+    for gone in ("BodyTextChar", "VerbatimChar"):
+        if f'w:styleId="{gone}"' not in st:
+            st = st.replace(f'<w:link w:val="{gone}"/>', "")
+            st = st.replace(f'<w:basedOn w:val="{gone}"/>', '<w:basedOn w:val="DefaultParagraphFont"/>')
+    for gone in ("Figure",):
+        if f'w:styleId="{gone}"' not in st:
+            st = st.replace(f'<w:basedOn w:val="{gone}"/>', '<w:basedOn w:val="Normal"/>')
+    return st, doc
+
+
 def clean_package(path: Path) -> dict:
     """Remove build leftovers from the .docx package: zero-width spaces that pandoc puts into n-ary formulas, the
-    stale template statistics in docProps/app.xml (Word 12, word count of the template), the empty comments part and
-    the empty custom-properties part with their relationships and content types."""
+    stale template statistics in docProps/app.xml, the empty comments and custom-properties parts, the automatic
+    heading bookmarks, file names in the pictures' alternative text, pandoc style names and media names."""
     import zipfile
     tmp = path.with_suffix(".tmp.docx")
-    stats = {"zwsp": 0, "dropped": []}
-    drop = set()
+    stats = {"zwsp": 0, "dropped": [], "bookmarks": 0, "pictures": 0}
     with zipfile.ZipFile(path) as zin:
-        names = zin.namelist()
-        if "word/comments.xml" in names and "<w:comment " not in zin.read("word/comments.xml").decode("utf-8"):
-            drop.add("word/comments.xml")
-        if "docProps/custom.xml" in names and "<property" not in zin.read("docProps/custom.xml").decode("utf-8"):
-            drop.add("docProps/custom.xml")
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
-            for item in zin.infolist():
-                if item.filename in drop:
-                    stats["dropped"].append(item.filename)
-                    continue
-                data = zin.read(item.filename)
-                if item.filename.startswith("word/") and item.filename.endswith(".xml"):
-                    t = data.decode("utf-8")
-                    stats["zwsp"] += t.count("\u200b") + t.count("\ufeff")
-                    data = t.replace("\u200b", "").replace("\ufeff", "").encode("utf-8")
-                elif item.filename == "docProps/app.xml":
-                    data = APP_XML.encode("utf-8")
-                elif item.filename in ("[Content_Types].xml", "word/_rels/document.xml.rels", "_rels/.rels"):
-                    t = data.decode("utf-8")
-                    for d in drop:
-                        part = d.split("/", 1)[1] if item.filename == "word/_rels/document.xml.rels" else d
-                        t = re.sub(r'<(Override|Relationship)\b[^>]*"/?' + re.escape(part) + r'"[^>]*/>', "", t)
-                    data = t.encode("utf-8")
-                zout.writestr(item, data)
+        infos = zin.infolist()
+        data = {i.filename: zin.read(i.filename) for i in infos}
+    drop = set()
+    if "word/comments.xml" in data and "<w:comment " not in data["word/comments.xml"].decode("utf-8"):
+        drop.add("word/comments.xml")
+    if "docProps/custom.xml" in data and "<property" not in data["docProps/custom.xml"].decode("utf-8"):
+        drop.add("docProps/custom.xml")
+    doc = data["word/document.xml"].decode("utf-8")
+    st = data["word/styles.xml"].decode("utf-8")
+    stats["zwsp"] = doc.count("\u200b") + doc.count("\ufeff")
+    doc = doc.replace("\u200b", "").replace("\ufeff", "")
+    stats["bookmarks"] = len(re.findall(r"<w:bookmarkStart\b", doc))
+    doc = re.sub(r"<w:bookmark(?:Start|End)\b[^>]*/>", "", doc)
+    n = [0]
+
+    def alt(m):
+        n[0] += 1
+        return f'<wp:docPr id="{m.group(1)}" name="Рисунок {n[0]}" descr="Рисунок {n[0]}"/>'
+    doc = re.sub(r'<wp:docPr\b[^>]*?\bid="(\d+)"[^>]*/>', alt, doc)
+    k = [0]
+
+    def alt2(m):
+        k[0] += 1
+        return f'<pic:cNvPr id="{m.group(1)}" name="Рисунок {k[0]}" descr="Рисунок {k[0]}"/>'
+    doc = re.sub(r'<pic:cNvPr\b[^>]*?\bid="(\d+)"[^>]*/>', alt2, doc)
+    stats["pictures"] = n[0]
+    st, doc = _neutral_styles(st, doc)
+    rels = data["word/_rels/document.xml.rels"].decode("utf-8")
+    media = sorted({m for m in re.findall(r'Target="(media/[^"]+)"', rels)},
+                   key=lambda t: doc.find(re.search(rf'Id="([^"]+)"[^>]*Target="{re.escape(t)}"', rels).group(1)))
+    newname = {}
+    for i, t in enumerate(media, 1):
+        ext = t.rsplit(".", 1)[-1]
+        newname["word/" + t] = f"word/media/image{i}.{ext}"
+        rels = rels.replace(f'Target="{t}"', f'Target="media/image{i}.{ext}"')
+    for d in drop:
+        part = d.split("/", 1)[1]
+        rels = re.sub(r'<Relationship\b[^>]*Target="' + re.escape(part) + r'"[^>]*/>', "", rels)
+    data["word/document.xml"] = doc.encode("utf-8")
+    data["word/styles.xml"] = st.encode("utf-8")
+    data["word/_rels/document.xml.rels"] = rels.encode("utf-8")
+    data["docProps/app.xml"] = APP_XML.encode("utf-8")
+    for name in ("[Content_Types].xml", "_rels/.rels"):
+        t = data[name].decode("utf-8")
+        for d in drop:
+            t = re.sub(r'<(?:Override|Relationship)\b[^>]*"/?' + re.escape(d) + r'"[^>]*/>', "", t)
+        data[name] = t.encode("utf-8")
+    for f in ("word/footnotes.xml", "word/numbering.xml"):
+        if f in data:
+            t = data[f].decode("utf-8").replace("\u200b", "")
+            data[f] = t.encode("utf-8")
+    with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for i in infos:
+            if i.filename in drop:
+                stats["dropped"].append(i.filename)
+                continue
+            zout.writestr(newname.get(i.filename, i.filename), data[i.filename])
     tmp.replace(path)
     return stats
-
 
 def main() -> None:
     with tempfile.TemporaryDirectory() as td:
