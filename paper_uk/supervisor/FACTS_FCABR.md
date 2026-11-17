@@ -275,3 +275,12 @@ Disjointness: by month (every training/dev month <= 2024-12, test 2025-26); only
 | Previous version (R15 re-test, R18) | 4000 windows, 20 000 browser sessions; all 10 primaries won; criterion failed on pooled start-up (+0.070 s vs ThroughputRule, +0.072 s vs BOLA) | DECISIONS.md L875–879, L954–976 |
 | Start ramp variants | 13 run (R19a–R19n, R19j not run) on the 4000 R18 windows (development data) | DECISIONS.md L1120–1131, L1396 |
 | Data of all earlier checks vs final check | all used data ≤ 2024-12; final check pool 2025-01 … 2026-10 | R19 prereg L91 |
+
+### 11. Numbers added for the strengths framing (2026-11-17)
+
+| Claim in the paper | Value | Source |
+|---|---|---|
+| FC-ABR keeps fastSwitch on | 96.9 % of 356 844 decisions (off in 11 185) | `src/DESCRIPTIVE_R19.md` §4 |
+| Re-downloaded share of all data, slow networks, finished browser sessions | FC-ABR 0.8 % (0.32 of 37.9 MB); ThroughputRule 13.8 %; BOLA 15.1 %; RobustMPC 17.8 %; Fugu 11.1 % | per-session scores `desc_work/work/scores.jsonl.gz` (`redownload_bytes`, `total_bytes`, stratum from `work/windows.json`); replacement means there equal `DESCRIPTIVE_R19.md` §4 (1.03/15.88/20.44/22.42/12.27) |
+| Puffer objective (SSIM), browser | FC-ABR 18.03 dB, RobustMPC 16.82, Fugu 16.47; advantage +1.21 dB [1.16; 1.26] and +1.55 dB [1.48; 1.63] (= 7.2 % and 9.4 %) | `figures/data/gate_ml.json` gate.analysis.secondary.metrics.puffer_objective |
+| Puffer objective (SSIM), simulator | advantage +1.17 dB [1.11; 1.22] over RobustMPC, +2.28 dB [1.87; 2.77] over Fugu | `figures/data/gate_r19n.json` analysis.secondary.metrics.puffer_objective |
