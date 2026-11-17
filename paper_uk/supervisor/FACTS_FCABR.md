@@ -263,3 +263,15 @@ Disjointness: by month (every training/dev month <= 2024-12, test 2025-26); only
 - Months of the SEL development set.
 - A design reason for the 128-s scenario length beyond "a rollout of H = 6 never gets there" (W3 `search15/srch15.py` L46).
 - Committed capacity statistics of the test windows other than the normal median 70.7 Mbit/s (the table in 7.2 was computed in this pass).
+
+## 10. Development history (article section 1.6)
+
+| Fact in the article | Value | Source |
+|---|---|---|
+| Development period | July – November 2026 (first FC-ABR proof of concept 2026-07-22; R19 result 2026-11-09) | git ddf710ba (2026-07-22); DECISIONS.md L1374 |
+| Pre-registered protocols used since | 9 October 2026 (PREREG.md frozen) | git d48f4f4b (2026-10-09); pipeline/LEDGER.jsonl line 1 |
+| Earlier controller versions tested on closed data under a fixed protocol | 9 (c9_ens67, c2, c2r, h1, final8c, final9, r10b, r11c, R15) | pipeline/TEST_LOOKS.jsonl; DECISIONS.md L408 |
+| Browser sessions before the final check | over 140 000 (lower bound ≈ 149 400: RP9 21 000, RP10 ≥ 28 000, RP13 34 300, R14 1 175, R15 ≈ 8 000, R16 5 670, R17 100, R18 screen 1 200, R18 20 000); about 83 300 of them with own comparator ports and synthetic media | TEST_LOOKS.jsonl; FINAL_REPORT_2026 §2, §4; DECISIONS.md L169, L429, L438, L571, L639, L756, L879 |
+| Previous version (R15 re-test, R18) | 4000 windows, 20 000 browser sessions; all 10 primaries won; criterion failed on pooled start-up (+0.070 s vs ThroughputRule, +0.072 s vs BOLA) | DECISIONS.md L875–879, L954–976 |
+| Start ramp variants | 13 run (R19a–R19n, R19j not run) on the 4000 R18 windows (development data) | DECISIONS.md L1120–1131, L1396 |
+| Data of all earlier checks vs final check | all used data ≤ 2024-12; final check pool 2025-01 … 2026-10 | R19 prereg L91 |
