@@ -34,7 +34,7 @@ CONTROLLER = r'''digraph controller {
 ''' + HEAD + r'''
   rankdir=LR; nodesep=0.25; ranksep=0.42; splines=ortho;
   graph [fontsize=9]; node [fontsize=9]; edge [fontsize=9];
-  meas  [label="Вимірювання\nсегмента k − 1:\nрозмір, час, RTT"];
+  meas  [label="Вимірювання\nсегмента k − 1: розмір,\nчас завантаження, RTT"];
   feat  [label="28 стандартизованих\nознак"];
   net   [label="Нейромережевий\nпрогнозувальник\n28-256-256-180\nі калібрування:\n15 рівнів розподілу\n× 12 горизонтів"];
   scen  [label="Сценарії\nP05, P20, P50\n(траєкторії 128 с)"];
@@ -67,8 +67,8 @@ DECISION = r'''digraph decision {
   graph [fontsize=9]; node [fontsize=9, margin="0.06,0.03"]; edge [fontsize=9];
   start [label="Рішення\nдля сегмента k", style="rounded"];
   k0    [label="k = 0?", shape=diamond, margin="0.02,0.02"];
-  r3    [label="Рівень якості 3\n(730 кбіт/с)"];
-  hist  [label="До історії: розмір,\nчас і RTT сегмента\nk − 1; 28 ознак"];
+  r3    [label="Рівень якості 3\n(730 кбіт/с, типовий\nдля dash.js)"];
+  hist  [label="До історії: розмір,\nчас завантаження і RTT\nсегмента k − 1; 28 ознак"];
   fc    [label="Імовірнісний прогноз\nі калібрування"];
   sc    [label="Сценарії P05, P20, P50\n(посекундно, 128 с)"];
   k2    [label="k = 2\nі умова (6)?", shape=diamond, fixedsize=true, width=1.45, height=0.55];
@@ -79,7 +79,7 @@ DECISION = r'''digraph decision {
   play  [label="Відтворення\nпочалося?", shape=diamond, fixedsize=true, width=1.5, height=0.55];
   fs2   [label="Два пошуки: fastSwitch\nувімкнено і вимкнено"];
   fs1   [label="Один пошук:\nfastSwitch увімкнено"];
-  loop  [label="Для кожного рівня якості r і сценарію j: план із 7 сегментів\n(перший на рівні r, наступні 6 жадібно, зміна до 2 рівнів);\nJ за (4), V(r) за (5); за двох пошуків береться більша з двох V(r);\nвибір r з найбільшою V(r) (за рівності нижчий)"];
+  loop  [label="Для кожного рівня якості r і сценарію j: план із 7 сегментів\n(перший на рівні r, наступні 6 жадібно, зміна щонайбільше на 2 рівні);\nJ за (4), V(r) за (5); за двох пошуків береться більша з двох V(r);\nвибір r з найбільшою V(r) (за рівності нижчий)"];
   req   [label="Запит сегмента k у dash.js, коли він уміщується в буфер\n(рівень якості і режим fastSwitch), без переривання"];
   end   [label="Кінець рішення", style="rounded"];
   ca1 [label="А", shape=circle, width=0.3, height=0.3, fixedsize=true, margin=0];
@@ -120,8 +120,8 @@ PROTOCOL = r'''digraph protocol {
 ''' + HEAD + r'''
   rankdir=TB; nodesep=0.12; ranksep=0.22; splines=ortho;
   graph [fontsize=9]; node [fontsize=9, margin="0.04,0.03", style=""]; edge [fontsize=9];
-  ra [shape=plaintext, label="Підготовка\l(до відбору\lданих)\l"];
-  rb [shape=plaintext, label="Виконання\l(показники\lзакрито)\l"];
+  ra [shape=plaintext, label="Підготовка\l"];
+  rb [shape=plaintext, label="Виконання\l(результати\lзакрито)\l"];
   rc [shape=plaintext, label="Перевірка\lй аналіз\l"];
   s0 [label="Траси Puffer\n2025–2026 рр."];
   s1 [label="1. Фіксація протоколу:\nгіпотези, допуски,\nкритерій, правила\nобробки сеансів, код,\nконтрольні суми"];
