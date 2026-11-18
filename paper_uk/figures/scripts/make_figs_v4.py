@@ -2,7 +2,7 @@
 """Result charts v4 of the base article (paper_uk/src/article_src.md).
 
 Plain engineering style as in a hand-made spreadsheet chart: Liberation Serif (metrics of Times New Roman, the font of
-the article), horizontal axis labels, black lines of one width on white, no fills and no grid, series told apart by
+the article), horizontal axis labels, black lines on white, no grid, FC-ABR bars filled grey as one would mark them by hand, series told apart by
 line type and marker, panel letters under the panels. The charts show measured values of every algorithm (means over
 sessions with 95 % confidence intervals), not derived advantages.
 
@@ -128,7 +128,7 @@ def fig_timeline():
                       mfc="0" if a == "ml" else "white", mec=LINE[a][3], mew=0.7) for a in ARMS]
     fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=False,
                handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
-    fig.subplots_adjust(left=0.07, right=0.985, top=0.88, bottom=0.22, wspace=0.34)
+    fig.subplots_adjust(left=0.07, right=0.975, top=0.88, bottom=0.235, wspace=0.34)
     save(fig, "fig06_timeline_v4")
 
 
