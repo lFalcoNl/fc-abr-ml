@@ -79,7 +79,7 @@ def fig_values():
             v = np.array([NM[m][a][st + "_mean"] for a in ARMS])
             lo = np.array([NM[m][a][st + "_ci95"][0] for a in ARMS])
             hi = np.array([NM[m][a][st + "_ci95"][1] for a in ARMS])
-            ax.barh(y, v, height=0.62, color="white", edgecolor="0", lw=0.6, zorder=2)
+            ax.barh(y, v, height=0.62, color=["0.45" if a == "ml" else "white" for a in ARMS], edgecolor="0", lw=0.6, zorder=2)  # FC-ABR filled grey, as one would mark it by hand
             ax.errorbar(v, y, xerr=[v - lo, hi - v], fmt="none", ecolor="0", lw=0.6, capsize=1.2, capthick=0.6, zorder=3)
             dgt = 3 if (m == "stall_count" and st == "normal") else dg
             right = 130 if m == "vmaf_mean" else max(hi) / 0.76  # VMAF: the same axis in both rows; the bars end left of a fixed column of values: no label touches a bar
