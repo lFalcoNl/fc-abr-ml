@@ -2,9 +2,9 @@
 """Result charts v4 of the base article (paper_uk/src/article_src.md).
 
 Plain engineering style as in a hand-made spreadsheet chart: Liberation Serif (metrics of Times New Roman, the font of
-the article), horizontal axis labels, light grid, FC-ABR in dark grey and the other algorithms in light grey, panel
-letters under the panels. The charts show measured values of every algorithm (means over sessions with 95 % confidence
-intervals), not derived advantages.
+the article), horizontal axis labels, black lines of one width on white, no fills and no grid, series told apart by
+line type and marker, panel letters under the panels. The charts show measured values of every algorithm (means over
+sessions with 95 % confidence intervals), not derived advantages.
 
 Data: read-only from ../data (committed result files of the confirmatory experiment; nothing is recomputed).
 Every chart is drawn at its printed size (16 cm wide), 300 dpi.
@@ -31,16 +31,15 @@ plt.rcParams.update({
     "font.family": "Liberation Serif", "font.size": 9, "axes.labelsize": 9, "xtick.labelsize": 9,
     "ytick.labelsize": 9, "legend.fontsize": 9, "axes.linewidth": 0.6, "xtick.major.width": 0.6,
     "ytick.major.width": 0.6, "xtick.major.size": 3, "ytick.major.size": 3, "lines.linewidth": 1.0,
-    "axes.spines.top": True, "axes.spines.right": True,
+    "axes.spines.top": False, "axes.spines.right": False,
 })
 
 ARMS = ["ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"]
 NAME = {"ml": "FC-ABR", "dashjs_throughput": "ThroughputRule", "dashjs_bola": "BOLA", "robustmpc": "RobustMPC",
         "fugu": "Fugu"}
-DARK, LIGHT = "0.3", "0.82"
-# line charts: series told apart by line type and marker, FC-ABR solid and thicker
-LINE = {"ml": ("-", "o", 1.8, "0"), "dashjs_throughput": ((0, (6, 2.5)), "v", 1.0, "0"),
-        "dashjs_bola": ((0, (6, 2, 1.2, 2)), "^", 1.0, "0"), "robustmpc": ((0, (1.2, 1.5)), "s", 1.1, "0"),
+# line charts: series told apart by line type and marker, FC-ABR solid with filled markers
+LINE = {"ml": ("-", "o", 1.0, "0"), "dashjs_throughput": ((0, (6, 2.5)), "v", 1.0, "0"),
+        "dashjs_bola": ((0, (6, 2, 1.2, 2)), "x", 1.0, "0"), "robustmpc": ((0, (1.2, 1.5)), "s", 1.0, "0"),
         "fugu": ((0, (3, 1.5, 1.2, 1.5, 1.2, 1.5)), "D", 1.0, "0")}
 
 
@@ -80,19 +79,17 @@ def fig_values():
             v = np.array([NM[m][a][st + "_mean"] for a in ARMS])
             lo = np.array([NM[m][a][st + "_ci95"][0] for a in ARMS])
             hi = np.array([NM[m][a][st + "_ci95"][1] for a in ARMS])
-            ax.barh(y, v, height=0.62, color=[DARK if a == "ml" else LIGHT for a in ARMS], edgecolor="0", lw=0.6,
-                    zorder=2)
-            ax.errorbar(v, y, xerr=[v - lo, hi - v], fmt="none", ecolor="0", lw=0.7, capsize=1.8, zorder=3)
+            ax.barh(y, v, height=0.62, color="white", edgecolor="0", lw=0.6, zorder=2)
+            ax.errorbar(v, y, xerr=[v - lo, hi - v], fmt="none", ecolor="0", lw=0.6, capsize=1.2, capthick=0.6, zorder=3)
             dgt = 3 if (m == "stall_count" and st == "normal") else dg
             right = 130 if m == "vmaf_mean" else max(hi) / 0.76  # VMAF: the same axis in both rows; the bars end left of a fixed column of values: no label touches a bar
             for yi, vi in zip(y, v):
-                ax.text(right * 0.975, yi, uk(vi, dgt), va="center", ha="right", fontsize=8.5)
+                ax.text(right * 0.975, yi, uk(vi, dgt), va="center", ha="right", fontsize=9)
             ax.set_xlim(0, right)
             if m == "vmaf_mean":
                 ax.set_xticks([0, 25, 50, 75, 100])
             else:
                 ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4))
-            ax.grid(axis="x", color="0.88", lw=0.5, zorder=0)
             ax.tick_params(axis="y", length=0)
             comma(ax)
             if r == 0:
@@ -113,26 +110,25 @@ def fig_timeline():
     S = d["strata"]["slow"]
     panels = [("bitrate", "Бітова швидкість, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
               ("cum_stalls", "Кількість зупинок", "в")]
-    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 5.3 * CM))
+    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 5.9 * CM))
     for ax, (k, ylab, letter) in zip(axs, panels):
         for a in ARMS:
             ls, mk, lw, col = LINE[a]
-            i = ARMS.index(a)  # markers of different series at different times, so they never sit on each other
-            ax.plot(t, np.array(S[a][k]), ls=ls, lw=lw, color=col, marker=mk, markevery=(6 + 4 * i, 20), ms=3.6,
+            off = {"ml": 6, "dashjs_throughput": 10, "robustmpc": 14, "dashjs_bola": 18, "fugu": 22}[a]  # markers of different series 4-8 s apart, the two dash.js rules 8 s apart
+            ax.plot(t, np.array(S[a][k]), ls=ls, lw=lw, color=col, marker=mk, markevery=(off, 20), ms=3.6,
                     mfc="0" if a == "ml" else "white", mec=col, mew=0.7)
         ax.set_xlim(0, 100)
         ax.set_xticks([0, 20, 40, 60, 80, 100])
         ax.set_ylim(0, None)
         ax.set_ylabel(ylab)
         ax.set_xlabel(f"Час, с\n{letter})")
-        ax.grid(color="0.88", lw=0.5)
+        ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator({"bitrate": 0.5, "buffer": 2, "cum_stalls": 1}[k]))
         comma(ax, "y")
     handles = [Line2D([], [], ls=LINE[a][0], marker=LINE[a][1], lw=LINE[a][2], color=LINE[a][3], ms=3.6,
                       mfc="0" if a == "ml" else "white", mec=LINE[a][3], mew=0.7) for a in ARMS]
-    leg = fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=True, fancybox=False,
-                     edgecolor="0", framealpha=1, handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
-    leg.get_frame().set_linewidth(0.6)  # the same weight as the axes frames
-    fig.subplots_adjust(left=0.065, right=0.975, top=0.85, bottom=0.27, wspace=0.34)
+    fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=False,
+               handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
+    fig.subplots_adjust(left=0.07, right=0.985, top=0.88, bottom=0.22, wspace=0.34)
     save(fig, "fig06_timeline_v4")
 
 
