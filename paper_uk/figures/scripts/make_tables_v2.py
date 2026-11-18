@@ -25,7 +25,7 @@ def t3():
     return rows
 
 def t4():
-    ua = {"startup_time_s": "час запуску, с", "stall_count": "кількість зупинок, шт.", "vmaf_p5": "VMAF, 5-й перцентиль"}
+    ua = {"startup_time_s": "час запуску, с", "stall_count": "кількість зупинок, шт.", "vmaf_p5": "VMAF, межа найгірших 5 %"}
     sc = {(c["comparator"], c["metric"]): c for c in SIM["ni"]["cells"]}
     rows = ["| Алгоритм порівняння | Показник | Допуск | Перевага, браузер | Нижня межа однобічного ДІ, браузер | Перевага, симулятор | Нижня межа однобічного ДІ, симулятор | Перевага за природного складу (браузер) [ДІ] |", "|---|---|---|---|---|---|---|---|"]
     for c in ML["ni"]["cells"]:
@@ -33,7 +33,7 @@ def t4():
         rows.append(f"| {LABEL[c['comparator']]} | {ua[c['metric']]} | {f(c['margin'])} | {f(c['advantage'], 3, True)} | {f(c['lower95_onesided'], 3, True)} | {f(s['advantage'], 3, True)} | {f(s['lower95_onesided'], 3, True)} | {f(n['mean'], 3, True)} {ci(n['ci95'], 3)} |")
     return rows
 
-T5M = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("p1203_o46", "ITU-T P.1203, бал"), ("vmaf_mean", "VMAF, середнє"), ("vmaf_p5", "VMAF, 5-й перцентиль"), ("rebuffer_ratio", "Частка часу зупинок"), ("stall_count", "Кількість зупинок"), ("stall_duration_s", "Тривалість зупинок, с"), ("switch_count", "Кількість перемикань"), ("startup_time_s", "Час запуску, с"), ("delivered_bitrate_kbps", "Доставлена бітова швидкість, кбіт/с"), ("total_bytes", "Обсяг даних, МБ")]
+T5M = [("yin_qoe_bitrate", "QoE (Інь), ум. од."), ("p1203_o46", "ITU-T P.1203, бал"), ("vmaf_mean", "VMAF, середнє"), ("vmaf_p5", "VMAF, межа найгірших 5 %"), ("rebuffer_ratio", "Частка часу зупинок"), ("stall_count", "Кількість зупинок"), ("stall_duration_s", "Тривалість зупинок, с"), ("switch_count", "Кількість перемикань"), ("startup_time_s", "Час запуску, с"), ("delivered_bitrate_kbps", "Доставлена бітова швидкість, кбіт/с"), ("total_bytes", "Обсяг даних, МБ")]
 PRIM = {(p["comparator"], p["metric"]) for p in BA["primary"]}
 NI = {(c["comparator"], c["metric"]) for c in ML["ni"]["cells"]}
 def t5():
