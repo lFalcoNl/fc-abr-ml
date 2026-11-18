@@ -76,7 +76,7 @@ METRIC_UA = {
     "yin_qoe_bitrate": "QoE (Yin, бітова швидкість)",
     "rebuffer_ratio": "Частка зупинок (rebuffer ratio)",
     "vmaf_mean": "VMAF, середнє",
-    "vmaf_p5": "VMAF, 5-й перцентиль",
+    "vmaf_p5": "VMAF, межа найгірших 5 %",
     "p1203_o46": "ITU-T P.1203 (O.46)",
     "stall_count": "Кількість зупинок",
     "stall_duration_s": "Сумарна тривалість зупинок",
