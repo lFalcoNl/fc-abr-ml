@@ -1,0 +1,77 @@
+{
+ "n_dev_windows": 1014,
+ "dev_pool_mean_qoe": {
+  "dashjs_throughput|{\"safety\": 0.9, \"window\": 5}": 2.7852,
+  "dashjs_throughput|{\"safety\": 0.9, \"window\": 3}": 2.9638,
+  "dashjs_throughput|{\"safety\": 0.9, \"window\": 8}": 2.4034,
+  "dashjs_throughput|{\"safety\": 0.7, \"window\": 5}": 2.7886,
+  "dashjs_throughput|{\"safety\": 0.7, \"window\": 3}": 2.8773,
+  "dashjs_throughput|{\"safety\": 0.7, \"window\": 8}": 2.5455,
+  "dashjs_throughput|{\"safety\": 0.8, \"window\": 5}": 2.8961,
+  "dashjs_throughput|{\"safety\": 0.8, \"window\": 3}": 2.9279,
+  "dashjs_throughput|{\"safety\": 0.8, \"window\": 8}": 2.6128,
+  "dashjs_throughput|{\"safety\": 1.0, \"window\": 5}": 2.4044,
+  "dashjs_throughput|{\"safety\": 1.0, \"window\": 3}": 2.8665,
+  "dashjs_throughput|{\"safety\": 1.0, \"window\": 8}": 1.795,
+  "bola|{\"buffer_target_s\": 12.0}": 3.3776,
+  "bola|{\"buffer_target_s\": 6.0}": 3.9848,
+  "bola|{\"buffer_target_s\": 8.0}": 3.9692,
+  "bola|{\"buffer_target_s\": 10.0}": 3.8852,
+  "bola|{\"buffer_target_s\": 15.0}": 1.5201,
+  "dashjs_dynamic|{\"bola_target_s\": 12.0}": 2.1702,
+  "dashjs_dynamic|{\"bola_target_s\": 8.0}": 2.8188,
+  "dashjs_dynamic|{\"bola_target_s\": 15.0}": 0.2985,
+  "bba0|{\"reservoir_s\": null}": -3.7766,
+  "bba0|{\"reservoir_s\": 3.0}": -38.156,
+  "bba0|{\"reservoir_s\": 5.0}": -8.2416,
+  "bba0|{\"reservoir_s\": 8.0}": -3.0637,
+  "hlsjs|{\"factor\": 0.95, \"up_factor\": 0.7}": 0.5393,
+  "hlsjs|{\"factor\": 0.95, \"up_factor\": 0.5}": 0.6196,
+  "hlsjs|{\"factor\": 0.95, \"up_factor\": 0.9}": -0.0788,
+  "hlsjs|{\"factor\": 0.8, \"up_factor\": 0.7}": 0.6413,
+  "hlsjs|{\"factor\": 0.8, \"up_factor\": 0.5}": 0.5805,
+  "hlsjs|{\"factor\": 0.8, \"up_factor\": 0.9}": -0.2082,
+  "hlsjs|{\"factor\": 0.9, \"up_factor\": 0.7}": 0.5706,
+  "hlsjs|{\"factor\": 0.9, \"up_factor\": 0.5}": 0.603,
+  "hlsjs|{\"factor\": 0.9, \"up_factor\": 0.9}": -0.0382,
+  "festive|{\"p\": 0.85}": -0.8255,
+  "festive|{\"p\": 0.7}": -0.6074,
+  "festive|{\"p\": 0.95}": -1.0312,
+  "robustmpc|{\"horizon\": 5}": 3.4438,
+  "robustmpc|{\"horizon\": 3}": 3.7182,
+  "robustmpc|{\"horizon\": 8}": 3.0309,
+  "mpc|{\"horizon\": 5}": 1.547,
+  "mpc|{\"horizon\": 3}": 0.5471,
+  "mpc|{\"horizon\": 8}": 2.1312,
+  "pensieve_v12|{}": 2.6616,
+  "pensieve_ctrl13|{}": 2.5698
+ },
+ "baseline_params": {
+  "bba0": {
+   "reservoir_s": 8.0
+  },
+  "bola": {
+   "buffer_target_s": 6.0
+  },
+  "dashjs_dynamic": {
+   "bola_target_s": 8.0
+  },
+  "dashjs_throughput": {
+   "safety": 0.9,
+   "window": 3
+  },
+  "festive": {
+   "p": 0.7
+  },
+  "hlsjs": {
+   "factor": 0.8,
+   "up_factor": 0.7
+  },
+  "mpc": {
+   "horizon": 8
+  },
+  "robustmpc": {
+   "horizon": 3
+  }
+ }
+}

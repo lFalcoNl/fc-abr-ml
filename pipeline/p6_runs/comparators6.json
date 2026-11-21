@@ -1,0 +1,51 @@
+{
+ "params": {
+  "bba0": {
+   "reservoir_s": 5.0
+  },
+  "bola": {
+   "buffer_target_s": 6.0
+  },
+  "dashjs_dynamic": {
+   "bola_target_s": 8.0
+  },
+  "dashjs_throughput": {
+   "safety": 1.0,
+   "window": 3
+  },
+  "festive": {
+   "p": 0.95
+  },
+  "hlsjs": {
+   "factor": 0.95,
+   "up_factor": 0.9
+  },
+  "mpc": {
+   "horizon": 3
+  },
+  "pensieve_ctrl13": {},
+  "pensieve_puffer": {},
+  "pensieve_v12": {},
+  "robustmpc": {
+   "horizon": 3
+  },
+  "ttp_mpc": {
+   "horizon": 5
+  },
+  "ttp_mpc6": {
+   "horizon": 5
+  }
+ },
+ "pooled_qoe_lin": {
+  "ttp_mpc|h5": 12.267659743116257,
+  "ttp_mpc|h3": 12.229097357764685,
+  "ttp_mpc|h8": 12.219105819123994,
+  "ttp_mpc6|h5": 12.237461782276897,
+  "ttp_mpc6|h3": 12.234182770888495,
+  "ttp_mpc6|h8": 12.212161852510604,
+  "mpc|h5": 11.95493241232787,
+  "mpc|h3": 12.045525572047362,
+  "mpc|h8": 11.80996223671763
+ },
+ "note": "TTP-MPC, TTP-MPC (ttp6) and MPC horizons tuned once on dev-select-6 (positions 0..1499) with the startup rule, by pooled linear QoE"
+}

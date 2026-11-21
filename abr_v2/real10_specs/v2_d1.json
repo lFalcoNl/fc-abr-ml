@@ -1,0 +1,20 @@
+{
+ "name": "v2_d1",
+ "primary": "v2",
+ "variants": [
+  {"tag": "v2", "net": "evidence/real10/models/rc_s0.pt",
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "online": true, "z_max": 18.0},
+   "allocate": {"grid": [-6, -2, 2, 6, 10, 14, 16, 18], "sweeps": 2},
+   "lams": [-30, -26, -22, -18, -16, -14, -12, -10, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6, 8]},
+  {"tag": "v2_uniform", "net": "evidence/real10/models/rc_s0.pt",
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "online": true, "z_max": 18.0,
+           "z0_cells": [14, 14, 14, 14, 14]},
+   "lams": [-30, -26, -22, -18, -16, -14, -12, -10, -8, -7, -6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4]},
+  {"tag": "v2_x2", "same_as": "v2", "cfg": {"pred_scale": 2.0}},
+  {"tag": "v2_x2_cells_off", "same_as": "v2", "cfg": {"pred_scale": 2.0, "cells": false}},
+  {"tag": "v2_x2_fixed", "same_as": "v2", "cfg": {"pred_scale": 2.0, "online": false}},
+  {"tag": "v1_locked", "kind": "v1", "net": "evidence/real10/models/rc_s0.pt", "use_rtt": false,
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "online": true, "z0": 14.0, "regimes": true, "eta_regime": 1.0}}
+ ],
+ "stream_check": ["v2", "v2_uniform", "v2_x2", "v2_x2_cells_off", "v2_x2_fixed"]
+}

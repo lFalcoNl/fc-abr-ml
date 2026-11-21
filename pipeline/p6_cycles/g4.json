@@ -1,0 +1,55 @@
+{
+ "tag": "g4",
+ "description": "RC-ABR 6 forecasters g4: g3's design (g1 features, horizons to 48 s) trained on 28000 TRAIN windows (train6 positions 0..7999 and 10000..29999; TRAIN-select 8000..9999 excluded) instead of 6000, bank_max 4M situations; DAgger round on positions 0..7999 with the round-1 seed-0 controller at DP horizon 12, rho 0.9, risk 0.1, stall weight 32",
+ "behaviours": [
+  "mpc",
+  "bola",
+  "bba0",
+  "ttp_mpc",
+  "random"
+ ],
+ "hidden": 256,
+ "epochs": 16,
+ "bank_max": 4000000,
+ "dagger": true,
+ "context": false,
+ "grid": [
+  1,
+  2,
+  3,
+  4,
+  6,
+  8,
+  12,
+  16,
+  24,
+  32,
+  40,
+  48
+ ],
+ "bank_split": "train6",
+ "bank_ranges": [
+  [
+   0,
+   8000
+  ],
+  [
+   10000,
+   30000
+  ]
+ ],
+ "dagger_ranges": [
+  [
+   0,
+   8000
+  ]
+ ],
+ "dagger_planner": "dp",
+ "dagger_settings": {
+  "horizon": 12,
+  "persistence": 0.9,
+  "risk_tau": 0.1,
+  "stall_weight": 32.0
+ },
+ "train_workers": 2
+}

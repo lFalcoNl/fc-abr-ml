@@ -1,0 +1,455 @@
+{
+  "checkpoint": "actor_mu16.pt",
+  "gate_seeds": [
+    999
+  ],
+  "selection": {
+    "offsets": [
+      0
+    ],
+    "aggregate": {
+      "pensieve_trained": {
+        "reward_per_chunk": 1.9370145626619748,
+        "rebuf_s": 0.2274726950087967,
+        "mean_bitrate_mbps": 2.299,
+        "switches": 5.8,
+        "n": 10
+      },
+      "bola_bufhigh12": {
+        "reward_per_chunk": -1.8697355715769999,
+        "rebuf_s": 11.619504196706876,
+        "mean_bitrate_mbps": 7.179333333333334,
+        "switches": 19.4,
+        "n": 10
+      },
+      "bola_bufhigh15": {
+        "reward_per_chunk": 1.3981149307553116,
+        "rebuf_s": 5.686034504833791,
+        "mean_bitrate_mbps": 6.5920000000000005,
+        "switches": 19.6,
+        "n": 10
+      },
+      "robust_mpc_h5": {
+        "reward_per_chunk": 2.8821762238350277,
+        "rebuf_s": 2.744044580309323,
+        "mean_bitrate_mbps": 5.073999999999999,
+        "switches": 9.1,
+        "n": 10
+      },
+      "robust_mpc_h3": {
+        "reward_per_chunk": 0.78401293667773,
+        "rebuf_s": 7.244350743729255,
+        "mean_bitrate_mbps": 5.4833333333333325,
+        "switches": 9.3,
+        "n": 10
+      }
+    },
+    "by_difficulty": {
+      "pensieve_trained": {
+        "easy": 2.692086408608895,
+        "medium": 1.7667974781346403,
+        "hard": 1.7296957242158504
+      },
+      "bola_bufhigh12": {
+        "easy": 13.145419741942227,
+        "medium": -5.760837398519306,
+        "hard": -5.486211401394308
+      },
+      "bola_bufhigh15": {
+        "easy": 12.845419741942226,
+        "medium": -0.46987822934269485,
+        "hard": -2.4575443147401406
+      },
+      "robust_mpc_h5": {
+        "easy": 13.698753075275562,
+        "medium": 0.05155229762198468,
+        "hard": 0.30451172432780405
+      },
+      "robust_mpc_h3": {
+        "easy": 14.032086408608894,
+        "medium": -1.9556200406961404,
+        "hard": -3.1003908219139813
+      }
+    },
+    "comparisons": [
+      {
+        "vs": "bola_bufhigh12",
+        "agent_mean": 1.9370145626619748,
+        "baseline_mean": -1.8697355715769999,
+        "abs_margin": 3.8067501342389747,
+        "pct_margin": 203.5983158318066,
+        "wins": 8,
+        "n": 10,
+        "wilcoxon_p": 0.232421875,
+        "beats": true
+      },
+      {
+        "vs": "bola_bufhigh15",
+        "agent_mean": 1.9370145626619748,
+        "baseline_mean": 1.3981149307553116,
+        "abs_margin": 0.5388996319066632,
+        "pct_margin": 38.54473048331802,
+        "wins": 7,
+        "n": 10,
+        "wilcoxon_p": 0.76953125,
+        "beats": true
+      },
+      {
+        "vs": "robust_mpc_h5",
+        "agent_mean": 1.9370145626619748,
+        "baseline_mean": 2.8821762238350277,
+        "abs_margin": -0.9451616611730529,
+        "pct_margin": -32.793333501149334,
+        "wins": 8,
+        "n": 10,
+        "wilcoxon_p": 0.431640625,
+        "beats": false
+      },
+      {
+        "vs": "robust_mpc_h3",
+        "agent_mean": 1.9370145626619748,
+        "baseline_mean": 0.78401293667773,
+        "abs_margin": 1.1530016259842448,
+        "pct_margin": 147.06410724166255,
+        "wins": 8,
+        "n": 10,
+        "wilcoxon_p": 0.431640625,
+        "beats": true
+      }
+    ],
+    "strongest_baseline": "robust_mpc_h5",
+    "PASS": false,
+    "rung_usage": {
+      "pensieve_trained": [
+        0.0333,
+        0.0,
+        0.0967,
+        0.2633,
+        0.6067,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bola_bufhigh12": [
+        0.0333,
+        0.1167,
+        0.0533,
+        0.1133,
+        0.1333,
+        0.1567,
+        0.12,
+        0.2733
+      ],
+      "bola_bufhigh15": [
+        0.0333,
+        0.09,
+        0.0867,
+        0.1133,
+        0.1767,
+        0.16,
+        0.1033,
+        0.2367
+      ],
+      "robust_mpc_h5": [
+        0.17,
+        0.0733,
+        0.18,
+        0.0933,
+        0.12,
+        0.1167,
+        0.0467,
+        0.2
+      ],
+      "robust_mpc_h3": [
+        0.14,
+        0.05,
+        0.1733,
+        0.12,
+        0.1367,
+        0.1033,
+        0.0567,
+        0.22
+      ]
+    },
+    "distinct_rungs_used": {
+      "pensieve_trained": 4,
+      "bola_bufhigh12": 8,
+      "bola_bufhigh15": 8,
+      "robust_mpc_h5": 8,
+      "robust_mpc_h3": 8
+    }
+  },
+  "unseen": {
+    "offsets": [
+      17,
+      41,
+      73,
+      101
+    ],
+    "aggregate": {
+      "pensieve_trained": {
+        "reward_per_chunk": 1.6209202181111337,
+        "rebuf_s": 0.7210870910416244,
+        "mean_bitrate_mbps": 2.2328333333333332,
+        "switches": 5.95,
+        "n": 40
+      },
+      "bola_bufhigh12": {
+        "reward_per_chunk": -1.3490498883129558,
+        "rebuf_s": 10.931187290586793,
+        "mean_bitrate_mbps": 7.268000000000001,
+        "switches": 18.625,
+        "n": 40
+      },
+      "bola_bufhigh15": {
+        "reward_per_chunk": 1.7207321740640293,
+        "rebuf_s": 5.810345923629946,
+        "mean_bitrate_mbps": 6.824083333333334,
+        "switches": 17.9,
+        "n": 40
+      },
+      "robust_mpc_h5": {
+        "reward_per_chunk": 1.892605612950956,
+        "rebuf_s": 4.466520725716957,
+        "mean_bitrate_mbps": 4.92525,
+        "switches": 8.8,
+        "n": 40
+      },
+      "robust_mpc_h3": {
+        "reward_per_chunk": 1.9689522936183272,
+        "rebuf_s": 4.941339449465636,
+        "mean_bitrate_mbps": 5.343249999999999,
+        "switches": 9.175,
+        "n": 40
+      }
+    },
+    "by_difficulty": {
+      "pensieve_trained": {
+        "easy": 2.691322761461379,
+        "medium": 1.420871594205496,
+        "hard": 1.285767570341649
+      },
+      "bola_bufhigh12": {
+        "easy": 13.144656094794712,
+        "medium": -4.559022664936181,
+        "hard": -5.385930103243564
+      },
+      "bola_bufhigh15": {
+        "easy": 12.869656094794712,
+        "medium": -0.5987368777585204,
+        "hard": -1.5342607344787633
+      },
+      "robust_mpc_h5": {
+        "easy": 13.702156094794713,
+        "medium": -1.2994492001316709,
+        "hard": -0.8201148148882942
+      },
+      "robust_mpc_h3": {
+        "easy": 13.939656094794712,
+        "medium": -1.290919934374147,
+        "hard": -0.7565273789773905
+      }
+    },
+    "comparisons": [
+      {
+        "vs": "bola_bufhigh12",
+        "agent_mean": 1.6209202181111337,
+        "baseline_mean": -1.3490498883129558,
+        "abs_margin": 2.9699701064240895,
+        "pct_margin": 220.1527261633121,
+        "wins": 31,
+        "n": 40,
+        "wilcoxon_p": 0.05128633189286249,
+        "beats": true
+      },
+      {
+        "vs": "bola_bufhigh15",
+        "agent_mean": 1.6209202181111337,
+        "baseline_mean": 1.7207321740640293,
+        "abs_margin": -0.0998119559528956,
+        "pct_margin": -5.800551501118241,
+        "wins": 21,
+        "n": 40,
+        "wilcoxon_p": 0.8824432819080278,
+        "beats": false
+      },
+      {
+        "vs": "robust_mpc_h5",
+        "agent_mean": 1.6209202181111337,
+        "baseline_mean": 1.892605612950956,
+        "abs_margin": -0.27168539483982235,
+        "pct_margin": -14.35509822969455,
+        "wins": 31,
+        "n": 40,
+        "wilcoxon_p": 0.1581267124755219,
+        "beats": false
+      },
+      {
+        "vs": "robust_mpc_h3",
+        "agent_mean": 1.6209202181111337,
+        "baseline_mean": 1.9689522936183272,
+        "abs_margin": -0.3480320755071935,
+        "pct_margin": -17.676003458043052,
+        "wins": 31,
+        "n": 40,
+        "wilcoxon_p": 0.1356945061236665,
+        "beats": false
+      }
+    ],
+    "strongest_baseline": "robust_mpc_h3",
+    "PASS": false,
+    "rung_usage": {
+      "pensieve_trained": [
+        0.0333,
+        0.0,
+        0.1358,
+        0.25,
+        0.5808,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "bola_bufhigh12": [
+        0.0333,
+        0.1292,
+        0.0392,
+        0.1117,
+        0.1658,
+        0.125,
+        0.095,
+        0.3008
+      ],
+      "bola_bufhigh15": [
+        0.0333,
+        0.0908,
+        0.0758,
+        0.1425,
+        0.1483,
+        0.1425,
+        0.11,
+        0.2567
+      ],
+      "robust_mpc_h5": [
+        0.1008,
+        0.11,
+        0.1925,
+        0.1575,
+        0.1075,
+        0.0783,
+        0.0625,
+        0.1908
+      ],
+      "robust_mpc_h3": [
+        0.0875,
+        0.1008,
+        0.1542,
+        0.1792,
+        0.1033,
+        0.1017,
+        0.0667,
+        0.2067
+      ]
+    },
+    "distinct_rungs_used": {
+      "pensieve_trained": 4,
+      "bola_bufhigh12": 8,
+      "bola_bufhigh15": 8,
+      "robust_mpc_h5": 8,
+      "robust_mpc_h3": 8
+    },
+    "per_trace": {
+      "office_wifi_easy": {
+        "pensieve_trained": 2.6875209680567695,
+        "bola_bufhigh12": 12.240854301390103,
+        "bola_bufhigh15": 11.990854301390103,
+        "robust_mpc_h5": 13.50252096805677,
+        "robust_mpc_h3": 13.72752096805677,
+        "winner": "robust_mpc_h3",
+        "difficulty": "easy"
+      },
+      "stable_wifi_easy": {
+        "pensieve_trained": 2.695124554865988,
+        "bola_bufhigh12": 14.048457888199321,
+        "bola_bufhigh15": 13.748457888199322,
+        "robust_mpc_h5": 13.901791221532655,
+        "robust_mpc_h3": 14.151791221532655,
+        "winner": "robust_mpc_h3",
+        "difficulty": "easy"
+      },
+      "dsl_crosstalk_retrain": {
+        "pensieve_trained": 1.2447638558366059,
+        "bola_bufhigh12": -8.878976599370155,
+        "bola_bufhigh15": -5.559918445224615,
+        "robust_mpc_h5": -0.0903664950672749,
+        "robust_mpc_h3": -0.8920330423853277,
+        "winner": "pensieve_trained",
+        "difficulty": "hard"
+      },
+      "stadium_congestion_collapse": {
+        "pensieve_trained": 1.6553506224970163,
+        "bola_bufhigh12": -3.3002340927423637,
+        "bola_bufhigh15": 2.7062402727268298,
+        "robust_mpc_h5": -1.7658903182967103,
+        "robust_mpc_h3": -0.22408579825593467,
+        "winner": "bola_bufhigh15",
+        "difficulty": "hard"
+      },
+      "starlink_obstruction_cluster": {
+        "pensieve_trained": 0.9825960784915441,
+        "bola_bufhigh12": -7.097532956192354,
+        "bola_bufhigh15": -3.5963118822316544,
+        "robust_mpc_h5": -1.1337053689014012,
+        "robust_mpc_h3": -2.1189672142562705,
+        "winner": "pensieve_trained",
+        "difficulty": "hard"
+      },
+      "train_tunnel_fades": {
+        "pensieve_trained": 1.2603597245414295,
+        "bola_bufhigh12": -2.2669767646693813,
+        "bola_bufhigh15": 0.31294711681438786,
+        "robust_mpc_h5": -0.29049707728779073,
+        "robust_mpc_h3": 0.20897653898797086,
+        "winner": "pensieve_trained",
+        "difficulty": "hard"
+      },
+      "fake_recovery_mobile": {
+        "pensieve_trained": 1.4830504894229168,
+        "bola_bufhigh12": -5.2999499952249645,
+        "bola_bufhigh15": -1.2935147178400719,
+        "robust_mpc_h5": 0.8097171560895835,
+        "robust_mpc_h3": 1.0411970907147436,
+        "winner": "pensieve_trained",
+        "difficulty": "medium"
+      },
+      "home_evening_mild_congestion": {
+        "pensieve_trained": 1.863366604424395,
+        "bola_bufhigh12": -0.09555463755670007,
+        "bola_bufhigh15": 6.655436303441374,
+        "robust_mpc_h5": -2.3005749973339045,
+        "robust_mpc_h3": -2.6985282353709232,
+        "winner": "bola_bufhigh15",
+        "difficulty": "medium"
+      },
+      "lte_5g_handover": {
+        "pensieve_trained": 1.2126824091263906,
+        "bola_bufhigh12": -6.417570716919218,
+        "bola_bufhigh15": -0.3376902042234645,
+        "robust_mpc_h5": -1.8155208136581213,
+        "robust_mpc_h3": -2.249001957275531,
+        "winner": "pensieve_trained",
+        "difficulty": "medium"
+      },
+      "wifi_roam_congested_ap": {
+        "pensieve_trained": 1.1243868738482812,
+        "bola_bufhigh12": -6.423015310043843,
+        "bola_bufhigh15": -7.419178892411919,
+        "robust_mpc_h5": -1.8914181456242414,
+        "robust_mpc_h3": -1.2573466355648781,
+        "winner": "pensieve_trained",
+        "difficulty": "medium"
+      }
+    },
+    "traces_won_by_agent": 6
+  },
+  "HEADLINE_PASS": false
+}

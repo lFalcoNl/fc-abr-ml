@@ -1,0 +1,49 @@
+sessions 178, clusters 39, groups ['3G Norway', '4G Belgium', '5G Ireland']
+| controller | equal-group mean | pooled mean | rebuffer s | 3G Norway | 4G Belgium | 5G Ireland |
+|---|---|---|---|---|---|---|
+| ewma | 5.224 | 6.821 | 4.31 | -3.570 | 11.580 | 7.662 |
+| bola | 5.557 | 6.880 | 2.37 | -1.915 | 11.011 | 7.575 |
+| robustmpc | 5.214 | 6.447 | 1.83 | -2.160 | 10.711 | 7.090 |
+| fcabr_safe | 4.962 | 6.166 | 2.54 | -2.966 | 11.062 | 6.789 |
+| pensieve_v12 | 5.658 | 6.331 | 7.29 | -1.367 | 11.684 | 6.656 |
+| pensieve_v11 | 6.016 | 6.867 | 6.92 | -1.278 | 12.035 | 7.292 |
+| comyco_v12 | 5.106 | 5.134 | 15.44 | -1.446 | 11.671 | 5.092 |
+| arbiter | 5.804 | 6.633 | 6.49 | -1.358 | 11.723 | 7.047 |
+
+arbiter vs each baseline (cluster-level, groups weighted equally):
+| baseline | diff (equal-group) | % | clusters won | p | p_adj BH |
+|---|---|---|---|---|---|
+| ewma | +0.542 | +10.4% | 20/39 | 0.177 | 0.248 |
+| bola | +0.156 | +2.8% | 20/39 | 0.5 | 0.5 |
+| robustmpc | +0.601 | +11.5% | 27/39 | 0.0111 | 0.0389 |
+| fcabr_safe | +0.741 | +14.9% | 23/39 | 0.0312 | 0.0728 |
+| pensieve_v12 | +0.156 | +2.8% | 25/39 | 0.234 | 0.273 |
+| pensieve_v11 | -0.287 | -4.8% | 5/39 | 0.000538 | 0.00377 |
+| comyco_v12 | +1.101 | +21.6% | 20/39 | 0.0958 | 0.168 |
+
+best baseline by the primary metric (equal-group mean): pensieve_v11 (6.016)
+
+Secondary: share of sessions with any stall, rebuffer ratio, and a mu re-scoring (controllers configured for mu = 16; equal-group means):
+| controller | sessions with a stall | rebuffer ratio | mu 4.3 | mu 16 | mu 50 |
+|---|---|---|---|---|---|
+| ewma | 29.8% | 0.0189 | 7.267 | 5.224 | -0.713 |
+| bola | 21.3% | 0.0105 | 6.547 | 5.557 | 2.679 |
+| robustmpc | 16.3% | 0.0081 | 6.255 | 5.214 | 2.188 |
+| fcabr_safe | 30.3% | 0.0115 | 6.701 | 4.962 | -0.094 |
+| pensieve_v12 | 36.0% | 0.0310 | 7.271 | 5.658 | 0.970 |
+| pensieve_v11 | 37.6% | 0.0297 | 7.478 | 6.016 | 1.770 |
+| comyco_v12 | 44.4% | 0.0600 | 7.641 | 5.106 | -2.263 |
+| arbiter | 37.6% | 0.0279 | 7.254 | 5.804 | 1.589 |
+The 10 GPS scenarios, easy to hard (faithful QoE, mu = 16):
+| L | network | env | ewma | bola | robustmpc | fcabr_safe | pensieve_v12 | pensieve_v11 | comyco_v12 | arbiter | best |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 4G Belgium | car | 12.45 | 11.19 | 12.48 | 12.45 | 13.67 | 13.27 | 14.32 | 13.27 | comyco_v12 |
+| 2 | 5G Ireland | static | 15.78 | 13.14 | 12.14 | 12.61 | 14.51 | 14.43 | 14.80 | 14.43 | ewma |
+| 3 | 5G Ireland | driving | -0.70 | 0.74 | 0.78 | -1.45 | 0.13 | 0.31 | -5.78 | 0.42 | robustmpc |
+| 4 | 4G Belgium | bus | 8.66 | 7.10 | 6.79 | 5.54 | 7.47 | 7.26 | 5.39 | 7.26 | ewma |
+| 5 | 4G Belgium | train | 8.86 | 8.25 | 5.96 | 8.33 | 10.59 | 10.91 | 10.84 | 8.47 | pensieve_v11 |
+| 6 | 3G Norway | train | -0.93 | 0.57 | 0.16 | -1.19 | 0.15 | 0.04 | -0.16 | 0.27 | bola |
+| 7 | 3G Norway | ferry | -1.46 | -0.09 | -0.69 | -1.60 | -0.30 | -0.36 | -0.36 | -0.36 | bola |
+| 8 | 4G Belgium | foot | 3.98 | 5.75 | 5.82 | 4.22 | -2.22 | 2.09 | -5.21 | 1.72 | robustmpc |
+| 9 | 3G Norway | bus | -2.01 | -1.38 | -2.09 | -2.34 | 0.24 | 0.20 | -0.14 | -0.76 | pensieve_v12 |
+| 10 | 3G Norway | metro | -19.27 | -16.59 | -16.69 | -19.25 | -14.34 | -13.21 | -13.21 | -13.21 | comyco_v12 |

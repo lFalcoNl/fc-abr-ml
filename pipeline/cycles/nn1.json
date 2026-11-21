@@ -1,0 +1,8 @@
+{"tag": "nn1", "name": "P9_nn1",
+ "forecaster_candidate": "pipeline/candidates/P6_pf3.json",
+ "teacher_candidate": "pipeline/candidates/P6_pf3_tuned_t2.json",
+ "hidden": 32,
+ "collect": {"offset": 8400, "windows": 1000},
+ "bc": {"epochs": 30, "lr": 0.003},
+ "es": {"offset": 8000, "windows": 200, "generations": 60, "pairs": 8, "sigma": 0.02, "lr": 0.02},
+ "seeds": 5}

@@ -1,0 +1,10 @@
+{"tag": "nn4", "name": "P12_nn4",
+ "forecaster_candidate": "pipeline/candidates/P6_pf3.json",
+ "teacher_baseline": "mpc",
+ "hidden": 32,
+ "features": "parity",
+ "first_decision": "mpc",
+ "collect": {"offset": 8400, "windows": 1000},
+ "bc": {"epochs": 30, "lr": 0.003},
+ "es": {"offset": 8000, "windows": 200, "generations": 100, "pairs": 8, "sigma": 0.02, "lr": 0.02},
+ "seeds": 1}

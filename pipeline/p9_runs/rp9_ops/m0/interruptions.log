@@ -1,0 +1,21 @@
+2026-10-27T18:59:34Z machine 0 gate shard (re)started at 1024 rows (keeper start)
+2026-10-27T19:49:47Z machine 0 gate shard (re)started at 1032 rows (restart 1: lane failure)
+2026-10-27T21:01:19Z machine 0: Chromium 1194 compressed for the workers at nice 19 (brief extra CPU during live sessions; disclosed)
+2026-10-27T21:54:03Z machine 0 gate shard (re)started at 1069 rows (restart 2: shard not running (=== exit 1))
+2026-10-27T21:54:56Z machine 0 stopped by hand at 1069 rows: its first shard push crashed reading the player-log file (gzip members left unfinished by earlier killed runs); fixing the shard's log reader (Amendment 3 correction)
+2026-10-27T22:03:02Z machine 0 gate shard (re)started at 1069 rows (keeper start)
+2026-10-27T22:29:45Z container restart (~22:29 UTC) killed machine 0 at 1069 rows (windows in flight since 22:05 replay); keeper and look poller restarted
+2026-10-27T22:29:55Z machine 0 gate shard (re)started at 1069 rows (keeper start)
+2026-10-28T04:10:25Z machine 0 keeper restarted after its push to run Amendment 4's code (lanes were idle between segments)
+2026-10-28T04:10:35Z machine 0 gate shard (re)started at 1169 rows (keeper start)
+2026-10-28T04:10:41Z DISCLOSURE: while checking machine 0 after its 1750 push, an unfiltered tail of its gate log showed two per-window result lines (windows 1740 and 1745: QoE/rebuffer per policy) to the coordinator before look 2; nothing was decided or changed because of it
+2026-10-28T05:31:52Z container restart killed machine 0 at 1193 rows; keeper and look poller restarted
+2026-10-28T05:32:03Z machine 0 gate shard (re)started at 1193 rows (keeper start)
+2026-10-28T08:56:34Z machine 0 gate shard (re)started at 1239 rows (restart 1: lane failure)
+2026-10-28T10:38:44Z machine 0 finished its windows at 1259 rows
+2026-10-28T10:49:59Z machine 0 switched to Amendment 5 (keeper and shard restarted on the new code)
+2026-10-28T10:50:09Z machine 0 gate shard (re)started at 1259 rows (keeper start)
+2026-10-28T10:58:05Z machine 0 restarted onto the Amendment 5 revision (16 added windows); 2 windows in flight (started ~2 min earlier) lost unseen, replay
+2026-10-28T10:58:15Z machine 0 gate shard (re)started at 1259 rows (keeper start)
+2026-10-28T13:54:33Z machine 0 finished its windows at 1307 rows
+2026-10-28T14:09:02Z machine 0 stopped: an RP9 look is final

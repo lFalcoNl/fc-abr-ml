@@ -1,0 +1,6 @@
+{"tag": "pf2", "name": "P4_pf2",
+ "description": "Controller: c9's settings with clean_z 8, sw_w 1.5, startup_lowest False (iteration-P4 screens). Forecasters trained in-domain on the 95 real10 TRAIN recordings plus the first 4000 Puffer TRAIN windows (PREREG3 hash order); bank with the onpbig behaviours plus P3's controller at these settings as DAgger behaviour; hidden 384, 32 epochs; 5 seeds x ensemble of 5.",
+ "base_candidate": "pipeline/candidates/c1_ow05_ff12.json",
+ "cfg": {"clean_z": 8.0, "low_sw_w": 5.0, "q_log_w": 1.0, "sw_w": 1.5, "startup_lowest": false},
+ "dagger": [{"candidate": "pipeline/candidates/P3_pf1_nolow.json", "cfg": {"clean_z": 8.0, "sw_w": 1.5}}],
+ "seeds": 5, "ensemble": 5, "first_seed": 1100, "epochs": 32, "hidden": 384, "puffer_train": 4000}

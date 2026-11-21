@@ -1,0 +1,16 @@
+2026-10-26T19:48:32Z container restart killed the run at 960 windows rows (all valid); resumed manually (in-flight windows replay from scratch)
+2026-10-26T20:49:04Z gate (re)started at 960 rows (restart 1: gate not running)
+2026-10-27T01:40:00Z new container (session_01N7LgNujEPt2h6HbLCt3xfW): RP9 not running here; the original container's state is unknown (its session is not reachable from this account); rows after look 1 (1000) were never committed there. Resume NOT started: (1) mahimahi is not installed and building it from source was not permitted in this session; (2) the locked media (digest 1c6d2984...) cannot be rebuilt: realplayer/media.py's VP9 encode (-deadline realtime -row-mt 1) is nondeterministic (two rebuilds here: 80af4d2a..., 4397ce02...; same ffmpeg 6.1.1-3ubuntu5; every segment's byte size, every init segment and the manifest sizes are identical, only the VP9 payload/padding split differs), so lock_rp9.py check fails and the gate refuses. Owner decision needed.
+2026-10-27T13:39:18Z Amendment 1 applied (pipeline/AMENDMENT_RP9_1.md, RP9.lock 59eb409447fb); resuming in the new container from 1000 rows; the original container's rows past 1000 (if any) are lost unseen and replay from scratch
+2026-10-27T13:39:37Z gate (re)started at 1000 rows (resume script)
+2026-10-27T13:59:48Z gate (re)started at 1000 rows (restart 1: lane failure)
+2026-10-27T14:03:58Z gate (re)started at 1000 rows (restart 2: lane failure)
+2026-10-27T14:05:25Z keeper and gate stopped by hand at 1000 rows: two lane OOM kills in the new container (a lane process grows to ~6 GB within a minute of starting; session memory cgroup limit 14.3 GB); diagnosing before resuming
+2026-10-27T14:24:07Z gate (re)started at 1000 rows (by hand, diagnostic: py-spy stack dumps of a lane above 1.8 GB; keeper off)
+2026-10-27T14:28:52Z diagnostic run stopped by hand at 1000 rows: the lane OOM (third time, identical size) is realplayer9/harness.py write_traces/opportunities building one sealed window's mahimahi trace as an in-memory Python list (> 6 GB for that window; a typical window needs 20-50 MB of trace file); deterministic harness defect, not media or host; leftover session work dirs removed unopened
+2026-10-27T16:20:10Z Amendment 2 applied (pipeline/AMENDMENT_RP9_2.md, RP9.lock b3d09115e0b5): streamed trace writer; resuming with the keeper from 1000 rows
+2026-10-27T16:20:46Z gate (re)started at 1000 rows (resume script)
+2026-10-27T17:08:25Z container restart (about 16:45-17:07 UTC, while the session was idle) killed the run at 1000 rows (no window past 1000 had completed); resumed with the keeper; a harness-tracked waiter now keeps the session active
+2026-10-27T17:08:36Z gate (re)started at 1000 rows (resume script)
+2026-10-27T18:35:42Z single-machine run stopped by hand at 1024 rows for the switch-over to three machines (Amendment 3); windows in flight replay on their assigned machine
+2026-10-27T18:59:24Z Amendment 3: from here each machine logs in rp9_ops/mK/interruptions.log (machine 0 = this container; machines 1-4 = sessions RP9 machine 1-4)

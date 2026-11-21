@@ -1,0 +1,138 @@
+{
+  "arch": "gru",
+  "in_dim": 6,
+  "head_alpha": 0.1,
+  "eval_delta": 0.2,
+  "label_h": 5,
+  "window": 8,
+  "rtt_window": 4,
+  "rtt_inflate": 1.0,
+  "fit_seeds": [
+    7,
+    42,
+    123
+  ],
+  "cal_seeds": [
+    123
+  ],
+  "n_fit": 46080,
+  "n_cal": 15360,
+  "epochs": 300,
+  "lr": 0.003,
+  "train_seed": 0,
+  "cqr_offset": -0.04484821761868929,
+  "coverage_fit": {
+    "tag": "fit{7,42,123}",
+    "overall": {
+      "coverage": 0.8001953125,
+      "n": 46080
+    },
+    "cliffs": {
+      "coverage": 0.7733940972222222,
+      "n": 23040
+    },
+    "easy": {
+      "coverage": 0.9351128472222222,
+      "n": 9216
+    },
+    "per_profile": {
+      "dsl_crosstalk_retrain": {
+        "coverage": 0.72265625,
+        "n": 4608
+      },
+      "fake_recovery_mobile": {
+        "coverage": 0.7495659722222222,
+        "n": 4608
+      },
+      "home_evening_mild_congestion": {
+        "coverage": 0.7491319444444444,
+        "n": 4608
+      },
+      "lte_5g_handover": {
+        "coverage": 0.7727864583333334,
+        "n": 4608
+      },
+      "office_wifi_easy": {
+        "coverage": 0.9318576388888888,
+        "n": 4608
+      },
+      "stable_wifi_easy": {
+        "coverage": 0.9383680555555556,
+        "n": 4608
+      },
+      "stadium_congestion_collapse": {
+        "coverage": 0.7660590277777778,
+        "n": 4608
+      },
+      "starlink_obstruction_cluster": {
+        "coverage": 0.8109809027777778,
+        "n": 4608
+      },
+      "train_tunnel_fades": {
+        "coverage": 0.7348090277777778,
+        "n": 4608
+      },
+      "wifi_roam_congested_ap": {
+        "coverage": 0.8257378472222222,
+        "n": 4608
+      }
+    }
+  },
+  "coverage_cal": {
+    "tag": "cal{123}",
+    "overall": {
+      "coverage": 0.8001302083333334,
+      "n": 15360
+    },
+    "cliffs": {
+      "coverage": 0.77109375,
+      "n": 7680
+    },
+    "easy": {
+      "coverage": 0.92578125,
+      "n": 3072
+    },
+    "per_profile": {
+      "dsl_crosstalk_retrain": {
+        "coverage": 0.716796875,
+        "n": 1536
+      },
+      "fake_recovery_mobile": {
+        "coverage": 0.7565104166666666,
+        "n": 1536
+      },
+      "home_evening_mild_congestion": {
+        "coverage": 0.76953125,
+        "n": 1536
+      },
+      "lte_5g_handover": {
+        "coverage": 0.7662760416666666,
+        "n": 1536
+      },
+      "office_wifi_easy": {
+        "coverage": 0.9173177083333334,
+        "n": 1536
+      },
+      "stable_wifi_easy": {
+        "coverage": 0.9342447916666666,
+        "n": 1536
+      },
+      "stadium_congestion_collapse": {
+        "coverage": 0.7682291666666666,
+        "n": 1536
+      },
+      "starlink_obstruction_cluster": {
+        "coverage": 0.8151041666666666,
+        "n": 1536
+      },
+      "train_tunnel_fades": {
+        "coverage": 0.7389322916666666,
+        "n": 1536
+      },
+      "wifi_roam_congested_ap": {
+        "coverage": 0.818359375,
+        "n": 1536
+      }
+    }
+  }
+}

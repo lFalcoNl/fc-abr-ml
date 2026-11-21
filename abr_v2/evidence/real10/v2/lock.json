@@ -1,0 +1,379 @@
+{
+ "ml_name": "rcabr_v2",
+ "ml": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "ablations": {
+  "v2_seed0": {
+   "net": "evidence/real10/models/onpbig_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   }
+  },
+  "v2_seed1": {
+   "net": "evidence/real10/models/onpbig1_s1.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   }
+  },
+  "v2_seed2": {
+   "net": "evidence/real10/models/onpbig2_s2.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   }
+  },
+  "v2_seed4": {
+   "net": "evidence/real10/models/onpbig4_s4.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   }
+  },
+  "v1_locked": {
+   "kind": "v1",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 1.0
+   }
+  },
+  "v2_v1_forecaster": {
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05
+   }
+  },
+  "v2_no_recal": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.0,
+    "recal_gate": 0.0
+   }
+  },
+  "v2_recal_always": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.0
+   }
+  },
+  "v2_cells_off": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05,
+    "cells": false
+   }
+  },
+  "x2_v2": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05,
+    "pred_scale": 2.0
+   }
+  },
+  "x2_v2_no_recal": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.0,
+    "recal_gate": 0.0,
+    "pred_scale": 2.0
+   }
+  },
+  "x15_v2": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05,
+    "pred_scale": 1.5
+   }
+  },
+  "x15_v2_no_recal": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.0,
+    "recal_gate": 0.0,
+    "pred_scale": 1.5
+   }
+  }
+ },
+ "seed_tests": [
+  "rcabr_v2",
+  "v2_seed0",
+  "v2_seed1",
+  "v2_seed2",
+  "v2_seed4"
+ ],
+ "pairs": [
+  [
+   "rcabr_v2",
+   "v1_locked"
+  ],
+  [
+   "rcabr_v2",
+   "v2_v1_forecaster"
+  ],
+  [
+   "rcabr_v2",
+   "v2_no_recal"
+  ],
+  [
+   "rcabr_v2",
+   "v2_recal_always"
+  ],
+  [
+   "rcabr_v2",
+   "v2_cells_off"
+  ],
+  [
+   "x2_v2",
+   "x2_v2_no_recal"
+  ],
+  [
+   "x15_v2",
+   "x15_v2_no_recal"
+  ]
+ ],
+ "stream_checks": {
+  "x2_v2": {
+   "net": "evidence/real10/models/onpbig3_s3.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "eta_regime": 1.0,
+    "online": true,
+    "z_max": 14.0,
+    "z0_cells": [
+     14.0,
+     14.0,
+     14.0,
+     14.0,
+     14.0
+    ],
+    "recal_eta": 0.05,
+    "recal_gate": 0.05,
+    "pred_scale": 2.0
+   }
+  }
+ },
+ "sha256": {
+  "evidence/real10/models/onpbig_s0.pt": "cb51620e5c9fad85783af298d3c70cbfb8596f6e12133725ed2810dfb7b626c0",
+  "evidence/real10/models/onpbig1_s1.pt": "f99e1c5c58c847f73d520813d67e8ecd16155de1b3a4de32127b80f1ae14be99",
+  "evidence/real10/models/onpbig2_s2.pt": "674d330a2b815b0bf4fdaa5452cd7d74bc0b82fa722011c41504595c72bd54aa",
+  "evidence/real10/models/onpbig3_s3.pt": "5ee381b5bcd9ed5971008e6598f6a48fbceba9cab664bd1dce601d60acdf8c87",
+  "evidence/real10/models/onpbig4_s4.pt": "0b3f3f98eaf299b408cd6854c84d2d996330d41b2c67991a6a4a7fdc91ff8b09",
+  "evidence/real10/models/rc_s0.pt": "9b04ad73f6235cc95adea8062dbc06f29b8d419f953b90a1eff7f3b034b4c95d",
+  "evidence/real10/scenarios.json": "dcada51fbe54d86af7b3aaaabc1246dcee96b72dbe72197cc3e59954093b4236",
+  "evidence/real10/v2/pool.json": "07a039b3d32ec6cdd35c128d1d716becf4335a2c016fad7a304b5d0d88b124f0",
+  "evidence/real10/v2/RULE.md": "4873a421b441674f476a1e946e97203335694c9f2a2407f9e75fbc6093124ae5",
+  "src/abr/policy/riskctl.py": "33eda8c059ef9a298923fba0e5396323cd48a96132e70ed2289eb089d8648d7b",
+  "src/abr/policy/riskctl2.py": "50b56b10eb9fbcfe0571f8bac882b5c99f45a641015078b5517ebf7c2f81ce33",
+  "src/abr/policy/realworld.py": "dadd45197e3e1e0654d66e6f9b5397b2da88b923d5c9efac0ce8081cf7196569",
+  "src/abr/policy/classics.py": "306e037be7d80ca01d14b9522489bc5c32565c5edc4174302e3dbf3e826948c0",
+  "src/abr/data/real_scenarios.py": "f698651317da556f1f8de0c60acf852a57cda726b77ac7cc241d672f568902a2",
+  "src/abr/eval/metrics.py": "46a18c6eb45fded74cb3c92f638f3db9d67971ff7621fe373dfa6e6839b50549",
+  "src/abr/eval/extra_metrics.py": "2b597170edaf19d6ea4dc0c1aeee8941e6a76fe013606a80853d473a870779f6",
+  "src/abr/eval/simulator.py": "91191d946bae010e71f99225bbceb243f46d4090ed6f2a0f1d4e85de5b24cf8e",
+  "scripts_real10.py": "514c5cad98f5214e8856b02421091ae6f7ec99f60bda928d30f520038c4437d9",
+  "scripts_real10_v2.py": "41546e125ea5da28a7e02d862023bec123ed41172ea6f4037ba5d53fc2818385"
+ }
+}

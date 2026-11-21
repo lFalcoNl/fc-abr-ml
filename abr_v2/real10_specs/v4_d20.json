@@ -1,0 +1,201 @@
+{
+ "name": "v4_d20",
+ "note": "d19: no gain from the band-only relative outage rule. Decisive diagnosis: in the 1.5 to 5 Mb/s regime (where the Malaysian test windows lie, 2.2 to 2.5 Mb/s), ow05_ff12 beats 8 of the 9 competitors significantly but TIES BOLA (2 to 5 Mb/s: -0.12 mean, -0.01 median); stall-free sessions tie (+0.02), sessions with a stall lose -0.28, all from stall LENGTH (rebuffer 2.87 vs 2.54 s at equal stall events and buffer). d20: a worst-case drain guard (a rung only if it downloads within the buffer at the 5 / 10 / 20% quantile of the session's link rates, margin 0 or 2 s). Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "fq10",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "ow05_ff12",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   }
+  },
+  {
+   "tag": "fq05",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "floor_q": 0.05
+   }
+  },
+  {
+   "tag": "fq10",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "floor_q": 0.1
+   }
+  },
+  {
+   "tag": "fq20",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "floor_q": 0.2
+   }
+  },
+  {
+   "tag": "fq05_m2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "floor_q": 0.05,
+    "floor_margin_s": 2.0
+   }
+  },
+  {
+   "tag": "fq10_m2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "floor_q": 0.1,
+    "floor_margin_s": 2.0
+   }
+  },
+  {
+   "tag": "fq20_m2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "floor_q": 0.2,
+    "floor_margin_s": 2.0
+   }
+  },
+  {
+   "tag": "E_fq10",
+   "cfg": {
+    "floor_q": 0.1,
+    "band_window": 0
+   }
+  },
+  {
+   "tag": "E_fq20",
+   "cfg": {
+    "floor_q": 0.2,
+    "band_window": 0
+   }
+  }
+ ]
+}

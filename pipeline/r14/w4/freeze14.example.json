@@ -1,0 +1,67 @@
+{
+ "_note": "Copy to freeze14.json, fill with the real paths and expected sha256 (sha256sum), commit, then run freeze_draw14.sh. pinned must list every tracked file of realdash14/, realplayer13/harness.py and pipeline/r14/metrics/score_session.py (freeze14.py check names any missing one).",
+ "candidate": {
+  "pipeline/r14/w3/cand/CANDIDATE_FILE": "<sha256>"
+ },
+ "pinned": {
+  "<dash.js v4.7.4 bundle used by the harness>": "<sha256>",
+  "<vendored Puffer 7694567 RobustMPC / Fugu sources + manifest>": "<sha256>",
+  "<Fugu TTP model bbr-20220115-1>": "<sha256>",
+  "<harness / decision service / shim files>": "<sha256>",
+  "pipeline/r14/metrics/score_session.py": "<sha256>",
+  "pipeline/r14/metrics/cta2066.py": "<sha256>",
+  "pipeline/r14/metrics/yin_qoe.py": "<sha256>",
+  "pipeline/r14/metrics/p1203_inputs.py": "<sha256>",
+  "realplayer13/harness.py": "<sha256>",
+  "realdash14/<every tracked file>": "<sha256>"
+ },
+ "media": {
+  "branch": "r14-media",
+  "commit": "<full sha of origin/r14-media>",
+  "vmaf_table": "pipeline/r14/media/vmaf_table.json",
+  "vmaf_table_sha256": "<sha256>"
+ },
+ "power": {
+  "path": "pipeline/r14/w4/power_holdout.json",
+  "sha256": "<sha256>",
+  "_note": "power14.py ... --source browser|confirm --effect-scale <RP13-style browser shrinkage, 0 < s < 1>; joint criterion, target 0.99, --step 500 --cap 3000 (the defaults); simulator rows and effect scale >= 1 are refused (DECISIONS 15:00Z, 17:20Z item 5, 2026-11-05 14:09Z)"
+ },
+ "N": "<min(3000, P = power N_joint, T = time_cap.n); freeze14 check prints the value it expects (DECISIONS 2026-11-05 14:09Z)>",
+ "time_cap": {
+  "n": "<T = 500 * floor((windows_per_hour * hours from measured_utc to deadline_utc - reserved_windows) / 500)>",
+  "windows_per_hour": "<measured complete windows (all arms) per hour, whole fleet>",
+  "measured_utc": "<ISO time of the throughput measurement, e.g. 2026-11-05T15:00:00Z>",
+  "deadline_utc": "2026-11-05T23:30:00Z",
+  "reserved_windows": 500,
+  "basis": "<how windows_per_hour was measured (workers, window count, interval)>"
+ },
+ "environment": {
+  "chrome_for_testing_version": "141.0.7390.37",
+  "chrome_binary_sha256": "128b0505afab<...>669",
+  "mahimahi_commit": "<sha, f1346c3...>",
+  "torch_wheel": "<e.g. torch-2.x.y+cpu-cp3XX-...whl>",
+  "python": "<python --version of the analysis interpreter>",
+  "numpy": "<numpy.__version__>",
+  "scipy": "<scipy.__version__ or 'not installed'>",
+  "dashjs": {
+   "version": "4.7.4",
+   "settings": {
+    "stableBufferTime": 12,
+    "bufferTimeAtTopQuality": 30,
+    "fastSwitchEnabled": true,
+    "_other": "as in realdash14/player.html"
+   }
+  },
+  "lanes": "<browser lanes per machine, int, same on all 50>"
+ },
+ "commits": {
+  "score_session": "<40-hex commit of pipeline/r14/metrics/score_session.py>",
+  "p1203": "<40-hex commit of third_party/itu_p1203>"
+ },
+ "drand": {
+  "chain_hash": "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971",
+  "round": "<a quicknet round published AFTER the planned freeze (freeze14.py check refuses a past round); round time = 1692803367 + (round - 1) * 3>",
+  "_note": "DECISIONS 17:20Z item 10: named before the freeze; freeze_draw14.sh fetches the beacon after the prereg commit"
+ },
+ "seed_source": "drand | os (os = fallback while api.drand.sh is unreachable; the drand block is then ignored)"
+}

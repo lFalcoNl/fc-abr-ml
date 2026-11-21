@@ -1,0 +1,8 @@
+{"tag": "dg7", "name": "c13_dfl_only",
+ "description": "Decision-focused forecasters: the cycle-6 bank (onpbig behaviours plus c2 to c7 and c9, 95 real10 TRAIN recordings), hidden 384, 32 epochs, pinball loss weighted 3x on quantiles tau <= 0.2 and 2x on horizons <= 8 s (the collapse signal the plan constraint uses). Used inside the c14 ensemble.",
+ "base_candidate": "pipeline/candidates/c1_ow05_ff12.json",
+ "cfg": {"clean_z": 2.0, "low_sw_w": 5.0, "q_log_w": 1.0, "sw_w": 2.0},
+ "dagger": [{"candidate": "pipeline/candidates/c2_qlog_sw2.json"}, {"candidate": "pipeline/candidates/c3_dagger2.json"}, {"candidate": "pipeline/candidates/c4_dagger3.json"}, {"candidate": "pipeline/candidates/c5_dagger4.json"}, {"candidate": "pipeline/candidates/c6_dagger5.json"}, {"candidate": "pipeline/candidates/c7_dagger6.json"}, {"candidate": "pipeline/candidates/c9_ens67.json"}],
+ "seeds": 5, "ensemble": 5, "first_seed": 700, "epochs": 32, "hidden": 384,
+ "tau_w": [3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 1, 1],
+ "s_w": [2, 2, 2, 2, 2, 2, 1, 1, 1, 1]}

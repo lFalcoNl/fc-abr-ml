@@ -1,0 +1,187 @@
+{
+ "name": "v3_d13",
+ "note": "d12: single forecaster seeds of the switch-weight-1.5 recipe pass every mean and level check but each loses one or two per-scenario medians by 0.01 to 0.05 (noise-level); d11's 5-seed ensemble (E) passed everything; E again, with planning stall weight 20, and the 5 leave-one-out 4-member ensembles to see how much E depends on its members",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "E",
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/onpbig_s0.pt",
+    "evidence/real10/models/onpbig1_s1.pt",
+    "evidence/real10/models/onpbig2_s2.pt",
+    "evidence/real10/models/onpbig3_s3.pt",
+    "evidence/real10/models/onpbig4_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_mu20",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2,
+    "mu": 20.0
+   },
+   "net": [
+    "evidence/real10/models/onpbig_s0.pt",
+    "evidence/real10/models/onpbig1_s1.pt",
+    "evidence/real10/models/onpbig2_s2.pt",
+    "evidence/real10/models/onpbig3_s3.pt",
+    "evidence/real10/models/onpbig4_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_wo0",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/onpbig1_s1.pt",
+    "evidence/real10/models/onpbig2_s2.pt",
+    "evidence/real10/models/onpbig3_s3.pt",
+    "evidence/real10/models/onpbig4_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_wo1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/onpbig_s0.pt",
+    "evidence/real10/models/onpbig2_s2.pt",
+    "evidence/real10/models/onpbig3_s3.pt",
+    "evidence/real10/models/onpbig4_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_wo2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/onpbig_s0.pt",
+    "evidence/real10/models/onpbig1_s1.pt",
+    "evidence/real10/models/onpbig3_s3.pt",
+    "evidence/real10/models/onpbig4_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_wo3",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/onpbig_s0.pt",
+    "evidence/real10/models/onpbig1_s1.pt",
+    "evidence/real10/models/onpbig2_s2.pt",
+    "evidence/real10/models/onpbig4_s4.pt"
+   ]
+  },
+  {
+   "tag": "E_wo4",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": [
+    "evidence/real10/models/onpbig_s0.pt",
+    "evidence/real10/models/onpbig1_s1.pt",
+    "evidence/real10/models/onpbig2_s2.pt",
+    "evidence/real10/models/onpbig3_s3.pt"
+   ]
+  }
+ ],
+ "gate": [
+  "E",
+  "E_mu20",
+  "E_wo0",
+  "E_wo1",
+  "E_wo2",
+  "E_wo3",
+  "E_wo4"
+ ]
+}

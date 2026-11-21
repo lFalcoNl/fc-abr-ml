@@ -1,0 +1,37 @@
+{
+ "ttp_mpc": {
+  "kind": "ttp_mpc8",
+  "net": "pipeline/p4_models/ttp4_s0.npz",
+  "horizon": 5,
+  "mu": 16.0,
+  "startup": "lowest"
+ },
+ "ttp_mpc6": {
+  "kind": "ttp_mpc8",
+  "net": "pipeline/p6_models/ttp6_s0.npz",
+  "horizon": 5,
+  "mu": 24.0,
+  "startup": "lowest"
+ },
+ "mpc": {
+  "kind": "mpc8",
+  "horizon": 3,
+  "mu": 32.0,
+  "startup": "lowest"
+ },
+ "robustmpc": {
+  "kind": "robustmpc8",
+  "horizon": 3,
+  "mu": 16.0,
+  "startup": "lowest"
+ },
+ "bola": {
+  "kind": "bola",
+  "buffer_target_s": 6.0,
+  "startup": "lowest"
+ },
+ "pensieve_puffer": {
+  "kind": "pensieve",
+  "net": "pipeline/p4_models/pensieve_puffer_s42.pt"
+ }
+}

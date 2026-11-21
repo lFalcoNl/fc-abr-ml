@@ -1,0 +1,66 @@
+backend/node_modules
+backend/experiments/node_modules
+ml/.venv
+ml/oldmodels
+ml/docker_artifacts
+ml/abr_dataset.npz
+ml/abr_dataset.orig.npz
+ml/abr_dataset.prefix_labels.npz
+ml/training_inputs/
+ml/best_model.pt
+ml/ablation_artifacts/
+ml/advanced_lstm.onnx
+ml/best_metrics.json
+ml/best_model.pt
+ml/dataset_manifest.json
+ml/model_metadata.json
+ml/normalization.json
+ml/training_metrics.json
+.git
+.DS_Store
+**/.DS_Store
+backend/logs/*
+backend/experiments/results/*
+backend/experiments/artifacts/*
+backend/final_results/*
+backend/final_results_archive/*
+backend/prev_results/*
+backend/teacher_results/*
+backend/training_sources/*
+backend/final_results_*
+backend/final_results_bad_policy_experiment_*
+backend/final_results_qoe_v3_before_policy_fix
+backend/experiments/mls/*
+frontend/public/models/archive/*
+results/*
+scopus/*
+docs/**/*.png
+docs/**/*.pdf
+*.log
+
+# ---- reproducible-image slimming (2026-06-23): none of these are inputs to a
+# result. Source code, the deployed model (frontend/public/models/v1) and the
+# trace generator stay; scratch dirs, the local venv, old snapshots and all
+# result folders are excluded so the isolated image is lean and deterministic.
+_work/
+.venv-ml/
+**/node_modules
+snapshots/
+backend/_iso_*
+backend/ml_ab_*
+backend/ml_only_*
+backend/dev42_*
+backend/heldout_*
+backend/experiments/traces/generated/
+frontend/public/models/smoke_tmp/
+frontend/node_modules
+
+# ---- build-context slimming (2026-10-02): the campaign build was shipping over
+# 5 GB of context and most of it was never an input to the image. _attic is a
+# 9.2 GB archive of superseded work, and abr_v2/artifacts holds checkpoints and
+# reports that the image does not read: the runner mounts frontend/public and the
+# trace dir at run time, and the deployed graph and contract are copied into
+# frontend/public/abr by the campaign script before the build.
+_attic/
+abr_v2/artifacts/
+abr_v2/.venv*/

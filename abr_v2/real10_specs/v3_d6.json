@@ -1,0 +1,187 @@
+{
+ "name": "v3_d6",
+ "note": "d5: a fixed terminal buffer value (tw1) cut stalls and switches but over-values buffer on slow 3G links; buffer value relative to the forecast link rate, with anti-oscillation hold",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "ref",
+ "variants": [
+  {
+   "tag": "ref",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0
+   }
+  },
+  {
+   "tag": "tr01",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "terminal_rel": 0.1
+   }
+  },
+  {
+   "tag": "tr02",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "tr03",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "terminal_rel": 0.3
+   }
+  },
+  {
+   "tag": "uh2_tr02",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "uh2_tr03",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "up_hold": 2,
+    "terminal_rel": 0.3
+   }
+  },
+  {
+   "tag": "sw3_uh2_tr02",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 3.0,
+    "up_hold": 2,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "uh2_tr02_st0",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "up_hold": 2,
+    "terminal_rel": 0.2,
+    "startup_lowest": true
+   }
+  },
+  {
+   "tag": "tr02_allcells",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [],
+    "sw_w": 2.0,
+    "terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "tr02_mu24",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "terminal_rel": 0.2,
+    "mu": 24.0
+   }
+  },
+  {
+   "tag": "uh3_tr02",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 2.0,
+    "up_hold": 3,
+    "terminal_rel": 0.2
+   }
+  }
+ ],
+ "gate": [
+  "ref",
+  "tr01",
+  "tr02",
+  "tr03",
+  "uh2_tr02",
+  "uh2_tr03",
+  "sw3_uh2_tr02",
+  "uh2_tr02_st0",
+  "tr02_allcells",
+  "tr02_mu24",
+  "uh3_tr02"
+ ]
+}

@@ -1,0 +1,5 @@
+{
+ "base": "r11c",
+ "set": {"refetch_frac": 0.7, "refetch_margin_s": 1.0},
+ "why": "R13: r11c with a graded refetch after an abandonment (abr.eval.abandon13): the highest rung below the abandoned one that arrives at 0.7 x the cautious rate, behind the stale bits and two round trips, at least 1 s before the buffer runs out; else the lowest rung. The trigger is r11c's. Aim: fewer deep quality dips (ITU-T P.1203), the real player abandoning about 4 times as often as the simulator (LEDGER R13-pilot1)."
+}

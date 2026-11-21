@@ -1,0 +1,18 @@
+{
+ "name": "d1",
+ "note": "first real-data development run: chance-constrained risk-controlled MPC, 3 forecaster seeds, regime budgets on/off, controller ablations, classical forecast",
+ "variants": [
+  {"tag": "rc", "seeds": [0, 1, 2], "epochs": 12, "hidden": 128,
+   "cfg": {"mode": "chance", "alpha": 0.015, "eta": 0.5, "online": true}},
+  {"tag": "rc_reg", "reuse": "rc",
+   "cfg": {"mode": "chance", "alpha": 0.015, "eta": 0.5, "online": true, "regimes": true}},
+  {"tag": "rc_a03", "reuse": "rc", "seed_idx": [0],
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "online": true}},
+  {"tag": "rc_fixed", "reuse": "rc", "seed_idx": [0],
+   "cfg": {"mode": "chance", "alpha": 0.015, "eta": 0.5, "online": false}},
+  {"tag": "rc_quant", "reuse": "rc", "seed_idx": [0],
+   "cfg": {"mode": "quantile", "alpha": 0.015, "eta": 0.5, "online": true}},
+  {"tag": "rc_emp", "net": "emp",
+   "cfg": {"mode": "chance", "alpha": 0.015, "eta": 0.5, "online": true}}
+ ]
+}

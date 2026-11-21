@@ -1,0 +1,217 @@
+===== stats | verified: 6
+[should-fix] §4 Failures (ARM failure rule), lines 87-89 :: The draft drops a window when a non-Fugu arm has an ARM failure. That reverses the confirmation rule R17 registered, which imputes the window's worst arm. Dropping favours the arm that failed: if R15 fails on a hard slow window, that window leaves all 10 tests, including P2. The only check is that more than 2% dropped becomes a 'reported deviation'
+   FIX: Make R16 A2 / R17 C1 the primary rule at §4 lines 87-89. Any non-Fugu ARM failure (playback started but did not finish, or unscorable logs) is imputed as that window's worst arm on each primary metric, using the `impute()` already in the kit (x/r17-kit r17_confirm_verdict.py:26). Complete-case analysis without imputation is the reported sensitivity.
+
+Keep the Fugu 3-attempt complete-case rule only for Fugu, as C1 does.
+
+Remove the phrase "dropped
+
+[should-fix] §3 power claim for P2, lines 59-63; §6 report :: The arithmetic checks out: R16's A4 figure, 1,444 = ((2.5+1.2816)·σ/|ub80|)² with σ≈0.0211 from mean −0.00301 and z −2.91 at n=416, scales to 1,444·((2.81+1.2816)/(2.5+1.2816))² ≈ 1,690. The pooled P2 test at 2,000 slow + 2,000 normal is also equivalent to a slow-only test with n=2,000, because normal windows add about 0 mean and about 0 variance. 
+   FIX: In R18_PREREG.md §3 (lines 59-63), replace "low power" with power figures registered before the draw:
+- **Under R16's burned strict-slow ub80** (outcome-informed): about 0.90 for P2 at 2,000 slow windows. The base is N_req 1,444·(4.0916/3.7816)² ≈ 1,690.
+- **Under R15 reserve_fresh** (z 0.33 at N=297; slow diff −0.00058): the projected z at N=4,000 is about 1.21, so P2 power is about 0.05, roughly the test's size. 90% power under this estimate wo
+
+[should-fix] §2 Bar justification, lines 39-41 :: The draft says z ≥ 2.81 is a Bonferroni split of 0.05 over 10 primaries × 2 looks, and that this keeps the error of 'R15 passes on some look' at or below 0.05. Under that accounting, look 1 must have spent at most 0.025. It did not: look 1's bar was z ≥ 2.5, one-sided p ≤ 0.0062 per primary, so 10 × 0.0062 = 0.062 from look 1 alone, plus 0.025 from
+   FIX: Replace lines 39-41 with: "z ≥ 2.81 (normal-approximation one-sided 0.0025) is applied to analysis14's per-test 'z' field (advantage / bootstrap SD), not to its bootstrap p. Because QUALIFIES requires all 10 primaries, the browser gate is an intersection-union test. Its false-qualification probability on any one look is at most the per-primary size. Across R15's two browser looks (look 1 bar z ≥ 2.5 ≈ 0.0062; R18 bar 2.81 ≈ 0.0025), the chance th
+
+[should-fix] §6 Verdict, lines 106-108 (analysis14 call) :: The verdict call is not fully specified, which leaves room for choices after the data. (1) The bootstrap seed is not stated. analysis14 and the fcabr gate default to 14050, while R17's verdict passed seed=17. With B=10,000, the Monte-Carlo noise in boot_sd moves z by about ±0.02, enough to flip a borderline z ≥ 2.81. (2) The draft does not say whet
+   FIX: In §6 (R18_PREREG.md:106-108), register the exact call: analysis14 19fbb188 via the kit gate with seed=<fixed value, e.g. 18 or 14050> and B=10,000, and tests=default_tests(). Also give R16-V2 a registered seed so it can reproduce bit-for-bit.
+
+State that frozen_n is NOT used, because draw ids are 300000+ and check_frozen would refuse. Instead the verdict script must:
+(a) abort ("void") on any (window, arm) gap that has no recorded failed-after-3
+
+[should-fix] §3 Size and enrichment, lines 53-58 :: The draft says the draw uses 'the same 50/50 enrichment rule … draw14.enrich_select, first n/2 slow and first n/2 normal in hash order', so that 'every estimand has the same population as R15's earlier looks'. There are two problems. (a) R15's SEL, CONF and reserve_fresh were all drawn from one month, 2023-12 (rp13). R18 equal-weights 10 months fro
+   FIX: Before freeze, rewrite §3 so it states draw18's algorithm exactly, and commit draw18.py before r18/FROZEN:
+- Per-month stream: either the whole first week (per DECISIONS.md:224) or KEEP_M windows, with the number.
+- Recording rule: one window per recording, first in month order and hash order.
+- Selection order within a month: either hash order (enrich_select-style) or a stated seeded shuffle, not both.
+- Quota: 200 slow and 200 normal per month.
+
+[should-fix] §4 HARNESS re-play, lines 83-84 :: The re-play rule does not say which rows are used after a re-play. 'Re-play … on the same window and arm order, on any worker' could mean re-playing the whole window or only the failed arm. If whole windows are re-played, the source of the complete arms could be chosen after the fact. R17 settled this with K1, and the draft does not carry it over. 
+   FIX: Replace R18_PREREG.md:83-84 with an explicit rule matching the r17-kit code that R18 inherits:
+
+"HARNESS failure → re-play ONLY the failed (window, arm) sessions listed by the frozen verdict script's verify output, up to 3 attempts in total, on any worker (branch r18H-<slice>/retry<A>), using the r17_confirm_retry.sh mechanism. Arms that completed are never re-played or overwritten. Each arm's row comes from the original slice branch if that arm 
+
+[note] §2 bars at N=4,000 (secondary_ok and the simulator z ≥ 4) :: A fixed z bar means a different thing at N=4,000 than at R15's earlier looks. secondary_ok is Holm over 80 one-sided 'comparator better' cells. At N=4,000 it can detect comparator edges about √(4000/2
+[note] §4 Fugu complete-case, lines 85-86 :: analysis14 drops a window for all arms and all 10 tests, not pair by pair. Windows where Fugu hangs are ultra-slow (~100 kbps), and that is where ML and Thr stalls concentrate. So P2, which does not i
+===== hygiene | verified: 8
+[blocking] §3 Data (Size / split / shortfall / draw script), R18_PREREG.md:53-65 :: The draft names two procedures for choosing windows, and they pick different windows. It also leaves the parameters that decide whether the shortfall rule fires to be set later. Line 54 says draw14.enrich_select: the first n/2 slow and first n/2 normal in hash order, scanning the whole week. Line 64 says a parameterised copy of draw17.py. draw17 wo
+   FIX: In §3, before freeze, replace "a parameterised copy of draw17.py" with one fully specified procedure. Pin each of these:
+(i) Eligible pool per month: either the whole first week (days 01-07, all windows in hash order, as in DECISIONS 18:10Z and enrich_select), or the first KEEP_M windows in hash order with KEEP_M given as a number.
+(ii) Whether one window per recording applies, and which window is kept (for example, the first in hash order within
+
+[blocking] §3 shortfall rule, R18_PREREG.md:57-58 :: The shortfall rule leaves several result-free but unregistered choices open. All of them change which windows get drawn. (1) 'Remaining months' could mean the months after the short one in seeded order, or all other months, and the draft does not say which seeded order (draw17 shuffles months with Random(SEED)). (2) A short month might still give 2
+   FIX: Replace R18_PREREG.md:56-58 with one fully specified rule, and have draw18.py implement exactly that rule before FROZEN, with R16-V2 sign-off.
+
+(a) **Month order.** order = random.Random(18).shuffle(sorted(MONTHS)). Write it to DRAW18.json before any download.
+
+(b) **First-week unit.** Each month's unit is its first week (days 01-07). Name the subsample explicitly: either the first KEEP_M = 6000 windows in hash order (draw17) or the whole week (D
+
+[blocking] §5 Simulator CONF, R18_PREREG.md:97-99 (and §2:42-43) :: §5 says 'exactly the R15 CONF procedure (gate14/conf_r15.py as registered...)' and also 'evaluator final, members 0+2 averaged recursively'. Those two cannot both hold. conf_r15.py is the R15 CONF runner. It is hard-wired to lists/conf.json, expect-n 600, the plain imod simulator, and Fugu mode-c rows copied from X1's branch, with no profile or mem
+   FIX: In §2 (line 42) and §5 (lines 97-99), name one evaluator for the sim bar (gate_holds, secondary_ok, z ≥ 4 on all 10 primaries). Report the other as descriptive only, outside the bar.
+- Option 1: R15's registered procedure: plain imod sim (seed i mod 5), no transport profile, Fugu mode-c.
+- Option 2: R17 G8: final profile, members 0+2 averaged recursively, with plain 'none' descriptive.
+- If you pick the final profile, disclose it as a change from
+
+[should-fix] §4 Failures (ARM failure rule), R18_PREREG.md:87-89 :: An ARM failure that persists after 3 attempts drops the whole window from analysis14, with worst-arm imputation only as a sensitivity. That reverses the rule registered most recently for the same kind of look. R17 C1/A2 made worst-arm imputation primary, because a window where the ML arm fails is an outcome-correlated loss, and dropping it removes 
+   FIX: In R18_PREREG.md §4 (lines 87-89), replace the ARM-failure bullet with the R16 A2 / R17 C1 rule. An ARM failure of any non-Fugu arm (R15, Thr, BOLA, RobustMPC) that persists after 3 attempts is imputed, on each primary metric (Yin QoE, rebuffer ratio, mean VMAF), as the worst value among the arms that played that window. This happens before analysis14, which stays unmodified at 19fbb188; implement it as in x/r17-kit ba8ff586 r17_confirm_verdict.p
+
+  (refuted) §4 Failures (Fugu 1100 s drop), R18_PREREG.md:85-86
+  (refuted) §4 Workers (reuse of R17 workers), R18_PREREG.md:90-91
+[should-fix] §4 slices / analysis order, R18_PREREG.md:76-77 :: The draft says slices are contiguous blocks of 'the draw's analysis order (which mixes strata and months)'. draw17 does not write a mixed order. It saves Tier G as all slow windows followed by all normal windows (g = slow[:n/2] + other[:n/2]). r17_tier_convert assigns list ids 0..N-1 in that npz order, and play14 slices by list id. A draw17-derived
+   FIX: In §3 and §4, register one order mechanism.
+
+1. After selection, draw18 saves all 4,000 windows in one seeded order: either draw14.enrich_select's Random("18:enrich") shuffle, or a named Random("18:analysis") shuffle. List id is the position in that order. Delete the claim that draw17's order already mixes strata.
+2. State the slicing exactly as the kit implements it: play14 --slice k/N, so slice k = list ids j with j % N == k (play14.py:170). Dr
+
+[should-fix] §4 Kit / §7.4 launch line (draw-file integrity on workers) :: Nothing on the worker ties the windows it plays to the sha256 of the committed draw. draw17's list JSON has no npz_sha256 field; it writes the sha to a separate *_windows.sha256 file. r17_tier_convert checks the npz only when the JSON carries npz_sha256, so with draw17 output the check is silently skipped. materialize_r17.sh fetches tier files with
+   FIX: The proposed fix is right but should be made explicit in the prereg text.
+
+(a) Make draw18.py write npz_sha256 (and n) into tier JSON itself, so the existing check in r17_tier_convert.py:19 actually runs. Also make the converter refuse when that key is absent instead of skipping the check.
+
+(b) In §7.4, define the launch line as pinning the kit commit plus the sha256 of both draw files, the list JSON and the window npz.
+
+(c) In the r18 runner, fa
+
+[note] §6 Verdict inputs, R18_PREREG.md:106-108 :: W1 runs the verdict, and W1's box held the sealed holdout500/stageB500 outcome rows (W1 counted them for completeness at 08:20Z). The draft says only that R18 does not read them; it does not require t
+[note] §3 Disjointness, R18_PREREG.md:66-69 :: The month-level guarantee rests on CONF_SOURCES16's used/never-read split. The R16 audit (H7) said 2023-09's status was undocumented and asked for one line in CONF_SOURCES16. The file was never amende
+===== ops | verified: 14
+[blocking] §5 Simulator CONF :: §5 combines two different simulator procedures, and neither runs as written. 'gate14/conf_r15.py as registered' is the R15 procedure: plain simulator, imod seeds, the experimental cand15 ML config, a hard-coded conf.json with 600 windows, and Fugu mode-c rows copied from X1's branch. 'Evaluator final, members 0+2 averaged recursively' is the R16/R1
+   FIX: Rewrite §5 to name one runnable procedure, with every parameter fixed before the draw.
+
+1. **Pipeline.** Use the R17 path, copied to R18:
+   - runner18c.sh for the frozen fcabr R15 config (claude/r14-w6, tree_sha256 b92fedba), not the cand15 N3CB3 port.
+   - local_comps18.sh for Thr and RobustMPC through run_screen2, BOLA with `--bola-fix`, and Fugu mode-c through r16/run_fugu_c.py.
+   - All runs on the single committed 4,000-window R18 list.
+   
+
+[blocking] §4 Failures (ARM failure rule) :: The draft labels its failure rules 'carried rules'. But for a non-Fugu ARM failure it says: drop the window (complete case) 'after 3 attempts', with worst-arm imputation only as a sensitivity. This reverses the carried rules (R16 A2 / 18:06Z; R17 C1: ARM → worst-of-arms imputation, never re-played) and what the kit implements. 'After 3 attempts' ca
+   FIX: Rewrite R18_PREREG.md §4 lines 87-89 to carry C1 (DECISIONS 19:35Z) explicitly:
+- "ARM failure (non-Fugu) → never re-played; on each primary metric it is imputed as that window's worst value across the five arms (r17_confirm_verdict.impute). This is done before analysis14, so analysis14 19fbb188 is unmodified. Sensitivity: complete case without imputation. ARM-failure counts are reported per arm and failure type."
+- Delete "after 3 attempts" from
+
+[blocking] §1/§4 frozen_verified / identity :: The kit's confirmation verdict cannot enforce the frozen ML identity. In collect(), `ident` is initialised and compared but never filled: the line that read config, tree_sha256 and frozen_verified from the ML logs was deleted in ba8ff586. As a result, verify ALWAYS fails with 'ML identity [] != the registered winner', and the frozen_verified requir
+   FIX: Severity: should-fix (not blocking).
+1. Reword §4 line 79 to: "claude/r17-kit ba8ff586 + the changes needed for one five-arm tier + restoring ML identity collection, which ba8ff586 deleted (formerly 0696442f:realdash14/r17_confirm_verdict.py:57)."
+2. Say explicitly that the R18 verdict and report enforce line 18 per session. For each window, read logs["ml"].extra.meta.candidate. If (config, tree_sha256, frozen_verified) is not (the R15 config, b9
+
+[should-fix] §4 Fugu 3-attempt rule :: The kit does not implement 'Fugu "did not finish in 1100 s" after 3 attempts'. Any Fugu ARM failure is written as failed_sessions {attempts: 3} with no re-play at all. The R17 confirmation has no Fugu re-play step; R15 used a separate stage_retry.sh. If W1 re-plays Fugu with r17_confirm_retry.sh, two problems follow:
+- one branch per (tier, attempt
+   FIX: Before freeze, amend §4 and §7 item 2 with one of the two options below.
+
+(a) Keep R15's real 3-attempt rule:
+- Add an r18 Fugu re-play step to claude/r18-kit. Base it on stage_retry.sh / r17_confirm_retry.sh, with --arms fugu only and the same window and arm-order context.
+- Make verify list Fugu "did not finish" ARM failures as needing a re-play, the same way it lists HARNESS failures.
+- Push attempt 2 and attempt 3 to separate branches, each w
+
+[should-fix] §4 HARNESS re-play :: The HARNESS rule as written ('re-play up to 3 attempts in total, on the same window and arm order, on any worker, branch r18H-<slice>') does not match the code:
+- play14 already makes 3 in-lane attempts with a fresh Chromium for every HARNESS_EXACT message.
+- The verdict therefore sees attempts == 3 and classes the failure HARNESS_PERSIST (complete
+   FIX: Replace R18_PREREG.md §4 lines 83-84 with: "HARNESS failure (play14 HARNESS_EXACT pre-playback message; screen_report.classify): play14 retries it in the lane with a fresh Chromium, up to 3 attempts in total. If it still fails, the session is recorded with attempts = 3 and is final (HARNESS_PERSIST). That window is dropped from analysis14 (complete case, failed_sessions), the drop is counted per arm, and drops above 2% are a reported deviation. T
+
+[should-fix] §4 arm order :: 'seed = sha256("18:" + window_id)' is not implementable as written:
+- play14 hard-codes the "17:" prefix.
+- window_id is not defined. play14 hashes the list id plus an offset (0..N-1 after r17_tier_convert renumbers rows). draw17-style draw ids are 300000+…, and the window name is a third candidate.
+   FIX: In §4, state window_id exactly. Example: "window_id = the decimal r18 list id, i.e. row index 0..3999 of the r17_tier_convert output of the R18 draw, with id offset 0". Or name draw18's draw id i instead; either way, give the exact string that gets hashed.
+
+In §7 step 2, list how W1 implements the prefix. Option A: a prefix parameter in play14 (e.g. --order-hash-prefix 18), with a test that recomputes sha256("18:<id>") for a few ids. Option B: a 
+
+[should-fix] §4 slicing / analysis order :: §4 says slices are 'contiguous blocks of the draw's analysis order … assigned round-robin', but play14's --slice K/N is strided (window j goes to slice j mod N). A draw17-style output also puts all slow windows first, then all normal ones. So the claim that the analysis order 'mixes strata and months' is false unless draw18 shuffles. With contiguou
+   FIX: Rewrite §4 to match the kit: "slice K of N = the windows at list positions j with j mod N = K (play14 --slice K/N); N is fixed in the coordinator launch line (§7.4) together with the slice-to-worker map." In §3, require draw18 to write the final 4,000-window list in one seeded shuffled analysis order across strata and months, using random.Random(f"18:enrich").shuffle as in draw14.enrich_select, instead of draw17's slow-then-normal concatenation, 
+
+[should-fix] §3 draw procedure :: §3 gives three incompatible selection rules, and W3's draw code would have to choose between them after freeze:
+- draw14.enrich_select: first n/2 slow and n/2 normal in hash order, within one week;
+- a per-month quota of 200+200 from days 01–07;
+- 'a parameterised copy of draw17.py': KEEP_M = 6000 hash-order windows per month, one window per record
+   FIX: Replace §3's three descriptions with one fully specified algorithm that draw18.py must implement exactly.
+
+(a) Month order: the 10 months in sorted order, then random.Random(18).shuffle, written to DRAW18.json before anything is downloaded.
+
+(b) Per month, stream days 01-07 with the PREREG4/puffer6 rule. Keep either the first KEEP_M windows in hash order (state the number, e.g. 6000) or all windows; say which.
+
+(c) Exclusions and dedupe: drop rec
+
+[should-fix] §6 verdict parameters :: The kit's verdict is wired to R17's design, not R18's:
+- ZBAR 2.5, B 4000 (default), seed 17;
+- primary 1 comes from a Tier S SV.boot;
+- Thr rebuffer is removed from the analysis14 output;
+- gate_holds is not required.
+The draft fixes B = 10,000 but no bootstrap seed. R15's looks used FG.gate's default seed 14050; R17's used 17.
+   FIX: In §6 (R18_PREREG.md:106-107) add: 'bootstrap seed 14050 (FG.gate default, as in R15's looks; analysis14 19fbb188), B = 10,000'. State that the R18 verdict script takes all 10 primary z values from ONE FG.gate call on the single five-arm tier, with no Tier S SV.boot and no popping of dashjs_throughput:rebuffer_ratio. QUALIFIES = gate_holds AND min z >= 2.81 over the 10 AND the simulator pass (gate_holds, secondary_ok, z>=4). R16-V2 uses the same 
+
+[should-fix] §4/§6 drop accounting :: The '> 2% dropped' flags cannot come from analysis14 in the way the kit calls it. analysis14 sets drop_deviation_over_2pct only when frozen_n is passed, and the FG.gate path never passes frozen_n, so the field is always False. The draft also leaves the denominator and the per-arm vs per-window basis unstated. Because analysis14 drops a window for A
+   FIX: In §4 or §6, state that the R18 verdict script computes the drop accounting itself and does not use analysis14's drop_deviation_over_2pct field. Through fcabr gate() that field is always False because frozen_n is never passed (gate.py:69; analysis14.py:540).
+
+The script should report windows dropped, per arm and cause, from analysis14's drops.by_arm_and_cause, with N = 4,000 drawn windows as the denominator. It flags a deviation when the windows 
+
+  (refuted) §5/§6 sim → browser verdict interface
+[should-fix] §7 tier files in the kit :: Workers can only get the drawn windows through materialize_r17.sh. It extracts with `git cat-file -p HEAD:<path>`, so the files must be committed in the kit HEAD the workers run, and it accepts only the basenames tierS.json, tierS_windows.npz, tierG.json and tierG_windows.npz. So claude/r18-kit must change after the draw, while §7 freezes the kit c
+   FIX: In §7, register how the drawn files reach workers, before the draw. Choose one of these:
+
+(a) In the item-2 kit commit, W1 changes materialize so that it reads the tier files from W3's draw commit, named in the launch line, instead of HEAD. The registered file names are whitelisted, and each file's sha256 is checked against the launch line. The kit code then stays frozen before the draw.
+
+(b) After the draw, a data-only commit on claude/r18-kit a
+
+[should-fix] §6 registered report items :: Two registered report items have no implementation or definition:
+- The per-month descriptive tables: the converter keeps month only as an aggregate 'sets' list in the manifest, not per window, and the verdict has no month field.
+- 'Achieved power for P2' is undefined: power at which effect, from which SE?
+   FIX: In §6, define achieved power for P2 before freeze. Use the A4 formula (DECISIONS.md:549) at the bar of 2.81, with SE_boot taken from the R18 P2 bootstrap at the analysed slow N. Report power at two pre-named effects: the R16 burned strict-slow ML−Thr mean −0.00301 (ub80 −0.00210) and the reserve_fresh estimate −0.00058. State that observed-effect power is not reported, or is labelled as uninformative.
+
+Also in §6, define the per-month tables: for
+
+[should-fix] §1 identity failure = HARNESS :: 'Every ML row must carry tree_sha256 b92fedba (frozen_verified) or the session is a HARNESS failure' cannot be implemented by the classifier. When the tree does not verify, the decider refuses to start. play14 records the resulting error, and classify() returns HARNESS only for the four exact pre-playback phrases. A refusal message would come out a
+   FIX: Replace the line-18 sentence with a separate IDENTITY rule that matches the kit:
+(a) Any ML session that errors with the "fcabr tree differs from the frozen manifest" message, or any ML row whose (config, tree_sha256, frozen_verified) does not equal the registered (BASE, b92fedba…, True), is classed as IDENTITY_FAIL. It is never ARM, never imputed and never dropped.
+(b) Any IDENTITY_FAIL voids that worker's whole slice. The slice is re-played fro
+
+[note] §4 workers and wall time :: The run is several times larger than any earlier browser run, and the draft has no rule for completion under worker loss. Estimated wall time:
+- Rates: R15 stage looks ran ~6,500 sessions in 92 min on
+[note] §4 'same decision-service code as the R15 looks' :: The play path differs from the R15 look kit (dff65713). decider14 now resolves the ML through fcabr.variants.named.build_named and reads RD14_FCABR_CONFIG as a bare name, and fcabr screen/manifest cha
+[note] §5 simulator wall time and placement :: Nobody has measured the simulator CONF on 4,000 windows. The comparators (including Fugu mode-c) run only on W3's dev box, because the puffer adapter does not configure on runners. local_comps17 runs 
+===== integrity | verified: 9
+[blocking] §4 Failures (R18_PREREG.md:82-89) and §0 identity rule (:18) :: The draft calls these 'carried rules', but it reverses the most recent registered failure handling and brings back the behaviour the blind checker classed as a MAJOR defect. Under the draft, any ARM failure (including the R15 arm's) is re-played up to 3 times and the window is then dropped. Worst-arm imputation is demoted to a sensitivity. An ML ro
+   FIX: Replace R18_PREREG.md:82-89 with the R17 C1 / 18:06Z rules, and change :18.
+
+1. **Classification.** Use the 18:06Z classification exactly (DECISIONS.md:557, 561-562), as implemented by classify()/collect() in ba8ff586 realdash14/r17_confirm_verdict.py:
+   - HARNESS: only an exact pre-playback message, or a log proving zero media requests.
+   - "player error…" or "produced no result" counts as ARM unless the log proves no media request was made.
+ 
+
+[blocking] §2 failure wording (R18_PREREG.md:45-46); no pass wording anywhere :: (1) The fixed failure claim says 'best QoE and VMAF against all four'. VMAF vs Fugu is an excluded cell that was never tested as a primary (CONF z 0.00, a tie), so the claim goes beyond the registered family. (2) It calls the cells of a look that FAILED its gate 'R15's claim'. R15 has no qualified browser claim. (3) The text is fixed whatever R18 s
+   FIX: Replace R18_PREREG.md:44-46 ("Any failure → ... claim stays '...'") with a rule:
+
+On failure, write "R15 does not qualify (browser look 1 failed P2 at z 0.33, N=297; R18 failed <list of cells and/or the sim bar>)". All per-cell results of both looks and of CONF go in as descriptive tables. Use no superiority wording outside the 10 primaries, and none for any primary that R18 failed. Make no claim on VMAF vs Fugu or on BOLA stalls. Any cell where 
+
+[blocking] §5 Simulator CONF (R18_PREREG.md:97-99) and §2 sim bar (:42-43) :: The draft names two different evaluators as 'exactly the R15 CONF procedure'. gate14/conf_r15.py is the plain simulator (run_screen2, one run, no profile, no member averaging), hard-coded to lists/conf.json and 600 windows. 'evaluator final, members 0+2 averaged recursively' is the R16/R17 browser-faithful 'final' profile, which R16 itself declared
+   FIX: Make §2 and §5 name exactly one deciding evaluator before freeze.
+
+Recommended: the plain R15 CONF, because it is the procedure under which z >= 4 was registered (DECISIONS.md:410) and passed (:417).
+- That means run_screen2 with fidelity none, a single run with no member averaging, the same arm settings as conf_r15.py (--plan-k 76, the R15-0 fc-dir and rq-map, --bola-fix for BOLA), and Fugu mode-c.
+- State that the final profile with members 0+2
+
+[should-fix] §2 bar rationale (R18_PREREG.md:39-41) :: The Bonferroni derivation is arithmetically wrong. '0.05/(10×2)' assumes both looks spent per-test α = 0.0025, but look 1 used z ≥ 2.5 (one-sided p ≈ 0.0062 per test, 0.062 over 10 under this same accounting). Under the stated Bonferroni scheme the two looks therefore total ≈ 0.087, not ≤ 0.05. A bound ≤ 0.05 for 'passes on some look' does hold, bu
+   FIX: Rewrite R18_PREREG.md:39-40 roughly as: "z ≥ 2.81 corresponds, under a normal approximation, to one-sided p ≈ 0.0025. The binding quantity is analysis14's z = advantage/boot_sd, not its bootstrap p. Because the bar needs all 10 primaries to clear it in the same look (intersection-union), the chance that R15 passes the browser bar on some look when any primary is null is at most the sum of one null cell's per-look levels: ≈ 0.0062 (look 1, z ≥ 2.5
+
+[should-fix] §0 deviation disclosure (R18_PREREG.md:8-13) :: The deviation is misquoted and incompletely disclosed for a paper. (a) A12 is quoted as '"R15 itself may not be re-tested; default no"'. The registered text makes it an owner decision with default no, so the owner's choice exercises A12 rather than overriding it. (b) What is actually overridden, and not mentioned: 08:41Z 'stop and report' and 'The 
+   FIX: Make four changes. In §0, quote A12 verbatim from DECISIONS.md:532, "Whether R15 itself may be re-tested on never-read data is an owner decision. The default is no.", and describe the owner's choice as the decision A12 reserved, which reverses its default. Still call it a disclosed deviation from the prior registered plan, and list what it reverses: from 08:41Z (DECISIONS.md:449) both "No re-pick and no re-look" and "The time-fit N, draw, build w
+
+[should-fix] §3 Size/selection (R18_PREREG.md:53-58) :: Two factual errors. First, SEL, CONF and reserve_fresh were not drawn with draw14.enrich_select ('first n/2 slow and first n/2 normal in hash order'). They came from build_selconf.py and build_reserve.py: W4b rule, seeded recording shuffle, one window per recording, from rp13 2023-12 + rp9 2024-07 (+ train6 for SEL/CONF). Second, 'every estimand ha
+   FIX: At R18_PREREG.md:54-55, replace the provenance clause with: "the same 50/50 slow/normal mix and slow rule (draw14.is_slow ≡ W4b, used by build_selconf.py/build_reserve.py for SEL/CONF/reserve_fresh), but a different population (10 never-read months vs 2023-12/2024-07/2022-01); the first-look results are not directly comparable."
+
+Delete the reference to enrich_select. Replace lines 56-58 with one exact procedure, implemented in draw18.py and comm
+
+[should-fix] §2/§6 incomplete run (R18_PREREG.md:44, 101-108) :: Nothing says what happens if the 20,000 sessions do not all finish, for example on usage-limit pauses or container reclaims, both of which happened in R16 and R17. The R15 design R18 inherits says 'incomplete run void', and analysis14's final-look mode (frozen_n) refuses partial input and requires natural_slow_share. The draft does not say whether 
+   FIX: Add to §4 or §6:
+1. The frozen R18 verdict script runs analysis14 (sha256 19fbb188) with frozen_n = 4000, read from the draw manifest or freeze seed file. It also takes natural_slow_share = the value in the draw18 record, and it never uses allow_incomplete. The natural-mix column is added to the §6 report list.
+2. Slices on workers that are reclaimed or paused by the usage limit are re-played as HARNESS re-plays on any eligible worker, under the 
+
+[should-fix] Header / §0 / §7 registration time (R18_PREREG.md:3-4, 8, 115) :: The registration moment is ambiguous. The file says 'Commit time of this file is its registration time', but the DRAFT is already committed (ef454716, 2026-11-06T20:42:22Z), while DECISIONS says it is 'registered only at its freeze commit'. The owner time is '~20:40Z' in the draft and '20:50Z' in the DECISIONS header. That header is later than its 
+   FIX: At R18_PREREG.md:3-4, replace 'Commit time of this file is its registration time' with a line saying that registration is the freeze commit, whose SHA and commit time the DECISIONS freeze entry records, and that the DRAFT commit ef454716 has no standing as a registration. Make §7 item 1 (line 115) name that freeze commit. In DECISIONS.md, change the 2026-11-06 20:50Z header to the commit time of the commit that adds it (20:42Z for ef454716, or th
+
+[should-fix] §7 completion commits (R18_PREREG.md:115-119) :: Items the draft relies on have no pre-data commit or sign-off. There is no R16-V2 sign-off of draw18.py before FROZEN (R17 had one: CHECKS2 §R17-5). There is no W3 sim-CONF runner or scorer commit for the 4,000-window run. No bootstrap seed is fixed for R18 (R16 used 16, R17 used 17; only B=10,000 is stated).
+   FIX: Add these items to §7. (a) W3 commits draw18.py, the seed and the per-month/shortfall rule, and R16-V2 signs it off before FROZEN (as in CHECKS2 §R17-5). That review covers the output format against the kit runner and verdict inputs (the §R17-8 C2 lesson). (b) W3 commits the R18 sim-CONF tooling before FROZEN: an R18 list builder, a runner and a scorer parameterised for the R18 list and N=4,000 in place of the hardcoded conf.json/600, plus the Fu
+
+[note] §3-§6 vs registered final-run design :: R18 effectively replaces R15's final run but omits two items registered for that run: the fastSwitch-off descriptive replicate (17:20Z item 3, one of the panel's 'fatal' fixes) and the natural-mix col
+[note] §4 Fugu drop scope (R18_PREREG.md:85-86) :: 'That window is dropped for analysis14' removes the window from every cell. R17 C1/G10 registered complete-case 'for the Fugu primaries' only, and the base kit passes failed_sessions to analysis14 (wh
+[note] §4 Kit/workers (R18_PREREG.md:79-81, 90-91) :: The draft cites '44 ready R17 workers', but R17_RESULT records 45 fresh workers, and no log entry gives 44. The sealed-path claim omits K2: stagedata, results/stage, runs/stage and windows4_test are r
+[note] §3 power sentence (R18_PREREG.md:60) :: Typo: 'N_req 1,444 at 2.5 × ((2.81+1.2816)/(2.5+1.2816))²' reads as if 2.5 were a multiplier. It should read 1,444 × (…)². The arithmetic itself checks: 1,444 × 1.1707 ≈ 1,690, and 1,444 matches DECIS

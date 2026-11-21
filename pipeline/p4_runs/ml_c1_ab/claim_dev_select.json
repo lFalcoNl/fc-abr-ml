@@ -1,0 +1,256 @@
+{
+ "comparator": {
+  "best": "ttp_mpc",
+  "near_best": [
+   "ttp_mpc",
+   "pensieve_puffer",
+   "mpc"
+  ],
+  "pooled_qoe_lin": {
+   "dashjs_throughput": 10.891342815494397,
+   "bola": 10.762706362237289,
+   "dashjs_dynamic": 10.612524160796815,
+   "bba0": 11.003536924890584,
+   "hlsjs": 10.586265017391728,
+   "festive": 3.736264687330958,
+   "robustmpc": 10.693862203340732,
+   "mpc": 11.17401760972235,
+   "pensieve_v12": 10.326225684985815,
+   "pensieve_ctrl13": 10.387564957250596,
+   "ttp_mpc": 11.295598341530866,
+   "pensieve_puffer": 11.185317452776458
+  }
+ },
+ "claim": {
+  "alpha": 0.05,
+  "against": {
+   "ttp_mpc": {
+    "pass": true,
+    "tests": {
+     "qoe_lin_NI": {
+      "mean_diff_good": 0.0741,
+      "boundary": -0.22591,
+      "ci95": [
+       0.02427,
+       0.1267
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_s_sup": {
+      "mean_diff_good": 0.07613,
+      "boundary": 0.0,
+      "ci95": [
+       0.03929,
+       0.11977
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_ratio_sup": {
+      "mean_diff_good": 0.00035,
+      "boundary": 0.0,
+      "ci95": [
+       0.00018,
+       0.00055
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stall_count_sup": {
+      "mean_diff_good": 0.0476,
+      "boundary": 0.0,
+      "ci95": [
+       0.03131,
+       0.06494
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "longest_stall_s_sup": {
+      "mean_diff_good": 0.05116,
+      "boundary": 0.0,
+      "ci95": [
+       0.0254,
+       0.0799
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stalled_sup": {
+      "mean_diff_good": 0.03493,
+      "boundary": 0.0,
+      "ci95": [
+       0.02354,
+       0.04689
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "startup_NI": {
+      "mean_diff_good": 0.75696,
+      "boundary": -0.25,
+      "ci95": [
+       0.68183,
+       0.82467
+      ],
+      "p": 0.0001,
+      "pass": true
+     }
+    }
+   },
+   "pensieve_puffer": {
+    "pass": false,
+    "tests": {
+     "qoe_lin_NI": {
+      "mean_diff_good": 0.18438,
+      "boundary": -0.22371,
+      "ci95": [
+       0.12139,
+       0.24876
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_s_sup": {
+      "mean_diff_good": 0.29203,
+      "boundary": 0.0,
+      "ci95": [
+       0.20729,
+       0.38352
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_ratio_sup": {
+      "mean_diff_good": 0.00141,
+      "boundary": 0.0,
+      "ci95": [
+       0.001,
+       0.00186
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stall_count_sup": {
+      "mean_diff_good": 0.35493,
+      "boundary": 0.0,
+      "ci95": [
+       0.25278,
+       0.47279
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "longest_stall_s_sup": {
+      "mean_diff_good": 0.08798,
+      "boundary": 0.0,
+      "ci95": [
+       0.05568,
+       0.12011
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stalled_sup": {
+      "mean_diff_good": 0.0616,
+      "boundary": 0.0,
+      "ci95": [
+       0.04573,
+       0.07845
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "startup_NI": {
+      "mean_diff_good": -0.33332,
+      "boundary": -0.25,
+      "ci95": [
+       -0.38282,
+       -0.29651
+      ],
+      "p": 1.0,
+      "pass": false
+     }
+    }
+   },
+   "mpc": {
+    "pass": true,
+    "tests": {
+     "qoe_lin_NI": {
+      "mean_diff_good": 0.19568,
+      "boundary": -0.22348,
+      "ci95": [
+       0.14174,
+       0.2496
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_s_sup": {
+      "mean_diff_good": 0.20354,
+      "boundary": 0.0,
+      "ci95": [
+       0.15559,
+       0.25305
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "rebuffer_ratio_sup": {
+      "mean_diff_good": 0.00098,
+      "boundary": 0.0,
+      "ci95": [
+       0.00077,
+       0.00122
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stall_count_sup": {
+      "mean_diff_good": 0.24427,
+      "boundary": 0.0,
+      "ci95": [
+       0.2017,
+       0.28935
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "longest_stall_s_sup": {
+      "mean_diff_good": 0.12784,
+      "boundary": 0.0,
+      "ci95": [
+       0.09735,
+       0.16047
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "stalled_sup": {
+      "mean_diff_good": 0.1136,
+      "boundary": 0.0,
+      "ci95": [
+       0.09539,
+       0.13199
+      ],
+      "p": 0.0001,
+      "pass": true
+     },
+     "startup_NI": {
+      "mean_diff_good": 0.4862,
+      "boundary": -0.25,
+      "ci95": [
+       0.42653,
+       0.5395
+      ],
+      "p": 0.0001,
+      "pass": true
+     }
+    }
+   }
+  },
+  "PASS": false
+ },
+ "note": "dev-select: exploratory and selection-biased; evidence only from dev-confirm / test (PREREG4 section 7)"
+}

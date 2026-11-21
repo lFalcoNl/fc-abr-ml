@@ -1,0 +1,149 @@
+{
+ "name": "v3_d1",
+ "note": "one-at-a-time planner knobs on the v2 ML (switch weight, end-buffer value, planning stall weight, low-level cell level, step) on the development pool",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "base",
+ "variants": [
+  {
+   "tag": "base",
+   "cfg": {}
+  },
+  {
+   "tag": "sw2",
+   "cfg": {
+    "sw_w": 2.0
+   }
+  },
+  {
+   "tag": "sw4",
+   "cfg": {
+    "sw_w": 4.0
+   }
+  },
+  {
+   "tag": "tw05",
+   "cfg": {
+    "terminal_w": 0.5
+   }
+  },
+  {
+   "tag": "tw1",
+   "cfg": {
+    "terminal_w": 1.0
+   }
+  },
+  {
+   "tag": "tw2",
+   "cfg": {
+    "terminal_w": 2.0
+   }
+  },
+  {
+   "tag": "mu24",
+   "cfg": {
+    "mu": 24.0
+   }
+  },
+  {
+   "tag": "mu32",
+   "cfg": {
+    "mu": 32.0
+   }
+  },
+  {
+   "tag": "ll8",
+   "cfg": {
+    "z0_cells": [
+     14,
+     14,
+     14,
+     8,
+     14
+    ]
+   }
+  },
+  {
+   "tag": "ll4",
+   "cfg": {
+    "z0_cells": [
+     14,
+     14,
+     14,
+     4,
+     14
+    ]
+   }
+  },
+  {
+   "tag": "ms1",
+   "cfg": {
+    "max_step": 1
+   }
+  },
+  {
+   "tag": "sw2_tw1",
+   "cfg": {
+    "sw_w": 2.0,
+    "terminal_w": 1.0
+   }
+  },
+  {
+   "tag": "sw2_tw1_mu24",
+   "cfg": {
+    "sw_w": 2.0,
+    "terminal_w": 1.0,
+    "mu": 24.0
+   }
+  },
+  {
+   "tag": "v1_locked",
+   "kind": "v1",
+   "net": "evidence/real10/models/rc_s0.pt",
+   "use_rtt": false,
+   "cfg": {
+    "mode": "chance",
+    "alpha": 0.03,
+    "eta": 0.5,
+    "online": true,
+    "z0": 14.0,
+    "regimes": true,
+    "eta_regime": 1.0
+   }
+  }
+ ],
+ "gate": [
+  "base",
+  "sw2",
+  "sw4",
+  "tw05",
+  "tw1",
+  "tw2",
+  "mu24",
+  "mu32",
+  "ll8",
+  "ll4",
+  "ms1",
+  "sw2_tw1",
+  "sw2_tw1_mu24"
+ ]
+}

@@ -1,0 +1,14 @@
+scenario            fade |  full16   mpc16     Δ16 | oracle16 | full_stall mpc_stall
+--------------------------------------------------------------------------------------------
+fiber               0.00 |  15.037  16.000  -0.963 |   15.105 |       0.0s      0.0s  loss
+cable               0.01 |  13.921  11.547  +2.374 |   14.254 |       0.2s      0.0s  WIN
+lte_good            0.02 |   4.769   5.319  -0.550 |    6.580 |       4.7s      5.9s  loss
+lte_congested       0.05 |   1.270   0.695  +0.575 |    1.792 |       1.0s      6.3s  WIN
+wifi_home           0.02 |   3.526   4.262  -0.735 |    4.567 |       1.7s      2.5s  loss
+wifi_roaming        0.06 |   0.712  -0.707  +1.419 |    2.032 |       3.7s     14.3s  WIN
+starlink            0.08 |   0.861   0.809  +0.052 |    2.065 |       2.2s      8.3s  WIN
+cellular_tunnel     0.12 |   0.121  -2.250  +2.371 |    0.748 |       1.7s     13.0s  WIN
+fourg_commute       0.05 |   1.322   1.184  +0.138 |    2.451 |       1.8s      7.5s  WIN
+throttled           0.01 |   1.166   1.326  -0.160 |    1.437 |       0.9s      0.0s  loss
+aggregate paired wins vs RobustMPC: 40/80
+done

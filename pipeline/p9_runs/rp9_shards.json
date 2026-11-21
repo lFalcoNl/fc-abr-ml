@@ -1,0 +1,61 @@
+{
+ "amendment": "AMENDMENT_RP9_3.md, AMENDMENT_RP9_4.md, AMENDMENT_RP9_5.md",
+ "machines": 10,
+ "rule": "every window not in sealed_rp9/rows_switchover.jsonl: below window 2000 machine (index mod 5) (Amendment 3); from 2000 on, with q = index mod 25, machine q if q < 5 else 5 + q mod 5 (Amendment 4: machines 0-4 get 20%, the new machines 5-9 80%); machine 0 also scores the looks; Amendment 5: machine 6's and 7's windows from 2750 on and machine 9's from 2500 on (160, none played when moved) go in index order, in turn, to machines 0, 1, 2, 3, 4, 5, 6, 6, 0, 0 (moves; revised before use from ..., 8, 9, 0 because machines 8 and 9 did not switch); a row of a moved window pushed by its old machine is set aside",
+ "switchover_rows": 1024,
+ "switchover_sha256": "b51e4625ec36f86b38705d4b2c0068ceab15d6a889dfac00ec2a5d362e0e708b",
+ "windows_left": {
+  "below_2000": {
+   "0": 195,
+   "1": 195,
+   "2": 195,
+   "3": 195,
+   "4": 196
+  },
+  "2000_to_2999": {
+   "0": 40,
+   "1": 40,
+   "2": 40,
+   "3": 40,
+   "4": 40,
+   "5": 160,
+   "6": 160,
+   "7": 160,
+   "8": 160,
+   "9": 160
+  },
+  "2000_to_2999_after_amendment_5": {
+   "0": 88,
+   "1": 56,
+   "2": 56,
+   "3": 56,
+   "4": 56,
+   "5": 176,
+   "6": 152,
+   "7": 120,
+   "8": 160,
+   "9": 80
+  }
+ },
+ "push_every": 250,
+ "machines_below_2000": 5,
+ "moves": {
+  "from": {
+   "6": 2750,
+   "7": 2750,
+   "9": 2500
+  },
+  "to": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   6,
+   0,
+   0
+  ]
+ }
+}

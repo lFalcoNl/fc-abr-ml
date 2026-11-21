@@ -1,0 +1,358 @@
+{
+ "alpha": 0.05,
+ "best_baseline": "mpc",
+ "baseline_qoe_lin": {
+  "dashjs_throughput": 10.1025,
+  "bola": 10.1278,
+  "dashjs_dynamic": 9.8345,
+  "bba0": 9.0086,
+  "hlsjs": 9.6077,
+  "festive": 0.2968,
+  "robustmpc": 10.1807,
+  "mpc": 10.6686,
+  "pensieve_v12": 9.6172,
+  "pensieve_ctrl13": 9.7285
+ },
+ "n_windows": 1500,
+ "n_recordings": 1179,
+ "tests": {
+  "qoe_lin": {
+   "ml": 10.9526,
+   "best": 10.6686,
+   "good_diff": 0.284,
+   "ci": [
+    0.2331,
+    0.3372
+   ],
+   "p": 0.0001,
+   "p_bh": 0.00019,
+   "pass": true
+  },
+  "qoe_log": {
+   "ml": 3.543,
+   "best": 3.5443,
+   "good_diff": -0.0013,
+   "ci": [
+    -0.0092,
+    0.0067
+   ],
+   "p": 0.60794,
+   "p_bh": 0.9879,
+   "pass": false
+  },
+  "qoe_hd": {
+   "ml": 16.19,
+   "best": 16.3358,
+   "good_diff": -0.1458,
+   "ci": [
+    -0.1839,
+    -0.1086
+   ],
+   "p": 1.0,
+   "p_bh": 1.0,
+   "pass": false
+  },
+  "p1203": {
+   "ml": 4.0147,
+   "best": 3.9512,
+   "good_diff": 0.0635,
+   "ci": [
+    0.0517,
+    0.0757
+   ],
+   "p": 0.0001,
+   "p_bh": 0.00019,
+   "pass": true
+  },
+  "top_share": {
+   "ml": 0.7371,
+   "best": 0.7585,
+   "good_diff": -0.0214,
+   "ci": [
+    -0.0248,
+    -0.018
+   ],
+   "p": 1.0,
+   "p_bh": 1.0,
+   "pass": false
+  },
+  "rebuffer_s": {
+   "ml": 1.3503,
+   "best": 2.6069,
+   "good_diff": 1.2565,
+   "ci": [
+    1.0857,
+    1.4344
+   ],
+   "p": 0.0001,
+   "p_bh": 0.00019,
+   "pass": true
+  },
+  "rebuffer_ratio": {
+   "ml": 0.0041,
+   "best": 0.01,
+   "good_diff": 0.0059,
+   "ci": [
+    0.0051,
+    0.0067
+   ],
+   "p": 0.0001,
+   "p_bh": 0.00019,
+   "pass": true
+  },
+  "stall_count": {
+   "ml": 0.3097,
+   "best": 1.0167,
+   "good_diff": 0.7069,
+   "ci": [
+    0.6317,
+    0.7837
+   ],
+   "p": 0.0001,
+   "p_bh": 0.00019,
+   "pass": true
+  },
+  "longest_stall_s": {
+   "ml": 0.4415,
+   "best": 0.9454,
+   "good_diff": 0.5039,
+   "ci": [
+    0.4215,
+    0.5933
+   ],
+   "p": 0.0001,
+   "p_bh": 0.00019,
+   "pass": true
+  },
+  "stalled": {
+   "ml": 0.1473,
+   "best": 0.2607,
+   "good_diff": 0.1133,
+   "ci": [
+    0.098,
+    0.1289
+   ],
+   "p": 0.0001,
+   "p_bh": 0.00019,
+   "pass": true
+  },
+  "bitrate_mbps": {
+   "ml": 12.1137,
+   "best": 12.4042,
+   "good_diff": -0.2905,
+   "ci": [
+    -0.3229,
+    -0.2592
+   ],
+   "p": 1.0,
+   "p_bh": 1.0,
+   "pass": false
+  },
+  "switches": {
+   "ml": 4.5603,
+   "best": 4.4367,
+   "good_diff": -0.1236,
+   "ci": [
+    -0.3002,
+    0.0567
+   ],
+   "p": 0.87201,
+   "p_bh": 1.0,
+   "pass": false
+  },
+  "switch_size_mbps": {
+   "ml": 6.0934,
+   "best": 5.3932,
+   "good_diff": -0.7002,
+   "ci": [
+    -0.9064,
+    -0.4955
+   ],
+   "p": 1.0,
+   "p_bh": 1.0,
+   "pass": false
+  },
+  "startup_s": {
+   "ml": 0.8578,
+   "best": 1.5147,
+   "good_diff": 0.6569,
+   "margin": 0.25,
+   "p_ni": 0.0001,
+   "pass": true
+  }
+ },
+ "metrics_won": "7/13",
+ "startup_ni": true,
+ "PASS": false,
+ "secondary_scenario_mean_good_diff": {
+  "L1": {
+   "qoe_lin": -0.0626,
+   "qoe_log": -0.0249,
+   "qoe_hd": -0.1812,
+   "p1203": -0.0284,
+   "top_share": -0.0199,
+   "rebuffer_s": 0.0,
+   "rebuffer_ratio": 0.0,
+   "stall_count": 0.0,
+   "longest_stall_s": 0.0,
+   "stalled": 0.0,
+   "bitrate_mbps": -0.2147,
+   "switches": -0.8933,
+   "switch_size_mbps": -0.4477,
+   "startup_s": 0.795
+  },
+  "L2": {
+   "qoe_lin": 0.0114,
+   "qoe_log": -0.008,
+   "qoe_hd": -0.0791,
+   "p1203": 0.0044,
+   "top_share": -0.0088,
+   "rebuffer_s": 0.0404,
+   "rebuffer_ratio": 0.0002,
+   "stall_count": 0.0867,
+   "longest_stall_s": 0.0204,
+   "stalled": 0.0267,
+   "bitrate_mbps": -0.1653,
+   "switches": -0.212,
+   "switch_size_mbps": -0.3409,
+   "startup_s": 0.6036
+  },
+  "L3": {
+   "qoe_lin": 0.0517,
+   "qoe_log": -0.0077,
+   "qoe_hd": -0.0982,
+   "p1203": 0.0348,
+   "top_share": -0.025,
+   "rebuffer_s": 0.1809,
+   "rebuffer_ratio": 0.0009,
+   "stall_count": 0.2193,
+   "longest_stall_s": 0.1111,
+   "stalled": 0.0864,
+   "bitrate_mbps": -0.2791,
+   "switches": 1.2538,
+   "switch_size_mbps": -0.9665,
+   "startup_s": 0.6706
+  },
+  "L4": {
+   "qoe_lin": 0.1942,
+   "qoe_log": -0.0113,
+   "qoe_hd": -0.1601,
+   "p1203": 0.0557,
+   "top_share": -0.0208,
+   "rebuffer_s": 0.8626,
+   "rebuffer_ratio": 0.0042,
+   "stall_count": 0.61,
+   "longest_stall_s": 0.3704,
+   "stalled": 0.1124,
+   "bitrate_mbps": -0.2527,
+   "switches": 0.0455,
+   "switch_size_mbps": -1.3662,
+   "startup_s": 0.7039
+  },
+  "L5": {
+   "qoe_lin": 0.3732,
+   "qoe_log": 0.0117,
+   "qoe_hd": -0.0904,
+   "p1203": 0.0686,
+   "top_share": -0.0141,
+   "rebuffer_s": 1.3151,
+   "rebuffer_ratio": 0.006,
+   "stall_count": 0.7236,
+   "longest_stall_s": 0.4211,
+   "stalled": 0.1129,
+   "bitrate_mbps": -0.2137,
+   "switches": 0.1538,
+   "switch_size_mbps": -0.7668,
+   "startup_s": 0.5995
+  },
+  "L6": {
+   "qoe_lin": 0.3645,
+   "qoe_log": 0.0072,
+   "qoe_hd": -0.1686,
+   "p1203": 0.1227,
+   "top_share": -0.0174,
+   "rebuffer_s": 1.3958,
+   "rebuffer_ratio": 0.0068,
+   "stall_count": 0.9333,
+   "longest_stall_s": 0.5873,
+   "stalled": 0.1867,
+   "bitrate_mbps": -0.314,
+   "switches": 0.088,
+   "switch_size_mbps": 0.177,
+   "startup_s": 0.5962
+  },
+  "L7": {
+   "qoe_lin": 0.5926,
+   "qoe_log": 0.0128,
+   "qoe_hd": -0.1671,
+   "p1203": 0.1572,
+   "top_share": -0.0248,
+   "rebuffer_s": 2.8103,
+   "rebuffer_ratio": 0.0133,
+   "stall_count": 1.512,
+   "longest_stall_s": 1.1852,
+   "stalled": 0.2107,
+   "bitrate_mbps": -0.414,
+   "switches": -0.52,
+   "switch_size_mbps": -0.1975,
+   "startup_s": 0.5124
+  },
+  "L8": {
+   "qoe_lin": 0.6386,
+   "qoe_log": 0.0156,
+   "qoe_hd": -0.2391,
+   "p1203": 0.0695,
+   "top_share": -0.0213,
+   "rebuffer_s": 2.6194,
+   "rebuffer_ratio": 0.012,
+   "stall_count": 1.3627,
+   "longest_stall_s": 1.4157,
+   "stalled": 0.16,
+   "bitrate_mbps": -0.3514,
+   "switches": -0.9947,
+   "switch_size_mbps": -0.1788,
+   "startup_s": 0.8032
+  },
+  "L9": {
+   "qoe_lin": 0.8132,
+   "qoe_log": 0.02,
+   "qoe_hd": -0.2973,
+   "p1203": 0.1424,
+   "top_share": -0.0342,
+   "rebuffer_s": 4.1056,
+   "rebuffer_ratio": 0.0191,
+   "stall_count": 1.832,
+   "longest_stall_s": 1.5271,
+   "stalled": 0.2267,
+   "bitrate_mbps": -0.5569,
+   "switches": -1.6107,
+   "switch_size_mbps": -0.2474,
+   "startup_s": 0.6113
+  },
+  "L10": {
+   "qoe_lin": 1.2722,
+   "qoe_log": 0.0254,
+   "qoe_hd": -0.2197,
+   "p1203": 0.2592,
+   "top_share": -0.0473,
+   "rebuffer_s": 6.0084,
+   "rebuffer_ratio": 0.0279,
+   "stall_count": 2.8427,
+   "longest_stall_s": 2.136,
+   "stalled": 0.296,
+   "bitrate_mbps": -0.6443,
+   "switches": -2.8987,
+   "switch_size_mbps": -0.3537,
+   "startup_s": 0.5215
+  }
+ },
+ "vs_previous_best": {
+  "mean_diff": 0.1695,
+  "ci": [
+   0.139,
+   0.2007
+  ],
+  "p_sup": 0.0001,
+  "beats_previous": true
+ }
+}

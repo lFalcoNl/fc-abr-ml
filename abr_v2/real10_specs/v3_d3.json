@@ -1,0 +1,101 @@
+{
+ "name": "v3_d3",
+ "note": "open-loop conservatism on slow links (diag): discounted future stall risk, shorter horizon, scenario-tree recourse",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "base",
+ "variants": [
+  {
+   "tag": "base",
+   "cfg": {}
+  },
+  {
+   "tag": "g08",
+   "cfg": {
+    "stall_gamma": 0.8
+   }
+  },
+  {
+   "tag": "g07",
+   "cfg": {
+    "stall_gamma": 0.7
+   }
+  },
+  {
+   "tag": "g06",
+   "cfg": {
+    "stall_gamma": 0.6
+   }
+  },
+  {
+   "tag": "h4",
+   "cfg": {
+    "horizon": 4
+   }
+  },
+  {
+   "tag": "h3",
+   "cfg": {
+    "horizon": 3
+   }
+  },
+  {
+   "tag": "rec15",
+   "cfg": {
+    "recourse": true
+   }
+  },
+  {
+   "tag": "rec5",
+   "cfg": {
+    "recourse": true,
+    "branches": 5
+   }
+  },
+  {
+   "tag": "rec3",
+   "cfg": {
+    "recourse": true,
+    "branches": 3
+   }
+  },
+  {
+   "tag": "g07_tw1",
+   "cfg": {
+    "stall_gamma": 0.7,
+    "terminal_w": 1.0
+   }
+  }
+ ],
+ "gate": [
+  "base",
+  "g08",
+  "g07",
+  "g06",
+  "h4",
+  "h3",
+  "rec15",
+  "rec5",
+  "rec3",
+  "g07_tw1"
+ ]
+}

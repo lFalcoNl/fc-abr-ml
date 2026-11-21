@@ -1,0 +1,472 @@
+
+
+
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="uk" dir="ltr" prefix="content: http://purl.org/rss/1.0/modules/content/ dc: http://purl.org/dc/terms/ foaf: http://xmlns.com/foaf/0.1/ og: http://ogp.me/ns# rdfs: http://www.w3.org/2000/01/rdf-schema# sioc: http://rdfs.org/sioc/ns# sioct: http://rdfs.org/sioc/types# skos: http://www.w3.org/2004/02/skos/core# xsd: http://www.w3.org/2001/XMLSchema#">
+<head>
+  <link rel="profile" href="http://www.w3.org/1999/xhtml/vocab" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+<script type="text/x-mathjax-config">
+MathJax.Hub.Config({
+  extensions: ['tex2jax.js'],
+  jax: ['input/TeX','output/HTML-CSS'],
+  tex2jax: {
+    inlineMath: [ ['$','$'], ['\\(','\\)'] ],
+    processEscapes: true,
+    processClass: 'tex2jax',
+    ignoreClass: 'html'
+  },
+  showProcessingMessages: false,
+  messageStyle: 'none'
+});
+</script><link rel="shortcut icon" href="https://science.lpnu.ua/sites/default/files/favicon_2_1.ico" type="image/vnd.microsoft.icon" />
+<meta name="abstract" content="Стаття поширюється за ліцензією Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0) У статті досліджено вплив складу навчальних даних і модельної складності на надійність та узагальнювальну здатність легковагового детектора DDoS-атак на периферії хмарної інфраструктури Amazon Web Services. Розроблено мінімальний процес обробки журналів Amazon CloudFront з використанням однохвилинних агрегатів: частоти запитів, кількості унікальних IP-адрес і числа відповідей класів 4xx/5xx. Окрему валідаційну вибірку використано для вибору та фіксації єдиного порогу прийняття рішень до початку тесту- вання. Два алгоритми керованого навчання – Random Forest (RF) і логістична регресія (LR) – навчалися на наборі обсягом 89 хвилин трафіку, з яких 17 хвилин були зловмисними, а 72 – легітимними. Набір охоплював фоновий трафік, відому RPS-атаку та легітимний флеш- натовп. Оцінювання проводилося на безперервній часовій послідовності з чотирьох сценаріїв загальною тривалістю 159 хвилин, де останній відповідав раніше невідомій атаці. Обидва детектори забезпечили нульовий рівень хибнопозитивних спрацювань на 125 легітимних хвилинах тесту. На відомій атаці RF виявив 17 із 21 зловмисної хвилини, LR – 20 із 21; на невідомій атаці RF виявив 9 із 13 хвилин, тоді як LR не виявила жодної." />
+<meta name="description" content="Стаття поширюється за ліцензією Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0) У статті досліджено вплив складу навчальних даних і модельної складності на надійність та узагальнювальну здатність легковагового детектора DDoS-атак на периферії хмарної інфраструктури Amazon Web Services. Розроблено мінімальний процес обробки журналів Amazon CloudFront з" />
+<meta name="keywords" content="Amazon Web Services, журнали доступу CloudFront, хмарна безпека, виявлення DDoS-атак, аналіз периферійного трафіку, легковагові методи машинного навчання" />
+<meta name="robots" content="follow, index" />
+<meta name="generator" content="Drupal 7 (https://www.drupal.org)" />
+<link rel="canonical" href="https://science.lpnu.ua/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh" />
+<link rel="shortlink" href="https://science.lpnu.ua/uk/node/42704" />
+<meta name="citation_title" content="Виявлення DDOS-АТАК В AWS із використанням легковагових методів машинного навчання" />
+<meta name="citation_author" content="В. В. Молнар" />
+<meta name="citation_author" content="Д. В. Сабодашко" />
+<meta name="citation_publication_date" content="Mon, 05/18/2026 - 14:15" />
+<meta name="citation_journal_title" content="Науковий журнал &quot;Комп’ютерні системи та мережі&quot;" />
+<meta name="citation_issn" content="2707-2371" />
+<meta name="citation_volume" content="8" />
+<meta name="citation_firstpage" content="cc. 171 - 182" />
+<meta name="citation_pdf_url" content="https://science.lpnu.ua/sites/default/files/journal-paper/2026/may/42704/vse-173-184.pdf" />
+  <title>Виявлення DDOS-АТАК В AWS із використанням легковагових методів машинного навчання | Наукові журнали та конференції</title>
+  <link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_lQaZfjVpwP_oGNqdtWCSpJT1EMqXdMiU84ekLLxQnc4.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_AdJ--Sd209AePa5Y3KucB0l9gb5acDgGptFtO3PbbQ4.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_erskS4CmMf7iHJTWaDIhX3XxbDqURXE1I1ooXLYwPK0.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@3.3.5/dist/css/bootstrap.min.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@unicorn-fail/drupal-bootstrap-styles@0.0.2/dist/3.3.1/7.x-3.x/drupal-bootstrap.min.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_GbuCNacVdixzVzZhoS-X-oWpD6Wx6rxeroBsqFcv38U.css" media="all" />
+<link type="text/css" rel="stylesheet" href="https://science.lpnu.ua/sites/default/files/css/css_VY3HXPrKrcXkS1JXAAbH8wwHzjtJ3bDVEWtLW_aXRfk.css" media="all" />
+  <!-- HTML5 element support for IE6-8 -->
+  <!--[if lt IE 9]>
+    <script src="https://cdn.jsdelivr.net/html5shiv/3.7.3/html5shiv-printshiv.min.js"></script>
+  <![endif]-->
+  <script src="//ajax.googleapis.com/ajax/libs/jquery/2.2.4/jquery.min.js"></script>
+<script>window.jQuery || document.write("<script src='/sites/all/modules/jquery_update/replace/jquery/2.2/jquery.min.js'>\x3C/script>")</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_GOikDsJOX04Aww72M-XK1hkq4qiL_1XgGsRdkL0XlDo.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@3.3.5/dist/js/bootstrap.min.js"></script>
+<script>document.createElement( "picture" );</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_h1kIQc82oEnjts8Q2IjhIr4-vOXZTPPeUAahkcuTUZs.js"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_63u7-KrFPZXwn1nWOeDDqpZ_dTR7lcqC4qIbYA67icg.js"></script>
+<script src="https://platform.linkedin.com/in.js?async=true"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_w-aM4KNWXW8Jrdf-7WOvxjpM-RH56wFYx1vCm78D3_Q.js"></script>
+<script>(function(i,s,o,g,r,a,m){i["GoogleAnalyticsObject"]=r;i[r]=i[r]||function(){(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)})(window,document,"script","https://www.google-analytics.com/analytics.js","ga");ga("create", "UA-107083017-1", {"cookieDomain":"auto"});ga("set", "anonymizeIp", true);ga("send", "pageview");</script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_Vlf6jkIcnbVMukpqqFOsrm0jcEoyTLYCAd2BK-ydqYw.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.0/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_9HHImtiZlnaWOyJmjUqC--O8R6MGRHCztl97E2hDHng.js"></script>
+<script>jQuery.extend(Drupal.settings, {"basePath":"\/","pathPrefix":"uk\/","setHasJsCookie":0,"ajaxPageState":{"theme":"science","theme_token":"o-5U1Y6MhImK7AcnI13H2Lxum4l7TAIY7Ej_OgHojhY","js":{"sites\/all\/modules\/picture\/picturefill2\/picturefill.min.js":1,"sites\/all\/modules\/picture\/picture.min.js":1,"sites\/all\/themes\/bootstrap\/js\/bootstrap.js":1,"\/\/ajax.googleapis.com\/ajax\/libs\/jquery\/2.2.4\/jquery.min.js":1,"0":1,"misc\/jquery-extend-3.4.0.js":1,"misc\/jquery-html-prefilter-3.5.0-backport.js":1,"misc\/jquery.once.js":1,"misc\/drupal.js":1,"sites\/all\/modules\/jquery_update\/js\/jquery_browser.js":1,"https:\/\/cdn.jsdelivr.net\/npm\/bootstrap@3.3.5\/dist\/js\/bootstrap.min.js":1,"1":1,"sites\/all\/modules\/comment_notify\/comment_notify.js":1,"sites\/all\/modules\/mathjax\/mathjax.js":1,"public:\/\/languages\/uk_nF9Uq4BQ16vXT2bBWBlZ3dvv-q16-dqSmV_VPItTzPU.js":1,"sites\/all\/libraries\/colorbox\/jquery.colorbox-min.js":1,"sites\/all\/modules\/colorbox\/js\/colorbox.js":1,"sites\/all\/modules\/colorbox\/styles\/default\/colorbox_style.js":1,"sites\/all\/modules\/nodeviewcount\/theme\/js\/nodeviewcount.js":1,"sites\/all\/modules\/service_links\/js\/facebook_share.js":1,"sites\/all\/modules\/service_links\/js\/twitter_button.js":1,"sites\/all\/modules\/service_links\/js\/google_plus_one.js":1,"https:\/\/platform.linkedin.com\/in.js?async=true":1,"sites\/all\/modules\/service_links\/js\/linkedin_share_button.js":1,"sites\/all\/modules\/google_analytics\/googleanalytics.js":1,"2":1,"sites\/all\/libraries\/pdf.js\/build\/pdf.js":1,"https:\/\/cdnjs.cloudflare.com\/ajax\/libs\/mathjax\/2.7.0\/MathJax.js?config=TeX-AMS-MML_HTMLorMML":1,"sites\/all\/themes\/science\/css\/but_down.js":1},"css":{"modules\/system\/system.base.css":1,"sites\/all\/modules\/comment_notify\/comment_notify.css":1,"sites\/all\/modules\/date\/date_api\/date.css":1,"sites\/all\/modules\/date\/date_popup\/themes\/datepicker.1.7.css":1,"modules\/field\/theme\/field.css":1,"sites\/all\/modules\/node\/node.css":1,"sites\/all\/modules\/picture\/picture_wysiwyg.css":1,"sites\/all\/modules\/views\/css\/views.css":1,"sites\/all\/modules\/ckeditor\/css\/ckeditor.css":1,"sites\/all\/modules\/colorbox\/styles\/default\/colorbox_style.css":1,"sites\/all\/modules\/ctools\/css\/ctools.css":1,"modules\/locale\/locale.css":1,"https:\/\/cdn.jsdelivr.net\/npm\/bootstrap@3.3.5\/dist\/css\/bootstrap.min.css":1,"https:\/\/cdn.jsdelivr.net\/npm\/@unicorn-fail\/drupal-bootstrap-styles@0.0.2\/dist\/3.3.1\/7.x-3.x\/drupal-bootstrap.min.css":1,"sites\/all\/themes\/science\/css\/style.css":1,"sites\/all\/themes\/science\/css\/bootstrap-ms.css":1,"sites\/default\/files\/fontyourface\/font.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto_Condensed_bold-normal-normal\/stylesheet.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto-italic-normal\/stylesheet.css":1,"public:\/\/fontyourface\/local_fonts\/Roboto_normal-normal-normal\/stylesheet.css":1}},"colorbox":{"opacity":"0.85","current":"{current} of {total}","previous":"\u00ab Prev","next":"Next \u00bb","close":"Close","maxWidth":"98%","maxHeight":"98%","fixed":true,"mobiledetect":true,"mobiledevicewidth":"480px","file_public_path":"\/sites\/default\/files","specificPagesDefaultValue":"admin*\nimagebrowser*\nimg_assist*\nimce*\nnode\/add\/*\nnode\/*\/edit\nprint\/*\nprintpdf\/*\nsystem\/ajax\nsystem\/ajax\/*"},"nodeviewcount":{"nodeviewcount_path":"nodeviewcount","nodeviewcount_nid":"42704","nodeviewcount_uid":0},"ws_fs":{"type":"button_count","app_id":"1914490655438645","css":""},"ws_gpo":{"size":"medium","annotation":"","lang":"","callback":"","width":300},"ws_lsb":{"countmode":"right"},"googleanalytics":{"trackOutbound":1,"trackMailto":1,"trackDownload":1,"trackDownloadExtensions":"7z|aac|arc|arj|asf|asx|avi|bin|csv|doc(x|m)?|dot(x|m)?|exe|flv|gif|gz|gzip|hqx|jar|jpe?g|js|mp(2|3|4|e?g)|mov(ie)?|msi|msp|pdf|phps|png|ppt(x|m)?|pot(x|m)?|pps(x|m)?|ppam|sld(x|m)?|thmx|qtm?|ra(m|r)?|sea|sit|tar|tgz|torrent|txt|wav|wma|wmv|wpd|xls(x|m|b)?|xlt(x|m)|xlam|xml|z|zip","trackColorbox":1},"ogContext":{"groupType":"node","gid":"42679"},"bootstrap":{"anchorsFix":"0","anchorsSmoothScrolling":"0","formHasError":1,"popoverEnabled":1,"popoverOptions":{"animation":1,"html":0,"placement":"right","selector":"","trigger":"click","triggerAutoclose":1,"title":"","content":"","delay":0,"container":"body"},"tooltipEnabled":1,"tooltipOptions":{"animation":1,"html":0,"placement":"auto left","selector":"","trigger":"hover focus","delay":0,"container":"body"}}});</script>
+</head>
+<body class="html not-front not-logged-in one-sidebar sidebar-second page-node page-node- page-node-42704 node-type-paper og-context og-context-node og-context-node-42679 i18n-uk"><a href="https://science.lpnu.ua/cdn-cgi/content?id=iVvmDjVrsXSK4EIQ6WQZWLwpcPKM1Xvm0peGtp9C93o-1794487319.9672205-1.2.1.1-TzKC8826ODXitcvwNvYGpsEilrEF.i4B2jxecuArqos3Ln.QGVWlfJr2OwtldYqW" aria-hidden="true" rel="nofollow noopener" style="display: none !important; visibility: hidden !important"></a>
+  <div id="skip-link">
+    <a href="#main-content" class="element-invisible element-focusable">Skip to main content</a>
+  </div>
+    
+
+<div class ="topnav">
+<header id="navbar" role="banner" class="navbar container navbar-default">
+  <div class="container">
+    <div class="navbar-header">
+      
+              <a class="name navbar-brand" href="/uk" title="Головна">Наукові журнали та конференції</a>
+      
+              <button type="button" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+          <span class="sr-only">Toggle navigation</span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+          <span class="icon-bar"></span>
+        </button>
+          </div>
+
+          <div class="navbar-collapse collapse">
+        <nav role="navigation">
+                                <ul class="menu nav navbar-nav secondary"><li class="first last leaf" id="user_login"><a href="/uk/user">Login</a></li>
+</ul>                                  <div class="region region-navigation">
+    <section id="block-locale-language-content" class="block block-locale clearfix">
+
+      
+  <div class="item-list"><ul class="nav navbar-nav navbar-right"><li class="lang_en first"><a href="/csn/all-volumes-and-issues/volume-8-number-1-2026/ddos-detection-aws-using-lightweight-machine" class=""><span class='lang-sm' lang='en'></span> Eng</a></li>
+<li class="lang_uk active last"><a href="/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh" class="active"><span class='lang-sm' lang='uk'></span> Укр</a></li>
+</ul></div>
+</section>
+  </div>
+                  </nav>
+      </div>
+      </div>
+</header>
+</div>
+
+<div class="main-container container empty-hero">
+
+<div class="main-container container">
+
+  <header role="banner" id="page-header">
+    <div id= "content">
+    </div>
+	
+  </header> <!-- /#page-header -->
+
+  <div class="row">
+
+    
+    <section class="col-sm-9">
+            <ol class="breadcrumb"><li><a href="/uk/ksn">КСН</a></li>
+<li><a href="/uk/csn/vsi-vypusky">Всі випуски</a></li>
+<li><a href="/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026">Випуск 8, Номер 1, 2026</a></li>
+<li>Виявлення DDOS-АТАК В AWS із використанням легковагових методів машинного навчання</li>
+</ol>      <a id="main-content"></a>
+                    <h1 class="page-header">Виявлення DDOS-АТАК В AWS із використанням легковагових методів машинного навчання</h1>
+                                                          <div class="region region-content">
+    <section id="block-views-732990c9da7f31ce574ff3bec5bd43d8" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block_4 view-dom-id-af6e60d17a384d150a167d554cc0fa24">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-title-1">        <span class="field-content"><a href="/uk/ksn">КСН.</a></span>  </div>  
+  <div class="views-field views-field-field-year">        <div class="field-content">2026; </div>  </div>  
+  <div class="views-field views-field-title">        <span class="field-content"><a href="/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026">Випуск 8, Номер 1</a></span>  </div>  
+  <div class="views-field views-field-field-pages">        <div class="field-content">: cc. 171 - 182</div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-issue-block-6" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_6 view-dom-id-7b664795bf1468c157debd5ad5afaddd">
+        
+  
+  
+      <div class="view-content">
+        <div>
+      
+      <strong>ISSN: </strong>    2707-2371<br />
+<br />
+    </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-7e99d94924aec600eba78e5a483f96de" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block_3 view-dom-id-3317c1140d7580aada5b13d48a0bd52a">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <span class="views-field views-field-field-doi paper_doi">        <span class="field-content"><a href="https://doi.org/10.23939/csn2026.01.171" target="_blank">https://doi.org/10.23939/csn2026.01.171</a></span>  </span>      <br>  
+  <span class="views-field views-field-field-received articl-info">    <span class="views-label views-label-field-received">Надіслано: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-04-06T00:00:00+03:00">Квітень 06, 2026</span></span>  </span>      <br>  
+  <span class="views-field views-field-field-accepted articl-info">    <span class="views-label views-label-field-accepted">Прийнято: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-04-16T00:00:00+03:00">Квітень 16, 2026</span></span>  </span>      <br>  
+  <span class="views-field views-field-field-date-published articl-info">    <span class="views-label views-label-field-date-published">Опубліковано: </span>    <span class="field-content"><span class="date-display-single" property="dc:date" datatype="xsd:dateTime" content="2026-06-01T00:00:00+03:00">Червень 01, 2026</span></span>  </span>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-bibliography-paper-block" class="block block-views clearfix">
+
+      
+  <div class="view view-bibliography-paper view-id-bibliography_paper view-display-id-block view-dom-id-f557398b94f0c67ac48b44126452e76e">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-authors-article-journal-block" class="block block-views clearfix">
+
+      
+  <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-block view-dom-id-ab629f9ef3cdb07c7641f822f175b99e">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field-authors-paper">    <strong class="views-label views-label-field-authors-paper">Автори: </strong>    <div class="field-content nobr"><ol><li><a href="/uk/all-authors-journals/v-v-molnar">В. В. Молнар</a></li>
+<li><a href="/uk/all-authors-journals/d-v-sabodashko">Д. В. Сабодашко</a></li>
+</ol></div>  </div>  </div>
+    </div>
+  
+  
+      <div class="attachment attachment-after">
+      <div class="view view-authors-article-journal- view-id-authors_article_journal_ view-display-id-attachment_1">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first">
+      
+  <div class="views-field views-field-field-affiliation-p-">        <div class="field-content"><div class="authors_affiliation"><div class="affiliation_count">1</div>Національний університет «Львівська політехніка» кафедра захисту інформації<br>
+ORCID: <a href="https://orcid.org/0009-0001-3183-0117">0009-0001-3183-0117</a>
+</div></div>  </div>  </div>
+  <div class="views-row views-row-2 views-row-even views-row-last">
+      
+  <div class="views-field views-field-field-affiliation-p-">        <div class="field-content"><div class="authors_affiliation"><div class="affiliation_count">2</div>Національний університет «Львівська політехніка», кафедра захисту інформації<br>
+ORCID: <a href="https://orcid.org/0000-0003-1675-0976">0000-0003-1675-0976</a>
+</div></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>    </div>
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-system-main" class="block block-system clearfix">
+
+      
+  <article id="node-42704" class="node node-paper clearfix" about="/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh" typeof="sioc:Item foaf:Document">
+    <header>
+            <span property="dc:title" content="Виявлення DDOS-АТАК В AWS із використанням легковагових методів машинного навчання" class="rdf-meta element-hidden"></span>      </header>
+    <div class="field field-name-body field-type-text-with-summary field-label-hidden"><div class="field-items"><div class="field-item even" property="content:encoded"><p><em>Стаття</em> <em>поширюється за ліцензією Creative Commons Attribution-NonCommercial 4.0 (CC BY-NC 4.0)</em></p>
+<p>У статті досліджено вплив складу навчальних даних і модельної складності на надійність та узагальнювальну здатність легковагового детектора DDoS-атак на периферії хмарної інфраструктури Amazon Web Services. Розроблено мінімальний процес обробки журналів Amazon CloudFront з використанням однохвилинних агрегатів: частоти запитів, кількості унікальних IP-адрес і числа відповідей класів 4xx/5xx. Окрему валідаційну вибірку використано для вибору та фіксації єдиного порогу прийняття рішень до початку тесту- вання. Два алгоритми керованого навчання – Random Forest (RF) і логістична регресія (LR) – навчалися на наборі обсягом 89 хвилин трафіку, з яких 17 хвилин були зловмисними, а 72 – легітимними. Набір охоплював фоновий трафік, відому RPS-атаку та легітимний флеш- натовп. Оцінювання проводилося на безперервній часовій послідовності з чотирьох сценаріїв загальною тривалістю 159 хвилин, де останній відповідав раніше невідомій атаці. Обидва детектори забезпечили нульовий рівень хибнопозитивних спрацювань на 125 легітимних хвилинах тесту. На відомій атаці RF виявив 17 із 21 зловмисної хвилини, LR – 20 із 21; на невідомій атаці RF виявив 9 із 13 хвилин, тоді як LR не виявила жодної.</p>
+</div></div></div><div class="field field-name-field-keywords field-type-taxonomy-term-reference field-label-hidden"><div class="field-items"><div class="field-item even"><a href="/uk/keywords-paper/amazon-web-services" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">Amazon Web Services</a></div><div class="field-item odd"><a href="/uk/taxonomy/term/70998" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">журнали доступу CloudFront</a></div><div class="field-item even"><a href="/uk/taxonomy/term/70999" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">хмарна безпека</a></div><div class="field-item odd"><a href="/uk/taxonomy/term/71000" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">виявлення DDoS-атак</a></div><div class="field-item even"><a href="/uk/taxonomy/term/71001" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">аналіз периферійного трафіку</a></div><div class="field-item odd"><a href="/uk/taxonomy/term/71002" typeof="skos:Concept" property="rdfs:label skos:prefLabel" datatype="">легковагові методи машинного навчання</a></div></div></div><div class="field field-name-field-references field-type-text-long field-label-hidden"><div class="field-items"><div class="field-item even"><ol>
+<li><em>National</em> <em>Institute</em> <em>of Standards and Technology (NIST). (2018). Framework for improving critical infrastructure cybersecurity, version 1.1. https://<a href="http://www.nist.gov/cyberframework">www.nist.gov/cyberframework</a></em></li>
+<li><em>European</em> <em>Union</em> <em>Agency</em> <em>for Cybersecurity (ENISA). (2023). ENISA threat landscape 2023. https://<a href="http://www.enisa.europa.eu/publications">www.enisa.europa.eu/publications</a></em></li>
+<li><em>Amazon</em> <em>Web</em> <em>Services</em><em> (AWS).</em><em> (2025). Best practices for anti-DDoS. In AWS WAF and AWS Shield developer guide. <a href="https://docs.aws.amazon.com/waf/latest/developerguide/">https://docs.aws.amazon.com/waf/latest/developerguide/</a></em></li>
+<li><em>Somani,</em> <em>G.,</em> <em>Gaur,</em> <em>M.</em> <em>S.,</em> <em>Sanghi,</em> <em>D.,</em> <em>Conti,</em> <em>M.,</em> <em>&amp; Buyya, R. (2015). DDoS attacks in cloud computing: Issues, taxonomy, and future directions. arXiv. <a href="https://doi.org/10.48550/arXiv.1512.08187">https://doi.org/10.48550/arXiv.1512.08187</a></em></li>
+<li><em>Golduzian,</em> <em>A.</em> <em>(2023).</em> <em>Predict</em> <em>and</em> <em>prevent</em> <em>DDoS</em> <em>attacks</em> <em>using</em> <em>machine</em> <em>learning</em> <em>and</em> <em>statistical</em> <em>algorithms.</em> <em>arXiv.</em><em> <a href="https://doi.org/10.48550/arXiv.2308.15674">https://doi.org/10.48550/arXiv.2308.15674</a></em></li>
+<li><em>Abiramasundari,</em> <em>V.,</em> <em>&amp; Ramaswamy, R. (2025). Distributed denial-of-service (DDoS) attack detection using supervised machine learning algorithms. Scientific Reports, 15, 13098. <a href="https://doi.org/10.1038/s41598-024-84879-y">https://doi.org/10.1038/s41598-024-84879-y</a></em></li>
+<li><em>Ouhssini,</em> <em>M.,</em> <em>Afdel,</em> <em>K.,</em> <em>Agherrabi,</em> <em>E.,</em> <em>Akouhar,</em> <em>M.,</em> <em>&amp; Abarda, A. (2024). DeepDefend: A comprehensive framework for DDoS attack detection and prevention in cloud computing. Journal of King Saud University – Computer and Information Sciences, 36, 101938. <a href="https://doi.org/10.1016/j.jksuci.2024.101938">https://doi.org/10.1016/j.jksuci.2024.101938</a></em></li>
+<li><em>Songa,</em><em> A. V., &amp; Karri, G. R. (2024). An integrated SDN framework for early DDoS detection and mitigation. Journal of Cloud Computing, 13, 64. <a href="https://doi.org/10.1186/s13677-024-00625-9">https://doi.org/10.1186/s13677-024-00625-9</a></em></li>
+<li><em>Kansal,</em> <em>V.,</em> <em>&amp; Dave, M. (2020). Proactive DDoS attack mitigation in cloud-fog environment using moving target defense. arXiv. <a href="https://doi.org/10.48550/arXiv.2012.01964">https://doi.org/10.48550/arXiv.2012.01964</a></em></li>
+<li><em>Su,</em> <em>Y.,</em> <em>Xiong,</em> <em>D.,</em> <em>Qian,</em> <em>K.,</em> <em>&amp; Wang, Y. (2024). A comprehensive survey of distributed denial of service detection and mitigation technologies in software-defined network. Electronics, 13(4), 807. <a href="https://doi.org/10.3390/electronics13040807">https://doi.org/10.3390/electronics13040807</a></em></li>
+<li><em>Amazon</em> <em>Web</em> <em>Services</em> <em>(AWS).</em> <em>(2025).</em> <em>Using</em> <em>CloudFront</em> <em>to</em> <em>protect</em> <em>applications.</em> <em>In Amazon CloudFront developer guide. <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/">https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/</a></em></li>
+<li><em>Amazon</em> <em>Web</em> <em>Services</em> <em>(AWS).</em> <em>(2025).</em> <em>How</em> <em>AWS</em> <em>WAF</em><em> works. In AWS WAF developer guide. <a href="https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works.html">https://docs.aws.amazon.com/waf/latest/developerguide/how-aws-waf-works....</a></em></li>
+<li><em>Molnar,</em> <em>V.</em> <em>(2025).</em> <em>Pragmatic</em> <em>DDoS</em> <em>detection</em> <em>on AWS cloud with lightweight ML [Artifact repository]. GitHub. <a href="https://github.com/j9mbo/pragmatic-ddos-detection-on-aws-cloud-with-lightweight-ml">https://github.com/j9mbo/pragmatic-ddos-detection-on-aws-cloud-with-ligh...</a></em></li>
+<li><em>Amazon</em> <em>Web</em> <em>Services</em> <em>(AWS).</em> <em>(2025).</em> <em>Access</em> <em>logs</em> <em>for Amazon CloudFront. In Amazon CloudFront developer guide. <a href="https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/AccessLogs.html">https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Acces...</a></em></li>
+<li><em>Amazon</em> <em>Web</em> <em>Services</em> <em>(AWS).</em> <em>(2025).</em> <em>Access</em> <em>logs</em> <em>for</em> <em>application</em> <em>load</em> <em>balancer.</em> <em>In</em> <em>Elastic</em> <em>load</em> <em>balancing</em> <em>user</em> <em>guide.</em> <em><a href="https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load-balancer-access-logs.html">https://docs.aws.amazon.com/elasticloadbalancing/latest/application/load...</a></em></li>
+<li><em>Amazon</em> <em>Web</em> <em>Services</em> <em>(AWS).</em> <em>(2025).</em> <em>Logging</em> <em>web</em> <em>ACL</em> <em>traffic</em> <em>information.</em> <em>In</em> <em>AWS</em> <em>WAF</em> <em>developer</em> <em>guide.</em> <em><a href="https://docs.aws.amazon.com/waf/latest/developerguide/logging.html">https://docs.aws.amazon.com/waf/latest/developerguide/logging.html</a></em></li>
+<li><em>Richardson,</em> <em>E.,</em> <em>Trevizani,</em> <em>R.,</em> <em>Greenbaum,</em> <em>J.</em> <em>A.,</em> <em>Carter,</em> <em>H.,</em> <em>Nielsen,</em> <em>M.,</em> <em>&amp; Peters, B. (2024). The receiver operating characteristic curve accurately assesses imbalanced datasets. Patterns, 5, 100994. <a href="https://doi.org/10.1016/j.patter.2024.100994">https://doi.org/10.1016/j.patter.2024.100994</a></em></li>
+<li><em>Grinsztajn,</em> <em>L.,</em> <em>Oyallon,</em> <em>E.,</em> <em>&amp; Varoquaux, G. (2022). Why do tree-based models still outperform deep learning on tabular data? arXiv. <a href="https://doi.org/10.48550/arXiv.2207.08815">https://doi.org/10.48550/arXiv.2207.08815</a></em></li>
+<li><em>McElfresh,</em> <em>D.,</em> <em>Jain,</em> <em>S.,</em> <em>Sha,</em> <em>F.,</em> <em>&amp; Lipton, Z. C. (2023). When do neural nets outperform boosted trees on tabular data? arXiv. <a href="https://doi.org/10.48550/arXiv.2305.02997">https://doi.org/10.48550/arXiv.2305.02997</a></em></li>
+<li><em>National</em> <em>Institute</em> <em>of Standards and Technology (NIST). (2023). Artificial intelligence risk management framework (AI RMF 1.0). https://<a href="http://www.nist.gov/aiml/ai-risk-management-framework">www.nist.gov/aiml/ai-risk-management-framework</a></em></li>
+<li><em>Cybersecurity</em> <em>and</em> <em>Infrastructure</em> <em>Security</em> <em>Agency</em> <em>(CISA).</em> <em>(2023).</em> <em>HTTP/2</em> <em>rapid</em> <em>reset</em> <em>vulnerability</em> <em>(CVE-</em> <em>2023-44487)</em> <em>[Security</em> <em>alert].</em> <em>https://<a href="http://www.cisa.gov/news-events/alerts/2023/10/10/http2-rapid-reset">www.cisa.gov/news-events/alerts/2023/10/10/http2-rapid-reset</a></em></li>
+<li><em>Amazon</em> <em>Web</em> <em>Services</em> <em>(AWS).</em> <em>(2025).</em> <em>Using</em> <em>rule</em> <em>actions</em> <em>in</em> <em>AWS</em> <em>WAF;</em> <em>CAPTCHA</em> <em>and</em> <em>challenge</em> <em>in AWS WAF. In AWS WAF developer guide. <a href="https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-actions.html">https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-actions.html</a></em></li>
+<li><em>National</em> <em>Institute</em> <em>of</em> <em>Standards</em> <em>and</em> <em>Technology</em> <em>(NIST).</em> <em>(2022).</em> <em>Secure</em> <em>software</em> <em>development</em> <em>framework</em> <em>(SSDF)</em> <em>version</em> <em>1.1:</em> <em>Recommendations</em> <em>for</em> <em>mitigating</em> <em>the</em> <em>risk</em> <em>of</em> <em>software</em> <em>vulnerabilities</em> <em>(NIST</em> <em>SP 800-218). <a href="https://csrc.nist.gov/publications/detail/sp/800-218/final">https://csrc.nist.gov/publications/detail/sp/800-218/final</a></em></li>
+</ol>
+</div></div></div><div class="field field-name-field-full-text field-type-file field-label-hidden"><div class="field-items"><div class="field-item even"><iframe class="pdf" webkitallowfullscreen="" mozallowfullscreen="" allowfullscreen="" frameborder="no" width="100%" height="600px" src="https://science.lpnu.ua/sites/all/libraries/pdf.js/web/viewer.html?file=https%3A%2F%2Fscience.lpnu.ua%2Fsites%2Fdefault%2Ffiles%2Fjournal-paper%2F2026%2Fmay%2F42704%2Fvse-173-184_0.pdf" data-src="https://science.lpnu.ua/sites/default/files/journal-paper/2026/may/42704/vse-173-184_0.pdf">https://science.lpnu.ua/sites/default/files/journal-paper/2026/may/42704/vse-173-184_0.pdf</iframe>
+</div></div></div>     <footer>
+          <ul class="links list-inline"><li class="service-links-facebook-share first"><a href="http://www.facebook.com/sharer.php" title="Share this post on Facebook" class="service-links-facebook-share" rel="https://science.lpnu.ua/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh"><span class="element-invisible">Share on Facebook</span></a></li>
+<li class="service-links-twitter-widget"><a href="http://twitter.com/share?url=https%3A//science.lpnu.ua/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh&amp;count=horizontal&amp;via=&amp;text=%D0%92%D0%B8%D1%8F%D0%B2%D0%BB%D0%B5%D0%BD%D0%BD%D1%8F%20DDOS-%D0%90%D0%A2%D0%90%D0%9A%20%D0%92%20AWS%20%D1%96%D0%B7%20%D0%B2%D0%B8%D0%BA%D0%BE%D1%80%D0%B8%D1%81%D1%82%D0%B0%D0%BD%D0%BD%D1%8F%D0%BC%20%D0%BB%D0%B5%D0%B3%D0%BA%D0%BE%D0%B2%D0%B0%D0%B3%D0%BE%D0%B2%D0%B8%D1%85%20%D0%BC%D0%B5%D1%82%D0%BE%D0%B4%D1%96%D0%B2%20%D0%BC%D0%B0%D1%88%D0%B8%D0%BD%D0%BD%D0%BE%D0%B3%D0%BE%20%D0%BD%D0%B0%D0%B2%D1%87%D0%B0%D0%BD%D0%BD%D1%8F&amp;counturl=https%3A//science.lpnu.ua/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh" class="twitter-share-button service-links-twitter-widget" title="Tweet This" rel="nofollow"><span class="element-invisible">Tweet Widget</span></a></li>
+<li class="service-links-linkedin-share-button"><a href="https://science.lpnu.ua/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh" title="Share on Linkedin" class="service-links-linkedin-share-button" rel="nofollow"><span class="element-invisible">Linkedin Share Button</span></a></li>
+<li class="service-links-google-plus-one last"><a href="https://science.lpnu.ua/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026/vyyavlennya-ddos-atak-v-aws-iz-vykorystannyam-legkovagovyh" title="Plus it" class="service-links-google-plus-one" rel="nofollow"><span class="element-invisible">Google Plus One</span></a></li>
+</ul>  </footer>
+      </article>
+
+</section>
+  </div>
+    </section>
+
+          <aside class="col-sm-3" role="complementary">
+          <div class="region region-sidebar-second">
+    <section id="block-views-issue-block-1" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_1 view-dom-id-b7c58aca87da44b54145b7748288b9b6">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-title">        <span class="field-content"><a href="/uk/csn/vsi-vypusky/vypusk-8-nomer-1-2026"><div class='aboutissue'>
+<div class='issuetitle'>Випуск</div>
+<div class='journal_cover'><img typeof="foaf:Image" class="img-responsive" src="https://science.lpnu.ua/sites/default/files/issue/2026/42679/260502z.png" width="1620" height="2334" alt="" /></div>
+<div class='issuepaper'>
+Випуск 8, Номер 1, 2026
+</div>
+</div></a></span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-full-text-article-block" class="block block-views clearfix">
+
+      
+  <div class="view view-full-text-article view-id-full_text_article view-display-id-block view-dom-id-8bdc141e64e031a61554ff0a8eb19e1f">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field-full-text">        <div class="field-content"><div class="download-article"><a href="https://science.lpnu.ua/sites/default/files/journal-paper/2026/may/42704/vse-173-184_0.pdf" target="_blank">Download article  <div class="glyphicon glyphicon-save"></div></a></div></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-issue-block-4" class="block block-views clearfix">
+
+      
+  <div class="view view-issue view-id-issue view-display-id-block_4 view-dom-id-86ceac8b1f8665a7b3ba3bca3f584c15">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-field--link">        <div class="field-content"><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank"><img src="https://science.lpnu.ua/sites/default/files/issue/2026/42679/ccby.jpg" width="100px"></a></div>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-de2497ac24d4a10e646b3cb884677920" class="block block-views clearfix">
+
+      
+  <div class="view view-nodeviewscount-statistics view-id-nodeviewscount_statistics view-display-id-block_1 view-dom-id-809a16df7176030b91f7f9d3876b9f2d">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first views-row-last">
+      
+  <div class="views-field views-field-nid">    <span class="views-label views-label-nid readerslabel">Views</span>    <span class="field-content readers">206</span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+<section id="block-views-similarterms-block" class="block block-views clearfix">
+
+        <h2 class="block-title">Пов'язані статті</h2>
+    
+  <div class="view view-similarterms view-id-similarterms view-display-id-block view-dom-id-daf7198ebb5f837a7d5233c70a58d288">
+        
+  
+  
+      <div class="view-content">
+        <div class="views-row views-row-1 views-row-odd views-row-first">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/uk/sisn/vsi-vypusky/vypusk-12-2022/optymizaciya-infrastruktury-rozpodilenoyi-informaciynoyi-systemy">Optimization of the infrastructure of the distributed information system of goods accounting</a></span>  </div>  </div>
+  <div class="views-row views-row-2 views-row-even views-row-last">
+      
+  <div class="views-field views-field-title">        <span class="field-content related-terms"><a href="/uk/csn/vsi-vypusky/vypusk-7-nomer-2-2025/avtomatyzaciya-upravlinnya-incydentamy-bezpeky-v-hmari-na">Automate Cloud Security Incident Management With a SOAR-Based Approach</a></span>  </div>  </div>
+    </div>
+  
+  
+  
+  
+  
+  
+</div>
+</section>
+  </div>
+      </aside>  <!-- /#sidebar-second -->
+    
+  </div>
+</div>
+</div>
+
+
+<div id="conference_news">
+	<div class="container">
+			</div>
+</div>
+
+
+<div id="content_wide">
+	<div class="container">	
+			</div>
+</div>
+
+<div class="footer_block">
+  <footer class="footer container">
+      <div class="region region-footer">
+    <section id="block-block-23" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><div class="img-logo"><a href="http://www.lp.edu.ua/" target="_blank"><img alt="" src="/sites/default/files/NULP3.png" /></a></div>
+</div>
+</section>
+<section id="block-block-2" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><p>© Наукові журнали та конференції, 2025.</p>
+</div>
+</section>
+<section id="block-block-24" class="block block-block clearfix">
+
+      
+  <div class="tex2jax"><div><img alt="" src="/sites/default/files/openaccess1.png" /></div>
+</div>
+</section>
+  </div>
+  </footer>
+</div>
+  <script src="https://science.lpnu.ua/sites/default/files/js/js_7Ukqb3ierdBEL0eowfOKzTkNu-Le97OPm-UqTS5NENU.js"></script>
+<script src="https://science.lpnu.ua/sites/default/files/js/js_MRdvkC2u4oGsp5wVxBG1pGV5NrCPW3mssHxIn6G9tGE.js"></script>
+</body>
+</html>

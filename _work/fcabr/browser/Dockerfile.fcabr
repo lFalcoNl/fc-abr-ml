@@ -1,0 +1,36 @@
+# =====================================================================
+# FC-ABR browser evaluation image.
+#
+# Built FROM the frozen publication image (adaptivemlstreaming-isolated-runner,
+# id 01fa487ab9ba) -- the SAME base as the Ф2/Ф3 campaign, the Ф4 ablation and the
+# Ф8 retrain_eval. The closed-loop TESTBED stays frozen and byte-identical to the
+# paper: the deterministic trace generator, backend/experiments/qoe.js scorer,
+# frontend/public/js/player/{player,abrController}.js control loop, the four
+# classical baselines, advancedPolicy.js / mlRuntime.js (advanced_full path),
+# node_modules and the headless browser are all inherited UNCHANGED.
+#
+# We overlay ONLY the FC-ABR controller stack (the thing under test) -- NOT the
+# player, traces, qoe, advancedPolicy or mlRuntime -- so advanced_full, pensieve
+# and every classic run exactly as they did in the campaign:
+#
+#   abr/fcabrPolicy.js   NEW  -- feasibility certificate + precursor-aware conformal
+#                               LCB (faithful JS port of _work/fcabr/*.py; the numeric
+#                               core is cross-checked byte-faithful vs the frozen sim).
+#   abr/fcabrWeights.js  NEW  -- frozen precursor-LCB MLP weights + scaler + delta-keyed
+#                               CQR offsets (delta=0.1 reproduced to 0.0 vs stored model)
+#                               + real HLS per-rung chunk sizes. Inlined -> no fetch.
+#   abr/ml.js            frozen ml.js + the `fcabr` dispatch case + advanced-class
+#                               inference deadline (420ms, not the 150ms floor).
+#   index.html           frozen index.html + the `fcabr` <option> (page.select needs it).
+#
+# player.js is DELIBERATELY NOT overlaid: its advanced-only startup bootstrap
+# returns the floor rung for fcabr, which is exactly the certificate's cold-start
+# behaviour (bw_lcb undefined -> only rung 0 certified). ENTRYPOINT/CMD/WORKDIR
+# inherited from the base image unchanged.
+# =====================================================================
+FROM adaptivemlstreaming-isolated-runner:latest
+
+COPY stack/frontend/public/abr/fcabrPolicy.js    /app/frontend/public/abr/fcabrPolicy.js
+COPY stack/frontend/public/abr/fcabrWeights.js   /app/frontend/public/abr/fcabrWeights.js
+COPY stack/frontend/public/abr/ml.js             /app/frontend/public/abr/ml.js
+COPY stack/frontend/public/index.html            /app/frontend/public/index.html

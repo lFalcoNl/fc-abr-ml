@@ -1,0 +1,44 @@
+{
+ "kind": "ml9",
+ "horizon": 12,
+ "risk_tau": 0.1,
+ "stall_weight": 96.0,
+ "stall_weight_after": 1000.0,
+ "ttp_mix": 0.75,
+ "stall_cap": 0.002,
+ "stall_cap_after": 0.0005,
+ "max_dl_ratio": 1.0,
+ "seeds": [
+  {
+   "net_path": "pipeline/p8_models/rc8_g8c_s0.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz",
+   "stall_net": "pipeline/p8_models/stall9_s0.pt",
+   "stall_cap": 0.001358
+  },
+  {
+   "net_path": "pipeline/p8_models/rc8_g8c_s1.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz",
+   "stall_net": "pipeline/p8_models/stall9_s1.pt",
+   "stall_cap": 0.001182
+  },
+  {
+   "net_path": "pipeline/p8_models/rc8_g8c_s2.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz",
+   "stall_net": "pipeline/p8_models/stall9_s2.pt",
+   "stall_cap": 0.001733
+  },
+  {
+   "net_path": "pipeline/p8_models/rc8_g8c_s3.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz",
+   "stall_net": "pipeline/p8_models/stall9_s3.pt",
+   "stall_cap": 0.003804
+  },
+  {
+   "net_path": "pipeline/p8_models/rc8_g8c_s4.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz",
+   "stall_net": "pipeline/p8_models/stall9_s4.pt",
+   "stall_cap": 0.002755
+  }
+ ],
+ "cautious_start": 4
+}

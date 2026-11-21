@@ -1,0 +1,195 @@
+# =============================================================================
+# .gitignore — ABR-ML research project
+# Goal: commit SOURCE CODE + small config/manifest/doc files only.
+# EXCLUDE all large / regenerable artifacts: datasets, models, results,
+# teacher trajectories, traces, logs, caches, snapshots, vendored deps, venvs,
+# and rendered/binary documents. This repo is ~20 GB on disk; the tracked set
+# must be lean source, not gigabytes of data.
+# =============================================================================
+
+# ---- OS / editor / local tool state -----------------------------------------
+.DS_Store
+**/.DS_Store
+.vscode/
+.claude/
+*.swp
+*~
+
+# ---- Vendored dependencies & virtualenvs (huge, regenerable) -----------------
+node_modules/
+**/node_modules/
+.venv*/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# ---- Large binary / data file types (regenerable model & dataset blobs) ------
+# Note: also match backup variants with a suffix AFTER the extension, e.g.
+# abr_dataset.npz.bak_optimal / best_model.pt.old — these are still huge blobs.
+*.npz
+*.npz.*
+*.npy
+*.onnx
+*.onnx.*
+*.pt
+*.pt.*
+*.pth
+*.pth.*
+*.ckpt
+*.h5
+*.pb
+*.mat
+*.tflite
+*.bin
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.gz
+
+# ---- Rendered / binary documents (sources of truth are .docx kept where they
+#      live; renders & PDFs/PNGs of the paper are regenerable and large) -------
+*.docx
+*.pdf
+~$*.docx
+
+# ---- Logs --------------------------------------------------------------------
+*.log
+run_logs/
+_work/logs/
+**/logs/
+
+# ---- HLS media segments / video (very large) ---------------------------------
+backend/hls/
+*.m4s
+*.ts.media
+*.m3u8
+*.mp4
+
+# =============================================================================
+# Result / dataset / model / cache directories (explicit, defense-in-depth)
+# =============================================================================
+
+# ---- ml/ : datasets, trained models, training inputs, ablation artifacts -----
+ml/abr_dataset*.npz
+ml/*.npz
+ml/best_model.pt
+ml/advanced_lstm.onnx
+ml/training_inputs/
+ml/ablation_artifacts/
+ml/docker_artifacts/
+ml/oldmodels/
+
+# ---- frontend deployed model archives (87 model bundles) ---------------------
+frontend/public/models/
+
+# ---- backend result / teacher / cache / synth / eval directories -------------
+backend/teacher_results/
+backend/teacher_results_real/
+backend/final_results/
+backend/final_results_*/
+backend/final_results_archive/
+backend/heldout/
+backend/heldout*/
+backend/heldout_isolated/
+backend/synth*/
+backend/ml_only*/
+backend/ml_ab_*/
+backend/results/
+backend/results*/
+backend/scopus_json/
+backend/scopus_legit_files/
+backend/_iso_*/
+backend/dev42_*/
+backend/diag_snapshot/
+backend/baseline_cache_*/
+backend/keep_cache_*/
+backend/real_baseline_*/
+backend/prev_results/
+backend/training_sources/
+
+# ---- backend/experiments: keep source .js + qoe.js, drop heavy artifacts -----
+backend/experiments/node_modules/
+backend/experiments/traces/
+backend/experiments/traces/generated/
+backend/experiments/benchmark/
+backend/experiments/artifacts/
+backend/experiments/results/
+backend/experiments/mls/
+
+# ---- top-level result / preserved-state / snapshot / render dirs -------------
+results/
+snapshots/
+preserved_scopus_state/
+scopus_json/
+scopus_legit_files/
+scopus_paper_output/
+scopus_draft_output/
+folder_passing_one_seed/
+publication_rendered_final4/
+paper_assets/
+_attic/
+
+# ---- _work scratch (model backups, eval runs); keep nothing heavy ------------
+_work/model_*/
+_work/v5_*/
+_work/control_eval_*/
+_work/classic_cache/
+
+# ---- scopus/ : keep .md/.json source & report sources, drop heavy work/ ------
+scopus/work/
+scopus/final_versions/charts/
+scopus/final_versions/charts_v2/
+scopus/final_versions/figs_scoped/
+scopus/final_versions/_formula_imgs/
+scopus/final_versions/formula_imgs/
+
+# ---- charts data dirs (regenerated PNGs/JSON/HTML) ---------------------------
+charts/
+backend/charts_v6/
+docs/**/*.png
+
+# --- Publication evidence exceptions (2026-07-02 provenance audit): the paper's
+# primary evidence + exact run artifacts MUST be tracked despite the rules above.
+!paper_artifacts/
+!paper_artifacts/**
+!backend/heldout_isolated/
+!backend/heldout_isolated/**
+!scopus/final_versions/Makohon_ABR_Scopus-style_FINAL_20260617.docx
+!scopus/final_versions/Makohon_ABR_IEEE-style_FINAL_20260617.docx
+!scopus/final_versions/Makohon_ABR_HeraldKhNU_v2_20260715.docx
+!backend/heldout_results_SAFE/
+backend/heldout_results_SAFE/*
+!backend/heldout_results_SAFE/README.md
+
+# --- 2026-07-08 repo professionalization ---
+backend/realsuite_results/
+backend/teacher_results*/
+_work/eval_*/
+_work/archive_backup_*/
+_work/synth_partial_dead/
+_work/feasibility/dp_trajectories/
+_work/feasibility/traces/
+_work/feasibility/teachers/
+_work/feasibility/__pycache__/
+archive/
+!archive/**/*.md
+!backend/heldout_isolated_ext/
+!backend/heldout_isolated_ext/**
+!scopus/report/Makohon_Rozgornutyi_opys_proektu_DRAFT_20260716.docx
+!scopus/report/Makohon_Opys_proektu_CHERNETKA_20260716.docx
+
+# Sealed test data of the research loop (fetched by pipeline/fetch_test.sh, never committed)
+datasets/real_traces/lumos5g_artifact/
+datasets/puffer/
+pipeline/p4_runs/**/*.jsonl
+pipeline/p4_models/bank_*.npz
+
+# pip editable-install metadata
+*.egg-info/
+realplayer/media/
+# PREREG8 regenerable training intermediates (ttp8 example caches, forecaster banks)
+pipeline/p8_models/ttp8_*_examples*/
+pipeline/p8_models/bank8_*.npz

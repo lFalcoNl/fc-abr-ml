@@ -1,0 +1,21 @@
+2026-10-29T14:17:02Z machine 0 gate shard (re)started at 0 rows (keeper start)
+2026-10-29T15:35:44Z machine 0 setup's RP10 tests were disturbed by a pull (the new repo's main had been replaced by the owner's older branch; merged back, 0ab021c); tests and locks rerun OK; keeper and poller started
+2026-10-29T15:35:54Z machine 0 gate shard (re)started at 0 rows (keeper start)
+2026-10-29T15:39:09Z keeper restarted with the 3-hour limit during the week build (shard kept running)
+2026-10-29T15:42:07Z correction to the line above: main of lFalcoNl/fc-abr-ml was never replaced. The container restart at about 15:00Z had reset machine 0's origin to the old repository (ghostCODERWEB/fc-abr), whose main (26aa45b) machine 0 then fetched, merged (0ab021c) and pushed to, with the keeper change 0ec876a. origin was set back to lFalcoNl/fc-abr-ml at about 15:45Z and 0ec876a pushed there (a fast-forward of ebf2ef2e). After every container restart machine 0's origin is checked first.
+2026-10-29T16:25:51Z container restart (about 16:24Z; the coordinating session had no keep-alive running) stopped the keeper, the look poller and the week build at day 6 of 7 (0 rows played); origin reset again and set back to lFalcoNl/fc-abr-ml; Chromium sha256, mahimahi, locks checked; keeper and poller restarted
+2026-10-29T16:26:01Z machine 0 gate shard (re)started at 0 rows (keeper start)
+2026-10-29T18:36:18Z machine 0 gate shard (re)started at 25 rows (restart 1: lane failure)
+2026-10-29T23:40:49Z machine 0 gate shard (re)started at 100 rows (restart 2: lane failure)
+2026-10-30T07:46:27Z container restart (about 07:45Z, with the keep-alive running) stopped the keeper and look poller at 224 rows; origin reset and set back to lFalcoNl/fc-abr-ml; Chromium sha256, mahimahi and the rp user checked; keeper and poller restarted
+2026-10-30T07:46:41Z machine 0 gate shard (re)started at 224 rows (keeper start)
+2026-10-30T08:22:53Z machine 0 gate shard (re)started at 224 rows (restart 1: shard not running (=== exit 1))
+2026-10-30T09:26:36Z container restart (about 09:25Z) stopped the keeper and look poller at 233 rows; origin set back to lFalcoNl/fc-abr-ml; Chromium sha256, mahimahi and the rp user checked; keeper and poller restarted
+2026-10-30T09:26:51Z machine 0 gate shard (re)started at 233 rows (keeper start)
+2026-10-30T10:05:04Z machine 0 gate shard (re)started at 233 rows (restart 1: lane failure)
+2026-10-30T18:00:29Z machine 0 gate shard (re)started at 350 rows (restart 2: lane failure)
+2026-10-30T18:45:30Z container restart stopped the keeper and look poller at 358 rows; origin set back to lFalcoNl/fc-abr-ml; Chromium sha256, mahimahi and the rp user checked; keeper and poller restarted
+2026-10-30T18:45:48Z machine 0 gate shard (re)started at 358 rows (keeper start)
+2026-10-30T19:22:03Z machine 0 gate shard (re)started at 358 rows (restart 1: lane failure)
+2026-10-30T22:51:21Z machine 0 stopped: an RP10 look is final
+2026-10-30T22:52:51Z machine 0 stopped: an RP10 look is final

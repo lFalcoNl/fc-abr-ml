@@ -1,0 +1,89 @@
+{
+  "K=3": {
+    "positives": 9,
+    "decisions": 2555,
+    "recordings_with_positives": [
+      "belgium_4g/report_bicycle_0002",
+      "belgium_4g/report_tram_0002",
+      "norway_3g/car/report.2011-04-21_1135CEST"
+    ],
+    "auc": {
+      "original only": 0.699,
+      "+ new Norway": 0.846,
+      "+ 5G": 0.966,
+      "+ all": 0.966,
+      "level alone": 0.855
+    },
+    "auc_ci95_cluster": {
+      "original only": [
+        0.462,
+        0.819
+      ],
+      "+ new Norway": [
+        0.597,
+        0.92
+      ],
+      "+ 5G": [
+        0.901,
+        0.994
+      ],
+      "+ all": [
+        0.932,
+        0.982
+      ],
+      "level alone": [
+        0.658,
+        0.94
+      ]
+    },
+    "gain_all_minus_level_ci95": [
+      0.033,
+      0.294
+    ],
+    "p_gain_le_0": 0.003
+  },
+  "K=5": {
+    "positives": 16,
+    "decisions": 2555,
+    "recordings_with_positives": [
+      "belgium_4g/report_bicycle_0002",
+      "belgium_4g/report_tram_0002",
+      "norway_3g/car/report.2011-04-21_1135CEST",
+      "norway_3g/ferry/report.2010-09-20_1542CEST"
+    ],
+    "auc": {
+      "original only": 0.351,
+      "+ new Norway": 0.82,
+      "+ 5G": 0.845,
+      "+ all": 0.896,
+      "level alone": 0.859
+    },
+    "auc_ci95_cluster": {
+      "original only": [
+        0.17,
+        0.839
+      ],
+      "+ new Norway": [
+        0.622,
+        0.932
+      ],
+      "+ 5G": [
+        0.653,
+        0.979
+      ],
+      "+ all": [
+        0.78,
+        0.965
+      ],
+      "level alone": [
+        0.748,
+        0.944
+      ]
+    },
+    "gain_all_minus_level_ci95": [
+      -0.086,
+      0.138
+    ],
+    "p_gain_le_0": 0.245
+  }
+}

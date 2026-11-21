@@ -1,0 +1,445 @@
+{
+ "name": "c14_ens67dfl",
+ "description": "c2's controller settings with a 15-member forecaster ensemble per seed: seed i uses c6's 5 nets (DAgger round 5, hidden 384), c7's 5 (round 6, hidden 512) and the 5 decision-focused nets (cycle-6 bank, pinball weighted toward low quantiles and short horizons, c13_dfl_only), quantile averaged. All train-only.",
+ "seeds": [
+  {
+   "forecaster_set": "dg4_0+dg5_0+dg7_0",
+   "checkpoints": {
+    "evidence/real10/models/dg4_s400.pt": "1c8832c643bb234b2b47a9c807c24d7c220ead4d2b569762b7491766b801a585",
+    "evidence/real10/models/dg4_s401.pt": "baab3b0b30b4faee55c2966ba242048385d9ec86214be823232e380f9cb761f2",
+    "evidence/real10/models/dg4_s402.pt": "d683dae694368eba2a8f787768174aa06d7972b3350e34c1ae603f92afcb75d6",
+    "evidence/real10/models/dg4_s403.pt": "86f82ac9d102ba2b67aea20a0910b161aece0c7d374a75a672af86b0db73c10a",
+    "evidence/real10/models/dg4_s404.pt": "7cb7798e6459eade69cefaecbdc30c884f4f05ac39ae5cb925361f0e50be2ea4",
+    "evidence/real10/models/dg5_s500.pt": "e98a10920795dd48f91744002b7fbe1afa32ae450b8d8f3b1deb1067c8372a06",
+    "evidence/real10/models/dg5_s501.pt": "174fba235ce7b5999985c15bca3c0bed7e67c285c2dfc11243155e673bf2e093",
+    "evidence/real10/models/dg5_s502.pt": "2ca4c0f6af9a605c70498c72a0a25a6122169eb945480ae9553365b4d0f06ab1",
+    "evidence/real10/models/dg5_s503.pt": "9a79e899f514d47097394ffa726752879b3f5e349c1238300a03f5c4bf24d88c",
+    "evidence/real10/models/dg5_s504.pt": "c6c8e261af2510d76bcc6cdc7b96a410e6ba969da68554b13010ee94f6d2cada",
+    "evidence/real10/models/dg7_s700.pt": "b60e50059c211f52bffd0096c7a10943806f740a117ba5ffea6fc457c155de0a",
+    "evidence/real10/models/dg7_s701.pt": "2be075d3a5dd74575f4a93cbfae97364465bda973407d422add961b6e19a5a41",
+    "evidence/real10/models/dg7_s702.pt": "069dccbf3b6156fca19cc9a96590ae1855ca4f77f68c00efa42e6c592aae34aa",
+    "evidence/real10/models/dg7_s703.pt": "fffb12d09cad3998f7ed0c69e3ae1368b3ae30e358c2367825e1872fd5945d9d",
+    "evidence/real10/models/dg7_s704.pt": "eb6741858ec8c79c25bc256c3364a177e817f85aea21ce56c4926643217d6640"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg4_s400.pt",
+     "evidence/real10/models/dg4_s401.pt",
+     "evidence/real10/models/dg4_s402.pt",
+     "evidence/real10/models/dg4_s403.pt",
+     "evidence/real10/models/dg4_s404.pt",
+     "evidence/real10/models/dg5_s500.pt",
+     "evidence/real10/models/dg5_s501.pt",
+     "evidence/real10/models/dg5_s502.pt",
+     "evidence/real10/models/dg5_s503.pt",
+     "evidence/real10/models/dg5_s504.pt",
+     "evidence/real10/models/dg7_s700.pt",
+     "evidence/real10/models/dg7_s701.pt",
+     "evidence/real10/models/dg7_s702.pt",
+     "evidence/real10/models/dg7_s703.pt",
+     "evidence/real10/models/dg7_s704.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg4_1+dg5_1+dg7_1",
+   "checkpoints": {
+    "evidence/real10/models/dg4_s405.pt": "c98110e96ef6c5e17799619628c3406dcddb70f312ecb974bb2ea23231b5ffea",
+    "evidence/real10/models/dg4_s406.pt": "c92280bd2de006e8dd82c65e28b3fb9f587a85a2003ac23952aff0a988db63b3",
+    "evidence/real10/models/dg4_s407.pt": "ea0d793f9e65ee9a98de390df5405a1240860818d795dd0c99dba1d556c59f4e",
+    "evidence/real10/models/dg4_s408.pt": "2885bb5a629d7e2e3a5a205cdcce63a3e2d6c4d0bd242348b7162d916d905e74",
+    "evidence/real10/models/dg4_s409.pt": "f6f84ad2b22fdb81fc374c24cecd77956be513840e31da0048f6f00fbefb4f53",
+    "evidence/real10/models/dg5_s505.pt": "db7567e7128e39d9393d3edad06edda9afcca8cdaa6411a7dc8ff12f4128881b",
+    "evidence/real10/models/dg5_s506.pt": "d47488329d7a2a76251aedf344fd3604abc47e9e5233ab9e671db76a1a90aab7",
+    "evidence/real10/models/dg5_s507.pt": "a480ffc89ed810be0fb48cbb46f010faf1accf4e607c76074899b044be58bc90",
+    "evidence/real10/models/dg5_s508.pt": "cfa4f1caf89dd17dfa0d628bc286cebdd9c84f7f98a6a5cfe756ddbfa3580dbe",
+    "evidence/real10/models/dg5_s509.pt": "5d4a52bc5a1d8a8f0a9f24cf07943eb5640c322b1c982c1edb17b3a1d6e7fcfa",
+    "evidence/real10/models/dg7_s705.pt": "f770beec1f470e8c10685d07bcceaec038b06fd01623590d672c5919287e1d98",
+    "evidence/real10/models/dg7_s706.pt": "bdaa3481182d4633fd7a52571caf687ae31d7db8895c9ddf8bb5e8cd85536115",
+    "evidence/real10/models/dg7_s707.pt": "9dccf982cbac4750d4e3f4d8f30c116bb290784656bce4af42f0fbd6e01b598b",
+    "evidence/real10/models/dg7_s708.pt": "1696045a9ce8feecc2b78f679277f88668e2642bc218434ca2d5544fa2483a10",
+    "evidence/real10/models/dg7_s709.pt": "a4d7abe2e4dbd80e484215cbf4b49616e73c7b52f66bb83c71536186c5e950ae"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg4_s405.pt",
+     "evidence/real10/models/dg4_s406.pt",
+     "evidence/real10/models/dg4_s407.pt",
+     "evidence/real10/models/dg4_s408.pt",
+     "evidence/real10/models/dg4_s409.pt",
+     "evidence/real10/models/dg5_s505.pt",
+     "evidence/real10/models/dg5_s506.pt",
+     "evidence/real10/models/dg5_s507.pt",
+     "evidence/real10/models/dg5_s508.pt",
+     "evidence/real10/models/dg5_s509.pt",
+     "evidence/real10/models/dg7_s705.pt",
+     "evidence/real10/models/dg7_s706.pt",
+     "evidence/real10/models/dg7_s707.pt",
+     "evidence/real10/models/dg7_s708.pt",
+     "evidence/real10/models/dg7_s709.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg4_2+dg5_2+dg7_2",
+   "checkpoints": {
+    "evidence/real10/models/dg4_s410.pt": "acfb7b8b7c0768a23f980f6ede9d272ca0c045145618fe7f444faf22f27d9d09",
+    "evidence/real10/models/dg4_s411.pt": "70d5480fe73e72dc3055e762563c64193c15421ce3cedbe538ee062d40fa8a34",
+    "evidence/real10/models/dg4_s412.pt": "fb35586ec09dd405f2f206b7925359d2f051f240c598d757731e1a54024944b8",
+    "evidence/real10/models/dg4_s413.pt": "5da8ff606ef9f01580ed9464acfecb14a1eeeb12104ac4c7224a0e0210b282b6",
+    "evidence/real10/models/dg4_s414.pt": "e224dd6b22efb8a0febc6181f7363dad4e3464e319678a49ff4cd9309b54c558",
+    "evidence/real10/models/dg5_s510.pt": "4dc5b6dabe28ea10c9f914dade7f5a3ea6bde73ca05dd4f9940e6e69cc2e495d",
+    "evidence/real10/models/dg5_s511.pt": "1a17255e5f81b651a0dae44b61c1bdcd3d41aac77ee074dda5ef589a21713a54",
+    "evidence/real10/models/dg5_s512.pt": "0fe2c6305564bf5282a75de3198f3b66d61423c4e0c0a535e51812e1760574d9",
+    "evidence/real10/models/dg5_s513.pt": "b1c9a5c0f5e51d5740749e668f2b5bd24fa3e1fc22b63013b18942a344dd3fc8",
+    "evidence/real10/models/dg5_s514.pt": "70a43b128f388a1540f8b456fb20534c6696833e1bf6b48bdc6171bafffe5014",
+    "evidence/real10/models/dg7_s710.pt": "1d8a1e5aaccd86a7bd5b0445d17eeaab8f5c0caaefb7b4e38969af7c3964622b",
+    "evidence/real10/models/dg7_s711.pt": "b50a2cd522ae2ca9887cf89a38cda8cc319741560bf7db6dabe62702737c8896",
+    "evidence/real10/models/dg7_s712.pt": "8e39d5dc102d0d9d4682c7ef2140621211459b273331192b386c2a60a8696ce8",
+    "evidence/real10/models/dg7_s713.pt": "19d2ce5b39767d38f184a0a5f2b22d93641030c9b57a8846a43052b1a1e4fa36",
+    "evidence/real10/models/dg7_s714.pt": "9d7f4872900bfc3e1b0da726bef3ead6a7ac1e97915a060b767620320b35b91b"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg4_s410.pt",
+     "evidence/real10/models/dg4_s411.pt",
+     "evidence/real10/models/dg4_s412.pt",
+     "evidence/real10/models/dg4_s413.pt",
+     "evidence/real10/models/dg4_s414.pt",
+     "evidence/real10/models/dg5_s510.pt",
+     "evidence/real10/models/dg5_s511.pt",
+     "evidence/real10/models/dg5_s512.pt",
+     "evidence/real10/models/dg5_s513.pt",
+     "evidence/real10/models/dg5_s514.pt",
+     "evidence/real10/models/dg7_s710.pt",
+     "evidence/real10/models/dg7_s711.pt",
+     "evidence/real10/models/dg7_s712.pt",
+     "evidence/real10/models/dg7_s713.pt",
+     "evidence/real10/models/dg7_s714.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg4_3+dg5_3+dg7_3",
+   "checkpoints": {
+    "evidence/real10/models/dg4_s415.pt": "8092df5af2b6b8d859ad4a7ea0553835bfba40a4e3926d219c23ba807d6c8125",
+    "evidence/real10/models/dg4_s416.pt": "60719c44c5a91a036ab910e38822a6f2da24aa3dca39f88ff344c36ed43f7c0a",
+    "evidence/real10/models/dg4_s417.pt": "76ea4999d2caf991fa5f54b227eb84a0822f703adcbba7a6c1626d43abf1dc69",
+    "evidence/real10/models/dg4_s418.pt": "3e32d3bf5c2608542773e0323908dc3915b4bc6e2c870488a8f93bbdbdc76f7d",
+    "evidence/real10/models/dg4_s419.pt": "f37896fcd93c779d944995175d39534117ee6482a3e2efd12bd36a6d87fc2fb7",
+    "evidence/real10/models/dg5_s515.pt": "a7f917f0a6eaf0519a798bc9f23feb8f848bb4d5671dbefd90fe59a1a9771fff",
+    "evidence/real10/models/dg5_s516.pt": "40a6fb09eb82ef945f1cdebce8a75640616b308a0a93ccb6ebe9f98c75641736",
+    "evidence/real10/models/dg5_s517.pt": "70473343908874f18cac7ba978694e49eafba0ae48429926bae50192b647aaad",
+    "evidence/real10/models/dg5_s518.pt": "1c352bb8f0dfa84c81acf110f030d93f36b690061557bb590db6d7138f470042",
+    "evidence/real10/models/dg5_s519.pt": "a959e7d8721a41cb44ad16be23ee291be80b91af30ea323cfaa2dc7b2854776e",
+    "evidence/real10/models/dg7_s715.pt": "6557ef237975c7f4214d4a381bcbfe6d0d4b5e1a2c3869ede7fe420c9d1d4806",
+    "evidence/real10/models/dg7_s716.pt": "2760c3e2bbdcc2c5629abb439a1ecddb5d9eab47547c059f12efbd184df29b40",
+    "evidence/real10/models/dg7_s717.pt": "1862c9c97f8083b21a5ae5b39947319fb21187c11a6c747dce0be3f7bf067673",
+    "evidence/real10/models/dg7_s718.pt": "3aa86cb4413d8f5438792afbb918560efd00b5c9cfa8438cb8a0bc04ec7c71c4",
+    "evidence/real10/models/dg7_s719.pt": "02a4cabcec96a4e9cae0ae7fe0d851b5828ab641532106cf451489223802e393"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg4_s415.pt",
+     "evidence/real10/models/dg4_s416.pt",
+     "evidence/real10/models/dg4_s417.pt",
+     "evidence/real10/models/dg4_s418.pt",
+     "evidence/real10/models/dg4_s419.pt",
+     "evidence/real10/models/dg5_s515.pt",
+     "evidence/real10/models/dg5_s516.pt",
+     "evidence/real10/models/dg5_s517.pt",
+     "evidence/real10/models/dg5_s518.pt",
+     "evidence/real10/models/dg5_s519.pt",
+     "evidence/real10/models/dg7_s715.pt",
+     "evidence/real10/models/dg7_s716.pt",
+     "evidence/real10/models/dg7_s717.pt",
+     "evidence/real10/models/dg7_s718.pt",
+     "evidence/real10/models/dg7_s719.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  },
+  {
+   "forecaster_set": "dg4_4+dg5_4+dg7_4",
+   "checkpoints": {
+    "evidence/real10/models/dg4_s420.pt": "517f33efdb9dafdedb93bef6dfcc8f38e9a6ac5aa30dd3ec879cab2e5e6c543e",
+    "evidence/real10/models/dg4_s421.pt": "69b47068561642644d04064078cf9fb504dd144a9d21a6daa4b1e535b4c8d7e6",
+    "evidence/real10/models/dg4_s422.pt": "20f9e1d26238ece5ac2ff8d3a4df22757f63f7d6e7fe76fe2de314b39cb3f67d",
+    "evidence/real10/models/dg4_s423.pt": "ce53147fbacdab17fa1155a192863576819af60d16f6abaa8957efaab51e8c9e",
+    "evidence/real10/models/dg4_s424.pt": "3157a806e80bfcdcaf19a77b04c1aa791b68e12b6de01403beda27ce7c57d11e",
+    "evidence/real10/models/dg5_s520.pt": "29088f4222ad1d77968d429f60df53271c404e94e4f93436fd4488afeeedd2d5",
+    "evidence/real10/models/dg5_s521.pt": "f873088f351257e5352b0a9ce241c9643a95485b151bec7283d5f9bcda26710d",
+    "evidence/real10/models/dg5_s522.pt": "64e24a1f3a2d396272a9dcc65dba3df08f9b17431422364246eb041a853061b4",
+    "evidence/real10/models/dg5_s523.pt": "18e352f66106f214b3ff64fe2f4bb6863f7c760b035f30768c6999d284c4bddc",
+    "evidence/real10/models/dg5_s524.pt": "6b913439b2514dd9638a36b2bcfadc27a7cab63f26c0fb05c3c5e33ee3bc6858",
+    "evidence/real10/models/dg7_s720.pt": "2183ff7806c71a1d4477dc946d4810c7d8709e8e350bf7a9185b8b031891f728",
+    "evidence/real10/models/dg7_s721.pt": "abca18bb59258682372bcfab56daa03d381e9a7f4db0146e100e6c986c5670c1",
+    "evidence/real10/models/dg7_s722.pt": "1f6fc3ee78606b9d0cbeb74424179183b8ecebc15919e703d13b2dee69091098",
+    "evidence/real10/models/dg7_s723.pt": "d59b954962f4ccef474ec3879e606fe2dc62a8d58eb19111d881083688229660",
+    "evidence/real10/models/dg7_s724.pt": "055677a351052025621bea80eb5dab66f6b1824ce1aca2c3e48885254e19fcf4"
+   },
+   "spec": {
+    "net": [
+     "evidence/real10/models/dg4_s420.pt",
+     "evidence/real10/models/dg4_s421.pt",
+     "evidence/real10/models/dg4_s422.pt",
+     "evidence/real10/models/dg4_s423.pt",
+     "evidence/real10/models/dg4_s424.pt",
+     "evidence/real10/models/dg5_s520.pt",
+     "evidence/real10/models/dg5_s521.pt",
+     "evidence/real10/models/dg5_s522.pt",
+     "evidence/real10/models/dg5_s523.pt",
+     "evidence/real10/models/dg5_s524.pt",
+     "evidence/real10/models/dg7_s720.pt",
+     "evidence/real10/models/dg7_s721.pt",
+     "evidence/real10/models/dg7_s722.pt",
+     "evidence/real10/models/dg7_s723.pt",
+     "evidence/real10/models/dg7_s724.pt"
+    ],
+    "use_rtt": false,
+    "cfg": {
+     "mode": "chance",
+     "alpha": 0.03,
+     "eta": 0.5,
+     "eta_regime": 1.0,
+     "online": true,
+     "z_max": 14.0,
+     "z0_cells": [
+      14.0,
+      14.0,
+      14.0,
+      14.0,
+      14.0
+     ],
+     "recal_eta": 0.05,
+     "recal_gate": 0.05,
+     "recourse": true,
+     "branches": 5,
+     "recourse_cells": [
+      "calm",
+      "low_level"
+     ],
+     "sw_w": 2.0,
+     "startup_lowest": true,
+     "up_hold": 1,
+     "terminal_rel": 1.0,
+     "clean_z": 2.0,
+     "stall_z": 0.0,
+     "band_window": 0,
+     "slow_free": 2.0,
+     "slow_terminal_rel": 0.2,
+     "fast_free": 1.2,
+     "fast_terminal_rel": 0.2,
+     "recover_buf": 8.0,
+     "band_rtt_correct": true,
+     "outage_kbps": 300.0,
+     "outage_terminal_rel": 2.0,
+     "outage_terminal_w": 0.5,
+     "low_sw_w": 5.0,
+     "q_log_w": 1.0
+    },
+    "kind": "v4"
+   }
+  }
+ ],
+ "baseline_params": {
+  "bba0": {
+   "reservoir_s": 8.0
+  },
+  "bola": {
+   "buffer_target_s": 6.0
+  },
+  "dashjs_dynamic": {
+   "bola_target_s": 8.0
+  },
+  "dashjs_throughput": {
+   "safety": 0.9,
+   "window": 3
+  },
+  "festive": {
+   "p": 0.7
+  },
+  "hlsjs": {
+   "factor": 0.8,
+   "up_factor": 0.7
+  },
+  "mpc": {
+   "horizon": 8
+  },
+  "robustmpc": {
+   "horizon": 3
+  }
+ },
+ "commit": "FILL_AT_COMMIT"
+}

@@ -1,0 +1,332 @@
+{
+ "name": "v4_d22",
+ "note": "d21 (cross-fitted forecasters with more data): the retrained forecaster carries much of the caution the caps were added for. ow_xf passes every stall check on all three parts and beats BOLA in 2 to 5 Mb/s (+0.11 n.s., stalled 0.28 vs 0.32), but now over-restricts elsewhere (9 QoE checks); E_xf has few QoE fails but stalls too often. d22: the recipe re-tuned for the new forecasters (clean_z 2 / 3, terminal_rel 0.5, no absolute outage value, outage arming only), every variant cross-fitted (fold A and B forecasters, merged per window). Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "ow_xA",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "ow_xA",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "ow_xB",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "cz2_xA",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "cz2_xB",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "cz3_xA",
+   "cfg": {
+    "clean_z": 3.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "cz3_xB",
+   "cfg": {
+    "clean_z": 3.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "tr05_xA",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 0.5,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "tr05_xB",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 0.5,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "noow_xA",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 1.0,
+    "outage_terminal_w": 0.0
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "noow_xB",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 1.0,
+    "outage_terminal_w": 0.0
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "oonly_xA",
+   "cfg": {
+    "band_window": 0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "oonly_xB",
+   "cfg": {
+    "band_window": 0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  }
+ ]
+}

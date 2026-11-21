@@ -1,0 +1,24 @@
+{
+ "name": "v2_d2",
+ "primary": "r05",
+ "variants": [
+  {"tag": "r05", "net": "evidence/real10/models/rc_s0.pt",
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "online": true, "z_max": 14.0,
+           "z0_cells": [14, 14, 14, 14, 14], "recal_eta": 0.05},
+   "lams": [-14, -10, -8, -6, -4, -2, 0]},
+  {"tag": "r02", "same_as": "r05", "cfg": {"recal_eta": 0.02}},
+  {"tag": "r10", "same_as": "r05", "cfg": {"recal_eta": 0.1}},
+  {"tag": "r00", "same_as": "r05", "cfg": {"recal_eta": 0.0}},
+  {"tag": "x2_r00", "same_as": "r05", "cfg": {"recal_eta": 0.0, "pred_scale": 2.0}},
+  {"tag": "x2_r02", "same_as": "r05", "cfg": {"recal_eta": 0.02, "pred_scale": 2.0}},
+  {"tag": "x2_r05", "same_as": "r05", "cfg": {"recal_eta": 0.05, "pred_scale": 2.0}},
+  {"tag": "x2_r10", "same_as": "r05", "cfg": {"recal_eta": 0.1, "pred_scale": 2.0}},
+  {"tag": "x05_r00", "same_as": "r05", "cfg": {"recal_eta": 0.0, "pred_scale": 0.5}},
+  {"tag": "x05_r05", "same_as": "r05", "cfg": {"recal_eta": 0.05, "pred_scale": 0.5}},
+  {"tag": "emp_r00", "net": "emp", "certify": false,
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "z0_cells": [0, 0, 0, 0, 0], "recal_eta": 0.0}},
+  {"tag": "emp_r05", "net": "emp", "certify": false,
+   "cfg": {"mode": "chance", "alpha": 0.03, "eta": 0.5, "eta_regime": 1.0, "z0_cells": [0, 0, 0, 0, 0], "recal_eta": 0.05}}
+ ],
+ "stream_check": ["r05", "r00", "x2_r05", "x2_r00"]
+}

@@ -1,0 +1,168 @@
+{
+ "name": "v4_d13",
+ "note": "d12: buffer value 1 except on slow links is the best balance so far (all: 5 QoE, 1 stall check failed), but fast stable links (5G static vs hls.js, Belgian train and bicycle) still lose, and the Irish hard scenarios still stall longer than RobustMPC/BOLA. Session medians separate link types: 3G <= 2 Mb/s, Irish 4G 3 to 19, Belgian 4G 22 to 35, 5G static 67. d13: fast release at 1.3x the top rung (21 Mb/s) with v3's low buffer value on fast links (fast_terminal_rel 0.2), plus single changes (stall_z 0, slow_free 1.7 / 2.5, onset cost, clean_z 1.5). Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "ff13_ft02",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "x_sf2_ff15_st02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.5
+   }
+  },
+  {
+   "tag": "ff13_ft02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "ff13_ft1",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3
+   }
+  },
+  {
+   "tag": "ff15_ft02",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.5,
+    "fast_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "ff13_ft02_s0",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "ff13_ft02_sf17",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 1.7,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "ff13_ft02_sf25",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.5,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2
+   }
+  },
+  {
+   "tag": "ff13_ft02_ev48",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "ff13_ft02_cz15",
+   "cfg": {
+    "clean_z": 1.5,
+    "stall_z": 1.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.3,
+    "fast_terminal_rel": 0.2
+   }
+  }
+ ]
+}

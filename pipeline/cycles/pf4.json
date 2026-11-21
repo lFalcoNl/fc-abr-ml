@@ -1,0 +1,18 @@
+{
+ "tag": "pf4",
+ "name": "P20_pf4",
+ "description": "Information-parity planner (nominal sizes, MPC first decision, oscillation hold) with its learned settings from tune_controller t7. Forecasters trained in-domain on the 95 real10 TRAIN recordings plus the first 12000 Puffer TRAIN windows (PREREG3 hash order); bank with the onpbig behaviours plus the deployed parity planner (t7) as DAgger behaviour; hidden 384, 24 epochs; 5 seeds x ensemble of 5. Trained on a fixed seeded subsample of 1.2M of the bank's situations.",
+ "base_candidate": "pipeline/candidates/P18_osc4_tuned_t7.json",
+ "dagger": [
+  {
+   "candidate": "pipeline/candidates/P18_osc4_tuned_t7.json"
+  }
+ ],
+ "seeds": 5,
+ "ensemble": 5,
+ "first_seed": 1300,
+ "epochs": 24,
+ "hidden": 384,
+ "puffer_train": 12000,
+ "bank_max": 1200000
+}

@@ -1,0 +1,239 @@
+{
+ "name": "v3_d12",
+ "note": "d11: switch weight 1.5 (D1) passes every QoE check on seeds 3, 0, 4 and the ensemble, but other seeds have more sessions with a stall; D1 on seeds 1 and 2, and two slightly more cautious versions (buffer value 0.25, planning stall weight 20) on all 5 seeds",
+ "base": {
+  "net": "evidence/real10/models/onpbig3_s3.pt",
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05
+  }
+ },
+ "primary": "D2_s3",
+ "variants": [
+  {
+   "tag": "D1_s1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig1_s1.pt"
+  },
+  {
+   "tag": "D1_s2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2
+   },
+   "net": "evidence/real10/models/onpbig2_s2.pt"
+  },
+  {
+   "tag": "D2_s0",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.25
+   },
+   "net": "evidence/real10/models/onpbig_s0.pt"
+  },
+  {
+   "tag": "D2_s1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.25
+   },
+   "net": "evidence/real10/models/onpbig1_s1.pt"
+  },
+  {
+   "tag": "D2_s2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.25
+   },
+   "net": "evidence/real10/models/onpbig2_s2.pt"
+  },
+  {
+   "tag": "D2_s3",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.25
+   },
+   "net": "evidence/real10/models/onpbig3_s3.pt"
+  },
+  {
+   "tag": "D2_s4",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.25
+   },
+   "net": "evidence/real10/models/onpbig4_s4.pt"
+  },
+  {
+   "tag": "D3_s0",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2,
+    "mu": 20.0
+   },
+   "net": "evidence/real10/models/onpbig_s0.pt"
+  },
+  {
+   "tag": "D3_s1",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2,
+    "mu": 20.0
+   },
+   "net": "evidence/real10/models/onpbig1_s1.pt"
+  },
+  {
+   "tag": "D3_s2",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2,
+    "mu": 20.0
+   },
+   "net": "evidence/real10/models/onpbig2_s2.pt"
+  },
+  {
+   "tag": "D3_s3",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2,
+    "mu": 20.0
+   },
+   "net": "evidence/real10/models/onpbig3_s3.pt"
+  },
+  {
+   "tag": "D3_s4",
+   "cfg": {
+    "recourse": true,
+    "branches": 5,
+    "recourse_cells": [
+     "calm",
+     "low_level"
+    ],
+    "sw_w": 1.5,
+    "startup_lowest": true,
+    "up_hold": 1,
+    "terminal_rel": 0.2,
+    "mu": 20.0
+   },
+   "net": "evidence/real10/models/onpbig4_s4.pt"
+  }
+ ],
+ "gate": [
+  "D1_s1",
+  "D1_s2",
+  "D2_s0",
+  "D2_s1",
+  "D2_s2",
+  "D2_s3",
+  "D2_s4",
+  "D3_s0",
+  "D3_s1",
+  "D3_s2",
+  "D3_s3",
+  "D3_s4"
+ ]
+}

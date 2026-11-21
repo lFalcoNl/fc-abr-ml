@@ -1,0 +1,58 @@
+2026-11-02T18:43:12Z coordinator: Amendment RP13-1 registered (60 workers K=0..59, coordinator plays nothing); worker sessions K=0..59 created 18:25-18:40Z; coordinator notes continue in this file, m0/interruptions.log belongs to worker 0 from now on
+2026-11-02T18:44:34Z coordinator: amendment pushed to origin/main (691ca83); final poller started (20-min cycle); no keeper or shard on the coordinator
+2026-11-02T20:00:46Z coordinator: workers K=49..59 never started (platform concurrency; archived); K2=K+49 assigned to workers K=0..10 as second keepers after their own finish; 49 workers playing since ~19:05-19:20Z
+2026-11-03T00:02:43Z coordinator: container restart (account 5-hour limit ~20:30-00:00Z stopped the coordinating session and the status schedules; keepers run detached on the workers); origin reset to lFalcoNl, final poller restarted
+2026-11-03T01:13:45Z coordinator: container restart; origin reset; final poller restarted; audit workflow resumed from cache
+2026-11-03T05:27:35Z coordinator: RP13 relaunch (PLAN.md M2): dead K=0..48 and old machine 1..9 sessions archived; new workers on Haiku 5.5, batch 1 K=0..9 created: 0=session_01DiwyE4kfGssoTijTEyaPS3 1=session_01DiwyE27jCzmNBbuqqPs4Yq 2=session_01DiwyE2RBh2wS483ZmcUV4W 3=session_01DiwyE3yLVHmRiXMETw3UKG 4=session_01DiwyE1rG2v11E3xd4fZsZL 5=session_01DiwyE26XHBztRzLEGDGdkp 6=session_01DiwyE1ftT2FRiFz4khMDVT 7=session_01DiwyE4uNexAs2GtPhCXps1 8=session_01DiwyE1o7Y6zy28g83Nd9fd 9=session_01DiwyE67a9z3iMmBCPX2G3H 
+2026-11-03T05:39:35Z coordinator: worker brief step 1 had a wrong pre-setup lock check (realplayer/media is built by the setup); fixed in the brief, correction sent to K=0..19; the auto-mode classifier then blocked setup in K=3,5,6,15..19 (go-ahead came as a peer message) -> archived and recreated with the corrected brief. Workers K=20..59 created 05:31-05:45Z; K=51..59 pending (platform concurrency). Current ids: 0=session_01DiwyE4kfGssoTijTEyaPS3 1=session_01DiwyE27jCzmNBbuqqPs4Yq 2=session_01DiwyE2RBh2wS483ZmcUV4W 3=session_01DiwyE2s4vymVjXoBJkTLMg 4=session_01DiwyE1rG2v11E3xd4fZsZL 5=session_01DiwyE5C12mGF2xN2t7PbhB 6=session_01DiwyE4ehbdXiPTcNuThJQZ 7=session_01DiwyE4uNexAs2GtPhCXps1 8=session_01DiwyE1o7Y6zy28g83Nd9fd 9=session_01DiwyE67a9z3iMmBCPX2G3H 10=session_01DiwyE52F97Vmtkf7QmPoZB 11=session_01DiwyE5ZrvQdpGJ2dv1GwZR 12=session_01DiwyE37eHjRNt4t7TQ5XcN 13=session_01DiwyE4cAJcoDgz1AQJHMU4 14=session_01DiwyE5H9b52FaBjhoBEAnj 15=session_01DiwyE53eyXxVruUdaFAwh9 16=session_01DiwyE4JjZ48FD3es9yeLde 17=session_01DiwyE2UsTPjMr78MGdCvsd 18=session_01DiwyE26fTvz6yiDtDGxpsF 19=session_01DiwyE1UNQUiuQSaNKnbViA 20=session_01DiwyE2G7VadcK7wAYGMyen 21=session_01DiwyE4mRuwJbmsXJDqXjCr 22=session_01DiwyE5LrLdg9fKrTobpwTu 23=session_01DiwyE4BWypcqhMhj5FjzJq 24=session_01DiwyE1uXVHT6HPsRFeiHha 25=session_01DiwyE65GFLZnjhKodgh11P 26=session_01DiwyE5zBtrZ2zcDCnL8YzA 27=session_01DiwyE51pb7SRHnMpbugoPq 28=session_01DiwyE2grmnLRYKTeHhVU86 29=session_01DiwyE45yM7Bhyi93uaL2fX 30=session_01DiwyE4UH3R4D3qrsJYaxcF 31=session_01DiwyE4z5vVyh4JTXELmPmK 32=session_01DiwyE3ELcVSvqeMtewoaqL 33=session_01DiwyE2qa92fz3EGFv1MwJ4 34=session_01DiwyE2kJsxHhEnax2fR4S7 35=session_01DiwyE6FHkAQz9sGw1FhmvU 36=session_01DiwyE1g86PiuoUGxzqrFku 37=session_01DiwyE5SGmHTWGQPTLcNzsv 38=session_01DiwyE3hwXiS6zeiMVfj6K4 39=session_01DiwyE3tVnAtvbsbNRvkWsr 40=session_01DiwyE4rBuaBnNo1vssoMQR 41=session_01DiwyE1u1jUmVjAZsvuawKh 42=session_01DiwyE3qrnqYfeMYoG7EY4S 43=session_01DiwyE2siNq4ReQ86hvsrKK 44=session_01DiwyE5wnnhoGjZER1cLD6g 45=session_01DiwyE4E4X1xzoDKLfL44ML 46=session_01DiwyE2y9YwE9fc9yoUwRwe 47=session_01DiwyE5JDKhvkGToX4jJWar 48=session_01DiwyE3AYA3tRgS8FHCCFgD 49=session_01DiwyE3ZWHhF2kbXLHcPjyB 50=session_01DiwyE4W7fwd4fU1ZS5TDkM 51=session_01DiwyE23cfcDJAHK5ap39Pk 52=session_01DiwyE3rob1YaWc8dC1qGSX 53=session_01DiwyE2NVyKGPoG9kZxtE23 54=session_01DiwyE5XRZxvBFXidxtiGc2 55=session_01DiwyE1j99x7ouvbZ9UfNHP 56=session_01DiwyE3bruksZuBd2x5Mk2W 57=session_01DiwyE3mKvsep48V6raCSQi 58=session_01DiwyE2wQ8Zyy6rsy4Buc2B 59=session_01DiwyE2kCSMV6FgzFcQwwoy 
+2026-11-03T06:04:01Z coordinator: container restart; origin reset; final poller and R14 dev queue restarted
+2026-11-03T06:26:10Z coordinator: container restart; origin reset; final poller and dev queue restarted
+2026-11-03T07:07:22Z coordinator: status sweep: keepers running on 49 workers (K=0..6, 9..50; setup OK); K=7,8,51..59 pending (platform runs 49 sessions at once; they start when slots free)
+2026-11-03T11:52:38Z coordinator: worker K=2 finished (100 rows on main); session archived to free a slot for the queued K=7,8,51..59 (its final 'finished' line in m2/interruptions.log was not committed; the gate's last commit has the segment-2 log)
+2026-11-03T11:53:22Z coordinator: worker K=14 finished (100 rows on main); session archived
+2026-11-03T11:54:36Z coordinator: worker K=22 finished (100 rows on main); session archived
+2026-11-03T11:59:30Z coordinator: worker K=0 finished (100 rows on main); session archived
+2026-11-03T11:59:30Z coordinator: worker K=9 finished (100 rows on main); session archived
+2026-11-03T11:59:30Z coordinator: worker K=19 finished (100 rows on main); session archived
+2026-11-03T11:59:30Z coordinator: worker K=35 finished (100 rows on main); session archived
+2026-11-03T11:59:30Z coordinator: worker K=47 finished (100 rows on main); session archived
+2026-11-03T11:59:50Z coordinator: worker K=25 finished (100 rows on main; its own message 11:58:49Z: keeper exited); session archived
+2026-11-03T12:06:25Z coordinator: worker K=17 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=20 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=21 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=23 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=24 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=26 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=28 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=29 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=30 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=36 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=37 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=39 finished (100 rows on main); session archived
+2026-11-03T12:06:25Z coordinator: worker K=42 finished (100 rows on main); session archived
+2026-11-03T12:06:43Z coordinator: worker K=41 finished (100 rows on main; it only waited on the clean-tree stop hook, workers never commit); session archived
+2026-11-03T12:10:51Z coordinator: the 11 queued sessions (K=7,8,51..59) never started although 23 slots were freed; archived and recreated (r3) at ~12:10Z; all 11 started; K=57's setup was blocked by the auto-mode classifier -> recreated again (r4)
+2026-11-03T12:19:50Z coordinator: worker K=4 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=5 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=10 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=13 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=15 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=27 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=32 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=33 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=38 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=44 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=45 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=46 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=48 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=49 finished (100 rows on main); session archived
+2026-11-03T12:19:50Z coordinator: worker K=50 finished (100 rows on main); session archived
+2026-11-03T12:20:15Z coordinator: workers K=16,18,34 finished (100 rows on main; their own finish messages); sessions archived. Still playing: K=1,3,6,11,12,31,40,43 (first wave) and K=7,8,51..59 (recreated 12:10Z)
+2026-11-03T12:41:51Z coordinator: worker K=1 finished (100 rows on main); session archived
+2026-11-03T12:41:51Z coordinator: worker K=6 finished (100 rows on main); session archived
+2026-11-03T12:41:51Z coordinator: worker K=11 finished (100 rows on main); session archived
+2026-11-03T12:41:51Z coordinator: worker K=12 finished (100 rows on main); session archived
+2026-11-03T12:41:51Z coordinator: worker K=31 finished (100 rows on main); session archived
+2026-11-03T12:41:51Z coordinator: worker K=43 finished (100 rows on main); session archived
+2026-11-03T14:16:37Z coordinator: Amendment RP13-2 (owner): workers K=3,40 (finished) and K=7,8,51..59 (0 rows) archived 14:15Z; final poller stopped; sample = 4900 windows of machines 0..6, 9..50; scoring once after the amendment is pushed
+2026-11-03T14:44:06Z coordinator: RP13 final analysis (Amendment RP13-2, 4900 windows) committed 9a8f3bc: FAIL 58/60 (p1203 vs BBA, stall_count vs RobustMPC); LEDGER result line added; final poller stopped for good

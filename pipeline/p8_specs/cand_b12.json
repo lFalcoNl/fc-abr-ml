@@ -1,0 +1,31 @@
+{
+ "kind": "ml8",
+ "horizon": 8,
+ "risk_tau": 0.1,
+ "planner": "dp",
+ "persistence": 0.0,
+ "stall_weight": 16.0,
+ "ttp_mix": 0.75,
+ "seeds": [
+  {
+   "net_path": "pipeline/p6_models/rc6_g4_s0.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s5.npz"
+  },
+  {
+   "net_path": "pipeline/p6_models/rc6_g4_s1.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s6.npz"
+  },
+  {
+   "net_path": "pipeline/p6_models/rc6_g4_s2.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s7.npz"
+  },
+  {
+   "net_path": "pipeline/p6_models/rc6_g4_s3.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s8.npz"
+  },
+  {
+   "net_path": "pipeline/p6_models/rc6_g4_s4.pt",
+   "ttp_net": "pipeline/p8_models/ttp8_parity_s9.npz"
+  }
+ ]
+}

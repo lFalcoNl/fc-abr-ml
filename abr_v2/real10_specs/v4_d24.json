@@ -1,0 +1,206 @@
+{
+ "name": "v4_d24",
+ "note": "Goal: beat BOLA in the 2 to 5 Mb/s regime of the test. d23 decomposition: stall-free sessions tie BOLA (+0.02; +0.06 bitrate given back by 1.8 more switches), per-session sd there only 0.24 to 0.29, so about +0.08 to +0.09 would be significant on 40 test windows. A 5-segment plan cannot see low-switch drain/refill cycles. d24: long smooth plans (riskctl4 few_switch: horizon 8 / 10 / 12 segments, at most 1 or 2 rung changes, about as many plans as today) on cz2 with the cross-fitted forecasters. Pensieve among the competitors. Trimmed 2026-10-09 to cz2 / h10s2 / h8s2 (both folds) after two interrupted runs.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "h10s2_xA",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "cz2_xA",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "cz2_xB",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "h8s2_xA",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "horizon": 8,
+    "few_switch": 2
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "h8s2_xB",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "horizon": 8,
+    "few_switch": 2
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  },
+  {
+   "tag": "h10s2_xA",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "horizon": 10,
+    "few_switch": 2
+   },
+   "net": [
+    "evidence/real10/models/xfA_s0.pt",
+    "evidence/real10/models/xfA_s1.pt",
+    "evidence/real10/models/xfA_s2.pt",
+    "evidence/real10/models/xfA_s3.pt",
+    "evidence/real10/models/xfA_s4.pt"
+   ]
+  },
+  {
+   "tag": "h10s2_xB",
+   "cfg": {
+    "clean_z": 2.0,
+    "stall_z": 0.0,
+    "band_window": 0,
+    "terminal_rel": 1.0,
+    "slow_free": 2.0,
+    "slow_terminal_rel": 0.2,
+    "fast_free": 1.2,
+    "fast_terminal_rel": 0.2,
+    "recover_buf": 8.0,
+    "band_rtt_correct": true,
+    "outage_kbps": 300.0,
+    "outage_terminal_rel": 2.0,
+    "outage_terminal_w": 0.5,
+    "horizon": 10,
+    "few_switch": 2
+   },
+   "net": [
+    "evidence/real10/models/xfB_s0.pt",
+    "evidence/real10/models/xfB_s1.pt",
+    "evidence/real10/models/xfB_s2.pt",
+    "evidence/real10/models/xfB_s3.pt",
+    "evidence/real10/models/xfB_s4.pt"
+   ]
+  }
+ ]
+}

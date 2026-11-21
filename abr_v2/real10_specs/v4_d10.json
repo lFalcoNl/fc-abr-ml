@@ -1,0 +1,145 @@
+{
+ "name": "v4_d10",
+ "note": "d9: the mid-rate band fixes B on the whole pool but Irish 4G still stalls in more sessions and longer than RobustMPC/BOLA, and the v3 pool keeps losing 5G static, 3G train and Belgian train checks. d10: more buffer value inside the band (armed_terminal_rel 1.5 / 2: in d4 terminal_rel 1.5 gave the lowest Irish stall share, 22%, but cost QoE elsewhere), caps released from 0.75x the top rung, and optionally no release after a session's first stall (free_after_stall false). Pensieve among the competitors.",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "t15",
+ "extra_competitors": [
+  "pensieve_v12",
+  "pensieve_ctrl13"
+ ],
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "t1",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "t15",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 1.5
+   }
+  },
+  {
+   "tag": "t2",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 2.0
+   }
+  },
+  {
+   "tag": "t15_s0",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "slow_free": 2.0,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 1.5
+   }
+  },
+  {
+   "tag": "t15_fas",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 1.5,
+    "free_after_stall": false
+   }
+  },
+  {
+   "tag": "t15_s0_fas",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 0.0,
+    "slow_free": 2.0,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 1.5,
+    "free_after_stall": false
+   }
+  },
+  {
+   "tag": "t15_ff1",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 1.0,
+    "armed_terminal_rel": 1.5
+   }
+  },
+  {
+   "tag": "t15_sf15",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "slow_free": 1.5,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 1.5
+   }
+  },
+  {
+   "tag": "t2_fas",
+   "cfg": {
+    "clean_z": 1.0,
+    "stall_z": 1.0,
+    "slow_free": 2.0,
+    "fast_free": 0.75,
+    "armed_terminal_rel": 2.0,
+    "free_after_stall": false
+   }
+  }
+ ]
+}

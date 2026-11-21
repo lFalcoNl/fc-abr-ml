@@ -1,0 +1,141 @@
+{
+ "dataset": {
+  "id": "8vvn3k3hmz",
+  "doi": {
+   "id": "10.17632/8vvn3k3hmz.1",
+   "status": "allocated",
+   "prefix": "10.17632"
+  },
+  "name": "Multi-Operator Dataset for Throughput Prediction Across Diverse Mobility Modes",
+  "description": "This dataset features real-world radio frequency (RF) measurements and network performance metrics collected within a dense urban and academic ecosystem in Sunway City, Malaysia. The data was engineered to support research in mobile network performance, user equipment (UE) behavior, and the predictive modeling of user-level throughput in 5G New Radio (NR) and LTE environments.\n\nThe data collection architecture utilized commercial Samsung Galaxy S24 smartphones interfaced with the Keysight Nemo Handy drive test tool to capture high-fidelity engineering logs directly from the baseband processor. The dataset uniquely captures concurrent performance metrics across three top-tier mobile network operators. To facilitate research into realistic user experiences, data collection spanned three distinct micro-mobility environments reflective of modern smart-city infrastructure:\n\nCanopy Walks: Representing low-speed pedestrian mobility and elevated walkways.\n\nShuttle Buses: Representing medium-speed street-level transit.\n\nElevated BRT (Bus Rapid Transit): Representing dedicated, higher-frequency elevated transit corridors.\n\nRecords include highly granular, sub-second tracking of spatial parameters (Latitude, Longitude), radio link quality (RSRP, Band, Physical Cell Identity), and network layer attributes (Beam Index, Cell Type). The primary target variable for machine learning frameworks and time-series forecasting is Throughput_Mbps, captured during active network sessions.",
+  "version": 1,
+  "contributors": [
+   {
+    "institution": {
+     "id": "42e08b8a-9e3d-4c60-8813-b538d021dd59",
+     "name": "Sunway University",
+     "ror_id": "https://ror.org/04mjt7f73"
+    },
+    "profile_id": "87151047-9730-46cd-b97e-a29ab39cf8a2",
+    "first_name": "Muhammad",
+    "last_name": "Kabeer"
+   },
+   {
+    "first_name": "Nadiva",
+    "last_name": "Nuriftitah"
+   },
+   {
+    "institution": {
+     "id": "42e08b8a-9e3d-4c60-8813-b538d021dd59",
+     "name": "Sunway University",
+     "ror_id": "https://ror.org/04mjt7f73"
+    },
+    "first_name": "Rosdiadee",
+    "last_name": "Nordin"
+   }
+  ],
+  "files": [
+   {
+    "filename": "Final_Clean_All_anonymized.csv",
+    "id": "e2899827-63dd-429e-9d02-df0bdf41249a",
+    "content_details": {
+     "id": "7e5a49ba-12d9-4c19-9630-be044752cd04",
+     "sha256_hash": "6d5b4b03da97b932916b4a63382a6b2899cab6be43cc05700b4d810e47aa374c",
+     "content_type": "text/csv",
+     "size": 8143409,
+     "created_date": "2026-07-15T07:57:38.456Z",
+     "download_url": "https://data.mendeley.com/public-files/datasets/8vvn3k3hmz/files/e2899827-63dd-429e-9d02-df0bdf41249a/file_downloaded",
+     "view_url": "https://data.mendeley.com/public-files/datasets/8vvn3k3hmz/files/e2899827-63dd-429e-9d02-df0bdf41249a/file_viewed",
+     "download_expiry_time": "2126-10-07T09:34:05.032773199Z"
+    },
+    "metrics": {
+     "downloads": 0,
+     "previews": 0
+    },
+    "size": 8143409,
+    "status": "COMPLETED"
+   }
+  ],
+  "versions": [
+   {
+    "version": 1,
+    "available": true,
+    "publish_date": "2026-07-15T12:32:34.813Z"
+   }
+  ],
+  "articles": [],
+  "categories": [
+   {
+    "id": "data.elsevier.com/vocabulary/OmniScience/Concept-170590711",
+    "label": "Telecommunication"
+   },
+   {
+    "id": "data.elsevier.com/vocabulary/OmniScience/Concept-250235202",
+    "label": "Applied Computer Science"
+   },
+   {
+    "id": "data.elsevier.com/vocabulary/OmniScience/Concept-253057967",
+    "label": "Smart City"
+   },
+   {
+    "id": "data.elsevier.com/vocabulary/OmniScience/Concept-603568201",
+    "label": "Applied Machine Learning"
+   }
+  ],
+  "institutions": [
+   {
+    "id": "42e08b8a-9e3d-4c60-8813-b538d021dd59",
+    "name": "Sunway University",
+    "ror_id": "https://ror.org/04mjt7f73"
+   }
+  ],
+  "metrics": {
+   "views": 0,
+   "file_downloads": 0,
+   "file_previews": 0
+  },
+  "available": true,
+  "method": "Field measurements were conducted by researchers navigating pre-defined transit routes (canopy walks, street-level shuttle bus lines, and an elevated BRT line). Network diagnostic logging was performed using Keysight Nemo Handy software installed on commercial Samsung Galaxy S24 handsets, maintaining continuous active data transfer sessions to log real-time application-layer download throughput. The resulting raw .nmf (Nemo File Format) log files were post-processed and parsed using Nemo analyze software. Key physical layer RF parameters, beam indices, and geographic coordinates were extracted, synchronized chronologically at intervals, and structured into this unified tabular CSV format for machine learning application.",
+  "size": 8143409,
+  "owner": {
+   "institution": {
+    "id": "42e08b8a-9e3d-4c60-8813-b538d021dd59",
+    "name": "Sunway University",
+    "ror_id": "https://ror.org/04mjt7f73"
+   },
+   "profile_id": "87151047-9730-46cd-b97e-a29ab39cf8a2",
+   "first_name": "Muhammad",
+   "last_name": "Kabeer"
+  },
+  "channel": "WEB",
+  "owner_id": "87151047-9730-46cd-b97e-a29ab39cf8a2",
+  "publish_date": "2026-07-15T12:32:34.813Z",
+  "data_licence": {
+   "id": "01d9c749-3c4d-4431-9df3-620b2dcfe144",
+   "description": "You can share, copy and modify this dataset so long as you give appropriate credit, provide a link to the CC BY license, and indicate if changes were made, but you may not do so in a way that suggests the rights holder has endorsed you or your use of the dataset. Note that further permission may be required for any content within the dataset that is identified as belonging to a third party.",
+   "url": "http://creativecommons.org/licenses/by/4.0",
+   "category": "Creative",
+   "short_name": "CC BY 4.0",
+   "full_name": "Creative Commons Attribution 4.0 International"
+  },
+  "related_links": [],
+  "funders": [],
+  "customer_id": "7377952c-6404-4428-bbfc-77242cfc301e",
+  "modified_on": "2026-07-15T08:02:20.028Z",
+  "created_on": "2026-07-14T00:23:48.74Z",
+  "confidential": false,
+  "links": {
+   "view": "https://data.mendeley.com/datasets/8vvn3k3hmz"
+  },
+  "repository": {
+   "id": "MENDELEY_DATA",
+   "name": "Mendeley Data"
+  }
+ },
+ "files": {
+  "error": 400
+ },
+ "folders": {
+  "error": "<HTTPError 404: 'Not Found'>"
+ }
+}

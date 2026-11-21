@@ -1,0 +1,132 @@
+{
+ "name": "v4_d5",
+ "note": "fixes for the three causes found in the d3 diagnosis (DEVELOPMENT.md): keep a cap after the first stall (stall_z), lift the caps on links far above the top rung (fast_free x 16 Mb/s), damp switches on low-level (3G) links (low_sw_w)",
+ "base": {
+  "net": [
+   "evidence/real10/models/onpbig_s0.pt",
+   "evidence/real10/models/onpbig1_s1.pt",
+   "evidence/real10/models/onpbig2_s2.pt",
+   "evidence/real10/models/onpbig3_s3.pt",
+   "evidence/real10/models/onpbig4_s4.pt"
+  ],
+  "use_rtt": false,
+  "cfg": {
+   "mode": "chance",
+   "alpha": 0.03,
+   "eta": 0.5,
+   "eta_regime": 1.0,
+   "online": true,
+   "z_max": 14.0,
+   "z0_cells": [
+    14.0,
+    14.0,
+    14.0,
+    14.0,
+    14.0
+   ],
+   "recal_eta": 0.05,
+   "recal_gate": 0.05,
+   "recourse": true,
+   "branches": 5,
+   "recourse_cells": [
+    "calm",
+    "low_level"
+   ],
+   "sw_w": 1.5,
+   "startup_lowest": true,
+   "up_hold": 1,
+   "terminal_rel": 0.2
+  }
+ },
+ "primary": "s1_ff2_low3",
+ "variants": [
+  {
+   "tag": "E",
+   "cfg": {}
+  },
+  {
+   "tag": "cz1_tr1",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0
+   }
+  },
+  {
+   "tag": "s1",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 1.0
+   }
+  },
+  {
+   "tag": "s1_ff2",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 1.0,
+    "fast_free": 2.0
+   }
+  },
+  {
+   "tag": "s1_ff15",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 1.0,
+    "fast_free": 1.5
+   }
+  },
+  {
+   "tag": "s1_ff2_low3",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 1.0,
+    "fast_free": 2.0,
+    "low_sw_w": 3.0
+   }
+  },
+  {
+   "tag": "s1_ff2_low6",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 1.0,
+    "fast_free": 2.0,
+    "low_sw_w": 6.0
+   }
+  },
+  {
+   "tag": "s1_ff2_low3_ev48",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 1.0,
+    "fast_free": 2.0,
+    "low_sw_w": 3.0,
+    "event_w": 48.0
+   }
+  },
+  {
+   "tag": "s3_ff2_low3",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 3.0,
+    "fast_free": 2.0,
+    "low_sw_w": 3.0
+   }
+  },
+  {
+   "tag": "s0_ff2_low3",
+   "cfg": {
+    "clean_z": 1.0,
+    "terminal_rel": 1.0,
+    "stall_z": 0.0,
+    "fast_free": 2.0,
+    "low_sw_w": 3.0
+   }
+  }
+ ]
+}

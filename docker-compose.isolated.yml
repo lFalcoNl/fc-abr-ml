@@ -1,0 +1,87 @@
+# =====================================================================
+# ISOLATED / REPRODUCIBLE evaluation compose.
+#
+# Unlike docker-compose.yml, this file mounts NO host source code. The
+# image built from the Dockerfile (`COPY . .`) already contains every
+# input that determines a result:
+#   - the deployed ABR policy            (frontend/public/abr/*.js)
+#   - the trained model                  (frontend/public/models/v1/advanced_lstm.onnx)
+#   - the trace generator + its seeds    (backend/experiments/traces/generate_traces.py)
+#   - the classical baselines + QoE code (backend/experiments/*.js)
+# so the only host bind is the results OUTPUT directory, used to extract
+# the JSON the run produces. Nothing on the host can change the outcome:
+# rebuild the image from the committed tree and the numbers reproduce.
+#
+# Run (held-out generalisation suite, fair roster — see ALGORITHMS default below):
+#   docker compose -f docker-compose.isolated.yml build
+#   ISO_PROFILES=... ISO_SEEDS=8 docker compose -f docker-compose.isolated.yml run --rm isolated-runner
+# =====================================================================
+services:
+
+  isolated-runner:
+
+    container_name: adaptive-ml-isolated
+
+    build:
+      context: .
+      args:
+        BASE_IMAGE: ${BASE_IMAGE:-mcr.microsoft.com/devcontainers/javascript-node:1-20-bookworm}
+
+    platform: ${DOCKER_PLATFORM:-linux/amd64}
+
+    working_dir: /app/backend
+
+    init: true
+    restart: "no"
+    shm_size: "2gb"
+
+    ports:
+      - "4010:4000"
+
+    environment:
+      - BASE_URL=http://127.0.0.1:4000
+      - DISPLAY=:99
+      - NODE_ENV=production
+      # use the BAKED model; never retrain inside the eval image
+      - TRAIN_AFTER=0
+      - GENERATE_TEACHERS=0
+      # regenerate the traces in-container from the committed seeded generator
+      - SKIP_TRACE_GEN=0
+      - TRACES_ROOT=/app/backend/experiments/traces/generated
+      # evaluation matrix (override per run)
+      - ALGORITHMS=${ISO_ALGORITHMS:-ewma_throughput,bola,robust_mpc,pensieve,bola_enhanced,robust_mpc_tel,advanced_full}
+      - NETWORK_PROFILES=${ISO_PROFILES:-stable_wifi_easy,office_wifi_easy,fake_recovery_mobile,home_evening_mild_congestion,lte_5g_handover,wifi_roam_congested_ap,dsl_crosstalk_retrain,stadium_congestion_collapse,starlink_obstruction_cluster,train_tunnel_fades}
+      - TRACE_SEEDS=${ISO_SEEDS:-8}
+      - MAX_ROUNDS=${ISO_ROUNDS:-1}
+      - EXPERIMENT_DURATION_SEC=120
+      - WARMUP_SECONDS=5
+      - STARTUP_BUFFER_SECONDS=1.5
+      - STRESS_CPU_LOAD=35
+      - STRESS_RAM_LOAD=18
+      - LIVE_TABLE=1
+      # eval-phase mirrors of the matrix (entrypoint reads EVAL_* for the eval pass)
+      - EVAL_ALGORITHMS=${ISO_ALGORITHMS:-ewma_throughput,bola,robust_mpc,pensieve,bola_enhanced,robust_mpc_tel,advanced_full}
+      - EVAL_NETWORK_PROFILES=${ISO_PROFILES:-stable_wifi_easy,office_wifi_easy,fake_recovery_mobile,home_evening_mild_congestion,lte_5g_handover,wifi_roam_congested_ap,dsl_crosstalk_retrain,stadium_congestion_collapse,starlink_obstruction_cluster,train_tunnel_fades}
+      - EVAL_TRACE_SEEDS=${ISO_SEEDS:-8}
+      - EVAL_MAX_ROUNDS=${ISO_ROUNDS:-1}
+
+    # OUTPUT ONLY — no host source is mounted, so the baked image is authoritative.
+    volumes:
+      - ${ISO_OUT:-./backend/heldout_isolated}:/app/backend/final_results
+
+    tmpfs:
+      - /tmp
+
+    cap_add:
+      - SYS_ADMIN
+
+    deploy:
+      resources:
+        limits:
+          cpus: '2.0'
+          memory: 2.5G
+
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"

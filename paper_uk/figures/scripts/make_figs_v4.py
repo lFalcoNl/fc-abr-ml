@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""Result charts v4 of the base article (paper_uk/src/article_src.md).
+
+Plain engineering style as in a hand-made spreadsheet chart: Liberation Serif (metrics of Times New Roman, the font of
+the article), horizontal axis labels, black lines on white, no grid, FC-ABR bars filled grey as one would mark them by hand, series told apart by
+line type and marker, panel letters under the panels. The charts show measured values of every algorithm (means over
+sessions with 95 % confidence intervals), not derived advantages.
+
+Data: read-only from ../data (committed result files of the confirmatory experiment; nothing is recomputed).
+Every chart is drawn at its printed size (16 cm wide), 300 dpi.
+Usage: cd paper_uk/figures/scripts && python3 make_figs_v4.py   -> ../fig03_screenshot_v3.png, ../fig05_values_v4.png, ../fig06_timeline_v4.png
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt  # noqa: E402
+import numpy as np  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
+from PIL import Image  # noqa: E402
+
+HERE = Path(__file__).resolve().parent
+DATA = HERE.parent / "data"
+OUT = HERE.parent
+CM = 1 / 2.54
+plt.rcParams.update({
+    "font.family": "Liberation Serif", "font.size": 9, "axes.labelsize": 9, "xtick.labelsize": 9,
+    "ytick.labelsize": 9, "legend.fontsize": 9, "axes.linewidth": 0.6, "xtick.major.width": 0.6,
+    "ytick.major.width": 0.6, "xtick.major.size": 3, "ytick.major.size": 3, "lines.linewidth": 1.0,
+    "axes.spines.top": False, "axes.spines.right": False,
+})
+
+ARMS = ["ml", "dashjs_throughput", "dashjs_bola", "robustmpc", "fugu"]
+NAME = {"ml": "FC-ABR", "dashjs_throughput": "ThroughputRule", "dashjs_bola": "BOLA", "robustmpc": "RobustMPC",
+        "fugu": "Fugu"}
+# line charts: series told apart by line type and marker, FC-ABR solid with filled markers
+LINE = {"ml": ("-", "o", 1.0, "0"), "dashjs_throughput": ((0, (6, 2.5)), "v", 1.0, "0"),
+        "dashjs_bola": ((0, (6, 2, 1.2, 2)), "x", 1.0, "0"), "robustmpc": ((0, (1.2, 1.5)), "s", 1.0, "0"),
+        "fugu": ((0, (3, 1.5, 1.2, 1.5, 1.2, 1.5)), "D", 1.0, "0")}
+
+
+def load(n):
+    return json.loads((DATA / n).read_text())
+
+
+def uk(x, d=1):
+    return f"{x:.{d}f}".replace(".", ",").replace("-", "−")
+
+
+def comma(ax, axis="x"):
+    f = matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:.10g}".replace(".", ",").replace("-", "−"))
+    (ax.xaxis if axis == "x" else ax.yaxis).set_major_formatter(f)
+
+
+def save(fig, name):
+    p = OUT / f"{name}.png"
+    fig.savefig(p, dpi=300)
+    plt.close(fig)
+    im = Image.open(p).convert("RGB")
+    im.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(p, dpi=(300, 300), optimize=True)
+    print("wrote", p.name, im.size)
+
+
+def fig_values():
+    """Fig. 5: mean QoE, mean VMAF and stalls per session of the five algorithms, slow and normal networks."""
+    NM = load("natural_mix_arms.json")["metrics"]
+    cols = [("yin_qoe_bitrate", "QoE, ум. од.", 0), ("vmaf_mean", "Середній VMAF, бали", 1),
+            ("stall_count", "Кількість зупинок на сеанс", 2)]
+    rows = [("slow", "а"), ("normal", "б")]
+    fig, axs = plt.subplots(2, 3, figsize=(16 * CM, 7.2 * CM), sharey=True)
+    y = np.arange(len(ARMS))[::-1]
+    for r, (st, letter) in enumerate(rows):
+        for c, (m, label, dg) in enumerate(cols):
+            ax = axs[r, c]
+            v = np.array([NM[m][a][st + "_mean"] for a in ARMS])
+            lo = np.array([NM[m][a][st + "_ci95"][0] for a in ARMS])
+            hi = np.array([NM[m][a][st + "_ci95"][1] for a in ARMS])
+            ax.barh(y, v, height=0.62, color=["0.45" if a == "ml" else "white" for a in ARMS], edgecolor="0", lw=0.6, zorder=2)  # FC-ABR filled grey, as one would mark it by hand
+            ax.errorbar(v, y, xerr=[v - lo, hi - v], fmt="none", ecolor="0", lw=0.6, capsize=1.2, capthick=0.6, zorder=3)
+            dgt = 3 if (m == "stall_count" and st == "normal") else dg
+            right = 130 if m == "vmaf_mean" else max(hi) / 0.76  # VMAF: the same axis in both rows; the bars end left of a fixed column of values: no label touches a bar
+            for yi, vi in zip(y, v):
+                ax.text(right * 0.975, yi, uk(vi, dgt), va="center", ha="right", fontsize=9)
+            ax.set_xlim(0, right)
+            if m == "vmaf_mean":
+                ax.set_xticks([0, 25, 50, 75, 100])
+            else:
+                ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(4))
+            ax.tick_params(axis="y", length=0)
+            comma(ax)
+            if r == 0:
+                ax.set_title(label, fontsize=9)
+        axs[r, 0].set_yticks(y)
+        axs[r, 0].set_yticklabels([NAME[a] for a in ARMS])
+    fig.subplots_adjust(left=0.155, right=0.985, top=0.925, bottom=0.14, wspace=0.12, hspace=0.5)
+    for r, (st, letter) in enumerate(rows):
+        bb = axs[r, 1].get_position()
+        fig.text(0.57, bb.y0 - 0.081, f"{letter})", ha="center", va="top", fontsize=9)
+    save(fig, "fig05_values_v4")
+
+
+def fig_timeline():
+    """Fig. 6: mean course of a session in slow networks: video bitrate, buffer level, stalls since the start."""
+    d = load("avg_timelines.json")
+    t = np.array(d["t_s"])
+    S = d["strata"]["slow"]
+    panels = [("bitrate", "Бітова швидкість, Мбіт/с", "а"), ("buffer", "Рівень буфера, с", "б"),
+              ("cum_stalls", "Кількість зупинок", "в")]
+    fig, axs = plt.subplots(1, 3, figsize=(16 * CM, 5.9 * CM))
+    for ax, (k, ylab, letter) in zip(axs, panels):
+        for a in ARMS:
+            ls, mk, lw, col = LINE[a]
+            off = {"ml": 6, "dashjs_throughput": 10, "robustmpc": 14, "dashjs_bola": 18, "fugu": 22}[a]  # markers of different series 4-8 s apart, the two dash.js rules 8 s apart
+            ax.plot(t, np.array(S[a][k]), ls=ls, lw=lw, color=col, marker=mk, markevery=(off, 20), ms=3.6,
+                    mfc="0" if a == "ml" else "white", mec=col, mew=0.7)
+        ax.set_xlim(0, 100)
+        ax.set_xticks([0, 20, 40, 60, 80, 100])
+        ax.set_ylim(0, None)
+        ax.set_ylabel(ylab)
+        ax.set_xlabel(f"Час, с\n{letter})")
+        ax.yaxis.set_major_locator(matplotlib.ticker.MultipleLocator({"bitrate": 0.5, "buffer": 2, "cum_stalls": 1}[k]))
+        comma(ax, "y")
+    handles = [Line2D([], [], ls=LINE[a][0], marker=LINE[a][1], lw=LINE[a][2], color=LINE[a][3], ms=3.6,
+                      mfc="0" if a == "ml" else "white", mec=LINE[a][3], mew=0.7) for a in ARMS]
+    fig.legend(handles, [NAME[a] for a in ARMS], loc="upper center", ncol=5, frameon=False,
+               handlelength=3.2, columnspacing=1.3, bbox_to_anchor=(0.5, 0.995))
+    fig.subplots_adjust(left=0.07, right=0.975, top=0.88, bottom=0.235, wspace=0.34)
+    save(fig, "fig06_timeline_v4")
+
+
+def fig_screenshot():
+    """Fig. 3: the real screenshot of the bench page (journals/tit/figs/screenshot/bench_raw.png, made by run_shot.sh),
+    unmodified, with a thin frame only. The read-only panel on the right is added to the page by shot.js."""
+    raw = Image.open(HERE.parents[1] / "journals" / "tit" / "figs" / "screenshot" / "bench_raw.png").convert("RGB")
+    framed = Image.new("RGB", (raw.width + 6, raw.height + 6), (90, 90, 90))
+    framed.paste(raw, (3, 3))
+    framed.save(OUT / "fig03_screenshot_v3.png", dpi=(300, 300), optimize=True)
+    print("wrote fig03_screenshot_v3.png", framed.size)
+
+
+if __name__ == "__main__":
+    fig_screenshot()
+    fig_values()
+    fig_timeline()

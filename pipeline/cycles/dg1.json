@@ -1,0 +1,6 @@
+{"tag": "dg1", "name": "c3_dagger2",
+ "description": "c2's controller (q_log_w 1, clean_z 2, low_sw_w 5, sw_w 2) with new forecasters: the onpbig recipe (hidden 256, 24 epochs) on a bank of the 95 real10 TRAIN recordings that adds c2's own controller as a behaviour (second DAgger round). 5 seeds x ensemble of 5.",
+ "base_candidate": "pipeline/candidates/c1_ow05_ff12.json",
+ "cfg": {"clean_z": 2.0, "low_sw_w": 5.0, "q_log_w": 1.0, "sw_w": 2.0},
+ "dagger": [{"candidate": "pipeline/candidates/c2_qlog_sw2.json"}],
+ "seeds": 5, "ensemble": 5, "first_seed": 100, "epochs": 24, "hidden": 256}

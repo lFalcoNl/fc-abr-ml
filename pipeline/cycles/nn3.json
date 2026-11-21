@@ -1,0 +1,24 @@
+{
+ "tag": "nn3",
+ "name": "P11_nn3",
+ "forecaster_candidate": "pipeline/candidates/P6_pf3.json",
+ "teacher_baseline": "mpc",
+ "hidden": 32,
+ "collect": {
+  "offset": 8400,
+  "windows": 1000
+ },
+ "bc": {
+  "epochs": 30,
+  "lr": 0.003
+ },
+ "es": {
+  "offset": 8000,
+  "windows": 200,
+  "generations": 150,
+  "pairs": 8,
+  "sigma": 0.02,
+  "lr": 0.02
+ },
+ "seeds": 1
+}

@@ -1,0 +1,11 @@
+{
+ "tag": "g2",
+ "description": "RC-ABR 6 forecasters with session context: features6(context=True) (g1 features plus 7 session-level statistics over every download so far); same bank behaviours, data (TRAIN 0..5999) and budget as g1; DAgger round with the round-1 seed-0 controller using the DP planner",
+ "behaviours": ["mpc", "bola", "bba0", "ttp_mpc", "random"],
+ "hidden": 256,
+ "epochs": 16,
+ "bank_max": 1500000,
+ "dagger": true,
+ "context": true,
+ "dagger_planner": "dp"
+}

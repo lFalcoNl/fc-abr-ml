@@ -1,0 +1,713 @@
+{
+  "generated_at": "2026-05-22T14:53:33.367Z",
+  "source_archive": "scopus_json",
+  "new_advanced": "backend/final_results_advanced_guarded",
+  "combined": "backend/final_results_combined_guarded",
+  "per_trace": [
+    {
+      "trace": "stable_wifi_easy",
+      "difficulty": "easy",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 87.24333333333315,
+          "mean_bitrate": 6280.320833333333,
+          "stall_s": 0,
+          "switches": 8,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 94.6127083333331,
+          "mean_bitrate": 6734.804166666667,
+          "stall_s": 0,
+          "switches": 2,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 89.91291666666652,
+          "mean_bitrate": 5754.639583333334,
+          "stall_s": 0,
+          "switches": 3,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 84.6647916666665,
+          "mean_bitrate": 5244.99375,
+          "stall_s": 0,
+          "switches": 6.75,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 92.89374999999978,
+          "mean_bitrate": 6553.268749999999,
+          "stall_s": 0,
+          "switches": 3.25,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 94.6127083333331,
+        "advanced_improvement_pct": -1.8168366212255558
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 89.91291666666652,
+        "advanced_improvement_pct": 3.3152448433900625
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "office_wifi_easy",
+      "difficulty": "easy",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 89.02312500000002,
+          "mean_bitrate": 6398.970833333333,
+          "stall_s": 0,
+          "switches": 7,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 95.00604166666668,
+          "mean_bitrate": 6823.572916666667,
+          "stall_s": 0,
+          "switches": 2.25,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 90.11645833333333,
+          "mean_bitrate": 5765.252083333333,
+          "stall_s": 0,
+          "switches": 3,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 84.65270833333338,
+          "mean_bitrate": 5248.877083333333,
+          "stall_s": 0,
+          "switches": 7,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 95.31479166666666,
+          "mean_bitrate": 6745.762500000001,
+          "stall_s": 0,
+          "switches": 1.5,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 95.00604166666668,
+        "advanced_improvement_pct": 0.3249793324547228
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 90.11645833333333,
+        "advanced_improvement_pct": 5.768461643382758
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "home_evening_mild_congestion",
+      "difficulty": "medium",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 10.196946264304191,
+          "mean_bitrate": 2233.4666666666667,
+          "stall_s": 27.749025000002238,
+          "switches": 11.25,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 30.43845922975634,
+          "mean_bitrate": 1883.0645833333333,
+          "stall_s": 14.995925000000744,
+          "switches": 5,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 28.104598388399033,
+          "mean_bitrate": 1438.7020833333331,
+          "stall_s": 15.499125000003723,
+          "switches": 6,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 34.137148663647395,
+          "mean_bitrate": 1428.0895833333334,
+          "stall_s": 12.01552499999851,
+          "switches": 6.75,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 54.10761481322591,
+          "mean_bitrate": 817.9875,
+          "stall_s": 1.2468250000029801,
+          "switches": 4.75,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 30.43845922975634,
+        "advanced_improvement_pct": 77.76068888641655
+      },
+      "best_classic": {
+        "algorithm": "hybrid_buffer_throughput",
+        "qoe": 34.137148663647395,
+        "advanced_improvement_pct": 58.500686001479195
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "fake_recovery_mobile",
+      "difficulty": "medium",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 14.517897263752198,
+          "mean_bitrate": 2264.5979166666666,
+          "stall_s": 22.997699999995532,
+          "switches": 11.5,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 40.20079843250617,
+          "mean_bitrate": 2403.4333333333334,
+          "stall_s": 11.519024999994786,
+          "switches": 5.75,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 41.96885098332574,
+          "mean_bitrate": 1755.5958333333333,
+          "stall_s": 10.500950000006705,
+          "switches": 6,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 43.06571434461892,
+          "mean_bitrate": 1707.5729166666667,
+          "stall_s": 8.516199999999255,
+          "switches": 7.5,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 62.75105156819623,
+          "mean_bitrate": 1067.4708333333333,
+          "stall_s": 0.2516499999985099,
+          "switches": 3.5,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 40.20079843250617,
+        "advanced_improvement_pct": 56.09404294183381
+      },
+      "best_classic": {
+        "algorithm": "hybrid_buffer_throughput",
+        "qoe": 43.06571434461892,
+        "advanced_improvement_pct": 45.70999813459963
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "lte_5g_handover",
+      "difficulty": "medium",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 17.21501173326777,
+          "mean_bitrate": 2757.0333333333333,
+          "stall_s": 21.515624999996277,
+          "switches": 13.25,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 30.96251083069111,
+          "mean_bitrate": 3453.3020833333335,
+          "stall_s": 13.264200000002981,
+          "switches": 8,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 34.233066777352796,
+          "mean_bitrate": 1235.6708333333333,
+          "stall_s": 10.018050000008195,
+          "switches": 6.25,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 24.96403224916726,
+          "mean_bitrate": 1636.0416666666667,
+          "stall_s": 12.918449999999256,
+          "switches": 8,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 62.70166666666664,
+          "mean_bitrate": 860.5854166666667,
+          "stall_s": 0,
+          "switches": 3.25,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 30.96251083069111,
+        "advanced_improvement_pct": 102.50833987440897
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 34.233066777352796,
+        "advanced_improvement_pct": 83.1611145868693
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "train_tunnel_fades",
+      "difficulty": "hard",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 5.463058745936169,
+          "mean_bitrate": 2146.58125,
+          "stall_s": 32.51577499999851,
+          "switches": 9.75,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 30.810209399754058,
+          "mean_bitrate": 1645.3791666666666,
+          "stall_s": 10.734075000002981,
+          "switches": 6,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 34.27532105475005,
+          "mean_bitrate": 1228.0229166666666,
+          "stall_s": 6.289575000006706,
+          "switches": 7,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 25.148336215009856,
+          "mean_bitrate": 1388.0416666666667,
+          "stall_s": 10.214474999990315,
+          "switches": 7.75,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 58.47470246229165,
+          "mean_bitrate": 761.0708333333333,
+          "stall_s": 0.49875,
+          "switches": 3,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 30.810209399754058,
+        "advanced_improvement_pct": 89.79001961200052
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 34.27532105475005,
+        "advanced_improvement_pct": 70.60293138869935
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "stadium_congestion_collapse",
+      "difficulty": "hard",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 29.783389077082568,
+          "mean_bitrate": 1123.41875,
+          "stall_s": 8.497675000000747,
+          "switches": 6,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 46.15082899302006,
+          "mean_bitrate": 1138.1416666666667,
+          "stall_s": 2.750675000000745,
+          "switches": 4,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 51.35512588965037,
+          "mean_bitrate": 790.9520833333333,
+          "stall_s": 2.0009000000022352,
+          "switches": 2,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 42.96620060381623,
+          "mean_bitrate": 796.64375,
+          "stall_s": 7.91782500000298,
+          "switches": 2,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 66.1607675058297,
+          "mean_bitrate": 707,
+          "stall_s": 0.7502000000029803,
+          "switches": 0,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 46.15082899302006,
+        "advanced_improvement_pct": 43.357701149498254
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 51.35512588965037,
+        "advanced_improvement_pct": 28.829919817532996
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "docsis_bufferbloat_upload",
+      "difficulty": "hard",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 19.223629969341488,
+          "mean_bitrate": 1521.5666666666668,
+          "stall_s": 16.469149999998507,
+          "switches": 8.5,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 35.645126223546626,
+          "mean_bitrate": 1328.0416666666667,
+          "stall_s": 7.51569999999553,
+          "switches": 4.25,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 38.3125831222545,
+          "mean_bitrate": 832.2166666666666,
+          "stall_s": 7.240775000002236,
+          "switches": 3,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 37.42902114830921,
+          "mean_bitrate": 979.84375,
+          "stall_s": 7.013599999990315,
+          "switches": 5.5,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 50.95108486247204,
+          "mean_bitrate": 728.34375,
+          "stall_s": 4.49934999999404,
+          "switches": 1.5,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 35.645126223546626,
+        "advanced_improvement_pct": 42.939835709754135
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 38.3125831222545,
+        "advanced_improvement_pct": 32.987861194032234
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "competing_video_call",
+      "difficulty": "hard",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 0.0786164743086264,
+          "mean_bitrate": 1484.4083333333333,
+          "stall_s": 34.26787499999254,
+          "switches": 9,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 2.6278692859421824,
+          "mean_bitrate": 1515.6875,
+          "stall_s": 31.029799999982117,
+          "switches": 5.25,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 11.582626555522735,
+          "mean_bitrate": 876.3270833333333,
+          "stall_s": 22.76709999999776,
+          "switches": 3.5,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 2.941084064997522,
+          "mean_bitrate": 914.7458333333334,
+          "stall_s": 29.79979999999702,
+          "switches": 5.5,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 18.83680778464605,
+          "mean_bitrate": 735.4583333333334,
+          "stall_s": 19.507125000007452,
+          "switches": 1,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 2.6278692859421824,
+        "advanced_improvement_pct": 616.8091611486833
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 11.582626555522735,
+        "advanced_improvement_pct": 62.629846471778336
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    },
+    {
+      "trace": "starlink_jitter_dropouts",
+      "difficulty": "hard",
+      "algorithms": {
+        "buffer_basic": {
+          "mean_qoe": 1.5681229055572246,
+          "mean_bitrate": 1837.3145833333333,
+          "stall_s": 38.002524999998506,
+          "switches": 9.5,
+          "runs": 4
+        },
+        "throughput_basic": {
+          "mean_qoe": 7.706150948097174,
+          "mean_bitrate": 1721.50625,
+          "stall_s": 24.737649999987333,
+          "switches": 6,
+          "runs": 4
+        },
+        "ewma_throughput": {
+          "mean_qoe": 12.684991887048522,
+          "mean_bitrate": 1081.2270833333332,
+          "stall_s": 17.7505,
+          "switches": 6,
+          "runs": 4
+        },
+        "hybrid_buffer_throughput": {
+          "mean_qoe": 6.157940044932325,
+          "mean_bitrate": 1051.2854166666666,
+          "stall_s": 22.79645000000298,
+          "switches": 8.75,
+          "runs": 4
+        },
+        "advanced_full": {
+          "mean_qoe": 41.31298832714814,
+          "mean_bitrate": 707,
+          "stall_s": 5.51505000000447,
+          "switches": 0,
+          "runs": 4
+        }
+      },
+      "best_basic": {
+        "algorithm": "throughput_basic",
+        "qoe": 7.706150948097174,
+        "advanced_improvement_pct": 436.1040629154723
+      },
+      "best_classic": {
+        "algorithm": "ewma_throughput",
+        "qoe": 12.684991887048522,
+        "advanced_improvement_pct": 225.68399487372974
+      },
+      "pass_basic_30": true,
+      "pass_classic_20": true
+    }
+  ],
+  "advanced_old_vs_new": [
+    {
+      "trace": "stable_wifi_easy",
+      "difficulty": "easy",
+      "old_qoe": 95.1245833333331,
+      "new_qoe": 92.89374999999978,
+      "qoe_delta": -2.2308333333333223,
+      "old_bitrate": 6765.579166666666,
+      "new_bitrate": 6553.268749999999,
+      "bitrate_delta": -212.31041666666715,
+      "old_stall_s": 0,
+      "new_stall_s": 0,
+      "old_switches": 1.5,
+      "new_switches": 3.25
+    },
+    {
+      "trace": "office_wifi_easy",
+      "difficulty": "easy",
+      "old_qoe": 94.92333333333333,
+      "new_qoe": 95.31479166666666,
+      "qoe_delta": 0.3914583333333326,
+      "old_bitrate": 6792.4958333333325,
+      "new_bitrate": 6745.762500000001,
+      "bitrate_delta": -46.73333333333176,
+      "old_stall_s": 0,
+      "new_stall_s": 0,
+      "old_switches": 2,
+      "new_switches": 1.5
+    },
+    {
+      "trace": "home_evening_mild_congestion",
+      "difficulty": "medium",
+      "old_qoe": 60.876875,
+      "new_qoe": 54.10761481322591,
+      "qoe_delta": -6.7692601867740905,
+      "old_bitrate": 895.3874999999999,
+      "new_bitrate": 817.9875,
+      "bitrate_delta": -77.39999999999998,
+      "old_stall_s": 0,
+      "new_stall_s": 1.2468250000029801,
+      "old_switches": 3.75,
+      "new_switches": 4.75
+    },
+    {
+      "trace": "fake_recovery_mobile",
+      "difficulty": "medium",
+      "old_qoe": 66.43895833333336,
+      "new_qoe": 62.75105156819623,
+      "qoe_delta": -3.6879067651371287,
+      "old_bitrate": 1243.88125,
+      "new_bitrate": 1067.4708333333333,
+      "bitrate_delta": -176.4104166666666,
+      "old_stall_s": 0,
+      "new_stall_s": 0.2516499999985099,
+      "old_switches": 4,
+      "new_switches": 3.5
+    },
+    {
+      "trace": "lte_5g_handover",
+      "difficulty": "medium",
+      "old_qoe": 63.148124999999986,
+      "new_qoe": 62.70166666666664,
+      "qoe_delta": -0.4464583333333465,
+      "old_bitrate": 1248.15,
+      "new_bitrate": 860.5854166666667,
+      "bitrate_delta": -387.5645833333334,
+      "old_stall_s": 0,
+      "new_stall_s": 0,
+      "old_switches": 6.25,
+      "new_switches": 3.25
+    },
+    {
+      "trace": "train_tunnel_fades",
+      "difficulty": "hard",
+      "old_qoe": 58.69948592722305,
+      "new_qoe": 58.47470246229165,
+      "qoe_delta": -0.22478346493139867,
+      "old_bitrate": 715.5375,
+      "new_bitrate": 761.0708333333333,
+      "bitrate_delta": 45.5333333333333,
+      "old_stall_s": 1.000699999999255,
+      "new_stall_s": 0.49875,
+      "old_switches": 1,
+      "new_switches": 3
+    },
+    {
+      "trace": "stadium_congestion_collapse",
+      "difficulty": "hard",
+      "old_qoe": 65.74804015989584,
+      "new_qoe": 66.1607675058297,
+      "qoe_delta": 0.4127273459338596,
+      "old_bitrate": 707,
+      "new_bitrate": 707,
+      "bitrate_delta": 0,
+      "old_stall_s": 0.979875,
+      "new_stall_s": 0.7502000000029803,
+      "old_switches": 0,
+      "new_switches": 0
+    },
+    {
+      "trace": "docsis_bufferbloat_upload",
+      "difficulty": "hard",
+      "old_qoe": 50.04734971472645,
+      "new_qoe": 50.95108486247204,
+      "qoe_delta": 0.9037351477455857,
+      "old_bitrate": 774.025,
+      "new_bitrate": 728.34375,
+      "bitrate_delta": -45.68124999999998,
+      "old_stall_s": 4.695499999996274,
+      "new_stall_s": 4.49934999999404,
+      "old_switches": 1.5,
+      "new_switches": 1.5
+    },
+    {
+      "trace": "competing_video_call",
+      "difficulty": "hard",
+      "old_qoe": 18.272545509929838,
+      "new_qoe": 18.83680778464605,
+      "qoe_delta": 0.5642622747162136,
+      "old_bitrate": 778.9458333333333,
+      "new_bitrate": 735.4583333333334,
+      "bitrate_delta": -43.487499999999955,
+      "old_stall_s": 19.746300000000748,
+      "new_stall_s": 19.507125000007452,
+      "old_switches": 1,
+      "new_switches": 1
+    },
+    {
+      "trace": "starlink_jitter_dropouts",
+      "difficulty": "hard",
+      "old_qoe": 45.099245409349116,
+      "new_qoe": 41.31298832714814,
+      "qoe_delta": -3.786257082200976,
+      "old_bitrate": 707,
+      "new_bitrate": 707,
+      "bitrate_delta": 0,
+      "old_stall_s": 4.4985249999910595,
+      "new_stall_s": 5.51505000000447,
+      "old_switches": 0,
+      "new_switches": 0
+    }
+  ],
+  "by_difficulty": {
+    "easy": {
+      "traces": 2,
+      "advanced_avg_qoe": 94.10427083333323,
+      "best_basic_avg_qoe": 94.80937499999989,
+      "best_classic_avg_qoe": 90.01468749999992,
+      "advanced_vs_best_basic_percent": -0.7437072195304089,
+      "advanced_vs_best_classic_percent": 4.543240049945529,
+      "pass_count": 2
+    },
+    "medium": {
+      "traces": 3,
+      "advanced_avg_qoe": 59.853444349362924,
+      "best_basic_avg_qoe": 33.86725616431787,
+      "best_classic_avg_qoe": 37.14530992853971,
+      "advanced_vs_best_basic_percent": 76.72953503810498,
+      "advanced_vs_best_classic_percent": 61.133247951112025,
+      "pass_count": 3
+    },
+    "hard": {
+      "traces": 5,
+      "advanced_avg_qoe": 47.14727018847752,
+      "best_basic_avg_qoe": 24.58803697007202,
+      "best_classic_avg_qoe": 29.64212970184523,
+      "advanced_vs_best_basic_percent": 91.74881771108473,
+      "advanced_vs_best_classic_percent": 59.05493519766425,
+      "pass_count": 5
+    }
+  },
+  "notes": [
+    "New guarded Advanced passes the mean-trace medium/hard gates when combined with archived baselines/classics.",
+    "New guarded Advanced is not uniformly better than the archived Advanced; use old-vs-new rows before choosing paper charts."
+  ]
+}

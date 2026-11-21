@@ -1,0 +1,57 @@
+{
+ "tag": "g2",
+ "conf": {
+  "tag": "g2",
+  "description": "RC-ABR 6 forecasters with session context: features6(context=True) (g1 features plus 7 session-level statistics over every download so far); same bank behaviours, data (TRAIN 0..5999) and budget as g1; DAgger round with the round-1 seed-0 controller using the DP planner",
+  "behaviours": [
+   "mpc",
+   "bola",
+   "bba0",
+   "ttp_mpc",
+   "random"
+  ],
+  "hidden": 256,
+  "epochs": 16,
+  "bank_max": 1500000,
+  "dagger": true,
+  "context": true,
+  "dagger_planner": "dp"
+ },
+ "seeds": [
+  {
+   "seed": 0,
+   "net": "pipeline/p6_models/rc6_g2_s0.pt",
+   "sha256": "4b5e111bf568aed0cbe2d315ff1b885472ab713baf51391ef4ac888c2ce6b9a3",
+   "val_pinball": 0.04650498926639557
+  },
+  {
+   "seed": 1,
+   "net": "pipeline/p6_models/rc6_g2_s1.pt",
+   "sha256": "b0b6a03bb430d38e60b9c3b9ae0e06c085b99cfe76ffd9956ae362c74838be67",
+   "val_pinball": 0.047834787517786026
+  },
+  {
+   "seed": 2,
+   "net": "pipeline/p6_models/rc6_g2_s2.pt",
+   "sha256": "23242835f648275c4347b1d1e91cd2bdefda2aed2d3e59a0a65637345725ac76",
+   "val_pinball": 0.04726303741335869
+  },
+  {
+   "seed": 3,
+   "net": "pipeline/p6_models/rc6_g2_s3.pt",
+   "sha256": "06bf41238a78ff22ef03d143576e5b07d0c2d35ef9e3fbce860fb3595c62b437",
+   "val_pinball": 0.04589976370334625
+  },
+  {
+   "seed": 4,
+   "net": "pipeline/p6_models/rc6_g2_s4.pt",
+   "sha256": "2c01b9206b410176b2d809258bc809d6e89c4c0b604991b1ad57ad5526ae9ac7",
+   "val_pinball": 0.04811013489961624
+  }
+ ],
+ "banks": {
+  "bank6_g2_r1.npz": "0888458581cefb9ca951493b41dc55c6360e2cb26fb73b2c18356e6cae623c74",
+  "bank6_g2_r2.npz": "bed699c90a85caf79d9f32f2b63e9c725dc46ad392d5476dbbc0f86a3178e762"
+ },
+ "seconds": 1847
+}
