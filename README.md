@@ -106,13 +106,14 @@ In descriptive terms:
 | `pipeline/` | Pre-registrations (`PREREG*.md`), lock files, ledgers and reports of earlier rounds |
 | `paper_uk/` | Ukrainian article and figure data. The journal version is on `claude/paper-uk-r19` |
 | `frontend/`, `backend/`, `ml/` | The earlier HLS.js player, experiment runner and training code |
+| `abr_v2/`, `realplayer*/`, `analysis_nistall/` | Simulator, browser harnesses and analysis code used by `pipeline/` |
 | `scopus/`, `docs/` | Earlier papers, methodology notes |
-| `archive/`, `_work/` | Superseded material, kept for provenance |
 | `docs/readme/` | Figures used in this README |
 
 | Branch | Purpose |
 |---|---|
 | `main` | Decisions, R19/R20 records |
+| `archive/full-2026-12-10` | Full repository before the clean-up of 2026-12-10 (working notes, agent prompts, superseded drafts in `_work/`, `archive/`, `audit/`) |
 | `claude/paper-uk-r19` | The paper (English manuscript, blind copy, Ukrainian copy) and its build scripts |
 | `claude/r20-kit`, `claude/r20-prereg` | R20 confirmatory kit and pre-registration |
 | `claude/r20-pensieve` | Pensieve arm (browser and simulator) and its training code |

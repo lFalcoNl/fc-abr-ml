@@ -1,5 +1,8 @@
 # Reproducing the evaluation
 
+> This guide covers the earlier LSTM/HLS.js paper. Paths under `_work/` were moved out of `main` on
+> 2026-12-10; they are on branch `archive/full-2026-12-10`.
+
 This document gives the exact, isolated procedure to reproduce the results in the
 paper *"Machine Learning-Based Adaptive Bitrate Control for QoE-Aware 4K Ultra-High-Definition Streaming in Cloud
 Environments."* The evaluation runs entirely inside a
