@@ -40,12 +40,28 @@ were low-throughput networks: the 8 s moving average fell below 1500 kbit/s, or 
   which these two algorithms optimise.
 - **Decision time.** The median in the browser is 24 ms.
 
-![Browser session metrics](docs/readme/chart_sessions.png)
+![QoE gain of FC-ABR by network type](docs/readme/chart_qoe_by_network.png)
+
+The gain comes mostly from low-throughput networks. In the natural network mix, where they are 4.0% of
+all trace segments, it is much smaller (see [Limits](#limits)).
+
+![Picture quality of FC-ABR above each baseline](docs/readme/chart_vmaf_gain.png)
+
+![Stalls and quality switches per session](docs/readme/chart_sessions.png)
+
+![Share of sessions by total stall time](docs/readme/chart_stall_exposure.png)
 
 In descriptive terms:
 - 13.7% of FC-ABR sessions had at least one stall, against 29.3–46.3% for the baselines;
 - FC-ABR switched quality 55–70% less often;
-- it made far fewer fastSwitch re-downloads.
+- it made far fewer fastSwitch re-downloads;
+- stalls longer than 10 s in total were slightly rarer with BOLA (0.7% of sessions) and ThroughputRule
+  (1.0%) than with FC-ABR (1.1%).
+
+![Where the QoE advantage comes from](docs/readme/chart_qoe_terms.png)
+
+*QoE advantage split into its four terms, over the 5969 trace segments that all algorithms finished.
+Fugu picks a higher bitrate than FC-ABR and pays for it with stalls and quality switches.*
 
 ![Mean metrics in low-throughput (a) and other (b) networks](docs/readme/fig4_values.png)
 
@@ -91,6 +107,9 @@ In descriptive terms:
   in [`DECISIONS.md`](DECISIONS.md).
 - **Statistics.** Bootstrap tests with the Holm correction. The criterion required every primary
   hypothesis and every non-inferiority check to pass in both environments.
+
+![All ten primary hypotheses against their thresholds](docs/readme/chart_primary_z.png)
+
 - **Data separation.** Development, tuning and confirmation used different Puffer months. The
   confirmation data were not seen during development.
 
@@ -108,7 +127,7 @@ In descriptive terms:
 | `frontend/`, `backend/`, `ml/` | The earlier HLS.js player, experiment runner and training code |
 | `abr_v2/`, `realplayer*/`, `analysis_nistall/` | Simulator, browser harnesses and analysis code used by `pipeline/` |
 | `scopus/`, `docs/` | Earlier papers, methodology notes |
-| `docs/readme/` | Figures used in this README |
+| `docs/readme/` | Figures used in this README. `make_charts.py` redraws the charts from `chart_data.json`, which `extract_data.py` builds from the committed result files |
 
 | Branch | Purpose |
 |---|---|
@@ -149,6 +168,11 @@ The work went through several controllers. Each stage kept its negative results.
 | Oct 2026 | RC-ABR, PREREG4: learned controller, single sealed test on 3000 Puffer windows (simulator) | Passed: higher QoE and fewer stalls than TTP-MPC (Fugu approximation), retrained Pensieve and MPC ([`FINAL_RESULT.md`](FINAL_RESULT.md)). BOLA still stalled less |
 | Nov 2026, R14 to R19 | FC-ABR in dash.js on real Puffer traces, browser and simulator, pre-registered confirmatory test | Passed in both environments (the result at the top of this page) |
 | Nov 2026 to now, R20 | Search for an improvement over R19: buffer-dependent scenario weights, Pensieve retrained on our ladder, tail guards, forecaster retraining | Buffer-dependent weights gave about +8 to +10% QoE in low-throughput networks, but caused stalls in other networks in two browser pilots, so R19 stays the controller. See [`HANDOFF_R20.md`](HANDOFF_R20.md) |
+
+![R20 candidate against R19 in browser pilot 3](docs/readme/chart_r20_pilot.png)
+
+*Why R19 is still the controller: the R20 candidate gains QoE, but about 5 of 120 sessions in other
+networks stalled, against none for R19. The pilot rule, fixed before the pilot, does not allow that.*
 
 ![History: PREREG4 sealed simulator test](docs/readme/chart_history_prereg4.png)
 
