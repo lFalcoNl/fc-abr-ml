@@ -24,7 +24,7 @@ dev = [
     "pytest>=8,<9",
     "pytest-cov>=5,<6",
     "mypy>=1.10,<2",
-    "ruff>=0.5,<1",
+    "ruff==0.17.8",
 ]
 
 [project.scripts]
@@ -46,6 +46,23 @@ disallow_untyped_defs = true
 ignore_missing_imports = true
 files = ["src/abr"]
 
+# Sources of finished experiments, see the note at the lint exceptions.
+[[tool.mypy.overrides]]
+module = [
+    "abr.eval.abandon11",
+    "abr.eval.abandon9",
+    "abr.eval.abandon_rt",
+    "abr.policy.fugu",
+    "abr.policy.fugu13",
+    "abr.policy.mlp_policy",
+    "abr.policy.rcabr13",
+    "abr.policy.rcabr8",
+    "abr.policy.stallnet",
+    "abr.training.capacity6",
+    "abr.training.pensieve8",
+]
+ignore_errors = true
+
 [tool.ruff]
 line-length = 120
 target-version = "py311"
@@ -58,6 +75,29 @@ ignore = ["D100", "D104", "D105", "D107"]
 [tool.ruff.lint.per-file-ignores]
 # Tests document intent through their names, exercise white-box invariants, and assert on raises.
 "tests/**" = ["D101", "D102", "D103", "B905", "B017", "SLF001"]
+# Sources of finished experiments. Many are pinned by sha256 in the preregistration locks (pipeline/lock*.py), so
+# their findings are listed here and the files are not edited. New files get every rule.
+"src/abr/eval/abandon11.py" = ["D102", "D205", "D209"]
+"src/abr/eval/abandon13.py" = ["D102", "D103"]
+"src/abr/policy/comparators8.py" = ["D102", "D205", "D209"]
+"src/abr/policy/fugu.py" = ["D102", "D205", "D209"]
+"src/abr/policy/fugu13.py" = ["D101", "D102", "D103", "D205", "D209", "N806"]
+"src/abr/policy/mlp_policy.py" = ["B905", "D102", "D103", "D205", "D209", "D403"]
+"src/abr/policy/rcabr13.py" = ["D101", "D102", "D209"]
+"src/abr/policy/rcabr5.py" = ["D102", "E501", "I001"]
+"src/abr/policy/rcabr6.py" = ["E501"]
+"src/abr/policy/rcabr8.py" = ["D205", "D209", "I001"]
+"src/abr/policy/riskctl.py" = ["D205", "D209"]
+"src/abr/policy/riskctl4.py" = ["E501"]
+"src/abr/training/capacity6.py" = ["D403", "E501"]
+"tests/unit/test_comparators8.py" = ["E501"]
+"tests/unit/test_fugu.py" = ["E501"]
+"tests/unit/test_mlp_policy.py" = ["E501"]
+"tests/unit/test_pipeline_amendment1.py" = ["N812"]
+"tests/unit/test_rcabr5.py" = ["E501", "I001"]
+"tests/unit/test_rcabr6.py" = ["I001"]
+"tests/unit/test_rcabr8.py" = ["D205", "D209", "D415", "E501", "I001"]
+"tests/unit/test_ttp_mpc.py" = ["E702", "F401"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
